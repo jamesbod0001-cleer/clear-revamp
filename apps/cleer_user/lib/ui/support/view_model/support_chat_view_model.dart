@@ -1,0 +1,117 @@
+import 'dart:async';
+
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'support_chat_view_model.g.dart';
+
+enum SupportSender { user, ai, admin, system }
+
+class SupportMessage {
+  const SupportMessage({required this.id, required this.sender, required this.text, required this.createdAt, this.senderName, this.attachmentKey});
+  final String id;
+  final SupportSender sender;
+  final String text;
+  final DateTime createdAt;
+  final String? senderName;
+  final String? attachmentKey;
+
+  factory SupportMessage.fromJson(Map j) => SupportMessage(
+        id: j['id'], text: j['text'] ?? '', senderName: j['senderName'], attachmentKey: j['attachmentKey'],
+        createdAt: DateTime.tryParse(j['createdAt'] ?? '')?.toLocal() ?? DateTime.now(),
+        sender: switch (j['sender']) { 'USER' => SupportSender.user, 'ADMIN' => SupportSender.admin, 'SYSTEM' => SupportSender.system, _ => SupportSender.ai },
+      );
+}
+
+class SupportChatState {
+  const SupportChatState({this.threadId, this.messages = const [], this.isTyping = false, this.isHuman = false, this.agentName = 'Ada', this.error});
+  final String? threadId;
+  final List<SupportMessage> messages;
+  final bool isTyping;
+  final bool isHuman;
+  final String agentName;
+  final String? error;
+  SupportChatState copyWith({String? threadId, List<SupportMessage>? messages, bool? isTyping, bool? isHuman, String? agentName, String? error}) => SupportChatState(
+      threadId: threadId ?? this.threadId, messages: messages ?? this.messages, isTyping: isTyping ?? this.isTyping, isHuman: isHuman ?? this.isHuman,
+      agentName: agentName ?? this.agentName, error: error);
+}
+
+/// One open SupportThread per user. AI (Ada) answers via askSupportAgent until the thread is handed to a human;
+/// then messages go straight to the admin console (growthAction supportSend) and replies arrive by subscription.
+@riverpod
+class SupportChatViewModel extends _$SupportChatViewModel {
+  StreamSubscription? _sub;
+  static final _hello = SupportMessage(id: 'hello', sender: SupportSender.ai, createdAt: DateTime.now(),
+      text: 'Hi 👋 I’m Ada, Cleer’s AI assistant. I can help with payments, releases, disputes and fees. What do you need?');
+
+  @override
+  SupportChatState build() {
+    ref.onDispose(() => _sub?.cancel());
+    Future.microtask(_load);
+    return SupportChatState(messages: [_hello]);
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = Map<String, dynamic>.from(await runGrowth(ref.read(growthRepositoryProvider), 'supportThread'));
+      final t = Map<String, dynamic>.from(r['thread']);
+      final msgs = [for (final m in (r['messages'] as List? ?? [])) SupportMessage.fromJson(m)];
+      final human = t['status'] == 'WAITING_HUMAN' || t['status'] == 'HUMAN';
+      if (!ref.mounted) return;
+      state = state.copyWith(threadId: t['id'], messages: [_hello, ...msgs], isHuman: human, agentName: t['assignedAdminName'] ?? (human ? 'Cleer support' : 'Ada'));
+      _sub?.cancel();
+      _sub = ref.read(growthRepositoryProvider).observeSupport(t['id']).listen(_onIncoming);
+    } catch (e) {
+      if (ref.mounted) state = state.copyWith(error: failureText(e));
+    }
+  }
+
+  void _onIncoming(Map<String, dynamic> j) {
+    final m = SupportMessage.fromJson(j);
+    if (state.messages.any((x) => x.id == m.id)) return;
+    // Replace the optimistic local copy of our own message.
+    final local = state.messages.where((x) => x.id.startsWith('local-') && x.sender == m.sender && x.text == m.text).firstOrNull;
+    final list = [...state.messages.where((x) => x != local), m];
+    state = state.copyWith(messages: list, isHuman: state.isHuman || m.sender == SupportSender.admin, agentName: m.sender == SupportSender.admin ? (m.senderName ?? 'Cleer support') : null);
+  }
+
+  Future<void> sendMessage(String text, {String? attachmentKey}) async {
+    final t = text.trim();
+    if ((t.isEmpty && attachmentKey == null) || state.threadId == null) return;
+    _append(SupportMessage(id: 'local-${DateTime.now().microsecondsSinceEpoch}', sender: SupportSender.user, text: t.isEmpty ? '[photo]' : t, createdAt: DateTime.now(), attachmentKey: attachmentKey));
+    final repo = ref.read(growthRepositoryProvider);
+    try {
+      if (state.isHuman || attachmentKey != null) {
+        await runGrowth(repo, 'supportSend', {'threadId': state.threadId, 'text': t, if (attachmentKey != null) 'attachmentKey': attachmentKey});
+        return;
+      }
+      state = state.copyWith(isTyping: true);
+      final r = (await repo.askSupportAgent(state.threadId!, t)).getOrThrow();
+      if (r['handoff'] == true) _onEscalated();
+      // The AI reply also arrives via subscription; append now in case the socket is slow.
+      final reply = (r['reply'] as String?) ?? '';
+      if (reply.isNotEmpty && !state.messages.any((m) => m.sender == SupportSender.ai && m.text == reply)) {
+        _append(SupportMessage(id: 'ai-${DateTime.now().microsecondsSinceEpoch}', sender: SupportSender.ai, text: reply, createdAt: DateTime.now()));
+      }
+    } catch (e) {
+      state = state.copyWith(error: failureText(e));
+    } finally {
+      if (ref.mounted) state = state.copyWith(isTyping: false);
+    }
+  }
+
+  Future<void> requestHuman() async {
+    if (state.isHuman || state.threadId == null) return;
+    await runGrowth(ref.read(growthRepositoryProvider), 'supportEscalate', {'threadId': state.threadId});
+    _onEscalated();
+  }
+
+  void _onEscalated() {
+    if (state.isHuman) return;
+    _append(SupportMessage(id: 'sys-${DateTime.now().millisecondsSinceEpoch}', sender: SupportSender.system, text: 'Connecting you to a Cleer support agent… We usually reply within a few minutes (8am–8pm).', createdAt: DateTime.now()));
+    state = state.copyWith(isHuman: true, agentName: 'Cleer support');
+  }
+
+  void _append(SupportMessage m) => state = state.copyWith(messages: [...state.messages, m]);
+}

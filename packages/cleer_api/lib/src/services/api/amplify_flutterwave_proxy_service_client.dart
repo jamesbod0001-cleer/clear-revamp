@@ -72,9 +72,12 @@ class AmplifyFlutterwaveProxyServiceClient with ApiErrorChecker {
       // Extract the Flutterwave code (e.g., "0307") passed from Lambda -> AppSync
       final String? fwCode = error.extensions?['errorType']?.toString();
 
+      // v5: Lambda errors are "CODE|Human message" (e.g. LIMIT_EXCEEDED|…). Split so the UI shows clean text.
+      final raw = error.message;
+      final bar = raw.indexOf('|');
       throw BackendException(
-        error.message,
-        code: fwCode ?? 'ProxyError',
+        bar > 0 ? raw.substring(bar + 1) : raw,
+        code: fwCode ?? (bar > 0 ? raw.substring(0, bar) : 'ProxyError'),
       );
     }
 

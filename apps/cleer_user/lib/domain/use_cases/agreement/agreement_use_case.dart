@@ -249,6 +249,12 @@ class AgreementUseCase extends _$AgreementUseCase {
             createdAgreement.copyWith(status: .awaitingFunding),
             currentUserId: initiator.id,
           );
+        } else {
+          // v7: buyer-created → wait for the seller to accept before any payment (server sets acceptBy/payBy).
+          await _agreementRepository.updateAgreement(
+            createdAgreement.copyWith(status: .awaitingRecipient),
+            currentUserId: initiator.id,
+          );
         }
         if (createdAgreement.disbursementType == .milestones) {
           List<Milestone> milestones = formData.milestones!
@@ -357,8 +363,8 @@ class AgreementUseCase extends _$AgreementUseCase {
     }
 
     // HANDLE RECIPIENT SCENARIO (The Two-Step Tracker Requirement)
-    if (agreement.initiatorRole == InitiatorRole.recipient &&
-        agreement.status == .awaitingFunding) {
+    // v7: buyer-created agreements are now also paid from AWAITING_FUNDING (after the seller accepted).
+    if (agreement.status == .awaitingFunding) {
       // Hit the 'Funded' state so the tracker picks it up
       _log.info('Transitioning to FUNDED for status tracker');
       final fundedAgreement = agreement.copyWith(status: .funded);

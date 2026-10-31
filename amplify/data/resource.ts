@@ -1,84 +1,189 @@
-import {type ClientSchema, a, defineData} from '@aws-amplify/backend';
-import {flutterwaveWebhook} from '../functions/flutterwave-webhook/resource';
-import {User} from "./models/user";
-import {Agreement} from "./models/agreement";
-import {PayoutDestination} from "./models/payout-destination";
-import {Transaction} from "./models/transaction";
-import {Milestone} from "./models/milestone";
-import {StatusHistory} from "./models/status-history";
-import {Photo} from "./custom-types/photo";
-import {previewAgreement} from "../functions/preview-agreement/resource";
-import {UserPreview} from "./custom-types/user-preview";
-import {AgreementPreview} from "./custom-types/agreement-preview";
-import {MilestonePreview} from "./custom-types/milestone-preview";
-import {joinAgreement} from "../functions/join-agreement/resource";
-import {logAgreementStatus} from "../functions/log-agreement-status/resource";
-import {logMilestoneStatus} from "../functions/log-milestone-status/resource";
-import {flutterwaveProxy} from "../functions/flutterwave-proxy/resource";
-import {Activity} from "./models/activity";
-import {generateAgreementActivity} from "../functions/generate-agreement-activity/resource";
-import {DeliveryDetails} from "./custom-types/delivery-details";
-import {PhysicalDeliveryContext} from "./custom-types/physical-delivery-context";
-import {syncMilestoneToAgreement} from "../functions/sync-milestone-to-agreement/resource";
-import {processPayouts} from "../functions/process-payouts/resource";
-import {processRefund} from "../functions/process-refund/resource";
-import {Payout} from "./models/payout";
-import {Refund} from "./models/refund";
-import {Dispute} from "./models/dispute";
-import {evaluateDeadlines} from "../functions/evaluate-deadlines/resource";
-import {logDisputeStatus} from "../functions/log-dispute-status/resource";
+import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
+import { flutterwaveWebhook } from '../functions/flutterwave-webhook/resource';
+import { User } from "./models/user";
+import { Agreement } from "./models/agreement";
+import { PayoutDestination } from "./models/payout-destination";
+import { Transaction } from "./models/transaction";
+import { Milestone } from "./models/milestone";
+import { StatusHistory } from "./models/status-history";
+import { Photo } from "./custom-types/photo";
+import { previewAgreement } from "../functions/preview-agreement/resource";
+import { UserPreview } from "./custom-types/user-preview";
+import { AgreementPreview } from "./custom-types/agreement-preview";
+import { MilestonePreview } from "./custom-types/milestone-preview";
+import { joinAgreement } from "../functions/join-agreement/resource";
+import { logAgreementStatus } from "../functions/log-agreement-status/resource";
+import { logMilestoneStatus } from "../functions/log-milestone-status/resource";
+import { flutterwaveProxy } from "../functions/flutterwave-proxy/resource";
+import { Activity } from "./models/activity";
+import { generateAgreementActivity } from "../functions/generate-agreement-activity/resource";
+import { DeliveryDetails } from "./custom-types/delivery-details";
+import { PhysicalDeliveryContext } from "./custom-types/physical-delivery-context";
+import { syncMilestoneToAgreement } from "../functions/sync-milestone-to-agreement/resource";
+import { processPayouts } from "../functions/process-payouts/resource";
+import { processRefund } from "../functions/process-refund/resource";
+import { Payout } from "./models/payout";
+import { Refund } from "./models/refund";
+import { Dispute, DisputeEvidence, DisputeMessage } from "./models/dispute";
+import { evaluateDeadlines } from "../functions/evaluate-deadlines/resource";
+import { logDisputeStatus } from "../functions/log-dispute-status/resource";
+// v1–v4
+import { Rating } from "./models/rating";
+import { Referral } from "./models/referral";
+import { PaymentLink, ReferralWithdrawal, WalletWaitlist } from "./models/payment-link";
+import { SupportThread, SupportMessage } from "./models/support";
+import { LinkEvent } from "./models/agreement.link-security";
+import { Promo, ExitSurvey } from "./models/growth";
+import { supportAiAgent } from "../functions/support-ai-agent/resource";
+// v5
+import { IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup } from "./models/kyc";
+import { Shipment, DeliveryEvent, Place, CourierQuote } from "./models/delivery";
+import { Storefront, Listing, StorefrontEligibility } from "./models/storefront";
+import { AgreementMessage } from "./models/chat";
+import { StaffMember, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult } from "./models/admin";
+import { verifyIdentity } from "../functions/verify-identity/resource";
+import { verifyBusiness } from "../functions/verify-business/resource";
+import { getAccountLimit } from "../functions/get-account-limit/resource";
+import { trackAccountVolume } from "../functions/track-account-volume/resource";
+import { deliveryAction } from "../functions/delivery-action/resource";
+import { courierWebhook } from "../functions/courier-webhook/resource";
+import { riderGateway } from "../functions/rider-gateway/resource";
+import { disputeAction } from "../functions/dispute-action/resource";
+import { scanChatMessage } from "../functions/scan-chat-message/resource";
+import { storefrontAction } from "../functions/storefront-action/resource";
+import { adminAction } from "../functions/admin-action/resource";
+import { adminQuery } from "../functions/admin-query/resource";
+import { accountAction } from "../functions/account-action/resource";
+import { growthAction } from "../functions/growth-action/resource";
+import { publicLookup } from "../functions/public-lookup/resource";
+import { trustedLink } from "../functions/trusted-link/resource";
+import { TrustedPerson, BankCheck, DataExportRequest, TrustedLinkView, StatementEmail, FeeRecovery } from "./models/v6";
+import { monthlyStatements } from "../functions/monthly-statements/resource";
 
 const schema = a.schema({
-    User,
-    Agreement,
-    PayoutDestination,
-    Milestone,
-    Transaction,
-    Photo,
-    StatusHistory,
-    Activity,
-    Payout,
-    Refund,
-    Dispute,
-    UserPreview,
-    AgreementPreview,
-    MilestonePreview,
-    DeliveryDetails,
-    PhysicalDeliveryContext,
-    getServerTime: a
-        .query()
-        .returns(a.datetime())
-        .authorization(allow => [allow.authenticated()])
-        .handler(a.handler.custom({ entry: './resolvers/get-server-time.js' })),
-    getAgreementPreview: a.query()
-        .arguments({ shortCode: a.string().required() })
-        .returns(a.ref('AgreementPreview'))
-        .authorization(allow => [allow.publicApiKey()])
-        .handler(a.handler.function(previewAgreement)),
-    joinAgreement: a.mutation()
-        .arguments({ shortCode: a.string().required() })
-        .returns(a.string()) // Returns the Agreement ID
-        .authorization(allow => [allow.authenticated()]) // Only logged-in users!
-        .handler(a.handler.function(joinAgreement)),
-    flutterwaveProxy: a
-        .mutation()
-        .arguments({
-            method: a.string().required(),
-            endpoint: a.string().required(),
-            payload: a.string(),
-            headers: a.string(),
-        })
-        .returns(a.string())
-        .authorization(allow => [allow.authenticated()])
-        .handler(a.handler.function(flutterwaveProxy)),
-}).authorization(allow => [allow.resource(logAgreementStatus), allow.resource(logMilestoneStatus),allow.resource(logDisputeStatus), allow.resource(flutterwaveWebhook), allow.resource(previewAgreement), allow.resource(joinAgreement), allow.resource(generateAgreementActivity),allow.resource(syncMilestoneToAgreement),allow.resource(processPayouts), allow.resource(processRefund), allow.resource(evaluateDeadlines)]);
+  User, Agreement, PayoutDestination, Milestone, Transaction, Photo, StatusHistory, Activity,
+  Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
+  UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
+  Rating, Referral, PaymentLink, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey,
+  IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup,
+  Shipment, DeliveryEvent, Place, CourierQuote,
+  Storefront, Listing, StorefrontEligibility,
+  AgreementMessage,
+  StaffMember, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult,
+  TrustedPerson, BankCheck, DataExportRequest, StatementEmail, FeeRecovery, TrustedLinkView, // v6
+
+  trustedLinkAction: a.mutation()
+    .arguments({ token: a.string().required(), action: a.string().required(), payload: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.publicApiKey()])
+    .handler(a.handler.function(trustedLink)),
+
+  getServerTime: a.query().returns(a.datetime())
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.custom({ entry: './resolvers/get-server-time.js' })),
+  getAgreementPreview: a.query().arguments({ shortCode: a.string().required() })
+    .returns(a.ref('AgreementPreview'))
+    .authorization(allow => [allow.publicApiKey()])
+    .handler(a.handler.function(previewAgreement)),
+  joinAgreement: a.mutation().arguments({ shortCode: a.string().required() })
+    .returns(a.string())
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(joinAgreement)),
+  flutterwaveProxy: a.mutation()
+    .arguments({ method: a.string().required(), endpoint: a.string().required(), payload: a.string(), headers: a.string() })
+    .returns(a.string())
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(flutterwaveProxy)),
+  askSupportAgent: a.mutation().arguments({ threadId: a.id().required(), message: a.string().required() })
+    .returns(a.json())
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(supportAiAgent)),
+
+  // ---- v5: identity + limits ----
+  verifyIdentity: a.mutation().arguments({ nin: a.string().required(), selfieKey: a.string().required(), idType: a.string() })
+    .returns(a.ref('IdentityResult'))
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(verifyIdentity)),
+  lookupBusiness: a.query().arguments({ type: a.string().required(), number: a.string().required() })
+    .returns(a.ref('BusinessLookup'))
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(verifyBusiness)),
+  submitBusinessVerification: a.mutation()
+    .arguments({ type: a.string().required(), number: a.string().required(), role: a.string().required(), documentKeys: a.string().array().required() })
+    .returns(a.ref('BusinessVerification'))
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(verifyBusiness)),
+  getAccountLimit: a.query().arguments({ amount: a.float() })
+    .returns(a.ref('AccountLimit'))
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(getAccountLimit)),
+
+  // ---- v5: delivery ----
+  deliveryAction: a.mutation()
+    .arguments({ agreementId: a.id().required(), action: a.string().required(), payload: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(deliveryAction)),
+
+  // ---- v5: disputes ----
+  disputeAction: a.mutation()
+    .arguments({ disputeId: a.id().required(), action: a.string().required(), payload: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(disputeAction)),
+
+  // ---- v5: storefront ----
+  getStorefrontEligibility: a.query()
+    .returns(a.ref('StorefrontEligibility'))
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(storefrontAction)),
+  storefrontAction: a.mutation().arguments({ action: a.string().required(), payload: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(storefrontAction)),
+
+  // ---- v2–v4 completions ----
+  growthAction: a.mutation().arguments({ action: a.string().required(), payload: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(growthAction)),
+  publicLookup: a.query().arguments({ kind: a.string().required(), params: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.publicApiKey(), allow.authenticated()])
+    .handler(a.handler.function(publicLookup)),
+
+  // ---- v5: self-service account (exit survey) ----
+  accountAction: a.mutation().arguments({ action: a.string().required(), payload: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(accountAction)),
+
+  // ---- v5: admin (server re-checks role permissions on every call) ----
+  adminAction: a.mutation().arguments({ action: a.string().required(), payload: a.json(), reason: a.string() })
+    .returns(a.ref('AdminResult'))
+    .authorization(allow => [allow.groups(['ADMIN'])])
+    .handler(a.handler.function(adminAction)),
+  adminQuery: a.query().arguments({ view: a.string().required(), params: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.groups(['ADMIN'])])
+    .handler(a.handler.function(adminQuery)),
+}).authorization(allow => [
+  allow.resource(logAgreementStatus), allow.resource(logMilestoneStatus), allow.resource(logDisputeStatus),
+  allow.resource(flutterwaveWebhook), allow.resource(flutterwaveProxy), allow.resource(previewAgreement), allow.resource(joinAgreement),
+  allow.resource(generateAgreementActivity), allow.resource(syncMilestoneToAgreement), allow.resource(processPayouts),
+  allow.resource(monthlyStatements), // v6 F7
+  allow.resource(processRefund), allow.resource(evaluateDeadlines), allow.resource(supportAiAgent),
+  allow.resource(verifyIdentity), allow.resource(verifyBusiness), allow.resource(getAccountLimit), allow.resource(trackAccountVolume),
+  allow.resource(deliveryAction), allow.resource(courierWebhook), allow.resource(riderGateway), allow.resource(disputeAction),
+  allow.resource(scanChatMessage), allow.resource(storefrontAction), allow.resource(adminAction), allow.resource(adminQuery), allow.resource(accountAction), allow.resource(growthAction), allow.resource(publicLookup),
+]);
 
 export type Schema = ClientSchema<typeof schema>;
 
 export const data = defineData({
-    schema,
-    authorizationModes: {
-        defaultAuthorizationMode: 'userPool',
-        apiKeyAuthorizationMode: { expiresInDays: 365 },
-    },
+  schema,
+  authorizationModes: {
+    defaultAuthorizationMode: 'userPool',
+    apiKeyAuthorizationMode: { expiresInDays: 365 },
+  },
 });

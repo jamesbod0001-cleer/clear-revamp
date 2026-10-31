@@ -1,0 +1,66 @@
+/**
+ * Provider-agnostic SMS / USSD / voice for riders on basic phones (Termii, Africa's Talking, Twilio…).
+ * Outbound: sendSms + callWithOtp. Inbound: parseInbound normalises USSD sessions, SMS replies and IVR digits.
+ */
+export interface Inbound {
+  channel: 'USSD' | 'SMS' | 'VOICE';
+  phone: string;           // E.164
+  text: string;            // USSD: full "*" joined input so far ("1*ABC123*482913"); SMS: body; VOICE: DTMF digits
+  sessionId?: string;
+}
+export interface MessagingProvider {
+  name: string;
+  sendSms(to: string, body: string): Promise<void>;
+  callWithMessage(to: string, ttsText: string): Promise<void>;
+  verifyInbound(headers: Record<string, string | undefined>, rawBody: string, query?: Record<string, string | undefined>): boolean;
+  parseInbound(contentType: string, rawBody: string): Inbound;
+  /** Format a USSD reply. end=true closes the session. */
+  ussdReply(text: string, end: boolean): { statusCode: number; headers: Record<string, string>; body: string };
+  /** Voice IVR responses (optional — providers without IVR fall back to SMS). */
+  voiceMenu?(prompt: string, callbackUrl: string): { statusCode: number; headers: Record<string, string>; body: string };
+  voiceSay?(text: string): { statusCode: number; headers: Record<string, string>; body: string };
+}
+
+const toE164 = (p: string) => p.startsWith('+') ? p : p.startsWith('0') ? `+234${p.slice(1)}` : `+${p}`;
+
+/** Africa's Talking-style form payloads (sessionId, phoneNumber, text). Works as a template for others. */
+class FormMessaging implements MessagingProvider {
+  constructor(public name: string, private apiKey: string, private username: string, private senderId: string) {}
+  async sendSms(to: string, body: string) {
+    if (this.name === 'mock') { console.log('[SMS mock]', to, body); return; }
+    // TODO(vendor): POST to the SMS endpoint with this.apiKey / this.username / this.senderId.
+    const res = await fetch(process.env.MESSAGING_SMS_URL!, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', apiKey: this.apiKey },
+      body: JSON.stringify({ username: this.username, to, from: this.senderId, message: body, sms: body, api_key: this.apiKey }),
+    });
+    if (!res.ok) throw new Error(`SMS failed ${res.status}`);
+  }
+  async callWithMessage(to: string, tts: string) {
+    if (this.name === 'mock') { console.log('[VOICE mock]', to, tts); return; }
+    const res = await fetch(process.env.MESSAGING_VOICE_URL!, { method: 'POST', headers: { 'Content-Type': 'application/json', apiKey: this.apiKey }, body: JSON.stringify({ to, text: tts, api_key: this.apiKey }) });
+    if (!res.ok) throw new Error(`Voice failed ${res.status}`);
+  }
+  verifyInbound(h: Record<string, string | undefined>, _raw?: string, q?: Record<string, string | undefined>) {
+    const secret = process.env.MESSAGING_INBOUND_SECRET;
+    if (this.name === 'mock') return !secret || h['x-cleer-inbound-secret'] === secret || q?.secret === secret;
+    return !!secret && (h['x-cleer-inbound-secret'] === secret || q?.secret === secret); // set this as a custom header / query param in the vendor console
+  }
+  parseInbound(contentType: string, raw: string): Inbound {
+    const p: Record<string, string> = contentType.includes('json') ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw));
+    if (p.sessionId && p.serviceCode !== undefined) return { channel: 'USSD', phone: toE164(p.phoneNumber), text: p.text ?? '', sessionId: p.sessionId };
+    if (p.dtmfDigits !== undefined) return { channel: 'VOICE', phone: toE164(p.callerNumber ?? p.phoneNumber), text: p.dtmfDigits, sessionId: p.sessionId };
+    return { channel: 'SMS', phone: toE164(p.from ?? p.sender ?? p.phoneNumber), text: (p.text ?? p.message ?? '').trim() };
+  }
+  ussdReply(text: string, end: boolean) {
+    return { statusCode: 200, headers: { 'Content-Type': 'text/plain' }, body: `${end ? 'END' : 'CON'} ${text}` };
+  }
+}
+
+import { AfricasTalkingMessaging } from './africastalking';
+
+export function getMessaging(): MessagingProvider {
+  const name = process.env.MESSAGING_PROVIDER ?? 'mock';
+  if (name === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod') throw new Error('Mock messaging is not allowed in prod');
+  if (name === 'africastalking') return new AfricasTalkingMessaging(process.env.MESSAGING_USERNAME!, process.env.MESSAGING_API_KEY!, process.env.MESSAGING_SENDER_ID, process.env.MESSAGING_VOICE_NUMBER);
+  return new FormMessaging(name, process.env.MESSAGING_API_KEY ?? '', process.env.MESSAGING_USERNAME ?? '', process.env.MESSAGING_SENDER_ID ?? 'Cleer');
+}

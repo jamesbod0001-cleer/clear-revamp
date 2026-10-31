@@ -1,23 +1,17 @@
-import {defineAuth} from '@aws-amplify/backend';
+import { defineAuth } from '@aws-amplify/backend';
 
 /**
- * Define and configure your auth resource
- * @see https://docs.amplify.aws/gen2/build-a-backend/auth
+ * v5: staff groups. Every staff member is in ADMIN plus exactly one role group.
+ * Role → permission mapping lives in amplify/functions/shared/admin-permissions.ts (server is the source of truth).
  */
 export const auth = defineAuth({
-    loginWith: {
-        phone: true,
-    },
-    userAttributes: {
-        phoneNumber: {
-            required: true,
-            mutable: true,
-        },
-        email: {
-            required: false,
-            mutable: true,
-        },
-        givenName: {required: true},
-        familyName: {required: true},
-    },
+  loginWith: { phone: true, email: true },
+  userAttributes: {
+    phoneNumber: { required: true, mutable: true },
+    email: { required: false, mutable: true },
+    givenName: { required: true, mutable: true },
+    familyName: { required: true, mutable: true },
+  },
+  groups: ['ADMIN', 'SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'],
+  multifactor: { mode: 'OPTIONAL', totp: true, sms: true },
 });

@@ -1,0 +1,123 @@
+import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
+import 'package:cleer_core/models/v5/v5_models.dart';
+import 'package:cleer_ui/cleer_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:gap/gap.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+/// Route: AgreementChatRoute (/agreements/details/:id/chat). Saved as dispute evidence.
+/// Off-platform payment attempts are flagged server-side (scan-chat-message) and a warning appears for both sides.
+class AgreementChatScreen extends HookConsumerWidget {
+  const AgreementChatScreen({super.key, required this.agreementId});
+  final String agreementId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(agreementChatProvider(agreementId));
+    final agreement = ref.watch(agreementDetailsProvider(agreementId)).value;
+    final me = ref.watch(userProfileProvider).value;
+    final c = useTextEditingController();
+    final scroll = useScrollController();
+    final sending = useState(false);
+    useListenable(c);
+    final other = agreement == null ? null : (agreement.sender?.id == me?.id ? agreement.recipient : agreement.sender);
+
+    useEffect(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent); });
+      return null;
+    }, [async.value?.length]);
+
+    Future<void> send({String? photoKey}) async {
+      final participants = agreement?.participants ?? [];
+      if (participants.isEmpty) return;
+      final body = c.text.trim();
+      if (body.isEmpty && photoKey == null) return;
+      sending.value = true;
+      try {
+        await ref.read(agreementChatProvider(agreementId).notifier).send(participants: participants, body: body.isEmpty ? null : body, photoKey: photoKey);
+        c.clear();
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      } finally {
+        sending.value = false;
+      }
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6F7F9),
+      appBar: AppBar(backgroundColor: const Color(0xFFF6F7F9), title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(other?.firstName ?? 'Chat', style: context.typo.titleMedium),
+        if (agreement != null) Text(agreement.description, style: context.typo.bodySmall, overflow: TextOverflow.ellipsis),
+      ])),
+      body: Column(children: [
+        Container(
+          width: double.infinity, margin: const EdgeInsets.fromLTRB(16, 0, 16, 8), padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.color.outline)),
+          child: Row(children: [PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill), size: 16, color: context.color.primary), const Gap(8),
+            Expanded(child: Text('Keep payments in Cleer. This chat is saved and can be used as evidence.', style: context.typo.bodySmall))]),
+        ),
+        Expanded(child: async.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: Text(failureText(e))),
+          data: (msgs) => msgs.isEmpty
+              ? Center(child: Text('Say hello and agree on delivery details.', style: context.typo.bodyMedium))
+              : ListView.builder(controller: scroll, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: msgs.length, itemBuilder: (_, i) => _Msg(m: msgs[i], mine: msgs[i].senderId == me?.id)),
+        )),
+        SafeArea(top: false, child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
+          child: Row(children: [
+            IconButton(icon: const Icon(Icons.add_a_photo_outlined), onPressed: sending.value ? null : () async {
+              final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 80);
+              if (f == null) return;
+              final key = await ref.uploadProof(f, folder: 'deliveries', scope: 'chat-$agreementId');
+              await send(photoKey: key);
+            }),
+            Expanded(child: TextField(controller: c, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Message'))),
+            const Gap(6),
+            IconButton.filled(onPressed: c.text.trim().isEmpty || sending.value ? null : () => send(), icon: const Icon(Icons.send)),
+          ]),
+        )),
+      ]),
+    );
+  }
+}
+
+class _Msg extends StatelessWidget {
+  const _Msg({required this.m, required this.mine});
+  final ChatMessage m;
+  final bool mine;
+  @override
+  Widget build(BuildContext context) {
+    final t = DateFormat('h:mm a').format(m.createdAt);
+    if (m.kind == ChatKind.warning || m.kind == ChatKind.system) {
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 8), padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: m.kind == ChatKind.warning ? const Color(0xFFFBEEF2) : context.color.grayComponent, borderRadius: BorderRadius.circular(12)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          PhosphorIcon(m.kind == ChatKind.warning ? PhosphorIcons.warning(PhosphorIconsStyle.fill) : PhosphorIcons.info(), size: 18, color: m.kind == ChatKind.warning ? const Color(0xFF9F1B1D) : null),
+          const Gap(8), Expanded(child: Text(m.body ?? '', style: context.typo.bodySmall)),
+        ]),
+      );
+    }
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.all(10), constraints: const BoxConstraints(maxWidth: 290),
+        decoration: BoxDecoration(color: mine ? context.color.secondary : context.color.white, borderRadius: BorderRadius.circular(14), border: m.flagged ? Border.all(color: const Color(0xFF9F1B1D)) : Border.all(color: context.color.outline)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          if (m.photoKey != null) SizedBox(width: 200, height: 200, child: ProofThumbs(keys: [m.photoKey!])),
+          if (m.body != null) Text(m.body!, style: context.typo.bodyMedium.copyWith(color: mine ? context.color.white : null)),
+          const Gap(2),
+          Text(t, style: context.typo.labelSmall.copyWith(color: mine ? context.color.white : context.color.grey800)),
+        ]),
+      ),
+    );
+  }
+}

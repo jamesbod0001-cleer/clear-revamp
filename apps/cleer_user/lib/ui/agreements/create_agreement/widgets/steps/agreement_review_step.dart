@@ -1,6 +1,7 @@
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
@@ -397,7 +398,12 @@ class AgreementReviewStep extends HookConsumerWidget {
                   children: [
                     Gap(Dimens.spacing.sp30),
                     PrimaryButton(
-                      onPressed: () => viewModel.initiateAgreement(),
+                      onPressed: () async {
+                        // v5 — account limit (₦10k / ₦1m / ₦20m lifetime). Server re-checks.
+                        final amount = double.tryParse(formData?.amount ?? '') ?? 0;
+                        if (!await ensureWithinLimit(context, ref, amount)) return;
+                        viewModel.initiateAgreement();
+                      },
                       child: Text(
                         type == .send ? l10n.confirmAndPay : l10n.confirm,
                       ),

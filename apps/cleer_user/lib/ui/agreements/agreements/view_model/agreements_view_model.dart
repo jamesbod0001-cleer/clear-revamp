@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer_core/models/agreement/agreement.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/ui/agreements/agreements/state/agreements_state.dart';
@@ -9,39 +11,37 @@ part 'agreements_view_model.g.dart';
 @Riverpod(keepAlive: true)
 class AgreementsViewModel extends _$AgreementsViewModel {
   @override
-  AgreementsState build() {
-    // Initial state
-    return const AgreementsState();
-  }
+  AgreementsState build() => const AgreementsState();
 
-  void setTabIndex(int index) {
-    state = state.copyWith(selectedTabIndex: index);
-  }
+  void setTabIndex(int index) => state = state.copyWith(selectedTabIndex: index);
+  void setFilter(OngoingAgreementFilter filter) => state = state.copyWith(ongoingFilter: filter);
+  void setSearchQuery(String q) => state = state.copyWith(searchQuery: q.trim());
 
-  void setFilter(OngoingAgreementFilter filter) {
-    state = state.copyWith(ongoingFilter: filter);
-  }
+  /// Used by the Home summary counters to deep-link into a filtered list.
+  void openWithFilter(OngoingAgreementFilter filter) =>
+      state = state.copyWith(selectedTabIndex: 0, ongoingFilter: filter, searchQuery: '');
 }
 
-// --- DERIVED LIST PROVIDER ---
-// Because fetching the data relies on async Domain providers,
-// we keep the actual filtering as a separate derived provider that "watches" your ViewModel.
 @riverpod
 Future<List<Agreement>> agreementsScreenList(Ref ref) async {
-  // Watch the filter from your ViewModel!
-  final filter = ref.watch(
-    agreementsViewModelProvider.select((s) => s.ongoingFilter),
-  );
-
+  final filter = ref.watch(agreementsViewModelProvider.select((s) => s.ongoingFilter));
+  final query = ref.watch(agreementsViewModelProvider.select((s) => s.searchQuery)).toLowerCase();
   final agreements = await ref.watch(userOngoingAgreementsProvider.future);
+  final user = ref.watch(userProfileProvider).value;
 
-  // Apply the logic using the Domain's business rules
-  switch (filter) {
-    case OngoingAgreementFilter.all:
-      return agreements;
-    case OngoingAgreementFilter.needsAction:
-      return ref.watch(needsActionAgreementsProvider);
-    case OngoingAgreementFilter.awaitingOtherParty:
-      return ref.watch(awaitingOtherPartyAgreementsProvider);
-  }
+  final List<Agreement> base = switch (filter) {
+    OngoingAgreementFilter.all => agreements,
+    OngoingAgreementFilter.needsAction => ref.watch(needsActionAgreementsProvider),
+    OngoingAgreementFilter.awaitingOtherParty => ref.watch(awaitingOtherPartyAgreementsProvider),
+    OngoingAgreementFilter.sending => agreements.where((a) => a.isSentBy(user)).toList(),
+    OngoingAgreementFilter.receiving => agreements.where((a) => a.isReceivedBy(user)).toList(),
+  };
+
+  if (query.isEmpty) return base;
+  return base.where((a) {
+    final other = a.counterparty(user)?.fullName.toLowerCase() ?? '';
+    return a.description.toLowerCase().contains(query) ||
+        a.shortCode.toLowerCase().contains(query) ||
+        other.contains(query);
+  }).toList();
 }

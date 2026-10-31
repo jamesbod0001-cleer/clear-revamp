@@ -4,28 +4,18 @@
     "details": [
       {
         "appID": "3A496QKS9C.com.cleerpayments.cleer",
-        "appIDs": [
-          "3A496QKS9C.com.cleerpayments.cleer"
-        ],
-        "paths": [
-          "NOT /close_payment.html",
-          "/a/*"
-        ],
+        "appIDs": ["3A496QKS9C.com.cleerpayments.cleer"],
+        "paths": ["NOT /close_payment.html", "/a/*", "/p/*", "/s/*", "/r/*", "/verify_link"],
         "components": [
-          {
-            "/": "/close_payment.html",
-            "exclude": true
-          },
-          {
-            "/": "/a/*"
-          }
+          { "/": "/close_payment.html", "exclude": true },
+          { "/": "/a/*" },
+          { "/": "/p/*" },
+          { "/": "/s/*" },
+          { "/": "/r/*" },
+          { "/": "/verify_link" }
         ]
       }
     ]
   },
-  "webcredentials": {
-    "apps": [
-      "3A496QKS9C.com.cleerpayments.cleer"
-    ]
-  }
+  "webcredentials": { "apps": ["3A496QKS9C.com.cleerpayments.cleer"] }
 }

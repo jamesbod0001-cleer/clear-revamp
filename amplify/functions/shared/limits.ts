@@ -1,0 +1,43 @@
+import { createHmac } from 'node:crypto';
+import { RULES } from './rules';
+
+/** Account limits are LIFETIME volume per tier (sum of agreements that reached FUNDED, either side). */
+export const TIER_LIMITS = RULES.limits;
+export type Tier = keyof typeof TIER_LIMITS;
+const NEXT: Record<Tier, Tier | null> = { PHONE: 'NIN', NIN: 'BUSINESS', BUSINESS: null };
+
+export const tierOf = (u: { kycTier?: string | null }): Tier =>
+  (u.kycTier === 'NIN' || u.kycTier === 'BUSINESS') ? u.kycTier : 'PHONE';
+
+export function describeLimit(user: { kycTier?: string | null; lifetimeVolume?: number | null }) {
+  const tier = tierOf(user);
+  const limit = TIER_LIMITS[tier];
+  const used = Math.max(0, user.lifetimeVolume ?? 0);
+  const next = NEXT[tier];
+  return { tier, limit, used, remaining: Math.max(0, limit - used), nextTier: next, nextLimit: next ? TIER_LIMITS[next] : null };
+}
+
+export class LimitExceededError extends Error {
+  constructor(public userId: string, public tier: Tier, public remaining: number) {
+    super(`LIMIT_EXCEEDED|${tier} accounts can transact ₦${TIER_LIMITS[tier].toLocaleString('en-NG')} in total. Remaining ₦${remaining.toLocaleString('en-NG')}. Verify your NIN to continue.`);
+    this.name = 'LIMIT_EXCEEDED';
+  }
+}
+
+export async function assertWithinLimit(client: any, userId: string, amount: number) {
+  const { data: user } = await client.models.User.get({ id: userId });
+  if (!user) throw new Error('USER_NOT_FOUND');
+  if (user.accountStatus === 'FROZEN' || user.accountStatus === 'CLOSED') {
+    const e = new Error('ACCOUNT_RESTRICTED|Your account is restricted. Contact support.'); e.name = 'ACCOUNT_RESTRICTED'; throw e;
+  }
+  const d = describeLimit(user);
+  if (amount > d.remaining) throw new LimitExceededError(userId, d.tier, d.remaining);
+  return d;
+}
+
+/** Both parties must have headroom before money moves. */
+export async function assertAgreementWithinLimits(client: any, agreement: { amount: number; senderId?: string | null; recipientId?: string | null }) {
+  for (const id of [agreement.senderId, agreement.recipientId]) if (id) await assertWithinLimit(client, id, agreement.amount);
+}
+
+export const hmac = (value: string, pepper: string) => createHmac('sha256', pepper).update(value).digest('hex');

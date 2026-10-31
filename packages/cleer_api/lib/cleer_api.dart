@@ -16,6 +16,7 @@ export 'src/repositories/media/media_repository_provider.dart';
 export 'src/repositories/network/network_repository_provider.dart';
 export 'src/repositories/storage/storage_repository_provider.dart';
 export 'src/repositories/push/push_notification_repository_provider.dart';
+export 'src/repositories/api/v5/amplify_v5_repositories_impl.dart' show kycRepositoryProvider, deliveryRepositoryProvider, disputeCaseRepositoryProvider, storefrontRepositoryProvider, chatRepositoryProvider, growthRepositoryProvider, Box;
 
 // Export the Service Clients / Providers
 export 'src/services/amplify_providers.dart';

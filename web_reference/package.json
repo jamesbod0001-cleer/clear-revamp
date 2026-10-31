@@ -1,0 +1,1 @@
+{ "name": "cleer-web-reference", "private": true, "type": "module", "scripts": { "test": "node --test tests", "start": "npx serve ." } }

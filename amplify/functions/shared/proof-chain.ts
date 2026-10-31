@@ -1,0 +1,45 @@
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+
+export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+
+/** Appends a DeliveryEvent whose hash covers the previous event → tamper-evident proof chain. */
+export async function appendDeliveryEvent(client: any, shipment: any, ev: {
+  type: string; source: string; actorId?: string; note?: string; mediaKeys?: string[];
+  lat?: number; lng?: number; accuracyM?: number; occurredAt?: string;
+}) {
+  const occurredAt = ev.occurredAt ?? new Date().toISOString();
+  const prevHash = shipment.lastEventHash ?? '';
+  const body = JSON.stringify({ s: shipment.id, t: ev.type, src: ev.source, a: ev.actorId ?? null, n: ev.note ?? null, m: ev.mediaKeys ?? [], lat: ev.lat ?? null, lng: ev.lng ?? null, at: occurredAt });
+  const hash = sha256(prevHash + body);
+  const { data, errors } = await client.models.DeliveryEvent.create({
+    shipmentId: shipment.id, agreementId: shipment.agreementId, ...ev, occurredAt, prevHash, hash,
+    participants: shipment.participants, createdAt: new Date().toISOString(),
+  });
+  if (errors?.length) throw new Error(`DeliveryEvent create failed: ${errors[0].message}`);
+  const patch: any = { id: shipment.id, lastEventHash: hash };
+  if (ev.lat != null && ev.lng != null) Object.assign(patch, { lastLat: ev.lat, lastLng: ev.lng, lastLocationAt: occurredAt });
+  await client.models.Shipment.update(patch);
+  shipment.lastEventHash = hash;
+  return data;
+}
+
+/** Re-computes the chain; used by admin "Verify proof chain". */
+export function verifyChain(events: any[]) {
+  let prev = '';
+  for (const e of [...events].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))) {
+    const body = JSON.stringify({ s: e.shipmentId, t: e.type, src: e.source, a: e.actorId ?? null, n: e.note ?? null, m: e.mediaKeys ?? [], lat: e.lat ?? null, lng: e.lng ?? null, at: e.occurredAt });
+    if (e.prevHash !== prev || sha256(prev + body) !== e.hash) return { ok: false, brokenAt: e.id };
+    prev = e.hash;
+  }
+  return { ok: true };
+}
+
+export const sixDigitCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
+const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const riderRef = () => Array.from({ length: 6 }, () => REF_ALPHABET[randomInt(0, REF_ALPHABET.length)]).join('');
+
+export function codeMatches(input: string, hash?: string | null) {
+  if (!hash) return false;
+  const a = Buffer.from(sha256(input.trim())), b = Buffer.from(hash);
+  return a.length === b.length && timingSafeEqual(a, b);
+}

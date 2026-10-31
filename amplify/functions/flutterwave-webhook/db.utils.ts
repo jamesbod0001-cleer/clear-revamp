@@ -2,6 +2,7 @@ import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
 import { createActivityRecord } from '../shared/activity.utils';
+import { deliverByFor } from '../shared/cancel';
 import { formatCurrency } from '../shared/currency.utils';
 
 const logger = new Logger({ serviceName: "db-utils" });
@@ -247,4 +248,28 @@ export async function updateRefundFailed(refundId: string, failureReason: string
         failureReason: failureReason
     });
     if (refundUpdate.errors) logger.error('Failed to update Refund to FAILED', { errors: refundUpdate.errors });
+}
+
+// ---------------- v7 ----------------
+
+export async function setFundedClock(agreement: any) {
+    const now = Date.now();
+    const { errors } = await client.models.Agreement.update({ id: agreement.id, fundedAt: new Date(now).toISOString(), deliverBy: deliverByFor(agreement, now) } as any);
+    if (errors) logger.error('Failed to set fundedAt/deliverBy', { errors });
+}
+
+export async function markTransactionSuccessfulOnly(transactionId: string, gatewayFee?: number | null, chargeId?: string | null) {
+    const { errors } = await client.models.Transaction.update({ id: transactionId, status: 'SUCCESSFUL', ...(chargeId ? { flutterwaveId: chargeId } : {}), ...(gatewayFee != null ? { gatewayFee } : {}) });
+    if (errors) logger.error('Failed to mark late transaction', { errors });
+}
+
+/** Paid after cancel/expiry: finance refunds it in full (Cleer absorbs the fee; the buyer acted in good faith). */
+export async function flagLatePayment(agreement: any, transaction: any) {
+    logger.warn(`Late payment on ${agreement.status} agreement ${agreement.id}`);
+    await client.models.ExceptionCase.create({
+        kind: 'OTHER', severity: 'HIGH', status: 'OPEN', agreementId: agreement.id, userId: agreement.senderId ?? agreement.initiatorId,
+        summary: `Payment of ₦${transaction.amount} arrived after the agreement was ${agreement.status}`,
+        suggestedAction: 'Refund in full from Admin → Transactions → Refund (fee to buyer: yes). Check the virtual account expiry setting.',
+        createdAt: new Date().toISOString(),
+    });
 }

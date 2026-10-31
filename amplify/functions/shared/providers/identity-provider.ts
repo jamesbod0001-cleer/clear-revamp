@@ -1,0 +1,97 @@
+/**
+ * Provider-agnostic identity verification. Pick a vendor later by setting IDENTITY_PROVIDER and
+ * implementing one adapter below (Dojah, Prembly/IdentityPass, Smile ID, VerifyMe all expose
+ * "NIN lookup + selfie face-match" and "CAC lookup" endpoints). 'mock' is for sandbox only.
+ */
+export interface NinResult {
+  found: boolean;
+  firstName?: string; lastName?: string; middleName?: string; dob?: string;
+  faceMatchScore?: number;  // 0..1
+  livenessScore?: number;   // 0..1
+  ref?: string;
+}
+export interface CacResult {
+  found: boolean;
+  name?: string; status?: string; type?: 'BN' | 'RC';
+  people?: { name: string; role: string }[];
+}
+export interface IdentityProvider {
+  name: string;
+  verifyNinWithSelfie(nin: string, selfieJpeg: Buffer): Promise<NinResult>;
+  /** v6 · BVN (NIBSS) + selfie. Same result shape as NIN. */
+  verifyBvnWithSelfie(bvn: string, selfieJpeg: Buffer): Promise<NinResult>;
+  lookupCac(type: 'BN' | 'RC', number: string): Promise<CacResult>;
+}
+
+class MockIdentityProvider implements IdentityProvider {
+  name = 'mock';
+  async verifyNinWithSelfie(nin: string): Promise<NinResult> {
+    if (nin.endsWith('0000')) return { found: false };
+    return { found: true, firstName: 'TUNDE', lastName: 'BAKARE', faceMatchScore: nin.endsWith('9999') ? 0.4 : 0.93, livenessScore: 0.97, ref: `mock_${Date.now()}` };
+  }
+  async verifyBvnWithSelfie(bvn: string, selfie: Buffer): Promise<NinResult> { return this.verifyNinWithSelfie(bvn); }
+  async lookupCac(type: 'BN' | 'RC', number: string): Promise<CacResult> {
+    if (number.endsWith('000')) return { found: false };
+    return { found: true, type, name: type === 'BN' ? 'TUNDE’S GADGETS ENTERPRISES' : 'TUNDE GADGETS LIMITED', status: 'ACTIVE', people: [{ name: 'TUNDE BAKARE', role: type === 'BN' ? 'proprietor' : 'director' }] };
+  }
+}
+
+/**
+ * Template for a real vendor. Fill the two request builders + response mappers from the vendor's docs.
+ * Keep all vendor-specific field names inside this class.
+ */
+class HttpIdentityProvider implements IdentityProvider {
+  constructor(public name: string, private baseUrl: string, private apiKey: string, private appId?: string) {}
+  private async post(path: string, body: unknown) {
+    const res = await fetch(`${this.baseUrl}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: this.apiKey, ...(this.appId ? { AppId: this.appId } : {}) },
+      body: JSON.stringify(body),
+    });
+    const json: any = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(json?.message ?? `HTTP ${res.status}`); e.name = 'PROVIDER_ERROR'; throw e; }
+    return json;
+  }
+  async verifyNinWithSelfie(nin: string, selfieJpeg: Buffer): Promise<NinResult> {
+    // TODO(vendor): set path + map fields.
+    const r = await this.post(process.env.IDENTITY_NIN_PATH ?? '/nin/selfie', { nin, selfie_image: selfieJpeg.toString('base64') });
+    const e = r.entity ?? r.data ?? r;
+    return {
+      found: !!(e.first_name ?? e.firstName),
+      firstName: e.first_name ?? e.firstName, lastName: e.last_name ?? e.lastName ?? e.surname, middleName: e.middle_name,
+      dob: e.date_of_birth ?? e.dob,
+      faceMatchScore: normScore(e.selfie_verification?.confidence_value ?? e.face_match?.score),
+      livenessScore: normScore(e.liveness?.score ?? 1),
+      ref: r.reference ?? r.id,
+    };
+  }
+  async verifyBvnWithSelfie(bvn: string, selfieJpeg: Buffer): Promise<NinResult> {
+    const r = await this.post(process.env.IDENTITY_BVN_PATH ?? '/bvn/selfie', { bvn, selfie_image: selfieJpeg.toString('base64') });
+    const e = r.entity ?? r.data ?? r;
+    return {
+      found: !!(e.first_name ?? e.firstName), firstName: e.first_name ?? e.firstName, lastName: e.last_name ?? e.lastName, middleName: e.middle_name,
+      dob: e.date_of_birth ?? e.dob, faceMatchScore: normScore(e.selfie_verification?.confidence_value ?? e.face_match?.score), livenessScore: normScore(e.liveness?.score ?? 1), ref: r.reference ?? r.id,
+    };
+  }
+  async lookupCac(type: 'BN' | 'RC', number: string): Promise<CacResult> {
+    const r = await this.post(process.env.IDENTITY_CAC_PATH ?? '/cac', { rc_number: number, company_type: type });
+    const e = r.entity ?? r.data ?? r;
+    return {
+      found: !!(e.company_name ?? e.name), type, name: e.company_name ?? e.name, status: e.status,
+      people: (e.affiliates ?? e.directors ?? []).map((p: any) => ({ name: p.name ?? `${p.first_name} ${p.last_name}`, role: (p.type ?? p.role ?? '').toLowerCase() })),
+    };
+  }
+}
+const normScore = (v: any) => v == null ? undefined : (v > 1 ? v / 100 : v);
+
+import { DojahIdentityProvider } from './dojah';
+
+export function getIdentityProvider(): IdentityProvider {
+  const name = process.env.IDENTITY_PROVIDER ?? 'mock';
+  if (name === 'mock') {
+    if (process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod') throw new Error('Mock identity provider is not allowed in prod');
+    return new MockIdentityProvider();
+  }
+  if (name === 'dojah') return new DojahIdentityProvider(process.env.IDENTITY_BASE_URL || 'https://api.dojah.io', process.env.IDENTITY_API_KEY!, process.env.IDENTITY_APP_ID!);
+  return new HttpIdentityProvider(name, process.env.IDENTITY_BASE_URL!, process.env.IDENTITY_API_KEY!, process.env.IDENTITY_APP_ID);
+}

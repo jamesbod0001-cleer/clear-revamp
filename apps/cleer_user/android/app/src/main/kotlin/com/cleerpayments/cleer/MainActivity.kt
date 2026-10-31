@@ -1,5 +1,6 @@
 package com.cleerpayments.cleer
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// v2: local_auth (biometric quick unlock) requires FlutterFragmentActivity.
+class MainActivity : FlutterFragmentActivity()

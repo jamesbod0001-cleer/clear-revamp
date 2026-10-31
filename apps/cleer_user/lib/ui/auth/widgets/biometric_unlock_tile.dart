@@ -1,0 +1,47 @@
+import 'package:cleer/domain/services/biometric_service.dart';
+import 'package:cleer_ui/cleer_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:gap/gap.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+/// Opt-in shown on the Create Password step and in Profile → Security.
+class BiometricUnlockTile extends ConsumerWidget {
+  const BiometricUnlockTile({super.key, this.subtitle = 'Skip the password next time on this phone'});
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(biometricEnabledProvider).value ?? false;
+    return Material(
+      color: context.color.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Dimens.radius.r12),
+        side: BorderSide(color: context.color.outline),
+      ),
+      child: SwitchListTile.adaptive(
+        value: enabled,
+        activeTrackColor: context.color.green700,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        secondary: PhosphorIcon(PhosphorIcons.fingerprint(PhosphorIconsStyle.duotone), color: context.color.secondary, size: 24),
+        title: Text('Unlock with biometrics', style: context.typo.titleSmall),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(subtitle, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+        ),
+        onChanged: (v) async {
+          final svc = ref.read(biometricServiceProvider);
+          if (v && !await svc.isAvailable()) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Biometrics aren’t set up on this phone')));
+            }
+            return;
+          }
+          if (v && !await svc.unlock(reason: 'Confirm to turn on biometric unlock')) return;
+          await svc.setEnabled(v);
+          ref.invalidate(biometricEnabledProvider);
+        },
+      ),
+    );
+  }
+}

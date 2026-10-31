@@ -1,0 +1,86 @@
+import { a } from "@aws-amplify/backend";
+
+/**
+ * Identity (NIN + selfie) and business (CAC) verification, plus account-limit bookkeeping.
+ * Clients only READ these; writes happen in verify-identity / verify-business / admin-action.
+ */
+export const IdentityVerification = a.model({
+  userId: a.id().required(),
+  idType: a.enum(['NIN', 'BVN']),
+  ninLast4: a.string(),
+  ninHash: a.string(),          // HMAC-SHA256(nin, NIN_PEPPER) — dedupe across accounts, never the raw NIN
+  provider: a.string(),
+  providerRef: a.string(),
+  status: a.enum(['PENDING', 'VERIFIED', 'FAILED', 'MANUAL_REVIEW']),
+  nameMatchScore: a.float(),
+  livenessScore: a.float(),
+  selfieKey: a.string(),
+  failureReason: a.string(),    // NIN_NOT_FOUND | NAME_MISMATCH | LIVENESS_FAILED | NIN_IN_USE | PROVIDER_ERROR
+  reviewedById: a.id(),
+  reviewNote: a.string(),
+  participants: a.string().array(),
+  createdAt: a.datetime(),
+}).secondaryIndexes((index) => [
+  index("userId").sortKeys(["createdAt"]).queryField("identityVerificationsByUser"),
+  index("ninHash").queryField("identityVerificationsByNinHash"),
+  index("status").sortKeys(["createdAt"]).queryField("identityVerificationsByStatus"),
+]).authorization(allow => [
+  allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
+  allow.groups(['ADMIN']).to(['read']),
+]);
+
+export const BusinessVerification = a.model({
+  userId: a.id().required(),
+  type: a.enum(['BN', 'RC']),
+  number: a.string().required(),
+  registeredName: a.string(),
+  registryStatus: a.string(),
+  role: a.string(),             // proprietor | partner | director | shareholder
+  documentKeys: a.string().array(),
+  status: a.enum(['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED']),
+  reviewedById: a.id(),
+  reviewNote: a.string(),
+  participants: a.string().array(),
+  createdAt: a.datetime(),
+}).secondaryIndexes((index) => [
+  index("userId").sortKeys(["createdAt"]).queryField("businessVerificationsByUser"),
+  index("status").sortKeys(["createdAt"]).queryField("businessVerificationsByStatus"),
+]).authorization(allow => [
+  allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
+  allow.groups(['ADMIN']).to(['read']),
+]);
+
+/** One row per (agreement, user) the first time it is FUNDED. id = `${agreementId}#${userId}` → idempotent. */
+export const VolumeLedger = a.model({
+  id: a.id().required(),
+  userId: a.id().required(),
+  agreementId: a.id().required(),
+  amount: a.float().required(),
+  createdAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [allow.groups(['ADMIN']).to(['read'])]);
+
+export const AccountLimit = a.customType({
+  tier: a.string().required(),     // PHONE | NIN | BUSINESS
+  limit: a.float().required(),
+  used: a.float().required(),
+  remaining: a.float().required(),
+  nextTier: a.string(),
+  nextLimit: a.float(),
+});
+
+export const IdentityResult = a.customType({
+  status: a.string().required(),   // VERIFIED | FAILED | MANUAL_REVIEW
+  reason: a.string(),
+  legalFirstName: a.string(),
+  legalLastName: a.string(),
+  attemptsLeft: a.integer(),
+});
+
+export const BusinessLookup = a.customType({
+  found: a.boolean().required(),
+  registeredName: a.string(),
+  registryStatus: a.string(),
+  type: a.string(),
+  number: a.string(),
+  nameOnRecord: a.boolean(),        // caller's legal name appears among proprietors/directors
+});

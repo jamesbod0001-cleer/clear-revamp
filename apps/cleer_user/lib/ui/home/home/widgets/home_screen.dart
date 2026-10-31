@@ -18,6 +18,7 @@ import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/paginated_list/paginated_list.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer/ui/home/home/widgets/quick_actions_section.dart';
+import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -268,6 +269,8 @@ class HomeScreen extends HookConsumerWidget {
                         ? Dimens.spacing.sp40
                         : Dimens.spacing.sp32,
                   ),
+                  const AccountLimitCard(),
+                  Gap(Dimens.spacing.sp16),
                   QuickActionsSection(),
                   Gap(
                     context.isMobile

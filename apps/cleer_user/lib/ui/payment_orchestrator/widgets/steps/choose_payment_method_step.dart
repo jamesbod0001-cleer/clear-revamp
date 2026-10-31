@@ -7,6 +7,8 @@ import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_vi
 import 'package:cleer/ui/payment_orchestrator/widgets/buttons.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/agreement_rejection_bottom_sheet.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/step_header.dart';
+import 'package:cleer/ui/cancel/cancel_widgets.dart' show CheckoutFeeNote;
+import 'package:cleer_core/cleer_core.dart' show FeeCalculator;
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -65,6 +67,9 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
           Column(
             children: [
               StepHeader(title: l10n.secureYourPayment),
+              // v7 · say it before they pay: the gateway fee isn’t refundable when the buyer cancels.
+              if (state.value?.agreement != null)
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: CheckoutFeeNote(fee: FeeCalculator.calculateTotalFee(state.value!.agreement.amount))),
               Gap(Dimens.spacing.sp40),
               ...methods.map(
                 (method) => Padding(

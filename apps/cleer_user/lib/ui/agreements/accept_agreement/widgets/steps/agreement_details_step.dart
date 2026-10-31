@@ -7,6 +7,7 @@ import 'package:cleer/ui/agreements/accept_agreement/view_model/accept_agreement
 import 'package:cleer/ui/agreements/accept_agreement/widgets/decline_agreement_bottom_sheet.dart';
 import 'package:cleer/ui/core/extensions/string_extensions.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -81,6 +82,8 @@ class AgreementDetailsStep extends HookConsumerWidget {
     }
 
     void handleAccept() async {
+      // v5 — account limit check before joining (join-agreement enforces it too).
+      if (previewAgreement != null && !await ensureWithinLimit(context, ref, previewAgreement.amount)) return;
       if (previewAgreement?.initiatorRole == InitiatorRole.sender) {
         await viewModel.acceptAgreementAsRecipient();
       } else if (previewAgreement?.initiatorRole == InitiatorRole.recipient) {

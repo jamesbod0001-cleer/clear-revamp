@@ -1,6 +1,7 @@
 import 'package:cleer/app.dart';
 import 'package:cleer/config/amplify_setup.dart';
 import 'package:cleer/config/push_notifications_config.dart';
+import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:flutter/material.dart';
@@ -34,10 +35,13 @@ Future<void> main() async {
     options.attachScreenshot = true;
     options.environment = AppConfig.environment;
   });
+  // v5: warm biometric flag so the first router redirect can send to /unlock.
+  final container = ProviderContainer(observers: [CleerSentryObserver()]);
+  await container.read(biometricEnabledProvider.future).catchError((_) => false);
   runApp(
     SentryWidget(
-      child: ProviderScope(
-        observers: [CleerSentryObserver()],
+      child: UncontrolledProviderScope(
+        container: container,
         child: MainApp(),
       ),
     ),

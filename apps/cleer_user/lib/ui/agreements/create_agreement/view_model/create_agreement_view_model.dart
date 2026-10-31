@@ -171,9 +171,9 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
           _log.info('Agreement initiated successfully');
           return state.value!.copyWith(
             agreement: agreement,
-            currentStep: formData.initiatorRole == .sender
-                ? CreateAgreementStep.payment
-                : CreateAgreementStep.agreementCreated,
+            // v7: nobody pays until both sides agree. Buyer-created agreements go to the seller first;
+            // the buyer pays from Agreement details once the seller accepts (48h window).
+            currentStep: CreateAgreementStep.agreementCreated,
           );
         },
         (failure) {

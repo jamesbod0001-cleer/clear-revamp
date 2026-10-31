@@ -29,6 +29,10 @@ resolution: workspace
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  local_auth: ^2.3.0
+  qr_flutter: ^4.1.0
+  geolocator: ^13.0.1
+  cross_file: ^0.3.4
   sentry_flutter: ^9.22.0
   flutter:
     sdk: flutter
@@ -95,6 +99,10 @@ dependencies:
   url_launcher: ^6.3.2
   skeletonizer: ^2.1.3
   dotted_border: ^3.1.0
+  # v6
+  pdf: ^3.11.1
+  printing: ^5.13.4
+  http: ^1.2.0
 dev_dependencies:
   sentry_dart_plugin: ^3.4.0
   flutter_test:

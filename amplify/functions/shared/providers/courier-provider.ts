@@ -1,0 +1,72 @@
+/**
+ * Provider-agnostic courier layer. Enable providers with COURIER_PROVIDERS="gig,kwik,sendbox" etc.
+ * Each adapter maps the vendor's API to these 4 calls + webhook parsing. 'mock' simulates a courier for sandbox.
+ */
+export type ShipStatus = 'BOOKED' | 'PICKED_UP' | 'IN_TRANSIT' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'FAILED' | 'CANCELLED';
+export interface Addr { name: string; address?: string; lat?: number; lng?: number; phone?: string; contactName?: string }
+export interface Quote { provider: string; serviceName: string; price: number; etaHours?: number; quoteId: string; expiresAt?: string }
+export interface Booking { providerRef: string; trackingUrl?: string; eta?: string }
+export interface CourierUpdate { providerRef: string; status: ShipStatus; lat?: number; lng?: number; note?: string; occurredAt: string; podPhotoUrl?: string }
+
+export interface CourierProvider {
+  name: string;
+  quote(pickup: Addr, dropoff: Addr, weightKg: number, valueNgn: number): Promise<Quote[]>;
+  book(quoteId: string, pickup: Addr, dropoff: Addr, meta: { agreementId: string; description: string }): Promise<Booking>;
+  cancel(providerRef: string): Promise<void>;
+  track(providerRef: string): Promise<CourierUpdate | null>;
+  /** Verify signature and normalise. Return [] if the payload is not for us. Throw on bad signature. */
+  parseWebhook(headers: Record<string, string | undefined>, rawBody: string): CourierUpdate[];
+}
+
+class MockCourier implements CourierProvider {
+  name = 'mock';
+  async quote(_p: Addr, _d: Addr, w: number): Promise<Quote[]> {
+    return [{ provider: this.name, serviceName: 'Same-day bike', price: 2500 + Math.round(w * 300), etaHours: 4, quoteId: `mq_${Date.now()}` },
+            { provider: this.name, serviceName: 'Next-day van', price: 1800 + Math.round(w * 200), etaHours: 24, quoteId: `mq_${Date.now() + 1}` }];
+  }
+  async book(): Promise<Booking> { const ref = `MOCK${Date.now()}`; return { providerRef: ref, trackingUrl: `https://example.invalid/track/${ref}` }; }
+  async cancel() {}
+  async track() { return null; }
+  parseWebhook(h: Record<string, string | undefined>, raw: string): CourierUpdate[] {
+    if (h['x-mock-signature'] !== process.env.COURIER_MOCK_SECRET) throw new Error('BAD_SIGNATURE');
+    const b = JSON.parse(raw); return [{ providerRef: b.ref, status: b.status, lat: b.lat, lng: b.lng, occurredAt: b.at ?? new Date().toISOString() }];
+  }
+}
+
+/**
+ * Adapter template. Copy per vendor (gig.ts, kwik.ts, sendbox.ts, shipbubble.ts) and fill in from their docs:
+ *   - auth header, base URL, quote/book/cancel/track endpoints
+ *   - status mapping table → ShipStatus
+ *   - webhook signature check (HMAC header) → parseWebhook
+ */
+export abstract class HttpCourier implements CourierProvider {
+  abstract name: string;
+  protected abstract statusMap: Record<string, ShipStatus>;
+  constructor(protected baseUrl: string, protected apiKey: string, protected webhookSecret: string) {}
+  protected async call(method: string, path: string, body?: unknown) {
+    const res = await fetch(`${this.baseUrl}${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` }, body: body ? JSON.stringify(body) : undefined });
+    const json: any = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(json?.message ?? `HTTP ${res.status}`); e.name = 'COURIER_ERROR'; throw e; }
+    return json;
+  }
+  abstract quote(p: Addr, d: Addr, w: number, v: number): Promise<Quote[]>;
+  abstract book(q: string, p: Addr, d: Addr, m: { agreementId: string; description: string }): Promise<Booking>;
+  abstract cancel(ref: string): Promise<void>;
+  abstract track(ref: string): Promise<CourierUpdate | null>;
+  abstract parseWebhook(h: Record<string, string | undefined>, raw: string): CourierUpdate[];
+}
+
+import { ShipbubbleCourier } from './shipbubble';
+
+const registry: Record<string, () => CourierProvider> = {
+  mock: () => new MockCourier(),
+  shipbubble: () => new ShipbubbleCourier(process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com', process.env.SHIPBUBBLE_API_KEY!),
+  // gig: () => new GigCourier(process.env.GIG_BASE_URL!, process.env.GIG_API_KEY!, process.env.GIG_WEBHOOK_SECRET!),
+  // kwik: () => new KwikCourier(...), sendbox: () => new SendboxCourier(...), shipbubble: () => new ShipbubbleCourier(...),
+};
+
+export function enabledCouriers(): CourierProvider[] {
+  const names = (process.env.COURIER_PROVIDERS ?? 'mock').split(',').map(s => s.trim()).filter(Boolean);
+  return names.filter(n => registry[n] && !(n === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod')).map(n => registry[n]());
+}
+export const courierByName = (n: string) => { const f = registry[n]; if (!f) throw new Error(`Unknown courier ${n}`); return f(); };

@@ -6,6 +6,7 @@ environment:
 
 workspace:
   - apps/cleer_user
+  - apps/cleer_admin
   - packages/cleer_ui
   - packages/cleer_core
   - packages/cleer_api
@@ -41,6 +42,17 @@ melos:
     amplify:pull:main:
       run: npx ampx generate outputs --app-id d13yzvq5dhw2v2 --branch main --format dart --out-dir apps/cleer_user/lib --profile cleer
       description: Pull the latest Main (Production) config from AWS.
+
+    amplify:admin:outputs:
+      run: npx ampx generate outputs --app-id d13yzvq5dhw2v2 --branch main --format json --out-dir apps/cleer_admin --profile cleer
+      description: Write amplify_outputs.json into the admin console (same backend).
+
+    build:admin:
+      run: |
+        melos run amplify:admin:outputs && \
+        cd apps/cleer_admin && \
+        flutter build web --release
+      description: Build the admin console (deploy build/web behind Amplify Hosting with ADMIN-group auth).
 
     amplify:models:
       run: npx ampx generate graphql-client-code --format modelgen --model-target dart --out packages/cleer_api/lib/src/models --profile cleer
@@ -95,6 +107,14 @@ melos:
         melos exec -- "rm -rf pubspec.lock" && \
         melos bootstrap
       description: 'The "Nuke" option: cleans everything, deletes locks, and re-bootstraps.'
+
+    test:
+      run: melos exec --dir-exists=test -- "flutter test"
+      description: Run Flutter tests in every package.
+
+    analyze:
+      run: melos exec -- "flutter analyze"
+      description: Static analysis across the workspace.
 
     get:
       run: melos exec -c 1 -- "flutter pub get"

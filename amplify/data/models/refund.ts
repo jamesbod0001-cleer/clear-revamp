@@ -12,6 +12,12 @@ export const Refund = a.model({
     amount: a.float().required(),
     currency: a.string().required().default('NGN'),
     reason: a.string(),
+    // v7 — fee handling (see shared/rules.ts FEE_POLICY)
+    cancelReason: a.string(),
+    paidAmount: a.float(),
+    feeKept: a.float(),
+    feeRefunded: a.boolean(),
+    createdAt: a.datetime(),
 
     // Lifecycle Status ('PENDING', 'SUCCESSFUL', 'FAILED')
     status: a.enum(['PENDING', 'SUCCESSFUL', 'FAILED']),

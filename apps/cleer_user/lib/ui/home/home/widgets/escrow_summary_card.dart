@@ -1,172 +1,135 @@
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
-import 'package:cleer_ui/widgets/trust_score_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+/// Home hero (gap 09). Deep blue card: protected amount, trust pill,
+/// two tappable stat columns and a reassurance footer.
+/// Uses literal spacing only — no tokens that may not exist in Dimens.
 class EscrowSummaryCard extends StatelessWidget {
-  final double currentlyProtectedAmount;
-  final int trustScore;
-  final int needsActionCount;
-  final int awaitingOtherPartyCount;
-  final bool isLoading;
-  final bool hasError;
-
   const EscrowSummaryCard({
     super.key,
     required this.currentlyProtectedAmount,
     required this.trustScore,
     required this.needsActionCount,
     required this.awaitingOtherPartyCount,
+    this.isNewAccount = false,
     this.isLoading = false,
     this.hasError = false,
+    this.onNeedsActionTap,
+    this.onAwaitingTap,
+    this.onTrustScoreTap,
   });
+
+  final double currentlyProtectedAmount;
+  final int trustScore;
+  final int needsActionCount;
+  final int awaitingOtherPartyCount;
+  final bool isNewAccount;
+  final bool isLoading;
+  final bool hasError;
+  final VoidCallback? onNeedsActionTap;
+  final VoidCallback? onAwaitingTap;
+  final VoidCallback? onTrustScoreTap;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final divider = context.color.blue200.withValues(alpha: .14);
+
+    Widget stat(int n, String label, Color numColor, VoidCallback? onTap) => Expanded(
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('$n', style: context.typo.titleLarge.copyWith(color: numColor)),
+                    Text(label, style: context.typo.bodySmall.copyWith(color: context.color.blue300)),
+                  ]),
+                ),
+                PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), size: 13, color: context.color.blue500),
+              ]),
+            ),
+          ),
+        );
+
     return Skeletonizer(
       enabled: isLoading && !hasError,
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.color.blue100,
-          border: .all(
-            color: context.color.blue300,
-            strokeAlign: BorderSide.strokeAlignInside,
+      child: Material(
+        color: context.color.secondary,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(l10n.currentlyProtected, style: context.typo.bodySmall.copyWith(color: context.color.blue300))),
+                _TrustPill(label: isNewAccount ? 'New account' : 'Trust $trustScore', onTap: onTrustScoreTap),
+              ]),
+              const Gap(6),
+              if (hasError)
+                Text(l10n.pleaseCheckYourInternetConnectionAndTryAgain,
+                    style: context.typo.bodySmall.copyWith(color: context.color.blue200))
+              else
+                Text('${l10n.nairaSign}${NumberFormat('#,##0').format(currentlyProtectedAmount)}',
+                    style: context.typo.headlineMedium.copyWith(color: context.color.background, fontSize: 36)),
+            ]),
           ),
-          borderRadius: .circular(Dimens.radius.r8),
-        ),
-        padding: context.isMobile
-            ? .all(Dimens.padding.p12)
-            : .symmetric(
-                horizontal: Dimens.padding.p16,
-                vertical: Dimens.padding.p12,
+          if (!hasError)
+            DecoratedBox(
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: divider))),
+              child: IntrinsicHeight(
+                child: Row(children: [
+                  stat(needsActionCount, l10n.needsYourAction, context.color.primary, onNeedsActionTap),
+                  VerticalDivider(width: 1, color: divider),
+                  stat(awaitingOtherPartyCount, l10n.awaitingOtherParty, context.color.primaryBlueLight, onAwaitingTap),
+                ]),
               ),
-        child: Column(
-          mainAxisSize: .min,
-          children: [
-            Row(
-              mainAxisAlignment: .spaceBetween,
-              crossAxisAlignment: .start,
-              children: [
-                Column(
-                  mainAxisSize: .min,
-                  crossAxisAlignment: .start,
-                  children: [
-                    Text(
-                      l10n.currentlyProtected,
-                      style: context.typo.bodySmall.copyWith(
-                        color: context.color.grey800,
-                      ),
-                    ),
-                    if (!hasError)
-                      Text(
-                        '${l10n.nairaSign}${NumberFormat('#,###.##').format(currentlyProtectedAmount)}',
-                        style:
-                            (context.isMobile
-                                    ? context.typo.headlineSmall
-                                    : context.typo.headlineMedium)
-                                .copyWith(color: context.color.grey800),
-                      )
-                    else
-                      Container(
-                        margin: .only(top: Dimens.padding.p8),
-                        padding: .symmetric(
-                          horizontal: Dimens.padding.p8,
-                          vertical: Dimens.padding.p4,
-                        ),
-                        constraints: BoxConstraints(maxWidth: 174),
-                        decoration: BoxDecoration(
-                          borderRadius: .circular(Dimens.radius.r8),
-                          color: context.color.background,
-                        ),
-                        child: Text(
-                          l10n.pleaseCheckYourInternetConnectionAndTryAgain,
-                          style: context.typo.bodySmall.copyWith(
-                            color: context.color.grey600,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                if (!hasError) TrustScoreBadge(score: trustScore),
-              ],
             ),
-            if (!hasError) ...[
-              Gap(context.isMobile ? Dimens.spacing.sp12 : Dimens.spacing.sp32),
-              Row(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: context.color.background,
-                      border: .all(
-                        color: context.color.blue200,
-                        strokeAlign: BorderSide.strokeAlignInside,
-                      ),
-                      borderRadius: .circular(Dimens.radius.r80),
-                    ),
-                    padding: .symmetric(
-                      vertical: Dimens.padding.p2,
-                      horizontal: Dimens.padding.p8,
-                    ),
-                    child: Row(
-                      children: [
-                        Text(
-                          needsActionCount.toString(),
-                          style: context.typo.bodySmall.copyWith(
-                            color: context.color.blue700,
-                          ),
-                        ),
-                        Gap(Dimens.spacing.sp4),
-                        Text(
-                          l10n.needsYourAction,
-                          style: context.typo.bodySmall.copyWith(
-                            color: context.color.grey600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Gap(Dimens.spacing.sp4),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: context.color.background,
-                      border: .all(
-                        color: context.color.blue200,
-                        strokeAlign: BorderSide.strokeAlignInside,
-                      ),
-                      borderRadius: .circular(Dimens.radius.r80),
-                    ),
-                    padding: .symmetric(
-                      vertical: Dimens.padding.p2,
-                      horizontal: Dimens.padding.p8,
-                    ),
-                    child: Row(
-                      children: [
-                        Text(
-                          awaitingOtherPartyCount.toString(),
-                          style: context.typo.bodySmall.copyWith(
-                            color: context.color.blue700,
-                          ),
-                        ),
-                        Gap(Dimens.spacing.sp4),
-                        Text(
-                          l10n.awaitingOtherParty,
-                          style: context.typo.bodySmall.copyWith(
-                            color: context.color.grey600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+          Container(
+            color: Colors.black.withValues(alpha: .25),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            child: Row(children: [
+              PhosphorIcon(PhosphorIcons.lockSimple(PhosphorIconsStyle.fill), size: 12, color: context.color.primary),
+              const Gap(6),
+              Expanded(
+                child: Text('Held in escrow until you approve · Payments by Flutterwave',
+                    style: context.typo.bodySmall.copyWith(color: context.color.blue400, fontSize: 11)),
               ),
-            ],
-          ],
-        ),
+            ]),
+          ),
+        ]),
       ),
     );
   }
+}
+
+class _TrustPill extends StatelessWidget {
+  const _TrustPill({required this.label, this.onTap});
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: context.color.primary.withValues(alpha: .12),
+        shape: StadiumBorder(side: BorderSide(color: context.color.primary.withValues(alpha: .25))),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              PhosphorIcon(PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), size: 13, color: context.color.green400),
+              const Gap(5),
+              Text(label, style: context.typo.bodySmall.copyWith(color: context.color.green400)),
+            ]),
+          ),
+        ),
+      );
 }

@@ -1,0 +1,232 @@
+import { randomInt } from 'node:crypto';
+import { Amplify } from 'aws-amplify';
+import { generateClient } from 'aws-amplify/data';
+import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
+import { env } from '$amplify/env/growth-action';
+import type { Schema } from '../../data/resource';
+import { caller, fail, isParticipant } from '../shared/auth.utils';
+import { getAccessToken, getBaseUrl } from '../shared/flutterwave.client';
+import { nameMatchScore, NAME_MATCH_AUTO } from '../shared/name-match';
+import { refreshTrust } from '../shared/trust';
+import { createActivityRecord } from '../shared/activity.utils';
+import { v6Action } from './v6-actions';
+
+const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
+Amplify.configure(resourceConfig, libraryOptions);
+const client = generateClient<Schema>();
+
+const ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';
+const rand = (n: number, alpha = ALPHA) => Array.from({ length: n }, () => alpha[randomInt(0, alpha.length)]).join('');
+const CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const shortCode = () => { const c = rand(12, CODE); return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`; };
+const MIN_WITHDRAW = 1000;
+
+/**
+ * growthAction(action, payload) — v2–v4 features that previously had TODOs.
+ *  referralSummary · withdrawReferral · createPaymentLink · myPaymentLinks · setPaymentLinkActive · createAgreementFromLink
+ *  activePromo · walletWaitlist · submitRating · revokeLink · regenerateLink · supportThread · supportSend · supportEscalate
+ */
+export const handler: Schema['growthAction']['functionHandler'] = async (event) => {
+  const { sub } = caller(event);
+  const p = typeof event.arguments.payload === 'string' ? JSON.parse(event.arguments.payload) : (event.arguments.payload ?? {});
+  const now = new Date().toISOString();
+  const out = (v: unknown) => JSON.stringify(v);
+  const { data: me } = await client.models.User.get({ id: sub });
+  if (!me) fail('USER_NOT_FOUND');
+
+  switch (event.arguments.action) {
+    // ---------------- v1: reminders + activity read state ----------------
+    case 'sendReminder': {
+      const { data: ag } = await client.models.Agreement.get({ id: p.agreementId });
+      if (!ag || ag.initiatorId !== sub) fail('NOT_FOUND');
+      if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(ag!.status!)) fail('NOT_PENDING', 'The other side already responded.');
+      if (ag!.lastReminderAt && Date.now() - Date.parse(ag!.lastReminderAt) < 12 * 3_600_000) fail('TOO_SOON', 'You can send one reminder every 12 hours.');
+      const otherId = ag!.participants?.find(x => x !== sub);
+      if (otherId) await createActivityRecord(client, otherId, 'AGREEMENT', 'Reminder', `${me!.firstName} is waiting for you on “${ag!.description}”.`, ag!.id);
+      // SMS to the invited number when the other side hasn't joined yet (dispatch-activity-notification handles push for joined users).
+      if (!otherId && ag!.invitedPhone) {
+        const { getMessaging } = await import('../shared/providers/messaging-provider');
+        await getMessaging().sendSms(ag!.invitedPhone, `Cleer: ${me!.firstName} sent you a payment agreement for "${ag!.description}". Open https://cleer.ng/a/${ag!.shortCode}`).catch(() => null);
+      }
+      await client.models.Agreement.update({ id: ag!.id, lastReminderAt: now });
+      return out({ ok: true, message: 'Reminder sent' });
+    }
+    case 'markActivitiesRead': {
+      const { data } = await client.models.Activity.list({ filter: { userId: { eq: sub }, isRead: { eq: false } }, limit: 500 });
+      await Promise.all(data.map(a => client.models.Activity.update({ id: a.id, isRead: true })));
+      return out({ ok: true, count: data.length });
+    }
+
+    // ---------------- Onboarding (call once after sign-up) ----------------
+    case 'onboard': {
+      const { data: promos } = await client.models.Promo.promosByUser({ userId: sub });
+      if (!promos.some(x => x.kind === 'FIRST_FREE')) await client.models.Promo.create({ userId: sub, kind: 'FIRST_FREE', label: 'Your first transaction is fee-free', maxAmount: 100_000, usesLeft: 1, expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), participants: [sub] });
+      const code = String(p.referralCode ?? '').trim().toUpperCase();
+      if (code && !me!.referredByCode) {
+        const { data: [referrer] } = await client.models.User.list({ filter: { referralCode: { eq: code } }, limit: 1 });
+        if (referrer && referrer.id !== sub) {
+          await client.models.User.update({ id: sub, referredByCode: code });
+          await client.models.Referral.create({ referrerId: referrer.id, refereeId: sub, code, status: 'JOINED', rewardAmount: 1000, refereeDiscount: 500, participants: [referrer.id, sub], createdAt: now });
+        }
+      }
+      return out({ ok: true });
+    }
+
+    // ---------------- Referrals ----------------
+    case 'referralSummary': {
+      let code = me.referralCode;
+      if (!code) { code = `${(me.firstName ?? 'CLEER').replace(/[^A-Za-z]/g, '').slice(0, 5).toUpperCase()}${rand(3, '23456789')}`; await client.models.User.update({ id: sub, referralCode: code }); }
+      const { data: refs } = await client.models.Referral.referralsByReferrer({ referrerId: sub }, { sortDirection: 'DESC', limit: 200 });
+      const names = await Promise.all(refs.map(async r => r.refereeId ? (await client.models.User.get({ id: r.refereeId })).data?.firstName ?? 'Friend' : 'Invited friend'));
+      return out({
+        code, earned: me.referralBalance ?? 0,
+        pending: refs.filter(r => r.status === 'JOINED').length * 1000,
+        referrals: refs.map((r, i) => ({ name: names[i], status: r.status, qualifyingAmount: r.qualifyingAmount, joinedAt: r.createdAt })),
+      });
+    }
+    case 'withdrawReferral': {
+      const amount = me.referralBalance ?? 0;
+      if (amount < MIN_WITHDRAW) fail('BELOW_MINIMUM', `You can withdraw from ₦${MIN_WITHDRAW.toLocaleString()}.`);
+      const { data: dests } = await client.models.PayoutDestination.list({ filter: { userId: { eq: sub } }, limit: 5 });
+      const legal = `${me.legalFirstName ?? me.firstName} ${me.legalLastName ?? me.lastName}`;
+      const dest = dests.find(d => nameMatchScore(legal, d.accountName) >= NAME_MATCH_AUTO);
+      if (!dest) fail('NO_PAYOUT_ACCOUNT', 'Add a payout bank account in your own name first.');
+      // Debit first (conditional on unchanged balance) so a double tap can't pay twice.
+      const { errors } = await client.models.User.update({ id: sub, referralBalance: 0 }, { condition: { referralBalance: { eq: amount } } } as any);
+      if (errors?.length) fail('TRY_AGAIN', 'Please try again.');
+      const reference = `REF-${sub.replace(/-/g, '').slice(0, 20)}-${Date.now()}`;
+      const { data: w } = await client.models.ReferralWithdrawal.create({ userId: sub, amount, reference, status: 'PENDING', participants: [sub], createdAt: now });
+      const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
+      try {
+        const token = await getAccessToken({ clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!, clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!, businessEnv });
+        const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+        if (businessEnv !== 'prod') headers['X-Scenario-Key'] = 'scenario:successful';
+        const res = await fetch(`${getBaseUrl(businessEnv)}/direct-transfers`, { method: 'POST', headers, body: JSON.stringify({ action: 'instant', type: 'bank', reference,
+          payment_instruction: { source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: amount }, recipient: { bank: { account_number: dest!.accountNumber, code: dest!.bankCode } } } }) });
+        const body: any = await res.json().catch(() => ({}));
+        if (!res.ok || body.status === 'failed') throw new Error(body?.error?.message ?? body?.message ?? `HTTP ${res.status}`);
+        await client.models.ReferralWithdrawal.update({ id: w!.id, flutterwaveId: body.data?.id });
+      } catch (e: any) {
+        await client.models.ReferralWithdrawal.update({ id: w!.id, status: 'FAILED', failureReason: e.message });
+        await client.models.User.update({ id: sub, referralBalance: amount }); // give it back
+        fail('PAYOUT_FAILED', 'We couldn’t send your earnings. Your balance is unchanged — try again later.');
+      }
+      return out({ ok: true, message: `₦${amount.toLocaleString()} is on its way to ${dest!.bankName}.` });
+    }
+
+    // ---------------- Payment links ----------------
+    case 'myPaymentLinks': {
+      const { data } = await client.models.PaymentLink.paymentLinksByOwner({ ownerId: sub }, { sortDirection: 'DESC', limit: 200 });
+      return out(data);
+    }
+    case 'createPaymentLink': {
+      const title = String(p.title ?? '').trim();
+      if (title.length < 3) fail('INVALID_TITLE', 'Add a title.');
+      const amount = p.amount == null ? null : Number(p.amount);
+      if (amount != null && !(amount >= 100)) fail('INVALID_AMOUNT', 'Minimum ₦100.');
+      const handle = (me.referralCode ?? `${me.firstName}${rand(3, '23456789')}`).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24)}-${rand(4)}`;
+      const { data } = await client.models.PaymentLink.create({ ownerId: sub, handle, slug, title, amount, category: p.category ?? 'physical_goods', active: true, views: 0, paidCount: 0, participants: [sub], createdAt: now });
+      return out(data);
+    }
+    case 'setPaymentLinkActive': {
+      const { data: l } = await client.models.PaymentLink.get({ id: p.id });
+      if (!l || l.ownerId !== sub) fail('NOT_FOUND');
+      const { data } = await client.models.PaymentLink.update({ id: l!.id, active: !!p.active });
+      return out(data);
+    }
+    case 'createAgreementFromLink': {
+      const { data: l } = await client.models.PaymentLink.get({ id: p.linkId });
+      if (!l || !l.active) fail('UNAVAILABLE', 'This link is no longer active.');
+      if (l!.ownerId === sub) fail('OWN_LINK', 'You can’t pay your own link.');
+      const amount = l!.amount ?? Number(p.amount);
+      if (!(amount >= 100)) fail('INVALID_AMOUNT', 'Minimum ₦100.');
+      const { data: dests } = await client.models.PayoutDestination.list({ filter: { userId: { eq: l!.ownerId } }, limit: 1 });
+      if (!dests.length) fail('SELLER_NO_PAYOUT', 'The seller hasn’t set up payouts yet.');
+      const { data: ag } = await client.models.Agreement.create({
+        shortCode: shortCode(), amount, currency: 'NGN', disbursementType: 'ONE_TIME', category: l!.category ?? 'physical_goods', description: l!.title,
+        participants: [sub, l!.ownerId], initiatorId: sub, initiatorRole: 'SENDER', senderId: sub, recipientId: l!.ownerId,
+        recipientAccountNumber: dests[0].accountNumber, recipientBankCode: dests[0].bankCode, status: 'AWAITING_FUNDING', paymentLinkId: l!.id, lastUpdatedBy: sub, createdAt: now,
+      });
+      return out(ag); // paidCount is incremented when FUNDED (see HANDOFF: flutterwave-webhook)
+    }
+
+    // ---------------- Promos / wallet ----------------
+    case 'activePromo': {
+      const { data } = await client.models.Promo.promosByUser({ userId: sub });
+      const live = data.filter(x => (x.usesLeft ?? 0) > 0 && (!x.expiresAt || x.expiresAt > now)).sort((a, b) => (a.expiresAt ?? '9').localeCompare(b.expiresAt ?? '9'));
+      return out(live[0] ?? null);
+    }
+    case 'walletWaitlist': {
+      await client.models.WalletWaitlist.create({ id: sub, createdAt: now }).catch(() => null);
+      return out({ ok: true, message: 'We’ll let you know when Cleer Wallet launches.' });
+    }
+
+    // ---------------- Ratings ----------------
+    case 'submitRating': {
+      const stars = Math.round(Number(p.stars));
+      if (!(stars >= 1 && stars <= 5)) fail('INVALID_STARS');
+      const { data: ag } = await client.models.Agreement.get({ id: p.agreementId });
+      if (!ag || !isParticipant(ag, sub) || ag.status !== 'RELEASED') fail('NOT_ALLOWED', 'You can rate after the funds are released.');
+      const rateeId = ag!.senderId === sub ? ag!.recipientId! : ag!.senderId!;
+      const { data: existing } = await client.models.Rating.list({ filter: { agreementId: { eq: ag!.id }, raterId: { eq: sub } } });
+      if (existing.length) fail('ALREADY_RATED');
+      await client.models.Rating.create({ agreementId: ag!.id, raterId: sub, rateeId, stars, comment: p.comment ? String(p.comment).slice(0, 500) : undefined, participants: ag!.participants, createdAt: now });
+      await refreshTrust(client, rateeId);
+      return out({ ok: true });
+    }
+
+    // ---------------- Link security (v3) ----------------
+    case 'linkStatus': {
+      const { data: ag } = await client.models.Agreement.get({ id: p.agreementId });
+      if (!ag || ag.initiatorId !== sub) fail('NOT_FOUND');
+      const { data: ev } = await client.models.LinkEvent.linkEventsByAgreement({ agreementId: ag!.id }, { sortDirection: 'DESC', limit: 50 });
+      const label: Record<string, string> = { OPENED: 'Link opened', BLOCKED_WRONG_NUMBER: 'Blocked: different phone number', ACCEPTED: 'Accepted', REVOKED: 'Revoked / regenerated', EXPIRED_ATTEMPT: 'Opened after expiry', REPORTED: 'Reported as suspicious' };
+      return out({ lockedToMasked: ag!.invitedPhone ? `${ag!.invitedPhone.slice(0, 7)}•••${ag!.invitedPhone.slice(-2)}` : 'Not locked', isRevoked: !!ag!.linkRevokedAt,
+        events: ev.map(e => ({ label: label[e.type!] ?? e.type, when: e.createdAt })) });
+    }
+    case 'revokeLink':
+    case 'regenerateLink': {
+      const { data: ag } = await client.models.Agreement.get({ id: p.agreementId });
+      if (!ag || ag.initiatorId !== sub) fail('NOT_FOUND');
+      if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(ag!.status!)) fail('TOO_LATE', 'The other side already joined.');
+      const patch = event.arguments.action === 'revokeLink'
+        ? { linkRevokedAt: now }
+        : { shortCode: shortCode(), linkRevokedAt: null, linkExpiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(), linkOpenCount: 0 };
+      const { data } = await client.models.Agreement.update({ id: ag!.id, ...patch, lastUpdatedBy: sub });
+      await client.models.LinkEvent.create({ agreementId: ag!.id, type: 'REVOKED', actorId: sub, participants: ag!.participants, createdAt: now });
+      return out(data);
+    }
+
+    // ---------------- Support thread (v2) ----------------
+    case 'supportThread': {
+      const { data: all } = await client.models.SupportThread.list({ filter: { userId: { eq: sub } }, limit: 50 });
+      let t = all.filter(x => x.status !== 'RESOLVED').sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))[0];
+      if (!t) t = (await client.models.SupportThread.create({ userId: sub, status: 'AI', subject: p.subject ?? 'Help', agreementId: p.agreementId, participants: [sub], createdAt: now })).data!;
+      const { data: msgs } = await client.models.SupportMessage.supportMessagesByThread({ threadId: t.id }, { sortDirection: 'ASC', limit: 200 });
+      return out({ thread: t, messages: msgs });
+    }
+    case 'supportSend': {
+      const { data: t } = await client.models.SupportThread.get({ id: p.threadId });
+      if (!t || t.userId !== sub) fail('NOT_FOUND');
+      if (!String(p.text ?? '').trim() && !p.attachmentKey) fail('EMPTY');
+      const { data } = await client.models.SupportMessage.create({ threadId: t!.id, sender: 'USER', senderName: me!.firstName, text: String(p.text ?? '').slice(0, 2000) || '[attachment]', attachmentKey: p.attachmentKey, participants: t!.participants, createdAt: now });
+      if (t!.status === 'RESOLVED') await client.models.SupportThread.update({ id: t!.id, status: 'WAITING_HUMAN' });
+      return out(data);
+    }
+    case 'supportEscalate': {
+      const { data: t } = await client.models.SupportThread.get({ id: p.threadId });
+      if (!t || t.userId !== sub) fail('NOT_FOUND');
+      await client.models.SupportThread.update({ id: t!.id, status: 'WAITING_HUMAN' });
+      await client.models.SupportMessage.create({ threadId: t!.id, sender: 'SYSTEM', text: 'Connecting you to a Cleer support agent…', participants: t!.participants, createdAt: now });
+      return out({ ok: true });
+    }
+    default: {
+      // v6: trusted person, bank check, banks, receipts, statements, privacy, data export
+      const r = await v6Action(client, me, sub, event.arguments.action, p);
+      if (r === undefined) fail('UNKNOWN_ACTION');
+      return out(r);
+    }
+  }
+};
+

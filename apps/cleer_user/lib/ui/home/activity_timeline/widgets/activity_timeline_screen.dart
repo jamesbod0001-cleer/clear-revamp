@@ -1,3 +1,6 @@
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/activity/activity_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -14,12 +17,14 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 
-class ActivityTimelineScreen extends ConsumerWidget {
+class ActivityTimelineScreen extends HookConsumerWidget {
   const ActivityTimelineScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    // v1/v5: opening the timeline clears the bell badge.
+    useEffect(() { markActivitiesRead(ref.read(growthRepositoryProvider)).then((_) => ref.invalidate(userActivitiesProvider)).catchError((_) {}); return null; }, const []);
 
     final user = ref.watch(userProfileProvider).value;
     final activitiesState = ref.watch(userActivitiesProvider);

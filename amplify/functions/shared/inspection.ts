@@ -1,0 +1,34 @@
+import { createActivityRecord } from './activity.utils';
+import { RULES, inspectionWindowMs, humanWindow } from './rules';
+
+/**
+ * v6 · call whenever there is proof of delivery (handover code, courier POD, buyer "Collected" at the park).
+ * Replaces the hard-coded 48h in delivery-action.markDelivered, rider-gateway and courier-webhook.
+ *  - MEETUP → PROCESSING_RELEASE now (buyer inspected before giving the code).
+ *  - Others → READY_FOR_RELEASE with releaseEligibleAt = now + window; reminders reset.
+ */
+export async function startInspection(client: any, agreement: any, actor: string, opts: { deliveryMethod?: string | null } = {}) {
+  const method = opts.deliveryMethod ?? agreement.deliveryMethod ?? null;
+  let sellerLevel: string | null = null;
+  if (agreement.recipientId) {
+    const { data: seller } = await client.models.User.get({ id: agreement.recipientId });
+    sellerLevel = seller?.level ?? null;
+  }
+  const windowMs = inspectionWindowMs({ deliveryMethod: method, isPerishable: !!agreement.isPerishable, sellerLevel });
+  const now = new Date();
+
+  if (windowMs === 0) {
+    await client.models.Agreement.update({ id: agreement.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now.toISOString(), inspectionWindowSec: 0, remindersSent: [], lastUpdatedBy: actor });
+    if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'PAYMENT', 'Handed over · funds released', 'You gave your code after checking the item, so the money went to the seller straight away.', agreement.id);
+    if (agreement.recipientId) await createActivityRecord(client, agreement.recipientId, 'PAYMENT', 'Payment released', 'The buyer confirmed the handover with their code. Your payout is on its way.', agreement.id);
+    return { windowMs, releaseEligibleAt: now.toISOString() };
+  }
+
+  const eligible = new Date(now.getTime() + windowMs).toISOString();
+  await client.models.Agreement.update({ id: agreement.id, status: 'READY_FOR_RELEASE', releaseEligibleAt: eligible, inspectionWindowSec: Math.round(windowMs / 1000), remindersSent: [], lastUpdatedBy: actor });
+  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Item delivered · check it now',
+    `You have ${humanWindow(windowMs)} to report a problem. After that the money is released to the seller and can’t be reversed.`, agreement.id);
+  return { windowMs, releaseEligibleAt: eligible };
+}
+
+export { RULES };

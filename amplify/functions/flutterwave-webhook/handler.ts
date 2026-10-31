@@ -97,12 +97,21 @@ async function processCharge(data: any) {
         logger.info(`Charge verified successfully. Updating DB for Agreement: ${transaction.agreementId}`);
         const agreement = await db.getAgreement(transaction.agreementId);
 
-        const nextStatus = agreement?.initiatorRole === 'SENDER' ? 'AWAITING_RECIPIENT' : 'FUNDED';
+        // v7: buyer-created agreements are paid only after the seller accepts (acceptedAt) → straight to FUNDED.
+        // Legacy pay-first agreements (no acceptedAt) keep the old AWAITING_RECIPIENT step.
+        const nextStatus = agreement?.initiatorRole === 'SENDER' && !agreement?.acceptedAt ? 'AWAITING_RECIPIENT' : 'FUNDED';
 
         // Extract actual app fee from Flutterwave fees breakdown if available
         const feesList: Array<{ type: string; amount: number }> = verification.data.fees || [];
         const appFee = (feesList.find(f => f.type === 'app')?.amount ?? transaction.gatewayFee) ?? undefined;
         const actualChargeId = verification.data?.id || data.id;
+
+        // v7: money arrived after the agreement was cancelled/expired (e.g. a late bank transfer). Never re-open it.
+        if (agreement && ['CANCELLED', 'REJECTED', 'RELEASED'].includes(agreement.status ?? '')) {
+            await db.markTransactionSuccessfulOnly(transaction.id, appFee, actualChargeId);
+            await db.flagLatePayment(agreement, transaction);
+            return;
+        }
 
         await db.updatePaymentSuccess(
             transaction.id,
@@ -112,6 +121,8 @@ async function processCharge(data: any) {
             appFee,
             actualChargeId
         );
+        // v7: start the delivery clock (buyer can cancel for non-delivery at deliverBy + 48h).
+        if (nextStatus === 'FUNDED' && agreement) await db.setFundedClock(agreement);
 
     } else if (flwStatus === 'failed') {
         logger.warn(`Charge verification returned failed. Marking Transaction as FAILED: ${transaction.id}`);

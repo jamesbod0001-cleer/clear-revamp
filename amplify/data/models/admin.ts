@@ -1,0 +1,71 @@
+import { a } from "@aws-amplify/backend";
+
+/** Staff directory, immutable audit trail, dual-approval queue and exception cases for the admin console. */
+export const StaffMember = a.model({
+  id: a.id().required(),            // Cognito sub
+  email: a.email().required(),
+  name: a.string().required(),
+  role: a.enum(['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS']),
+  status: a.enum(['ACTIVE', 'SUSPENDED', 'DEACTIVATED']),
+  presence: a.enum(['ONLINE', 'AWAY', 'OFFLINE']),
+  skills: a.string().array(),
+  refundLimit: a.float(),           // max ₦ this person can refund without a second approver
+  shift: a.string(),
+  permissionOverrides: a.json(),    // { "<permission>": true|false }
+  lastSeenAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [allow.groups(['ADMIN']).to(['read'])]);
+
+export const AdminAuditLog = a.model({
+  actorId: a.id().required(),
+  actorName: a.string(),
+  action: a.string().required(),    // e.g. dispute.decide, user.freeze, staff.role.change
+  targetType: a.string(),
+  targetId: a.string(),
+  before: a.json(),
+  after: a.json(),
+  reason: a.string(),
+  sensitive: a.boolean(),
+  ip: a.string(),
+  createdAt: a.datetime(),
+}).secondaryIndexes((index) => [
+  index("actorId").sortKeys(["createdAt"]).queryField("auditByActor"),
+  index("targetId").sortKeys(["createdAt"]).queryField("auditByTarget"),
+]).authorization(allow => [allow.groups(['SUPER_ADMIN', 'SUPERVISOR']).to(['read'])]);
+
+export const ApprovalRequest = a.model({
+  requestedById: a.id().required(),
+  requestedByName: a.string(),
+  action: a.string().required(),
+  payload: a.json().required(),
+  reason: a.string(),
+  status: a.enum(['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED', 'USED']),
+  decidedById: a.id(),
+  decidedAt: a.datetime(),
+  expiresAt: a.datetime(),
+  createdAt: a.datetime(),
+}).secondaryIndexes((index) => [
+  index("status").sortKeys(["createdAt"]).queryField("approvalsByStatus"),
+  index("requestedById").sortKeys(["createdAt"]).queryField("approvalsByRequester"),
+]).authorization(allow => [allow.groups(['ADMIN']).to(['read'])]);
+
+export const ExceptionCase = a.model({
+  kind: a.enum(['ACCOUNT_TAKEOVER', 'PAYOUT_FAILED', 'CHARGEBACK', 'DUPLICATE_ACCOUNT', 'NAME_MISMATCH', 'COURIER_LOST', 'LATE_CLAIM', 'SILENT_BUYER', 'LIMIT_BREACH', 'SUSPICIOUS_LINK', 'INSIDER_RISK', 'CANCEL_REVIEW', 'UNAUTHORISED_CANCEL', 'FEE_RECOVERY', 'OTHER']),
+  severity: a.enum(['LOW', 'MEDIUM', 'HIGH']),
+  status: a.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED']),
+  userId: a.id(),
+  agreementId: a.id(),
+  summary: a.string().required(),
+  suggestedAction: a.string(),
+  assigneeId: a.id(),
+  resolution: a.string(),
+  createdAt: a.datetime(),
+}).secondaryIndexes((index) => [
+  index("status").sortKeys(["createdAt"]).queryField("exceptionsByStatus"),
+]).authorization(allow => [allow.groups(['ADMIN']).to(['read'])]);
+
+export const AdminResult = a.customType({
+  ok: a.boolean().required(),
+  message: a.string(),
+  pendingApprovalId: a.id(),        // set when the action needs a second admin
+  data: a.json(),
+});

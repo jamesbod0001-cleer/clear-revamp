@@ -19,6 +19,13 @@ import 'package:cleer_ui/widgets/trust_score_badge.dart';
 import 'package:cleer_ui/widgets/tiles/menu_description_tile.dart';
 import 'package:cleer_ui/widgets/menu_section_header.dart';
 import 'package:cleer/ui/profile/profile/widgets/user_performance_stats_card.dart';
+import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
+import 'package:cleer/ui/profile/close_account/exit_survey_sheet.dart';
+import 'package:cleer/ui/wallet/widgets/wallet_screen.dart' show kWalletEnabled;
+import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:cleer_api/cleer_api.dart' show kycRepositoryProvider;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -203,6 +210,66 @@ class ProfileScreen extends ConsumerWidget {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     Gap(Dimens.spacing.sp28),
+                    const AccountLimitCard(),
+                    Gap(Dimens.spacing.sp28),
+
+                    // v5 — identity & limits
+                    const MenuSectionHeader(title: 'Verification'),
+                    MenuDescriptionTile(
+                      icon: PhosphorIcons.identificationCard(.duotone),
+                      title: 'Verify ID (NIN)',
+                      content: 'Raise your account limit from ₦10,000 to ₦1,000,000',
+                      onTap: () => VerifyIdentityRoute().push(context),
+                    ),
+                    MenuDescriptionTile(
+                      icon: PhosphorIcons.buildings(.duotone),
+                      title: 'Business (CAC)',
+                      content: 'Registered business badge · ₦20,000,000 limit',
+                      onTap: () => BusinessVerificationRoute().push(context),
+                      showBottomPadding: false,
+                    ),
+                    Gap(Dimens.spacing.sp40),
+
+                    // v2–v5 — grow
+                    const MenuSectionHeader(title: 'Grow with Cleer'),
+                    MenuDescriptionTile(
+                      icon: PhosphorIcons.storefront(.duotone),
+                      title: 'My storefront',
+                      content: 'Sell from one link · unlocks after 5 completed deals',
+                      onTap: () => StorefrontRoute().push(context),
+                    ),
+                    MenuDescriptionTile(
+                      icon: PhosphorIcons.link(.duotone),
+                      title: 'Payment links',
+                      content: 'Get paid into escrow from Instagram, WhatsApp or your website',
+                      onTap: () => PaymentLinksRoute().push(context),
+                    ),
+                    MenuDescriptionTile(
+                      icon: PhosphorIcons.gift(.duotone),
+                      title: 'Refer & earn',
+                      content: 'Give ₦500, get ₦1,000',
+                      onTap: () => ReferralsRoute().push(context),
+                    ),
+                    MenuDescriptionTile(
+                      icon: PhosphorIcons.medal(.duotone),
+                      title: 'Cleer Levels',
+                      content: 'Faster releases and cashback as you complete deals',
+                      onTap: () => LevelsRoute().push(context),
+                    ),
+                    MenuDescriptionTile(
+                      icon: PhosphorIcons.sealCheck(.duotone),
+                      title: 'Seller badge',
+                      content: 'Share your verified badge on Instagram & WhatsApp',
+                      onTap: () => SellerBadgeRoute().push(context),
+                    ),
+                    MenuDescriptionTile(
+                      icon: PhosphorIcons.wallet(.duotone),
+                      title: kWalletEnabled ? 'Cleer Wallet' : 'Cleer Wallet · Coming soon',
+                      content: 'Keep released funds in Cleer for instant payments',
+                      onTap: () => WalletRoute().push(context),
+                      showBottomPadding: false,
+                    ),
+                    Gap(Dimens.spacing.sp40),
 
                     MenuSectionHeader(title: l10n.payoutDestination),
                     MenuDescriptionTile(
@@ -264,7 +331,23 @@ class ProfileScreen extends ConsumerWidget {
                       title: l10n.rateCleerOnPlayStore,
                       content:
                           l10n.shareYourExperienceAndHelpUsBuildABetterPlatform,
-                      onTap: () {},
+                      onTap: () => launchUrl(Uri.parse('https://play.google.com/store/apps/details?id=com.cleerpayments.cleer'), mode: LaunchMode.externalApplication),
+                    ),
+                    MenuDescriptionTile(
+                      icon: PhosphorIcons.shieldWarning(.duotone),
+                      title: 'Verify a Cleer link',
+                      content: 'Check a link is genuine before you pay',
+                      onTap: () => const VerifyLinkRoute().push(context),
+                    ),
+                    MenuDescriptionTile(
+                      icon: PhosphorIcons.userMinus(.duotone),
+                      title: 'Pause or close account',
+                      content: 'Take a break or leave Cleer',
+                      onTap: () => CustomBottomSheet.show(context: context, child: ExitSurveySheet(
+                        onClaimOffer: (reason) => _account(context, ref, 'claimOffer', reason),
+                        onPause: () => _account(context, ref, 'pause', null, signOut: true),
+                        onCloseAnyway: (reason) => _account(context, ref, 'close', reason, signOut: true),
+                      )),
                       showBottomPadding: false,
                     ),
                   ]),
@@ -293,4 +376,15 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+
+/// v5 — exit survey actions (account-action function). Pause/close sign the user out afterwards.
+Future<void> _account(BuildContext context, WidgetRef ref, String action, Object? reason, {bool signOut = false}) async {
+  final r = await ref.read(kycRepositoryProvider).accountAction(action, {if (reason != null) 'reason': reason.toString().split('.').last.replaceAllMapped(RegExp(r'[A-Z]'), (m) => '_${m[0]}').toUpperCase()});
+  if (!context.mounted) return;
+  r.fold((m) async {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m['message']?.toString() ?? 'Done')));
+    if (signOut) await ref.read(logOutViewModelProvider.notifier).logOut();
+  }, (f) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(f)))));
 }

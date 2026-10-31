@@ -140,10 +140,27 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     return validateRequiredResponse(response);
   }
 
+  /// v7: fields only Lambdas may write (field-level auth = read-only for participants). They are stripped from
+  /// every client update so the app neither gets "Not Authorized" errors nor wipes server values with nulls.
+  static const serverOwnedFields = {
+    'acceptBy', 'acceptedAt', 'payBy', 'fundedAt', 'deliverBy', 'noDeliveryNotifiedAt',
+    'cancelRequestedById', 'cancelRequestedAt', 'cancelRequestReason', 'cancelRespondBy', 'cancelRequestStatus',
+    'cancelReason', 'cancelledAt', 'adminFeeToBuyer', 'adminRecoverFee',
+  };
+
   Future<Agreement> updateAgreement(Agreement agreement) async {
-    final request = ModelMutations.update(
+    final base = ModelMutations.update(
       agreement,
       authorizationMode: APIAuthorizationType.userPools,
+    );
+    final input = Map<String, dynamic>.from(base.variables['input'] as Map? ?? const {})
+      ..removeWhere((k, _) => serverOwnedFields.contains(k));
+    final request = GraphQLRequest<Agreement>(
+      document: base.document,
+      variables: {...base.variables, 'input': input},
+      modelType: base.modelType,
+      decodePath: base.decodePath,
+      authorizationMode: base.authorizationMode,
     );
     final response = await _amplifyAPI.mutate(request: request).response;
     return validateRequiredResponse(response);

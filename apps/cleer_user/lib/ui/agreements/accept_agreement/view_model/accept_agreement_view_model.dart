@@ -4,6 +4,7 @@ import 'package:cleer/domain/use_cases/milestone/milestone_use_case.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/ui/agreements/accept_agreement/state/accept_agreement_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:cleer/domain/providers/v7/cancel_providers.dart';
 
 part 'accept_agreement_view_model.g.dart';
 
@@ -67,7 +68,18 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
   Future<void> acceptAgreementAsRecipient() async {
     state = AsyncValue.loading();
     state = await AsyncValue.guard(() async {
-      final agreement = await _joinAndGetAgreement();
+      var agreement = await _joinAndGetAgreement();
+      // v7: buyer-created agreements are paid after the seller accepts. The server moves it to
+      // AWAITING_FUNDING and gives the buyer 48h to pay. Older pay-first agreements keep the old path below.
+      if (agreement.initiatorRole == InitiatorRole.sender &&
+          agreement.status == AgreementStatus.awaitingRecipient) {
+        final r = await acceptAsSeller(ref, agreement.id);
+        if (r['accepted'] == true) {
+          final fresh = await ref.read(agreementUseCaseProvider.notifier).getAgreement(agreement.id);
+          agreement = fresh.getOrNull() ?? agreement.copyWith(status: AgreementStatus.awaitingFunding);
+          return state.value!.copyWith(agreement: agreement, currentStep: AcceptAgreementStep.success);
+        }
+      }
       if (agreement.initiatorRole == InitiatorRole.sender &&
           agreement.status == AgreementStatus.awaitingRecipient) {
         // Hit the 'Funded' state so the tracker picks it up

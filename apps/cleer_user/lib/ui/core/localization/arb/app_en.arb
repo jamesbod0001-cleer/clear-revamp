@@ -888,5 +888,105 @@
         "type": "String"
       }
     }
-  }
+  },
+  "cancelled": "Cancelled",
+  "declined": "Declined",
+  "cancelledByYouNoMoneyMoved": "Cancelled by you · no money moved",
+  "cancelledByOtherPartyNoMoneyMoved": "Cancelled by the other party · no money moved",
+  "declinedByYouNoMoneyMoved": "Declined by you · no money moved",
+  "declinedByOtherPartyNoMoneyMoved": "Declined by the other party · no money moved",
+  "milestoneProgressLabel": "Milestone {current} of {total} · {amount} in escrow",
+  "@milestoneProgressLabel": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "autoReleaseIn": "Auto-release in",
+  "whoCoversTheGatewayFee": "Who covers the 2% gateway fee?",
+  "them": "Them",
+  "you": "you",
+  "recipient": "Recipient",
+  "split5050": "Split 50/50",
+  "agreementAmount": "Agreement amount",
+  "gatewayFeePercent": "Gateway fee ({percent}%)",
+  "@gatewayFeePercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "cleerServiceFee": "Cleer service fee",
+  "free": "Free",
+  "youPay": "You pay",
+  "theyPay": "They pay",
+  "counterpartyReceivesOnRelease": "{name} receives {amount} on release",
+  "@counterpartyReceivesOnRelease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingForName": "Waiting for {name}",
+  "@waitingForName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sentRelative": "Sent {date}",
+  "@sentRelative": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sendReminder": "Send reminder",
+  "reminderSent": "Reminder sent",
+  "reminderSentTo": "Reminder sent to {name}",
+  "@reminderSentTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "copyLink": "Copy link",
+  "linkCopied": "Link copied",
+  "yourTrustScore": "Your trust score",
+  "trustScoreExplainer": "Others see this before they trade with you. It’s built from how you’ve handled past agreements.",
+  "releasedOnTime": "Released on time",
+  "disputesLost": "Disputes lost",
+  "emailVerified": "Email verified",
+  "yes": "Yes",
+  "no": "No",
+  "verifyEmailToBoostScore": "Verify email to boost your score",
+  "gotIt": "Got it",
+  "searchAgreementsHint": "Search by name, item or code",
+  "sending": "Sending",
+  "receiving": "Receiving",
+  "fundsReleased": "Funds released",
+  "howWasTradingWith": "How was trading with {name}?",
+  "@howWasTradingWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ratingsFeedTrustScores": "Ratings feed into trust scores."
 }
