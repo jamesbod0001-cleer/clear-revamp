@@ -203,6 +203,7 @@ test('wallet stays closed and its ledger always balances', async () => {
 test('product rules match across backend, web and app', async () => {
     const { readFileSync } = await import('node:fs');
     const { RULES, gatewayFeeFor } = await import('./rules');
+    // @ts-expect-error plain JS module without types
     const web: any = await import('../../../web_reference/src/rules.js');
     assert.equal(web.gatewayFee(12345), gatewayFeeFor(12345), 'fee rounding');
     assert.equal(web.RULES.fees.gatewayRate, RULES.fees.gatewayRate);
