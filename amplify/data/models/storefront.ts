@@ -25,7 +25,6 @@ export const Storefront = a.model({
   allow.guest().to(['read']),
   allow.publicApiKey().to(['read']), // public /s/:handle page (signed-out buyers)
   allow.authenticated().to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);
 
 export const Listing = a.model({
@@ -48,7 +47,6 @@ export const Listing = a.model({
   allow.guest().to(['read']),
   allow.publicApiKey().to(['read']), // public /s/:handle page (signed-out buyers)
   allow.authenticated().to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);
 
 export const StorefrontEligibility = a.customType({

@@ -6,7 +6,8 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import { env } from '$amplify/env/rider-gateway';
 import type { Schema } from '../../data/resource';
 import { getMessaging } from '../shared/providers/messaging-provider';
-import { appendDeliveryEvent, handoverCodeMatches } from '../shared/proof-chain';
+import { appendDeliveryEvent } from '../shared/proof-chain';
+import { checkHandoverCode } from '../shared/handover-code';
 import { createActivityRecord } from '../shared/activity.utils';
 import { startInspection } from '../shared/inspection';
 
@@ -14,7 +15,6 @@ const logger = new Logger({ serviceName: 'rider-gateway' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
-const MAX_CODE_TRIES = 5;
 
 /**
  * Riders without data. One function URL handles USSD sessions, SMS replies and voice DTMF.
@@ -89,10 +89,9 @@ async function apply(s: any, op: string, arg: string | undefined, source: string
       await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor });
       return 'Status: on the way.';
     case '3': {
-      const { data: tries } = await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: s.id });
-      const wrong = tries.filter(e => e.type === 'ISSUE' && e.note === 'Wrong handover code (rider)').length;
-      if (wrong >= MAX_CODE_TRIES) return 'Too many wrong codes. The seller has been notified.';
-      if (!handoverCodeMatches(arg ?? '', s.handoverCodeHash, env.HANDOVER_CODE_KEY)) {
+      const result = await checkHandoverCode(client, s, arg ?? '', env.HANDOVER_CODE_KEY);
+      if (result === 'LOCKED') return 'Too many wrong codes. The seller has been notified.';
+      if (result === 'WRONG') {
         await appendDeliveryEvent(client, s, { type: 'ISSUE', source, actorId: actor, note: 'Wrong handover code (rider)' });
         return 'Wrong code. Ask the buyer to check their Cleer SMS.';
       }

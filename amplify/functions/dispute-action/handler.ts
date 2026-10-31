@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -12,6 +14,12 @@ const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env)
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 const RESPOND_HOURS = 48;
+
+/** Hash of the stored bytes, taken by the server. A client-supplied hash proves nothing. */
+async function contentHash(key: string) {
+  const object = await new S3Client({}).send(new GetObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key }));
+  return createHash('sha256').update(await object.Body!.transformToByteArray()).digest('hex');
+}
 
 /**
  * disputeAction(disputeId, action, payload) — user side of disputes.
@@ -62,7 +70,7 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
       if (p.key && !String(p.key).startsWith('disputes/')) fail('INVALID_KEY');
       const { data: ev } = await client.models.DisputeEvidence.list({ filter: { disputeId: { eq: d.id }, submittedById: { eq: sub } } });
       if (ev.length >= 20) fail('TOO_MANY_FILES');
-      const { data } = await client.models.DisputeEvidence.create({ disputeId: d.id, agreementId: d.agreementId, submittedById: sub, side, kind: p.kind ?? 'PHOTO', key: p.key, note: p.note, sha256: p.sha256, participants: d.participants, createdAt: now });
+      const { data } = await client.models.DisputeEvidence.create({ disputeId: d.id, agreementId: d.agreementId, submittedById: sub, side, kind: p.kind ?? 'PHOTO', key: p.key, note: p.note, sha256: p.key ? await contentHash(p.key) : null, participants: d.participants, createdAt: now });
       return JSON.stringify(data);
     }
     case 'message': {

@@ -124,3 +124,36 @@ test('names need every word to match', async () => {
     assert.ok(nameMatchScore('Tunde Bakare', 'Bakare') < NAME_MATCH_AUTO);
     assert.ok(nameMatchScore('Tunde Bakare', 'Emeka Bakare') < NAME_MATCH_AUTO);
 });
+
+test('forged authors and locked user fields are refused', async () => {
+    const { checkUserUpdate } = await import('./write-guard-rules');
+    assert.equal(checkStatic('createDispute', { input: { raisedById: 'you' } }, 'me'), 'RAISER_MUST_BE_CALLER');
+    assert.equal(checkStatic('createDispute', { input: { raisedById: 'me', status: 'OPEN' } }, 'me'), null);
+    assert.equal(checkStatic('createAgreementMessage', { input: { senderId: 'you' } }, 'me'), 'SENDER_MUST_BE_CALLER');
+    assert.equal(checkStatic('createRating', { input: { raterId: 'you' } }, 'me'), 'RATER_MUST_BE_CALLER');
+    assert.equal(checkStatic('createUser', { input: { id: 'you' } }, 'me'), 'USER_ID_MUST_BE_CALLER');
+    assert.equal(checkStatic('createPayoutDestination', { input: { userId: 'you' } }, 'me'), 'OWNER_MUST_BE_CALLER');
+    assert.equal(checkStatic('createPayoutDestination', { input: {} }, 'me'), null);
+    assert.match(checkStatic('deleteUser', { input: {} }, 'me') ?? '', /DENIED/);
+    assert.equal(checkUserUpdate({ identityId: 'x' }, { identityId: 'y' }), 'LOCKED_FIELD_identityId');
+    assert.equal(checkUserUpdate({ identityId: 'x' }, { identityId: null }), null);
+    assert.equal(checkUserUpdate({ firstName: 'Z' }, { firstName: 'A', nameLocked: true }), 'LOCKED_FIELD_firstName');
+    assert.equal(checkUserUpdate({ firstName: 'Z' }, { firstName: 'A' }), null);
+    assert.equal(checkUserUpdate({ firstName: 'A' }, { firstName: 'A', nameLocked: true }), null);
+});
+
+test('handover code locks after five wrong tries', async () => {
+    const { setHandoverCode, checkHandoverCode } = await import('./handover-code');
+    const rows = new Map<string, any>();
+    const HandoverCode = {
+        get: async ({ id }: any) => ({ data: rows.get(id) ?? null }),
+        create: async (r: any) => { rows.set(r.id, r); return {}; },
+        update: async (r: any) => { rows.set(r.id, { ...rows.get(r.id), ...r }); return {}; },
+    };
+    const client = { models: { HandoverCode } };
+    await setHandoverCode(client, 's', '123456', 'k');
+    for (let i = 0; i < 5; i++) assert.equal(await checkHandoverCode(client, { id: 's' }, '000000', 'k'), 'WRONG');
+    assert.equal(await checkHandoverCode(client, { id: 's' }, '123456', 'k'), 'LOCKED');
+    await setHandoverCode(client, 's', '654321', 'k');
+    assert.equal(await checkHandoverCode(client, { id: 's' }, '654321', 'k'), 'OK');
+});

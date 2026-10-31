@@ -1,3 +1,7 @@
+import { timingSafeEqual } from 'node:crypto';
+
+const safeEqual = (a: string | undefined, b: string) => { const x = Buffer.from(String(a ?? '')), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+
 /**
  * Provider-agnostic SMS / USSD / voice for riders on basic phones (Termii, Africa's Talking, Twilio…).
  * Outbound: sendSms + callWithOtp. Inbound: parseInbound normalises USSD sessions, SMS replies and IVR digits.
@@ -42,8 +46,8 @@ class FormMessaging implements MessagingProvider {
   }
   verifyInbound(h: Record<string, string | undefined>, _raw?: string, q?: Record<string, string | undefined>) {
     const secret = process.env.MESSAGING_INBOUND_SECRET;
-    if (this.name === 'mock') return !secret || h['x-cleer-inbound-secret'] === secret || q?.secret === secret;
-    return !!secret && (h['x-cleer-inbound-secret'] === secret || q?.secret === secret); // set this as a custom header / query param in the vendor console
+    if (this.name === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod' && !secret) return true;
+    return !!secret && (safeEqual(h['x-cleer-inbound-secret'], secret) || safeEqual(q?.secret, secret)); // set this as a custom header / query param in the vendor console
   }
   parseInbound(contentType: string, raw: string): Inbound {
     const p: Record<string, string> = contentType.includes('json') ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw));

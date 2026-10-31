@@ -69,4 +69,9 @@ export function enabledCouriers(): CourierProvider[] {
   const names = (process.env.COURIER_PROVIDERS ?? 'mock').split(',').map(s => s.trim()).filter(Boolean);
   return names.filter(n => registry[n] && !(n === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod')).map(n => registry[n]());
 }
-export const courierByName = (n: string) => { const f = registry[n]; if (!f) throw new Error(`Unknown courier ${n}`); return f(); };
+export const courierByName = (n: string) => {
+  const f = registry[n];
+  if (!f) throw new Error(`Unknown courier ${n}`);
+  if (n === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod') throw new Error('Mock courier is not allowed in prod');
+  return f();
+};

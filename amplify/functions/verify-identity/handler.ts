@@ -51,7 +51,10 @@ export const handler: Schema['verifyIdentity']['functionHandler'] = async (event
     client.models.IdentityVerification.create({ ...base, status, ...extra });
 
   // One NIN ↔ one account
-  const { data: dupes } = await client.models.IdentityVerification.identityVerificationsByNinHash({ ninHash });
+  // During a pepper rotation, set NIN_PEPPER_PREVIOUS so identities verified under the old pepper still count.
+  const previousPepper = process.env.NIN_PEPPER_PREVIOUS;
+  const hashes = previousPepper ? [ninHash, hmac(idType === 'BVN' ? `BVN:${nin}` : nin, previousPepper)] : [ninHash];
+  const dupes = (await Promise.all(hashes.map((h) => client.models.IdentityVerification.identityVerificationsByNinHash({ ninHash: h })))).flatMap((r) => r.data);
   if (dupes.some(d => d.userId !== sub && d.status === 'VERIFIED')) {
     await record('FAILED', { failureReason: idType === 'BVN' ? 'BVN_IN_USE' : 'NIN_IN_USE' });
     await client.models.ExceptionCase.create({ kind: 'DUPLICATE_ACCOUNT', severity: 'HIGH', status: 'OPEN', userId: sub, summary: `NIN ending ${nin.slice(-4)} already verified on another account`, suggestedAction: 'Compare devices + bank accounts; freeze the newer account if same person', createdAt: new Date().toISOString() });
@@ -93,6 +96,15 @@ export const handler: Schema['verifyIdentity']['functionHandler'] = async (event
     return { status: 'MANUAL_REVIEW', reason: 'NAME_MISMATCH', attemptsLeft: left };
   }
 
+  // The real one-identity check: create fails if this hash is already claimed, even by a request at the same moment.
+  const claim = await client.models.IdentityClaim.create({ id: ninHash, userId: sub, createdAt: new Date().toISOString() });
+  if (claim.errors?.length) {
+    const { data: owner } = await client.models.IdentityClaim.get({ id: ninHash });
+    if (!owner || owner.userId !== sub) {
+      await record('FAILED', { ...common, failureReason: idType === 'BVN' ? 'BVN_IN_USE' : 'NIN_IN_USE' });
+      return { status: 'FAILED', reason: idType === 'BVN' ? 'BVN_IN_USE' : 'NIN_IN_USE', attemptsLeft: left };
+    }
+  }
   await record('VERIFIED', common);
   await promoteToNin(client, sub, legalFirst, legalLast);
   await client.models.User.update({ id: sub, idType } as any);

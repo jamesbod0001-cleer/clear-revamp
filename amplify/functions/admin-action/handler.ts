@@ -1,7 +1,7 @@
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
-import { CognitoIdentityProviderClient, ListUsersCommand, AdminCreateUserCommand, AdminAddUserToGroupCommand, AdminRemoveUserFromGroupCommand, AdminUserGlobalSignOutCommand, AdminDisableUserCommand, AdminEnableUserCommand } from '@aws-sdk/client-cognito-identity-provider';
+import { CognitoIdentityProviderClient, ListUsersCommand, AdminCreateUserCommand, AdminAddUserToGroupCommand, AdminRemoveUserFromGroupCommand, AdminUserGlobalSignOutCommand, AdminGetUserCommand, AdminDisableUserCommand, AdminEnableUserCommand } from '@aws-sdk/client-cognito-identity-provider';
 import { Logger } from '@aws-lambda-powertools/logger';
 import { env } from '$amplify/env/admin-action';
 import type { Schema } from '../../data/resource';
@@ -12,6 +12,7 @@ import { createActivityRecord } from '../shared/activity.utils';
 import { promoteToNin } from '../shared/kyc.utils';
 import { finalizeCancel, agreedCancelReason } from '../shared/cancel';
 import { moveAgreement } from '../shared/agreement-state';
+import { samePayload, useApproval } from '../shared/approvals';
 import { refreshTrust } from '../shared/trust';
 
 const logger = new Logger({ serviceName: 'admin-action' });
@@ -41,6 +42,7 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   const role = roleOf(groups);
   const { data: me } = await client.models.StaffMember.get({ id: sub });
   if (!role || !me || me.status !== 'ACTIVE') fail('FORBIDDEN', 'Staff account inactive.');
+  await requireTotp(sub);
   const { action, reason } = event.arguments;
   const p = typeof event.arguments.payload === 'string' ? JSON.parse(event.arguments.payload) : (event.arguments.payload ?? {});
   const def = ACTIONS[action];
@@ -60,10 +62,13 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   if (p.approvalId) {
     const { data: ap } = await client.models.ApprovalRequest.get({ id: p.approvalId });
     if (!ap || ap.status !== 'APPROVED' || ap.action !== action || ap.requestedById !== sub) fail('NOT_APPROVED', 'This approval is not valid for you.');
+    if (ap!.expiresAt && ap!.expiresAt < new Date().toISOString()) fail('APPROVAL_EXPIRED', 'This approval has expired.');
+    // Approval covers exactly what was reviewed, and can only be used once.
+    if (!samePayload(ap!.payload, p)) fail('NOT_APPROVED', 'This approval was for a different request.');
+    if (!(await useApproval(client, ap!.id))) fail('NOT_APPROVED', 'This approval has already been used.');
   }
 
   const out = await def.run(ctx);
-  if (p.approvalId) await client.models.ApprovalRequest.update({ id: p.approvalId, status: 'USED' });
   await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action, targetType: out.target?.[0], targetId: out.target?.[1], before: JSON.stringify(out.before ?? null), after: JSON.stringify(out.after ?? null), reason, sensitive: !!def.sensitive, createdAt: new Date().toISOString() });
   logger.info('admin action', { action, sub, target: out.target });
   return { ok: true, message: out.message, data: JSON.stringify(out.data ?? null) };
@@ -76,6 +81,18 @@ async function queueApproval(c: Ctx, action: string, payload: any, why: string) 
 }
 
 const get = async (model: any, id: string) => { const { data } = await model.get({ id }); if (!data) fail('NOT_FOUND'); return data; };
+
+const totpChecked = new Map<string, number>();
+
+/** Staff must have an authenticator app enrolled. Checked at most every 5 minutes per person. */
+async function requireTotp(sub: string) {
+  if ((totpChecked.get(sub) ?? 0) > Date.now()) return;
+  const user = await cognito.send(new AdminGetUserCommand({ UserPoolId: POOL(), Username: await uname(sub) }));
+  if (!user.UserMFASettingList?.includes('SOFTWARE_TOKEN_MFA')) fail('MFA_REQUIRED', 'Set up an authenticator app before using staff tools.');
+  totpChecked.set(sub, Date.now() + 300_000);
+}
+
+const notSelf = (c: Ctx, id: string) => { if (id === c.sub) fail('SELF_CHANGE', 'Ask another admin to change your own access.'); };
 
 const ACTIONS: Record<string, Def> = {
   // ----- approvals -----
@@ -269,6 +286,7 @@ const ACTIONS: Record<string, Def> = {
     return { message: `Invite emailed to ${email} as ${c.p.role}`, target: ['StaffMember', sub!] };
   } },
   'staff.role.change': { perm: 'role.change', sensitive: true, run: async (c) => {
+    notSelf(c, c.p.id ?? c.p.staffId ?? c.p.userId ?? c.p.sub);
     const s = await get(client.models.StaffMember, c.p.staffId);
     if (s.id === c.sub) fail('SELF_CHANGE');
     if (!ROLES.includes(c.p.role)) fail('INVALID_ROLE');
@@ -279,12 +297,14 @@ const ACTIONS: Record<string, Def> = {
     return { message: `Role changed to ${c.p.role}`, target: ['StaffMember', s.id], before: { role: s.role }, after: { role: c.p.role } };
   } },
   'staff.update': { perm: 'team.manage', run: async (c) => {
+    notSelf(c, c.p.id ?? c.p.staffId ?? c.p.userId ?? c.p.sub);
     const allowed = ['skills', 'refundLimit', 'shift'];
     const patch = Object.fromEntries(Object.entries(c.p).filter(([k]) => allowed.includes(k)));
     await client.models.StaffMember.update({ id: c.p.staffId, ...patch });
     return { message: 'Updated', target: ['StaffMember', c.p.staffId], after: patch };
   } },
   'staff.permission.override': { perm: 'role.change', sensitive: true, run: async (c) => {
+    notSelf(c, c.p.id ?? c.p.staffId ?? c.p.userId ?? c.p.sub);
     const s = await get(client.models.StaffMember, c.p.staffId);
     const cur = typeof s.permissionOverrides === 'string' ? JSON.parse(s.permissionOverrides) : (s.permissionOverrides ?? {});
     const next = { ...cur, [c.p.permission]: c.p.value };
@@ -292,6 +312,7 @@ const ACTIONS: Record<string, Def> = {
     return { message: 'Permission updated', target: ['StaffMember', s.id], before: cur, after: next };
   } },
   'staff.suspend': { perm: 'team.manage', sensitive: true, run: async (c) => {
+    notSelf(c, c.p.id ?? c.p.staffId ?? c.p.userId ?? c.p.sub);
     if (c.p.staffId === c.sub) fail('SELF_CHANGE');
     await client.models.StaffMember.update({ id: c.p.staffId, status: c.p.suspend ? 'SUSPENDED' : 'ACTIVE' });
     await cognito.send(c.p.suspend ? new AdminDisableUserCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }) : new AdminEnableUserCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }));
@@ -299,6 +320,7 @@ const ACTIONS: Record<string, Def> = {
     return { message: c.p.suspend ? 'Suspended' : 'Reinstated', target: ['StaffMember', c.p.staffId] };
   } },
   'staff.deactivate': { perm: 'team.manage', sensitive: true, run: async (c) => {
+    notSelf(c, c.p.id ?? c.p.staffId ?? c.p.userId ?? c.p.sub);
     if (c.p.staffId === c.sub) fail('SELF_CHANGE');
     await client.models.StaffMember.update({ id: c.p.staffId, status: 'DEACTIVATED' });
     await cognito.send(new AdminDisableUserCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }));

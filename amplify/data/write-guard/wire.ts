@@ -27,6 +27,8 @@ const STATIC_FIELDS = [
     'Mutation.createRefund', 'Mutation.updateRefund', 'Mutation.deleteRefund',
     'Mutation.updateDispute', 'Mutation.deleteDispute',
     'Query.listPayoutDestinations',
+    'Mutation.createUser', 'Mutation.deleteUser', 'Mutation.createStatusHistory', 'Mutation.createDispute', 'Mutation.createRating',
+    'Mutation.createAgreementMessage', 'Mutation.createPayoutDestination',
 ];
 
 interface Resources {
@@ -102,4 +104,10 @@ export function installWriteGuard({ apiId, resolvers, tables }: Resources) {
     milestoneLoad.addDependency(milestoneSource);
     milestoneCheck.addDependency(parentSource);
     prepend(updateMilestone, [milestoneLoad, milestoneCheck]);
+
+    const updateUser = find('Mutation.updateUser');
+    const userSource = tableSource(updateUser, 'WriteGuardUserSource', tables['User']);
+    const userGuard = makeFunction(updateUser, 'WriteGuardUpdateUser', 'user.ts', userSource.name);
+    userGuard.addDependency(userSource);
+    prepend(updateUser, [userGuard]);
 }

@@ -86,15 +86,33 @@ export function checkMilestoneUpdate(input: Row, milestone: Row | null, agreemen
 
 /** Rules that need no stored row. `field` is the GraphQL field being called. */
 export function checkStatic(field: string, args: Row, callerId: string): string | null {
+    const input = args.input ?? {};
     if (field === 'createAgreement') {
-        if (args.input?.status !== 'DRAFT') return 'MUST_START_AS_DRAFT';
-        return args.input?.initiatorId === callerId ? null : 'INITIATOR_MUST_BE_CALLER';
+        if (input.status !== 'DRAFT') return 'MUST_START_AS_DRAFT';
+        return input.initiatorId === callerId ? null : 'INITIATOR_MUST_BE_CALLER';
     }
-    if (field === 'createMilestone') {
-        return args.input?.status === 'PENDING' ? null : 'MUST_START_AS_PENDING';
+    if (field === 'createMilestone') return input.status === 'PENDING' ? null : 'MUST_START_AS_PENDING';
+    if (field === 'listPayoutDestinations') return args.filter?.userId?.eq === callerId ? null : 'FILTER_BY_OWN_USER_REQUIRED';
+    if (field === 'createUser') return input.id === callerId ? null : 'USER_ID_MUST_BE_CALLER';
+    if (field === 'createDispute') {
+        if (input.raisedById !== callerId) return 'RAISER_MUST_BE_CALLER';
+        return (input.status ?? 'OPEN') === 'OPEN' ? null : 'MUST_START_OPEN';
     }
-    if (field === 'listPayoutDestinations') {
-        return args.filter?.userId?.eq === callerId ? null : 'FILTER_BY_OWN_USER_REQUIRED';
-    }
+    if (field === 'createRating') return input.raterId === callerId ? null : 'RATER_MUST_BE_CALLER';
+    if (field === 'createAgreementMessage') return input.senderId === callerId ? null : 'SENDER_MUST_BE_CALLER';
+    if (field === 'createPayoutDestination') return (input.userId ?? callerId) === callerId ? null : 'OWNER_MUST_BE_CALLER';
     return `CLIENT_WRITE_DENIED_${field}`;
+}
+
+/** Fields the app may never change once set. Verified names lock on KYC. */
+export function checkUserUpdate(input: Row, stored: Row | null): string | null {
+    if (!stored) return 'NOT_FOUND';
+    const fields = ['identityId', 'referredByCode', 'flutterwaveCustomerId', 'referralCode'].filter((f) => (stored[f] ?? null) !== null);
+    const changed = changedField(input, stored, fields);
+    if (changed) return `LOCKED_FIELD_${changed}`;
+    if (stored.nameLocked) {
+        const name = changedField(input, stored, ['firstName', 'lastName']);
+        if (name) return `LOCKED_FIELD_${name}`;
+    }
+    return null;
 }

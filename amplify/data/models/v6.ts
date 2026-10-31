@@ -29,7 +29,6 @@ export const TrustedPerson = a.model({
   i('tokenHash').queryField('trustedPersonByToken'),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);
 
 /** F4 · ₦50 bank check for users abroad (replaces the Nigerian SIM check). */
@@ -51,7 +50,6 @@ export const BankCheck = a.model({
   i('userId').queryField('bankChecksByUser'),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);
 
 /** F8 · NDPA data export request (fulfilled within 72h). */
@@ -104,7 +102,7 @@ export const StatementEmail = a.model({
   rowCount: a.integer(),
   error: a.string(),
 }).secondaryIndexes(i => [i('month').sortKeys(['status']).queryField('statementEmailsByMonth')])
-  .authorization(allow => [allow.groups(['ADMIN']).to(['read'])]);
+  .authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
 
 /** v7 · gateway fee Cleer refunded to a buyer because the seller was at fault; taken from the seller's next payout. */
 export const FeeRecovery = a.model({
@@ -119,4 +117,4 @@ export const FeeRecovery = a.model({
   sellerIds: a.string().array(),          // owner field so the seller can see it
   createdAt: a.datetime(),
 }).secondaryIndexes(i => [i('sellerId').sortKeys(['createdAt']).queryField('feeRecoveriesBySeller')])
-  .authorization(allow => [allow.ownersDefinedIn('sellerIds').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]);
+  .authorization(allow => [allow.ownersDefinedIn('sellerIds').identityClaim('sub').to(['read'])]);

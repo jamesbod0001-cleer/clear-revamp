@@ -1,3 +1,5 @@
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -35,6 +37,14 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       return { id: me.id, name: me.name, email: me.email, role, permissions: perms };
     },
     /** v7 · agreed cancellations above ₦50,000 awaiting review + recent cancellations with fee handling. */
+    /** Time-limited link to a stored file. Goes through here so every view is permission-checked and audited. */
+    async fileUrl() {
+      const key = String(p.key ?? '');
+      if (!/^(kyc|kyb|disputes|deliveries|agreements)\//.test(key) || key.includes('..')) fail('INVALID_KEY');
+      if (/^(kyc|kyb)\//.test(key) && !reveal) fail('FORBIDDEN', 'You don’t have access to identity documents.');
+      await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: 'file.view', targetType: 'File', targetId: key, sensitive: true, createdAt: new Date().toISOString() });
+      return { url: await getSignedUrl(new S3Client({}), new GetObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key }), { expiresIn: 300 }) };
+    },
     async cancellations() {
       const { data: review } = await client.models.Agreement.agreementsByCancelRequestStatus({ cancelRequestStatus: 'REVIEW' }, { limit: 200 });
       const users = new Map<string, any>();

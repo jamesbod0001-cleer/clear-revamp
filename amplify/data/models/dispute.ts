@@ -34,7 +34,6 @@ export const Dispute = a.model({
   index("assigneeId").queryField("disputesByAssignee"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);
 
 export const DisputeEvidence = a.model({
@@ -53,7 +52,6 @@ export const DisputeEvidence = a.model({
   index("disputeId").sortKeys(["createdAt"]).queryField("evidenceByDispute"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);
 
 export const DisputeMessage = a.model({
@@ -69,5 +67,4 @@ export const DisputeMessage = a.model({
   index("disputeId").sortKeys(["createdAt"]).queryField("messagesByDispute"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);

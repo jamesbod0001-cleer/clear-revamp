@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
-import 'package:amplify_storage_s3/amplify_storage_s3.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// Thin client for adminQuery / adminAction. The server re-checks role + permissions on every call.
@@ -31,8 +30,8 @@ class AdminApi {
 
   Future<Uri> fileUrl(String key) async {
     if (key.startsWith('http')) return Uri.parse(key);
-    final r = await Amplify.Storage.getUrl(path: StoragePath.fromString(key), options: const StorageGetUrlOptions(pluginOptions: S3GetUrlPluginOptions(expiresIn: Duration(minutes: 15)))).result;
-    return r.url;
+    final r = await query('fileUrl', {'key': key});
+    return Uri.parse(r['url'] as String);
   }
 
   void _check(GraphQLResponse<String> r) {

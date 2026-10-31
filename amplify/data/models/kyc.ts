@@ -4,6 +4,13 @@ import { a } from "@aws-amplify/backend";
  * Identity (NIN + selfie) and business (CAC) verification, plus account-limit bookkeeping.
  * Clients only READ these; writes happen in verify-identity / verify-business / admin-action.
  */
+/** One row per verified NIN/BVN. The hash is the key, so two accounts can't claim one identity even at the same moment. */
+export const IdentityClaim = a.model({
+  id: a.id().required(),
+  userId: a.id().required(),
+  createdAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+
 export const IdentityVerification = a.model({
   userId: a.id().required(),
   idType: a.enum(['NIN', 'BVN']),
@@ -26,7 +33,6 @@ export const IdentityVerification = a.model({
   index("status").sortKeys(["createdAt"]).queryField("identityVerificationsByStatus"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);
 
 export const BusinessVerification = a.model({
@@ -47,7 +53,6 @@ export const BusinessVerification = a.model({
   index("status").sortKeys(["createdAt"]).queryField("businessVerificationsByStatus"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);
 
 /** One row per (agreement, user) the first time it is FUNDED. id = `${agreementId}#${userId}` → idempotent. */
@@ -57,7 +62,7 @@ export const VolumeLedger = a.model({
   agreementId: a.id().required(),
   amount: a.float().required(),
   createdAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['ADMIN']).to(['read'])]);
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
 
 export const AccountLimit = a.customType({
   tier: a.string().required(),     // PHONE | NIN | BUSINESS

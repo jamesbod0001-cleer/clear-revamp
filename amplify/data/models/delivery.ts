@@ -13,6 +13,13 @@ export const Place = a.customType({
   kind: a.string(), // MALL | BANK | POLICE | FUEL | PARK | OTHER
 });
 
+/** Buyer's 6-digit code, keyed and hashed, in a table no participant can read. The seller enters it at handover. */
+export const HandoverCode = a.model({
+  id: a.id().required(), // the shipment id
+  hash: a.string().required(),
+  attempts: a.integer(),
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+
 export const Shipment = a.model({
   agreementId: a.id().required(),
   agreement: a.belongsTo('Agreement', 'agreementId'),
@@ -42,9 +49,7 @@ export const Shipment = a.model({
 
   pickup: a.ref('Place'),
   dropoff: a.ref('Place'),
-  // Buyer's 6-digit code, hashed. The seller enters it at handover, so participants can never read the hash.
-  handoverCodeHash: a.string().authorization((allow) => [allow.groups(['ADMIN']).to(['read'])]),
-  handoverCodeAttempts: a.integer().authorization((allow) => [allow.groups(['ADMIN']).to(['read'])]),
+  handoverCodeHash: a.string(), // only on shipments from before HandoverCode
   handoverCodeExpiresAt: a.datetime(),
   eta: a.datetime(),
   lastLat: a.float(),
@@ -64,7 +69,6 @@ export const Shipment = a.model({
   index("status").sortKeys(["createdAt"]).queryField("shipmentsByStatus"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);
 
 export const DeliveryEvent = a.model({
@@ -89,7 +93,6 @@ export const DeliveryEvent = a.model({
   index("agreementId").sortKeys(["occurredAt"]).queryField("deliveryEventsByAgreement"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);
 
 export const CourierQuote = a.customType({

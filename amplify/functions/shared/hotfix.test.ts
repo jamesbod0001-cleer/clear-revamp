@@ -152,3 +152,12 @@ test('ledger flags money out without enough money in', async () => {
     const rows = [{ status: 'PENDING', amount: 1, createdAt: '2026-10-31T01:00:00Z' }, { status: 'PENDING', amount: 1, createdAt: '2026-10-31T11:00:00Z' }, { status: 'SUCCESSFUL', amount: 1, createdAt: '2026-10-30T00:00:00Z' }];
     assert.equal(stuckItems(rows, now, 6 * 3_600_000).length, 1);
 });
+
+test('an approval only covers the exact request, once', async () => {
+    const { samePayload, useApproval } = await import('./approvals');
+    assert.equal(samePayload('{"agreementId":"a","reason":"X"}', { reason: 'X', agreementId: 'a', approvalId: 'z' }), true);
+    assert.equal(samePayload('{"agreementId":"a"}', { agreementId: 'b', approvalId: 'z' }), false);
+    assert.equal(samePayload({ amount: 1 }, { amount: 2 }), false);
+    assert.equal(await useApproval({ graphql: async () => ({}) }, 'a'), true);
+    assert.equal(await useApproval({ graphql: async () => { throw new Error('condition failed'); } }, 'a'), false);
+});

@@ -20,5 +20,4 @@ export const AgreementMessage = a.model({
   index("agreementId").sortKeys(["createdAt"]).queryField("messagesByAgreement"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']),
-  allow.groups(['ADMIN']).to(['read']),
 ]);

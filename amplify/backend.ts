@@ -48,6 +48,7 @@ import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { FilterPattern, MetricFilter } from 'aws-cdk-lib/aws-logs';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { CfnOutput } from 'aws-cdk-lib';
+import { CfnWebACL, CfnWebACLAssociation } from 'aws-cdk-lib/aws-wafv2';
 
 const backend = defineBackend({
   auth, data, storage,
@@ -116,7 +117,6 @@ const pinpoint = new PolicyStatement({
   resources: ['arn:aws:mobiletargeting:eu-west-1:682718097244:apps/eb6ecf886702464f8200538bee04719b', 'arn:aws:mobiletargeting:eu-west-1:682718097244:apps/eb6ecf886702464f8200538bee04719b/*'],
 });
 backend.auth.resources.authenticatedUserIamRole.addToPrincipalPolicy(pinpoint);
-backend.auth.resources.unauthenticatedUserIamRole.addToPrincipalPolicy(pinpoint);
 
 // --- S3 access for functions (IAM, not storage allow.resource → avoids data↔storage cycle) ---
 const bucket = backend.storage.resources.bucket;
@@ -130,13 +130,14 @@ s3Read(backend.verifyBusiness, ['kyb/']);
 s3Read(backend.deliveryAction, ['deliveries/'], true);
 s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
 s3Read(backend.adminAction, ['disputes/', 'deliveries/', 'kyc/', 'kyb/']);
+s3Read(backend.adminQuery, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'agreements/']);
 s3Read(backend.trustedLink, ['trusted/'], true);
 
 // --- Cognito admin APIs for admin-action ---
 const pool = backend.auth.resources.userPool;
 (backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
 backend.adminAction.resources.lambda.addToRolePolicy(new PolicyStatement({
-  actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminCreateUser', 'cognito-idp:AdminAddUserToGroup', 'cognito-idp:AdminRemoveUserFromGroup', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminEnableUser'],
+  actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminCreateUser', 'cognito-idp:AdminAddUserToGroup', 'cognito-idp:AdminRemoveUserFromGroup', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminEnableUser', 'cognito-idp:AdminGetUser'],
   resources: [pool.userPoolArn],
 }));
 
@@ -157,7 +158,7 @@ const ms = backend.monthlyStatements.resources.lambda;
 new Rule(stack, 'MonthlyStatementsSchedule', { schedule: Schedule.expression('cron(0 6 1 * ? *)') })
   .addTarget(new LambdaFunction(ms, { event: RuleTargetInput.fromObject({ mode: 'run' }), retryAttempts: 2 }));
 ms.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: ['*'] }));
-ms.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: ['*'] })); // self-continuation across pages
+ms.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [`arn:aws:lambda:${stack.region}:${stack.account}:function:*monthly-statements*`] })); // self-continuation across pages
 // "Email me this statement" from the app
 (backend.growthAction.resources.lambda as any).addEnvironment('MONTHLY_STATEMENTS_FN', ms.functionName);
 ms.grantInvoke(backend.growthAction.resources.lambda);
@@ -181,3 +182,20 @@ for (const [message, fn] of [
     comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treatMissingData: TreatMissingData.NOT_BREACHING,
   }).addAlarmAction(new SnsAction(alertsTopic));
 }
+
+// --- Recovery and evidence ---
+for (const table of Object.values(cfnResources.amplifyDynamoDbTables)) table.pointInTimeRecoveryEnabled = true;
+backend.storage.resources.cfnResources.cfnBucket.versioningConfiguration = { status: 'Enabled' }; // a re-upload can't erase evidence
+
+// --- Public edge: rate limit per IP in front of the API ---
+const apiAcl = new CfnWebACL(stack, 'ApiRateLimit', {
+  scope: 'REGIONAL',
+  defaultAction: { allow: {} },
+  visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-api', sampledRequestsEnabled: true },
+  rules: [{
+    name: 'per-ip-rate', priority: 0, action: { block: {} },
+    statement: { rateBasedStatement: { limit: 2000, aggregateKeyType: 'IP' } },
+    visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-api-rate', sampledRequestsEnabled: true },
+  }],
+});
+new CfnWebACLAssociation(stack, 'ApiRateLimitAssociation', { resourceArn: backend.data.resources.graphqlApi.arn, webAclArn: apiAcl.attrArn });

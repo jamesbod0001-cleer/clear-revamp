@@ -5,7 +5,8 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import { env } from '$amplify/env/delivery-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail, isBuyer, isSeller, isParticipant } from '../shared/auth.utils';
-import { appendDeliveryEvent, hashHandoverCode, handoverCodeMatches, sixDigitCode, riderRef } from '../shared/proof-chain';
+import { appendDeliveryEvent, sixDigitCode, riderRef } from '../shared/proof-chain';
+import { checkHandoverCode, setHandoverCode } from '../shared/handover-code';
 import { moveAgreement } from '../shared/agreement-state';
 import { startInspection } from '../shared/inspection';
 import { enabledCouriers, courierByName } from '../shared/providers/courier-provider';
@@ -45,7 +46,6 @@ export const handler: Schema['deliveryAction']['functionHandler'] = async (event
   return JSON.stringify(out);
 };
 
-const MAX_CODE_ATTEMPTS = 5;
 const seller = (c: Ctx) => { if (!isSeller(c.agreement, c.sub)) fail('FORBIDDEN', 'Only the seller can do this.'); };
 const buyer = (c: Ctx) => { if (!isBuyer(c.agreement, c.sub)) fail('FORBIDDEN', 'Only the buyer can do this.'); };
 const needShipment = (c: Ctx) => { if (!c.shipment || !ACTIVE.has(c.shipment.status)) fail('NO_SHIPMENT'); return c.shipment; };
@@ -56,10 +56,11 @@ async function createShipment(c: Ctx, method: 'COURIER' | 'RIDER' | 'BUS' | 'MEE
   const code = sixDigitCode();
   const { data: s, errors } = await client.models.Shipment.create({
     agreementId: c.agreement.id, sellerId: c.agreement.recipientId, buyerId: c.agreement.senderId, method, status: 'CREATED',
-    handoverCodeHash: hashHandoverCode(code, env.HANDOVER_CODE_KEY), handoverCodeExpiresAt: new Date(Date.now() + CODE_TTL_DAYS * 86_400_000).toISOString(), handoverCodeAttempts: 0,
+    handoverCodeExpiresAt: new Date(Date.now() + CODE_TTL_DAYS * 86_400_000).toISOString(),
     participants: c.agreement.participants, createdAt: new Date().toISOString(), ...extra,
   });
   if (errors?.length || !s) fail('CREATE_FAILED', errors?.[0]?.message);
+  await setHandoverCode(client, s!.id, code, env.HANDOVER_CODE_KEY);
   if (!(await moveAgreement(client, c.agreement, 'IN_PROGRESS', { deliveryMethod: method, activeShipmentId: s.id }, c.sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
   // Buyer gets the handover code by push + SMS. The seller never sees it in the app.
   const { data: b } = await client.models.User.get({ id: c.agreement.senderId });
@@ -169,9 +170,9 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
   async confirmCode(c) {
     seller(c); const s = needShipment(c);
     if (s.handoverCodeExpiresAt && s.handoverCodeExpiresAt < new Date().toISOString()) fail('CODE_EXPIRED');
-    if ((s.handoverCodeAttempts ?? 0) >= MAX_CODE_ATTEMPTS) fail('CODE_LOCKED', 'Too many wrong codes. Ask the buyer to send a new one.');
-    if (!handoverCodeMatches(String(c.p.code ?? ''), s.handoverCodeHash, env.HANDOVER_CODE_KEY)) {
-      await client.models.Shipment.update({ id: s.id, handoverCodeAttempts: (s.handoverCodeAttempts ?? 0) + 1 });
+    const result = await checkHandoverCode(client, s, String(c.p.code ?? ''), env.HANDOVER_CODE_KEY);
+    if (result === 'LOCKED') fail('CODE_LOCKED', 'Too many wrong codes. Ask the buyer to send a new one.');
+    if (result === 'WRONG') {
       await appendDeliveryEvent(client, s, { type: 'ISSUE', source: 'SELLER_APP', actorId: c.sub, note: 'Wrong handover code entered' });
       fail('WRONG_CODE', 'That code is not correct.');
     }
@@ -206,7 +207,8 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
   async resendCode(c) {
     buyer(c); const s = needShipment(c);
     const code = sixDigitCode();
-    await client.models.Shipment.update({ id: s.id, handoverCodeHash: hashHandoverCode(code, env.HANDOVER_CODE_KEY), handoverCodeExpiresAt: new Date(Date.now() + CODE_TTL_DAYS * 86_400_000).toISOString(), handoverCodeAttempts: 0 });
+    await setHandoverCode(client, s.id, code, env.HANDOVER_CODE_KEY);
+    await client.models.Shipment.update({ id: s.id, handoverCodeHash: null, handoverCodeExpiresAt: new Date(Date.now() + CODE_TTL_DAYS * 86_400_000).toISOString() });
     return { handoverCode: code }; // shown only to the buyer
   },
 };

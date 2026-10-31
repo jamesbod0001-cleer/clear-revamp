@@ -36,8 +36,8 @@ import { LinkEvent } from "./models/agreement.link-security";
 import { Promo, ExitSurvey } from "./models/growth";
 import { supportAiAgent } from "../functions/support-ai-agent/resource";
 // v5
-import { IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup } from "./models/kyc";
-import { Shipment, DeliveryEvent, Place, CourierQuote } from "./models/delivery";
+import { IdentityClaim, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup } from "./models/kyc";
+import { HandoverCode, Shipment, DeliveryEvent, Place, CourierQuote } from "./models/delivery";
 import { Storefront, Listing, StorefrontEligibility } from "./models/storefront";
 import { AgreementMessage } from "./models/chat";
 import { StaffMember, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult } from "./models/admin";
@@ -67,8 +67,8 @@ const schema = a.schema({
   Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
   Rating, Referral, PaymentLink, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey,
-  IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup,
-  Shipment, DeliveryEvent, Place, CourierQuote,
+  IdentityClaim, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup,
+  HandoverCode, Shipment, DeliveryEvent, Place, CourierQuote,
   Storefront, Listing, StorefrontEligibility,
   AgreementMessage,
   StaffMember, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult,
@@ -187,6 +187,6 @@ export const data = defineData({
   schema,
   authorizationModes: {
     defaultAuthorizationMode: 'userPool',
-    apiKeyAuthorizationMode: { expiresInDays: 365 },
+    apiKeyAuthorizationMode: { expiresInDays: 90 },
   },
 });
