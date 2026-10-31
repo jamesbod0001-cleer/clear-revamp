@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/auto_release_countdown.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/link_security_sheet.dart';
 import 'package:cleer/ui/trusted/trusted_person_screens.dart';
@@ -277,7 +278,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                           Gap(Dimens.spacing.sp16),
                           AwaitingResponseCard(
                             agreement: agreement,
-                            counterpartyName: (agreement.initiator?.id == agreement.sender?.id ? agreement.recipient : agreement.sender)?.firstName ?? 'the other person',
+                            counterpartyName: (agreement.initiator?.id == agreement.sender?.id ? agreement.recipient : agreement.sender)?.firstName ?? tr.theOtherPerson,
                             onSendReminder: () async {
                               try {
                                 final msg = await sendAgreementReminder(ref.read(growthRepositoryProvider), agreement.id!);
@@ -289,7 +290,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                           ),
                           TextButton.icon(
                             icon: const Icon(Icons.lock_outline, size: 18),
-                            label: const Text('Link security'),
+                            label: Text(tr.linkSecurity),
                             onPressed: () async {
                               final repo = ref.read(growthRepositoryProvider);
                               try {
@@ -305,8 +306,8 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                   lockedToMasked: st['lockedToMasked'] as String,
                                   isRevoked: st['isRevoked'] == true,
                                   events: [for (final e in (st['events'] as List)) (e['label'] as String, DateFormat('d MMM, h:mm a').format(DateTime.parse(e['when']).toLocal()))],
-                                  onRevoke: () => act('revokeLink', 'Link revoked — nobody can use it now'),
-                                  onRegenerate: () => act('regenerateLink', 'New link created — share it again'),
+                                  onRevoke: () => act('revokeLink', tr.linkRevokedNobodyCanUseIt),
+                                  onRegenerate: () => act('regenerateLink', tr.newLinkCreatedShareItAgain),
                                 ));
                               } catch (e) {
                                 if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
@@ -332,7 +333,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                   Dispute(
                                     id: 'skeleton',
                                     reason: DisputeReason.deliveryIssue,
-                                    description: 'Loading issue status timeline...',
+                                    description: tr.loadingIssueStatusTimeline,
                                     raisedBy: user,
                                     createdAt: DateTime.now(),
                                   );
@@ -692,9 +693,9 @@ class _V5AgreementActions extends StatelessWidget {
         if (!ended) AgreementCancelSection(agreement: agreement),
         if (ended) ...[RefundStatusTile(agreementId: id), Gap(Dimens.spacing.sp12)],
         Row(children: [
-          if (physical && funded) ...[chip(v5icons.PhosphorIcons.truck(), 'Delivery', () => DeliveryRoute(id: id).push(context)), Gap(Dimens.spacing.sp8)],
-          chip(v5icons.PhosphorIcons.chatCircleDots(), 'Chat', () => AgreementChatRoute(id: id).push(context)),
-          if (funded) ...[Gap(Dimens.spacing.sp8), chip(v5icons.PhosphorIcons.warningCircle(), agreement.status == AgreementStatus.disputed ? 'Dispute' : 'Problem', () => DisputeRoute(id: id).push(context))],
+          if (physical && funded) ...[chip(v5icons.PhosphorIcons.truck(), tr.delivery, () => DeliveryRoute(id: id).push(context)), Gap(Dimens.spacing.sp8)],
+          chip(v5icons.PhosphorIcons.chatCircleDots(), tr.chat, () => AgreementChatRoute(id: id).push(context)),
+          if (funded) ...[Gap(Dimens.spacing.sp8), chip(v5icons.PhosphorIcons.warningCircle(), agreement.status == AgreementStatus.disputed ? tr.dispute : tr.problem, () => DisputeRoute(id: id).push(context))],
         ]),
         // v6 F6 · trusted person (buyer, physical goods, money held, not disputed)
         if (isBuyer && physical && funded && agreement.status != AgreementStatus.disputed) ...[
@@ -704,9 +705,9 @@ class _V5AgreementActions extends StatelessWidget {
         // v6 F7 · receipt
         if (hasReceipt)
           Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-            onPressed: () => ReceiptRoute(id: id, counterparty: '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim().isEmpty ? 'the other party' : '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim()).push(context),
+            onPressed: () => ReceiptRoute(id: id, counterparty: '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim().isEmpty ? tr.otherParty : '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim()).push(context),
             icon: v5icons.PhosphorIcon(v5icons.PhosphorIcons.receipt(), size: 18),
-            label: const Text('Receipt'),
+            label: Text(tr.receipt),
           )),
       ]),
     );

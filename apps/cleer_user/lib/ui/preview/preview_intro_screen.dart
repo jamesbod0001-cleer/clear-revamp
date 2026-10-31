@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/routing/routes.dart';
@@ -16,9 +17,9 @@ class PreviewIntroScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final points = [
-      (PhosphorIcons.house(PhosphorIconsStyle.duotone), 'Your home screen', 'See what needs your action at a glance', context.color.primaryBlueLight, context.color.secondary),
-      (PhosphorIcons.handshake(PhosphorIconsStyle.duotone), 'Sample transactions', 'Open one to see how escrow protects you', context.color.primary, context.color.green1000),
-      (PhosphorIcons.clockCounterClockwise(PhosphorIconsStyle.duotone), 'Live activity', 'Deliveries, payments and releases', Colors.white.withValues(alpha: .12), context.color.background),
+      (PhosphorIcons.house(PhosphorIconsStyle.duotone), tr.yourHomeScreen, tr.seeWhatNeedsYourActionAt, context.color.primaryBlueLight, context.color.secondary),
+      (PhosphorIcons.handshake(PhosphorIconsStyle.duotone), tr.sampleTransactions, tr.openOneToSeeHowEscrow, context.color.primary, context.color.green1000),
+      (PhosphorIcons.clockCounterClockwise(PhosphorIconsStyle.duotone), tr.liveActivity, tr.deliveriesPaymentsAndReleases, Colors.white.withValues(alpha: .12), context.color.background),
     ];
     return Scaffold(
       body: DecoratedBox(
@@ -37,13 +38,13 @@ class PreviewIntroScreen extends ConsumerWidget {
                     border: Border.all(color: context.color.primary.withValues(alpha: .25)),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text('NO SIGN-UP NEEDED', style: context.typo.bodySmall.copyWith(color: context.color.green400, letterSpacing: 1)),
+                  child: Text(tr.noSignUpNeeded, style: context.typo.bodySmall.copyWith(color: context.color.green400, letterSpacing: 1)),
                 ),
               ]),
               const Gap(36),
-              Text('Take a look\naround first.', style: context.typo.headlineMedium.copyWith(color: context.color.background)),
+              Text(tr.takeALookAroundFirst, style: context.typo.headlineMedium.copyWith(color: context.color.background)),
               const Gap(12),
-              Text('Explore Cleer with sample transactions. Nothing here is real and no money moves.',
+              Text(tr.exploreCleerWithSampleTransactionsNothing,
                   style: context.typo.bodyLarge.copyWith(color: context.color.blue200)),
               const Gap(28),
               DecoratedBox(
@@ -85,18 +86,18 @@ class PreviewIntroScreen extends ConsumerWidget {
                   HomeRoute().go(context);
                 },
                 icon: PhosphorIcon(PhosphorIcons.eye(PhosphorIconsStyle.bold)),
-                label: const Text('Explore the app'),
+                label: Text(tr.exploreTheApp),
               ),
               const Gap(10),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: Colors.white.withValues(alpha: .35))),
                 onPressed: () => CreateAccountRoute().go(context),
-                child: const Text('Create an account'),
+                child: Text(tr.createAnAccount),
               ),
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: context.color.primaryBlueLight),
                 onPressed: () => LoginRoute().go(context),
-                child: const Text('Already on Cleer? Log in'),
+                child: Text(tr.alreadyOnCleerLogIn),
               ),
             ]),
           ),

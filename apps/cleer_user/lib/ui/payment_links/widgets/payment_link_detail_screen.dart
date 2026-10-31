@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -23,10 +24,10 @@ class PaymentLinkDetailScreen extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
 
-    final amount = link.amount == null ? 'Buyer sets amount' : '₦${NumberFormat('#,##0').format(link.amount)}';
+    final amount = link.amount == null ? tr.buyerSetsAmount : '₦${NumberFormat('#,##0').format(link.amount)}';
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: const Text('Payment link'), backgroundColor: const Color(0xFFF6F7F9)),
+      appBar: AppBar(title: Text(tr.paymentLink), backgroundColor: const Color(0xFFF6F7F9)),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
         Container(
           padding: const EdgeInsets.all(18),
@@ -48,35 +49,35 @@ class PaymentLinkDetailScreen extends StatelessWidget {
                 PhosphorIcon(PhosphorIcons.lockSimple(PhosphorIconsStyle.bold), size: 16, color: context.color.green700),
                 const Gap(8),
                 Expanded(child: Text(link.url, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.bodySmall)),
-                TextButton(onPressed: () => copy(link.url, 'Link copied'), child: const Text('Copy')),
+                TextButton(onPressed: () => copy(link.url, tr.linkCopied), child: Text(tr.copy)),
               ]),
             ),
             const Gap(10),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: () => SharePlus.instance.share(ShareParams(text: 'Pay safely with Cleer — your money is protected until delivery: ${link.url}')),
+                onPressed: () => SharePlus.instance.share(ShareParams(text: tr.paySafelyWithCleerYourMoney('${link.url}'))),
                 icon: PhosphorIcon(PhosphorIcons.shareNetwork(PhosphorIconsStyle.bold)),
-                label: const Text('Share to WhatsApp, Instagram…'),
+                label: Text(tr.shareToWhatsappInstagram),
               ),
             ),
           ]),
         ),
         const Gap(20),
-        Text('Add to your website or ad', style: context.typo.titleMedium),
+        Text(tr.addToYourWebsiteOrAd, style: context.typo.titleMedium),
         const Gap(12),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: context.color.outline)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Button preview', style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+            Text(tr.buttonPreview, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
             const Gap(8),
             Center(
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: Colors.white, minimumSize: const Size(0, 46)),
                 onPressed: null,
                 icon: PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill), color: context.color.primary),
-                label: const Text('Pay safely with Cleer'),
+                label: Text(tr.paySafelyWithCleer),
               ),
             ),
             const Gap(12),
@@ -87,9 +88,9 @@ class PaymentLinkDetailScreen extends StatelessWidget {
             ),
             const Gap(10),
             OutlinedButton.icon(
-              onPressed: () => copy(embed, 'Embed code copied'),
+              onPressed: () => copy(embed, tr.embedCodeCopied),
               icon: PhosphorIcon(PhosphorIcons.code(PhosphorIconsStyle.bold)),
-              label: const Text('Copy embed code'),
+              label: Text(tr.copyEmbedCode),
             ),
           ]),
         ),
@@ -98,7 +99,7 @@ class PaymentLinkDetailScreen extends StatelessWidget {
           style: FilledButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: Colors.white),
           onPressed: () => PaymentLinkCheckoutRoute(handle: link.handle, slug: link.slug).push(context),
           icon: PhosphorIcon(PhosphorIcons.eye(PhosphorIconsStyle.bold)),
-          label: const Text('Preview what buyers see'),
+          label: Text(tr.previewWhatBuyersSee),
         ),
       ]),
     );

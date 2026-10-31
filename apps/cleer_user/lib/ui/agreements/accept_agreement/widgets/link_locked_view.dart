@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
@@ -27,13 +28,13 @@ class LinkLockedView extends StatelessWidget {
   Widget build(BuildContext context) {
     final (title, body, scam) = switch (reason) {
       LinkBlockReason.otherNumber => (
-          'This agreement is for someone else',
-          'It’s locked to ${lockedToMasked ?? 'a different number'}, so you can’t view or accept it. If someone forwarded it asking for payment, it may be a scam.',
+          tr.thisAgreementIsForSomeoneElse,
+          tr.itSLockedToSoYou('${lockedToMasked ?? tr.aDifferentNumber}'),
           true
         ),
-      LinkBlockReason.expired => ('This link has expired', 'Ask the sender to share a new link from inside the Cleer app.', false),
-      LinkBlockReason.used => ('This link has already been used', 'Someone already accepted this agreement. Links work once.', true),
-      LinkBlockReason.unavailable => ('This link isn’t available', 'It may have been cancelled, revoked or typed incorrectly.', false),
+      LinkBlockReason.expired => (tr.thisLinkHasExpired, tr.askTheSenderToShareA, false),
+      LinkBlockReason.used => (tr.thisLinkHasAlreadyBeenUsed, tr.someoneAlreadyAcceptedThisAgreementLinks, true),
+      LinkBlockReason.unavailable => (tr.thisLinkIsnTAvailable, tr.itMayHaveBeenCancelledRevoked, false),
     };
     return Padding(
       padding: Dimens.of(context).edgeInsetsScreenSymmetric,
@@ -50,9 +51,9 @@ class LinkLockedView extends StatelessWidget {
             style: FilledButton.styleFrom(backgroundColor: context.color.error, foregroundColor: Colors.white),
             onPressed: onReport,
             icon: PhosphorIcon(PhosphorIcons.flag(PhosphorIconsStyle.bold)),
-            label: const Text('Report this link'),
+            label: Text(tr.reportThisLink),
           ),
-        TextButton(onPressed: () => VerifyLinkRoute().push(context), child: const Text('Verify a different link')),
+        TextButton(onPressed: () => VerifyLinkRoute().push(context), child: Text(tr.verifyADifferentLink)),
       ]),
     );
   }

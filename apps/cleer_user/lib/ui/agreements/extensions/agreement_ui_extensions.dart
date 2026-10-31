@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
@@ -105,7 +106,7 @@ extension AgreementUIExtensions on Agreement {
 
   String getDisplayTitle(BuildContext context, {required User? currentUser}) {
     final l10n = AppLocalizations.of(context)!;
-    String partnerName = counterparty(currentUser)?.fullName ?? 'Loading...';
+    String partnerName = counterparty(currentUser)?.fullName ?? tr.loading;
     switch (status) {
       case AgreementStatus.draft:
       case AgreementStatus.awaitingRecipient:

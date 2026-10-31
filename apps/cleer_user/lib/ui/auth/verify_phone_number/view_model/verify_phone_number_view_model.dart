@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/models/sign_up_result/sign_up_result.dart';
@@ -8,7 +9,7 @@ part 'verify_phone_number_view_model.g.dart';
 
 @riverpod
 class VerifyPhoneNumberViewModel extends _$VerifyPhoneNumberViewModel {
-  final _log = AmplifyLogger('VerifyPhoneNumberViewModel');
+  final _log = AmplifyLogger(tr.verifyphonenumberviewmodel);
 
   @override
   FutureOr<SignUpDomainResult?> build() {

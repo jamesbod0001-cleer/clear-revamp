@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/flutterwave/flutterwave_use_case.dart';
 import 'package:cleer/domain/use_cases/payout_destination/payout_destination_use_case.dart';
@@ -11,7 +12,7 @@ part 'payout_destination_view_model.g.dart';
 
 @riverpod
 class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
-  final _log = AmplifyLogger("PayoutDestinationViewModel");
+  final _log = AmplifyLogger(tr.payoutdestinationviewmodel);
 
   // 1. ADD THESE TO TRACK LIVE INPUT
   String? _targetBankCode;
@@ -111,7 +112,7 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
             );
             throw DataFailure.unknown(
               message:
-                  "The resolved account name '$resolveAccountName' does not match your profile name. Please use an account in your name.",
+                  tr.theResolvedAccountNameDoesNot('${resolveAccountName}'),
             );
           }
 

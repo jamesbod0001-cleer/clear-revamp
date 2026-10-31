@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -32,11 +33,11 @@ class PasswordValidationChecklist extends HookWidget {
     }, [allMet]);
 
     final (label, color) = switch (p.isEmpty ? 0 : met) {
-      0 => ('Use a mix of letters and numbers', context.color.grey500),
-      1 => ('Weak password', context.color.error),
-      2 => ('Fair password', const Color(0xFFB86E00)),
-      3 => ('Good password', context.color.green700),
-      _ => ('Strong password', context.color.success),
+      0 => (tr.useAMixOfLettersAnd, context.color.grey500),
+      1 => (tr.weakPassword, context.color.error),
+      2 => (tr.fairPassword, const Color(0xFFB86E00)),
+      3 => (tr.goodPassword, context.color.green700),
+      _ => (tr.strongPassword, context.color.success),
     };
 
     return Column(

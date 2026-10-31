@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -33,12 +34,12 @@ class LimitReachedSheet extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       PhosphorIcon(PhosphorIcons.identificationCard(PhosphorIconsStyle.duotone), size: 36, color: context.color.secondary),
       const Gap(12),
-      Text(next == KycTier.nin ? 'Verify your NIN to continue' : next == KycTier.business ? 'Verify your business to continue' : 'Account limit reached', style: context.typo.titleLarge),
+      Text(next == KycTier.nin ? tr.verifyYourNinToContinue : next == KycTier.business ? tr.verifyYourBusinessToContinue : tr.accountLimitReached, style: context.typo.titleLarge),
       const Gap(8),
       Text(
-        '${naira(amount)} is more than your remaining ${naira(limit.remaining)}. '
-        '${limit.tier == KycTier.phone ? 'Unverified accounts can transact up to ₦10,000 in total.' : 'Your account limit is ${naira(limit.limit)}.'}'
-        '${next != null ? ' Verifying raises it to ${naira(limit.nextLimit ?? 0)}.' : ''}',
+        tr.isMoreThanYourRemaining('${naira(amount)}', '${naira(limit.remaining)}') +
+        '${limit.tier == KycTier.phone ? tr.unverifiedAccountsCanTransactUpTo : tr.yourAccountLimitIs('${naira(limit.limit)}')}' +
+        '${next != null ? tr.verifyingRaisesItTo('${naira(limit.nextLimit ?? 0)}') : ''}',
         style: context.typo.bodyMedium.copyWith(color: context.color.grey800),
       ),
       const Gap(20),
@@ -50,10 +51,10 @@ class LimitReachedSheet extends StatelessWidget {
               Navigator.of(context).pop();
               next == KycTier.nin ? VerifyIdentityRoute().push(context) : BusinessVerificationRoute().push(context);
             },
-            child: Text(next == KycTier.nin ? 'Verify NIN · 2 minutes' : 'Verify business'),
+            child: Text(next == KycTier.nin ? tr.verifyNin2Minutes : tr.verifyBusiness),
           ),
         ),
-      TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Not now')),
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr.notNow)),
       const Gap(8),
     ]);
   }
@@ -85,7 +86,7 @@ class AccountLimitCard extends ConsumerWidget {
               ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: l.usedFraction, minHeight: 6, color: context.color.secondary, backgroundColor: context.color.grayComponent)),
               if (l.nextTier != null) ...[
                 const Gap(10),
-                Text(l.nextTier == KycTier.nin ? 'Verify your NIN to raise your limit to ₦1,000,000 →' : 'Add your CAC business to raise it to ₦20,000,000 →',
+                Text(l.nextTier == KycTier.nin ? tr.verifyYourNinToRaiseYour : tr.addYourCacBusinessToRaise,
                     style: context.typo.bodySmall.copyWith(color: context.color.secondary, fontWeight: FontWeight.w600)),
               ],
             ]),

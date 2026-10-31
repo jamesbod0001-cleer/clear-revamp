@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
@@ -21,19 +22,19 @@ class PublicStorefrontScreen extends ConsumerWidget {
     final async = ref.watch(publicStorefrontProvider(handle));
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(backgroundColor: const Color(0xFFF6F7F9), title: Text(async.value?.name ?? 'Storefront')),
+      appBar: AppBar(backgroundColor: const Color(0xFFF6F7F9), title: Text(async.value?.name ?? tr.storefront)),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(failureText(e))),
         data: (s) {
           if (s == null || !s.isLive) {
-            return Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(s == null ? 'This storefront doesn’t exist.' : 'This storefront is not taking orders right now.', textAlign: TextAlign.center)));
+            return Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(s == null ? tr.thisStorefrontDoesnTExist : tr.thisStorefrontIsNotTakingOrders, textAlign: TextAlign.center)));
           }
           return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
             Row(children: [
               PhosphorIcon(PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), color: context.color.primary),
               const Gap(6),
-              Text(s.isRegisteredBusiness ? 'Verified · Registered business' : 'Verified seller', style: context.typo.labelLarge),
+              Text(s.isRegisteredBusiness ? tr.verifiedRegisteredBusiness : tr.verifiedSeller, style: context.typo.labelLarge),
             ]),
             if (s.bio != null) ...[const Gap(8), Text(s.bio!, style: context.typo.bodyMedium)],
             if (s.city != null) Text(s.city!, style: context.typo.bodySmall),
@@ -41,11 +42,11 @@ class PublicStorefrontScreen extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.color.outline)),
-              child: Text('Your money is held by Cleer until you confirm delivery. Never pay the seller directly.', style: context.typo.bodySmall),
+              child: Text(tr.yourMoneyIsHeldByCleer, style: context.typo.bodySmall),
             ),
             const Gap(16),
             for (final l in s.listings) _ListingCard(l: l),
-            if (s.listings.isEmpty) const Text('No listings yet.'),
+            if (s.listings.isEmpty) Text(tr.noListingsYet),
           ]);
         },
       ),
@@ -78,7 +79,7 @@ class _ListingCard extends ConsumerWidget {
                   r.fold((a) { if (context.mounted) AgreementDetailsRoute(id: a['id'] as String).go(context); },
                       (f) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(f)))); });
                 }),
-                child: Text(l.stock == 0 ? 'Sold out' : 'Buy safely'),
+                child: Text(l.stock == 0 ? tr.soldOut : tr.buySafely),
               ),
             ]),
           ]),

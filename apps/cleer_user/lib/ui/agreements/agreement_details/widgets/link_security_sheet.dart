@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
@@ -37,15 +38,15 @@ class LinkSecuritySheet extends StatelessWidget {
           trailing: Text(v, style: context.typo.bodySmall.copyWith(color: context.color.success, fontWeight: FontWeight.w600)),
         );
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Link security', style: context.typo.headlineSmall),
+      Text(tr.linkSecurity, style: context.typo.headlineSmall),
       const Gap(4),
-      Text('Only the right person can open and accept this agreement.', style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
+      Text(tr.onlyTheRightPersonCanOpen, style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
       const Gap(12),
-      row(PhosphorIcons.lockKey(PhosphorIconsStyle.fill), 'Locked to their number', 'Only $lockedToMasked can accept', 'On'),
-      row(PhosphorIcons.numberCircleOne(), 'Single-use', 'Stops working once accepted', 'On'),
-      row(PhosphorIcons.eyeSlash(), 'Details hidden until verified', 'Preview shows first name + amount range', 'Always'),
+      row(PhosphorIcons.lockKey(PhosphorIconsStyle.fill), tr.lockedToTheirNumber, tr.onlyCanAccept('${lockedToMasked}'), tr.one0049),
+      row(PhosphorIcons.numberCircleOne(), tr.singleUse, tr.stopsWorkingOnceAccepted, tr.one0049),
+      row(PhosphorIcons.eyeSlash(), tr.detailsHiddenUntilVerified, tr.previewShowsFirstNameAmountRange, tr.always),
       const Gap(8),
-      Text('LINK ACTIVITY', style: context.typo.bodySmall.copyWith(color: context.color.grey500, letterSpacing: 1)),
+      Text(tr.linkActivity, style: context.typo.bodySmall.copyWith(color: context.color.grey500, letterSpacing: 1)),
       const Gap(6),
       for (final e in events)
         Padding(
@@ -57,7 +58,7 @@ class LinkSecuritySheet extends StatelessWidget {
         style: OutlinedButton.styleFrom(foregroundColor: context.color.error, side: BorderSide(color: context.color.errorLight)),
         onPressed: isRevoked ? onRegenerate : onRevoke,
         icon: PhosphorIcon(PhosphorIcons.linkBreak(PhosphorIconsStyle.bold)),
-        label: Text(isRevoked ? 'Create a new link' : 'Revoke this link'),
+        label: Text(isRevoked ? tr.createANewLink : tr.revokeThisLink),
       ),
       const Gap(16),
     ]);

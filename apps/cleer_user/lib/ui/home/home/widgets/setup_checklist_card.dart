@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/use_cases/push/push_notification_use_case.dart';
@@ -22,10 +23,10 @@ class SetupChecklistCard extends ConsumerWidget {
     final hasBank = (ref.watch(userPayoutDestinationsProvider).value ?? const []).isNotEmpty;
     final emailOk = user?.isEmailVerified == true;
     final items = [
-      (PhosphorIcons.bank(), 'Add a payout bank', 'Needed before anyone can pay you', hasBank, () => PayoutDestinationRoute().push(context)),
-      (PhosphorIcons.bellRinging(), 'Turn on notifications', 'Know the moment funds land or items ship', notificationsOn,
+      (PhosphorIcons.bank(), tr.addAPayoutBank, tr.neededBeforeAnyoneCanPayYou, hasBank, () => PayoutDestinationRoute().push(context)),
+      (PhosphorIcons.bellRinging(), tr.turnOnNotifications, tr.knowTheMomentFundsLandOr, notificationsOn,
           () => ref.read(notificationPermissionViewModelProvider.notifier).requestPermissions()),
-      (PhosphorIcons.envelopeSimple(), 'Verify your email', 'Adds +5 to your trust score', emailOk,
+      (PhosphorIcons.envelopeSimple(), tr.verifyYourEmail, tr.adds5ToYourTrustScore, emailOk,
           () => (user?.email == null ? AddEmailRoute() : VerifyEmailRoute()).push(context)),
     ];
     final done = items.where((i) => i.$4).length;
@@ -41,8 +42,8 @@ class SetupChecklistCard extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(children: [
             Row(children: [
-              Expanded(child: Text('Finish setting up', style: context.typo.titleSmall)),
-              Text('$done of 3', style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+              Expanded(child: Text(tr.finishSettingUp, style: context.typo.titleSmall)),
+              Text(tr.of3('${done}'), style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
             ]),
             const Gap(8),
             ClipRRect(
@@ -81,7 +82,7 @@ class SetupChecklistCard extends ConsumerWidget {
                     Text(i.$2,
                         style: context.typo.titleSmall.copyWith(decoration: i.$4 ? TextDecoration.lineThrough : null)),
                     const Gap(2),
-                    Text(i.$4 ? 'Done' : i.$3, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                    Text(i.$4 ? tr.done : i.$3, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
                   ]),
                 ),
                 PhosphorIcon(

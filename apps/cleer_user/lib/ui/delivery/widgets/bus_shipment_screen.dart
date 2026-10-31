@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -65,32 +66,32 @@ class BusShipmentScreen extends HookConsumerWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: const Text('Send by bus'), backgroundColor: const Color(0xFFF6F7F9)),
+      appBar: AppBar(title: Text(tr.sendByBus), backgroundColor: const Color(0xFFF6F7F9)),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-        TextField(controller: company, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Bus company', hintText: 'e.g. GUO, ABC, Peace Mass')),
+        TextField(controller: company, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.busCompany, hintText: tr.eGGuoAbcPeaceMass)),
         const Gap(8),
-        TextField(controller: origin, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'From park (optional)')),
+        TextField(controller: origin, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.fromParkOptional)),
         const Gap(8),
-        TextField(controller: dest, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Destination park')),
+        TextField(controller: dest, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.destinationPark)),
         const Gap(8),
-        TextField(controller: waybill, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Waybill number')),
+        TextField(controller: waybill, textCapitalization: TextCapitalization.characters, decoration: InputDecoration(labelText: tr.waybillNumber)),
         const Gap(16),
-        Text('Proof', style: context.typo.titleMedium),
+        Text(tr.proof, style: context.typo.titleMedium),
         const Gap(8),
-        proofTile(icon: PhosphorIcons.package(PhosphorIconsStyle.duotone), title: 'Sealed package photos', sub: packKeys.value.isEmpty ? 'Required · show the item, then the sealed box' : '${packKeys.value.length} added', done: packKeys.value.isNotEmpty,
-            onTap: () => withUpload('Sealed package photos', () async { final k = await pickAndUploadPhotos(context, ref, scope: 'packing'); if (k != null) packKeys.value = [...packKeys.value, ...k]; })),
-        proofTile(icon: PhosphorIcons.receipt(PhosphorIconsStyle.duotone), title: 'Waybill photo', sub: 'Required · the ticket the park gave you', done: waybillKey.value != null,
-            onTap: () => withUpload('Waybill photo', () async { final k = await pickAndUploadPhotos(context, ref, scope: 'waybill', max: 1); if (k != null && k.isNotEmpty) waybillKey.value = k.first; })),
-        proofTile(icon: PhosphorIcons.videoCamera(PhosphorIconsStyle.duotone), title: 'Packing video', tag: 'RECOMMENDED', sub: 'One take: show the item working, pack and seal it. Protects you if the buyer claims late.', done: videoKey.value != null,
-            onTap: () => withUpload('Packing video', () async {
+        proofTile(icon: PhosphorIcons.package(PhosphorIconsStyle.duotone), title: tr.sealedPackagePhotos, sub: packKeys.value.isEmpty ? tr.requiredShowTheItemThenThe : '${packKeys.value.length} added', done: packKeys.value.isNotEmpty,
+            onTap: () => withUpload(tr.sealedPackagePhotos, () async { final k = await pickAndUploadPhotos(context, ref, scope: 'packing'); if (k != null) packKeys.value = [...packKeys.value, ...k]; })),
+        proofTile(icon: PhosphorIcons.receipt(PhosphorIconsStyle.duotone), title: tr.waybillPhoto, sub: tr.requiredTheTicketTheParkGave, done: waybillKey.value != null,
+            onTap: () => withUpload(tr.waybillPhoto, () async { final k = await pickAndUploadPhotos(context, ref, scope: 'waybill', max: 1); if (k != null && k.isNotEmpty) waybillKey.value = k.first; })),
+        proofTile(icon: PhosphorIcons.videoCamera(PhosphorIconsStyle.duotone), title: tr.packingVideo, tag: 'RECOMMENDED', sub: tr.oneTakeShowTheItemWorking, done: videoKey.value != null,
+            onTap: () => withUpload(tr.packingVideo, () async {
               final v = await ImagePicker().pickVideo(source: ImageSource.camera, maxDuration: const Duration(minutes: 2));
               if (v != null) videoKey.value = await ref.uploadProof(v, folder: 'deliveries', scope: 'packing-video');
             })),
         if (err.value != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(err.value!, style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))),
         const Gap(16),
-        FilledButton(onPressed: ready && !busy.value ? submit : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Mark as sent')),
+        FilledButton(onPressed: ready && !busy.value ? submit : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr.markAsSent)),
         const Gap(8),
-        Text('The buyer confirms at the park after checking the package. If they don’t respond, Cleer reviews your photos and waybill before releasing.', style: context.typo.bodySmall.copyWith(color: context.color.grey800), textAlign: TextAlign.center),
+        Text(tr.theBuyerConfirmsAtThePark, style: context.typo.bodySmall.copyWith(color: context.color.grey800), textAlign: TextAlign.center),
       ]),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/cleer_core.dart';
@@ -8,7 +9,7 @@ part 'forgot_password_view_model.g.dart';
 
 @riverpod
 class ForgotPasswordViewModel extends _$ForgotPasswordViewModel {
-  final _log = AmplifyLogger("ForgotPasswordViewModel");
+  final _log = AmplifyLogger(tr.forgotpasswordviewmodel);
 
   @override
   FutureOr<ForgotPasswordState> build() {

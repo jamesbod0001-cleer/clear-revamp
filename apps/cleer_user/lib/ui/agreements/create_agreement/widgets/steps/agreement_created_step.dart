@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -158,7 +159,7 @@ class AgreementCreatedStep extends ConsumerWidget {
                     await SharePlus.instance.share(
                       ShareParams(
                         text:
-                            "Hi! I’ve created our ${l10n.nairaSign}${NumberFormat('#,###.##').format(agreement.amount)} agreement on Cleer. Click the link to review the terms and deposit the funds into escrow: ${state.value!.agreement!.shareLink}",
+                            tr.hiIVeCreatedOurAgreement('${l10n.nairaSign}', '${NumberFormat('#,###.##').format(agreement.amount)}', '${state.value!.agreement!.shareLink}'),
                       ),
                     );
                   },

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer/domain/use_cases/milestone/milestone_use_case.dart';
@@ -21,7 +22,7 @@ Duration? retryLogic(int retryCount, Object error) {
 
 @Riverpod(retry: retryLogic)
 class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
-  final _log = AmplifyLogger("AcceptAgreementViewModel");
+  final _log = AmplifyLogger(tr.acceptagreementviewmodel);
 
   @override
   FutureOr<AcceptAgreementState> build(String shortCode) async {
@@ -146,7 +147,7 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
               .firstOrNull;
 
           if (firstMilestone == null) {
-            throw DataFailure.unknown(message: 'No milestones found');
+            throw DataFailure.unknown(message: tr.noMilestonesFound);
           }
 
           final updatedMilestone = firstMilestone.copyWith(status: .inProgress);
@@ -168,7 +169,7 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
           currentStep: .success,
         );
       }
-      throw DataFailure.unknown(message: 'Invalid agreement status');
+      throw DataFailure.unknown(message: tr.invalidAgreementStatus);
     });
   }
 

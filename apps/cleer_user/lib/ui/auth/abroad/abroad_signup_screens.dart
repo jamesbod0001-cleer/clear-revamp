@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:async';
 
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
@@ -32,7 +33,7 @@ class _Shell extends StatelessWidget {
         backgroundColor: Colors.white,
         appBar: AppBar(
           backgroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0,
-          actions: [Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text('Step $step of 6', style: const TextStyle(fontSize: 13, color: _muted))))],
+          actions: [Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text(tr.stepOf6('${step}'), style: const TextStyle(fontSize: 13, color: _muted))))],
           bottom: PreferredSize(preferredSize: const Size.fromHeight(8), child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
             child: Row(children: [for (var i = 1; i <= 6; i++) Expanded(child: Container(height: 4, margin: EdgeInsets.only(right: i < 6 ? 4 : 0), decoration: BoxDecoration(color: i <= step ? _navy : const Color(0xFFE2E3E4), borderRadius: BorderRadius.circular(4))))]),
@@ -79,15 +80,15 @@ class AbroadDetailsScreen extends HookConsumerWidget {
     final phone = useTextEditingController(text: s.phone), email = useTextEditingController(text: s.email);
     final c = s.country;
     return _Shell(
-      step: 1, title: 'Signing up from abroad',
-      subtitle: 'No Nigerian number needed. Your NIN or BVN and a Nigerian bank account in your name prove it’s you.',
-      cta: 'Continue', onCta: s.isValid ? onContinue : null,
-      below: TextButton(onPressed: () { n.cancel(); onUseNigerianNumber(); }, child: const Text('Have a Nigerian number? Use it instead')),
+      step: 1, title: tr.signingUpFromAbroad,
+      subtitle: tr.noNigerianNumberNeededYourNin,
+      cta: tr.continueText, onCta: s.isValid ? onContinue : null,
+      below: TextButton(onPressed: () { n.cancel(); onUseNigerianNumber(); }, child: Text(tr.haveANigerianNumberUseIt)),
       children: [
-        _label('Where do you live now?'),
+        _label(tr.whereDoYouLiveNow),
         CountryField(iso: s.countryIso, onChanged: (iso) => n.update((x) => x.copyWith(countryIso: iso))),
         const SizedBox(height: 16),
-        _label('Your phone number'),
+        _label(tr.yourPhoneNumber),
         Row(children: [
           InkWell(
             onTap: () async { final p = await showCountryPicker(context); if (p != null) n.update((x) => x.copyWith(countryIso: p.iso)); },
@@ -97,28 +98,28 @@ class AbroadDetailsScreen extends HookConsumerWidget {
           const SizedBox(width: 8),
           Expanded(child: TextField(controller: phone, keyboardType: TextInputType.phone, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12)], decoration: _field('7700 900123'), onChanged: (v) => n.update((x) => x.copyWith(phone: v)))),
         ]),
-        _hint('For WhatsApp codes and alerts. We never send SMS abroad.'),
+        _hint(tr.forWhatsappCodesAndAlertsWe),
         const SizedBox(height: 16),
-        _label('Email'),
+        _label(tr.email),
         TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: _field('you@example.com'), onChanged: (v) => n.update((x) => x.copyWith(email: v))),
-        _hint('Your backup for codes, plus receipts and statements.'),
+        _hint(tr.yourBackupForCodesPlusReceipts),
         const SizedBox(height: 16),
-        _label('Where should codes go?'),
+        _label(tr.whereShouldCodesGo),
         for (final ch in OtpChannel.values)
           RadioListTile<OtpChannel>(
             value: ch, groupValue: s.channel, onChanged: (v) => n.update((x) => x.copyWith(channel: v)), contentPadding: EdgeInsets.zero,
-            title: Text(ch == OtpChannel.whatsapp ? 'WhatsApp' : 'Email', style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(ch == OtpChannel.whatsapp ? 'To ${c.dial} ${s.phone.isEmpty ? '…' : s.phone} · works on Wi-Fi' : 'To ${s.email.isEmpty ? 'your email' : s.email}'),
+            title: Text(ch == OtpChannel.whatsapp ? tr.whatsapp : tr.email, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(ch == OtpChannel.whatsapp ? tr.toWorksOnWiFi('${c.dial}', '${s.phone.isEmpty ? '…' : s.phone}') : tr.to5c4ce('${s.email.isEmpty ? tr.yourEmail : s.email}')),
             secondary: PhosphorIcon(ch == OtpChannel.whatsapp ? PhosphorIcons.whatsappLogo(PhosphorIconsStyle.fill) : PhosphorIcons.envelopeSimple(PhosphorIconsStyle.fill), color: ch == OtpChannel.whatsapp ? const Color(0xFF005833) : const Color(0xFF365287)),
           ),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: const Color(0xFFEBF1FC), border: Border.all(color: const Color(0xFFC2CBDE)), borderRadius: BorderRadius.circular(12)),
-          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('You’ll need', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _navy)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr.youLlNeed, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _navy)),
             SizedBox(height: 8),
-            _Need('Your NIN or BVN'), _Need('A Nigerian bank account in your name'), _Need('A phone with Face ID or fingerprint'),
+            _Need(tr.yourNinOrBvn), _Need(tr.aNigerianBankAccountInYour), _Need(tr.aPhoneWithFaceIdOr),
           ]),
         ),
       ],
@@ -167,7 +168,7 @@ class BankCheckScreen extends HookConsumerWidget {
           final r = await bankCheckStatus(ref, started.value!.id);
           final st = r['status'] as String? ?? 'PENDING';
           if (st != 'PENDING') { t.cancel(); detail.value = r; status.value = st; }
-          else if (tries >= 75) { t.cancel(); status.value = 'IDLE'; error.value = 'We haven’t seen your ₦50 yet. Transfers can take a few minutes; tap “I’ve sent ₦50” again to keep checking.'; }
+          else if (tries >= 75) { t.cancel(); status.value = 'IDLE'; error.value = tr.weHavenTSeenYour50; }
         } catch (_) {}
       });
     }
@@ -175,32 +176,32 @@ class BankCheckScreen extends HookConsumerWidget {
     final s = started.value, st = status.value;
     final matched = st == 'MATCHED';
     return _Shell(
-      step: 4, title: 'Prove your Nigerian bank',
-      subtitle: 'Instead of an SMS to a Nigerian number, send ₦${CleerRules.bankCheckAmount} from an account in your name. We match it to your verified name and refund it straight away.',
-      cta: matched ? 'Continue' : st == 'WAITING' ? 'Checking…' : 'I’ve sent ₦${CleerRules.bankCheckAmount}',
+      step: 4, title: tr.proveYourNigerianBank,
+      subtitle: tr.insteadOfAnSmsToA('${CleerRules.bankCheckAmount}'),
+      cta: matched ? tr.continueText : st == 'WAITING' ? tr.checking : tr.iVeSent('${CleerRules.bankCheckAmount}'),
       onCta: matched ? onDone : (s != null && st == 'IDLE') ? poll : null,
       children: [
-        _label('Which bank will you send from?'),
+        _label(tr.whichBankWillYouSendFrom),
         BankField(bank: bank.value, onChanged: start),
         const SizedBox(height: 16),
         if (s != null)
           Container(
             decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFE6E8EB)), borderRadius: BorderRadius.circular(14)),
             child: Column(children: [
-              _xfer(context, 'Send', '₦${s.amount}', copy: false),
-              _xfer(context, 'To account', s.accountNumber, copy: true),
-              _xfer(context, 'Bank', '${s.accountBank} · ${s.accountName}', copy: false),
-              _xfer(context, 'Narration', s.reference, copy: true, last: true),
+              _xfer(context, tr.send, '₦${s.amount}', copy: false),
+              _xfer(context, tr.toAccount, s.accountNumber, copy: true),
+              _xfer(context, tr.bank, '${s.accountBank} · ${s.accountName}', copy: false),
+              _xfer(context, tr.narration, s.reference, copy: true, last: true),
             ]),
           ),
         if (st == 'STARTING') const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-        if (st == 'WAITING') _note(PhosphorIcons.circleNotch(PhosphorIconsStyle.bold), 'Looking for your ₦${CleerRules.bankCheckAmount}…', const Color(0xFFF2F3F2), const Color(0xFF424742)),
-        if (matched) _note(PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), '${detail.value['senderAccountName'] ?? ''}\n${detail.value['bankName'] ?? bank.value?.name ?? ''} ••${detail.value['last4'] ?? ''} matches your verified name. It’s now your payout bank, and the ₦${CleerRules.bankCheckAmount} is on its way back.', const Color(0xFFEEFDF3), const Color(0xFF005833)),
+        if (st == 'WAITING') _note(PhosphorIcons.circleNotch(PhosphorIconsStyle.bold), tr.lookingForYour('${CleerRules.bankCheckAmount}'), const Color(0xFFF2F3F2), const Color(0xFF424742)),
+        if (matched) _note(PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), tr.matchesYourVerifiedNameItS('${detail.value['senderAccountName'] ?? ''}', '${detail.value['bankName'] ?? bank.value?.name ?? ''}', '${detail.value['last4'] ?? ''}', '${CleerRules.bankCheckAmount}'), const Color(0xFFEEFDF3), const Color(0xFF005833)),
         if (st == 'MISMATCH') ...[
-          _note(PhosphorIcons.xCircle(PhosphorIconsStyle.fill), '${detail.value['senderAccountName'] ?? 'That account'} isn’t in your name, so we’ve refunded it. Send from an account in your own name.', const Color(0xFFFBEEF2), const Color(0xFF9F1B1D)),
-          TextButton(onPressed: () { if (bank.value != null) start(bank.value!); }, child: const Text('Try again')),
+          _note(PhosphorIcons.xCircle(PhosphorIconsStyle.fill), tr.isnTInYourNameSo('${detail.value['senderAccountName'] ?? tr.thatAccount}'), const Color(0xFFFBEEF2), const Color(0xFF9F1B1D)),
+          TextButton(onPressed: () { if (bank.value != null) start(bank.value!); }, child: Text(tr.tryAgain)),
         ],
-        if (st == 'EXPIRED') TextButton(onPressed: () { if (bank.value != null) start(bank.value!); }, child: const Text('This check expired · start a new one')),
+        if (st == 'EXPIRED') TextButton(onPressed: () { if (bank.value != null) start(bank.value!); }, child: Text(tr.thisCheckExpiredStartANew)),
         if (error.value != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error.value!, style: const TextStyle(fontSize: 13, color: Color(0xFF9F1B1D)))),
       ],
     );
@@ -211,8 +212,8 @@ class BankCheckScreen extends HookConsumerWidget {
         decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFF0F1F3)))),
         child: Row(children: [
           SizedBox(width: 96, child: Text(l, style: const TextStyle(fontSize: 12, color: _muted))),
-          Expanded(child: Text(v, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, fontFamily: copy ? 'JetBrains Mono' : null))),
-          if (copy) TextButton(onPressed: () { Clipboard.setData(ClipboardData(text: v.replaceAll(' ', ''))); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$l copied'))); }, child: const Text('Copy')),
+          Expanded(child: Text(v, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, fontFamily: copy ? tr.jetbrainsMono : null))),
+          if (copy) TextButton(onPressed: () { Clipboard.setData(ClipboardData(text: v.replaceAll(' ', ''))); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$l copied'))); }, child: Text(tr.copy)),
         ]),
       );
 
@@ -238,23 +239,23 @@ class SecureDeviceScreen extends HookConsumerWidget {
       busy.value = true;
       try {
         final svc = ref.read(biometricServiceProvider);
-        final ok = await svc.isAvailable() && await svc.unlock(reason: 'Use Face ID to log in and release money');
+        final ok = await svc.isAvailable() && await svc.unlock(reason: tr.useFaceIdToLogIn);
         if (ok) { await svc.setEnabled(true); ref.invalidate(biometricEnabledProvider); }
         on.value = ok;
-        if (!ok && context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Face ID or fingerprint is needed to continue')));
+        if (!ok && context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.faceIdOrFingerprintIsNeeded)));
       } finally { busy.value = false; }
     }
     final rules = [
-      (PhosphorIcons.chatCircleText(PhosphorIconsStyle.bold), 'Codes by ${s.channel == OtpChannel.whatsapp ? 'WhatsApp' : 'email'}', 'Never SMS. Face ID covers log-in and releases.'),
-      (PhosphorIcons.gauge(PhosphorIconsStyle.bold), '₦1m account limit', 'Add CAC business registration to raise it to ₦20m.'),
-      (PhosphorIcons.hourglassMedium(PhosphorIconsStyle.bold), '24h hold on your first payout', 'The usual rule for any new payout bank, so a takeover can’t drain it.'),
-      (PhosphorIcons.globeHemisphereWest(PhosphorIconsStyle.bold), 'Log-ins from ${c.name} are normal for you', 'We won’t flag them as suspicious.'),
-      (PhosphorIcons.clock(PhosphorIconsStyle.bold), 'Deadlines in your time too', 'Inspection windows show your local time next to Lagos time.'),
-      (PhosphorIcons.userFocus(PhosphorIconsStyle.bold), 'Trusted person on the ground', 'Let family or a friend in Nigeria receive and check deliveries.'),
+      (PhosphorIcons.chatCircleText(PhosphorIconsStyle.bold), tr.codesBy('${s.channel == OtpChannel.whatsapp ? tr.whatsapp : 'email'}'), tr.neverSmsFaceIdCoversLog),
+      (PhosphorIcons.gauge(PhosphorIconsStyle.bold), tr.t1mAccountLimit, tr.addCacBusinessRegistrationToRaise),
+      (PhosphorIcons.hourglassMedium(PhosphorIconsStyle.bold), tr.t24hHoldOnYourFirstPayout, tr.theUsualRuleForAnyNew),
+      (PhosphorIcons.globeHemisphereWest(PhosphorIconsStyle.bold), tr.logInsFromAreNormalFor('${c.name}'), tr.weWonTFlagThemAs),
+      (PhosphorIcons.clock(PhosphorIconsStyle.bold), tr.deadlinesInYourTimeToo, tr.inspectionWindowsShowYourLocalTime),
+      (PhosphorIcons.userFocus(PhosphorIconsStyle.bold), tr.trustedPersonOnTheGround, tr.letFamilyOrAFriendIn),
     ];
     return _Shell(
-      step: 5, title: 'Lock it to this phone', subtitle: 'Face ID replaces SMS for log-in and releases, so it works anywhere in the world.',
-      cta: 'Continue', onCta: on.value ? onDone : null,
+      step: 5, title: tr.lockItToThisPhone, subtitle: tr.faceIdReplacesSmsForLog,
+      cta: tr.continueText, onCta: on.value ? onDone : null,
       children: [
         InkWell(
           onTap: on.value || busy.value ? null : enrol,
@@ -266,8 +267,8 @@ class SecureDeviceScreen extends HookConsumerWidget {
               PhosphorIcon(PhosphorIcons.scanSmiley(PhosphorIconsStyle.duotone), size: 28, color: _navy),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(on.value ? 'Face ID is on' : 'Set up Face ID', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                const Text('Needed before your first release', style: TextStyle(fontSize: 12, color: _muted)),
+                Text(on.value ? tr.faceIdIsOn : tr.setUpFaceId, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(tr.neededBeforeYourFirstRelease, style: TextStyle(fontSize: 12, color: _muted)),
               ])),
               busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                   : PhosphorIcon(on.value ? PhosphorIcons.checkCircle(PhosphorIconsStyle.fill) : PhosphorIcons.caretRight(PhosphorIconsStyle.bold), color: on.value ? const Color(0xFF3B935C) : _navy),
@@ -275,7 +276,7 @@ class SecureDeviceScreen extends HookConsumerWidget {
           ),
         ),
         const SizedBox(height: 18),
-        const Text('YOUR DIASPORA ACCOUNT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .7, color: Color(0xFF848784))),
+        Text(tr.yourDiasporaAccount, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .7, color: Color(0xFF848784))),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFE6E8EB)), borderRadius: BorderRadius.circular(14)),

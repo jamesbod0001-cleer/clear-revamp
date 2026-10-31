@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show ensureWithinLimit;
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -35,9 +36,9 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
       appBar: AppBar(title: Text('cleer.ng/p/$handle/$slug', style: context.typo.bodySmall), centerTitle: true),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => const Center(child: Text('This link isn’t available')),
+        error: (_, __) => Center(child: Text(tr.thisLinkIsnTAvailable)),
         data: (link) {
-          if (link == null || !link.active) return const Center(child: Text('This link is no longer active'));
+          if (link == null || !link.active) return Center(child: Text(tr.thisLinkIsNoLongerActive));
           final amount = link.amount ?? (double.tryParse(buyerAmt.text.replaceAll(',', '')) ?? 0);
           final ok = amount >= 100;
           return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
@@ -50,7 +51,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                   const Gap(12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [Flexible(child: Text(link.seller!.business ?? link.seller!.name, style: context.typo.titleSmall)), if (link.seller!.verified) ...[const Gap(4), PhosphorIcon(PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), size: 16, color: context.color.primary)]]),
-                    Text('${link.seller!.completed} completed${link.seller!.trust != null ? ' · trust ${link.seller!.trust}' : ''}${link.seller!.verified ? ' · NIN verified' : ''}', style: context.typo.bodySmall),
+                    Text('${link.seller!.completed} completed${link.seller!.trust != null ? tr.trust51794('${link.seller!.trust}') : ''}${link.seller!.verified ? tr.ninVerified58b98 : ''}', style: context.typo.bodySmall),
                   ])),
                 ]),
               ),
@@ -60,7 +61,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: context.color.outline)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('You’re paying for', style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                Text(tr.youRePayingFor, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
                 const Gap(4),
                 Text(link.title, style: context.typo.titleLarge),
                 const Gap(8),
@@ -72,10 +73,10 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     style: context.typo.headlineSmall,
-                    decoration: const InputDecoration(prefixText: '₦ ', hintText: 'Enter amount'),
+                    decoration: InputDecoration(prefixText: '₦ ', hintText: tr.enterAmount),
                   ),
                   const Gap(6),
-                  Text('Agree the price with the seller first. Minimum ₦100.', style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                  Text(tr.agreeThePriceWithTheSeller, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
                 ],
               ]),
             ),
@@ -86,13 +87,13 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
                 Row(children: [
                   PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill), color: context.color.green700, size: 18),
-                  const Gap(6),
-                  Text('How you’re protected', style: context.typo.titleSmall),
+                  Gap(6),
+                  Text(tr.howYouReProtected, style: context.typo.titleSmall),
                 ]),
-                for (final t in const [
-                  '1. You pay into Cleer escrow — not to the seller directly.',
-                  '2. The seller ships and can see the money is secured.',
-                  '3. Check it when it arrives. Release, or report a problem and get your money back.',
+                for (final t in [
+                  tr.t1YouPayIntoCleerEscrow,
+                  tr.t2TheSellerShipsAndCan,
+                  tr.t3CheckItWhenItArrives,
                 ])
                   Text(t, style: context.typo.bodySmall.copyWith(color: context.color.green850)),
               ]),
@@ -114,10 +115,10 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                     }
                   : null,
               icon: PhosphorIcon(PhosphorIcons.lockSimple(PhosphorIconsStyle.bold)),
-              label: Text(ok ? 'Pay ₦${fmt.format(amount * 1.02)} into escrow' : 'Enter an amount to pay'),
+              label: Text(ok ? tr.payIntoEscrow4ec35('${fmt.format(amount * 1.02)}') : tr.enterAnAmountToPay),
             ),
             const Gap(8),
-            Center(child: Text('Card · Bank transfer · USSD · OPay — powered by Flutterwave', style: context.typo.bodySmall.copyWith(color: context.color.grey500))),
+            Center(child: Text(tr.cardBankTransferUssdOpayPowered, style: context.typo.bodySmall.copyWith(color: context.color.grey500))),
           ]);
         },
       ),

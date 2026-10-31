@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/cleer_core.dart';
@@ -175,7 +176,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                 textInputType: .number,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return l10n.fieldRequired('account number');
+                    return l10n.fieldRequired(tr.accountNumbera2910);
                   }
                   if (value.length != 10) {
                     return l10n.enterAValid10DigitsAccountNumber;

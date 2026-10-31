@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -25,7 +26,7 @@ String getAuthErrorMessage(
     UserNotFoundException() => localizations.userNotFoundExceptionMessage,
     UnknownAuthFailure(:final code, :final message) =>
       (code == null || message == null)
-          ? "code: $code, message: $message"
+          ? tr.codeMessage('${code}', '${message}')
           : localizations.unknownExceptionMessage,
   };
 }

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
 import 'dart:async';
 
@@ -18,17 +19,17 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 /// live countdown, shrinking bar, reminder chips, a 3-item quick check, Release / Report.
 /// Literal colours only (no Dimens/context.color tokens that may not exist).
 class DeliveredItemCard extends HookConsumerWidget {
-  const DeliveredItemCard({super.key, required this.agreement, this.sellerFirstName});
+  DeliveredItemCard({super.key, required this.agreement, this.sellerFirstName});
 
   final Agreement agreement;
   final String? sellerFirstName;
 
-  static const _palette = {
-    UrgencyPhase.calm: _Pal('Needs you today', 'Check your item today', Color(0xFFEEFDF3), Color(0xFFBFF5D3), Color(0xFF04190C), Color(0xFF296B42), Color(0xFF005833), Color(0xFF3B935C)),
-    UrgencyPhase.soon: _Pal('Time’s running', 'Check your item soon', Color(0xFFFDF0E1), Color(0xFFEBDBC7), Color(0xFF3D2300), Color(0xFF563105), Color(0xFFB86E00), Color(0xFFE8A317)),
-    UrgencyPhase.urgent: _Pal('Last chance', 'Report now or it releases', Color(0xFFFBEEF2), Color(0xFFF2C4CF), Color(0xFF3D0A0B), Color(0xFF5C0F11), Color(0xFF9F1B1D), Color(0xFF9F1B1D)),
-    UrgencyPhase.paused: _Pal('Paused by Cleer', 'Release is on hold', Color(0xFFEBF1FC), Color(0xFFC2CBDE), Color(0xFF030551), Color(0xFF1D3B75), Color(0xFF365287), Color(0xFF365287)),
-    UrgencyPhase.closed: _Pal('Releasing', 'The window has ended', Color(0xFFF2F3F2), Color(0xFFE2E3E4), Color(0xFF1C211C), Color(0xFF424742), Color(0xFF424742), Color(0xFF9B9E9B)),
+  static final _palette = {
+    UrgencyPhase.calm: _Pal(tr.needsYouToday, tr.checkYourItemToday, Color(0xFFEEFDF3), Color(0xFFBFF5D3), Color(0xFF04190C), Color(0xFF296B42), Color(0xFF005833), Color(0xFF3B935C)),
+    UrgencyPhase.soon: _Pal(tr.timeSRunning, tr.checkYourItemSoon, Color(0xFFFDF0E1), Color(0xFFEBDBC7), Color(0xFF3D2300), Color(0xFF563105), Color(0xFFB86E00), Color(0xFFE8A317)),
+    UrgencyPhase.urgent: _Pal(tr.lastChance, tr.reportNowOrItReleases, Color(0xFFFBEEF2), Color(0xFFF2C4CF), Color(0xFF3D0A0B), Color(0xFF5C0F11), Color(0xFF9F1B1D), Color(0xFF9F1B1D)),
+    UrgencyPhase.paused: _Pal(tr.pausedByCleer, tr.releaseIsOnHold, Color(0xFFEBF1FC), Color(0xFFC2CBDE), Color(0xFF030551), Color(0xFF1D3B75), Color(0xFF365287), Color(0xFF365287)),
+    UrgencyPhase.closed: _Pal(tr.releasing, tr.theWindowHasEnded, Color(0xFFF2F3F2), Color(0xFFE2E3E4), Color(0xFF1C211C), Color(0xFF424742), Color(0xFF424742), Color(0xFF9B9E9B)),
   };
 
   @override
@@ -48,7 +49,7 @@ class DeliveredItemCard extends HookConsumerWidget {
     final phase = urgencyPhase(left: left, window: window, paused: paused);
     final p = _palette[phase]!;
     final urgent = phase == UrgencyPhase.urgent;
-    final seller = (sellerFirstName?.trim().isNotEmpty ?? false) ? sellerFirstName!.trim() : 'the seller';
+    final seller = (sellerFirstName?.trim().isNotEmpty ?? false) ? sellerFirstName!.trim() : tr.theSeller;
     final amount = NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 0).format(agreement.amount);
 
     final deadlineAt = agreement.releaseEligibleAt;
@@ -58,28 +59,28 @@ class DeliveredItemCard extends HookConsumerWidget {
       final sameDay = t.year == ref.year && t.month == ref.month && t.day == ref.day;
       final tomorrow = ref.add(const Duration(days: 1));
       final isTomorrow = t.year == tomorrow.year && t.month == tomorrow.month && t.day == tomorrow.day;
-      final day = sameDay ? 'Today' : isTomorrow ? 'Tomorrow' : DateFormat('EEE d MMM').format(t);
+      final day = sameDay ? tr.today : isTomorrow ? tr.tomorrow : DateFormat('EEE d MMM').format(t);
       return '$day, ${DateFormat('h:mma').format(t).toLowerCase()}';
     }
     final local = deadlineAt?.toLocal();
-    final showLocal = local != null && local.timeZoneOffset != const Duration(hours: 1);
+    final showLocal = local != null && local.timeZoneOffset != Duration(hours: 1);
 
     final h = left.inHours, m = left.inMinutes.remainder(60), s = left.inSeconds.remainder(60);
-    final clock = paused ? 'Paused' : '${h}h ${m.toString().padLeft(2, '0')}m ${s.toString().padLeft(2, '0')}s';
+    final clock = paused ? tr.paused : '${h}h ${m.toString().padLeft(2, '0')}m ${s.toString().padLeft(2, '0')}s';
     final reminders = CleerRules.remindersFor(window);
     String remLabel(Duration d) => d.inHours >= 1 ? '${d.inHours}h' : '${d.inMinutes}m';
 
     final body = switch (phase) {
-      UrgencyPhase.paused => 'Cleer is checking the delivery. Nothing will be released until we update you.',
-      UrgencyPhase.urgent => 'Little time left. If something’s wrong, report it now. After the deadline $amount goes to $seller automatically.',
-      UrgencyPhase.soon => 'Open it and run the quick check below. Most problems show up in the first few minutes.',
-      UrgencyPhase.closed => 'No problem was reported in time, so the money is being released.',
+      UrgencyPhase.paused => tr.cleerIsCheckingTheDeliveryNothing,
+      UrgencyPhase.urgent => tr.littleTimeLeftIfSomethingS('${amount}', '${seller}'),
+      UrgencyPhase.soon => tr.openItAndRunTheQuick,
+      UrgencyPhase.closed => tr.noProblemWasReportedInTime,
       UrgencyPhase.calm => window <= CleerRules.inspectionPerishable
-          ? 'Perishables have 2 hours from delivery. Checking now protects you if anything’s off.'
-          : 'You have ${window.inHours} hours from delivery. Checking now protects you if anything’s off.',
+          ? tr.perishablesHave2HoursFromDelivery
+          : tr.youHaveHoursFromDeliveryChecking('${window.inHours}'),
     };
 
-    const items = ['Matches the listing (model, colour, size)', 'Powers on and works as described', 'No damage, missing parts or swaps'];
+    final items = [tr.matchesTheListingModelColourSize, tr.powersOnAndWorksAsDescribed, tr.noDamageMissingPartsOrSwaps];
     final allChecked = checks.value.length == items.length;
 
     TextStyle ts(double size, {FontWeight w = FontWeight.w400, Color c = const Color(0xFF1C211C), double? h}) =>
@@ -108,12 +109,12 @@ class DeliveredItemCard extends HookConsumerWidget {
         _white(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Report a problem by', style: ts(12, c: const Color(0xFF6D716D))),
-              Text(paused || lagos == null ? 'No deadline while paused' : '${fmt(lagos, lagosNow)} (Lagos)', style: ts(17, w: FontWeight.w600)),
+              Text(tr.reportAProblemBy, style: ts(12, c: const Color(0xFF6D716D))),
+              Text(paused || lagos == null ? tr.noDeadlineWhilePaused : '${fmt(lagos, lagosNow)} (Lagos)', style: ts(17, w: FontWeight.w600)),
               if (showLocal && !paused)
-                Text('That’s ${fmt(local!, now.value)} where you are', style: ts(12, c: const Color(0xFF6D716D))),
+                Text(tr.thatSWhereYouAre('${fmt(local!, now.value)}'), style: ts(12, c: const Color(0xFF6D716D))),
             ])),
-            Text(clock, style: ts(15, w: FontWeight.w600, c: p.accent).copyWith(fontFamily: 'JetBrains Mono', fontFeatures: const [FontFeature.tabularFigures()])),
+            Text(clock, style: ts(15, w: FontWeight.w600, c: p.accent).copyWith(fontFamily: tr.jetbrainsMono, fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
           const SizedBox(height: 8),
           ClipRRect(
@@ -125,7 +126,7 @@ class DeliveredItemCard extends HookConsumerWidget {
           ),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text('Reminders', style: ts(11, c: const Color(0xFF6D716D))),
+            Text(tr.reminders, style: ts(11, c: const Color(0xFF6D716D))),
             for (final r in reminders)
               _chip(remLabel(r), sent: !paused && left <= r),
           ]),
@@ -133,8 +134,8 @@ class DeliveredItemCard extends HookConsumerWidget {
         const SizedBox(height: 12),
         _white(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text('Quick check before you release', style: ts(13, w: FontWeight.w600))),
-            Text(allChecked ? 'All good ✓' : '${checks.value.length} of ${items.length}',
+            Expanded(child: Text(tr.quickCheckBeforeYouRelease, style: ts(13, w: FontWeight.w600))),
+            Text(allChecked ? tr.allGood : '${checks.value.length} of ${items.length}',
                 style: ts(12, w: FontWeight.w600, c: allChecked ? const Color(0xFF005833) : const Color(0xFF6D716D))),
           ]),
           for (var i = 0; i < items.length; i++)
@@ -167,7 +168,7 @@ class DeliveredItemCard extends HookConsumerWidget {
                     textStyle: ts(15, w: FontWeight.w600),
                   ),
                   onPressed: phase == UrgencyPhase.closed ? null : () => ReleaseFundsBottomSheet.show(context, agreement: agreement),
-                  child: const Text('Release funds'),
+                  child: Text(tr.releaseFundsaa89e),
                 ),
               ),
             ),
@@ -184,13 +185,13 @@ class DeliveredItemCard extends HookConsumerWidget {
                   textStyle: ts(15, w: FontWeight.w600),
                 ),
                 onPressed: phase == UrgencyPhase.closed ? null : () => ReportIssueRoute(id: agreement.id!, $extra: agreement).push(context),
-                child: const Text('Report issue'),
+                child: Text(tr.reportIssue),
               ),
             ),
           ]),
         const SizedBox(height: 10),
         Text(
-          paused ? 'You can still report a problem while the release is paused.' : 'After the deadline, $amount is released to $seller and Cleer can’t reverse it.',
+          paused ? tr.youCanStillReportAProblem : tr.afterTheDeadlineIsReleasedTo('${amount}', '${seller}'),
           textAlign: TextAlign.center,
           style: ts(12, c: p.sub, h: 1.45),
         ),

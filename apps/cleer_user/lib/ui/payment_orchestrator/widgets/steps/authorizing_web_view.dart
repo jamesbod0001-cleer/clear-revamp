@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -76,7 +77,7 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
     });
 
     // Launch the Flutterwave payment gateway using HTML directly
-    html.window.open(widget.url, 'FlutterwaveCheckout');
+    html.window.open(widget.url, tr.flutterwavecheckout);
   }
 
   // Helper method so we don't duplicate logic
@@ -202,7 +203,7 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
             children: [
               CircularProgressIndicator(),
               Gap(Dimens.spacing.sp16),
-              Text('Please complete your payment in the opened tab...'),
+              Text(tr.pleaseCompleteYourPaymentInThe),
             ],
           ),
         ),
@@ -235,7 +236,7 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
                   minimumSize: Size(double.infinity, Dimens.size.s48),
                 ),
                 onPressed: () => _handleCancellation(),
-                child: const Text('Cancel & Try Again'),
+                child: Text(tr.cancelTryAgain),
               ),
             ),
           ),

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:async';
 
 import 'package:cleer_ui/cleer_ui.dart';
@@ -28,7 +29,7 @@ class OtpHelpRow extends HookWidget {
     if (left.value > 0) {
       return Text.rich(
         TextSpan(children: [
-          const TextSpan(text: 'Resend code in '),
+          TextSpan(text: tr.resendCodeIn),
           TextSpan(
             text: '0:${left.value.toString().padLeft(2, '0')}',
             style: TextStyle(color: context.color.grey1000, fontFeatures: const [FontFeature.tabularFigures()]),
@@ -47,7 +48,7 @@ class OtpHelpRow extends HookWidget {
             await onResendSms();
             left.value = seconds;
           },
-          child: const Text('Resend SMS'),
+          child: Text(tr.resendSms),
         ),
         if (onSendWhatsApp != null)
           TextButton.icon(
@@ -57,7 +58,7 @@ class OtpHelpRow extends HookWidget {
               left.value = seconds;
             },
             icon: PhosphorIcon(PhosphorIcons.whatsappLogo(PhosphorIconsStyle.fill), size: Dimens.size.s18),
-            label: const Text('Send via WhatsApp'),
+            label: Text(tr.sendViaWhatsapp),
           ),
         const Gap(0),
       ],

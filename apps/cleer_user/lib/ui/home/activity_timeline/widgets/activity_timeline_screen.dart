@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -183,15 +184,15 @@ class ActivityTimelineScreen extends HookConsumerWidget {
 
   /// Determines the string to use for the section header
   String _getDateHeader(DateTime? date) {
-    if (date == null) return 'Unknown';
+    if (date == null) return tr.unknown;
 
     final now = DateTime.now();
     final todayMidnight = DateTime(now.year, now.month, now.day);
     final activityMidnight = DateTime(date.year, date.month, date.day);
     final daysDifference = todayMidnight.difference(activityMidnight).inDays;
 
-    if (daysDifference == 0) return 'Today';
-    if (daysDifference == 1) return 'Yesterday';
+    if (daysDifference == 0) return tr.today;
+    if (daysDifference == 1) return tr.yesterday;
     if (now.year == date.year) {
       return DateFormat('MMM d').format(date); // e.g., "Oct 12"
     }

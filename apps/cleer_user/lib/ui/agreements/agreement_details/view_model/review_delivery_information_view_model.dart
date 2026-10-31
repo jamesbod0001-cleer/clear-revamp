@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -7,7 +8,7 @@ part 'review_delivery_information_view_model.g.dart';
 @riverpod
 class ReviewDeliveryInformationViewModel
     extends _$ReviewDeliveryInformationViewModel {
-  final _log = AmplifyLogger("ReviewDeliveryInformationViewModel");
+  final _log = AmplifyLogger(tr.reviewdeliveryinformationviewmodel);
 
   @override
   FutureOr<void> build(String agreementId) {}

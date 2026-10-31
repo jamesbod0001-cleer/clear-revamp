@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/use_cases/storage/storage_use_case.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show naira;
@@ -31,8 +32,8 @@ Future<Map<String, dynamic>> currentPosition() async {
 Future<List<String>?> pickAndUploadPhotos(BuildContext context, WidgetRef ref, {required String scope, int max = 4}) async {
   final picker = ImagePicker();
   final source = await showModalBottomSheet<ImageSource>(context: context, builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Take photo'), onTap: () => Navigator.pop(c, ImageSource.camera)),
-        ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Choose from gallery'), onTap: () => Navigator.pop(c, ImageSource.gallery)),
+        ListTile(leading: const Icon(Icons.photo_camera_outlined), title: Text(tr.takePhoto), onTap: () => Navigator.pop(c, ImageSource.camera)),
+        ListTile(leading: const Icon(Icons.photo_library_outlined), title: Text(tr.chooseFromGallery), onTap: () => Navigator.pop(c, ImageSource.gallery)),
       ])));
   if (source == null) return null;
   final files = source == ImageSource.camera
@@ -75,15 +76,15 @@ class EnterHandoverCodeSheet extends HookWidget {
     final busy = useState(false);
     useListenable(c);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Buyer’s handover code', style: context.typo.titleLarge),
+      Text(tr.buyerSHandoverCode, style: context.typo.titleLarge),
       const Gap(6),
-      Text('Ask the buyer for the 6-digit code from their Cleer app or SMS — only after they’ve checked the item.', style: context.typo.bodySmall),
+      Text(tr.askTheBuyerForThe6, style: context.typo.bodySmall),
       const Gap(16),
       TextField(controller: c, autofocus: true, keyboardType: TextInputType.number, maxLength: 6, inputFormatters: [FilteringTextInputFormatter.digitsOnly], textAlign: TextAlign.center, style: context.typo.headlineMedium.copyWith(letterSpacing: 8), decoration: const InputDecoration(counterText: '')),
       const Gap(12),
       SizedBox(width: double.infinity, child: FilledButton(
         onPressed: c.text.length == 6 && !busy.value ? () async { busy.value = true; await onSubmit(c.text); if (context.mounted) Navigator.pop(context); } : null,
-        child: const Text('Confirm delivery'),
+        child: Text(tr.confirmDelivery),
       )),
       const Gap(12),
     ]);
@@ -99,21 +100,21 @@ class BuyerConfirmSheet extends HookConsumerWidget {
     final keys = useState<List<String>>([]);
     final busy = useState(false);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Release funds to the seller?', style: context.typo.titleLarge),
+      Text(tr.releaseFundsToTheSeller, style: context.typo.titleLarge),
       const Gap(6),
-      Text('This can’t be undone. Only confirm after you’ve opened and checked the item.', style: context.typo.bodySmall),
+      Text(tr.thisCanTBeUndoneOnly, style: context.typo.bodySmall),
       const Gap(12),
-      CheckboxListTile(contentPadding: EdgeInsets.zero, value: checked.value, onChanged: (v) => checked.value = v ?? false, controlAffinity: ListTileControlAffinity.leading, title: const Text('I’ve checked the item and it’s as described')),
-      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'received'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(keys.value.isEmpty ? 'Add a photo (optional)' : '${keys.value.length} photo(s) added')),
-      const Gap(12),
-      SizedBox(width: double.infinity, child: FilledButton(onPressed: checked.value && !busy.value ? () async { busy.value = true; await onConfirm(keys.value); if (context.mounted) Navigator.pop(context); } : null, child: const Text('Yes, release funds'))),
-      const Gap(12),
+      CheckboxListTile(contentPadding: EdgeInsets.zero, value: checked.value, onChanged: (v) => checked.value = v ?? false, controlAffinity: ListTileControlAffinity.leading, title: Text(tr.iVeCheckedTheItemAnd)),
+      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'received'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: Icon(Icons.add_a_photo_outlined), label: Text(keys.value.isEmpty ? tr.addAPhotoOptional : tr.photoSAdded('${keys.value.length}'))),
+      Gap(12),
+      SizedBox(width: double.infinity, child: FilledButton(onPressed: checked.value && !busy.value ? () async { busy.value = true; await onConfirm(keys.value); if (context.mounted) Navigator.pop(context); } : null, child: Text(tr.yesReleaseFunds))),
+      Gap(12),
     ]);
   }
 }
 
 class ReportDeliveryIssueSheet extends HookConsumerWidget {
-  const ReportDeliveryIssueSheet({super.key, required this.onSubmit});
+  ReportDeliveryIssueSheet({super.key, required this.onSubmit});
   final Future<void> Function(String note, List<String> keys) onSubmit;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -121,39 +122,39 @@ class ReportDeliveryIssueSheet extends HookConsumerWidget {
     final note = useTextEditingController();
     final keys = useState<List<String>>([]);
     final busy = useState(false);
-    const reasons = ['Not delivered', 'Wrong item', 'Damaged', 'Missing parts', 'Package tampered', 'Other'];
+    final reasons = [tr.notDelivered, tr.wrongItem, tr.damaged, tr.missingParts, tr.packageTampered, tr.issueReasonOther];
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Report a problem', style: context.typo.titleLarge),
+      Text(tr.reportAProblem, style: context.typo.titleLarge),
       const Gap(6),
-      Text('Funds stay in escrow and auto-release is paused until Cleer reviews the proof.', style: context.typo.bodySmall),
+      Text(tr.fundsStayInEscrowAndAuto, style: context.typo.bodySmall),
       const Gap(12),
       Wrap(spacing: 8, runSpacing: 8, children: [for (final r in reasons) ChoiceChip(label: Text(r), selected: reason.value == r, onSelected: (_) => reason.value = r)]),
       const Gap(12),
-      TextField(controller: note, maxLines: 3, decoration: const InputDecoration(hintText: 'What happened?')),
+      TextField(controller: note, maxLines: 3, decoration: InputDecoration(hintText: tr.whatHappened)),
       const Gap(8),
-      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'issue'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(keys.value.isEmpty ? 'Add photos' : '${keys.value.length} photo(s) added')),
-      const Gap(12),
-      SizedBox(width: double.infinity, child: FilledButton(onPressed: reason.value != null && !busy.value ? () async { busy.value = true; await onSubmit('${reason.value}${note.text.isNotEmpty ? ': ${note.text}' : ''}', keys.value); if (context.mounted) Navigator.pop(context); } : null, child: const Text('Report'))),
-      const Gap(12),
+      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'issue'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(keys.value.isEmpty ? tr.addPhotos : tr.photoSAdded('${keys.value.length}'))),
+      Gap(12),
+      SizedBox(width: double.infinity, child: FilledButton(onPressed: reason.value != null && !busy.value ? () async { busy.value = true; await onSubmit('${reason.value}${note.text.isNotEmpty ? ': ${note.text}' : ''}', keys.value); if (context.mounted) Navigator.pop(context); } : null, child: Text(tr.report))),
+      Gap(12),
     ]);
   }
 }
 
 class MeetupChecklistSheet extends HookConsumerWidget {
-  const MeetupChecklistSheet({super.key, required this.onDone});
+  MeetupChecklistSheet({super.key, required this.onDone});
   final Future<void> Function(List<String> items, List<String> keys) onDone;
-  static const items = ['Item matches the photos', 'Powered on / works', 'Serial / IMEI matches', 'Accessories included', 'No damage'];
+  static final items = [tr.itemMatchesThePhotos, tr.poweredOnWorks, tr.serialImeiMatches, tr.accessoriesIncluded, tr.noDamage];
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final on = useState(<String>{});
     final keys = useState<List<String>>([]);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Check before you pay out', style: context.typo.titleLarge),
+      Text(tr.checkBeforeYouPayOut, style: context.typo.titleLarge),
       for (final i in items) CheckboxListTile(contentPadding: EdgeInsets.zero, value: on.value.contains(i), controlAffinity: ListTileControlAffinity.leading, title: Text(i),
           onChanged: (v) { final n = {...on.value}; v == true ? n.add(i) : n.remove(i); on.value = n; }),
-      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'meetup'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(keys.value.isEmpty ? 'Photo of the item' : '${keys.value.length} photo(s) added')),
+      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'meetup'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(keys.value.isEmpty ? tr.photoOfTheItem : tr.photoSAdded('${keys.value.length}'))),
       const Gap(12),
-      SizedBox(width: double.infinity, child: FilledButton(onPressed: on.value.isEmpty ? null : () async { await onDone(on.value.toList(), keys.value); if (context.mounted) Navigator.pop(context); }, child: const Text('Save checklist'))),
+      SizedBox(width: double.infinity, child: FilledButton(onPressed: on.value.isEmpty ? null : () async { await onDone(on.value.toList(), keys.value); if (context.mounted) Navigator.pop(context); }, child: Text(tr.saveChecklist))),
       const Gap(12),
     ]);
   }
@@ -180,26 +181,26 @@ class CourierBookingSheet extends HookConsumerWidget {
       busy.value = true; err.value = null;
       final r = await ref.read(deliveryRepositoryProvider).action(agreementId, 'quotes', {'pickup': addr(pickup), 'dropoff': addr(dropoff, buyerPhone.text), 'weightKg': weight.value});
       busy.value = false;
-      r.fold((m) { quotes.value = ((m['quotes'] as List?) ?? []).map((q) => CourierQuote.fromJson(Map<String, dynamic>.from(q))).toList(); if (quotes.value!.isEmpty) err.value = 'No courier covers this route right now. Try a rider or bus.'; }, (f) => err.value = failureText(f));
+      r.fold((m) { quotes.value = ((m['quotes'] as List?) ?? []).map((q) => CourierQuote.fromJson(Map<String, dynamic>.from(q))).toList(); if (quotes.value!.isEmpty) err.value = tr.noCourierCoversThisRouteRight; }, (f) => err.value = failureText(f));
     }
 
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Book a courier', style: context.typo.titleLarge),
+      Text(tr.bookACourier, style: context.typo.titleLarge),
       const Gap(12),
-      TextField(controller: pickup, decoration: const InputDecoration(labelText: 'Pickup address')),
+      TextField(controller: pickup, decoration: InputDecoration(labelText: tr.pickupAddress)),
       const Gap(8),
-      TextField(controller: dropoff, decoration: const InputDecoration(labelText: 'Buyer’s delivery address')),
+      TextField(controller: dropoff, decoration: InputDecoration(labelText: tr.buyerSDeliveryAddress)),
       const Gap(8),
-      TextField(controller: buyerPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Buyer’s phone for the courier (optional)')),
+      TextField(controller: buyerPhone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr.buyerSPhoneForTheCourier)),
       const Gap(8),
-      Row(children: [const Text('Weight'), Expanded(child: Slider(value: weight.value, min: 0.5, max: 20, divisions: 39, label: '${weight.value} kg', onChanged: (v) => weight.value = v)), Text('${weight.value} kg')]),
+      Row(children: [Text(tr.weight), Expanded(child: Slider(value: weight.value, min: 0.5, max: 20, divisions: 39, label: '${weight.value} kg', onChanged: (v) => weight.value = v)), Text('${weight.value} kg')]),
       if (quotes.value != null) for (final q in quotes.value!)
-        RadioListTile<CourierQuote>(contentPadding: EdgeInsets.zero, value: q, groupValue: sel.value, onChanged: (v) => sel.value = v, title: Text('${q.provider} · ${q.serviceName}'), subtitle: q.etaHours != null ? Text('About ${q.etaHours!.round()}h') : null, secondary: Text(naira(q.price), style: context.typo.titleSmall)),
+        RadioListTile<CourierQuote>(contentPadding: EdgeInsets.zero, value: q, groupValue: sel.value, onChanged: (v) => sel.value = v, title: Text('${q.provider} · ${q.serviceName}'), subtitle: q.etaHours != null ? Text(tr.aboutH('${q.etaHours!.round()}')) : null, secondary: Text(naira(q.price), style: context.typo.titleSmall)),
       if (err.value != null) Text(err.value!, style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error)),
       const Gap(12),
       SizedBox(width: double.infinity, child: sel.value == null
-          ? FilledButton(onPressed: pickup.text.isNotEmpty && dropoff.text.isNotEmpty && !busy.value ? getQuotes : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Get prices'))
-          : FilledButton(onPressed: busy.value ? null : () async { busy.value = true; await onBook({'provider': sel.value!.provider, 'quoteId': sel.value!.quoteId, 'price': sel.value!.price, 'pickup': addr(pickup), 'dropoff': addr(dropoff, buyerPhone.text)}); if (context.mounted) Navigator.pop(context); }, child: Text('Book for ${naira(sel.value!.price)}'))),
+          ? FilledButton(onPressed: pickup.text.isNotEmpty && dropoff.text.isNotEmpty && !busy.value ? getQuotes : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr.getPrices))
+          : FilledButton(onPressed: busy.value ? null : () async { busy.value = true; await onBook({'provider': sel.value!.provider, 'quoteId': sel.value!.quoteId, 'price': sel.value!.price, 'pickup': addr(pickup), 'dropoff': addr(dropoff, buyerPhone.text)}); if (context.mounted) Navigator.pop(context); }, child: Text(tr.bookFor('${naira(sel.value!.price)}')))),
       const Gap(12),
     ]);
   }
@@ -216,31 +217,31 @@ class AssignRiderSheet extends HookWidget {
     final busy = useState(false);
     useListenable(name); useListenable(phone);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Your rider', style: context.typo.titleLarge),
+      Text(tr.yourRider, style: context.typo.titleLarge),
       const Gap(6),
-      Text('Works on any phone. We SMS the rider a short ref; they update us by USSD, SMS or a missed-call menu. The buyer gives them a code at handover.', style: context.typo.bodySmall),
+      Text(tr.worksOnAnyPhoneWeSms, style: context.typo.bodySmall),
       const Gap(12),
-      TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Rider’s name')),
+      TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.riderSName)),
       const Gap(8),
-      TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Rider’s phone', prefixText: '+234 ')),
-      const Gap(8),
-      TextField(controller: dropoff, decoration: const InputDecoration(labelText: 'Delivery address (optional)')),
-      const Gap(12),
+      TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr.riderSPhone, prefixText: '+234 ')),
+      Gap(8),
+      TextField(controller: dropoff, decoration: InputDecoration(labelText: tr.deliveryAddressOptional)),
+      Gap(12),
       SizedBox(width: double.infinity, child: FilledButton(
         onPressed: name.text.trim().isNotEmpty && phone.text.replaceAll(RegExp(r'\D'), '').length >= 10 && !busy.value
             ? () async { busy.value = true; await onAssign({'name': name.text.trim(), 'phone': phone.text.replaceAll(RegExp(r'\s'), ''), if (dropoff.text.isNotEmpty) 'dropoff': {'name': dropoff.text, 'address': dropoff.text}}); if (context.mounted) Navigator.pop(context); }
             : null,
-        child: const Text('Send rider instructions'),
+        child: Text(tr.sendRiderInstructions),
       )),
-      const Gap(12),
+      Gap(12),
     ]);
   }
 }
 
 class MeetupSheet extends HookWidget {
-  const MeetupSheet({super.key, required this.onSet});
+  MeetupSheet({super.key, required this.onSet});
   final Future<void> Function(Map<String, dynamic>) onSet;
-  static const kinds = [('MALL', 'Shopping mall'), ('BANK', 'Bank branch'), ('POLICE', 'Police station'), ('FUEL', 'Fuel station')];
+  static final kinds = [('MALL', tr.shoppingMall), ('BANK', tr.bankBranch), ('POLICE', tr.policeStation), ('FUEL', tr.fuelStation)];
   @override
   Widget build(BuildContext context) {
     final kind = useState('MALL');
@@ -250,14 +251,14 @@ class MeetupSheet extends HookWidget {
     final busy = useState(false);
     useListenable(name);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Meet somewhere safe', style: context.typo.titleLarge),
+      Text(tr.meetSomewhereSafe, style: context.typo.titleLarge),
       const Gap(6),
-      Text('Busy, public, with CCTV. Daytime is best. Never go to a private home.', style: context.typo.bodySmall),
+      Text(tr.busyPublicWithCctvDaytimeIs, style: context.typo.bodySmall),
       const Gap(12),
       Wrap(spacing: 8, runSpacing: 8, children: [for (final k in kinds) ChoiceChip(label: Text(k.$2), selected: kind.value == k.$1, onSelected: (_) => kind.value = k.$1)]),
       const Gap(12),
-      TextField(controller: name, decoration: const InputDecoration(labelText: 'Place name', hintText: 'e.g. Ikeja City Mall, main entrance')),
-      TextButton.icon(onPressed: () async => gps.value = await currentPosition(), icon: const Icon(Icons.my_location), label: Text(gps.value.isEmpty ? 'Use my current location' : 'Location added')),
+      TextField(controller: name, decoration: InputDecoration(labelText: tr.placeName, hintText: tr.eGIkejaCityMallMain)),
+      TextButton.icon(onPressed: () async => gps.value = await currentPosition(), icon: const Icon(Icons.my_location), label: Text(gps.value.isEmpty ? tr.useMyCurrentLocation : tr.locationAdded)),
       OutlinedButton.icon(
         onPressed: () async {
           final d = await showDatePicker(context: context, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 30)), initialDate: DateTime.now());
@@ -266,15 +267,15 @@ class MeetupSheet extends HookWidget {
           if (t != null) at.value = DateTime(d.year, d.month, d.day, t.hour, t.minute);
         },
         icon: const Icon(Icons.schedule),
-        label: Text(at.value == null ? 'Pick date & time' : DateFormat('EEE d MMM, h:mm a').format(at.value!)),
+        label: Text(at.value == null ? tr.pickDateTime : DateFormat('EEE d MMM, h:mm a').format(at.value!)),
       ),
-      if (at.value != null && (at.value!.hour < 8 || at.value!.hour >= 18)) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Tip: meet in daylight (8am–6pm).', style: context.typo.bodySmall.copyWith(color: context.color.secondary))),
+      if (at.value != null && (at.value!.hour < 8 || at.value!.hour >= 18)) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr.tipMeetInDaylight8am6pm, style: context.typo.bodySmall.copyWith(color: context.color.secondary))),
       const Gap(12),
       SizedBox(width: double.infinity, child: FilledButton(
         onPressed: name.text.trim().isNotEmpty && at.value != null && !busy.value
             ? () async { busy.value = true; await onSet({'place': {'name': name.text.trim(), 'kind': kind.value, ...gps.value}, 'at': at.value!.toUtc().toIso8601String()}); if (context.mounted) Navigator.pop(context); }
             : null,
-        child: const Text('Send to buyer'),
+        child: Text(tr.sendToBuyer),
       )),
       const Gap(12),
     ]);

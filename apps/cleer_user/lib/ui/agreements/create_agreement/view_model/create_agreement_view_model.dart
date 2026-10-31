@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer_core/models/recipient_resolution/recipient_resolution.dart';
@@ -11,7 +12,7 @@ part 'create_agreement_view_model.g.dart';
 
 @riverpod
 class CreateAgreementViewModel extends _$CreateAgreementViewModel {
-  final _log = AmplifyLogger("CreateAgreementViewModel");
+  final _log = AmplifyLogger(tr.createagreementviewmodel);
 
   @override
   FutureOr<CreateAgreementState> build(AgreementType type) {

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
@@ -53,10 +54,10 @@ class RegistrationSuccessScreen extends HookConsumerWidget {
               ),
             ),
             const Gap(28),
-            Text('You’re Cleer, ${user?.firstName ?? ''}',
+            Text(tr.youReCleer('${user?.firstName ?? ''}'),
                 textAlign: TextAlign.center, style: context.typo.headlineSmall),
             const Gap(8),
-            Text('Your account is secured. Payments you send or receive are protected from day one.',
+            Text(tr.yourAccountIsSecuredPaymentsYou,
                 textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
             const Gap(24),
             if (hasInvite) ...[
@@ -71,12 +72,12 @@ class RegistrationSuccessScreen extends HookConsumerWidget {
             hasInvite
                 ? TextButton(
                     onPressed: () => ref.read(registrationSuccessViewModelProvider.notifier).finish(),
-                    child: const Text('Explore Cleer first'),
+                    child: Text(tr.exploreCleerFirst),
                   )
                 : FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: context.color.white),
                     onPressed: () => ref.read(registrationSuccessViewModelProvider.notifier).finish(),
-                    child: const Text('Go to home'),
+                    child: Text(tr.goToHome),
                   ),
           ],
         ),
@@ -95,14 +96,14 @@ class _InviteCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Waiting for you', style: context.typo.bodySmall.copyWith(color: context.color.blue300)),
+          Text(tr.waitingForYou, style: context.typo.bodySmall.copyWith(color: context.color.blue300)),
           const Gap(4),
           Consumer(builder: (context, ref, _) {
             final who = ref.watch(_inviteFromProvider(path)).value;
-            return Text(who == null ? 'Someone sent you a payment agreement' : '$who sent you a payment agreement', style: context.typo.titleMedium.copyWith(color: context.color.white));
+            return Text(who == null ? tr.someoneSentYouAPaymentAgreement : tr.sentYouAPaymentAgreement('${who}'), style: context.typo.titleMedium.copyWith(color: context.color.white));
           }),
           const Gap(12),
-          FilledButton(onPressed: onReview, child: const Text('Review it')),
+          FilledButton(onPressed: onReview, child: Text(tr.reviewIt)),
         ]),
       );
 }

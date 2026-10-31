@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -53,7 +54,7 @@ class AgreementChatScreen extends HookConsumerWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
       appBar: AppBar(backgroundColor: const Color(0xFFF6F7F9), title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(other?.firstName ?? 'Chat', style: context.typo.titleMedium),
+        Text(other?.firstName ?? tr.chat, style: context.typo.titleMedium),
         if (agreement != null) Text(agreement.description, style: context.typo.bodySmall, overflow: TextOverflow.ellipsis),
       ])),
       body: Column(children: [
@@ -61,13 +62,13 @@ class AgreementChatScreen extends HookConsumerWidget {
           width: double.infinity, margin: const EdgeInsets.fromLTRB(16, 0, 16, 8), padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.color.outline)),
           child: Row(children: [PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill), size: 16, color: context.color.primary), const Gap(8),
-            Expanded(child: Text('Keep payments in Cleer. This chat is saved and can be used as evidence.', style: context.typo.bodySmall))]),
+            Expanded(child: Text(tr.keepPaymentsInCleerThisChat, style: context.typo.bodySmall))]),
         ),
         Expanded(child: async.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text(failureText(e))),
           data: (msgs) => msgs.isEmpty
-              ? Center(child: Text('Say hello and agree on delivery details.', style: context.typo.bodyMedium))
+              ? Center(child: Text(tr.sayHelloAndAgreeOnDelivery, style: context.typo.bodyMedium))
               : ListView.builder(controller: scroll, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: msgs.length, itemBuilder: (_, i) => _Msg(m: msgs[i], mine: msgs[i].senderId == me?.id)),
         )),
         SafeArea(top: false, child: Padding(
@@ -79,7 +80,7 @@ class AgreementChatScreen extends HookConsumerWidget {
               final key = await ref.uploadProof(f, folder: 'deliveries', scope: 'chat-$agreementId');
               await send(photoKey: key);
             }),
-            Expanded(child: TextField(controller: c, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Message'))),
+            Expanded(child: TextField(controller: c, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr.message))),
             const Gap(6),
             IconButton.filled(onPressed: c.text.trim().isEmpty || sending.value ? null : () => send(), icon: const Icon(Icons.send)),
           ]),

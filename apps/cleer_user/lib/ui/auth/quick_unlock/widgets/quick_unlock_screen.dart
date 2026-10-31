@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
@@ -25,7 +26,7 @@ class QuickUnlockScreen extends HookConsumerWidget {
     Future<void> unlock() async {
       if (scanning.value) return;
       scanning.value = true;
-      final ok = await ref.read(biometricServiceProvider).unlock(reason: 'Unlock Cleer');
+      final ok = await ref.read(biometricServiceProvider).unlock(reason: tr.unlockCleer);
       scanning.value = false;
       if (!ok || !context.mounted) return;
       ref.read(sessionUnlockedProvider.notifier).unlock();
@@ -57,7 +58,7 @@ class QuickUnlockScreen extends HookConsumerWidget {
                     style: context.typo.headlineSmall.copyWith(color: context.color.secondary)),
               ),
               const Gap(18),
-              Text('Welcome back, ${user?.firstName ?? ''}',
+              Text(tr.welcomeBack1992e('${user?.firstName ?? ''}'),
                   textAlign: TextAlign.center, style: context.typo.headlineSmall.copyWith(color: context.color.background)),
               const Gap(6),
               Text(masked, style: context.typo.bodyMedium.copyWith(color: context.color.blue300)),
@@ -79,13 +80,13 @@ class QuickUnlockScreen extends HookConsumerWidget {
                 ),
               ),
               const Gap(16),
-              Text(scanning.value ? 'Verifying…' : 'Tap to unlock',
+              Text(scanning.value ? tr.verifying : tr.tapToUnlock,
                   style: context.typo.titleSmall.copyWith(color: context.color.background)),
               const Spacer(),
               TextButton(
                 onPressed: () => LoginRoute(redirectTo: redirectTo).go(context),
                 style: TextButton.styleFrom(foregroundColor: context.color.primaryBlueLight),
-                child: const Text('Log in with password'),
+                child: Text(tr.logInWithPassword),
               ),
             ]),
           ),

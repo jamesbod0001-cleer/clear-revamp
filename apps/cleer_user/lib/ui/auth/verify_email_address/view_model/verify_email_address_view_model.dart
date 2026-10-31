@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/models/code_delivery_details/code_delivery_details.dart';
@@ -10,7 +11,7 @@ part 'verify_email_address_view_model.g.dart';
 
 @Riverpod(keepAlive: true)
 class VerifyEmailAddressViewModel extends _$VerifyEmailAddressViewModel {
-  final _log = AmplifyLogger('VerifyEmailAddressViewModel');
+  final _log = AmplifyLogger(tr.verifyemailaddressviewmodel);
 
   @override
   FutureOr<VerifyEmailAddressState> build() async {
@@ -19,7 +20,7 @@ class VerifyEmailAddressViewModel extends _$VerifyEmailAddressViewModel {
         .sendEmailVerificationCode();
     return sendEmailVerificationCodeResult.fold(
       (codeDeliveryDetails) {
-        SnackBarHelper.showSuccess('Verification code sent');
+        SnackBarHelper.showSuccess(tr.verificationCodeSent);
         return VerifyEmailAddressState(
           codeDeliveryDetails: codeDeliveryDetails,
         );
@@ -57,7 +58,7 @@ class VerifyEmailAddressViewModel extends _$VerifyEmailAddressViewModel {
     (await ref.read(authUseCaseProvider.notifier).sendEmailVerificationCode())
         .fold(
           (codeDeliveryDetails) {
-            SnackBarHelper.showSuccess('Verification code sent');
+            SnackBarHelper.showSuccess(tr.verificationCodeSent);
             _log.info('Successfully resent code to user: $codeDeliveryDetails');
           },
           (failure) {
@@ -88,7 +89,7 @@ class VerifyEmailAddressViewModel extends _$VerifyEmailAddressViewModel {
                       .sendEmailVerificationCode())
                   .fold(
                     (codeDeliveryDetails) {
-                      SnackBarHelper.showSuccess('Verification code sent');
+                      SnackBarHelper.showSuccess(tr.verificationCodeSent);
                       _log.info(
                         'Successfully sent code to user: ${codeDeliveryDetails.destination}',
                       );
@@ -106,7 +107,7 @@ class VerifyEmailAddressViewModel extends _$VerifyEmailAddressViewModel {
                   );
             },
             confirmationRequired: (destination, deliveryMedium) {
-              SnackBarHelper.showSuccess('Verification code sent');
+              SnackBarHelper.showSuccess(tr.verificationCodeSent);
               _log.info('Updating UI to show new destination: $destination');
               newState = newState.copyWith(
                 codeDeliveryDetails: CodeDeliveryDetails(

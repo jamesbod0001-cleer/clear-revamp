@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
@@ -31,9 +32,9 @@ class MyStorefrontScreen extends HookConsumerWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: const Text('My storefront'), backgroundColor: const Color(0xFFF6F7F9), actions: [
-        if (store.value != null) IconButton(tooltip: 'Badge', icon: PhosphorIcon(PhosphorIcons.sealCheck()), onPressed: () => SellerBadgeRoute().push(context)),
-        if (store.value != null) IconButton(tooltip: 'Share', icon: PhosphorIcon(PhosphorIcons.shareNetwork()), onPressed: () => SharePlus.instance.share(ShareParams(text: 'Shop with me safely on Cleer — your money is protected until delivery: ${store.value!.url}'))),
+      appBar: AppBar(title: Text(tr.myStorefront), backgroundColor: const Color(0xFFF6F7F9), actions: [
+        if (store.value != null) IconButton(tooltip: tr.badge, icon: PhosphorIcon(PhosphorIcons.sealCheck()), onPressed: () => SellerBadgeRoute().push(context)),
+        if (store.value != null) IconButton(tooltip: tr.share, icon: PhosphorIcon(PhosphorIcons.shareNetwork()), onPressed: () => SharePlus.instance.share(ShareParams(text: tr.shopWithMeSafelyOnCleer('${store.value!.url}')))),
       ]),
       body: store.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -43,7 +44,7 @@ class MyStorefrontScreen extends HookConsumerWidget {
             return elig.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text(failureText(e))),
-              data: (e) => e.eligible ? _CreateStore(onCreate: (p) => act('create', p, 'Your storefront is live')) : _Locked(e: e),
+              data: (e) => e.eligible ? _CreateStore(onCreate: (p) => act('create', p, tr.yourStorefrontIsLive)) : _Locked(e: e),
             );
           }
           return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
@@ -53,43 +54,43 @@ class MyStorefrontScreen extends HookConsumerWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Expanded(child: Text(s.name, style: context.typo.titleLarge.copyWith(color: context.color.white))),
-                  if (s.isRegisteredBusiness) Chip(label: const Text('Registered business'), avatar: PhosphorIcon(PhosphorIcons.buildings(PhosphorIconsStyle.fill), size: 16)),
+                  if (s.isRegisteredBusiness) Chip(label: Text(tr.registeredBusiness), avatar: PhosphorIcon(PhosphorIcons.buildings(PhosphorIconsStyle.fill), size: 16)),
                 ]),
                 Text(s.url.replaceFirst('https://', ''), style: context.typo.bodySmall.copyWith(color: context.color.white)),
                 const Gap(8),
-                Text('${s.views} views · ${s.listings.length} listings · ${s.isLive ? 'Live' : s.status == 'SUSPENDED' ? 'Suspended' : 'Paused'}', style: context.typo.bodySmall.copyWith(color: context.color.white)),
+                Text(tr.viewsListings('${s.views}', '${s.listings.length}', '${s.isLive ? tr.live : s.status == 'SUSPENDED' ? tr.suspended : tr.paused}'), style: context.typo.bodySmall.copyWith(color: context.color.white)),
                 const Gap(12),
                 Row(children: [
-                  FilledButton.tonal(onPressed: () => Clipboard.setData(ClipboardData(text: s.url)), child: const Text('Copy link')),
+                  FilledButton.tonal(onPressed: () => Clipboard.setData(ClipboardData(text: s.url)), child: Text(tr.copyLink)),
                   const Gap(8),
-                  if (s.status != 'SUSPENDED') TextButton(style: TextButton.styleFrom(foregroundColor: context.color.white), onPressed: () => act('setStatus', {'status': s.isLive ? 'PAUSED' : 'LIVE'}, s.isLive ? 'Paused' : 'Live again'), child: Text(s.isLive ? 'Pause' : 'Go live')),
-                  TextButton(style: TextButton.styleFrom(foregroundColor: context.color.white), onPressed: () => PublicStorefrontRoute(handle: s.handle).push(context), child: const Text('Preview')),
+                  if (s.status != 'SUSPENDED') TextButton(style: TextButton.styleFrom(foregroundColor: context.color.white), onPressed: () => act('setStatus', {'status': s.isLive ? 'PAUSED' : 'LIVE'}, s.isLive ? tr.paused : tr.liveAgain), child: Text(s.isLive ? tr.pause : tr.goLive)),
+                  TextButton(style: TextButton.styleFrom(foregroundColor: context.color.white), onPressed: () => PublicStorefrontRoute(handle: s.handle).push(context), child: Text(tr.preview)),
                 ]),
               ]),
             ),
             const Gap(20),
-            Text('Listings', style: context.typo.titleMedium),
-            const Gap(8),
-            if (s.listings.isEmpty) Text('Add your first product or service. Buyers pay into escrow from your link.', style: context.typo.bodySmall),
+            Text(tr.listings, style: context.typo.titleMedium),
+            Gap(8),
+            if (s.listings.isEmpty) Text(tr.addYourFirstProductOrService, style: context.typo.bodySmall),
             for (final l in s.listings)
               Card(
-                margin: const EdgeInsets.only(bottom: 8),
+                margin: EdgeInsets.only(bottom: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: context.color.outline)),
                 child: ListTile(
-                  leading: l.photoKeys.isEmpty ? const Icon(Icons.image_outlined) : SizedBox(width: 56, child: ProofThumbs(keys: [l.photoKeys.first])),
-                  title: Text(l.title), subtitle: Text('${naira(l.price)} · ${l.soldCount} sold${l.stock != null ? ' · ${l.stock} left' : ''}'),
+                  leading: l.photoKeys.isEmpty ? Icon(Icons.image_outlined) : SizedBox(width: 56, child: ProofThumbs(keys: [l.photoKeys.first])),
+                  title: Text(l.title), subtitle: Text(tr.sold('${naira(l.price)}', '${l.soldCount}', '${l.stock != null ? tr.left('${l.stock}') : ''}')),
                   trailing: PopupMenuButton<String>(onSelected: (v) => v == 'edit'
-                      ? CustomBottomSheet.show(context: context, child: ListingEditorSheet(listing: l, onSave: (p) => act('upsertListing', p, 'Saved')))
-                      : act('deleteListing', {'id': l.id}, 'Removed'),
-                    itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Edit')), PopupMenuItem(value: 'delete', child: Text('Remove'))]),
+                      ? CustomBottomSheet.show(context: context, child: ListingEditorSheet(listing: l, onSave: (p) => act('upsertListing', p, tr.saved)))
+                      : act('deleteListing', {'id': l.id}, tr.removed),
+                    itemBuilder: (_) => [PopupMenuItem(value: 'edit', child: Text(tr.edit)), PopupMenuItem(value: 'delete', child: Text(tr.remove))]),
                 ),
               ),
           ]);
         },
       ),
       floatingActionButton: store.value == null ? null : FloatingActionButton.extended(
-        onPressed: () => CustomBottomSheet.show(context: context, child: ListingEditorSheet(onSave: (p) => act('upsertListing', p, 'Listing added'))),
-        icon: const Icon(Icons.add), label: const Text('Add listing'),
+        onPressed: () => CustomBottomSheet.show(context: context, child: ListingEditorSheet(onSave: (p) => act('upsertListing', p, tr.listingAdded))),
+        icon: const Icon(Icons.add), label: Text(tr.addListing),
       ),
     );
   }
@@ -106,17 +107,17 @@ class _Locked extends StatelessWidget {
     return ListView(padding: const EdgeInsets.all(16), children: [
       PhosphorIcon(PhosphorIcons.storefront(PhosphorIconsStyle.duotone), size: 48, color: context.color.secondary),
       const Gap(12),
-      Text('Unlock your storefront', style: context.typo.headlineSmall),
+      Text(tr.unlockYourStorefront, style: context.typo.headlineSmall),
       const Gap(6),
-      Text('Storefronts are for trusted sellers, so buyers know you’re real.', style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
+      Text(tr.storefrontsAreForTrustedSellersSo, style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
       const Gap(16),
       Card(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: context.color.outline)),
         child: Column(children: [
-          row(e.ninVerified, 'NIN verified', 'Confirms who you are', () => VerifyIdentityRoute().push(context)),
-          row(e.completedCount >= 5, '5 completed transactions', '${e.completedCount} of 5', () => CreateAgreementRoute(type: AgreementType.request).push(context)),
-          row(e.trustScore >= 60, 'Trust score 60+', 'Now ${e.trustScore}', null),
-          row(e.lostDisputes == 0, 'No lost disputes', e.lostDisputes == 0 ? 'Clean record' : '${e.lostDisputes} lost', null),
+          row(e.ninVerified, tr.ninVerified, tr.confirmsWhoYouAre, () => VerifyIdentityRoute().push(context)),
+          row(e.completedCount >= 5, tr.t5CompletedTransactions, tr.of5('${e.completedCount}'), () => CreateAgreementRoute(type: AgreementType.request).push(context)),
+          row(e.trustScore >= 60, tr.trustScore60, tr.now('${e.trustScore}'), null),
+          row(e.lostDisputes == 0, tr.noLostDisputes, e.lostDisputes == 0 ? tr.cleanRecord : '${e.lostDisputes} lost', null),
         ]),
       ),
     ]);
@@ -136,17 +137,17 @@ class _CreateStore extends HookWidget {
     useListenable(name); useListenable(handle);
     final valid = RegExp(r'^[a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9])$').hasMatch(handle.text);
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('You’re eligible', style: context.typo.headlineSmall),
+      Text(tr.youReEligible, style: context.typo.headlineSmall),
       const Gap(12),
-      TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Store name')),
+      TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.storeName)),
       const Gap(8),
-      TextField(controller: handle, inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-z0-9-]')), LengthLimitingTextInputFormatter(24)], decoration: InputDecoration(labelText: 'Link', prefixText: 'cleer.ng/s/', errorText: handle.text.isNotEmpty && !valid ? '3–24 lowercase letters, numbers or dashes' : null)),
+      TextField(controller: handle, inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-z0-9-]')), LengthLimitingTextInputFormatter(24)], decoration: InputDecoration(labelText: tr.link, prefixText: 'cleer.ng/s/', errorText: handle.text.isNotEmpty && !valid ? tr.t324LowercaseLettersNumbersOr : null)),
       const Gap(8),
-      TextField(controller: city, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'City')),
+      TextField(controller: city, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.city)),
       const Gap(8),
-      TextField(controller: bio, maxLines: 3, decoration: const InputDecoration(labelText: 'About your store')),
+      TextField(controller: bio, maxLines: 3, decoration: InputDecoration(labelText: tr.aboutYourStore)),
       const Gap(16),
-      FilledButton(onPressed: name.text.trim().isNotEmpty && valid && !busy.value ? () async { busy.value = true; await onCreate({'name': name.text.trim(), 'handle': handle.text, 'city': city.text.trim(), 'bio': bio.text.trim()}); busy.value = false; } : null, child: const Text('Create storefront')),
+      FilledButton(onPressed: name.text.trim().isNotEmpty && valid && !busy.value ? () async { busy.value = true; await onCreate({'name': name.text.trim(), 'handle': handle.text, 'city': city.text.trim(), 'bio': bio.text.trim()}); busy.value = false; } : null, child: Text(tr.createStorefront)),
     ]);
   }
 }
@@ -168,26 +169,26 @@ class ListingEditorSheet extends HookConsumerWidget {
     useListenable(title); useListenable(price);
     final p = double.tryParse(price.text) ?? 0;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(listing == null ? 'New listing' : 'Edit listing', style: context.typo.titleLarge),
-      const Gap(12),
-      TextField(controller: title, decoration: const InputDecoration(labelText: 'Title')),
-      const Gap(8),
+      Text(listing == null ? tr.newListing : tr.editListing, style: context.typo.titleLarge),
+      Gap(12),
+      TextField(controller: title, decoration: InputDecoration(labelText: tr.title)),
+      Gap(8),
       Row(children: [
-        Expanded(child: TextField(controller: price, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'Price', prefixText: '₦'))),
-        const Gap(8),
-        Expanded(child: TextField(controller: stock, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'Stock (optional)'))),
+        Expanded(child: TextField(controller: price, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: InputDecoration(labelText: tr.price, prefixText: '₦'))),
+        Gap(8),
+        Expanded(child: TextField(controller: stock, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: InputDecoration(labelText: tr.stockOptional))),
       ]),
-      const Gap(8),
-      TextField(controller: desc, maxLines: 2, decoration: const InputDecoration(labelText: 'Description')),
-      const Gap(8),
-      SegmentedButton<String>(segments: const [ButtonSegment(value: 'physical_goods', label: Text('Product')), ButtonSegment(value: 'service_work', label: Text('Service'))], selected: {category.value}, onSelectionChanged: (s) => category.value = s.first),
+      Gap(8),
+      TextField(controller: desc, maxLines: 2, decoration: InputDecoration(labelText: tr.description)),
+      Gap(8),
+      SegmentedButton<String>(segments: [ButtonSegment(value: 'physical_goods', label: Text(tr.product)), ButtonSegment(value: 'service_work', label: Text(tr.service))], selected: {category.value}, onSelectionChanged: (s) => category.value = s.first),
       if (category.value == 'physical_goods') ...[
-        const Gap(8),
-        Wrap(spacing: 6, children: [for (final m in const [('COURIER', 'Courier'), ('RIDER', 'Rider'), ('BUS', 'Bus'), ('MEETUP', 'Meetup')])
+        Gap(8),
+        Wrap(spacing: 6, children: [for (final m in [('COURIER', tr.courier), ('RIDER', tr.rider), ('BUS', tr.bus), ('MEETUP', tr.meetup)])
           FilterChip(label: Text(m.$2), selected: methods.value.contains(m.$1), onSelected: (v) { final n = {...methods.value}; v ? n.add(m.$1) : n.remove(m.$1); methods.value = n; })]),
       ],
       const Gap(8),
-      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'listing'); if (k != null) photos.value = [...photos.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(photos.value.isEmpty ? 'Add photos' : '${photos.value.length} photo(s)')),
+      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'listing'); if (k != null) photos.value = [...photos.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(photos.value.isEmpty ? tr.addPhotos : '${photos.value.length} photo(s)')),
       const Gap(12),
       SizedBox(width: double.infinity, child: FilledButton(
         onPressed: title.text.trim().isNotEmpty && p >= 100 && !busy.value ? () async {
@@ -196,7 +197,7 @@ class ListingEditorSheet extends HookConsumerWidget {
             'stock': int.tryParse(stock.text), 'deliveryMethods': methods.value.toList(), 'photos': [for (final k in photos.value) {'key': k}]});
           if (context.mounted) Navigator.pop(context);
         } : null,
-        child: const Text('Save'),
+        child: Text(tr.save),
       )),
       const Gap(12),
     ]);

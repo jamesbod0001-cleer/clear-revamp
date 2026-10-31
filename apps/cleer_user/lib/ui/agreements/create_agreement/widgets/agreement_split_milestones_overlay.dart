@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
@@ -343,7 +344,7 @@ class MilestoneItemCard extends HookWidget {
           CustomTextFormField(
             controller: nameController,
             labelText: l10n.milestoneName,
-            validator: context.commonValidator('Milestone Name'),
+            validator: context.commonValidator(tr.milestoneName),
           ),
           Gap(Dimens.spacing.sp16),
           Row(
@@ -410,7 +411,7 @@ class MilestoneItemCard extends HookWidget {
                       validator: (value) {
                         final date = selectedReleaseDate.value;
                         if (date == null) {
-                          return l10n.fieldRequired('release date');
+                          return l10n.fieldRequired(tr.releaseDate54ec8);
                         }
 
                         if (previousMilestone?.releaseDate != null) {

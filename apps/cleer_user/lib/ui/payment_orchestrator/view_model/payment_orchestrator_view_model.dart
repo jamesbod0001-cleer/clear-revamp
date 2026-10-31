@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer/domain/use_cases/flutterwave/flutterwave_use_case.dart';
@@ -18,7 +19,7 @@ part 'payment_orchestrator_view_model.g.dart';
 
 @riverpod
 class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
-  final _log = AmplifyLogger("PaymentOrchestratorViewModel");
+  final _log = AmplifyLogger(tr.paymentorchestratorviewmodel);
 
   @override
   FutureOr<PaymentOrchestratorState> build(String agreementId) async {

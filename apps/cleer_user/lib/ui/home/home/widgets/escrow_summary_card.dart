@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
@@ -70,7 +71,7 @@ class EscrowSummaryCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text(l10n.currentlyProtected, style: context.typo.bodySmall.copyWith(color: context.color.blue300))),
-                _TrustPill(label: isNewAccount ? 'New account' : 'Trust $trustScore', onTap: onTrustScoreTap),
+                _TrustPill(label: isNewAccount ? tr.newAccount : tr.trust('${trustScore}'), onTap: onTrustScoreTap),
               ]),
               const Gap(6),
               if (hasError)
@@ -99,7 +100,7 @@ class EscrowSummaryCard extends StatelessWidget {
               PhosphorIcon(PhosphorIcons.lockSimple(PhosphorIconsStyle.fill), size: 12, color: context.color.primary),
               const Gap(6),
               Expanded(
-                child: Text('Held in escrow until you approve · Payments by Flutterwave',
+                child: Text(tr.heldInEscrowUntilYouApprove,
                     style: context.typo.bodySmall.copyWith(color: context.color.blue400, fontSize: 11)),
               ),
             ]),

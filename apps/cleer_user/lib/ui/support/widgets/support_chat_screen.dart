@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/support/view_model/support_chat_view_model.dart';
@@ -32,7 +33,7 @@ class SupportChatScreen extends HookConsumerWidget {
       input.clear();
     }
 
-    final chips = s.isHuman ? const ['Check my dispute', 'Refund status', 'Thanks!'] : const ['Where’s my money?', 'How do disputes work?', 'What are the fees?'];
+    final chips = s.isHuman ? [tr.checkMyDispute, tr.refundStatus, tr.thanks1da20] : [tr.whereSMyMoney, tr.howDoDisputesWork, tr.whatAreTheFees];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
@@ -47,8 +48,8 @@ class SupportChatScreen extends HookConsumerWidget {
           ),
           const Gap(10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.isHuman ? '${s.agentName} · Cleer support' : 'Ada · Cleer AI', style: context.typo.titleSmall),
-            Text(s.isHuman ? 'Online · human agent' : 'AI assistant · replies instantly',
+            Text(s.isHuman ? tr.cleerSupport14e57('${s.agentName}') : tr.adaCleerAi, style: context.typo.titleSmall),
+            Text(s.isHuman ? tr.onlineHumanAgent : tr.aiAssistantRepliesInstantly,
                 style: context.typo.bodySmall.copyWith(color: context.color.green700)),
           ]),
         ]),
@@ -60,7 +61,7 @@ class SupportChatScreen extends HookConsumerWidget {
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 10)),
                 onPressed: vm.requestHuman,
                 icon: PhosphorIcon(PhosphorIcons.headset(PhosphorIconsStyle.bold), size: 16),
-                label: const Text('Human'),
+                label: Text(tr.human),
               ),
             ),
         ],
@@ -75,7 +76,7 @@ class SupportChatScreen extends HookConsumerWidget {
             itemBuilder: (context, i) {
               if (i == s.messages.length) return const _Bubble(text: '•••', sender: SupportSender.ai, meta: '');
               final m = s.messages[i];
-              final who = switch (m.sender) { SupportSender.user => 'You', SupportSender.admin => '${s.agentName} · Cleer support', _ => 'Ada · AI' };
+              final who = switch (m.sender) { SupportSender.user => tr.you905cb, SupportSender.admin => tr.cleerSupport14e57('${s.agentName}'), _ => tr.adaAi };
               return _Bubble(text: m.text, sender: m.sender, meta: '$who · ${DateFormat.jm().format(m.createdAt)}');
             },
           ),
@@ -105,7 +106,7 @@ class SupportChatScreen extends HookConsumerWidget {
                   controller: input,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => send(),
-                  decoration: InputDecoration(hintText: s.isHuman ? 'Message ${s.agentName}…' : 'Ask Ada anything…', border: OutlineInputBorder(borderRadius: BorderRadius.circular(24))),
+                  decoration: InputDecoration(hintText: s.isHuman ? tr.message6a8b6('${s.agentName}') : tr.askAdaAnything, border: OutlineInputBorder(borderRadius: BorderRadius.circular(24))),
                 ),
               ),
               const Gap(8),

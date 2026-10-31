@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -9,14 +10,14 @@ class NavigationConfig {
         icon: PhosphorIcon(PhosphorIcons.house()),
         selectedIcon:
             PhosphorIcon(PhosphorIcons.house(PhosphorIconsStyle.fill)),
-        label: 'Home',
+        label: tr.home,
       ),
       NavigationDestination(
         icon: PhosphorIcon(PhosphorIcons.handshake()),
         selectedIcon: PhosphorIcon(
           PhosphorIcons.handshake(PhosphorIconsStyle.fill),
         ),
-        label: 'Agreements',
+        label: tr.agreements,
       ),
     ];
 
@@ -28,7 +29,7 @@ class NavigationConfig {
           selectedIcon: PhosphorIcon(
             PhosphorIcons.userCircle(PhosphorIconsStyle.fill),
           ),
-          label: 'Profile',
+          label: tr.profile,
         ),
       ];
     } else {
@@ -39,7 +40,7 @@ class NavigationConfig {
           selectedIcon: PhosphorIcon(
             PhosphorIcons.clockCounterClockwise(PhosphorIconsStyle.fill),
           ),
-          label: 'Activity',
+          label: tr.activity,
         ),
       ];
     }

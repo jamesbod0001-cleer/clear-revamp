@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:async';
 
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -43,7 +44,7 @@ class SupportChatState {
 class SupportChatViewModel extends _$SupportChatViewModel {
   StreamSubscription? _sub;
   static final _hello = SupportMessage(id: 'hello', sender: SupportSender.ai, createdAt: DateTime.now(),
-      text: 'Hi 👋 I’m Ada, Cleer’s AI assistant. I can help with payments, releases, disputes and fees. What do you need?');
+      text: tr.hiIMAdaCleerS);
 
   @override
   SupportChatState build() {
@@ -59,7 +60,7 @@ class SupportChatViewModel extends _$SupportChatViewModel {
       final msgs = [for (final m in (r['messages'] as List? ?? [])) SupportMessage.fromJson(m)];
       final human = t['status'] == 'WAITING_HUMAN' || t['status'] == 'HUMAN';
       if (!ref.mounted) return;
-      state = state.copyWith(threadId: t['id'], messages: [_hello, ...msgs], isHuman: human, agentName: t['assignedAdminName'] ?? (human ? 'Cleer support' : 'Ada'));
+      state = state.copyWith(threadId: t['id'], messages: [_hello, ...msgs], isHuman: human, agentName: t['assignedAdminName'] ?? (human ? tr.cleerSupport : tr.ada));
       _sub?.cancel();
       _sub = ref.read(growthRepositoryProvider).observeSupport(t['id']).listen(_onIncoming);
     } catch (e) {
@@ -73,7 +74,7 @@ class SupportChatViewModel extends _$SupportChatViewModel {
     // Replace the optimistic local copy of our own message.
     final local = state.messages.where((x) => x.id.startsWith('local-') && x.sender == m.sender && x.text == m.text).firstOrNull;
     final list = [...state.messages.where((x) => x != local), m];
-    state = state.copyWith(messages: list, isHuman: state.isHuman || m.sender == SupportSender.admin, agentName: m.sender == SupportSender.admin ? (m.senderName ?? 'Cleer support') : null);
+    state = state.copyWith(messages: list, isHuman: state.isHuman || m.sender == SupportSender.admin, agentName: m.sender == SupportSender.admin ? (m.senderName ?? tr.cleerSupport) : null);
   }
 
   Future<void> sendMessage(String text, {String? attachmentKey}) async {
@@ -109,8 +110,8 @@ class SupportChatViewModel extends _$SupportChatViewModel {
 
   void _onEscalated() {
     if (state.isHuman) return;
-    _append(SupportMessage(id: 'sys-${DateTime.now().millisecondsSinceEpoch}', sender: SupportSender.system, text: 'Connecting you to a Cleer support agent… We usually reply within a few minutes (8am–8pm).', createdAt: DateTime.now()));
-    state = state.copyWith(isHuman: true, agentName: 'Cleer support');
+    _append(SupportMessage(id: 'sys-${DateTime.now().millisecondsSinceEpoch}', sender: SupportSender.system, text: tr.connectingYouToACleerSupport, createdAt: DateTime.now()));
+    state = state.copyWith(isHuman: true, agentName: tr.cleerSupport);
   }
 
   void _append(SupportMessage m) => state = state.copyWith(messages: [...state.messages, m]);

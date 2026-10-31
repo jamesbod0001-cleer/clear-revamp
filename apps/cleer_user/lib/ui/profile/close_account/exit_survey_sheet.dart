@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
@@ -11,7 +12,7 @@ import 'package:go_router/go_router.dart';
 enum ExitReason { fees, slow, dispute, rarelyUse, other }
 
 class ExitSurveySheet extends HookWidget {
-  const ExitSurveySheet({super.key, required this.onClaimOffer, required this.onPause, required this.onCloseAnyway});
+  ExitSurveySheet({super.key, required this.onClaimOffer, required this.onPause, required this.onCloseAnyway});
   final Future<void> Function(ExitReason) onClaimOffer;
   final Future<void> Function() onPause;
   final Future<void> Function(ExitReason?) onCloseAnyway;
@@ -21,25 +22,25 @@ class ExitSurveySheet extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final reason = useState<ExitReason?>(null);
-    const labels = {
-      ExitReason.fees: 'Fees are too high',
-      ExitReason.slow: 'Payouts or releases are slow',
-      ExitReason.dispute: 'I had a bad dispute experience',
-      ExitReason.rarelyUse: 'I don’t buy or sell often',
-      ExitReason.other: 'Something else',
+    final labels = {
+      ExitReason.fees: tr.feesAreTooHigh,
+      ExitReason.slow: tr.payoutsOrReleasesAreSlow,
+      ExitReason.dispute: tr.iHadABadDisputeExperience,
+      ExitReason.rarelyUse: tr.iDonTBuyOrSell,
+      ExitReason.other: tr.somethingElse,
     };
-    const offers = {
-      ExitReason.fees: ('Your next 3 transactions, fee-free', 'Claim 3 free transactions'),
-      ExitReason.slow: ('Instant withdrawals are now free — and we’ll review your last payout', 'Review my payout'),
-      ExitReason.dispute: ('A senior case manager will review it within 24 hours', 'Request a review'),
-      ExitReason.rarelyUse: ('Pause instead — keep your trust score and history', 'Pause my account'),
-      ExitReason.other: ('Tell us what went wrong — a real person replies in minutes', 'Open chat'),
+    final offers = {
+      ExitReason.fees: (tr.yourNext3TransactionsFeeFree, tr.claim3FreeTransactions),
+      ExitReason.slow: (tr.instantWithdrawalsAreNowFreeAnd, tr.reviewMyPayout),
+      ExitReason.dispute: (tr.aSeniorCaseManagerWillReview, tr.requestAReview),
+      ExitReason.rarelyUse: (tr.pauseInsteadKeepYourTrustScore, tr.pauseMyAccount),
+      ExitReason.other: (tr.tellUsWhatWentWrongA, tr.openChat),
     };
     final r = reason.value;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Before you go…', style: context.typo.headlineSmall),
+      Text(tr.beforeYouGo, style: context.typo.headlineSmall),
       const Gap(4),
-      Text('What’s the main reason? We read every answer.', style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
+      Text(tr.whatSTheMainReasonWe, style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
       const Gap(16),
       for (final e in labels.entries)
         RadioListTile<ExitReason>(value: e.key, groupValue: r, onChanged: (v) => reason.value = v, title: Text(e.value), contentPadding: EdgeInsets.zero),
@@ -68,7 +69,7 @@ class ExitSurveySheet extends HookWidget {
           context.pop();
           await onCloseAnyway(r);
         },
-        child: const Text('Close my account anyway'),
+        child: Text(tr.closeMyAccountAnyway),
       ),
       const Gap(12),
     ]);

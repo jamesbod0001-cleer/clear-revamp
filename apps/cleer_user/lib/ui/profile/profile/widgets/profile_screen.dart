@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/storage/file_url_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -214,58 +215,58 @@ class ProfileScreen extends ConsumerWidget {
                     Gap(Dimens.spacing.sp28),
 
                     // v5 — identity & limits
-                    const MenuSectionHeader(title: 'Verification'),
+                    MenuSectionHeader(title: tr.verification),
                     MenuDescriptionTile(
                       icon: PhosphorIcons.identificationCard(.duotone),
-                      title: 'Verify ID (NIN)',
-                      content: 'Raise your account limit from ₦10,000 to ₦1,000,000',
+                      title: tr.verifyIdNin,
+                      content: tr.raiseYourAccountLimitFrom10,
                       onTap: () => VerifyIdentityRoute().push(context),
                     ),
                     MenuDescriptionTile(
                       icon: PhosphorIcons.buildings(.duotone),
-                      title: 'Business (CAC)',
-                      content: 'Registered business badge · ₦20,000,000 limit',
+                      title: tr.businessCac,
+                      content: tr.registeredBusinessBadge20000000,
                       onTap: () => BusinessVerificationRoute().push(context),
                       showBottomPadding: false,
                     ),
                     Gap(Dimens.spacing.sp40),
 
                     // v2–v5 — grow
-                    const MenuSectionHeader(title: 'Grow with Cleer'),
+                    MenuSectionHeader(title: tr.growWithCleer),
                     MenuDescriptionTile(
                       icon: PhosphorIcons.storefront(.duotone),
-                      title: 'My storefront',
-                      content: 'Sell from one link · unlocks after 5 completed deals',
+                      title: tr.myStorefront,
+                      content: tr.sellFromOneLinkUnlocksAfter,
                       onTap: () => StorefrontRoute().push(context),
                     ),
                     MenuDescriptionTile(
                       icon: PhosphorIcons.link(.duotone),
-                      title: 'Payment links',
-                      content: 'Get paid into escrow from Instagram, WhatsApp or your website',
+                      title: tr.paymentLinks,
+                      content: tr.getPaidIntoEscrowFromInstagram,
                       onTap: () => PaymentLinksRoute().push(context),
                     ),
                     MenuDescriptionTile(
                       icon: PhosphorIcons.gift(.duotone),
-                      title: 'Refer & earn',
-                      content: 'Give ₦500, get ₦1,000',
+                      title: tr.referEarn,
+                      content: tr.give500Get1000,
                       onTap: () => ReferralsRoute().push(context),
                     ),
                     MenuDescriptionTile(
                       icon: PhosphorIcons.medal(.duotone),
-                      title: 'Cleer Levels',
-                      content: 'Faster releases and cashback as you complete deals',
+                      title: tr.cleerLevels,
+                      content: tr.fasterReleasesAndCashbackAsYou,
                       onTap: () => LevelsRoute().push(context),
                     ),
                     MenuDescriptionTile(
                       icon: PhosphorIcons.sealCheck(.duotone),
-                      title: 'Seller badge',
-                      content: 'Share your verified badge on Instagram & WhatsApp',
+                      title: tr.sellerBadge,
+                      content: tr.shareYourVerifiedBadgeOnInstagram,
                       onTap: () => SellerBadgeRoute().push(context),
                     ),
                     MenuDescriptionTile(
                       icon: PhosphorIcons.wallet(.duotone),
-                      title: kWalletEnabled ? 'Cleer Wallet' : 'Cleer Wallet · Coming soon',
-                      content: 'Keep released funds in Cleer for instant payments',
+                      title: kWalletEnabled ? tr.cleerWallet : tr.cleerWalletComingSoon,
+                      content: tr.keepReleasedFundsInCleerFor,
                       onTap: () => WalletRoute().push(context),
                       showBottomPadding: false,
                     ),
@@ -335,14 +336,14 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     MenuDescriptionTile(
                       icon: PhosphorIcons.shieldWarning(.duotone),
-                      title: 'Verify a Cleer link',
-                      content: 'Check a link is genuine before you pay',
+                      title: tr.verifyACleerLink,
+                      content: tr.checkALinkIsGenuineBefore,
                       onTap: () => const VerifyLinkRoute().push(context),
                     ),
                     MenuDescriptionTile(
                       icon: PhosphorIcons.userMinus(.duotone),
-                      title: 'Pause or close account',
-                      content: 'Take a break or leave Cleer',
+                      title: tr.pauseOrCloseAccount,
+                      content: tr.takeABreakOrLeaveCleer,
                       onTap: () => CustomBottomSheet.show(context: context, child: ExitSurveySheet(
                         onClaimOffer: (reason) => _account(context, ref, 'claimOffer', reason),
                         onPause: () => _account(context, ref, 'pause', null, signOut: true),
@@ -384,7 +385,7 @@ Future<void> _account(BuildContext context, WidgetRef ref, String action, Object
   final r = await ref.read(kycRepositoryProvider).accountAction(action, {if (reason != null) 'reason': reason.toString().split('.').last.replaceAllMapped(RegExp(r'[A-Z]'), (m) => '_${m[0]}').toUpperCase()});
   if (!context.mounted) return;
   r.fold((m) async {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m['message']?.toString() ?? 'Done')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m['message']?.toString() ?? tr.done)));
     if (signOut) await ref.read(logOutViewModelProvider.notifier).logOut();
   }, (f) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(f)))));
 }

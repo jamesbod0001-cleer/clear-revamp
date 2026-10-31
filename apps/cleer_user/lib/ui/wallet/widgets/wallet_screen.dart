@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/wallet/wallet_provider.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -20,17 +21,17 @@ class WalletComingSoonScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFFF6F7F9),
-        appBar: AppBar(title: const Text('Cleer Wallet'), backgroundColor: const Color(0xFFF6F7F9)),
+        appBar: AppBar(title: Text(tr.cleerWallet), backgroundColor: const Color(0xFFF6F7F9)),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('COMING SOON', style: context.typo.bodySmall.copyWith(color: const Color(0xFFEBDBC7), letterSpacing: 1, fontWeight: FontWeight.w600)),
+              Text(tr.comingSoon, style: context.typo.bodySmall.copyWith(color: const Color(0xFFEBDBC7), letterSpacing: 1, fontWeight: FontWeight.w600)),
               const Gap(10),
-              Text('Keep released money in Cleer and pay your next seller in one tap.', style: context.typo.titleLarge.copyWith(color: Colors.white)),
+              Text(tr.keepReleasedMoneyInCleerAnd, style: context.typo.titleLarge.copyWith(color: Colors.white)),
               const Gap(8),
-              Text('We’re finalising the licence that lets us hold balances safely. Until then, released funds go straight to your payout bank.',
+              Text(tr.weReFinalisingTheLicenceThat,
                   style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
             ]),
           ),
@@ -39,7 +40,7 @@ class WalletComingSoonScreen extends StatelessWidget {
             style: FilledButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: Colors.white),
             onPressed: onNotifyMe,
             icon: PhosphorIcon(PhosphorIcons.bellRinging(PhosphorIconsStyle.bold)),
-            label: const Text('Notify me when it launches'),
+            label: Text(tr.notifyMeWhenItLaunches),
           ),
         ]),
       );
@@ -54,16 +55,16 @@ class WalletScreen extends ConsumerWidget {
     final n = NumberFormat('#,##0');
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: const Text('Cleer Wallet'), backgroundColor: const Color(0xFFF6F7F9)),
+      appBar: AppBar(title: Text(tr.cleerWallet), backgroundColor: const Color(0xFFF6F7F9)),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => const Center(child: Text('Couldn’t load your wallet')),
+        error: (_, __) => Center(child: Text(tr.couldnTLoadYourWallet)),
         data: (w) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Available balance', style: context.typo.bodySmall.copyWith(color: context.color.blue300)),
+              Text(tr.availableBalance, style: context.typo.bodySmall.copyWith(color: context.color.blue300)),
               const Gap(6),
               Text('₦${n.format(w.balance)}', style: context.typo.headlineLarge.copyWith(color: context.color.background)),
               const Gap(14),
@@ -72,7 +73,7 @@ class WalletScreen extends ConsumerWidget {
                   child: FilledButton.icon(
                     onPressed: w.balance <= 0 ? null : () => guestGuard(context, ref, () => ref.read(walletProvider.notifier).withdraw()),
                     icon: PhosphorIcon(PhosphorIcons.arrowUpRight(PhosphorIconsStyle.bold)),
-                    label: const Text('Withdraw'),
+                    label: Text(tr.withdraw),
                   ),
                 ),
                 const Gap(8),
@@ -81,12 +82,12 @@ class WalletScreen extends ConsumerWidget {
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: Colors.white.withValues(alpha: .3))),
                     onPressed: () {/* TODO: show virtual account number for top-up */},
                     icon: PhosphorIcon(PhosphorIcons.plus(PhosphorIconsStyle.bold)),
-                    label: const Text('Add money'),
+                    label: Text(tr.addMoney),
                   ),
                 ),
               ]),
               const Gap(10),
-              Text('Instant withdrawal to your payout bank · free', style: context.typo.bodySmall.copyWith(color: context.color.blue400, fontSize: 11)),
+              Text(tr.instantWithdrawalToYourPayoutBank, style: context.typo.bodySmall.copyWith(color: context.color.blue400, fontSize: 11)),
             ]),
           ),
           const Gap(12),
@@ -96,12 +97,12 @@ class WalletScreen extends ConsumerWidget {
             child: SwitchListTile.adaptive(
               value: w.keepReleased,
               onChanged: (v) => ref.read(walletProvider.notifier).setKeepReleased(v),
-              title: const Text('Keep released money in wallet'),
-              subtitle: const Text('Pay your next seller in one tap'),
+              title: Text(tr.keepReleasedMoneyInWallet),
+              subtitle: Text(tr.payYourNextSellerInOne),
             ),
           ),
           const Gap(20),
-          Text('History', style: context.typo.titleMedium),
+          Text(tr.history, style: context.typo.titleMedium),
           const Gap(12),
           Material(
             color: context.color.white,

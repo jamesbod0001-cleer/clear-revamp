@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
@@ -24,7 +25,7 @@ class QuickActionsSection extends ConsumerWidget {
               icon: PhosphorIcons.arrowUpRight(PhosphorIconsStyle.bold),
               iconBg: context.color.primary,
               title: l10n.sendFunds,
-              subtitle: 'Held safely until you confirm delivery.',
+              subtitle: tr.heldSafelyUntilYouConfirmDelivery,
               onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .send).push(context)),
             ),
           ),
@@ -34,7 +35,7 @@ class QuickActionsSection extends ConsumerWidget {
               icon: PhosphorIcons.arrowDownLeft(PhosphorIconsStyle.bold),
               iconBg: context.color.primaryBlueLight,
               title: l10n.requestPayment,
-              subtitle: 'Secured before you start the work.',
+              subtitle: tr.securedBeforeYouStartTheWork,
               onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .request).push(context)),
             ),
           ),
@@ -46,8 +47,8 @@ class QuickActionsSection extends ConsumerWidget {
           child: _Tile(
             dark: true,
             icon: PhosphorIcons.linkSimple(PhosphorIconsStyle.duotone),
-            title: 'Payment link',
-            subtitle: 'For your site & ads',
+            title: tr.paymentLink,
+            subtitle: tr.forYourSiteAds,
             onTap: () => PaymentLinksRoute().push(context),
           ),
         ),
@@ -56,8 +57,8 @@ class QuickActionsSection extends ConsumerWidget {
           child: _Tile(
             dark: false,
             icon: PhosphorIcons.gift(PhosphorIconsStyle.duotone),
-            title: 'Refer & earn',
-            subtitle: '₦1,000 per friend',
+            title: tr.referEarn,
+            subtitle: tr.t1000PerFriend,
             onTap: () => ReferralsRoute().push(context),
           ),
         ),

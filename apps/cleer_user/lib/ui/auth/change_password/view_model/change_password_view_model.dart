@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/models/update_password_result/update_password_result.dart';
@@ -9,7 +10,7 @@ part 'change_password_view_model.g.dart';
 
 @riverpod
 class ChangePasswordViewModel extends _$ChangePasswordViewModel {
-  final _log = AmplifyLogger("ChangePasswordViewModel");
+  final _log = AmplifyLogger(tr.changepasswordviewmodel);
 
   @override
   FutureOr<UpdatePasswordDomainResult?> build() {
@@ -34,7 +35,7 @@ class ChangePasswordViewModel extends _$ChangePasswordViewModel {
       return await result.fold(
         (result) {
           _log.info('Password changed successfully for user');
-          SnackBarHelper.showSuccess('Password updated successfully');
+          SnackBarHelper.showSuccess(tr.passwordUpdatedSuccessfully);
           return result;
         },
         (onFailure) {

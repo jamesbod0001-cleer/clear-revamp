@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/providers/referral/referral_provider.dart';
@@ -23,19 +24,19 @@ class ReferralsScreen extends ConsumerWidget {
     final n = NumberFormat('#,##0');
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: const Text('Refer & earn'), backgroundColor: const Color(0xFFF6F7F9)),
+      appBar: AppBar(title: Text(tr.referEarn), backgroundColor: const Color(0xFFF6F7F9)),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Couldn’t load referrals', style: context.typo.bodyMedium)),
+        error: (e, _) => Center(child: Text(tr.couldnTLoadReferrals, style: context.typo.bodyMedium)),
         data: (s) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: context.color.primary, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('You’ve earned', style: context.typo.titleSmall.copyWith(color: context.color.green900)),
+              Text(tr.youVeEarned, style: context.typo.titleSmall.copyWith(color: context.color.green900)),
               const Gap(6),
               Text('₦${n.format(s.earned)}', style: context.typo.headlineLarge.copyWith(color: context.color.green1000)),
-              Text('${s.referrals.length} friends · ₦${n.format(s.pending)} pending',
+              Text(tr.friendsPending('${s.referrals.length}', '${n.format(s.pending)}'),
                   style: context.typo.bodySmall.copyWith(color: context.color.green900)),
               const Gap(14),
               Row(children: [
@@ -51,19 +52,19 @@ class ReferralsScreen extends ConsumerWidget {
                         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
                       }
                     }),
-                    child: const Text('Withdraw to bank'),
+                    child: Text(tr.withdrawToBank),
                   ),
                 ),
                 const Gap(8),
-                TextButton(onPressed: () => _howItWorks(context), child: const Text('How it works')),
+                TextButton(onPressed: () => _howItWorks(context), child: Text(tr.howItWorks)),
               ]),
             ]),
           ),
           const Gap(16),
           _CodeCard(code: s.code, link: s.link, onShare: () => guestGuard(context, ref, () => SharePlus.instance.share(
-              ShareParams(text: 'Trade safely on Cleer — your money stays protected until delivery. Use my code ${s.code} for ₦500 off: ${s.link}')))),
+              ShareParams(text: tr.tradeSafelyOnCleerYourMoney('${s.code}', '${s.link}'))))),
           const Gap(20),
-          Text('Your referrals', style: context.typo.titleMedium),
+          Text(tr.yourReferrals, style: context.typo.titleMedium),
           const Gap(12),
           Material(
             color: context.color.white,
@@ -74,14 +75,14 @@ class ReferralsScreen extends ConsumerWidget {
                   leading: CircleAvatar(backgroundColor: context.color.grayComponent, child: Text(r.name.characters.first)),
                   title: Text(r.name, style: context.typo.bodyMedium),
                   subtitle: Text(switch (r.status) {
-                    ReferralStatus.invited => 'Invite sent · not joined',
-                    ReferralStatus.joined => 'Joined · first transaction pending',
-                    _ => 'Completed ₦${n.format(r.qualifyingAmount ?? 0)} transaction',
+                    ReferralStatus.invited => tr.inviteSentNotJoined,
+                    ReferralStatus.joined => tr.joinedFirstTransactionPending,
+                    _ => tr.completedTransaction('${n.format(r.qualifyingAmount ?? 0)}'),
                   }),
                   trailing: Text(switch (r.status) {
-                    ReferralStatus.qualified || ReferralStatus.paid => 'Earned ₦1,000',
-                    ReferralStatus.joined => 'Pending',
-                    ReferralStatus.invited => 'Invited',
+                    ReferralStatus.qualified || ReferralStatus.paid => tr.earned1000,
+                    ReferralStatus.joined => tr.pending,
+                    ReferralStatus.invited => tr.invited,
                   }),
                 ),
             ]),
@@ -93,12 +94,12 @@ class ReferralsScreen extends ConsumerWidget {
 
   void _howItWorks(BuildContext context) => CustomBottomSheet.show(
         context: context,
-        child: const Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('How referrals work'),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr.howReferralsWork),
           Gap(12),
-          Text('1. Share your code or link.\n2. Your friend signs up and gets ₦500 off their first fee.\n3. You get ₦1,000 when they complete a ₦10,000+ transaction.'),
+          Text(tr.t1ShareYourCodeOrLink),
           Gap(12),
-          Text('Paid to your payout bank. Self-referrals and duplicate accounts don’t qualify.'),
+          Text(tr.paidToYourPayoutBankSelf),
           Gap(24),
         ]),
       );
@@ -119,9 +120,9 @@ class _CodeCard extends StatelessWidget {
           border: Border.all(color: context.color.outline),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Give ₦500, get ₦1,000', style: context.typo.titleMedium),
+          Text(tr.give500Get1000, style: context.typo.titleMedium),
           const Gap(6),
-          Text('Friends get ₦500 off their first fee. You earn ₦1,000 when they complete a transaction of ₦10,000 or more.',
+          Text(tr.friendsGet500OffTheirFirst,
               style: context.typo.bodySmall.copyWith(color: context.color.grey800)),
           const Gap(12),
           Container(
@@ -133,7 +134,7 @@ class _CodeCard extends StatelessWidget {
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 36), backgroundColor: context.color.secondary, foregroundColor: Colors.white),
                 onPressed: () => Clipboard.setData(ClipboardData(text: code)),
                 icon: PhosphorIcon(PhosphorIcons.copy(PhosphorIconsStyle.bold), size: 16),
-                label: const Text('Copy'),
+                label: Text(tr.copy),
               ),
             ]),
           ),
@@ -141,7 +142,7 @@ class _CodeCard extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: onShare,
             icon: PhosphorIcon(PhosphorIcons.shareNetwork(PhosphorIconsStyle.bold)),
-            label: const Text('Share invite link'),
+            label: Text(tr.shareInviteLink),
           ),
         ]),
       );

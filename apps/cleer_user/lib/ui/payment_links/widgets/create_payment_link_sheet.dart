@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -26,23 +27,23 @@ class CreatePaymentLinkSheet extends HookConsumerWidget {
     final ok = title.text.trim().isNotEmpty && (open.value || value >= 100);
 
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('New payment link', style: context.typo.headlineSmall),
+      Text(tr.newPaymentLink, style: context.typo.headlineSmall),
       const Gap(4),
-      Text('Share it anywhere. Buyers pay into escrow.', style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
+      Text(tr.shareItAnywhereBuyersPayInto, style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
       const Gap(20),
-      CustomTextFormField(labelText: 'What are you selling?', controller: title),
+      CustomTextFormField(labelText: tr.whatAreYouSelling, controller: title),
       const Gap(12),
       SwitchListTile.adaptive(
         contentPadding: EdgeInsets.zero,
         value: open.value,
         onChanged: (v) => open.value = v,
-        title: const Text('Let buyer enter the amount'),
-        subtitle: const Text('For services, tips or deposits'),
+        title: Text(tr.letBuyerEnterTheAmount),
+        subtitle: Text(tr.forServicesTipsOrDeposits),
       ),
       if (!open.value) ...[
         const Gap(8),
         CustomTextFormField(
-          labelText: 'Price (₦)',
+          labelText: tr.pricecfb55,
           controller: amount,
           textInputType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -63,7 +64,7 @@ class CreatePaymentLinkSheet extends HookConsumerWidget {
                   busy.value = false;
                 }
               },
-        child: Text(busy.value ? 'Creating…' : 'Create link'),
+        child: Text(busy.value ? tr.creating : tr.createLink),
       ),
       const Gap(16),
     ]);

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/promo/promo_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -24,11 +25,11 @@ class PromoCard extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('WE’VE MISSED YOU', style: context.typo.bodySmall.copyWith(color: context.color.green400, letterSpacing: 1, fontWeight: FontWeight.w600)),
+          Text(tr.weVeMissedYou, style: context.typo.bodySmall.copyWith(color: context.color.green400, letterSpacing: 1, fontWeight: FontWeight.w600)),
           const Gap(6),
-          Text('It’s been ${daysAway ?? 30} days, $firstName. ${promo.label}.', style: context.typo.titleMedium.copyWith(color: Colors.white)),
+          Text(tr.itSBeenDays('${daysAway ?? 30}', '${firstName}', '${promo.label}'), style: context.typo.titleMedium.copyWith(color: Colors.white)),
           const Gap(12),
-          FilledButton(onPressed: start, child: const Text('Use my offer')),
+          FilledButton(onPressed: start, child: Text(tr.useMyOffer)),
         ]),
       );
     }
@@ -39,8 +40,8 @@ class PromoCard extends ConsumerWidget {
         onTap: start,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         leading: CircleAvatar(backgroundColor: context.color.primary, child: PhosphorIcon(PhosphorIcons.gift(PhosphorIconsStyle.fill), color: context.color.secondary)),
-        title: Text('Your first transaction is free', style: context.typo.titleSmall),
-        subtitle: Text('We cover the fees on your first deal, up to ₦${(promo.maxAmount / 1000).round()}k.', style: context.typo.bodySmall),
+        title: Text(tr.yourFirstTransactionIsFree, style: context.typo.titleSmall),
+        subtitle: Text(tr.weCoverTheFeesOnYour('${(promo.maxAmount / 1000).round()}'), style: context.typo.bodySmall),
         trailing: PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), size: 16),
       ),
     );

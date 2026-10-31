@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/routing/routes.dart';
@@ -55,12 +56,12 @@ class LoginForm extends HookConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(children: [
-          Expanded(child: Text('Phone or email', style: context.typo.labelSmall)),
+          Expanded(child: Text(tr.phoneOrEmail, style: context.typo.labelSmall)),
           if (looksEmail || looksPhone)
             Row(children: [
               PhosphorIcon(PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), size: 14, color: context.color.success),
               const Gap(4),
-              Text(looksEmail ? 'Email' : 'Phone number', style: context.typo.bodySmall.copyWith(color: context.color.success)),
+              Text(looksEmail ? tr.email : tr.phoneNumber8961d, style: context.typo.bodySmall.copyWith(color: context.color.success)),
             ]),
         ]),
         const Gap(6),
@@ -68,7 +69,7 @@ class LoginForm extends HookConsumerWidget {
           controller: idController,
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.username, AutofillHints.telephoneNumber, AutofillHints.email],
-          decoration: const InputDecoration(hintText: '0803 555 1234 or you@email.com'),
+          decoration: InputDecoration(hintText: tr.t08035551234OrYouEmail),
           onChanged: (_) => sync(),
         ),
         Gap(Dimens.spacing.sp20),
@@ -94,7 +95,7 @@ class LoginForm extends HookConsumerWidget {
           OutlinedButton.icon(
             onPressed: () => QuickUnlockRoute(redirectTo: redirectTo).go(context),
             icon: PhosphorIcon(PhosphorIcons.fingerprint(PhosphorIconsStyle.bold)),
-            label: const Text('Log in with biometrics'),
+            label: Text(tr.logInWithBiometrics),
           ),
         ],
         Gap(Dimens.spacing.sp16),

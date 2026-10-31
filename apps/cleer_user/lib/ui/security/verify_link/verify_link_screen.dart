@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -44,21 +45,21 @@ class VerifyLinkScreen extends HookConsumerWidget {
 
     final r = result.value;
     final (bg, fg, icon, title, body) = switch (r) {
-      LinkCheck.genuine => (context.color.successLight, context.color.success, PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), 'Genuine Cleer link', 'Created by a Cleer user. Open it in the app — you’ll be asked to confirm your number.'),
-      LinkCheck.expired || LinkCheck.revoked => (context.color.warningLight, context.color.warning, PhosphorIcons.clockCountdown(PhosphorIconsStyle.fill), 'Link no longer active', 'It was real but has expired or was revoked. Ask the sender for a new one inside the app.'),
-      LinkCheck.notFound => (context.color.warningLight, context.color.warning, PhosphorIcons.question(PhosphorIconsStyle.fill), 'We couldn’t find this link', 'Check for typos. Real codes look like ABCD-EFGH-JKLM.'),
-      LinkCheck.notCleer => (context.color.errorLight, context.color.error, PhosphorIcons.warningOctagon(PhosphorIconsStyle.fill), 'Not a Cleer link', 'This isn’t cleer.ng. It may be a fake page built to steal your money or card details. Don’t pay.'),
+      LinkCheck.genuine => (context.color.successLight, context.color.success, PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), tr.genuineCleerLink, tr.createdByACleerUserOpen),
+      LinkCheck.expired || LinkCheck.revoked => (context.color.warningLight, context.color.warning, PhosphorIcons.clockCountdown(PhosphorIconsStyle.fill), tr.linkNoLongerActive, tr.itWasRealButHasExpired),
+      LinkCheck.notFound => (context.color.warningLight, context.color.warning, PhosphorIcons.question(PhosphorIconsStyle.fill), tr.weCouldnTFindThisLink, tr.checkForTyposRealCodesLook),
+      LinkCheck.notCleer => (context.color.errorLight, context.color.error, PhosphorIcons.warningOctagon(PhosphorIconsStyle.fill), tr.notACleerLink, tr.thisIsnTCleerNgIt),
       null => (Colors.transparent, Colors.transparent, PhosphorIcons.question(), '', ''),
     };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Verify a link')),
+      appBar: AppBar(title: Text(tr.verifyALink)),
       body: ListView(padding: Dimens.of(context).edgeInsetsScreenSymmetric, children: [
         TextField(
           controller: input,
           keyboardType: TextInputType.url,
           decoration: InputDecoration(
-            hintText: 'Paste a link…',
+            hintText: tr.pasteALink,
             suffixIcon: IconButton(
               icon: PhosphorIcon(PhosphorIcons.clipboardText()),
               onPressed: () async => input.text = (await Clipboard.getData('text/plain'))?.text ?? '',
@@ -70,7 +71,7 @@ class VerifyLinkScreen extends HookConsumerWidget {
         FilledButton.icon(
           onPressed: busy.value ? null : check,
           icon: PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.bold)),
-          label: Text(busy.value ? 'Checking…' : 'Check link'),
+          label: Text(busy.value ? tr.checking : tr.checkLink),
         ),
         if (r != null) ...[
           const Gap(16),
@@ -91,12 +92,12 @@ class VerifyLinkScreen extends HookConsumerWidget {
           ),
         ],
         const Gap(24),
-        Text('How to spot a real Cleer link', style: context.typo.titleSmall),
-        const Gap(8),
-        for (final t in const [
-          '✓ Real links start with cleer.ng/a/, /p/ or /t/ — never a shortened link.',
-          '✓ They open in the Cleer app and check your phone number.',
-          '✕ Cleer never asks you to pay a personal account or share your PIN.',
+        Text(tr.howToSpotARealCleer, style: context.typo.titleSmall),
+        Gap(8),
+        for (final t in [
+          tr.realLinksStartWithCleerNg,
+          tr.theyOpenInTheCleerApp,
+          tr.cleerNeverAsksYouToPay,
         ])
           Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(t, style: context.typo.bodySmall)),
       ]),

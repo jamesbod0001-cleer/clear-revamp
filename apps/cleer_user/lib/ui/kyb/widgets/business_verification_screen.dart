@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
@@ -42,7 +43,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
       busy.value = true; error.value = null;
       final r = await ref.read(kycRepositoryProvider).lookupBusiness(type: type.value, number: number.text);
       busy.value = false;
-      r.fold((v) { if (!v.found) { error.value = 'No CAC record for ${type.value} ${number.text}. Check the number on your certificate.'; } else { lookup.value = v; step.value = 3; } }, (f) => error.value = failureText(f));
+      r.fold((v) { if (!v.found) { error.value = tr.noCacRecordForCheckThe('${type.value}', '${number.text}'); } else { lookup.value = v; step.value = 3; } }, (f) => error.value = failureText(f));
     }
 
     Future<void> pickDoc() async {
@@ -75,54 +76,54 @@ class BusinessVerificationScreen extends HookConsumerWidget {
         1 => ListView(padding: const EdgeInsets.all(16), children: [
             _Hero(),
             const Gap(16),
-            Text('What kind of business?', style: context.typo.titleMedium),
-            const Gap(10),
-            for (final t in const [['BN', 'Business name', 'Sole proprietor or partnership · BN number'], ['RC', 'Limited company', 'Ltd, LLC or PLC · RC number']])
+            Text(tr.whatKindOfBusiness, style: context.typo.titleMedium),
+            Gap(10),
+            for (final t in [['BN', tr.businessName, tr.soleProprietorOrPartnershipBnNumber], ['RC', tr.limitedCompany, tr.ltdLlcOrPlcRcNumber]])
               Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: type.value == t[0] ? context.color.secondary : context.color.outline, width: type.value == t[0] ? 2 : 1)),
                 child: RadioListTile<String>(value: t[0], groupValue: type.value, onChanged: (v) => type.value = v!, title: Text(t[1]), subtitle: Text(t[2])),
               ),
-            if (latest?.status == BusinessStatus.rejected) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Last submission was not approved: ${latest!.reviewNote ?? 'documents unclear'}', style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))),
+            if (latest?.status == BusinessStatus.rejected) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr.lastSubmissionWasNotApproved('${latest!.reviewNote ?? tr.documentsUnclear}'), style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))),
             const Gap(12),
-            FilledButton(onPressed: () => step.value = 2, child: const Text('Continue')),
+            FilledButton(onPressed: () => step.value = 2, child: Text(tr.continueText)),
           ]),
         2 => ListView(padding: const EdgeInsets.all(16), children: [
-            Text(isBn ? 'BN number' : 'RC number', style: context.typo.headlineSmall),
+            Text(isBn ? tr.bnNumber : tr.rcNumber, style: context.typo.headlineSmall),
             const Gap(6),
-            Text('It’s on your CAC certificate. We look it up on the CAC register.', style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
+            Text(tr.itSOnYourCacCertificate, style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
             const Gap(16),
             TextField(controller: number, autofocus: true, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
-                decoration: InputDecoration(prefixText: '${type.value} ', labelText: isBn ? 'BN number' : 'RC number')),
+                decoration: InputDecoration(prefixText: '${type.value} ', labelText: isBn ? tr.bnNumber : tr.rcNumber)),
             if (error.value != null) ...[const Gap(10), Text(error.value!, style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))],
             const Gap(16),
-            FilledButton(onPressed: number.text.length >= 4 && !busy.value ? doLookup : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Find my business')),
+            FilledButton(onPressed: number.text.length >= 4 && !busy.value ? doLookup : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr.findMyBusiness)),
           ]),
         3 => ListView(padding: const EdgeInsets.all(16), children: [
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: context.color.outline)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Registered name', style: context.typo.bodySmall), Text(lookup.value?.registeredName ?? '', style: context.typo.titleMedium),
+                Text(tr.registeredName, style: context.typo.bodySmall), Text(lookup.value?.registeredName ?? '', style: context.typo.titleMedium),
                 const Gap(8), Text('${type.value} ${number.text} · ${lookup.value?.registryStatus ?? ''}', style: context.typo.bodySmall),
-                if (lookup.value?.nameOnRecord == false) ...[const Gap(8), Text('Your name wasn’t found among the ${isBn ? 'proprietors' : 'directors'}. We’ll review your documents manually.', style: context.typo.bodySmall.copyWith(color: context.color.secondary))],
+                if (lookup.value?.nameOnRecord == false) ...[const Gap(8), Text(tr.yourNameWasnTFoundAmong('${isBn ? 'proprietors' : 'directors'}'), style: context.typo.bodySmall.copyWith(color: context.color.secondary))],
               ]),
             ),
             const Gap(16),
-            Text('Your role', style: context.typo.titleSmall),
+            Text(tr.yourRole, style: context.typo.titleSmall),
             const Gap(8),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final r in isBn ? ['Proprietor', 'Partner'] : ['Director', 'Shareholder'])
+              for (final r in isBn ? [tr.proprietor, tr.partner] : [tr.director, tr.shareholder])
                 ChoiceChip(label: Text(r), selected: role.value == r.toLowerCase(), onSelected: (_) => role.value = r.toLowerCase()),
             ]),
             const Gap(16),
-            Text('CAC certificate', style: context.typo.titleSmall),
+            Text(tr.cacCertificate, style: context.typo.titleSmall),
             const Gap(8),
             for (final d in docs.value) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.description_outlined), title: Text(d.name), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => docs.value = [...docs.value]..remove(d))),
-            OutlinedButton.icon(onPressed: pickDoc, icon: PhosphorIcon(PhosphorIcons.upload(PhosphorIconsStyle.bold)), label: const Text('Upload PDF or photo')),
+            OutlinedButton.icon(onPressed: pickDoc, icon: PhosphorIcon(PhosphorIcons.upload(PhosphorIconsStyle.bold)), label: Text(tr.uploadPdfOrPhoto)),
             if (error.value != null) ...[const Gap(10), Text(error.value!, style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))],
             const Gap(16),
-            FilledButton(onPressed: role.value != null && docs.value.isNotEmpty && !busy.value ? submit : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Submit for review')),
+            FilledButton(onPressed: role.value != null && docs.value.isNotEmpty && !busy.value ? submit : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr.submitForReview)),
           ]),
         _ => _Status(info: submitted.value, approved: false),
       };
@@ -131,7 +132,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
       appBar: AppBar(
-        title: const Text('Business verification'),
+        title: Text(tr.businessVerification),
         backgroundColor: const Color(0xFFF6F7F9),
         leading: step.value > 1 && step.value < 4 ? BackButton(onPressed: () => step.value -= 1) : null,
       ),
@@ -148,9 +149,9 @@ class _Hero extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           PhosphorIcon(PhosphorIcons.buildings(PhosphorIconsStyle.duotone), size: 34, color: context.color.white),
           const Gap(10),
-          Text('Sell as a registered business', style: context.typo.titleLarge.copyWith(color: context.color.white)),
+          Text(tr.sellAsARegisteredBusiness, style: context.typo.titleLarge.copyWith(color: context.color.white)),
           const Gap(6),
-          Text('Show a “Registered business” badge on your storefront and links, raise your account limit to ₦20m and receive payouts to a business account.',
+          Text(tr.showARegisteredBusinessBadgeOn,
               style: context.typo.bodySmall.copyWith(color: context.color.white)),
         ]),
       );
@@ -167,13 +168,13 @@ class _Status extends StatelessWidget {
           const Spacer(),
           PhosphorIcon(approved ? PhosphorIcons.buildings(PhosphorIconsStyle.fill) : PhosphorIcons.hourglass(PhosphorIconsStyle.duotone), size: 72, color: approved ? context.color.primary : context.color.secondary),
           const Gap(16),
-          Text(approved ? 'Business verified' : 'Under review', style: context.typo.headlineSmall),
+          Text(approved ? tr.businessVerified : tr.underReview, style: context.typo.headlineSmall),
           const Gap(8),
-          Text(approved ? 'Your “Registered business” badge is live on your storefront and payment links. Account limit: ₦20m.'
-              : 'Our compliance team is checking ${info?.registeredName ?? 'your documents'} against the CAC register. This usually takes 1 working day.',
+          Text(approved ? tr.yourRegisteredBusinessBadgeIsLive
+              : tr.ourComplianceTeamIsCheckingAgainst('${info?.registeredName ?? tr.yourDocuments}'),
               textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
           const Spacer(),
-          SizedBox(width: double.infinity, child: FilledButton(onPressed: () => approved ? StorefrontRoute().push(context) : Navigator.of(context).pop(), child: Text(approved ? 'View my storefront' : 'Done'))),
+          SizedBox(width: double.infinity, child: FilledButton(onPressed: () => approved ? StorefrontRoute().push(context) : Navigator.of(context).pop(), child: Text(approved ? tr.viewMyStorefront : tr.done))),
         ]),
       );
 }
@@ -187,11 +188,11 @@ class _Blocker extends StatelessWidget {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           PhosphorIcon(PhosphorIcons.identificationCard(PhosphorIconsStyle.duotone), size: 56, color: context.color.secondary),
           const Gap(12),
-          Text('Verify your NIN first', style: context.typo.titleLarge),
+          Text(tr.verifyYourNinFirst, style: context.typo.titleLarge),
           const Gap(6),
-          Text('We match your legal name with the CAC record.', style: context.typo.bodyMedium, textAlign: TextAlign.center),
+          Text(tr.weMatchYourLegalNameWith, style: context.typo.bodyMedium, textAlign: TextAlign.center),
           const Gap(20),
-          FilledButton(onPressed: onTap, child: const Text('Verify NIN')),
+          FilledButton(onPressed: onTap, child: Text(tr.verifyNin)),
         ]),
       );
 }

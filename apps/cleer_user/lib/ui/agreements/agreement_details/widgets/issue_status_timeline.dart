@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -48,7 +49,7 @@ class IssueStatusTimeline extends StatelessWidget {
         dispute.status == DisputeStatus.resolved ||
         dispute.status == DisputeStatus.dismissed;
 
-    final reporterName = dispute.raisedBy?.firstName ?? 'User';
+    final reporterName = dispute.raisedBy?.firstName ?? tr.user;
 
     final steps = [
       _DisputeStep(

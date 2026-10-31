@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer_core/data/countries.dart';
 import 'package:cleer_core/data/nigerian_banks.dart';
@@ -46,7 +47,7 @@ class PopularChips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        const Text('Popular:', style: TextStyle(fontSize: 11, color: Color(0xFF848784))),
+        Text(tr.popular, style: TextStyle(fontSize: 11, color: Color(0xFF848784))),
         for (final i in items)
           ChoiceChip(
             label: Text(label(i)), selected: selected(i), onSelected: (_) => onPick(i), showCheckmark: false,
@@ -93,7 +94,7 @@ class _SearchSheet<T> extends HookWidget {
           const Divider(height: 1, color: _div),
           Expanded(
             child: hits.isEmpty
-                ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Nothing matches that', style: TextStyle(color: _muted))))
+                ? Center(child: Padding(padding: EdgeInsets.all(24), child: Text(tr.nothingMatchesThat, style: TextStyle(color: _muted))))
                 : ListView.separated(itemCount: hits.length, separatorBuilder: (_, __) => const Divider(height: 1, color: _div), itemBuilder: (_, i) => InkWell(onTap: () => Navigator.pop(context, hits[i]), child: row(hits[i]))),
           ),
         ]),
@@ -103,7 +104,7 @@ class _SearchSheet<T> extends HookWidget {
 }
 
 Future<Country?> showCountryPicker(BuildContext context) => _searchSheet<Country>(
-      context, hint: 'Search country or code, e.g. Ghana or +1', search: searchCountries, total: countries.length,
+      context, hint: tr.searchCountryOrCodeEG, search: searchCountries, total: countries.length,
       row: (c) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [
         Text(c.flag, style: const TextStyle(fontSize: 20)), const SizedBox(width: 10),
         Expanded(child: Text(c.name, style: const TextStyle(fontSize: 14, color: _ink))),
@@ -115,7 +116,7 @@ Future<NgBank?> showBankPicker(BuildContext context, WidgetRef ref) async {
   final all = await ref.read(banksProvider.future);
   if (!context.mounted) return null;
   return _searchSheet<NgBank>(
-    context, hint: 'Search bank, e.g. Wema or microfinance', search: (q) => searchBanks(all, q), total: all.length,
+    context, hint: tr.searchBankEGWemaOr, search: (q) => searchBanks(all, q), total: all.length,
     row: (b) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [
       Expanded(child: Text(b.name, style: const TextStyle(fontSize: 14, color: _ink))),
       const SizedBox(width: 8),
@@ -159,7 +160,7 @@ class BankField extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PickerField(
         leading: PhosphorIcon(PhosphorIcons.bank(PhosphorIconsStyle.duotone), color: _navy, size: 22),
-        title: bank?.name ?? 'Choose your bank', subtitle: bank?.type ?? '${all.length} Nigerian banks',
+        title: bank?.name ?? tr.chooseYourBank, subtitle: bank?.type ?? tr.nigerianBanks('${all.length}'),
         onTap: () async { final b = await showBankPicker(context, ref); if (b != null) onChanged(b); },
       ),
       const SizedBox(height: 8),

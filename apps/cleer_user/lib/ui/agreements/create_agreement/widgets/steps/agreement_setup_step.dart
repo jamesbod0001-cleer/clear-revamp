@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
@@ -295,7 +296,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                       ),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
-                          return l10n.fieldRequired('payment category');
+                          return l10n.fieldRequired(tr.paymentCategory0e92b);
                         }
                         return null;
                       },
@@ -473,7 +474,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                               ),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
-                                  return l10n.fieldRequired('payment category');
+                                  return l10n.fieldRequired(tr.paymentCategory0e92b);
                                 }
                                 return null;
                               },
@@ -796,7 +797,7 @@ class _PaymentDestinationSection extends ConsumerWidget {
                 textInputType: TextInputType.number,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return l10n.fieldRequired('account number');
+                    return l10n.fieldRequired(tr.accountNumbera2910);
                   }
                   if (value.length != 10) {
                     return l10n.enterAValid10DigitsAccountNumber;

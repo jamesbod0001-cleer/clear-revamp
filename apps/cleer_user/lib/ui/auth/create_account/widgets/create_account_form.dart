@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/create_account/view_model/create_account_view_model.dart';
@@ -43,10 +44,10 @@ class CreateAccountForm extends HookConsumerWidget {
     final phoneOk = context.phoneValidator(phone.text) == null && phone.text.isNotEmpty;
     final nameOk = first.text.trim().isNotEmpty && last.text.trim().isNotEmpty;
 
-    final title = step.value == 0 ? 'What’s your phone number?' : 'What’s your name?';
+    final title = step.value == 0 ? tr.whatSYourPhoneNumber : tr.whatSYourName;
     final sub = step.value == 0
-        ? 'We’ll text you a 6-digit code. Your number is how people find and pay you on Cleer.'
-        : 'Use the name on your bank account. If they don’t match, payouts can fail.';
+        ? tr.weLlTextYouA6
+        : tr.useTheNameOnYourBank;
 
     return PopScope(
       canPop: step.value == 0,
@@ -73,7 +74,7 @@ class CreateAccountForm extends HookConsumerWidget {
             Row(children: [
               PhosphorIcon(PhosphorIcons.lockSimple(PhosphorIconsStyle.fill), size: 13, color: context.color.green700),
               const Gap(6),
-              Text('We never show your full number to other users.',
+              Text(tr.weNeverShowYourFullNumber,
                   style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
             ]),
           ] else ...[
@@ -86,7 +87,7 @@ class CreateAccountForm extends HookConsumerWidget {
                 style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
                 onPressed: () => showEmail.value = true,
                 icon: PhosphorIcon(PhosphorIcons.plus(PhosphorIconsStyle.bold), size: 16),
-                label: const Text('Add email for receipts (optional)'),
+                label: Text(tr.addEmailForReceiptsOptional),
               )
             else ...[
               CustomTextFormField(
@@ -106,7 +107,7 @@ class CreateAccountForm extends HookConsumerWidget {
             onPressed: step.value == 0
                 ? (phoneOk ? () { step.value = 1; onStepChanged?.call(1); } : null)
                 : (nameOk && data.isValid ? vm.signUp : null),
-            child: Text(step.value == 0 ? 'Continue' : 'Send code'),
+            child: Text(step.value == 0 ? tr.continueText : tr.sendCode),
           ),
           Gap(Dimens.spacing.sp12),
           Center(

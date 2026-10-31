@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/photo_viewer_dialog.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/review_photo_thumbnail.dart';
@@ -698,7 +699,7 @@ class _StandardTimeline extends ConsumerWidget {
     return Milestone(
       id: 'dummy',
       order: 1,
-      name: 'Loading Milestone...',
+      name: tr.loadingMilestone,
       amount: 50000,
       status: MilestoneStatus.pending,
       expectedReleaseDate: DateTime.now(),
@@ -1186,7 +1187,7 @@ class AgreementProgressCard extends StatelessWidget {
             children: [
               Text(l10n.whereThisAgreementIs, style: context.typo.bodyMedium),
               Text(
-                'Step $currentStep of $totalSteps',
+                tr.stepOf('${currentStep}', '${totalSteps}'),
                 style: context.typo.bodySmall.copyWith(
                   color: context.color.grey600,
                 ),

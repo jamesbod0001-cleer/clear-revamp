@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer/domain/use_cases/storage/storage_use_case.dart';
@@ -14,7 +15,7 @@ part 'upload_package_photos_view_model.g.dart';
 
 @riverpod
 class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
-  final _log = AmplifyLogger("UploadPackagePhotosViewModel");
+  final _log = AmplifyLogger(tr.uploadpackagephotosviewmodel);
 
   @override
   FutureOr<UploadPackagePhotosState> build(String agreementId) {
@@ -208,7 +209,7 @@ class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
                 .uploadImage(
                   processedImageResult: processedImage,
                   fullPath: fullPath,
-                  altText: 'Packaging Photo $index',
+                  altText: tr.packagingPhoto('${index}'),
                 );
             if (uploadImageResult.isError()) {
               _log.error(

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -22,10 +23,10 @@ class PerishableToggleTile extends StatelessWidget {
             child: PhosphorIcon(PhosphorIcons.orangeSlice(PhosphorIconsStyle.bold), size: 18, color: const Color(0xFF563105)),
           ),
           const SizedBox(width: 12),
-          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Perishable item', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1C211C))),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr.perishableItem, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1C211C))),
             SizedBox(height: 1),
-            Text('Food, cakes, flowers or fresh produce. The buyer gets 2 hours to report a problem instead of 24.',
+            Text(tr.foodCakesFlowersOrFreshProduce,
                 style: TextStyle(fontSize: 12, height: 1.35, color: Color(0xFF6D716D))),
           ])),
           const SizedBox(width: 8),

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -33,15 +34,15 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         title: Text(title),
         actions: [
           IconButton(
-            tooltip: 'Download',
+            tooltip: tr.download,
             icon: PhosphorIcon(PhosphorIcons.downloadSimple(PhosphorIconsStyle.bold)),
             onPressed: () async {
               try { await CleerPdf.download(await bytes(), filename); }
-              catch (_) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Couldn’t save the PDF. Try again.'))); }
+              catch (_) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.couldnTSaveThePdfTry))); }
             },
           ),
           IconButton(
-            tooltip: 'Print',
+            tooltip: tr.print,
             icon: PhosphorIcon(PhosphorIcons.printer(PhosphorIconsStyle.bold)),
             onPressed: () async => Printing.layoutPdf(name: filename, onLayout: (_) => bytes()),
           ),
@@ -57,7 +58,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         allowSharing: false,
         maxPageWidth: 720,
         loadingWidget: const Center(child: CircularProgressIndicator()),
-        onError: (context, error) => const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Couldn’t build the PDF. Check your connection and try again.', textAlign: TextAlign.center))),
+        onError: (context, error) => Center(child: Padding(padding: EdgeInsets.all(24), child: Text(tr.couldnTBuildThePdfCheck, textAlign: TextAlign.center))),
       ),
     );
   }
@@ -74,17 +75,17 @@ class PdfActions extends StatelessWidget {
         Expanded(child: SizedBox(height: 48, child: OutlinedButton.icon(
           onPressed: () => PdfViewScreen.open(context, title: title, filename: filename, build: buildPdf),
           icon: PhosphorIcon(PhosphorIcons.filePdf(PhosphorIconsStyle.bold), size: 18),
-          label: const Text('View PDF'),
+          label: Text(tr.viewPdf),
           style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF030551), side: const BorderSide(color: Color(0xFF030551)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
         ))),
         const SizedBox(width: 8),
         Expanded(child: SizedBox(height: 48, child: FilledButton.icon(
           onPressed: () async {
             try { await CleerPdf.download(await buildPdf(), filename); }
-            catch (_) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Couldn’t save the PDF. Try again.'))); }
+            catch (_) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.couldnTSaveThePdfTry))); }
           },
           icon: PhosphorIcon(PhosphorIcons.downloadSimple(PhosphorIconsStyle.bold), size: 18),
-          label: const Text('Download'),
+          label: Text(tr.download),
           style: FilledButton.styleFrom(backgroundColor: const Color(0xFF60E491), foregroundColor: const Color(0xFF04190C), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
         ))),
       ]);

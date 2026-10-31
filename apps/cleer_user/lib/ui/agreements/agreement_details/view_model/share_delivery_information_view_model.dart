@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer/domain/use_cases/storage/storage_use_case.dart';
@@ -15,7 +16,7 @@ part 'share_delivery_information_view_model.g.dart';
 @riverpod
 class ShareDeliveryInformationViewModel
     extends _$ShareDeliveryInformationViewModel {
-  final _log = AmplifyLogger("ShareDeliveryInformationViewModel");
+  final _log = AmplifyLogger(tr.sharedeliveryinformationviewmodel);
 
   @override
   FutureOr<ShareDeliveryInformationState> build(String agreementId) {
@@ -144,7 +145,7 @@ class ShareDeliveryInformationViewModel
                   .uploadImage(
                     processedImageResult: processedImage,
                     fullPath: fullPath,
-                    altText: 'Delivery Photo $index',
+                    altText: tr.deliveryPhoto('${index}'),
                   );
               if (uploadImageResult.isError()) {
                 _log.error(

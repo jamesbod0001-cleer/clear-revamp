@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -113,7 +114,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return l10n.fieldRequired('release date');
+                            return l10n.fieldRequired(tr.releaseDate54ec8);
                           }
                           return null;
                         },
@@ -159,7 +160,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                           return l10n.fieldRequired('description');
                         }
                         if (value.length <= 2) {
-                          return l10n.fieldTooShort('Description', 3);
+                          return l10n.fieldTooShort(tr.description, 3);
                         }
                         return null;
                       },
@@ -283,7 +284,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return l10n.fieldRequired('release date');
+                            return l10n.fieldRequired(tr.releaseDate54ec8);
                           }
                           return null;
                         },
@@ -330,7 +331,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                           return l10n.fieldRequired('description');
                         }
                         if (value.length <= 2) {
-                          return l10n.fieldTooShort('Description', 3);
+                          return l10n.fieldTooShort(tr.description, 3);
                         }
                         return null;
                       },

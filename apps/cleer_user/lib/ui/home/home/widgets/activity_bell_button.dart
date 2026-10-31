@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/activity/unread_activity_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -15,7 +16,7 @@ class ActivityBellButton extends ConsumerWidget {
     final unread = ref.watch(unreadActivityCountProvider);
     return Semantics(
       button: true,
-      label: unread > 0 ? 'Activity, $unread unread' : 'Activity',
+      label: unread > 0 ? tr.activityUnread('${unread}') : tr.activity,
       child: InkResponse(
         onTap: () => const ActivityTimelineRoute().push(context),
         radius: 24,

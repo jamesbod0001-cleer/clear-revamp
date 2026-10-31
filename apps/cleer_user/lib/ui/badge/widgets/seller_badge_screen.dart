@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +23,7 @@ class SellerBadgeScreen extends ConsumerWidget {
   final _storyKey = GlobalKey();
   final _stickerKey = GlobalKey();
 
-  String get bio => '🔒 Pay safely via Cleer escrow — you only release when you get your order. $storeUrl';
+  String get bio => tr.paySafelyViaCleerEscrowYou('${storeUrl}');
 
   Future<void> _shareStory() async {
     final boundary = _storyKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
@@ -37,14 +38,14 @@ class SellerBadgeScreen extends ConsumerWidget {
     final img = await boundary.toImage(pixelRatio: 512 / 128); // 128 → 512px square, transparent background
     final bytes = (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
     final file = File('${(await getTemporaryDirectory()).path}/cleer_sticker.png')..writeAsBytesSync(bytes);
-    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: 'Pay me safely with Cleer: $storeUrl'));
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: tr.payMeSafelyWithCleer('${storeUrl}')));
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: const Text('Seller badge'), backgroundColor: const Color(0xFFF6F7F9)),
+      appBar: AppBar(title: Text(tr.sellerBadge), backgroundColor: const Color(0xFFF6F7F9)),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
         Center(
           child: RepaintBoundary(
@@ -66,11 +67,11 @@ class SellerBadgeScreen extends ConsumerWidget {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill), size: 14, color: context.color.green1000),
                     const Gap(5),
-                    Text('Pay safely with Cleer', style: context.typo.bodySmall.copyWith(color: context.color.green1000, fontWeight: FontWeight.w600)),
+                    Text(tr.paySafelyWithCleer, style: context.typo.bodySmall.copyWith(color: context.color.green1000, fontWeight: FontWeight.w600)),
                   ]),
                 ),
                 const Gap(10),
-                Text('Your money stays in escrow until you receive your order.', textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
+                Text(tr.yourMoneyStaysInEscrowUntil, textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
                 const Spacer(),
                 Container(color: Colors.white, padding: const EdgeInsets.all(6), child: QrImageView(data: storeUrl, size: 64)),
                 const Gap(6),
@@ -84,7 +85,7 @@ class SellerBadgeScreen extends ConsumerWidget {
           decoration: BoxDecoration(color: context.color.primary, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4)),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill), size: 36, color: context.color.green1000),
-            Text('Pay safely\nwith Cleer', textAlign: TextAlign.center, style: context.typo.labelMedium.copyWith(color: context.color.green1000, fontWeight: FontWeight.w700)),
+            Text(tr.paySafelyWithCleer78647, textAlign: TextAlign.center, style: context.typo.labelMedium.copyWith(color: context.color.green1000, fontWeight: FontWeight.w700)),
           ]),
         )))),
         const Gap(20),
@@ -92,7 +93,7 @@ class SellerBadgeScreen extends ConsumerWidget {
           style: FilledButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: Colors.white),
           onPressed: () => guestGuard(context, ref, _shareStory),
           icon: PhosphorIcon(PhosphorIcons.instagramLogo(PhosphorIconsStyle.fill)),
-          label: const Text('Share to Instagram story'),
+          label: Text(tr.shareToInstagramStory),
         ),
         const Gap(8),
         Row(children: [
@@ -100,7 +101,7 @@ class SellerBadgeScreen extends ConsumerWidget {
             child: OutlinedButton.icon(
               onPressed: () => guestGuard(context, ref, _shareSticker),
               icon: PhosphorIcon(PhosphorIcons.whatsappLogo(PhosphorIconsStyle.fill)),
-              label: const Text('Save sticker'),
+              label: Text(tr.saveSticker),
             ),
           ),
           const Gap(8),
@@ -108,10 +109,10 @@ class SellerBadgeScreen extends ConsumerWidget {
             child: OutlinedButton.icon(
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: bio));
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bio text copied')));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.bioTextCopied)));
               },
               icon: PhosphorIcon(PhosphorIcons.copy(PhosphorIconsStyle.bold)),
-              label: const Text('Copy bio'),
+              label: Text(tr.copyBio),
             ),
           ),
         ]),

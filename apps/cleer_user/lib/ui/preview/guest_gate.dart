@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -29,16 +30,16 @@ class _SignUpSheet extends ConsumerWidget {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       StatusCircleIcon(type: .secured, dimension: 72),
       const Gap(16),
-      Text('Create a free account to do this', textAlign: TextAlign.center, style: context.typo.headlineSmall),
+      Text(tr.createAFreeAccountToDo, textAlign: TextAlign.center, style: context.typo.headlineSmall),
       const Gap(8),
-      Text('In preview, everything is sample data. Sign up in under 2 minutes to send, request and release real money safely.',
+      Text(tr.inPreviewEverythingIsSampleData,
           textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
       const Gap(24),
-      FilledButton(onPressed: () => leave((c) => CreateAccountRoute().go(c)), child: const Text('Create an account')),
+      FilledButton(onPressed: () => leave((c) => CreateAccountRoute().go(c)), child: Text(tr.createAnAccount)),
       const Gap(8),
       Row(spacing: 8, children: [
-        Expanded(child: OutlinedButton(onPressed: () => leave((c) => LoginRoute().go(c)), child: const Text('Log in'))),
-        Expanded(child: TextButton(onPressed: () => context.pop(), child: const Text('Keep exploring'))),
+        Expanded(child: OutlinedButton(onPressed: () => leave((c) => LoginRoute().go(c)), child: Text(tr.logIn))),
+        Expanded(child: TextButton(onPressed: () => context.pop(), child: Text(tr.keepExploring))),
       ]),
       const Gap(16),
     ]);
@@ -65,8 +66,8 @@ class GuestBanner extends ConsumerWidget {
           const Gap(10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('You’re in preview', style: context.typo.titleSmall.copyWith(color: context.color.white)),
-              Text('Sample data · no real money', style: context.typo.bodySmall.copyWith(color: context.color.blue300, fontSize: 11)),
+              Text(tr.youReInPreview, style: context.typo.titleSmall.copyWith(color: context.color.white)),
+              Text(tr.sampleDataNoRealMoney, style: context.typo.bodySmall.copyWith(color: context.color.blue300, fontSize: 11)),
             ]),
           ),
           FilledButton(
@@ -75,7 +76,7 @@ class GuestBanner extends ConsumerWidget {
               ref.read(guestModeProvider.notifier).exit();
               CreateAccountRoute().go(context);
             },
-            child: const Text('Sign up free'),
+            child: Text(tr.signUpFree),
           ),
         ]),
       ),

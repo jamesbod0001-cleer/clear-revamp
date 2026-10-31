@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +25,7 @@ class BiometricUnlockTile extends ConsumerWidget {
         activeTrackColor: context.color.green700,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         secondary: PhosphorIcon(PhosphorIcons.fingerprint(PhosphorIconsStyle.duotone), color: context.color.secondary, size: 24),
-        title: Text('Unlock with biometrics', style: context.typo.titleSmall),
+        title: Text(tr.unlockWithBiometrics, style: context.typo.titleSmall),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Text(subtitle, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
@@ -33,11 +34,11 @@ class BiometricUnlockTile extends ConsumerWidget {
           final svc = ref.read(biometricServiceProvider);
           if (v && !await svc.isAvailable()) {
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Biometrics aren’t set up on this phone')));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.biometricsArenTSetUpOn)));
             }
             return;
           }
-          if (v && !await svc.unlock(reason: 'Confirm to turn on biometric unlock')) return;
+          if (v && !await svc.unlock(reason: tr.confirmToTurnOnBiometricUnlock)) return;
           await svc.setEnabled(v);
           ref.invalidate(biometricEnabledProvider);
         },

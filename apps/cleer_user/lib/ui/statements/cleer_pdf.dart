@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -31,9 +32,9 @@ abstract final class CleerPdf {
 
   static pw.Widget _header(String title, String sub) => pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
         pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Text('Cleer', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: _navy)),
+          pw.Text(tr.cleer, style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: _navy)),
           pw.SizedBox(height: 2),
-          pw.Text('Escrow payments · cleer.ng', style: const pw.TextStyle(fontSize: 9, color: _muted)),
+          pw.Text(tr.escrowPaymentsCleerNg, style: const pw.TextStyle(fontSize: 9, color: _muted)),
         ])),
         pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
           pw.Text(title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: _ink)),
@@ -45,8 +46,8 @@ abstract final class CleerPdf {
         padding: const pw.EdgeInsets.only(top: 8),
         decoration: const pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: _line))),
         child: pw.Row(children: [
-          pw.Expanded(child: pw.Text('Funds are held in escrow until released, refunded or decided by Cleer. Questions: Help & support in the Cleer app.', style: const pw.TextStyle(fontSize: 8, color: _muted))),
-          pw.Text('Page ${c.pageNumber} of ${c.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: _muted)),
+          pw.Expanded(child: pw.Text(tr.fundsAreHeldInEscrowUntil, style: const pw.TextStyle(fontSize: 8, color: _muted))),
+          pw.Text(tr.pageOf('${c.pageNumber}', '${c.pagesCount}'), style: const pw.TextStyle(fontSize: 8, color: _muted)),
         ]),
       );
 
@@ -55,11 +56,11 @@ abstract final class CleerPdf {
     final theme = await _theme(), mono = await _mono();
     final out = m['direction'] == 'OUT';
     final date = DateTime.tryParse(m['fundedAt'] as String? ?? '')?.toLocal();
-    final doc = pw.Document(title: 'Cleer receipt #${m['code']}', author: 'Cleer', creator: 'Cleer');
+    final doc = pw.Document(title: tr.cleerReceipt('${m['code']}'), author: tr.cleer, creator: tr.cleer);
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4, theme: theme, margin: const pw.EdgeInsets.all(40),
       build: (c) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-        _header('Receipt', '#${m['code']}'),
+        _header(tr.receipt, '#${m['code']}'),
         pw.SizedBox(height: 28),
         pw.Container(
           padding: const pw.EdgeInsets.all(20),
@@ -85,14 +86,14 @@ abstract final class CleerPdf {
         ),
         pw.Divider(color: _line),
         pw.Row(children: [
-          pw.Expanded(child: pw.Text('Total', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold))),
+          pw.Expanded(child: pw.Text(tr.total, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold))),
           pw.Text(naira(m['total'] as num?), style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
         ]),
         pw.SizedBox(height: 16),
         pw.Container(
           padding: const pw.EdgeInsets.all(10), color: PdfColor.fromInt(0xFFF6F7F9),
           child: pw.Row(children: [
-            pw.Expanded(child: pw.Text('Cleer escrow reference', style: const pw.TextStyle(fontSize: 9, color: _muted))),
+            pw.Expanded(child: pw.Text(tr.cleerEscrowReference, style: const pw.TextStyle(fontSize: 9, color: _muted))),
             pw.Text('#${m['code']}', style: pw.TextStyle(font: mono, fontSize: 10, color: PdfColor.fromInt(0xFF365287))),
           ]),
         ),
@@ -107,7 +108,7 @@ abstract final class CleerPdf {
   static Future<Uint8List> statement(Map<String, dynamic> m, {required String holderName, required String monthLabel, String? payoutBank}) async {
     final theme = await _theme();
     final rows = ((m['rows'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    final doc = pw.Document(title: 'Cleer statement $monthLabel', author: 'Cleer', creator: 'Cleer');
+    final doc = pw.Document(title: tr.cleerStatement('${monthLabel}'), author: tr.cleer, creator: tr.cleer);
     pw.Widget box(String l, num? v, PdfColor c) => pw.Expanded(child: pw.Container(
           margin: const pw.EdgeInsets.only(right: 8), padding: const pw.EdgeInsets.all(10),
           decoration: pw.BoxDecoration(border: pw.Border.all(color: _line), borderRadius: pw.BorderRadius.circular(8)),
@@ -115,16 +116,16 @@ abstract final class CleerPdf {
         ));
     doc.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4, theme: theme, margin: const pw.EdgeInsets.all(40),
-      header: (c) => pw.Padding(padding: const pw.EdgeInsets.only(bottom: 16), child: _header('Statement · $monthLabel', '$holderName${payoutBank == null ? '' : ' · $payoutBank'}')),
+      header: (c) => pw.Padding(padding: const pw.EdgeInsets.only(bottom: 16), child: _header(tr.statement('${monthLabel}'), '$holderName${payoutBank == null ? '' : ' · $payoutBank'}')),
       footer: _footer,
       build: (c) => [
-        pw.Row(children: [box('Money in', m['moneyIn'] as num?, _ok), box('Money out', m['moneyOut'] as num?, _ink), box('Fees paid', m['fees'] as num?, _muted)]),
+        pw.Row(children: [box(tr.moneyIn, m['moneyIn'] as num?, _ok), box(tr.moneyOut, m['moneyOut'] as num?, _ink), box(tr.feesPaid, m['fees'] as num?, _muted)]),
         pw.SizedBox(height: 16),
         if (rows.isEmpty)
-          pw.Padding(padding: const pw.EdgeInsets.all(24), child: pw.Center(child: pw.Text('No money moved this month.', style: const pw.TextStyle(color: _muted))))
+          pw.Padding(padding: const pw.EdgeInsets.all(24), child: pw.Center(child: pw.Text(tr.noMoneyMovedThisMonth, style: const pw.TextStyle(color: _muted))))
         else
           pw.TableHelper.fromTextArray(
-            headers: ['Date', 'Description', 'Fee', 'Amount'],
+            headers: [tr.date, tr.description, tr.fee, tr.amount],
             data: [
               for (final r in rows) [
                 DateFormat('d MMM').format(DateTime.parse(r['at'] as String).toLocal()),
@@ -142,7 +143,7 @@ abstract final class CleerPdf {
             cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           ),
         pw.SizedBox(height: 12),
-        pw.Text('Generated ${DateFormat('d MMM yyyy, h:mm a').format(DateTime.now())}. Amounts in Nigerian naira.', style: const pw.TextStyle(fontSize: 8, color: _muted)),
+        pw.Text(tr.generatedAmountsInNigerianNaira('${DateFormat('d MMM yyyy, h:mm a').format(DateTime.now())}'), style: const pw.TextStyle(fontSize: 8, color: _muted)),
       ],
     ));
     return doc.save();

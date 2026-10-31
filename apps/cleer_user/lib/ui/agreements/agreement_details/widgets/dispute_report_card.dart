@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/storage/file_url_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
@@ -101,7 +102,7 @@ class DisputeReportCard extends ConsumerWidget {
                   Text(
                     reporter?.id == user?.id
                         ? l10n.yourReport
-                        : l10n.usersReport(firstName.isNotEmpty ? firstName : 'User'),
+                        : l10n.usersReport(firstName.isNotEmpty ? firstName : tr.user),
                     style: context.typo.labelMedium,
                   ),
                   if (formattedDate.isNotEmpty)
