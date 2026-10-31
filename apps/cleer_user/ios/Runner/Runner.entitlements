@@ -7,6 +7,7 @@
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:app.cleerpayments.com</string>
+		<string>applinks:cleer.ng</string>
 	</array>
 </dict>
 </plist>

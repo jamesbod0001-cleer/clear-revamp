@@ -46,6 +46,9 @@ abstract class CreateAgreementFormData with _$CreateAgreementFormData {
     AgreementCategory? category,
     DateTime? releaseDate,
     @Default('') String description,
+    @Default(false) bool isPerishable,
+    @Default('SENDER') String feeBearer,
+    @Default('') String invitedPhone,
   }) = _CreateAgreementFormData;
 
   factory CreateAgreementFormData.empty(AgreementType type) =>

@@ -49,7 +49,7 @@ export const ApprovalRequest = a.model({
 ]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
 
 export const ExceptionCase = a.model({
-  kind: a.enum(['ACCOUNT_TAKEOVER', 'PAYOUT_FAILED', 'CHARGEBACK', 'DUPLICATE_ACCOUNT', 'NAME_MISMATCH', 'COURIER_LOST', 'LATE_CLAIM', 'SILENT_BUYER', 'LIMIT_BREACH', 'SUSPICIOUS_LINK', 'INSIDER_RISK', 'CANCEL_REVIEW', 'UNAUTHORISED_CANCEL', 'FEE_RECOVERY', 'OTHER']),
+  kind: a.enum(['ACCOUNT_TAKEOVER', 'PAYOUT_FAILED', 'CHARGEBACK', 'DUPLICATE_ACCOUNT', 'NAME_MISMATCH', 'COURIER_LOST', 'LATE_CLAIM', 'SILENT_BUYER', 'LIMIT_BREACH', 'SUSPICIOUS_LINK', 'INSIDER_RISK', 'CANCEL_REVIEW', 'UNAUTHORISED_CANCEL', 'FEE_RECOVERY', 'DATA_EXPORT', 'OTHER']),
   severity: a.enum(['LOW', 'MEDIUM', 'HIGH']),
   status: a.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED']),
   userId: a.id(),

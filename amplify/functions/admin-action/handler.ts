@@ -1,3 +1,6 @@
+import { listAll } from '../shared/list-all';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -217,6 +220,28 @@ const ACTIONS: Record<string, Def> = {
     for (const u of [a.senderId, a.recipientId]) if (u) await createActivityRecord(client, u, 'AGREEMENT', 'Cancellation not approved', `Cleer couldn’t approve this cancellation: ${c.reason}. The agreement continues. Open a dispute if there’s a problem.`, a.id);
     await closeCancelException(a.id, `Rejected: ${c.reason}`);
     return { message: 'Cancellation rejected; agreement continues', target: ['Agreement', a.id] };
+  } },
+  /** NDPA export: every record held about the user, as a file with a 7-day link for staff to send. */
+  'dataExport.fulfil': { perm: 'data.export', sensitive: true, run: async (c) => {
+    const r = await get(client.models.DataExportRequest, c.p.id);
+    if (r.status === 'SENT') fail('ALREADY_SENT');
+    const byUser = { filter: { or: [{ senderId: { eq: r.userId } }, { recipientId: { eq: r.userId } }, { initiatorId: { eq: r.userId } }] } };
+    const [user, agreements, transactions, disputes, activities, destinations, verifications] = await Promise.all([
+      client.models.User.get({ id: r.userId }),
+      listAll<any>((nextToken) => client.models.Agreement.list({ ...byUser, nextToken })),
+      listAll<any>((nextToken) => client.models.Transaction.list({ filter: { owner: { eq: r.userId } } as any, nextToken })),
+      listAll<any>((nextToken) => client.models.Dispute.list({ filter: { raisedById: { eq: r.userId } }, nextToken })),
+      listAll<any>((nextToken) => client.models.Activity.list({ filter: { userId: { eq: r.userId } }, nextToken })),
+      listAll<any>((nextToken) => client.models.PayoutDestination.list({ filter: { userId: { eq: r.userId } }, nextToken })),
+      listAll<any>((nextToken) => client.models.IdentityVerification.list({ filter: { userId: { eq: r.userId } }, nextToken })),
+    ]);
+    const key = `exports/${r.userId}/${r.id}.json`;
+    const s3 = new S3Client({});
+    await s3.send(new PutObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key, ContentType: 'application/json',
+      Body: JSON.stringify({ exportedAt: new Date().toISOString(), user: user.data, agreements, transactions, disputes, activities, payoutAccounts: destinations, identityChecks: verifications.map(({ ninHash, selfieKey, ...v }) => v) }, null, 2) }));
+    await client.models.DataExportRequest.update({ id: r.id, status: 'SENT', fileKey: key, sentAt: new Date().toISOString() });
+    return { message: 'Export ready. Send this link to the user within 72 hours of their request.', target: ['DataExportRequest', r.id],
+      data: { url: await getSignedUrl(s3, new GetObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key }), { expiresIn: 604_800 }) } };
   } },
   'fee.waive': { perm: 'refund.issue', sensitive: true, run: async (c) => {
     const r = await get(client.models.FeeRecovery, c.p.id);

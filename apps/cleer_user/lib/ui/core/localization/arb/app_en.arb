@@ -988,5 +988,8 @@
       }
     }
   },
-  "ratingsFeedTrustScores": "Ratings feed into trust scores."
+  "ratingsFeedTrustScores": "Ratings feed into trust scores.",
+  "otherParty": "the other party",
+  "lockLinkToPhone": "Their phone number (optional)",
+  "lockLinkToPhoneHelp": "Only this number will be able to open the agreement link."
 }

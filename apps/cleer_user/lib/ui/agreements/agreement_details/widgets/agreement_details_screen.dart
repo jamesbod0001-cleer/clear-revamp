@@ -1,3 +1,4 @@
+import 'package:cleer/ui/agreements/agreement_details/widgets/auto_release_countdown.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/link_security_sheet.dart';
 import 'package:cleer/ui/trusted/trusted_person_screens.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -268,6 +269,8 @@ class AgreementDetailsScreen extends ConsumerWidget {
                           agreement: agreement,
                           currentUser: user,
                         ),
+                        if (agreement.status == AgreementStatus.readyForRelease && agreement.releaseEligibleAt != null)
+                          AutoReleaseCountdown(agreement: agreement, onDark: false),
                         // v5 — delivery, chat, dispute entry points
                         _V5AgreementActions(agreement: agreement, userId: user?.id),
                         if ([AgreementStatus.awaitingRecipient, AgreementStatus.awaitingFunding].contains(agreement.status) && agreement.initiator?.id == user?.id) ...[

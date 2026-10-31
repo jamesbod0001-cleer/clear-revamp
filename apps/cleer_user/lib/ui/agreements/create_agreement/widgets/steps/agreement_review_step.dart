@@ -1,3 +1,5 @@
+import 'package:cleer/ui/agreements/create_agreement/widgets/perishable_toggle_tile.dart';
+import 'package:cleer/ui/agreements/create_agreement/widgets/fee_breakdown_card.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -396,6 +398,28 @@ class AgreementReviewStep extends HookConsumerWidget {
                 child: Column(
                   mainAxisAlignment: .end,
                   children: [
+                    if (formData != null && (double.tryParse(formData.amount) ?? 0) > 0) ...[
+                      Gap(Dimens.spacing.sp20),
+                      FeeBreakdownCard(
+                        amount: double.parse(formData.amount),
+                        counterpartyName: l10n.otherParty,
+                        bearer: FeeBearer.values.firstWhere((b) => b.name.toUpperCase() == formData.feeBearer, orElse: () => FeeBearer.sender),
+                        onBearerChanged: (b) => viewModel.onFormChanged(formData.copyWith(feeBearer: b.name.toUpperCase())),
+                        isRequest: type == AgreementType.request,
+                      ),
+                      if (formData.category == AgreementCategory.physicalGoods)
+                        PerishableToggleTile(
+                          value: formData.isPerishable,
+                          onChanged: (v) => viewModel.onFormChanged(formData.copyWith(isPerishable: v)),
+                        ),
+                      Gap(Dimens.spacing.sp16),
+                      TextFormField(
+                        initialValue: formData.invitedPhone,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(labelText: l10n.lockLinkToPhone, helperText: l10n.lockLinkToPhoneHelp),
+                        onChanged: (v) => viewModel.onFormChanged(formData.copyWith(invitedPhone: v)),
+                      ),
+                    ],
                     Gap(Dimens.spacing.sp30),
                     PrimaryButton(
                       onPressed: () async {

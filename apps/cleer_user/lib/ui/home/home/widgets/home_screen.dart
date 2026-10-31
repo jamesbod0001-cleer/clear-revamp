@@ -1,3 +1,7 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer/ui/home/home/widgets/promo_cards.dart';
+import 'package:cleer/ui/home/home/widgets/activity_bell_button.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/activity/activity_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -98,6 +102,7 @@ class HomeScreen extends HookConsumerWidget {
                 ),
                 Row(
                   children: [
+                    const ActivityBellButton(),
                     GestureDetector(
                       onTap: () => HelpSupportRoute().push(context),
                       child: Assets.images.helpButton.image(
@@ -232,6 +237,7 @@ class HomeScreen extends HookConsumerWidget {
         child: Column(
           children: [
             const AppOfflineBanner(isFullWidth: true),
+            if (ref.watch(guestModeProvider)) const GuestBanner(),
             Expanded(
               child: CustomScrollView(
           slivers: [
@@ -244,6 +250,10 @@ class HomeScreen extends HookConsumerWidget {
                         ? Dimens.spacing.sp20
                         : Dimens.spacing.sp32,
                   ),
+                  if (ref.watch(userProfileProvider).value case final me?) ...[
+                    PromoCard(firstName: me.firstName),
+                    Gap(Dimens.spacing.sp16),
+                  ],
                   EscrowSummaryCard(
                     currentlyProtectedAmount: protectedAmount,
                     trustScore: 100,

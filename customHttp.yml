@@ -1,0 +1,16 @@
+# Amplify Hosting headers. AASA must be served as JSON though it has no extension.
+customHeaders:
+  - pattern: '/.well-known/apple-app-site-association'
+    headers:
+      - key: Content-Type
+        value: application/json
+  - pattern: '**/*'
+    headers:
+      - key: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - key: X-Content-Type-Options
+        value: nosniff
+      - key: X-Frame-Options
+        value: DENY
+      - key: Referrer-Policy
+        value: strict-origin-when-cross-origin

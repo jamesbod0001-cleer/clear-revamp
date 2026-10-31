@@ -1,3 +1,4 @@
+import 'package:cleer/ui/agreements/accept_agreement/widgets/link_locked_view.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/accept_agreement/state/accept_agreement_state.dart';
 import 'package:cleer/ui/agreements/accept_agreement/view_model/accept_agreement_view_model.dart';
@@ -50,6 +51,9 @@ class AcceptAgreementScreen extends ConsumerWidget {
         ),
       };
     }
+
+    final blocked = state.hasError ? linkBlockReasonFrom(state.error!) : null;
+    if (blocked != null) return Scaffold(body: SafeArea(child: LinkLockedView(reason: blocked)));
 
     return AppOfflineBannerWrapper(
       child: Scaffold(

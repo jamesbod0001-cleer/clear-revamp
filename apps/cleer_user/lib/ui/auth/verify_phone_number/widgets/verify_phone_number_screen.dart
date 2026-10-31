@@ -1,3 +1,4 @@
+import 'package:cleer/ui/auth/verify_phone_number/widgets/otp_help_row.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/models/sign_up_result/sign_up_result.dart';
@@ -8,7 +9,6 @@ import 'package:cleer/ui/auth/verify_phone_number/view_model/verify_phone_number
 import 'package:cleer/ui/auth/widgets/auth_responsive_layout.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/code_pinput.dart';
-import 'package:cleer_ui/widgets/resend_code_timer.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
 import 'package:cleer_ui/widgets/step_progress_indicator.dart';
@@ -132,9 +132,8 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                     ),
                     Gap(Dimens.spacing.sp48),
                     Center(
-                      child: ResendCodeTimer(
-                        Duration(minutes: 1),
-                        resendOtp: () => viewmodel.resendCode(details.username),
+                      child: OtpHelpRow(
+                        onResendSms: () async => viewmodel.resendCode(details.username),
                       ),
                     ),
                     const Spacer(),

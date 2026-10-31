@@ -1,3 +1,4 @@
+import 'package:cleer/ui/agreements/agreements/widgets/agreement_milestone_progress.dart';
 import 'package:cleer_core/models/agreement/agreement.dart';
 import 'package:cleer_core/models/agreement/agreement_enums.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -174,6 +175,8 @@ class AgreementCard extends ConsumerWidget {
             ],
           ),
         ],
+        if (agreement.disbursementType == DisbursementType.milestones)
+          AgreementMilestoneProgress(agreement: agreement),
       ],
     );
   }

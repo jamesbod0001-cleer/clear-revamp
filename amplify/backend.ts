@@ -130,7 +130,7 @@ s3Read(backend.verifyIdentity, ['kyc/']);
 s3Read(backend.verifyBusiness, ['kyb/']);
 s3Read(backend.deliveryAction, ['deliveries/'], true);
 s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
-s3Read(backend.adminAction, ['disputes/', 'deliveries/', 'kyc/', 'kyb/']);
+s3Read(backend.adminAction, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'exports/'], true);
 s3Read(backend.adminQuery, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'agreements/']);
 s3Read(backend.trustedLink, ['trusted/'], true);
 

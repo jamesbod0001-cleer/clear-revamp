@@ -37,6 +37,16 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
 
   switch (event.arguments.action) {
     // ---------------- v1: reminders + activity read state ----------------
+    case 'setAgreementOptions': {
+      const { data: ag } = await client.models.Agreement.get({ id: p.agreementId });
+      if (!ag || ag.initiatorId !== sub) fail('NOT_FOUND');
+      if (ag!.status !== 'DRAFT') fail('TOO_LATE', 'These can only be set when creating the agreement.');
+      const feeBearer = ['SENDER', 'SPLIT', 'RECIPIENT'].includes(p.feeBearer) ? p.feeBearer : 'SENDER';
+      const invitedPhone = typeof p.invitedPhone === 'string' && /^\+\d{10,15}$/.test(p.invitedPhone) ? p.invitedPhone : undefined;
+      await client.models.Agreement.update({ id: ag!.id, isPerishable: p.isPerishable === true, feeBearer: feeBearer as any, ...(invitedPhone ? { invitedPhone, linkLocked: true } : {}), lastUpdatedBy: sub });
+      return out({ ok: true });
+    }
+
     case 'sendReminder': {
       const { data: ag } = await client.models.Agreement.get({ id: p.agreementId });
       if (!ag || ag.initiatorId !== sub) fail('NOT_FOUND');

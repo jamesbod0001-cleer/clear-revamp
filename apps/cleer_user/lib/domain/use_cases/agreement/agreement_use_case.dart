@@ -1,3 +1,5 @@
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show runGrowth;
 import 'package:amplify_flutter/amplify_flutter.dart' hide SignedOutException;
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
@@ -242,6 +244,14 @@ class AgreementUseCase extends _$AgreementUseCase {
     return await result.fold(
       (createdAgreement) async {
         _log.info('Successfully created agreement');
+        // Options the generated model doesn't carry. Server-side, and only allowed while still a draft.
+        final invited = formData.invitedPhone.replaceAll(' ', '');
+        await runGrowth(ref.read(growthRepositoryProvider), 'setAgreementOptions', {
+          'agreementId': createdAgreement.id,
+          'isPerishable': formData.isPerishable,
+          'feeBearer': formData.feeBearer,
+          if (invited.isNotEmpty) 'invitedPhone': invited.startsWith('+') ? invited : '+234${invited.replaceFirst(RegExp(r'^0'), '')}',
+        });
         // createdAgreement = createdAgreement.copyWith(status: .awaitingFunding);
         if (createdAgreement.initiatorRole == .recipient) {
           _log.info(createdAgreement.createdAt.toString());

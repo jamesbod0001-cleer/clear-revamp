@@ -1,3 +1,4 @@
+import 'package:cleer/ui/agreements/agreements/widgets/agreement_search_field.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -25,9 +26,11 @@ class OngoingAgreementsView extends ConsumerWidget {
 
     return Column(
       children: [
-        // Only show filters if we have actual data in the base list
-        if (ongoingAgreementsState.value?.isNotEmpty == true)
+        // Only show search and filters if we have actual data in the base list
+        if (ongoingAgreementsState.value?.isNotEmpty == true) ...[
+          const AgreementSearchField(),
           const _OngoingFiltersRow(),
+        ],
 
         Expanded(
           child: filteredState.when(

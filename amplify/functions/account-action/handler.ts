@@ -1,3 +1,4 @@
+import { listAll } from '../shared/list-all';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -53,11 +54,13 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       await survey('CONTACTED_SUPPORT');
       return JSON.stringify({ ok: true });
     case 'close': {
-      const [sent, received] = await Promise.all([
-        client.models.Agreement.list({ filter: { senderId: { eq: sub } }, limit: 1000 }),
-        client.models.Agreement.list({ filter: { recipientId: { eq: sub } }, limit: 1000 }),
+      const [sent, received, closing] = await Promise.all([
+        listAll<any>((nextToken) => client.models.Agreement.list({ filter: { senderId: { eq: sub } }, limit: 1000, nextToken })),
+        listAll<any>((nextToken) => client.models.Agreement.list({ filter: { recipientId: { eq: sub } }, limit: 1000, nextToken })),
+        client.models.User.get({ id: sub }),
       ]);
-      const open = [...sent.data, ...received.data].filter(a => OPEN.includes(a.status!));
+      if ((closing.data?.referralBalance ?? 0) > 0) fail('BALANCE_REMAINING', 'Withdraw your referral balance first.');
+      const open = [...sent, ...received].filter(a => OPEN.includes(a.status!));
       if (open.length) fail('OPEN_AGREEMENTS', `Finish or cancel your ${open.length} open agreement${open.length === 1 ? '' : 's'} first.`);
       await client.models.User.update({ id: sub, accountStatus: 'CLOSED' });
       await survey('CLOSED');

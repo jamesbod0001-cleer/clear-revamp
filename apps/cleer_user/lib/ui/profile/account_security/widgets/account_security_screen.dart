@@ -1,3 +1,4 @@
+import 'package:cleer/ui/auth/widgets/biometric_unlock_tile.dart';
 import 'package:cleer/domain/providers/storage/file_url_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/routing/routes.dart';
@@ -82,6 +83,8 @@ class AccountSecurityScreen extends HookConsumerWidget {
                       Gap(Dimens.spacing.sp40),
                       ProfilePicture(),
                       Gap(Dimens.spacing.sp40),
+                      const BiometricUnlockTile(),
+                      Gap(Dimens.spacing.sp24),
                       MenuSectionHeader(title: l10n.personalInformation),
                       Row(
                         mainAxisAlignment: .spaceBetween,
