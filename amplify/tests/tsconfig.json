@@ -3,10 +3,21 @@
   "compilerOptions": {
     "baseUrl": "..",
     "paths": {
-      "$amplify/env/*": ["./test-support/stubs/env.ts"],
-      "aws-amplify": ["./test-support/stubs/amplify.ts"],
-      "aws-amplify/data": ["./test-support/stubs/data.ts"],
-      "@aws-amplify/backend/function/runtime": ["./test-support/stubs/runtime.ts"]
+      "$amplify/env/*": [
+        "./test-support/stubs/env.ts"
+      ],
+      "aws-amplify": [
+        "./test-support/stubs/amplify.ts"
+      ],
+      "aws-amplify/data": [
+        "./test-support/stubs/data.ts"
+      ],
+      "@aws-amplify/backend/function/runtime": [
+        "./test-support/stubs/runtime.ts"
+      ],
+      "@anthropic-ai/bedrock-sdk": [
+        "./test-support/stubs/bedrock.ts"
+      ]
     }
   }
 }

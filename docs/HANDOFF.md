@@ -177,7 +177,7 @@ TypedGoRoute<PaymentLinksRoute>(path: 'payment_links', routes: [
   - Serve the public page from the Flutter web build at `/p/:handle/:slug`. `button.js` only opens that URL.
   - Increment `views` and `paidCount`.
 - **Support AI:**
-  - `npx ampx sandbox secret set ANTHROPIC_API_KEY`.
+  - AVA needs no key: enable the model in Bedrock model access (see `docs/RELEASE-RUNBOOK.md`).
   - Add an `askSupportAgent` custom mutation pointing to `support-ai-agent`.
   - The agent is read-only: it never moves money. It escalates by setting the thread to `WAITING_HUMAN` and notifying admins. Admins reply by creating `SupportMessage(sender: ADMIN)`, which reaches the app over a subscription.
   - Needs an admin console (web) or Slack bridge, which isn't in this package.
@@ -346,7 +346,7 @@ Enforced in the app (create, accept, buy, checkout) and on the server: the creat
   - `NIN_PEPPER`, `IDENTITY_API_KEY`, `IDENTITY_APP_ID`
   - `SHIPBUBBLE_API_KEY`
   - `MESSAGING_API_KEY`, `MESSAGING_INBOUND_SECRET`
-  - `COURIER_MOCK_SECRET`, `ANTHROPIC_API_KEY`
+  - `COURIER_MOCK_SECRET`
   - the existing FLW_*
 - **Env (prod):**
   - Identity: `IDENTITY_PROVIDER=dojah`, `IDENTITY_BASE_URL=https://api.dojah.io`
@@ -441,7 +441,7 @@ Enforced in the app (create, accept, buy, checkout) and on the server: the creat
 
 **Profile**
 - Rows open: Verify ID, Business, Storefront, Payment links, Refer & earn (Withdraw from ₦1,000), Levels, Seller badge, Wallet (Notify me).
-- Also: Payout, Security, Terms, Privacy, Help (Ada chat with handoff and attachments), Rate (store), Verify a link.
+- Also: Payout, Security, Terms, Privacy, Help (AVA chat with handoff and attachments), Rate (store), Verify a link.
 - Pause / close → exit survey → offer / pause / close (signs out).
 
 **Admin**

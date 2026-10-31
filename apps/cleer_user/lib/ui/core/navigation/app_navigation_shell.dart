@@ -1,3 +1,4 @@
+import 'package:cleer/ui/support/widgets/ava_button.dart';
 import 'dart:ui';
 
 import 'package:cleer/config/assets.gen.dart';
@@ -76,6 +77,7 @@ class AppNavigationShell extends HookWidget {
 
     if (isMobile) {
       return Scaffold(
+        floatingActionButton: const AvaButton(),
         extendBody: true,
         body: navigationShell,
         bottomNavigationBar: AnimatedSwitcher(
@@ -112,6 +114,7 @@ class AppNavigationShell extends HookWidget {
     final isDesktop = context.isDesktop;
 
     return Scaffold(
+        floatingActionButton: const AvaButton(),
       body: Row(
         children: [
           // 1. The Sidebar Container

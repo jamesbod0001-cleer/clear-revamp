@@ -6,6 +6,7 @@ export const SupportThread = a.model({
   assignedAdminId: a.id(),
   assignedAdminName: a.string(),
   subject: a.string(),
+  handoffSummary: a.string(), // AVA's note for whoever picks this up
   agreementId: a.id(), // optional context
   messages: a.hasMany('SupportMessage', 'threadId'),
   participants: a.string().array(),

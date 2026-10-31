@@ -9,6 +9,7 @@ Do these in order. Nothing here has been run yet: the code has only been tested 
 - `PINPOINT_APP_ID`: required on hosted branches, and the build fails without it. The current value is in the old `backend.ts`.
 - `SENTRY_DSN`: a build setting (`--dart-define=SENTRY_DSN=...`). Empty turns reporting off.
 - `CHECKOUT_REDIRECT_HOSTS`: hosts allowed as the hosted-card return page. Defaults to `app.cleerpayments.com,cleer.ng`.
+- `SUPPORT_LLM_MODEL_ID` (default `anthropic.claude-opus-5-5`) and `SUPPORT_LLM_REGION` (default: the stack's region). AVA has no API key: it uses the function's AWS role, so enable the model in Bedrock model access in that account first.
 - Leave `LOCK_CLIENT_ACCESS` unset and `MIN_APP_BUILD` at `0` until step 4.
 
 **Secrets**
@@ -21,6 +22,7 @@ Do these in order. Nothing here has been run yet: the code has only been tested 
 Backend tests (`npm run test:backend`) cover the logic with fakes. These need real services:
 - AppSync accepts the guard functions on the generated resolvers.
 - Hosted card: the v3 endpoints work (`/v3/payments`, `verify_by_reference`, `transactions/:id/verify`, `transactions/:id/refund`), and webhooks arrive with `verif-hash`. Only `/v3/payments` is confirmed by Flutterwave's docs; the others are from memory.
+- AVA: a real reply from Bedrock in the deployed region, tool lookups, handoff, and the Ask AVA button on each main screen.
 - Conditional writes (`client.graphql` with `condition`) really fail when the condition doesn't hold.
 - Bank transfer: the verified charge's `reference` equals the Transaction's. If not, those payouts hold with `CHARGE_NOT_BOUND_TO_AGREEMENT`.
 - `/banks/account-resolve` returns `data.account_name` for real accounts, and `/direct-transfers` accepts `narration`.
@@ -54,6 +56,7 @@ Rollback: unset `LOCK_CLIENT_ACCESS` and redeploy.
 | `RECONCILE_MISMATCH` | More money out than in | Stop payouts for that agreement; treat as an incident |
 | `RECONCILE_STUCK` | Waiting over 6 hours | Check Flutterwave and settle by hand |
 | `REFERRAL_CREDIT_FAILED` | Reward not credited | Credit by hand after checking |
+| `SUPPORT_AI_FAILED` | AVA can't reach Bedrock | Check model access and quota. AVA answers from its knowledge base or hands to a person meanwhile |
 
 **Restore test:** restore one table from point-in-time recovery to a new table, compare row counts, then delete it. Do this before launch and every quarter.
 
@@ -66,5 +69,5 @@ Rollback: unset `LOCK_CLIENT_ACCESS` and redeploy.
 - External pen test on staging, with critical and high findings fixed.
 - SES production access with DKIM, SPF and DMARC for the sending domain.
 - Real-device QA with `docs/HANDOFF.md`. iOS needs Xcode, which the build machine doesn't have yet.
-- Counsel: escrow licensing, PCI scope, NDPA duties (DPIA, retention, processor agreements including Sentry and Anthropic).
+- Counsel: escrow licensing, PCI scope, NDPA duties (DPIA, retention, processor agreements including Sentry and AWS Bedrock).
 - Wallet stays off until a CBN-licensed partner, counsel and the pen test sign off.

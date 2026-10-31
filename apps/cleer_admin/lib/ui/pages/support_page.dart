@@ -22,7 +22,7 @@ final _playbooks = {
   'Trusted person': tr.ifYouReAbroadAddA,
 };
 
-/// Shared team inbox: threads Ada handed to a human (WAITING_HUMAN) and ones a human is handling.
+/// Shared team inbox: threads AVA handed to a human (WAITING_HUMAN) and ones a human is handling.
 class SupportPage extends HookWidget {
   SupportPage({super.key});
   @override
@@ -68,6 +68,8 @@ class SupportThreadPage extends HookConsumerWidget {
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(flex: 3, child: Card(child: Column(children: [
             Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
+              if ((t['handoffSummary'] as String?)?.isNotEmpty == true)
+                Card(child: ListTile(title: Text(tr.avaHandoffNote), subtitle: Text(t['handoffSummary'] as String))),
               for (final m in List<Map>.from(d['messages']))
                 Align(
                   alignment: m['sender'] == 'USER' ? Alignment.centerLeft : Alignment.centerRight,

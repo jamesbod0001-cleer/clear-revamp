@@ -44,7 +44,7 @@ abstract interface class StorefrontRepository {
 abstract interface class GrowthRepository {
   Future<ResultDart<Object, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]);
   Future<ResultDart<Object, DataFailure>> publicLookup(String kind, Map<String, dynamic> params);
-  Future<ResultDart<Map<String, dynamic>, DataFailure>> askSupportAgent(String threadId, String message);
+  Future<ResultDart<Map<String, dynamic>, DataFailure>> askSupportAgent(String threadId, String message, [Map<String, dynamic>? context]);
   Stream<Map<String, dynamic>> observeSupport(String threadId);
 }
 

@@ -21,6 +21,7 @@ export const RULES = {
   },
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
   diaspora: { bankCheckAmount: 50 },
+  support: { maxMessagesPerDay: 50 },
   walletEnabled: false,
 } as const;
 

@@ -125,8 +125,8 @@ class AmplifyGrowthRepository with AmplifyApiRepositoryMixin implements GrowthRe
   Future<ResultDart<Object, DataFailure>> publicLookup(String kind, Map<String, dynamic> params) =>
       performDataOperation<Object>(operation: () async => (await _c.publicLookup(kind, params)) ?? const Box<Object?>(null), operationName: 'Public.$kind');
   @override
-  Future<ResultDart<Map<String, dynamic>, DataFailure>> askSupportAgent(String threadId, String message) =>
-      performDataOperation(operation: () => _c.askSupportAgent(threadId, message), operationName: 'AskSupportAgent', timeoutDuration: const Duration(seconds: 35));
+  Future<ResultDart<Map<String, dynamic>, DataFailure>> askSupportAgent(String threadId, String message, [Map<String, dynamic>? context]) =>
+      performDataOperation(operation: () => _c.askSupportAgent(threadId, message, context), operationName: 'AskSupportAgent', timeoutDuration: const Duration(seconds: 35));
   @override
   Stream<Map<String, dynamic>> observeSupport(String threadId) => _c.onSupportMessage(threadId);
 }

@@ -119,8 +119,8 @@ class AmplifyV5ServiceClient {
   /// Signed-out safe (API key).
   Future<dynamic> publicLookup(String kind, Map<String, dynamic> params) =>
       _run(r'query P($kind: String!, $params: AWSJSON) { publicLookup(kind: $kind, params: $params) }', 'publicLookup', {'kind': kind, 'params': jsonEncode(params)}, false, APIAuthorizationType.apiKey);
-  Future<Map<String, dynamic>> askSupportAgent(String threadId, String message) async => Map<String, dynamic>.from(await _run(
-      r'mutation S($threadId: ID!, $message: String!) { askSupportAgent(threadId: $threadId, message: $message) }', 'askSupportAgent', {'threadId': threadId, 'message': message}, true));
+  Future<Map<String, dynamic>> askSupportAgent(String threadId, String message, [Map<String, dynamic>? context]) async => Map<String, dynamic>.from(await _run(
+      r'mutation S($threadId: ID!, $message: String!, $context: AWSJSON) { askSupportAgent(threadId: $threadId, message: $message, context: $context) }', 'askSupportAgent', {'threadId': threadId, 'message': message, if (context != null) 'context': jsonEncode(context)}, true));
   Stream<Map<String, dynamic>> onSupportMessage(String threadId) => _sub(
       r'subscription S($f: ModelSubscriptionSupportMessageFilterInput) { onCreateSupportMessage(filter: $f) { id threadId sender senderName text attachmentKey createdAt } }', 'onCreateSupportMessage', {'f': {'threadId': {'eq': threadId}}});
 

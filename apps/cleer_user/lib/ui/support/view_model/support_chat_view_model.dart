@@ -3,11 +3,21 @@ import 'dart:async';
 
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:hooks_riverpod/hooks_riverpod.dart' show Notifier, NotifierProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'support_chat_view_model.g.dart';
 
 enum SupportSender { user, ai, admin, system }
+
+/// Where the user was when they opened AVA, so she can answer about what's on screen.
+class AvaContext extends Notifier<Map<String, dynamic>?> {
+  @override
+  Map<String, dynamic>? build() => null;
+  void set(Map<String, dynamic>? value) => state = value;
+}
+
+final avaContextProvider = NotifierProvider<AvaContext, Map<String, dynamic>?>(AvaContext.new);
 
 class SupportMessage {
   const SupportMessage({required this.id, required this.sender, required this.text, required this.createdAt, this.senderName, this.attachmentKey});
@@ -26,25 +36,26 @@ class SupportMessage {
 }
 
 class SupportChatState {
-  const SupportChatState({this.threadId, this.messages = const [], this.isTyping = false, this.isHuman = false, this.agentName = 'Ada', this.error});
+  const SupportChatState({this.threadId, this.messages = const [], this.isTyping = false, this.isHuman = false, this.actions = const [], this.agentName = 'AVA', this.error});
   final String? threadId;
   final List<SupportMessage> messages;
   final bool isTyping;
   final bool isHuman;
+  final List<String> actions;
   final String agentName;
   final String? error;
-  SupportChatState copyWith({String? threadId, List<SupportMessage>? messages, bool? isTyping, bool? isHuman, String? agentName, String? error}) => SupportChatState(
-      threadId: threadId ?? this.threadId, messages: messages ?? this.messages, isTyping: isTyping ?? this.isTyping, isHuman: isHuman ?? this.isHuman,
+  SupportChatState copyWith({String? threadId, List<SupportMessage>? messages, bool? isTyping, bool? isHuman, List<String>? actions, String? agentName, String? error}) => SupportChatState(
+      threadId: threadId ?? this.threadId, messages: messages ?? this.messages, isTyping: isTyping ?? this.isTyping, isHuman: isHuman ?? this.isHuman, actions: actions ?? this.actions,
       agentName: agentName ?? this.agentName, error: error);
 }
 
-/// One open SupportThread per user. AI (Ada) answers via askSupportAgent until the thread is handed to a human;
+/// One open SupportThread per user. AI (AVA) answers via askSupportAgent until the thread is handed to a human;
 /// then messages go straight to the admin console (growthAction supportSend) and replies arrive by subscription.
 @riverpod
 class SupportChatViewModel extends _$SupportChatViewModel {
   StreamSubscription? _sub;
   static final _hello = SupportMessage(id: 'hello', sender: SupportSender.ai, createdAt: DateTime.now(),
-      text: tr.hiIMAdaCleerS);
+      text: tr.hiIMAvaCleerS);
 
   @override
   SupportChatState build() {
@@ -60,7 +71,7 @@ class SupportChatViewModel extends _$SupportChatViewModel {
       final msgs = [for (final m in (r['messages'] as List? ?? [])) SupportMessage.fromJson(m)];
       final human = t['status'] == 'WAITING_HUMAN' || t['status'] == 'HUMAN';
       if (!ref.mounted) return;
-      state = state.copyWith(threadId: t['id'], messages: [_hello, ...msgs], isHuman: human, agentName: t['assignedAdminName'] ?? (human ? tr.cleerSupport : tr.ada));
+      state = state.copyWith(threadId: t['id'], messages: [_hello, ...msgs], isHuman: human, agentName: t['assignedAdminName'] ?? (human ? tr.cleerSupport : tr.ava));
       _sub?.cancel();
       _sub = ref.read(growthRepositoryProvider).observeSupport(t['id']).listen(_onIncoming);
     } catch (e) {
@@ -88,7 +99,8 @@ class SupportChatViewModel extends _$SupportChatViewModel {
         return;
       }
       state = state.copyWith(isTyping: true);
-      final r = (await repo.askSupportAgent(state.threadId!, t)).getOrThrow();
+      final r = (await repo.askSupportAgent(state.threadId!, t, ref.read(avaContextProvider))).getOrThrow();
+      state = state.copyWith(actions: [for (final a in (r['actions'] as List? ?? const [])) '$a']);
       if (r['handoff'] == true) _onEscalated();
       // The AI reply also arrives via subscription; append now in case the socket is slow.
       final reply = (r['reply'] as String?) ?? '';

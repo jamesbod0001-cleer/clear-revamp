@@ -169,6 +169,9 @@ ms.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], res
 (backend.growthAction.resources.lambda as any).addEnvironment('MONTHLY_STATEMENTS_FN', ms.functionName);
 ms.grantInvoke(backend.growthAction.resources.lambda);
 
+// --- AVA on Bedrock ---
+backend.supportAiAgent.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock-mantle:CreateInference'], resources: ['*'] }));
+
 // --- Money alerts ---
 const alertsTopic = new Topic(stack, 'MoneyAlerts');
 new CfnOutput(stack, 'MoneyAlertsTopicArn', { value: alertsTopic.topicArn });
@@ -176,7 +179,7 @@ for (const [message, fn] of [
   ['PAYOUT_BLOCKED', backend.processPayouts], ['PAYOUT_AMBIGUOUS', backend.processPayouts],
   ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
   ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
-  ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines],
+  ['SUPPORT_AI_FAILED', backend.supportAiAgent], ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines],
   ['FUNDING_REJECTED', backend.flutterwaveWebhook], ['PROXY_FORBIDDEN', backend.flutterwaveProxy],
 ] as const) {
   const filter = new MetricFilter(stack, `${message}Filter`, {

@@ -2356,7 +2356,7 @@
   "whatOthersSee": "What others see",
   "othersOnlySeeYourFirstName": "Others only see your first name, last initial, trust score and verification badge, never your NIN, BVN, phone or bank details.",
   "dataPrivacy": "Data & privacy",
-  "askAdaAboutThis": "Ask Ada about this",
+  "askAvaAboutThis": "Ask AVA about this",
   "updatedMinRead": "Updated {p0} · {p1} min read",
   "@updatedMinRead": {
     "placeholders": {
@@ -2563,9 +2563,9 @@
   },
   "cleerSupport": "Cleer support",
   "connectingYouToACleerSupport": "Connecting you to a Cleer support agent… We usually reply within a few minutes (8am–8pm).",
-  "ada": "Ada",
-  "hiIMAdaCleerS": "Hi 👋 I’m Ada, Cleer’s AI assistant. I can help with payments, releases, disputes and fees. What do you need?",
-  "askAdaAnything": "Ask Ada anything…",
+  "ava": "AVA",
+  "hiIMAvaCleerS": "Hi 👋 I’m AVA, Cleer’s AI assistant. I can help with payments, releases, disputes and fees. What do you need?",
+  "askAvaAnything": "Ask AVA anything…",
   "message6a8b6": "Message {p0}…",
   "@message6a8b6": {
     "placeholders": {
@@ -2574,7 +2574,7 @@
       }
     }
   },
-  "adaAi": "Ada · AI",
+  "avaAi": "AVA · AI",
   "cleerSupport14e57": "{p0} · Cleer support",
   "@cleerSupport14e57": {
     "placeholders": {
@@ -2586,7 +2586,7 @@
   "human": "Human",
   "aiAssistantRepliesInstantly": "AI assistant · replies instantly",
   "onlineHumanAgent": "Online · human agent",
-  "adaCleerAi": "Ada · Cleer AI",
+  "avaCleerAi": "AVA · Cleer AI",
   "howDoDisputesWork": "How do disputes work?",
   "refundStatus": "Refund status",
   "history": "History",
@@ -3047,5 +3047,14 @@
       }
     }
   },
-  "disputeOk": "OK"
+  "disputeOk": "OK",
+  "askAva": "Ask AVA",
+  "avaOpenAgreements": "Open my agreements",
+  "avaOpenVerify": "Verify my identity",
+  "avaOpenPayout": "Payout accounts",
+  "avaOpenReferrals": "Referrals",
+  "avaOpenLevels": "My level",
+  "avaOpenStatements": "Statements",
+  "avaOpenVerifyLink": "Verify a link",
+  "avaOpenPolicies": "Policies"
 }

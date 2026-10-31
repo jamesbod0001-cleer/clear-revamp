@@ -56,9 +56,9 @@ class PoliciesListScreen extends StatelessWidget {
 
 /// Route: PolicyRoute (/policy/:key) — public (also linked from sign-up "Terms" / "Privacy Policy").
 class PolicyReaderScreen extends StatelessWidget {
-  const PolicyReaderScreen({super.key, required this.docKey, this.onAskAda});
+  const PolicyReaderScreen({super.key, required this.docKey, this.onAskAva});
   final String docKey;
-  final VoidCallback? onAskAda;
+  final VoidCallback? onAskAva;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +86,7 @@ class PolicyReaderScreen extends StatelessWidget {
             ],
           ]),
         ),
-        if (onAskAda != null) ...[const SizedBox(height: 12), OutlinedButton.icon(onPressed: onAskAda, icon: PhosphorIcon(PhosphorIcons.chatsCircle(PhosphorIconsStyle.bold)), label: Text(tr.askAdaAboutThis))],
+        if (onAskAva != null) ...[const SizedBox(height: 12), OutlinedButton.icon(onPressed: onAskAva, icon: PhosphorIcon(PhosphorIcons.chatsCircle(PhosphorIconsStyle.bold)), label: Text(tr.askAvaAboutThis))],
       ]),
     );
   }

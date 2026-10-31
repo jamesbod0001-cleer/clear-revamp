@@ -715,5 +715,6 @@
   "aReasonIsRequired": "A reason is required.",
   "confirm": "Confirm",
   "reasonSavedToTheAuditLog": "Reason (saved to the audit log)",
-  "retry": "Retry"
+  "retry": "Retry",
+  "avaHandoffNote": "AVA’s note"
 }

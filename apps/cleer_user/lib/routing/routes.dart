@@ -443,7 +443,7 @@ class DataPrivacyRoute extends GoRouteData with $DataPrivacyRoute {
       );
 }
 
-/// v2: Help & support opens the Ada chat (FAQs stay reachable from its app bar).
+/// v2: Help & support opens the AVA chat (FAQs stay reachable from its app bar).
 class HelpSupportRoute extends GoRouteData with $HelpSupportRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => const SupportChatScreen();

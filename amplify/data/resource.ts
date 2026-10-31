@@ -99,7 +99,7 @@ const schema = a.schema({
     .returns(a.string())
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(flutterwaveProxy)),
-  askSupportAgent: a.mutation().arguments({ threadId: a.id().required(), message: a.string().required() })
+  askSupportAgent: a.mutation().arguments({ threadId: a.id().required(), message: a.string().required(), context: a.json() })
     .returns(a.json())
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(supportAiAgent)),

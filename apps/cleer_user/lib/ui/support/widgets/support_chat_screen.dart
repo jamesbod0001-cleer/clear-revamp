@@ -1,3 +1,4 @@
+import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,8 +12,33 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-/// Help & support → chat with Ada (AI) with one-tap handoff to a human admin.
+/// Help & support → chat with AVA (AI) with one-tap handoff to a human admin.
 /// Route: replace HelpSupportRoute's screen with this (keep FAQs as a link in the app bar if needed).
+/// Opens the screen AVA suggested. Only names on this list can open anything.
+void _openAvaAction(BuildContext context, String action) => switch (action) {
+      'agreements' => AgreementsRoute().go(context),
+      'verify_identity' => VerifyIdentityRoute().push(context),
+      'payout_accounts' => PayoutDestinationRoute().push(context),
+      'referrals' => ReferralsRoute().push(context),
+      'levels' => LevelsRoute().push(context),
+      'statements' => StatementsRoute().push(context),
+      'verify_link' => VerifyLinkRoute().push(context),
+      'policies' => TermsAndPoliciesRoute().push(context),
+      _ => null,
+    };
+
+String? _avaActionLabel(String action) => switch (action) {
+      'agreements' => tr.avaOpenAgreements,
+      'verify_identity' => tr.avaOpenVerify,
+      'payout_accounts' => tr.avaOpenPayout,
+      'referrals' => tr.avaOpenReferrals,
+      'levels' => tr.avaOpenLevels,
+      'statements' => tr.avaOpenStatements,
+      'verify_link' => tr.avaOpenVerifyLink,
+      'policies' => tr.avaOpenPolicies,
+      _ => null,
+    };
+
 class SupportChatScreen extends HookConsumerWidget {
   const SupportChatScreen({super.key});
 
@@ -49,7 +75,7 @@ class SupportChatScreen extends HookConsumerWidget {
           ),
           const Gap(10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.isHuman ? tr.cleerSupport14e57('${s.agentName}') : tr.adaCleerAi, style: context.typo.titleSmall),
+            Text(s.isHuman ? tr.cleerSupport14e57('${s.agentName}') : tr.avaCleerAi, style: context.typo.titleSmall),
             Text(s.isHuman ? tr.onlineHumanAgent : tr.aiAssistantRepliesInstantly,
                 style: context.typo.bodySmall.copyWith(color: context.color.green700)),
           ]),
@@ -77,7 +103,7 @@ class SupportChatScreen extends HookConsumerWidget {
             itemBuilder: (context, i) {
               if (i == s.messages.length) return const _Bubble(text: '•••', sender: SupportSender.ai, meta: '');
               final m = s.messages[i];
-              final who = switch (m.sender) { SupportSender.user => tr.you905cb, SupportSender.admin => tr.cleerSupport14e57('${s.agentName}'), _ => tr.adaAi };
+              final who = switch (m.sender) { SupportSender.user => tr.you905cb, SupportSender.admin => tr.cleerSupport14e57('${s.agentName}'), _ => tr.avaAi };
               return _Bubble(text: m.text, sender: m.sender, meta: '$who · ${DateFormat.jm().format(m.createdAt)}');
             },
           ),
@@ -87,7 +113,12 @@ class SupportChatScreen extends HookConsumerWidget {
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            children: [for (final c in chips) Padding(padding: const EdgeInsets.only(right: 6), child: ActionChip(label: Text(c), onPressed: () => send(c)))],
+            children: [
+              for (final action in s.actions)
+                if (_avaActionLabel(action) case final label?)
+                  Padding(padding: const EdgeInsets.only(right: 6), child: ActionChip(avatar: const Icon(Icons.arrow_forward, size: 16), label: Text(label), onPressed: () => _openAvaAction(context, action))),
+              for (final c in chips) Padding(padding: const EdgeInsets.only(right: 6), child: ActionChip(label: Text(c), onPressed: () => send(c))),
+            ],
           ),
         ),
         SafeArea(
@@ -107,7 +138,7 @@ class SupportChatScreen extends HookConsumerWidget {
                   controller: input,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => send(),
-                  decoration: InputDecoration(hintText: s.isHuman ? tr.message6a8b6('${s.agentName}') : tr.askAdaAnything, border: OutlineInputBorder(borderRadius: BorderRadius.circular(24))),
+                  decoration: InputDecoration(hintText: s.isHuman ? tr.message6a8b6('${s.agentName}') : tr.askAvaAnything, border: OutlineInputBorder(borderRadius: BorderRadius.circular(24))),
                 ),
               ),
               const Gap(8),
