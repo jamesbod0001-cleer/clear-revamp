@@ -117,7 +117,7 @@ class DisputeScreen extends HookConsumerWidget {
     final c = TextEditingController();
     return showDialog<String>(context: context, builder: (d) => AlertDialog(
           title: Text(title), content: TextField(controller: c, autofocus: true, maxLines: 2),
-          actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr.skip)), FilledButton(onPressed: () => Navigator.pop(d, c.text.trim().isEmpty ? null : c.text.trim()), child: const Text(tr.disputeOk))],
+          actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr.skip)), FilledButton(onPressed: () => Navigator.pop(d, c.text.trim().isEmpty ? null : c.text.trim()), child: Text(tr.disputeOk))],
         ));
   }
 
