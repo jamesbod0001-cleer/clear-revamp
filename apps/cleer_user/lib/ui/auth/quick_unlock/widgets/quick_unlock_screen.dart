@@ -3,6 +3,7 @@ import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/utils/keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -97,8 +98,30 @@ class QuickUnlockScreen extends HookConsumerWidget {
 /// In-memory flag: has the user passed biometrics since the app launched?
 class SessionUnlocked extends Notifier<bool> {
   @override
-  bool build() => false;
+  bool build() {
+    final listener = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
+    ref.onDispose(listener.dispose);
+    return false;
+  }
+
   void unlock() => state = true;
+
+  static const _relockAfter = Duration(seconds: 60);
+  DateTime? _hiddenAt;
+
+  void _onHide() => _hiddenAt = DateTime.now();
+
+  /// Locks again after time in the background. The router only checks on navigation, so go there directly.
+  void _onShow() {
+    final hiddenAt = _hiddenAt;
+    _hiddenAt = null;
+    if (!state || hiddenAt == null || DateTime.now().difference(hiddenAt) < _relockAfter) return;
+    state = false;
+    final context = cleerNavigatorKey.currentContext;
+    if (context == null || ref.read(biometricEnabledProvider).value != true) return;
+    final router = GoRouter.of(context);
+    router.go(QuickUnlockRoute(redirectTo: router.state.uri.toString()).location);
+  }
 }
 
 final sessionUnlockedProvider = NotifierProvider<SessionUnlocked, bool>(SessionUnlocked.new);

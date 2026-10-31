@@ -22,10 +22,16 @@ class BiometricService {
 
   /// Returns true when the user passes the biometric prompt.
   /// The Cognito session itself stays in Amplify's secure store — this only gates access to it.
-  Future<bool> unlock({String reason = 'Unlock Cleer'}) => _auth.authenticate(
+  Future<bool> unlock({String reason = 'Unlock Cleer'}) async {
+    try {
+      return await _auth.authenticate(
         localizedReason: reason,
         options: const AuthenticationOptions(biometricOnly: true, stickyAuth: true),
       );
+    } catch (_) {
+      return false; // A locked-out or missing sensor stays locked; the screen offers password sign-in.
+    }
+  }
 }
 
 @Riverpod(keepAlive: true)

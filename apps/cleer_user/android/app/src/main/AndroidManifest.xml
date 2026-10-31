@@ -9,7 +9,10 @@
     <application
         android:label="Cleer"
         android:name="${applicationName}"
-        android:icon="@mipmap/launcher_icon">
+        android:icon="@mipmap/launcher_icon"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -37,14 +40,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <!-- Your Hostinger Domain -->
-                <data android:scheme="http" />
                 <data android:scheme="https" />
                 <data android:host="app.cleerpayments.com" />
+                <data android:host="cleer.ng" />
                 <data android:pathPrefix="/a/" />
                 <data android:pathPrefix="/s/"/>
                 <data android:pathPrefix="/p/"/>
                 <data android:pathPrefix="/verify_link"/>
                 <data android:pathPrefix="/r/"/>
+                <data android:pathPrefix="/t/"/>
             </intent-filter>
             <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
         </activity>

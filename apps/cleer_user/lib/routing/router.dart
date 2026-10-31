@@ -1,3 +1,5 @@
+import 'package:cleer/routing/safe_path.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
@@ -23,7 +25,7 @@ GoRouter router(Ref ref) {
     observers: [SentryNavigatorObserver()],
     initialLocation: const SplashRoute().location,
     refreshListenable: authNotifier,
-    debugLogDiagnostics: true,
+    debugLogDiagnostics: kDebugMode,
     routes: $appRoutes,
     onException: (context, state, router) {
       if (state.uri.path.contains('close_payment.html')) return;
@@ -33,7 +35,7 @@ GoRouter router(Ref ref) {
       final authStateValue = ref.read(authUseCaseProvider);
       final authState = authStateValue.value;
       final path = state.uri.path;
-      final intentPath = state.uri.queryParameters['redirect-to'] ?? state.uri.queryParameters['redirectTo'];
+      final intentPath = safeInternalPath(state.uri.queryParameters['redirect-to'] ?? state.uri.queryParameters['redirectTo']);
       final pendingRoute = ref.read(pendingRouteProvider);
       final guest = ref.read(guestModeProvider);
 
@@ -74,7 +76,9 @@ GoRouter router(Ref ref) {
       }
 
       // --- signed in: biometric quick unlock once per launch ---
-      final bioOn = ref.read(biometricEnabledProvider).value ?? false;
+      // If the setting can't be read, stay locked: the unlock screen always offers a password sign-in.
+      final bioSetting = ref.read(biometricEnabledProvider);
+      final bioOn = bioSetting.hasError || (bioSetting.value ?? false);
       if (bioOn && !ref.read(sessionUnlockedProvider) && path != '/unlock') {
         return QuickUnlockRoute(redirectTo: path == const SplashRoute().location ? null : state.uri.toString()).location;
       }

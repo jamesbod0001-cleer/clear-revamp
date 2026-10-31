@@ -1,3 +1,4 @@
+import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart' show sessionUnlockedProvider;
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart' hide SignedOutException;
@@ -457,6 +458,7 @@ class AuthUseCase extends _$AuthUseCase {
 
   Future<ResultDart<void, AuthFailure>> signOut() async {
     _log.info('Attempting to sign out user');
+    ref.invalidate(sessionUnlockedProvider); // the next account starts locked
     state = const AsyncValue.loading();
 
     // Clear device token from backend first
