@@ -20,6 +20,10 @@ function bundle(file: string): string {
     return outputFiles[0].text;
 }
 
+// Set once installed apps have updated to clientWrite: the app can no longer write these records directly.
+const LOCKABLE_FIELDS = ['Mutation.updateAgreement', 'Mutation.updateMilestone', 'Mutation.createMilestone', 'Mutation.createTransaction', 'Mutation.updateTransaction'];
+const clientWritesLocked = process.env.LOCK_CLIENT_ACCESS === 'true';
+
 const STATIC_FIELDS = [
     'Mutation.createAgreement', 'Mutation.deleteAgreement',
     'Mutation.createMilestone', 'Mutation.deleteMilestone',
@@ -81,7 +85,18 @@ export function installWriteGuard({ apiId, resolvers, tables }: Resources) {
         };
     };
 
-    for (const field of STATIC_FIELDS) {
+    if (clientWritesLocked) {
+        for (const field of LOCKABLE_FIELDS) {
+            const resolver = find(field);
+            const id = `WriteGuardLocked${field.replace('.', '')}`;
+            const source = noneSource(resolver, `${id}None`);
+            const fn = makeFunction(resolver, id, 'locked.ts', source.name);
+            fn.addDependency(source);
+            prepend(resolver, [fn]);
+        }
+    }
+
+    for (const field of STATIC_FIELDS.filter((f) => !(clientWritesLocked && LOCKABLE_FIELDS.includes(f)))) {
         const resolver = find(field);
         const id = `WriteGuard${field.replace('.', '')}`;
         const source = noneSource(resolver, `${id}None`);

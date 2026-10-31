@@ -20,6 +20,8 @@ const fail = (code: string, msg: string): never => { const e = new Error(`${code
 export const handler = async (event: any): Promise<string | undefined> => {
   const p = typeof event.arguments.params === 'string' ? JSON.parse(event.arguments.params) : (event.arguments.params ?? {});
   switch (event.arguments.kind) {
+    case 'appConfig':
+      return JSON.stringify({ minAppBuild: Number(process.env.MIN_APP_BUILD ?? 0) });
     case 'paymentLink': {
       const { data } = await client.models.PaymentLink.paymentLinkBySlug({ handle: String(p.handle ?? '').toLowerCase(), slug: { eq: String(p.slug ?? '') } });
       const l = data[0];

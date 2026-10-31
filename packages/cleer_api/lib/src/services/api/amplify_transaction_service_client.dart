@@ -1,3 +1,4 @@
+import 'client_write.dart';
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_api/src/models/Transaction.dart';
@@ -22,8 +23,8 @@ class AmplifyTransactionServiceClient with ApiErrorChecker {
       transaction,
       authorizationMode: APIAuthorizationType.userPools,
     );
-    final response = await _amplifyAPI.mutate(request: request).response;
-    return validateRequiredResponse(response);
+    final input = Map<String, dynamic>.from(request.variables['input'] as Map? ?? const {});
+    return _read(await sendClientWrite(_amplifyAPI, 'createTransaction', input));
   }
 
   Future<Transaction?> getTransactionByFlutterwaveId(
@@ -153,7 +154,17 @@ class AmplifyTransactionServiceClient with ApiErrorChecker {
       transaction,
       authorizationMode: APIAuthorizationType.userPools,
     );
-    final response = await _amplifyAPI.mutate(request: request).response;
+    final input = Map<String, dynamic>.from(request.variables['input'] as Map? ?? const {});
+    return _read(await sendClientWrite(_amplifyAPI, 'updateTransaction', input));
+  }
+
+  Future<Transaction> _read(String id) async {
+    final request = ModelQueries.get(
+      Transaction.classType,
+      TransactionModelIdentifier(id: id),
+      authorizationMode: APIAuthorizationType.userPools,
+    );
+    final response = await _amplifyAPI.query(request: request).response;
     return validateRequiredResponse(response);
   }
 }

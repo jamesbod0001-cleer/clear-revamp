@@ -40,6 +40,7 @@ import { growthAction } from './functions/growth-action/resource';
 import { publicLookup } from './functions/public-lookup/resource';
 import { flutterwaveProxy } from './functions/flutterwave-proxy/resource';
 import { trustedLink } from './functions/trusted-link/resource';
+import { clientWrite } from './functions/client-write/resource';
 import { reconcileLedger } from './functions/reconcile-ledger/resource';
 import { bankCheckWebhook } from './functions/bank-check-webhook/resource';
 import { installWriteGuard } from './data/write-guard/wire';
@@ -57,7 +58,7 @@ const backend = defineBackend({
   evaluateDeadlines, supportAiAgent,
   verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway,
   disputeAction, scanChatMessage, storefrontAction, adminAction, adminQuery, accountAction, growthAction, publicLookup,
-  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger,
+  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite,
 });
 
 // --- Auth overrides (unchanged) ---

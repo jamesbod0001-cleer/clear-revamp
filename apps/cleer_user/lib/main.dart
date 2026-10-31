@@ -1,3 +1,4 @@
+import 'package:cleer/config/app_version_gate.dart';
 import 'package:cleer/app.dart';
 import 'package:cleer/config/amplify_setup.dart';
 import 'package:cleer/config/push_notifications_config.dart';
@@ -15,6 +16,10 @@ Future<void> main() async {
   GoRouter.optionURLReflectsImperativeAPIs = true;
   usePathUrlStrategy();
   await configureAmplify();
+  if (await isUpdateRequired()) {
+    runApp(const UpdateRequiredApp());
+    return;
+  }
   registerBackgroundNotificationHandler();
   await SentryFlutter.init((options) {
     options.dsn =

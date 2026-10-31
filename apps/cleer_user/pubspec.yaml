@@ -103,6 +103,7 @@ dependencies:
   pdf: ^3.11.1
   printing: ^5.13.4
   http: ^1.2.0
+  package_info_plus: ^10.2.2
 dev_dependencies:
   sentry_dart_plugin: ^3.4.0
   flutter_test:

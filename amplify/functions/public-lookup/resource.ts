@@ -7,5 +7,5 @@ export const publicLookup = defineFunction({
   runtime: 24,
   timeoutSeconds: 10,
   resourceGroupName: 'data',
-  environment: { AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv() },
+  environment: { MIN_APP_BUILD: process.env.MIN_APP_BUILD ?? '0', AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv() },
 });

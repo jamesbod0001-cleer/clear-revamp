@@ -1,3 +1,4 @@
+import 'client_write.dart';
 import 'dart:convert';
 
 import 'package:amplify_api/amplify_api.dart';
@@ -208,8 +209,8 @@ class AmplifyMilestoneServiceClient with ApiErrorChecker {
       milestone,
       authorizationMode: APIAuthorizationType.userPools,
     );
-    final response = await _amplifyAPI.mutate(request: request).response;
-    return validateRequiredResponse(response);
+    final input = Map<String, dynamic>.from(request.variables['input'] as Map? ?? const {});
+    return queryMilestone(await sendClientWrite(_amplifyAPI, 'createMilestone', input));
   }
 
   Future<Milestone> updateMilestone(Milestone milestone) async {
@@ -217,8 +218,8 @@ class AmplifyMilestoneServiceClient with ApiErrorChecker {
       milestone,
       authorizationMode: APIAuthorizationType.userPools,
     );
-    final response = await _amplifyAPI.mutate(request: request).response;
-    return validateRequiredResponse(response);
+    final input = Map<String, dynamic>.from(request.variables['input'] as Map? ?? const {});
+    return queryMilestone(await sendClientWrite(_amplifyAPI, 'updateMilestone', input));
   }
 
   /// Fetches the authoritative AWS Server Time

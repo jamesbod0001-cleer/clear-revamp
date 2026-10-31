@@ -161,3 +161,24 @@ test('an approval only covers the exact request, once', async () => {
     assert.equal(await useApproval({ graphql: async () => ({}) }, 'a'), true);
     assert.equal(await useApproval({ graphql: async () => { throw new Error('condition failed'); } }, 'a'), false);
 });
+
+test('the write gateway only passes approved fields and claims', async () => {
+    const r = await import('./client-write-rules');
+    const tx = r.transactionCreateInput({ agreementId: 'a', reference: 'x', flutterwaveId: 'f', amount: 1, status: 'SUCCESSFUL', owner: 'someone' }, 'me');
+    assert.equal(tx.status, 'PENDING');
+    assert.equal(tx.owner, 'me');
+    const m = r.milestoneCreateInput({ agreementId: 'a', amount: 5, status: 'RELEASED', participants: ['evil'] }, ['b', 's']);
+    assert.equal(m.status, 'PENDING');
+    assert.deepEqual(m.participants, ['b', 's']);
+    assert.equal(r.needsVerifiedFunding('AWAITING_FUNDING', 'FUNDED'), true);
+    assert.equal(r.needsVerifiedFunding('FUNDED', 'IN_PROGRESS'), false);
+    assert.equal(r.needsVerifiedFunding('DRAFT', 'AWAITING_FUNDING'), false);
+    assert.equal(r.deliveryRoleRefusal({ physicalDeliveryContext: { status: 'AWAITING_DISPATCH' } }, {}, false), 'ONLY_SELLER_CAN_DISPATCH');
+    assert.equal(r.deliveryRoleRefusal({ physicalDeliveryContext: { status: 'AWAITING_DISPATCH' } }, {}, true), null);
+    const patch = r.agreementPatch({ status: 'PROCESSING_RELEASE', releaseEligibleAt: '2000-01-01T00:00:00Z', amount: 1 }, { status: 'READY_FOR_RELEASE' }, 0);
+    assert.equal(patch.releaseEligibleAt, new Date(2 * 3_600_000).toISOString());
+    assert.equal(patch.amount, undefined);
+    assert.equal(r.transactionUpdateRefusal('FAILED', { owner: 'x', status: 'PENDING' }, 'me'), 'NOT_FOUND');
+    assert.equal(r.transactionUpdateRefusal('FAILED', { owner: 'me', status: 'SUCCESSFUL' }, 'me'), 'ALREADY_SETTLED');
+    assert.equal(r.transactionUpdateRefusal('SUCCESSFUL', { owner: 'me', status: 'PENDING' }, 'me'), null);
+});

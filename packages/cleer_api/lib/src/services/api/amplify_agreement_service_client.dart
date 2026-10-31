@@ -1,3 +1,4 @@
+import 'client_write.dart';
 import 'dart:convert';
 
 import 'package:amplify_api/amplify_api.dart';
@@ -157,15 +158,7 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     );
     final input = Map<String, dynamic>.from(base.variables['input'] as Map? ?? const {})
       ..removeWhere((k, _) => serverOwnedFields.contains(k));
-    final request = GraphQLRequest<Agreement>(
-      document: base.document,
-      variables: {...base.variables, 'input': input},
-      modelType: base.modelType,
-      decodePath: base.decodePath,
-      authorizationMode: base.authorizationMode,
-    );
-    final response = await _amplifyAPI.mutate(request: request).response;
-    return validateRequiredResponse(response);
+    return queryAgreement(await sendClientWrite(_amplifyAPI, 'updateAgreement', input));
   }
 
   Future<PaginatedResult<Agreement>> queryUserAgreementsByStatus({
