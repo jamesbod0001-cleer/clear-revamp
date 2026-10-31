@@ -16,7 +16,7 @@ class DeliveriesPage extends HookWidget {
     return PageScaffold(
       title: 'Deliveries',
       actions: [SegmentedButton<String>(segments: const [ButtonSegment(value: 'ALL', label: Text('All')), ButtonSegment(value: 'COURIER', label: Text('Courier')), ButtonSegment(value: 'RIDER', label: Text('Rider')), ButtonSegment(value: 'BUS', label: Text('Bus')), ButtonSegment(value: 'MEETUP', label: Text('Meetup'))], selected: {method.value}, onSelectionChanged: (s) => method.value = s.first)],
-      child: ViewBuilder(view: 'deliveries', builder: (context, d, refresh) {
+      child: AdminView(view: 'deliveries', builder: (context, d, refresh) {
         final m = Map<String, dynamic>.from(d);
         return RefreshIndicator(onRefresh: () async => refresh(), child: ListView(children: [
           for (final col in _cols) ...[
@@ -62,7 +62,7 @@ class ShipmentDetailPage extends HookConsumerWidget {
         if (s?.can('pii.reveal') == true) TextButton(onPressed: () => reveal.value = !reveal.value, child: Text(reveal.value ? 'Hide phone' : 'Reveal phone (audited)')),
         IconButton(onPressed: () => context.go('/deliveries'), icon: const Icon(Icons.close)),
       ],
-      child: ViewBuilder(view: 'shipment', params: {'id': id, 'reveal': reveal.value}, builder: (context, d, refresh) {
+      child: AdminView(view: 'shipment', params: {'id': id, 'reveal': reveal.value}, builder: (context, d, refresh) {
         final sh = Map<String, dynamic>.from(d['shipment']);
         return ListView(children: [
           Section(title: '${sh['method']} · ${sh['provider'] ?? sh['busCompany'] ?? sh['riderName'] ?? ''}', trailing: Pill('${sh['status']}', tone: toneFor(sh['status'])), child: Wrap(spacing: 16, runSpacing: 8, children: [

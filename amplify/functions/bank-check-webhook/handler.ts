@@ -8,7 +8,7 @@ import { env } from '$amplify/env/bank-check-webhook';
 import type { Schema } from '../../data/resource';
 import { nameMatchScore } from '../shared/name-match';
 import { createActivityRecord } from '../shared/activity.utils';
-import { getAccessToken, getBaseUrl } from '../shared/flutterwave.client';
+import { getBaseUrl, tokenFromProcessEnv } from '../shared/flutterwave.client';
 import { RULES } from '../shared/rules';
 
 const logger = new Logger({ serviceName: 'bank-check-webhook' });
@@ -48,12 +48,12 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
       userId: user.id, accountName: c.senderName, accountNumber: c.senderAccount, bankCode: c.senderBankCode, bankName: c.senderBankName,
       isDefault: true, verifiedAt: new Date().toISOString(), source: 'BANK_CHECK',
     } as any);
-    await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, payoutDestinationId: dest?.id ?? null, bankName: c.senderBankName });
+    await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, payoutDestinationId: dest ? `${dest.accountNumber}:${dest.bankCode}` : null, bankName: c.senderBankName });
     await client.models.User.update({ id: user.id, firstPayoutHoldUntil: new Date(Date.now() + RULES.payouts.newBankHoldMs).toISOString() } as any);
-    await createActivityRecord(client, user.id, 'ACCOUNT', 'Bank confirmed', `${c.senderBankName} ••${last4} is now your payout bank. Your ₦50 is on its way back.`);
+    await createActivityRecord(client, user.id, 'PAYMENT', 'Bank confirmed', `${c.senderBankName} ••${last4} is now your payout bank. Your ₦50 is on its way back.`);
   } else {
     await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef });
-    await createActivityRecord(client, user.id, 'ACCOUNT', 'That account isn’t in your name', 'We’ve refunded the ₦50. Send it from a Nigerian account in your own name.');
+    await createActivityRecord(client, user.id, 'PAYMENT', 'That account isn’t in your name', 'We’ve refunded the ₦50. Send it from a Nigerian account in your own name.');
   }
   return { statusCode: 200, body: 'ok' };
 };
@@ -84,10 +84,13 @@ async function refund(c: ReturnType<typeof parseCredit>, reason: string): Promis
   if (!c.senderAccount || !c.senderBankCode || !(c.amount > 0)) return null;
   const reference = `CLRV-REF-${c.id}`.slice(0, 50);
   try {
-    const res = await fetch(`${getBaseUrl()}/transfers`, {
+    const res = await fetch(`${getBaseUrl(env.AMPLIFY_DATA_BUSINESS_ENV!)}/direct-transfers`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${await getAccessToken()}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': reference },
-      body: JSON.stringify({ account_bank: c.senderBankCode, account_number: c.senderAccount, amount: c.amount, currency: 'NGN', narration: `Cleer bank check refund (${reason})`, reference }),
+      headers: { Authorization: `Bearer ${await tokenFromProcessEnv()}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': reference },
+      body: JSON.stringify({ action: 'instant', type: 'bank', reference, narration: `Cleer bank check refund (${reason})`, payment_instruction: {
+        source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: c.amount },
+        recipient: { bank: { account_number: c.senderAccount, code: c.senderBankCode } },
+      } }),
     });
     if (!res.ok) logger.error('refund failed', { status: res.status, reason, id: c.id });
   } catch (e: any) { logger.error('refund error', { e: e.message }); }

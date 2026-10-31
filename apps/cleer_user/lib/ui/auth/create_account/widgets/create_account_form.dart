@@ -40,7 +40,7 @@ class CreateAccountForm extends HookConsumerWidget {
     void sync() => vm.onFormChanged(data.copyWith(
           phoneNumber: phone.text, firstName: first.text, lastName: last.text, email: email.text));
 
-    final phoneOk = context.phoneValidator()(phone.text) == null && phone.text.isNotEmpty;
+    final phoneOk = context.phoneValidator(phone.text) == null && phone.text.isNotEmpty;
     final nameOk = first.text.trim().isNotEmpty && last.text.trim().isNotEmpty;
 
     final title = step.value == 0 ? 'What’s your phone number?' : 'What’s your name?';

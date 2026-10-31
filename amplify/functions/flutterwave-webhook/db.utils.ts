@@ -3,6 +3,7 @@ import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
 import { createActivityRecord } from '../shared/activity.utils';
 import { deliverByFor } from '../shared/cancel';
+import { listAll } from '../shared/list-all';
 import { formatCurrency } from '../shared/currency.utils';
 
 const logger = new Logger({ serviceName: "db-utils" });
@@ -15,11 +16,11 @@ export async function getAgreement(agreementId: string) {
 }
 
 export async function findTransactionByRef(reference: string) {
-    const { data, errors } = await client.models.Transaction.list({
-        filter: { reference: { eq: reference } }
-    });
-    if (errors) logger.error('Failed to list transactions', { errors });
-    return data?.[0];
+    const transactions = await listAll((nextToken) => client.models.Transaction.list({
+        filter: { reference: { eq: reference } },
+        nextToken
+    }));
+    return transactions[0];
 }
 
 export async function updatePaymentSuccess(
@@ -100,11 +101,11 @@ export async function updateTransactionCancelled(transactionId: string) {
 }
 
 export async function findPayoutByRef(reference: string) {
-    const { data, errors } = await client.models.Payout.list({
-        filter: { reference: { eq: reference } }
-    });
-    if (errors) logger.error('Failed to list payouts', { errors });
-    return data?.[0];
+    const payouts = await listAll((nextToken) => client.models.Payout.list({
+        filter: { reference: { eq: reference } },
+        nextToken
+    }));
+    return payouts[0];
 }
 
 export async function updatePayoutSuccess(

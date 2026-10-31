@@ -198,6 +198,8 @@ class _OngoingFiltersRow extends ConsumerWidget {
                   OngoingAgreementFilter.needsAction => l10n.needsYourAction,
                   OngoingAgreementFilter.awaitingOtherParty =>
                     l10n.awaitingOtherParty,
+                  OngoingAgreementFilter.sending => l10n.sending,
+                  OngoingAgreementFilter.receiving => l10n.receiving,
                 };
               }
 

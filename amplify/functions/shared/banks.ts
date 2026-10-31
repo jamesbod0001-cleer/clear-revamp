@@ -1,4 +1,4 @@
-import { getAccessToken, getBaseUrl } from './flutterwave.client';
+import { getBaseUrl, tokenFromProcessEnv } from './flutterwave.client';
 
 /** F5 · Nigerian bank list. Live from Flutterwave (cached 24h in the Lambda container), static fallback. */
 export type Bank = { code: string; name: string; type: string };
@@ -8,7 +8,7 @@ let cache: { at: number; banks: Bank[] } | null = null;
 export async function nigerianBanks(): Promise<Bank[]> {
   if (cache && Date.now() - cache.at < 86_400_000) return cache.banks;
   try {
-    const res = await fetch(`${getBaseUrl()}/banks/NG`, { headers: { Authorization: `Bearer ${await getAccessToken()}` } });
+    const res = await fetch(`${getBaseUrl(process.env.AMPLIFY_DATA_BUSINESS_ENV!)}/banks?country=NG`, { headers: { Authorization: `Bearer ${await tokenFromProcessEnv()}` } });
     const json: any = await res.json();
     const list: Bank[] = (json?.data ?? []).map((b: any) => ({ code: String(b.code), name: String(b.name).trim(), type: typeOf(String(b.name)) }))
       .filter((b: Bank) => b.code && b.name)

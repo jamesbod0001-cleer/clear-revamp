@@ -25,11 +25,11 @@ class TeamPage extends HookConsumerWidget {
         SegmentedButton<int>(segments: const [ButtonSegment(value: 0, label: Text('People')), ButtonSegment(value: 1, label: Text('Approvals')), ButtonSegment(value: 2, label: Text('Audit log')), ButtonSegment(value: 3, label: Text('Insider risk'))], selected: {tab.value}, onSelectionChanged: (v) => tab.value = v.first),
       ],
       child: switch (tab.value) {
-        0 => ViewBuilder(view: 'team', builder: (context, d, refresh) {
+        0 => AdminView(view: 'team', builder: (context, d, refresh) {
             final staff = List<Map>.from(d['staff']);
             return ListView(children: [for (final p in staff) Padding(padding: const EdgeInsets.only(bottom: 10), child: _StaffCard(p: p, me: s!, refresh: refresh))]);
           }),
-        1 => ViewBuilder(view: 'team', builder: (context, d, refresh) {
+        1 => AdminView(view: 'team', builder: (context, d, refresh) {
             final ap = List<Map>.from(d['approvals']);
             return ListView(children: [
               _MyApprovals(onDone: refresh),
@@ -48,7 +48,7 @@ class TeamPage extends HookConsumerWidget {
               )),
             ]);
           }),
-        2 => ViewBuilder(view: 'audit', builder: (context, d, _) {
+        2 => AdminView(view: 'audit', builder: (context, d, _) {
             final rows = List<Map>.from(d)..sort((a, b) => '${b['createdAt']}'.compareTo('${a['createdAt']}'));
             return Card(child: ListView.separated(itemCount: rows.length, separatorBuilder: (_, __) => const Divider(height: 1), itemBuilder: (_, i) {
               final l = rows[i];
@@ -56,7 +56,7 @@ class TeamPage extends HookConsumerWidget {
                   title: Text('${l['actorName']} · ${l['action']}'), subtitle: Text('${l['targetType'] ?? ''} ${l['targetId'] ?? ''} · ${l['reason'] ?? ''}'), trailing: Text(when(l['createdAt'])));
             }));
           }),
-        _ => ViewBuilder(view: 'insiderRisk', builder: (context, d, _) {
+        _ => AdminView(view: 'insiderRisk', builder: (context, d, _) {
             final rows = List<Map>.from(d);
             return Card(child: ListView(children: [
               const ListTile(title: Text('Last 7 days · score = sensitive actions ×3 + data reveals ×4 + off-shift actions ×6')),
@@ -123,7 +123,7 @@ class _MyApprovals extends ConsumerWidget {
   const _MyApprovals({required this.onDone});
   final VoidCallback onDone;
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ViewBuilder(view: 'myApprovals', builder: (context, d, refresh) {
+  Widget build(BuildContext context, WidgetRef ref) => AdminView(view: 'myApprovals', builder: (context, d, refresh) {
         final rows = List<Map>.from(d);
         if (rows.isEmpty) return const SizedBox.shrink();
         return Section(title: 'My requests', child: Column(children: [

@@ -45,7 +45,7 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         const { data: msgs } = await client.models.AgreementMessage.list({ filter: { agreementId: { eq: a.id } }, limit: 20 }).catch(() => ({ data: [] as any[] }));
         rows.push({ id: a.id, code: a.shortCode, amount: a.amount, description: a.description, status: a.status, reason: a.cancelRequestReason,
           requestedAt: a.cancelRequestedAt, requestedBy: a.cancelRequestedById === a.senderId ? 'BUYER' : 'SELLER',
-          buyer: await user(a.senderId), seller: await user(a.recipientId), paid: tx[0]?.amount ?? 0, paidWith: tx[0]?.paymentMethod ?? null,
+          buyer: await user(a.senderId), seller: await user(a.recipientId), paid: tx[0]?.amount ?? 0, paidWith: tx[0]?.paymentMethodType ?? null,
           // laundering signals: very fast round-trip, first deal between the two, high amount
           minutesFundedToRequest: a.fundedAt && a.cancelRequestedAt ? Math.round((Date.parse(a.cancelRequestedAt) - Date.parse(a.fundedAt)) / 60000) : null,
           chatCount: msgs.length });

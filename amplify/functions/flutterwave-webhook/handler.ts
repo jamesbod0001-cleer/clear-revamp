@@ -6,6 +6,7 @@ import { Logger } from "@aws-lambda-powertools/logger";
 import * as crypto from 'crypto';
 import * as flw from '../shared/flutterwave.client';
 import * as db from './db.utils';
+import { canAcceptFunding, evaluateCharge } from '../shared/funding-check';
 
 const logger = new Logger({ logLevel: "INFO", serviceName: "flutterwave-webhook" });
 let isConfigured = false;
@@ -36,11 +37,10 @@ export const handler: Handler = async (event) => {
         .update(rawBody)
         .digest('base64');
 
-    if (signature !== expectedSignature) {
-        logger.error('Unauthorized. Signature match failed.', {
-            received: signature,
-            expected: expectedSignature
-        });
+    const received = Buffer.from(String(signature));
+    const expected = Buffer.from(expectedSignature);
+    if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
+        logger.error('Unauthorized. Signature match failed.');
         return { statusCode: 401 };
     }
 
@@ -92,10 +92,17 @@ async function processCharge(data: any) {
 
     const flwStatus = verification.data?.status?.toLowerCase();
 
-    // 3. Evaluate verification status against Transaction amount (Agreement Amount + Cleer Fee)
-    if ((flwStatus === 'succeeded' || flwStatus === 'successful') && verification.data.amount >= transaction.amount) {
-        logger.info(`Charge verified successfully. Updating DB for Agreement: ${transaction.agreementId}`);
+    // 3. Evaluate the verified charge against the Agreement; the Transaction row is client-written
+    if (flwStatus === 'succeeded' || flwStatus === 'successful') {
         const agreement = await db.getAgreement(transaction.agreementId);
+        const check = agreement
+            ? evaluateCharge(verification.data, agreement, transaction.reference)
+            : { ok: false as const, reason: 'AGREEMENT_NOT_FOUND' };
+        if (!agreement || !check.ok) {
+            logger.error('FUNDING_REJECTED', { reason: check.ok ? 'UNKNOWN' : check.reason, transactionId: transaction.id, agreementId: transaction.agreementId });
+            return;
+        }
+        logger.info(`Charge verified successfully. Updating DB for Agreement: ${transaction.agreementId}`);
 
         // v7: buyer-created agreements are paid only after the seller accepts (acceptedAt) → straight to FUNDED.
         // Legacy pay-first agreements (no acceptedAt) keep the old AWAITING_RECIPIENT step.
@@ -107,7 +114,7 @@ async function processCharge(data: any) {
         const actualChargeId = verification.data?.id || data.id;
 
         // v7: money arrived after the agreement was cancelled/expired (e.g. a late bank transfer). Never re-open it.
-        if (agreement && ['CANCELLED', 'REJECTED', 'RELEASED'].includes(agreement.status ?? '')) {
+        if (!canAcceptFunding(agreement.status)) {
             await db.markTransactionSuccessfulOnly(transaction.id, appFee, actualChargeId);
             await db.flagLatePayment(agreement, transaction);
             return;
@@ -131,11 +138,7 @@ async function processCharge(data: any) {
         logger.warn(`Charge voided/expired. Marking Transaction as CANCELLED: ${transaction.id}`);
         await db.updateTransactionCancelled(transaction.id);
     } else {
-        logger.error('Charge verification pending or amount mismatch', {
-            expectedAmount: transaction.amount,
-            receivedAmount: verification.data?.amount,
-            status: flwStatus
-        });
+        logger.error('Charge verification pending', { status: flwStatus, transactionId: transaction.id });
     }
 }
 
@@ -157,7 +160,7 @@ async function processTransfer(data: any) {
             payout.milestoneId
         );
     } else if (data.status === 'FAILED') {
-        logger.error(`Transfer failed by banking partner.`, { data });
+        logger.error(`Transfer failed by banking partner.`, { reference: data.reference });
         const failureReason = 'Transfer failed at the provider or bank level.';
         await db.updatePayoutFailed(payout.id, failureReason);
     }
@@ -180,7 +183,7 @@ async function processRefundWebhook(data: any, eventType: string) {
         logger.info(`Refund successful. Finalizing Refund: ${refund.id}`);
         await db.updateRefundSuccess(refund.id);
     } else if (status === 'failed') {
-        logger.error(`Refund failed by Flutterwave.`, { data });
+        logger.error(`Refund failed by Flutterwave.`, { refundId });
         await db.updateRefundFailed(refund.id, 'Refund failed at provider level.');
     }
 }

@@ -219,3 +219,42 @@ extension AgreementDisputeCategoryExtension on Agreement {
 }
 
 // DisputeReasonUIExtension is unchanged — keep the existing implementation below this line.
+
+extension DisputeReasonUIExtension on DisputeReason {
+  String getLabel(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    switch (this) {
+      case DisputeReason.itemNotReceived:
+        return l10n.issueReasonItemNotReceived;
+      case DisputeReason.itemDamaged:
+        return l10n.issueReasonItemDamaged;
+      case DisputeReason.wrongItemReceived:
+        return l10n.issueReasonWrongItemReceived;
+      case DisputeReason.itemSignificantlyDifferent:
+        return l10n.issueReasonItemSignificantlyDifferent;
+      case DisputeReason.deliveryIssue:
+        return l10n.issueReasonDeliveryIssue;
+      case DisputeReason.workNotDelivered:
+        return l10n.issueReasonWorkNotDelivered;
+      case DisputeReason.workIncomplete:
+        return l10n.issueReasonWorkIncomplete;
+      case DisputeReason.workDoesNotMatch:
+        return l10n.issueReasonWorkDoesNotMatch;
+      case DisputeReason.serviceDeadlineMissed:
+      case DisputeReason.milestoneDeadlineMissed:
+        return l10n.issueReasonServiceDeadlineMissed;
+      case DisputeReason.paymentReleasedByMistake:
+        return l10n.issueReasonPaymentReleasedByMistake;
+      case DisputeReason.milestoneNotCompleted:
+        return l10n.issueReasonMilestoneNotCompleted;
+      case DisputeReason.milestoneDoesNotMatch:
+        return l10n.issueReasonMilestoneDoesNotMatch;
+      case DisputeReason.workRequiresRevisions:
+        return l10n.issueReasonWorkRequiresRevisions;
+      case DisputeReason.productOther:
+      case DisputeReason.serviceOther:
+      case DisputeReason.milestoneOther:
+        return l10n.issueReasonOther;
+    }
+  }
+}

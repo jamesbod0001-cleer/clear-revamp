@@ -5,6 +5,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/growth-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail, isParticipant } from '../shared/auth.utils';
+import { debitReferralBalance } from '../shared/conditional-update';
 import { getAccessToken, getBaseUrl } from '../shared/flutterwave.client';
 import { nameMatchScore, NAME_MATCH_AUTO } from '../shared/name-match';
 import { refreshTrust } from '../shared/trust';
@@ -41,7 +42,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       if (!ag || ag.initiatorId !== sub) fail('NOT_FOUND');
       if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(ag!.status!)) fail('NOT_PENDING', 'The other side already responded.');
       if (ag!.lastReminderAt && Date.now() - Date.parse(ag!.lastReminderAt) < 12 * 3_600_000) fail('TOO_SOON', 'You can send one reminder every 12 hours.');
-      const otherId = ag!.participants?.find(x => x !== sub);
+      const otherId = ag!.participants?.find((x: any) => x !== sub);
       if (otherId) await createActivityRecord(client, otherId, 'AGREEMENT', 'Reminder', `${me!.firstName} is waiting for you on “${ag!.description}”.`, ag!.id);
       // SMS to the invited number when the other side hasn't joined yet (dispatch-activity-notification handles push for joined users).
       if (!otherId && ag!.invitedPhone) {
@@ -92,8 +93,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       const dest = dests.find(d => nameMatchScore(legal, d.accountName) >= NAME_MATCH_AUTO);
       if (!dest) fail('NO_PAYOUT_ACCOUNT', 'Add a payout bank account in your own name first.');
       // Debit first (conditional on unchanged balance) so a double tap can't pay twice.
-      const { errors } = await client.models.User.update({ id: sub, referralBalance: 0 }, { condition: { referralBalance: { eq: amount } } } as any);
-      if (errors?.length) fail('TRY_AGAIN', 'Please try again.');
+      if (!(await debitReferralBalance(client, sub, amount))) fail('TRY_AGAIN', 'Please try again.');
       const reference = `REF-${sub.replace(/-/g, '').slice(0, 20)}-${Date.now()}`;
       const { data: w } = await client.models.ReferralWithdrawal.create({ userId: sub, amount, reference, status: 'PENDING', participants: [sub], createdAt: now });
       const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;

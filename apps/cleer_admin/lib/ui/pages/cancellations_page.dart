@@ -21,7 +21,7 @@ class CancellationsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => PageScaffold(
         title: 'Cancellations',
         subtitle: 'Agreed cancellations over ₦50,000 need approval before the refund goes out.',
-        child: ViewBuilder(view: 'cancellations', builder: (context, d, refresh) {
+        child: AdminView(view: 'cancellations', builder: (context, d, refresh) {
           final review = List<Map>.from(d['review'] ?? const []);
           final recent = List<Map>.from(d['recent'] ?? const []);
           final fr = Map<String, dynamic>.from(d['feeRecoveries'] ?? const {});

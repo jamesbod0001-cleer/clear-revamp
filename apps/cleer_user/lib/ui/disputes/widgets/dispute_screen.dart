@@ -104,9 +104,9 @@ class DisputeScreen extends HookConsumerWidget {
       final keys = await pickAndUploadPhotos(context, ref, scope: 'evidence');
       for (final k in keys ?? const <String>[]) { await run('evidence', {'kind': 'PHOTO', 'key': k, 'note': note}); }
     } else {
-      final res = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'], withData: true);
-      if (res == null) return;
-      final key = await ref.uploadProof(res.files.single.xFile, folder: 'disputes', scope: agreementId);
+      final res = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
+      if (res.isEmpty) return;
+      final key = await ref.uploadProof(res.single.xFile, folder: 'disputes', scope: agreementId);
       await run('evidence', {'kind': 'DOCUMENT', 'key': key, 'note': note}, 'Evidence added');
     }
   }

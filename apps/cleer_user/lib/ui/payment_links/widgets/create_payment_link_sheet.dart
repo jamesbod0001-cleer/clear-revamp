@@ -58,7 +58,7 @@ class CreatePaymentLinkSheet extends HookConsumerWidget {
                   final link = await ref.read(userPaymentLinksProvider.notifier).create(title: title.text.trim(), amount: open.value ? null : value);
                   if (!context.mounted) return;
                   context.pop();
-                  PaymentLinkDetailRoute(id: link.id, $extra: link).push(context);
+                  PaymentLinkDetailRoute(linkId: link.id, $extra: link).push(context);
                 } finally {
                   busy.value = false;
                 }

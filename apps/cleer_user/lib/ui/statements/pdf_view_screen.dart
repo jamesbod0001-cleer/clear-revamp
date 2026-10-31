@@ -9,12 +9,12 @@ import 'cleer_pdf.dart';
 
 /// v6 · in-app PDF viewer (pinch-zoom, pages) with Download/Share and Print.
 class PdfViewScreen extends StatefulWidget {
-  const PdfViewScreen({super.key, required this.title, required this.filename, required this.build});
+  const PdfViewScreen({super.key, required this.title, required this.filename, required this.buildPdf});
   final String title, filename;
-  final Future<Uint8List> Function() build;
+  final Future<Uint8List> Function() buildPdf;
 
   static Future<void> open(BuildContext context, {required String title, required String filename, required Future<Uint8List> Function() build}) =>
-      Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => PdfViewScreen(title: title, filename: filename, build: build)));
+      Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => PdfViewScreen(title: title, filename: filename, buildPdf: build)));
 
   @override
   State<PdfViewScreen> createState() => _PdfViewScreenState();
@@ -22,7 +22,7 @@ class PdfViewScreen extends StatefulWidget {
 
 class _PdfViewScreenState extends State<PdfViewScreen> {
   Future<Uint8List>? _cached;
-  Future<Uint8List> bytes() => _cached ??= widget.build();
+  Future<Uint8List> bytes() => _cached ??= widget.buildPdf();
 
   @override
   Widget build(BuildContext context) {
@@ -65,14 +65,14 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
 
 /// "View PDF" + "Download" pair used under receipts and statements.
 class PdfActions extends StatelessWidget {
-  const PdfActions({super.key, required this.title, required this.filename, required this.build});
+  const PdfActions({super.key, required this.title, required this.filename, required this.buildPdf});
   final String title, filename;
-  final Future<Uint8List> Function() build;
+  final Future<Uint8List> Function() buildPdf;
 
   @override
   Widget build(BuildContext context) => Row(children: [
         Expanded(child: SizedBox(height: 48, child: OutlinedButton.icon(
-          onPressed: () => PdfViewScreen.open(context, title: title, filename: filename, build: build),
+          onPressed: () => PdfViewScreen.open(context, title: title, filename: filename, build: buildPdf),
           icon: PhosphorIcon(PhosphorIcons.filePdf(PhosphorIconsStyle.bold), size: 18),
           label: const Text('View PDF'),
           style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF030551), side: const BorderSide(color: Color(0xFF030551)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
@@ -80,7 +80,7 @@ class PdfActions extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(child: SizedBox(height: 48, child: FilledButton.icon(
           onPressed: () async {
-            try { await CleerPdf.download(await build(), filename); }
+            try { await CleerPdf.download(await buildPdf(), filename); }
             catch (_) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Couldn’t save the PDF. Try again.'))); }
           },
           icon: PhosphorIcon(PhosphorIcons.downloadSimple(PhosphorIconsStyle.bold), size: 18),

@@ -1,4 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
+import { resolveBusinessEnv } from '../shared/business-env';
 
 export const deliveryAction = defineFunction({
   name: 'delivery-action',
@@ -7,7 +8,7 @@ export const deliveryAction = defineFunction({
   timeoutSeconds: 25,
   resourceGroupName: 'data',
   environment: {
-    AMPLIFY_DATA_BUSINESS_ENV: process.env.AMPLIFY_DATA_BUSINESS_ENV || (process.env.AWS_BRANCH === 'main' || process.env.BRANCH_NAME === 'main' ? 'prod' : 'sandbox'),
+    AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     SHIPBUBBLE_BASE_URL: process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com',
     SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),
     SHIPBUBBLE_CATEGORY_ID: process.env.SHIPBUBBLE_CATEGORY_ID || '0',

@@ -8,11 +8,15 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/process-payouts';
 import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
-import { getAccessToken, getBaseUrl, createRefund, listChargesByVirtualAccount } from "../shared/flutterwave.client";
+import { getAccessToken, getBaseUrl, createRefund } from "../shared/flutterwave.client";
 import { nameMatchScore, NAME_MATCH_AUTO } from '../shared/name-match';
 import { createActivityRecord } from '../shared/activity.utils';
 import { applyFeeRecoveries } from '../shared/cancel';
 import { formatCurrency } from '../shared/currency.utils';
+import { canPayOut, partiesAreDistinct, verifyAgreementFunding, type ProviderCharge } from '../shared/funding-check';
+import { createFundingDeps, listPayouts } from '../shared/funding-deps';
+import { listAll } from '../shared/list-all';
+import { isDefiniteFailure } from '../shared/payout-outcome';
 
 const logger = new Logger({ serviceName: "process-payouts-sweeper" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -52,17 +56,30 @@ async function nameAllowed(sellerId: string | null | undefined, accountName: str
   return { ok: score >= NAME_MATCH_AUTO, score };
 }
 
+/** Agreement rows are client-writable, so a payout needs a provider-verified charge behind it. */
+async function fundingGate(agreement: any, amount: number, token: string, businessEnv: string): Promise<{ charge: ProviderCharge } | { blocked: string }> {
+  if (!partiesAreDistinct(agreement)) return { blocked: 'SENDER_IS_RECIPIENT' };
+  const funding = await verifyAgreementFunding(agreement, createFundingDeps(client, token, businessEnv));
+  if (!funding.ok) return { blocked: funding.reason };
+  const prior = await listPayouts(client, agreement.id);
+  return canPayOut(amount, prior, agreement.amount, funding.charge.amount as number) ? { charge: funding.charge } : { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
+}
+
+async function blockPayout(agreement: any, reason: string, milestoneId?: string) {
+  logger.error('PAYOUT_BLOCKED', { reason, agreementId: agreement.id, milestoneId });
+  await hold(agreement.id, 'PAYOUT_FAILED', `Payout blocked: ${reason}`, agreement.recipientId);
+}
+
 async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', entityId: string, agreement: any, amount: number, participants: string[], destination: any, flwBaseUrl: string, flwToken: string, businessEnv: string) {
   // v6 · 24h hold on the first payout to a new payout bank (bank check / bank change). Skipped this run; retried next sweep.
   if (agreement.recipientId) {
     const { data: seller } = await client.models.User.get({ id: agreement.recipientId });
     if (seller?.firstPayoutHoldUntil && Date.parse(seller.firstPayoutHoldUntil) > Date.now()) return false;
+    if (seller?.accountStatus === 'FROZEN' || seller?.accountStatus === 'CLOSED') { await blockPayout(agreement, `SELLER_${seller.accountStatus}`); return false; }
   }
   const agreementId = agreement.id;
-  const { data: all } = entityType === 'MILESTONE'
-    ? await client.models.Payout.list({ filter: { milestoneId: { eq: entityId } } })
-    : await client.models.Payout.list({ filter: { agreementId: { eq: agreementId } } });
-  const existing = entityType === 'MILESTONE' ? all : all.filter(p => !p.milestoneId);
+  const all = await listPayouts(client, agreementId);
+  const existing = entityType === 'MILESTONE' ? all.filter(p => p.milestoneId === entityId) : all.filter(p => !p.milestoneId);
 
   if (existing.some(p => p.status === 'PENDING' || p.status === 'SUCCESSFUL')) {
     logger.info(`Payout already processing/complete for ${entityType} ${entityId}`);
@@ -79,55 +96,72 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
   if (recovery.deduct > 0) { logger.info(`Fee recovery ₦${recovery.deduct} from ${agreementId}`, { ids: recovery.ids }); amount = Math.round((amount - recovery.deduct) * 100) / 100; }
 
   const reference = generateReference(entityType, entityId, failedCount);
+  // The reference doubles as the row id: create fails if it exists, so only one run can send this payment.
   const { data: payout, errors } = await client.models.Payout.create({
-    agreementId, reference, amount, currency: agreement.currency, status: 'PENDING', participants,
+    id: reference, agreementId, reference, amount, currency: agreement.currency, status: 'PENDING', participants,
     recipientAccountNumber: destination.accountNumber, recipientBankCode: destination.bankCode,
     ...(entityType === 'MILESTONE' ? { milestoneId: entityId } : {}),
     narration: splitOf(agreement.statusReason) ? `Cleer split settlement ${agreement.shortCode}` : `Cleer ${agreement.shortCode}`,
   });
-  if (errors || !payout) { logger.error('Payout record create failed', { errors }); return false; }
+  if (errors || !payout) { logger.error('Could not claim payout, not sending', { reference, errors }); return false; }
 
   const headers: Record<string, string> = { Authorization: `Bearer ${flwToken}`, 'Content-Type': 'application/json' };
   if (businessEnv !== 'prod') headers['X-Scenario-Key'] = 'scenario:successful';
-  const res = await fetch(`${flwBaseUrl}/direct-transfers`, {
-    method: 'POST', headers,
-    body: JSON.stringify({ action: 'instant', type: 'bank', reference, payment_instruction: {
-      source_currency: agreement.currency, destination_currency: agreement.currency,
-      amount: { applies_to: 'destination_currency', value: amount },
-      recipient: { bank: { account_number: destination.accountNumber, code: destination.bankCode } },
-    } }),
-  });
-  const body: any = await res.json().catch(() => ({}));
-  if (!res.ok || body.status === 'failed') {
+  let res: Response;
+  let body: any;
+  try {
+    res = await fetch(`${flwBaseUrl}/direct-transfers`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ action: 'instant', type: 'bank', reference, payment_instruction: {
+        source_currency: agreement.currency, destination_currency: agreement.currency,
+        amount: { applies_to: 'destination_currency', value: amount },
+        recipient: { bank: { account_number: destination.accountNumber, code: destination.bankCode } },
+      } }),
+    });
+    body = await res.json().catch(() => null);
+  } catch (error) {
+    // The transfer may have gone through. The PENDING row stops any resend; the webhook or a person settles it.
+    logger.error('PAYOUT_AMBIGUOUS', { reference, agreementId, error });
+    return false;
+  }
+  if (!res.ok || body?.status === 'failed') {
+    if (!isDefiniteFailure(res.status, body)) {
+      logger.error('PAYOUT_AMBIGUOUS', { reference, agreementId, httpStatus: res.status });
+      return false;
+    }
     const code = body?.error?.code || String(res.status), msg = body?.error?.message || body?.message || 'Payout failed to initiate';
     await client.models.Payout.update({ id: payout.id, status: 'FAILED', failureReason: `[${code}] ${msg}` });
     logger.error(`Transfer rejected for ${entityType} ${entityId}: ${msg}`);
     return false;
   }
-  await client.models.Payout.update({ id: payout.id, flutterwaveId: body.data?.id });
+  await client.models.Payout.update({ id: payout.id, flutterwaveId: body?.data?.id });
   return true;
 }
 
-/** Refund the buyer's share of a SPLIT decision. Idempotent via Agreement.splitRefundDone + existing Refund rows. */
-async function refundSplitRemainder(agreement: any, refundAmount: number, flwToken: string, businessEnv: string) {
+/** Refund the buyer's share of a SPLIT decision. A fixed row id means only one run can send it. */
+async function refundSplitRemainder(agreement: any, refundAmount: number, charge: ProviderCharge, flwToken: string, businessEnv: string) {
   if (agreement.splitRefundDone || refundAmount <= 0) return true;
-  const { data: refunds } = await client.models.Refund.list({ filter: { agreementId: { eq: agreement.id } } });
+  const refunds = await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: agreement.id } }, nextToken }));
   if (refunds.some(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL')) {
     await client.models.Agreement.update({ id: agreement.id, splitRefundDone: true });
     return true;
   }
-  const { data: txs } = await client.models.Transaction.list({ filter: { agreementId: { eq: agreement.id }, status: { eq: 'SUCCESSFUL' } } });
-  const tx = txs[0];
-  if (!tx) { await hold(agreement.id, 'PAYOUT_FAILED', 'Split: no successful buyer transaction to refund', agreement.recipientId); return false; }
-  let chargeId = tx.flutterwaveId;
-  if (chargeId.startsWith('van_')) {
-    const charges = await listChargesByVirtualAccount(chargeId, flwToken, businessEnv).catch(() => []);
-    chargeId = (charges.find((c: any) => c.status === 'successful' || c.status === 'succeeded') ?? charges[0])?.id ?? chargeId;
+  const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: agreement.id }, status: { eq: 'SUCCESSFUL' } }, nextToken }));
+  const tx = txs[0], chargeId = charge.id;
+  if (!tx || !chargeId) { await blockPayout(agreement, 'SPLIT_NO_CHARGE'); return false; }
+  const { data: claim, errors } = await client.models.Refund.create({ id: `REF-${agreement.id}-SPLIT`, agreementId: agreement.id, transactionId: tx.id, chargeId, amount: refundAmount, currency: agreement.currency,
+    reason: `Dispute split (${100 - (splitOf(agreement.statusReason) ?? 0)}% to buyer)`, status: 'PENDING', participants: agreement.participants });
+  if (errors || !claim) { logger.error('REFUND_BLOCKED', { reason: 'CLAIM_FAILED', agreementId: agreement.id, errors }); return false; }
+  let r: any;
+  try {
+    r = await createRefund({ chargeId, amount: refundAmount, reason: 'requested_by_customer', accessToken: flwToken, businessEnv });
+  } catch (error) {
+    logger.error('REFUND_AMBIGUOUS', { agreementId: agreement.id, error });
+    await hold(agreement.id, 'PAYOUT_FAILED', 'Split refund outcome unknown: check Flutterwave before retrying', agreement.recipientId);
+    return false;
   }
-  const r = await createRefund({ chargeId, amount: refundAmount, reason: 'requested_by_customer', accessToken: flwToken, businessEnv });
   const st = r.data?.status?.toLowerCase();
-  await client.models.Refund.create({ agreementId: agreement.id, transactionId: tx.id, chargeId, flutterwaveRefundId: r.data?.id, amount: refundAmount, currency: agreement.currency,
-    reason: `Dispute split (${100 - (splitOf(agreement.statusReason) ?? 0)}% to buyer)`, status: st === 'succeeded' || st === 'completed' ? 'SUCCESSFUL' : 'PENDING', participants: agreement.participants });
+  await client.models.Refund.update({ id: claim.id, flutterwaveRefundId: r.data?.id, status: st === 'succeeded' || st === 'completed' ? 'SUCCESSFUL' : 'PENDING' });
   await client.models.Agreement.update({ id: agreement.id, splitRefundDone: true });
   if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'PAYMENT', 'Partial refund started', `${formatCurrency(refundAmount, agreement.currency)} is on its way back to you.`, agreement.id);
   return true;
@@ -147,7 +181,7 @@ export const handler = async (_event: any) => {
 
   try {
     // 1. One-time agreements (incl. SPLIT decisions)
-    const { data: agreements } = await client.models.Agreement.agreementsByStatus({ status: 'PROCESSING_RELEASE' });
+    const agreements = await listAll<any>((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'PROCESSING_RELEASE' }, { nextToken }));
     for (const a of agreements) {
       try {
         if (!a.releaseEligibleAt || new Date(a.releaseEligibleAt) > now || a.payoutHold) continue;
@@ -158,13 +192,15 @@ export const handler = async (_event: any) => {
         const token = await ensureToken();
         const pct = splitOf(a.statusReason);
         const sellerAmount = pct ? round2(a.amount * pct / 100) : a.amount;
-        if (pct && !(await refundSplitRemainder(a, round2(a.amount - sellerAmount), token, businessEnv))) continue;
+        const gate = await fundingGate(a, sellerAmount, token, businessEnv);
+        if ('blocked' in gate) { await blockPayout(a, gate.blocked); continue; }
+        if (pct && !(await refundSplitRemainder(a, round2(a.amount - sellerAmount), gate.charge, token, businessEnv))) continue;
         await createAndExecutePayout('AGREEMENT', a.id, a, sellerAmount, a.participants as string[], dest, flwBaseUrl, token, businessEnv);
       } catch (error) { logger.error(`Agreement ${a.id} failed`, { error }); }
     }
 
     // 2. Milestones
-    const { data: milestones } = await client.models.Milestone.milestonesByStatus({ status: 'PROCESSING_RELEASE' });
+    const milestones = await listAll<any>((nextToken) => client.models.Milestone.milestonesByStatus({ status: 'PROCESSING_RELEASE' }, { nextToken }));
     for (const m of milestones) {
       try {
         if (!m.releaseEligibleAt || new Date(m.releaseEligibleAt) > now) continue;
@@ -175,6 +211,8 @@ export const handler = async (_event: any) => {
         const nm = await nameAllowed(a.recipientId, dest.accountName);
         if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${dest.accountName}” doesn’t match the seller`, a.recipientId); continue; }
         const token = await ensureToken();
+        const gate = await fundingGate(a, m.amount, token, businessEnv);
+        if ('blocked' in gate) { await blockPayout(a, gate.blocked, m.id); continue; }
         await createAndExecutePayout('MILESTONE', m.id, a, m.amount, m.participants as string[], dest, flwBaseUrl, token, businessEnv);
       } catch (error) { logger.error(`Milestone ${m.id} failed`, { error }); }
     }

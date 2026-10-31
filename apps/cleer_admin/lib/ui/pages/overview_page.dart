@@ -8,7 +8,7 @@ class OverviewPage extends StatelessWidget {
   Widget build(BuildContext context) => PageScaffold(
         title: 'Overview',
         subtitle: 'Last 30 days',
-        child: ViewBuilder(view: 'overview', params: const {'days': 30}, builder: (context, d, refresh) {
+        child: AdminView(view: 'overview', params: const {'days': 30}, builder: (context, d, refresh) {
           final c = Map<String, dynamic>.from(d['counts']);
           int n(String s) => (c[s]?['n'] ?? 0) as int;
           num v(String s) => (c[s]?['value'] ?? 0) as num;

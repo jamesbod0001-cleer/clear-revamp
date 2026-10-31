@@ -1,4 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
+import { resolveBusinessEnv } from '../shared/business-env';
 
 export const adminAction = defineFunction({
   name: 'admin-action',
@@ -7,7 +8,7 @@ export const adminAction = defineFunction({
   timeoutSeconds: 30,
   resourceGroupName: 'data',
   environment: {
-    AMPLIFY_DATA_BUSINESS_ENV: process.env.AMPLIFY_DATA_BUSINESS_ENV || (process.env.AWS_BRANCH === 'main' || process.env.BRANCH_NAME === 'main' ? 'prod' : 'sandbox'),
+    AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
     MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
     MESSAGING_VOICE_URL: process.env.MESSAGING_VOICE_URL || '',

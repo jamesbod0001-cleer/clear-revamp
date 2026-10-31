@@ -34,8 +34,8 @@ class AmplifyKycRepository with AmplifyApiRepositoryMixin implements KycReposito
   Future<ResultDart<AccountLimit, DataFailure>> getAccountLimit() =>
       performDataOperation(operation: () async => AccountLimit.fromJson(await _c.getAccountLimit()), operationName: 'GetAccountLimit');
   @override
-  Future<ResultDart<IdentityResult, DataFailure>> verifyIdentity({required String nin, required String selfieKey}) => performDataOperation(
-      operation: () async => IdentityResult.fromJson(await _c.verifyIdentity(nin, selfieKey)), operationName: 'VerifyIdentity', timeoutDuration: const Duration(seconds: 35));
+  Future<ResultDart<IdentityResult, DataFailure>> verifyIdentity({required String nin, required String selfieKey, String idType = 'NIN'}) => performDataOperation(
+      operation: () async => IdentityResult.fromJson(await _c.verifyIdentity(nin, selfieKey, idType)), operationName: 'VerifyIdentity', timeoutDuration: const Duration(seconds: 35));
   @override
   Future<ResultDart<BusinessLookup, DataFailure>> lookupBusiness({required String type, required String number}) =>
       performDataOperation(operation: () async => BusinessLookup.fromJson(await _c.lookupBusiness(type, number)), operationName: 'LookupBusiness', timeoutDuration: const Duration(seconds: 25));
@@ -76,9 +76,9 @@ class AmplifyDisputeCaseRepository with AmplifyApiRepositoryMixin implements Dis
   Future<ResultDart<Map<String, dynamic>, DataFailure>> action(String disputeId, String action, [Map<String, dynamic> payload = const {}]) =>
       performDataOperation(operation: () => _c.disputeAction(disputeId, action, payload), operationName: 'Dispute.$action', targetId: disputeId);
   @override
-  Future<ResultDart<DisputeCase?, DataFailure>> activeForAgreement(String agreementId) async {
+  Future<ResultDart<Box<DisputeCase?>, DataFailure>> activeForAgreement(String agreementId) async {
     final r = await performDataOperation(operation: () async => (await _c.disputesByAgreement(agreementId)).map(DisputeCase.fromJson).toList(), operationName: 'DisputesByAgreement');
-    return r.map((list) => list.where((d) => d.isOpen).firstOrNull ?? list.lastOrNull);
+    return r.map((list) => Box<DisputeCase?>(list.where((d) => d.isOpen).firstOrNull ?? list.lastOrNull));
   }
   @override
   Future<ResultDart<List<DisputeEvidenceItem>, DataFailure>> evidence(String disputeId) =>
@@ -102,11 +102,11 @@ class AmplifyStorefrontRepository with AmplifyApiRepositoryMixin implements Stor
   Future<ResultDart<StorefrontEligibility, DataFailure>> eligibility() =>
       performDataOperation(operation: () async => StorefrontEligibility.fromJson(await _c.storefrontEligibility()), operationName: 'StoreEligibility');
   @override
-  Future<ResultDart<Storefront?, DataFailure>> mine(String ownerId) async =>
-      (await performDataOperation<Box<Storefront?>>(operation: () async => Box(_map(await _c.storefrontBy('storefrontByOwner', 'ownerId', ownerId))), operationName: 'MyStore')).map((b) => b.v);
+  Future<ResultDart<Box<Storefront?>, DataFailure>> mine(String ownerId) async =>
+      performDataOperation<Box<Storefront?>>(operation: () async => Box(_map(await _c.storefrontBy('storefrontByOwner', 'ownerId', ownerId))), operationName: 'MyStore');
   @override
-  Future<ResultDart<Storefront?, DataFailure>> byHandle(String handle) async =>
-      (await performDataOperation<Box<Storefront?>>(operation: () async => Box(_map(await _c.storefrontBy('storefrontByHandle', 'handle', handle.toLowerCase()))), operationName: 'StoreByHandle')).map((b) => b.v);
+  Future<ResultDart<Box<Storefront?>, DataFailure>> byHandle(String handle) async =>
+      performDataOperation<Box<Storefront?>>(operation: () async => Box(_map(await _c.storefrontBy('storefrontByHandle', 'handle', handle.toLowerCase()))), operationName: 'StoreByHandle');
   @override
   Future<ResultDart<Map<String, dynamic>, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]) =>
       performDataOperation(operation: () => _c.storefrontAction(action, payload), operationName: 'Store.$action');
@@ -151,10 +151,6 @@ class AmplifyChatRepository with AmplifyApiRepositoryMixin implements ChatReposi
 }
 
 /// performDataOperation needs R extends Object; wraps nullable results.
-class Box<T> {
-  const Box(this.v);
-  final T v;
-}
 
 /// Minimal stream merge (avoids adding package:async).
 class StreamGroupLite {

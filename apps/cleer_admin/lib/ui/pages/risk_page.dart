@@ -16,7 +16,7 @@ class RiskPage extends HookWidget {
       actions: [
         SizedBox(width: 300, child: TextField(controller: c, onSubmitted: (v) { if (v.trim().isNotEmpty) context.go('/risk/user/${v.trim()}'); }, decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.person_search), hintText: 'User ID', border: OutlineInputBorder()))),
       ],
-      child: ViewBuilder(view: 'exceptions', params: const {'status': 'OPEN'}, builder: (context, d, _) {
+      child: AdminView(view: 'exceptions', params: const {'status': 'OPEN'}, builder: (context, d, _) {
         final rows = List<Map>.from(d).where((e) => _riskKinds.contains(e['kind'])).toList();
         final byKind = <String, int>{};
         for (final r in rows) { byKind[r['kind']] = (byKind[r['kind']] ?? 0) + 1; }

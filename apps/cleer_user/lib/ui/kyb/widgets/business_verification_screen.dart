@@ -46,8 +46,8 @@ class BusinessVerificationScreen extends HookConsumerWidget {
     }
 
     Future<void> pickDoc() async {
-      final res = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'], allowMultiple: true, withData: true);
-      if (res != null) docs.value = [...docs.value, ...res.files.map((f) => f.xFile)];
+      final res = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
+      docs.value = [...docs.value, ...res.map((f) => f.xFile)];
     }
 
     Future<void> submit() async {

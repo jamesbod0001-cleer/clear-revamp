@@ -33,7 +33,7 @@ class ExceptionsPage extends HookConsumerWidget {
     return PageScaffold(
       title: 'Exceptions',
       actions: [SegmentedButton<String>(segments: const [ButtonSegment(value: 'OPEN', label: Text('Open')), ButtonSegment(value: 'IN_PROGRESS', label: Text('In progress')), ButtonSegment(value: 'RESOLVED', label: Text('Resolved'))], selected: {status.value}, onSelectionChanged: (v) => status.value = v.first)],
-      child: ViewBuilder(view: 'exceptions', params: {'status': status.value}, builder: (context, d, refresh) {
+      child: AdminView(view: 'exceptions', params: {'status': status.value}, builder: (context, d, refresh) {
         final rows = List<Map>.from(d)..sort((a, b) => _sev(b['severity']).compareTo(_sev(a['severity'])));
         if (rows.isEmpty) return const Center(child: Text('No cases.'));
         return ListView(children: [

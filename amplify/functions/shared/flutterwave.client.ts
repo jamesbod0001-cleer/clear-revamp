@@ -109,3 +109,14 @@ export async function listChargesByVirtualAccount(virtualAccountId: string, acce
     const data = await response.json();
     return data.data || [];
 }
+
+/** Token for code paths that don't hold typed env (secrets are loaded into process.env at cold start). */
+export function tokenFromProcessEnv(): Promise<string> {
+    const businessEnv = process.env.AMPLIFY_DATA_BUSINESS_ENV!;
+    const prod = businessEnv === 'prod';
+    return getAccessToken({
+        clientId: (prod ? process.env.FLW_PROD_CLIENT_ID : process.env.FLW_SANDBOX_CLIENT_ID)!,
+        clientSecret: (prod ? process.env.FLW_PROD_CLIENT_SECRET : process.env.FLW_SANDBOX_CLIENT_SECRET)!,
+        businessEnv,
+    });
+}

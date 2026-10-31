@@ -83,7 +83,7 @@ class AppNavigationShell extends HookWidget {
           transitionBuilder: (Widget child, Animation<double> animation) {
             return SizeTransition(
               sizeFactor: animation,
-              alignment: Alignment.topCenter,
+              axisAlignment: -1,
               child: child,
             );
           },

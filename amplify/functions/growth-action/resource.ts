@@ -1,4 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
+import { resolveBusinessEnv } from '../shared/business-env';
 
 export const growthAction = defineFunction({
   name: 'growth-action',
@@ -20,6 +21,6 @@ export const growthAction = defineFunction({
     BANK_CHECK_ACCOUNT_NUMBER: process.env.BANK_CHECK_ACCOUNT_NUMBER || '',
     BANK_CHECK_BANK_NAME: process.env.BANK_CHECK_BANK_NAME || '',
     BANK_CHECK_ACCOUNT_NAME: process.env.BANK_CHECK_ACCOUNT_NAME || 'Cleer Verify',
-    AMPLIFY_DATA_BUSINESS_ENV: process.env.AMPLIFY_DATA_BUSINESS_ENV || (process.env.AWS_BRANCH === 'main' || process.env.BRANCH_NAME === 'main' ? 'prod' : 'sandbox'),
+    AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
   },
 });

@@ -4,7 +4,7 @@ import { data } from './data/resource';
 import { storage } from './storage/resource';
 import { flutterwaveWebhook } from './functions/flutterwave-webhook/resource';
 import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
-import { StartingPosition, FilterCriteria, FilterRule, FunctionUrlAuthType, HttpMethod } from 'aws-cdk-lib/aws-lambda';
+import { StartingPosition, FilterCriteria, FilterRule, FunctionUrlAuthType, HttpMethod, type Function as LambdaFn } from 'aws-cdk-lib/aws-lambda';
 import { StreamViewType } from 'aws-cdk-lib/aws-dynamodb';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Rule, Schedule, RuleTargetInput } from 'aws-cdk-lib/aws-events';
@@ -38,6 +38,15 @@ import { adminQuery } from './functions/admin-query/resource';
 import { accountAction } from './functions/account-action/resource';
 import { growthAction } from './functions/growth-action/resource';
 import { publicLookup } from './functions/public-lookup/resource';
+import { flutterwaveProxy } from './functions/flutterwave-proxy/resource';
+import { trustedLink } from './functions/trusted-link/resource';
+import { bankCheckWebhook } from './functions/bank-check-webhook/resource';
+import { installWriteGuard } from './data/write-guard/wire';
+import { Alarm, ComparisonOperator, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
+import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
+import { FilterPattern, MetricFilter } from 'aws-cdk-lib/aws-logs';
+import { Topic } from 'aws-cdk-lib/aws-sns';
+import { CfnOutput } from 'aws-cdk-lib';
 
 const backend = defineBackend({
   auth, data, storage,
@@ -46,7 +55,7 @@ const backend = defineBackend({
   evaluateDeadlines, supportAiAgent,
   verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway,
   disputeAction, scanChatMessage, storefrontAction, adminAction, adminQuery, accountAction, growthAction, publicLookup,
-  monthlyStatements,
+  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook,
 });
 
 // --- Auth overrides (unchanged) ---
@@ -60,7 +69,8 @@ const publicUrl = (fn: any) => fn.resources.lambda.addFunctionUrl({ authType: Fu
 publicUrl(backend.flutterwaveWebhook);
 const courierUrl = publicUrl(backend.courierWebhook);
 const riderUrl = publicUrl(backend.riderGateway);
-backend.addOutput({ custom: { courierWebhookUrl: courierUrl.url, riderGatewayUrl: riderUrl.url } });
+const bankCheckUrl = publicUrl(backend.bankCheckWebhook);
+backend.addOutput({ custom: { courierWebhookUrl: courierUrl.url, riderGatewayUrl: riderUrl.url, bankCheckWebhookUrl: bankCheckUrl.url } });
 
 // --- Streams ---
 const { cfnResources } = backend.data.resources;
@@ -68,6 +78,7 @@ for (const t of ['Agreement', 'Milestone', 'Dispute', 'AgreementMessage']) {
   cfnResources.amplifyDynamoDbTables[t].streamSpecification = { streamViewType: StreamViewType.NEW_AND_OLD_IMAGES };
 }
 const tables = backend.data.resources.tables;
+installWriteGuard({ apiId: backend.data.apiId, resolvers: cfnResources.cfnResolvers, tables });
 const anyModification = FilterCriteria.filter({ eventName: FilterRule.or('INSERT', 'MODIFY') });
 const onStream = (fn: any, table: any, filters = [anyModification]) =>
   fn.resources.lambda.addEventSource(new DynamoEventSource(table, { startingPosition: StartingPosition.LATEST, filters, bisectBatchOnError: true, retryAttempts: 5 }));
@@ -118,6 +129,7 @@ s3Read(backend.verifyBusiness, ['kyb/']);
 s3Read(backend.deliveryAction, ['deliveries/'], true);
 s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
 s3Read(backend.adminAction, ['disputes/', 'deliveries/', 'kyc/', 'kyb/']);
+s3Read(backend.trustedLink, ['trusted/'], true);
 
 // --- Cognito admin APIs for admin-action ---
 const pool = backend.auth.resources.userPool;
@@ -146,3 +158,21 @@ ms.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], res
 // "Email me this statement" from the app
 (backend.growthAction.resources.lambda as any).addEnvironment('MONTHLY_STATEMENTS_FN', ms.functionName);
 ms.grantInvoke(backend.growthAction.resources.lambda);
+
+// --- Money alerts ---
+const alertsTopic = new Topic(stack, 'MoneyAlerts');
+new CfnOutput(stack, 'MoneyAlertsTopicArn', { value: alertsTopic.topicArn });
+for (const [message, fn] of [
+  ['PAYOUT_BLOCKED', backend.processPayouts], ['PAYOUT_AMBIGUOUS', backend.processPayouts],
+  ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
+  ['FUNDING_REJECTED', backend.flutterwaveWebhook], ['PROXY_FORBIDDEN', backend.flutterwaveProxy],
+] as const) {
+  const filter = new MetricFilter(stack, `${message}Filter`, {
+    logGroup: (fn.resources.lambda as LambdaFn).logGroup, metricNamespace: 'Cleer/Money', metricName: message,
+    filterPattern: FilterPattern.stringValue('$.message', '=', message.replace('_SPLIT', '')), metricValue: '1',
+  });
+  new Alarm(stack, `${message}Alarm`, {
+    metric: filter.metric({ statistic: 'Sum', period: Duration.minutes(5) }), threshold: 1, evaluationPeriods: 1,
+    comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treatMissingData: TreatMissingData.NOT_BREACHING,
+  }).addAlarmAction(new SnsAction(alertsTopic));
+}

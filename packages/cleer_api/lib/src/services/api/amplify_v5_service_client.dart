@@ -49,9 +49,9 @@ class AmplifyV5ServiceClient {
   Future<Map<String, dynamic>> getAccountLimit() async => Map<String, dynamic>.from(await _run(
       r'query { getAccountLimit { tier limit used remaining nextTier nextLimit } }', 'getAccountLimit'));
 
-  Future<Map<String, dynamic>> verifyIdentity(String nin, String selfieKey) async => Map<String, dynamic>.from(await _run(
-      r'mutation V($nin: String!, $selfieKey: String!) { verifyIdentity(nin: $nin, selfieKey: $selfieKey) { status reason legalFirstName legalLastName attemptsLeft } }',
-      'verifyIdentity', {'nin': nin, 'selfieKey': selfieKey}, true));
+  Future<Map<String, dynamic>> verifyIdentity(String nin, String selfieKey, [String idType = 'NIN']) async => Map<String, dynamic>.from(await _run(
+      r'mutation V($nin: String!, $selfieKey: String!, $idType: String) { verifyIdentity(nin: $nin, selfieKey: $selfieKey, idType: $idType) { status reason legalFirstName legalLastName attemptsLeft } }',
+      'verifyIdentity', {'nin': nin, 'selfieKey': selfieKey, 'idType': idType}, true));
 
   Future<Map<String, dynamic>> lookupBusiness(String type, String number) async => Map<String, dynamic>.from(await _run(
       r'query L($type: String!, $number: String!) { lookupBusiness(type: $type, number: $number) { found registeredName registryStatus type number nameOnRecord } }',

@@ -7,7 +7,7 @@ import 'package:cleer_api/cleer_api.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart' show WidgetRef;
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'v5_providers.g.dart';
@@ -133,7 +133,7 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
 
   Future<DisputeView> _load() async {
     final repo = ref.read(disputeCaseRepositoryProvider);
-    final d = (await repo.activeForAgreement(agreementId)).getOrThrow();
+    final d = (await repo.activeForAgreement(agreementId)).getOrThrow().v;
     if (d == null) return const DisputeView();
     _sub ??= repo.observeMessages(d.id).listen((m) {
       final v = state.value;
@@ -160,11 +160,11 @@ Future<StorefrontEligibility> storefrontEligibility(Ref ref) async => (await ref
 Future<Storefront?> myStorefront(Ref ref) async {
   final uid = ref.watch(userProfileProvider.select((u) => u.value?.id));
   if (uid == null) return null;
-  return (await ref.watch(storefrontRepositoryProvider).mine(uid)).getOrThrow();
+  return (await ref.watch(storefrontRepositoryProvider).mine(uid)).getOrThrow().v;
 }
 
 @riverpod
-Future<Storefront?> publicStorefront(Ref ref, String handle) async => (await ref.watch(storefrontRepositoryProvider).byHandle(handle)).getOrThrow();
+Future<Storefront?> publicStorefront(Ref ref, String handle) async => (await ref.watch(storefrontRepositoryProvider).byHandle(handle)).getOrThrow().v;
 
 // ---------------- Chat ----------------
 @riverpod

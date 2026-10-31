@@ -31,6 +31,7 @@ class CustomTextFormField extends StatefulWidget {
     this.prefixIcon,
     this.suffixIcon,
     this.onTap,
+    this.onChanged,
     this.readOnly = false,
     this.focusNode,
   });
@@ -55,6 +56,7 @@ class CustomTextFormField extends StatefulWidget {
   final Widget? prefixIcon;
   final Widget? suffixIcon;
   final VoidCallback? onTap;
+  final ValueChanged<String>? onChanged;
   final bool readOnly;
   final FocusNode? focusNode;
 
@@ -148,9 +150,10 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
             TextField(
               focusNode: _effectiveFocusNode,
               controller: widget.controller,
-              onChanged: (value) => state.didChange(
-                value,
-              ), // didChange triggers the FormField builder to rebuild
+              onChanged: (value) {
+                state.didChange(value); // didChange triggers the FormField builder to rebuild
+                widget.onChanged?.call(value);
+              },
               onTap: widget.onTap,
               maxLines: widget.maxLines,
               minLines: widget.minLines,
@@ -207,11 +210,13 @@ class PhoneNumberTextFormField extends StatelessWidget {
   const PhoneNumberTextFormField({
     super.key,
     this.variant = .standard,
+    this.onChanged,
     this.labelText,
     required this.controller,
   });
 
   final TextFormFieldVariant variant;
+  final ValueChanged<String>? onChanged;
   final String? labelText;
   final TextEditingController controller;
 
@@ -280,6 +285,7 @@ class PhoneNumberTextFormField extends StatelessWidget {
               child: CustomTextFormField(
                 variant: variant,
                 controller: controller,
+                onChanged: onChanged,
                 textInputType: .phone,
                 inputFormatters: [NigerianPhoneFormatter()],
                 validator: (val) => nigerianPhoneValidator(

@@ -35,6 +35,8 @@ class CancelOptions {
         isBuyer = m['isBuyer'] == true,
         paid = (m['paid'] as num? ?? 0).toDouble(),
         shipped = m['shipped'] == true,
+        autoReleaseBlocked = m['autoReleaseBlocked'] == true,
+        inspectionWindowSec = (m['inspectionWindowSec'] as num?)?.toInt(),
         canCancelNow = m['canCancelNow'] == true,
         canDecline = m['canDecline'] == true,
         cancelNowReason = m['cancelNowReason'] as String? ?? 'UNPAID',
@@ -48,7 +50,8 @@ class CancelOptions {
         request = m['request'] == null ? null : CancelRequestInfo(_m(m['request'])),
         previews = {for (final e in _m(m['refundPreview']).entries) if (e.value != null) e.key: RefundPreview(_m(e.value))};
   final String status, cancelNowReason;
-  final bool isBuyer, shipped, canCancelNow, canDecline, canRequest, mustDispute, canNoDelivery;
+  final int? inspectionWindowSec;
+  final bool isBuyer, shipped, autoReleaseBlocked, canCancelNow, canDecline, canRequest, mustDispute, canNoDelivery;
   final double paid;
   final DateTime? noDeliveryFrom, acceptBy, payBy, acceptedAt;
   final CancelRequestInfo? request;

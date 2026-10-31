@@ -32,6 +32,7 @@ class AppTypography {
   TextStyle get bodyLarge => _textTheme.bodyLarge!;
   TextStyle get bodyMedium => _textTheme.bodyMedium!;
   TextStyle get bodySmall => _textTheme.bodySmall!;
+  TextStyle get labelLarge => _textTheme.labelLarge ?? _textTheme.labelMedium!;
   TextStyle get labelMedium => _textTheme.labelMedium!;
   TextStyle get labelSmall => _textTheme.labelSmall!;
 

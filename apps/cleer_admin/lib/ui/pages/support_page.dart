@@ -29,7 +29,7 @@ class SupportPage extends HookWidget {
     return PageScaffold(
       title: 'Support inbox',
       actions: [SegmentedButton<String>(segments: const [ButtonSegment(value: 'WAITING_HUMAN', label: Text('Waiting')), ButtonSegment(value: 'HUMAN', label: Text('Mine & team')), ButtonSegment(value: 'RESOLVED', label: Text('Resolved'))], selected: {status.value}, onSelectionChanged: (s) => status.value = s.first)],
-      child: ViewBuilder(view: 'support', params: {'status': status.value}, builder: (context, d, _) {
+      child: AdminView(view: 'support', params: {'status': status.value}, builder: (context, d, _) {
         final rows = List<Map>.from(d);
         if (rows.isEmpty) return const Center(child: Text('Inbox zero.'));
         return Card(child: ListView.separated(itemCount: rows.length, separatorBuilder: (_, __) => const Divider(height: 1), itemBuilder: (_, i) {
@@ -57,7 +57,7 @@ class SupportThreadPage extends HookConsumerWidget {
     return PageScaffold(
       title: 'Conversation',
       actions: [IconButton(onPressed: () => context.go('/support'), icon: const Icon(Icons.close))],
-      child: ViewBuilder(view: 'supportThread', params: {'id': id}, builder: (context, d, refresh) {
+      child: AdminView(view: 'supportThread', params: {'id': id}, builder: (context, d, refresh) {
         final t = Map<String, dynamic>.from(d['thread'] ?? {});
         Future<void> send(bool resolve) async {
           if (c.text.trim().isEmpty && !resolve) return;

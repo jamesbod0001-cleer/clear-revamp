@@ -1,5 +1,6 @@
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart';
+import 'package:cleer_core/cleer_core.dart' show GrowthRepository;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'referral_provider.g.dart';

@@ -20,11 +20,13 @@ const fail = (code: string, msg: string): never => { const e = new Error(`${code
 
 export async function guardFunding(method: string, endpoint: string, headersStr: string | null | undefined, identity: any, payloadStr?: string | null) {
   const headers: Record<string, string> = headersStr ? JSON.parse(headersStr) : {};
-  const headerId = headers['X-Cleer-Agreement-Id'];
-  delete headers['X-Cleer-Agreement-Id'];
+  const headerKey = Object.keys(headers).find((k) => k.toLowerCase() === 'x-cleer-agreement-id');
+  const headerId = headerKey ? headers[headerKey] : undefined;
+  if (headerKey) delete headers[headerKey];
   if (method === 'POST' && FUNDING.test(endpoint)) {
     let metaId: string | undefined;
     try { metaId = JSON.parse(payloadStr ?? '{}')?.meta?.cleer_agreement_id; } catch { /* unparseable → handled below */ }
+    if (headerId && metaId && headerId !== metaId) fail('AGREEMENT_REQUIRED', 'Agreement reference mismatch.');
     const agreementId = headerId ?? metaId;
     if (!agreementId) fail('AGREEMENT_REQUIRED', 'Missing agreement reference.');
     const { data: a } = await client.models.Agreement.get({ id: agreementId! });

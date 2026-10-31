@@ -1,0 +1,46 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx tsx --test amplify/functions/shared/*.test.ts
+      - run: node --test web_reference/tests/*.js
+      - run: npx tsc --noEmit -p amplify/tsconfig.json --types node | grep 'error TS' | grep -v 'amplify/env' && exit 1 || exit 0
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Backend synthesizes, including the write guard
+        env: { CDK_DEFAULT_REGION: eu-west-1, CDK_DEFAULT_ACCOUNT: '111111111111', AWS_REGION: eu-west-1, AWS_ACCESS_KEY_ID: x, AWS_SECRET_ACCESS_KEY: x }
+        run: npx cdk synth --app 'npx tsx amplify/backend.ts' --context amplify-backend-namespace=ci --context amplify-backend-name=ci --context amplify-backend-type=sandbox --quiet
+
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - name: Local stand-ins for files made at deploy time
+        run: |
+          printf 'FLUTTERWAVE_ENCRYPTION_KEY_SANDBOX=ci\nFLUTTERWAVE_ENCRYPTION_KEY_LIVE=ci\n' > packages/cleer_api/.env
+          printf "const amplifyConfig = '{}';\n" > apps/cleer_user/lib/amplify_outputs.dart
+          echo '{}' > apps/cleer_admin/amplify_outputs.json
+      - run: cd packages/cleer_api && dart run build_runner build --delete-conflicting-outputs
+      - run: cd apps/cleer_user && dart run build_runner build --delete-conflicting-outputs
+      - run: for p in packages/cleer_core packages/cleer_ui packages/cleer_api apps/cleer_user apps/cleer_admin; do (cd $p && flutter analyze --no-fatal-infos --no-fatal-warnings) || exit 1; done
+      - run: cd packages/cleer_core && flutter test
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }

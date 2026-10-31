@@ -4,7 +4,7 @@ import 'package:result_dart/result_dart.dart';
 
 abstract interface class KycRepository {
   Future<ResultDart<AccountLimit, DataFailure>> getAccountLimit();
-  Future<ResultDart<IdentityResult, DataFailure>> verifyIdentity({required String nin, required String selfieKey});
+  Future<ResultDart<IdentityResult, DataFailure>> verifyIdentity({required String nin, required String selfieKey, String idType = 'NIN'});
   Future<ResultDart<BusinessLookup, DataFailure>> lookupBusiness({required String type, required String number});
   Future<ResultDart<BusinessVerificationInfo, DataFailure>> submitBusiness({required String type, required String number, required String role, required List<String> documentKeys});
   Future<ResultDart<List<BusinessVerificationInfo>, DataFailure>> myBusinessVerifications(String userId);
@@ -19,9 +19,15 @@ abstract interface class DeliveryRepository {
   Stream<DeliveryEvent> observeEvents(String agreementId);
 }
 
+/// Lets a repository return "nothing found": a success value can't be null itself.
+class Box<T> {
+  const Box(this.v);
+  final T v;
+}
+
 abstract interface class DisputeCaseRepository {
   Future<ResultDart<Map<String, dynamic>, DataFailure>> action(String disputeId, String action, [Map<String, dynamic> payload = const {}]);
-  Future<ResultDart<DisputeCase?, DataFailure>> activeForAgreement(String agreementId);
+  Future<ResultDart<Box<DisputeCase?>, DataFailure>> activeForAgreement(String agreementId);
   Future<ResultDart<List<DisputeEvidenceItem>, DataFailure>> evidence(String disputeId);
   Future<ResultDart<List<DisputeMessageItem>, DataFailure>> messages(String disputeId);
   Stream<DisputeMessageItem> observeMessages(String disputeId);
@@ -29,8 +35,8 @@ abstract interface class DisputeCaseRepository {
 
 abstract interface class StorefrontRepository {
   Future<ResultDart<StorefrontEligibility, DataFailure>> eligibility();
-  Future<ResultDart<Storefront?, DataFailure>> mine(String ownerId);
-  Future<ResultDart<Storefront?, DataFailure>> byHandle(String handle);
+  Future<ResultDart<Box<Storefront?>, DataFailure>> mine(String ownerId);
+  Future<ResultDart<Box<Storefront?>, DataFailure>> byHandle(String handle);
   Future<ResultDart<Map<String, dynamic>, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]);
 }
 

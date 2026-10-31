@@ -2,6 +2,8 @@ import { createActivityRecord } from './activity.utils';
 import { fail, isParticipant } from './auth.utils';
 import { formatCurrency } from './currency.utils';
 import { RULES, refundBreakdown, gatewayFeeFor, type CancelReason } from './rules';
+import { updateAgreementIfStatus } from './conditional-update';
+import { listAll } from './list-all';
 
 /**
  * v7 · cancellation & refunds. One module used by:
@@ -22,8 +24,8 @@ export const sellerOf = (a: any) => a.recipientId ?? (a.initiatorRole === 'RECIP
 const otherParty = (a: any, sub: string) => (buyerOf(a) === sub ? sellerOf(a) : buyerOf(a));
 
 export async function successfulCharge(client: any, agreementId: string) {
-  const { data } = await client.models.Transaction.list({ filter: { agreementId: { eq: agreementId }, status: { eq: 'SUCCESSFUL' } } });
-  return (data ?? []).find((t: any) => (t.type ?? 'CHARGE') === 'CHARGE') ?? null;
+  const data: any[] = await listAll((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: agreementId }, status: { eq: 'SUCCESSFUL' } }, nextToken }));
+  return data.find((t: any) => (t.type ?? 'CHARGE') === 'CHARGE') ?? null;
 }
 
 /** Shipped / handed over / service marked done → the buyer can only get money back through a dispute. */
@@ -47,16 +49,32 @@ async function notify(client: any, userId: string | null | undefined, a: any, ti
   try { await createActivityRecord(client, userId, type, title, body, a.id, naira(a), a.description); } catch { /* never block money flow on a notification */ }
 }
 
+const CANCEL_REVIEW_WINDOW_DAYS = 30;
+
+/** Total of agreed cancellations between the same two people, so splitting an amount can't dodge review. */
+export function recentAgreedCancelTotal(rows: any[], a: any) {
+  const pair = [buyerOf(a), sellerOf(a)].sort().join('|');
+  return rows
+    .filter(r => r.id !== a.id && ['MUTUAL', 'SELLER_CANCEL'].includes(r.cancelReason) && [buyerOf(r), sellerOf(r)].sort().join('|') === pair)
+    .reduce((sum, r) => sum + r.amount, 0);
+}
+
+async function needsCancelReview(client: any, a: any) {
+  if (a.amount > C.reviewAbove) return true;
+  const since = iso(Date.now() - CANCEL_REVIEW_WINDOW_DAYS * 86_400_000);
+  const rows: any[] = await listAll((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'CANCELLED', createdAt: { ge: since } }, { nextToken }));
+  return recentAgreedCancelTotal(rows, a) + a.amount > C.reviewAbove;
+}
+
 /** Ends the agreement. process-refund picks it up from the stream if money was paid. */
 export async function finalizeCancel(client: any, a: any, reason: CancelReason, actorId: string, extra: Record<string, any> = {}) {
   const status = reason === 'SELLER_DECLINED' ? 'REJECTED' : 'CANCELLED';
-  const { data: fresh } = await client.models.Agreement.get({ id: a.id });
-  if (!fresh || fresh.status !== a.status) fail('CHANGED', 'This agreement just changed. Pull to refresh.'); // never race a release or another cancel
-  const { errors } = await client.models.Agreement.update({
+  // Conditional on the status we decided from, so a cancel can never race a release or another cancel.
+  const written = await updateAgreementIfStatus(client, {
     id: a.id, status, cancelReason: reason, statusReason: `CANCEL:${reason}`, cancelledAt: iso(), lastUpdatedBy: actorId,
     autoReleaseBlocked: false, ...extra,
-  });
-  if (errors?.length) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+  }, a.status);
+  if (!written) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
 }
 
 /** What can this user do right now? Drives every cancel button in the app. */
@@ -73,6 +91,7 @@ export async function cancelOptions(client: any, a: any, sub: string) {
 
   return {
     status: a.status, isBuyer: buyer, paid, shipped,
+    autoReleaseBlocked: !!a.autoReleaseBlocked, inspectionWindowSec: a.inspectionWindowSec ?? null,
     // instant cancel: anything before payment; legacy pay-first before the seller accepted
     canCancelNow: (PRE_PAYMENT.includes(a.status) && !legacyPaidUnaccepted) || (legacyPaidUnaccepted && buyer),
     canDecline: legacyPaidUnaccepted && !buyer,
@@ -148,7 +167,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
         await notify(client, a.cancelRequestedById, a, 'Cancel request declined', 'The agreement continues. If something is wrong, open a dispute from the agreement.');
         return { ok: true, status: 'DECLINED' };
       }
-      if (a.amount > C.reviewAbove) {
+      if (await needsCancelReview(client, a)) {
         await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'REVIEW', autoReleaseBlocked: true, autoReleaseBlockReason: 'CANCEL_REVIEW', lastUpdatedBy: sub });
         await client.models.ExceptionCase.create({ kind: 'CANCEL_REVIEW', severity: a.amount >= 500_000 ? 'HIGH' : 'MEDIUM', status: 'OPEN', agreementId: a.id, userId: a.cancelRequestedById,
           summary: `Agreed cancellation · ${naira(a)} · “${a.cancelRequestReason ?? ''}”`, suggestedAction: 'Check chat + delivery for signs of collusion or a laundering round-trip, then approve or reject in Cancellations', createdAt: iso() });

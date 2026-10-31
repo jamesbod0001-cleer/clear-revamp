@@ -52,7 +52,7 @@ class PaymentLinksScreen extends ConsumerWidget {
             color: context.color.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: context.color.outline)),
             child: ListTile(
-              onTap: () => PaymentLinkDetailRoute(id: l.id, $extra: l).push(context),
+              onTap: () => PaymentLinkDetailRoute(linkId: l.id, $extra: l).push(context),
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               leading: CircleAvatar(backgroundColor: context.color.infoLight, child: PhosphorIcon(PhosphorIcons.linkSimple(PhosphorIconsStyle.duotone), color: context.color.secondary)),
               title: Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.titleSmall),

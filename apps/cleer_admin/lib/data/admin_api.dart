@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:amplify_storage_s3/amplify_storage_s3.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// Thin client for adminQuery / adminAction. The server re-checks role + permissions on every call.

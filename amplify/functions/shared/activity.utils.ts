@@ -11,7 +11,7 @@ export async function createActivityRecord(
     type: 'AGREEMENT' | 'PAYMENT' | 'DELIVERY' | 'DISPUTE',
     heading: string,
     supportingText: string,
-    entityId: string,
+    entityId?: string,
     formattedAmount?: string,
     description?: string,
 ) {

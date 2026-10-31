@@ -1,4 +1,5 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:go_router/go_router.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/config/assets.gen.dart';
@@ -60,7 +61,7 @@ class RegistrationSuccessScreen extends HookConsumerWidget {
             const Gap(24),
             if (hasInvite) ...[
               _InviteCard(path: pending, onReview: () {
-                ref.read(pendingRouteProvider.notifier).clear();
+                ref.read(pendingRouteProvider.notifier).consume();
                 context.go(pending);
               }),
               const Gap(16),

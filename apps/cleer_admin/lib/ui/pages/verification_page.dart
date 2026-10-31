@@ -10,7 +10,7 @@ class VerificationPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => PageScaffold(
         title: 'ID & CAC verification',
-        child: ViewBuilder(view: 'kycQueue', builder: (context, d, refresh) {
+        child: AdminView(view: 'kycQueue', builder: (context, d, refresh) {
           final ids = List<Map>.from(d['identity']);
           final biz = List<Map>.from(d['business']);
           return ListView(children: [
@@ -74,7 +74,7 @@ class UserDetailPage extends ConsumerWidget {
     return PageScaffold(
       title: 'User',
       actions: [IconButton(onPressed: () => context.canPop() ? context.pop() : context.go('/risk'), icon: const Icon(Icons.close))],
-      child: ViewBuilder(view: 'user', params: {'id': id}, builder: (context, d, refresh) {
+      child: AdminView(view: 'user', params: {'id': id}, builder: (context, d, refresh) {
         final u = Map<String, dynamic>.from(d['user']);
         return ListView(children: [
           Section(title: '${u['name']}', trailing: Pill('${u['status']}', tone: toneFor(u['status'])), child: Wrap(spacing: 16, runSpacing: 8, children: [

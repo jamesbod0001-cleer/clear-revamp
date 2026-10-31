@@ -1,0 +1,143 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { authorizeProxyRequest } from '../flutterwave-proxy/proxy-policy';
+import { evaluateCharge, verifyAgreementFunding, canPayOut, refundableAmount, partiesAreDistinct, canAcceptFunding } from './funding-check';
+import { resolveBusinessEnv } from './business-env';
+import { listAll } from './list-all';
+
+const META = JSON.stringify({ amount: 1, meta: { cleer_agreement_id: 'a1' } });
+const denied = (m: string, e: string, p?: string | null, h?: string | null) =>
+    assert.throws(() => authorizeProxyRequest(m, e, p, h), { name: 'PROXY_FORBIDDEN' }, `${m} ${e}`);
+
+test('proxy allows every call the app makes', () => {
+    for (const [m, e, p] of [
+        ['GET', '/banks?country=NG'], ['POST', '/banks/account-resolve', '{}'], ['POST', '/customers', '{}'],
+        ['POST', '/payment-methods', '{}'], ['GET', '/payment-methods/pmd_1-a'], ['POST', '/virtual-accounts', META],
+        ['POST', '/charges', META], ['GET', '/charges/chg_1'], ['PUT', '/charges/chg_1', '{"authorization":{"type":"otp"}}'],
+        ['GET', '/charges?virtual_account_id=van_1&page=1&size=10'], ['GET', '/charges?reference=abc&page=1&size=10'],
+    ] as const) assert.equal(authorizeProxyRequest(m, e, p).endpoint, e);
+    assert.deepEqual(authorizeProxyRequest('POST', '/customers', '{}', '{"X-Idempotency-Key":"k"}').headers, { 'X-Idempotency-Key': 'k' });
+});
+
+test('proxy refuses money-out, host escapes and path tricks', () => {
+    for (const e of ['/direct-transfers', '/refunds', '/transfers', '/charges/', '/customers/', '@attacker.com/', '.attacker.com/', '/charges/../refunds', '//attacker.com', '/charges/a/b', '/banks?country=NG&x=1', '/charges/a?x=1']) denied('POST', e, META);
+    denied('DELETE', '/charges/chg_1');
+    denied('POST', '/charges/chg_1', META);
+});
+
+test('proxy refuses unfiltered or unknown charge listing', () => {
+    denied('GET', '/charges');
+    denied('GET', '/charges?page=1&size=100');
+    denied('GET', '/charges?status=succeeded');
+    denied('GET', '/charges?virtual_account_id=');
+    denied('GET', '/charges?reference=a&evil=1');
+});
+
+test('proxy refuses header overrides and unsafe bodies', () => {
+    for (const h of ['{"Authorization":"Bearer x"}', '{"authorization":"x"}', '{"Host":"attacker.com"}', 'not json', '[]', '{"X-Idempotency-Key":1}']) denied('POST', '/customers', '{}', h);
+    denied('PUT', '/charges/chg_1', '{"meta":{"cleer_agreement_id":"other"},"authorization":{}}');
+    denied('PUT', '/charges/chg_1', '{}');
+    denied('POST', '/charges', '{"amount":1}');
+    denied('POST', '/virtual-accounts', 'nope');
+});
+
+const agreement = { id: 'abcd1234-ffff', amount: 1000, currency: 'NGN', senderId: 's', recipientId: 'r' };
+const ref = 'abcd123412345678';
+const good = { id: 'chg_1', status: 'succeeded', amount: 1000, currency: 'NGN', reference: ref, meta: { cleer_agreement_id: agreement.id } };
+
+test('charge check catches underpayment, wrong currency, unpaid and unbound charges', () => {
+    assert.equal(evaluateCharge(good, agreement, ref).ok, true);
+    const reason = (c: any, r = ref) => { const x = evaluateCharge(c, agreement, r); return x.ok ? 'ok' : x.reason; };
+    assert.equal(reason({ ...good, amount: 1 }), 'UNDERPAID');
+    assert.equal(reason({ ...good, amount: undefined }), 'UNDERPAID');
+    assert.equal(reason({ ...good, currency: 'USD' }), 'CURRENCY_MISMATCH');
+    assert.equal(reason({ ...good, status: 'pending' }), 'CHARGE_NOT_SUCCESSFUL');
+    assert.equal(reason(null), 'CHARGE_NOT_FOUND');
+    assert.equal(reason({ ...good, meta: { cleer_agreement_id: 'other' } }), 'CHARGE_NOT_BOUND_TO_AGREEMENT');
+    assert.equal(reason(good, 'otherref'), 'CHARGE_NOT_BOUND_TO_AGREEMENT');
+    assert.equal(reason({ ...good, meta: null, reference: 'zzzz123412345678' }, 'zzzz123412345678'), 'CHARGE_NOT_BOUND_TO_AGREEMENT');
+    assert.equal(reason({ ...good, meta: null }), 'ok');
+});
+
+const deps = (over: any = {}) => ({
+    listSuccessfulTransactions: async () => [{ agreementId: agreement.id, reference: ref, flutterwaveId: 'chg_1' }],
+    listTransactionsByChargeId: async () => [{ agreementId: agreement.id }],
+    fetchCharge: async () => good,
+    listVirtualAccountCharges: async () => [good],
+    ...over,
+});
+
+test('funding verification fails closed', async () => {
+    assert.equal((await verifyAgreementFunding(agreement, deps())).ok, true);
+    assert.deepEqual(await verifyAgreementFunding(agreement, deps({ listSuccessfulTransactions: async () => [] })), { ok: false, reason: 'NO_SUCCESSFUL_TRANSACTION' });
+    assert.deepEqual(await verifyAgreementFunding(agreement, deps({ listTransactionsByChargeId: async () => [{ agreementId: 'other' }] })), { ok: false, reason: 'CHARGE_REUSED' });
+    assert.deepEqual(await verifyAgreementFunding(agreement, deps({ fetchCharge: async () => ({ ...good, amount: 1 }) })), { ok: false, reason: 'UNDERPAID' });
+    await assert.rejects(verifyAgreementFunding(agreement, deps({ fetchCharge: async () => { throw new Error('boom'); } })));
+});
+
+test('funding verification resolves bank-transfer virtual accounts', async () => {
+    const r = await verifyAgreementFunding(agreement, deps({
+        listSuccessfulTransactions: async () => [{ agreementId: agreement.id, reference: ref, flutterwaveId: 'van_1' }],
+        listVirtualAccountCharges: async () => [{ ...good, status: 'pending' }, good],
+    }));
+    assert.equal(r.ok, true);
+});
+
+test('payout cap covers overpaying milestones and agreement edits', () => {
+    assert.equal(canPayOut(1000, [], 1000, 1000), true);
+    assert.equal(canPayOut(1000, [], 5000, 1000) , true);
+    assert.equal(canPayOut(5000, [], 5000, 1000), false);
+    assert.equal(canPayOut(600, [{ status: 'SUCCESSFUL', amount: 500 }], 1000, 1000), false);
+    assert.equal(canPayOut(500, [{ status: 'FAILED', amount: 500 }, { status: 'PENDING', amount: 500 }], 1000, 1000), true);
+    assert.equal(canPayOut(0, [], 1000, 1000), false);
+});
+
+test('refunds stop once the seller has been paid', () => {
+    assert.equal(refundableAmount('RELEASED', 1000, 1000, [], false), 0);
+    assert.equal(refundableAmount('PROCESSING_RELEASE', 1000, 1000, [], false), 0);
+    assert.equal(refundableAmount('IN_PROGRESS', 1000, 1000, [{ status: 'PENDING', amount: 1000 }], false), 0);
+    assert.equal(refundableAmount('IN_PROGRESS', 1000, 1000, [], false), 1000);
+    assert.equal(refundableAmount('IN_PROGRESS', 9999, 1000, [], false), 1000);
+    assert.equal(refundableAmount('IN_PROGRESS', 1000, 1000, [{ status: 'SUCCESSFUL', amount: 400 }], true), 600);
+});
+
+test('self-dealing and late funding are refused', () => {
+    assert.equal(partiesAreDistinct(agreement), true);
+    assert.equal(partiesAreDistinct({ ...agreement, recipientId: 's' }), false);
+    assert.equal(partiesAreDistinct({ ...agreement, recipientId: null }), false);
+    assert.equal(partiesAreDistinct({ ...agreement, senderId: null, initiatorId: 'i', initiatorRole: 'SENDER' }), true);
+    for (const s of ['CANCELLED', 'REJECTED', 'RELEASED', 'DISPUTED', null]) assert.equal(canAcceptFunding(s), false);
+    for (const s of ['DRAFT', 'AWAITING_FUNDING', 'AWAITING_RECIPIENT']) assert.equal(canAcceptFunding(s), true);
+});
+
+test('hosted deploys must declare the environment', () => {
+    assert.equal(resolveBusinessEnv({}), 'sandbox');
+    assert.equal(resolveBusinessEnv({ AWS_BRANCH: 'main', AMPLIFY_DATA_BUSINESS_ENV: 'prod' }), 'prod');
+    assert.throws(() => resolveBusinessEnv({ AWS_BRANCH: 'main' }));
+    assert.throws(() => resolveBusinessEnv({ AMPLIFY_DATA_BUSINESS_ENV: 'production' }));
+});
+
+test('listAll follows every page and surfaces errors', async () => {
+    const pages: any = { start: { data: [], nextToken: 'b' }, b: { data: [1], nextToken: 'c' }, c: { data: [2] } };
+    assert.deepEqual(await listAll<number>(async (t) => pages[t ?? 'start']), [1, 2]);
+    await assert.rejects(listAll(async () => ({ errors: ['x'] })));
+});
+
+test('refund ceiling follows the charge and what the seller was paid', async () => {
+    const { refundCeiling } = await import('./funding-check');
+    assert.equal(refundCeiling('IN_PROGRESS', 1020, [], false), 1020);
+    assert.equal(refundCeiling('RELEASED', 1020, [], false), 0);
+    assert.equal(refundCeiling('IN_PROGRESS', 1020, [{ status: 'SUCCESSFUL', amount: 100 }], false), 0);
+    assert.equal(refundCeiling('IN_PROGRESS', 1020, [{ status: 'SUCCESSFUL', amount: 100 }], true), 920);
+    assert.equal(refundCeiling('IN_PROGRESS', 1020, [{ status: 'FAILED', amount: 100 }], false), 1020);
+});
+
+test('conditional update reports a lost race instead of throwing', async () => {
+    const { updateAgreementIfStatus } = await import('./conditional-update');
+    assert.equal(await updateAgreementIfStatus({ graphql: async () => ({ data: {} }) }, { id: 'a' }, 'FUNDED'), true);
+    assert.equal(await updateAgreementIfStatus({ graphql: async () => ({ errors: [{}] }) }, { id: 'a' }, 'FUNDED'), false);
+    assert.equal(await updateAgreementIfStatus({ graphql: async () => { throw { errors: [{}] }; } }, { id: 'a' }, 'FUNDED'), false);
+    let sent: any;
+    await updateAgreementIfStatus({ graphql: async (q: any) => { sent = q; return {}; } }, { id: 'a' }, 'FUNDED');
+    assert.deepEqual(sent.variables.condition, { status: { eq: 'FUNDED' } });
+});

@@ -1,4 +1,5 @@
 import { defineFunction } from '@aws-amplify/backend';
+import { resolveBusinessEnv } from '../shared/business-env';
 
 export const storefrontAction = defineFunction({
   name: 'storefront-action',
@@ -7,6 +8,6 @@ export const storefrontAction = defineFunction({
   timeoutSeconds: 15,
   resourceGroupName: 'data',
   environment: {
-    AMPLIFY_DATA_BUSINESS_ENV: process.env.AMPLIFY_DATA_BUSINESS_ENV || (process.env.AWS_BRANCH === 'main' || process.env.BRANCH_NAME === 'main' ? 'prod' : 'sandbox'),
+    AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
   },
 });

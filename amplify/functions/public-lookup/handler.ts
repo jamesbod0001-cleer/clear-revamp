@@ -17,7 +17,7 @@ const fail = (code: string, msg: string): never => { const e = new Error(`${code
  *  verifyLink  {url}          → GENUINE | EXPIRED | REVOKED | NOT_FOUND | NOT_CLEER | LOOKALIKE
  * Protect with the WAF rate rule (see HANDOFF v3).
  */
-export const handler: Schema['publicLookup']['functionHandler'] = async (event) => {
+export const handler = async (event: any): Promise<string | undefined> => {
   const p = typeof event.arguments.params === 'string' ? JSON.parse(event.arguments.params) : (event.arguments.params ?? {});
   switch (event.arguments.kind) {
     case 'paymentLink': {

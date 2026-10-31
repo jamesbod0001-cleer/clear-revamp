@@ -5,6 +5,7 @@ import { env } from '$amplify/env/flutterwave-proxy';
 import { Logger } from "@aws-lambda-powertools/logger";
 import { getBaseUrl, getAccessToken as fetchNewToken } from "../shared/flutterwave.client";
 import { guardFunding } from './limit-guard';
+import { authorizeProxyRequest } from './proxy-policy';
 
 const logger = new Logger({ logLevel: "INFO", serviceName: "flutterwave-proxy" });
 
@@ -12,36 +13,35 @@ let cachedToken: string | null = null;
 let tokenExpiryTime = 0;
 
 export const handler: Schema["flutterwaveProxy"]["functionHandler"] = async (event) => {
-  const { method, endpoint, payload, headers } = event.arguments;
-  logger.info("--- PROXY INVOCATION START ---", { method, endpoint, environment: env.AMPLIFY_DATA_BUSINESS_ENV || 'sandbox', payload_preview: sanitizePayloadForLog(payload) });
+  const { method: rawMethod, endpoint: rawEndpoint, payload, headers } = event.arguments;
+  const route = String(rawEndpoint).split('?')[0];
+  logger.info("--- PROXY INVOCATION START ---", { method: rawMethod, endpoint: route, environment: env.AMPLIFY_DATA_BUSINESS_ENV });
+
+  let request;
+  try {
+    request = authorizeProxyRequest(rawMethod, rawEndpoint, payload, headers);
+  } catch (error: any) {
+    logger.error('PROXY_FORBIDDEN', { method: rawMethod, route });
+    throw error;
+  }
+  const { method, endpoint } = request;
 
   // v5: money-in calls must reference an agreement whose parties are within their account limits.
   // Throws "LIMIT_EXCEEDED|…" / "AGREEMENT_REQUIRED|…" — passed straight to the app.
-  const cleanHeaders = await guardFunding(method, endpoint, headers, event.identity, payload);
+  const cleanHeaders = await guardFunding(method, endpoint, JSON.stringify(request.headers), event.identity, payload);
 
   try {
     const responseData = await executeWithTokenRetry(method, endpoint, payload, cleanHeaders);
-    logger.info("Proxy request successful", { endpoint });
+    logger.info("Proxy request successful", { route });
     return JSON.stringify(responseData);
   } catch (error: any) {
-    logger.error(`[Proxy Error] Code: ${error.name || 'UNKNOWN'}`, { error_message: error.message, validation_errors: error.validationErrors, endpoint, stack: error.stack });
+    logger.error(`[Proxy Error] Code: ${error.name || 'UNKNOWN'}`, { error_message: error.message, route });
     if (error.name && error.name !== 'Error') throw error;
     const fallbackError = new Error('Payment gateway error.');
     fallbackError.name = '500';
     throw fallbackError;
   }
 };
-
-function sanitizePayloadForLog(payloadStr?: string | null): string | null {
-  if (!payloadStr) return null;
-  try {
-    const parsed = JSON.parse(payloadStr);
-    if (parsed.card) parsed.card = { ...parsed.card, encrypted_card_number: '***', encrypted_cvv: '***' };
-    return JSON.stringify(parsed);
-  } catch {
-    return '[Unparseable Payload]';
-  }
-}
 
 async function executeWithTokenRetry(method: string, endpoint: string, payload?: string | null, headers?: string | null) {
   let token = await getAccessToken();
@@ -64,7 +64,7 @@ async function executeWithTokenRetry(method: string, endpoint: string, payload?:
 async function getAccessToken(): Promise<string> {
   const now = Date.now();
   if (cachedToken && now < tokenExpiryTime) return cachedToken;
-  const environment = env.AMPLIFY_DATA_BUSINESS_ENV || 'sandbox';
+  const environment = env.AMPLIFY_DATA_BUSINESS_ENV!;
   const token = await fetchNewToken({
     clientId: environment === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!,
     clientSecret: environment === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
@@ -76,15 +76,10 @@ async function getAccessToken(): Promise<string> {
 }
 
 async function proxyRequest(method: string, endpoint: string, token: string, payload?: string | null, customHeadersStr?: string | null) {
-  const environment = env.AMPLIFY_DATA_BUSINESS_ENV || 'sandbox';
+  const environment = env.AMPLIFY_DATA_BUSINESS_ENV!;
   const url = `${getBaseUrl(environment)}${endpoint}`;
-  logger.info(`Sending ${method} request to Flutterwave: ${url}`, { environment, payload: sanitizePayloadForLog(payload) });
-
-  const requestHeaders: Record<string, string> = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
-  if (customHeadersStr) {
-    try { Object.assign(requestHeaders, JSON.parse(customHeadersStr)); }
-    catch { logger.warn("Failed to parse custom headers", { customHeadersStr }); }
-  }
+  // Authorization is set last so caller headers can never replace it.
+  const requestHeaders: Record<string, string> = { ...(customHeadersStr ? JSON.parse(customHeadersStr) : {}), 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
   const options: RequestInit = { method, headers: requestHeaders };
   if (payload && (method === 'POST' || method === 'PUT')) options.body = payload;
 
@@ -93,7 +88,7 @@ async function proxyRequest(method: string, endpoint: string, token: string, pay
   let data: any = {};
   try { data = JSON.parse(textData); }
   catch {
-    logger.error("Non-JSON response from Flutterwave", { status: response.status, raw_response: textData });
+    logger.error("Non-JSON response from Flutterwave", { status: response.status });
     const parseError = new Error(`Flutterwave returned non-JSON response (HTTP ${response.status})`);
     parseError.name = response.status.toString();
     throw parseError;
@@ -102,12 +97,12 @@ async function proxyRequest(method: string, endpoint: string, token: string, pay
   if (!response.ok || data.status === 'failed') {
     const fwCode = String(data?.error?.code || data?.code || response.status || 'FW_UNKNOWN_ERROR');
     const fwMessage = data?.error?.message || data?.message || 'Flutterwave transaction failed';
-    logger.warn("Flutterwave returned an error response", { http_status: response.status, fw_code: fwCode, fw_message: fwMessage, response_body: data, endpoint, sanitized_payload: sanitizePayloadForLog(payload) });
+    logger.warn("Flutterwave returned an error response", { http_status: response.status, fw_code: fwCode, fw_message: fwMessage });
     const error = new Error(fwMessage);
     error.name = fwCode;
     if (data?.errors) (error as any).validationErrors = JSON.stringify(data.errors);
     throw error;
   }
-  logger.info("Flutterwave responded successfully", { http_status: response.status, endpoint });
+  logger.info("Flutterwave responded successfully", { http_status: response.status });
   return data;
 }

@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/v7/cancel_providers.dart';
 import 'dart:async';
 
 import 'package:cleer/routing/routes.dart';
@@ -40,8 +41,9 @@ class DeliveredItemCard extends HookConsumerWidget {
     final checks = useState<Set<int>>({});
     final releasing = ref.watch(releaseFundsViewModelProvider(agreement.id!)).isLoading;
 
-    final paused = agreement.autoReleaseBlocked ?? false;
-    final window = Duration(seconds: agreement.inspectionWindowSec ?? CleerRules.inspectionStandard.inSeconds);
+    final serverState = ref.watch(cancelOptionsProvider(agreement.id!)).value;
+    final paused = serverState?.autoReleaseBlocked ?? false;
+    final window = Duration(seconds: serverState?.inspectionWindowSec ?? CleerRules.inspectionStandard.inSeconds);
     final left = agreement.autoReleaseRemaining(now.value) ?? Duration.zero;
     final phase = urgencyPhase(left: left, window: window, paused: paused);
     final p = _palette[phase]!;

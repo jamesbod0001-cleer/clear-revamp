@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from './write-guard-rules';
+
+const funded = {
+    status: 'READY_FOR_RELEASE', senderId: 'buyer', recipientId: 'seller', amount: 1000, currency: 'NGN',
+    recipientAccountNumber: '0123456789', recipientBankCode: '058', participants: ['buyer', 'seller'],
+};
+
+test('only the sender can release', () => {
+    assert.equal(checkAgreementUpdate({ status: 'PROCESSING_RELEASE' }, funded, 'seller'), 'ONLY_SENDER_CAN_RELEASE');
+    assert.equal(checkAgreementUpdate({ status: 'PROCESSING_RELEASE' }, funded, 'buyer'), null);
+    assert.equal(checkAgreementUpdate({ status: 'PROCESSING_RELEASE' }, { ...funded, senderId: null }, 'seller'), 'ONLY_SENDER_CAN_RELEASE');
+});
+
+test('payout account and parties are locked after draft', () => {
+    for (const field of ['recipientAccountNumber', 'recipientBankCode', 'senderId', 'recipientId', 'amount']) {
+        assert.equal(checkAgreementUpdate({ [field]: 'x' }, funded, 'seller'), `LOCKED_FIELD_${field}`);
+    }
+    assert.equal(checkAgreementUpdate({ participants: ['seller', 'friend'] }, funded, 'seller'), 'LOCKED_FIELD_participants');
+    assert.equal(checkAgreementUpdate({ recipientAccountNumber: 'x' }, { ...funded, status: 'AWAITING_RECIPIENT' }, 'joiner'), 'LOCKED_FIELD_recipientAccountNumber');
+    assert.equal(checkAgreementUpdate({ amount: 5 }, { ...funded, status: 'DRAFT' }, 'seller'), null);
+});
+
+test('the whole row the app sends passes, including null relations', () => {
+    assert.equal(checkAgreementUpdate({ ...funded, senderId: null, description: 'new' }, funded, 'seller'), null);
+    assert.equal(checkAgreementUpdate({ senderId: 'friend' }, { ...funded, senderId: null }, 'seller'), 'LOCKED_FIELD_senderId');
+});
+
+test('every status path the app uses is allowed', () => {
+    const paths: [string, string][] = [
+        ['DRAFT', 'AWAITING_FUNDING'], ['DRAFT', 'AWAITING_RECIPIENT'], ['AWAITING_FUNDING', 'FUNDED'],
+        ['AWAITING_RECIPIENT', 'FUNDED'], ['AWAITING_RECIPIENT', 'REJECTED'], ['AWAITING_FUNDING', 'CANCELLED'],
+        ['AWAITING_RECIPIENT', 'CANCELLED'], ['FUNDED', 'IN_PROGRESS'], ['IN_PROGRESS', 'READY_FOR_RELEASE'],
+        ['IN_PROGRESS', 'DISPUTED'], ['READY_FOR_RELEASE', 'DISPUTED'], ['PROCESSING_RELEASE', 'DISPUTED'],
+    ];
+    for (const [from, to] of paths) assert.equal(checkAgreementUpdate({ status: to }, { ...funded, status: from }, 'buyer'), null, `${from}->${to}`);
+});
+
+test('forged status paths are refused', () => {
+    const paths: [string, string][] = [
+        ['IN_PROGRESS', 'CANCELLED'], ['FUNDED', 'CANCELLED'], ['READY_FOR_RELEASE', 'REJECTED'],
+        ['IN_PROGRESS', 'PROCESSING_RELEASE'], ['DRAFT', 'FUNDED'], ['DISPUTED', 'READY_FOR_RELEASE'],
+        ['RELEASED', 'CANCELLED'], ['PROCESSING_RELEASE', 'RELEASED'], ['CANCELLED', 'FUNDED'],
+    ];
+    for (const [from, to] of paths) assert.match(checkAgreementUpdate({ status: to }, { ...funded, status: from }, 'buyer') ?? '', /ILLEGAL_TRANSITION/, `${from}->${to}`);
+});
+
+test('milestone release follows the parent agreement sender', () => {
+    const milestone = { status: 'READY_FOR_RELEASE', amount: 100, agreementId: 'a1' };
+    const parent = { ...funded, status: 'IN_PROGRESS' };
+    assert.equal(checkMilestoneUpdate({ status: 'PROCESSING_RELEASE' }, milestone, parent, 'seller'), 'ONLY_SENDER_CAN_RELEASE');
+    assert.equal(checkMilestoneUpdate({ status: 'PROCESSING_RELEASE' }, milestone, parent, 'buyer'), null);
+    assert.equal(checkMilestoneUpdate({ amount: 900 }, milestone, parent, 'seller'), 'LOCKED_FIELD_amount');
+    assert.equal(checkMilestoneUpdate({ agreementId: 'a2' }, milestone, parent, 'seller'), 'LOCKED_FIELD_agreementId');
+    assert.equal(checkMilestoneUpdate({ status: 'RELEASED' }, milestone, parent, 'buyer'), 'ILLEGAL_TRANSITION_READY_FOR_RELEASE_TO_RELEASED');
+    assert.equal(checkMilestoneUpdate({}, milestone, null, 'buyer'), 'NOT_FOUND');
+});
+
+test('static rules', () => {
+    assert.equal(checkStatic('listPayoutDestinations', { filter: { userId: { eq: 'me' } } }, 'me'), null);
+    assert.equal(checkStatic('listPayoutDestinations', {}, 'me'), 'FILTER_BY_OWN_USER_REQUIRED');
+    assert.equal(checkStatic('listPayoutDestinations', { filter: { userId: { eq: 'you' } } }, 'me'), 'FILTER_BY_OWN_USER_REQUIRED');
+    assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me' } }, 'me'), null);
+    assert.equal(checkStatic('createAgreement', { input: { status: 'FUNDED', initiatorId: 'me' } }, 'me'), 'MUST_START_AS_DRAFT');
+    assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'you' } }, 'me'), 'INITIATOR_MUST_BE_CALLER');
+    assert.equal(checkStatic('createMilestone', { input: { status: 'RELEASED' } }, 'me'), 'MUST_START_AS_PENDING');
+    for (const f of ['createPayout', 'updatePayout', 'deletePayout', 'createRefund', 'deleteAgreement', 'updateDispute']) {
+        assert.match(checkStatic(f, { input: {} }, 'me') ?? '', /CLIENT_WRITE_DENIED/);
+    }
+});
+
+test('only clear refusals count as definite payout failures', async () => {
+    const { isDefiniteFailure } = await import('./payout-outcome');
+    assert.equal(isDefiniteFailure(400, null), true);
+    assert.equal(isDefiniteFailure(200, { status: 'failed' }), true);
+    for (const status of [500, 502, 503, 504, 408, 409]) assert.equal(isDefiniteFailure(status, null), false, String(status));
+    assert.equal(isDefiniteFailure(200, null), false);
+});
+
+test('delivery progress cannot be rewound or cleared', () => {
+    const shipped = { ...funded, status: 'IN_PROGRESS', physicalDeliveryContext: { status: 'IN_TRANSIT' } };
+    assert.equal(checkAgreementUpdate({ physicalDeliveryContext: { status: 'AWAITING_PACKAGING' } }, shipped, 'buyer'), 'DELIVERY_CANNOT_GO_BACK');
+    assert.equal(checkAgreementUpdate({ physicalDeliveryContext: null }, shipped, 'buyer'), 'DELIVERY_CANNOT_GO_BACK');
+    assert.equal(checkAgreementUpdate({ physicalDeliveryContext: { status: 'IN_TRANSIT' } }, shipped, 'buyer'), null);
+    assert.equal(checkAgreementUpdate({ description: 'x' }, shipped, 'buyer'), null);
+    const packing = { ...funded, status: 'IN_PROGRESS', physicalDeliveryContext: { status: 'AWAITING_PACKAGING' } };
+    assert.equal(checkAgreementUpdate({ physicalDeliveryContext: { status: 'AWAITING_DISPATCH' } }, packing, 'seller'), null);
+});
+
+test('settings that affect release timing and fees lock after draft', () => {
+    for (const field of ['inspectionWindowSec', 'isPerishable', 'deliveryMethod', 'feeBearer', 'expectedReleaseDate']) {
+        assert.equal(checkAgreementUpdate({ [field]: 1 }, funded, 'seller'), `LOCKED_FIELD_${field}`);
+    }
+});

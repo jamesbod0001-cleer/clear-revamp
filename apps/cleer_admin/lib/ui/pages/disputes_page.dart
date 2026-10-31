@@ -13,7 +13,7 @@ class DisputesPage extends HookWidget {
     return PageScaffold(
       title: 'Disputes',
       actions: [SegmentedButton<String>(segments: const [ButtonSegment(value: 'OPEN', label: Text('Open')), ButtonSegment(value: 'UNDER_REVIEW', label: Text('In review')), ButtonSegment(value: 'RESOLVED', label: Text('Resolved'))], selected: {status.value}, onSelectionChanged: (s) => status.value = s.first)],
-      child: ViewBuilder(view: 'disputes', params: {'status': status.value}, builder: (context, d, _) {
+      child: AdminView(view: 'disputes', params: {'status': status.value}, builder: (context, d, _) {
         final rows = List<Map>.from(d)..sort((a, b) => (b['priority'] == 'HIGH' ? 1 : 0).compareTo(a['priority'] == 'HIGH' ? 1 : 0));
         if (rows.isEmpty) return const Center(child: Text('Nothing here.'));
         return Card(child: ListView.separated(itemCount: rows.length, separatorBuilder: (_, __) => const Divider(height: 1), itemBuilder: (_, i) {
@@ -45,7 +45,7 @@ class DisputeDetailPage extends ConsumerWidget {
     return PageScaffold(
       title: 'Dispute',
       actions: [IconButton(onPressed: () => context.go('/disputes'), icon: const Icon(Icons.close))],
-      child: ViewBuilder(view: 'dispute', params: {'id': id}, builder: (context, d, refresh) {
+      child: AdminView(view: 'dispute', params: {'id': id}, builder: (context, d, refresh) {
         final dp = Map<String, dynamic>.from(d['dispute']);
         final a = Map<String, dynamic>.from(d['agreement'] ?? {});
         final open = dp['status'] != 'RESOLVED' && dp['status'] != 'DISMISSED';

@@ -56,7 +56,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     const selfUrl = `https://${event.requestContext.domainName}${event.rawPath}?${event.rawQueryString}`;
     if (!target) return m.voiceSay ? m.voiceSay('There is no active Cleer delivery for this number. Goodbye.') : { statusCode: 200, body: '' };
     if (!msg.text) {
-      const prompt = `Cleer delivery ${target.riderRef.split('').join(' ')}. Press 1 if you have picked up the item. Press 2 if you are on the way. Press 3 then the buyer's six digit code then hash if delivered. Press 4 to report a problem.`;
+      const prompt = `Cleer delivery ${(target.riderRef ?? '').split('').join(' ')}. Press 1 if you have picked up the item. Press 2 if you are on the way. Press 3 then the buyer's six digit code then hash if delivered. Press 4 to report a problem.`;
       return m.voiceMenu ? m.voiceMenu(prompt, selfUrl) : { statusCode: 200, body: '' };
     }
     const res = await apply(target, msg.text[0], msg.text.slice(1).replace('#', ''), src);

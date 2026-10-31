@@ -104,7 +104,7 @@ class ReceiptScreen extends ConsumerWidget {
             PdfActions(
               title: 'Receipt #${m['code']}',
               filename: 'cleer-receipt-${m['code']}.pdf',
-              build: () => CleerPdf.receipt(m, counterpartyName: counterpartyName, holderName: holder, rows: rows, statusLabel: st.$1),
+              buildPdf: () => CleerPdf.receipt(m, counterpartyName: counterpartyName, holderName: holder, rows: rows, statusLabel: st.$1),
             ),
           ]);
         },
@@ -182,7 +182,7 @@ class StatementScreen extends ConsumerWidget {
         data: (m) {
           final rows = ((m['rows'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
           return ListView(padding: const EdgeInsets.all(16), children: [
-            PdfActions(title: '$title statement', filename: 'cleer-statement-$month.pdf', build: () => CleerPdf.statement(m, holderName: holder.isEmpty ? 'Cleer account' : holder, monthLabel: title)),
+            PdfActions(title: '$title statement', filename: 'cleer-statement-$month.pdf', buildPdf: () => CleerPdf.statement(m, holderName: holder.isEmpty ? 'Cleer account' : holder, monthLabel: title)),
             Align(alignment: Alignment.center, child: TextButton.icon(
               onPressed: () async {
                 try {

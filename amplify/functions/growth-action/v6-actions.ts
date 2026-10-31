@@ -140,7 +140,7 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (open) return { status: 'REQUESTED', requestedAt: open.requestedAt };
       const { data: r } = await client.models.DataExportRequest.create({ userId: sub, participants: [sub], status: 'REQUESTED', email: me.email ?? null, requestedAt: now.toISOString() });
       await client.models.ExceptionCase.create({ kind: 'DATA_EXPORT', severity: 'LOW', status: 'OPEN', userId: sub, summary: 'NDPA data export requested · send within 72h', suggestedAction: 'Run the export job and email the archive', createdAt: now.toISOString() });
-      await createActivityRecord(client, sub, 'ACCOUNT', 'Data export requested', `We’ll email ${me.email ?? 'you'} within 72 hours.`);
+      await createActivityRecord(client, sub, 'PAYMENT', 'Data export requested', `We’ll email ${me.email ?? 'you'} within 72 hours.`);
       return { status: r.status, requestedAt: r.requestedAt };
     }
   }

@@ -32,8 +32,8 @@ class PageScaffold extends StatelessWidget {
 }
 
 /// Loads an adminQuery view and renders it; shows errors with retry.
-class ViewBuilder extends ConsumerWidget {
-  const ViewBuilder({super.key, required this.view, this.params = const {}, required this.builder});
+class AdminView extends ConsumerWidget {
+  const AdminView({super.key, required this.view, this.params = const {}, required this.builder});
   final String view;
   final Map<String, dynamic> params;
   final Widget Function(BuildContext, dynamic data, VoidCallback refresh) builder;

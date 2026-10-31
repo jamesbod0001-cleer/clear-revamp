@@ -73,9 +73,9 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
       // AWAITING_FUNDING and gives the buyer 48h to pay. Older pay-first agreements keep the old path below.
       if (agreement.initiatorRole == InitiatorRole.sender &&
           agreement.status == AgreementStatus.awaitingRecipient) {
-        final r = await acceptAsSeller(ref, agreement.id);
+        final r = await acceptAsSeller(ref, agreement.id!);
         if (r['accepted'] == true) {
-          final fresh = await ref.read(agreementUseCaseProvider.notifier).getAgreement(agreement.id);
+          final fresh = await ref.read(agreementUseCaseProvider.notifier).getAgreement(agreement.id!);
           agreement = fresh.getOrNull() ?? agreement.copyWith(status: AgreementStatus.awaitingFunding);
           return state.value!.copyWith(agreement: agreement, currentStep: AcceptAgreementStep.success);
         }

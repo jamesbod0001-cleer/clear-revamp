@@ -1,4 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
+import { resolveBusinessEnv } from '../shared/business-env';
 
 export const verifyIdentity = defineFunction({
   name: 'verify-identity',
@@ -7,7 +8,7 @@ export const verifyIdentity = defineFunction({
   timeoutSeconds: 30,
   resourceGroupName: 'data',
   environment: {
-    AMPLIFY_DATA_BUSINESS_ENV: process.env.AMPLIFY_DATA_BUSINESS_ENV || (process.env.AWS_BRANCH === 'main' || process.env.BRANCH_NAME === 'main' ? 'prod' : 'sandbox'),
+    AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     IDENTITY_PROVIDER: process.env.IDENTITY_PROVIDER || 'mock',
     IDENTITY_BASE_URL: process.env.IDENTITY_BASE_URL || '',
     IDENTITY_LIVENESS_PATH: process.env.IDENTITY_LIVENESS_PATH || '',

@@ -21,7 +21,7 @@ class TransactionsPage extends HookWidget {
         const SizedBox(width: 8),
         DropdownButton<String>(value: status.value, items: [for (final s in _statuses) DropdownMenuItem(value: s, child: Text(s.isEmpty ? 'All statuses' : s))], onChanged: (v) => status.value = v ?? ''),
       ],
-      child: ViewBuilder(view: 'transactions', params: {if (status.value.isNotEmpty) 'status': status.value, if (q.value.isNotEmpty) 'q': q.value}, builder: (context, d, _) {
+      child: AdminView(view: 'transactions', params: {if (status.value.isNotEmpty) 'status': status.value, if (q.value.isNotEmpty) 'q': q.value}, builder: (context, d, _) {
         final rows = List<Map>.from(d);
         if (rows.isEmpty) return const Center(child: Text('No transactions match.'));
         return Card(child: ListView.separated(itemCount: rows.length, separatorBuilder: (_, __) => const Divider(height: 1), itemBuilder: (_, i) {
@@ -55,7 +55,7 @@ class TransactionDetailPage extends HookConsumerWidget {
         if (s?.can('pii.reveal') == true) TextButton.icon(onPressed: () => reveal.value = !reveal.value, icon: Icon(reveal.value ? Icons.visibility_off : Icons.visibility), label: Text(reveal.value ? 'Hide details' : 'Reveal details (audited)')),
         IconButton(onPressed: () => context.go('/transactions'), icon: const Icon(Icons.close)),
       ],
-      child: ViewBuilder(view: 'transaction', params: {'id': id, 'reveal': reveal.value}, builder: (context, d, refresh) {
+      child: AdminView(view: 'transaction', params: {'id': id, 'reveal': reveal.value}, builder: (context, d, refresh) {
         final a = Map<String, dynamic>.from(d['agreement']);
         Widget party(String label, Map? u) => Expanded(child: Section(title: label, child: u == null ? const Text('—') : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${u['name']}', style: const TextStyle(fontWeight: FontWeight.w600)), Text('${u['phone']}'),
