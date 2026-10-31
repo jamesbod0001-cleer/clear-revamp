@@ -17,7 +17,7 @@ class VerifyPhoneNumberViewModel extends _$VerifyPhoneNumberViewModel {
   }
 
   Future<void> verifyPhoneNumber(String phoneNumber, String code) async {
-    _log.info('Attempting to verify phone number for user: $phoneNumber');
+    _log.info('Attempting to verify phone number');
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       final result = await ref
@@ -31,13 +31,13 @@ class VerifyPhoneNumberViewModel extends _$VerifyPhoneNumberViewModel {
       return result.fold(
         (result) {
           _log.info(
-            'Successfully verified phone number for user: $phoneNumber',
+            'Successfully verified phone number',
           );
           return result;
         },
         (failure) {
           _log.error(
-            'Error verifying phone number for user: $phoneNumber',
+            'Error verifying phone number',
             failure,
           );
           throw failure;

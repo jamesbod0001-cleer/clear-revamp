@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -52,8 +53,8 @@ class AgreementChatScreen extends HookConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(backgroundColor: const Color(0xFFF6F7F9), title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(other?.firstName ?? tr.chat, style: context.typo.titleMedium),
         if (agreement != null) Text(agreement.description, style: context.typo.bodySmall, overflow: TextOverflow.ellipsis),
       ])),
@@ -100,9 +101,9 @@ class _Msg extends StatelessWidget {
     if (m.kind == ChatKind.warning || m.kind == ChatKind.system) {
       return Container(
         margin: const EdgeInsets.symmetric(vertical: 8), padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: m.kind == ChatKind.warning ? const Color(0xFFFBEEF2) : context.color.grayComponent, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: m.kind == ChatKind.warning ? AppColors.errorLight : context.color.grayComponent, borderRadius: BorderRadius.circular(12)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          PhosphorIcon(m.kind == ChatKind.warning ? PhosphorIcons.warning(PhosphorIconsStyle.fill) : PhosphorIcons.info(), size: 18, color: m.kind == ChatKind.warning ? const Color(0xFF9F1B1D) : null),
+          PhosphorIcon(m.kind == ChatKind.warning ? PhosphorIcons.warning(PhosphorIconsStyle.fill) : PhosphorIcons.info(), size: 18, color: m.kind == ChatKind.warning ? AppColors.error : null),
           const Gap(8), Expanded(child: Text(m.body ?? '', style: context.typo.bodySmall)),
         ]),
       );
@@ -111,7 +112,7 @@ class _Msg extends StatelessWidget {
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.all(10), constraints: const BoxConstraints(maxWidth: 290),
-        decoration: BoxDecoration(color: mine ? context.color.secondary : context.color.white, borderRadius: BorderRadius.circular(14), border: m.flagged ? Border.all(color: const Color(0xFF9F1B1D)) : Border.all(color: context.color.outline)),
+        decoration: BoxDecoration(color: mine ? context.color.secondary : context.color.white, borderRadius: BorderRadius.circular(14), border: m.flagged ? Border.all(color: AppColors.error) : Border.all(color: context.color.outline)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           if (m.photoKey != null) SizedBox(width: 200, height: 200, child: ProofThumbs(keys: [m.photoKey!])),
           if (m.body != null) Text(m.body!, style: context.typo.bodyMedium.copyWith(color: mine ? context.color.white : null)),

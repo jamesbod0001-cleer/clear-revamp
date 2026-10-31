@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -49,7 +50,7 @@ class RateCounterpartySheet extends HookConsumerWidget {
                 onPressed: () => stars.value = i,
                 icon: PhosphorIcon(
                   PhosphorIcons.star(i <= stars.value ? PhosphorIconsStyle.fill : PhosphorIconsStyle.regular),
-                  color: i <= stars.value ? const Color(0xFFE8A317) : context.color.grey300,
+                  color: i <= stars.value ? AppColors.amberBright : context.color.grey300,
                   size: 32,
                 ),
               ),

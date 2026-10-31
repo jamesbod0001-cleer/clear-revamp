@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
@@ -35,7 +36,7 @@ class PasswordValidationChecklist extends HookWidget {
     final (label, color) = switch (p.isEmpty ? 0 : met) {
       0 => (tr.useAMixOfLettersAnd, context.color.grey500),
       1 => (tr.weakPassword, context.color.error),
-      2 => (tr.fairPassword, const Color(0xFFB86E00)),
+      2 => (tr.fairPassword, AppColors.amberStrong),
       3 => (tr.goodPassword, context.color.green700),
       _ => (tr.strongPassword, context.color.success),
     };

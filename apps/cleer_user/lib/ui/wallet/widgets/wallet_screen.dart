@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/wallet/wallet_provider.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
@@ -20,14 +21,14 @@ class WalletComingSoonScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFF6F7F9),
-        appBar: AppBar(title: Text(tr.cleerWallet), backgroundColor: const Color(0xFFF6F7F9)),
+        backgroundColor: AppColors.surfaceMuted,
+        appBar: AppBar(title: Text(tr.cleerWallet), backgroundColor: AppColors.surfaceMuted),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr.comingSoon, style: context.typo.bodySmall.copyWith(color: const Color(0xFFEBDBC7), letterSpacing: 1, fontWeight: FontWeight.w600)),
+              Text(tr.comingSoon, style: context.typo.bodySmall.copyWith(color: AppColors.warningLight, letterSpacing: 1, fontWeight: FontWeight.w600)),
               const Gap(10),
               Text(tr.keepReleasedMoneyInCleerAnd, style: context.typo.titleLarge.copyWith(color: Colors.white)),
               const Gap(8),
@@ -54,8 +55,8 @@ class WalletScreen extends ConsumerWidget {
     final async = ref.watch(walletProvider);
     final n = NumberFormat('#,##0');
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: Text(tr.cleerWallet), backgroundColor: const Color(0xFFF6F7F9)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(title: Text(tr.cleerWallet), backgroundColor: AppColors.surfaceMuted),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => Center(child: Text(tr.couldnTLoadYourWallet)),

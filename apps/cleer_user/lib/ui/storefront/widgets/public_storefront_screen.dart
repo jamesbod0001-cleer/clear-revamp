@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
@@ -21,8 +22,8 @@ class PublicStorefrontScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(publicStorefrontProvider(handle));
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(backgroundColor: const Color(0xFFF6F7F9), title: Text(async.value?.name ?? tr.storefront)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Text(async.value?.name ?? tr.storefront)),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(failureText(e))),

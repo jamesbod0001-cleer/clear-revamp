@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/routing/routes.dart';
@@ -26,8 +27,8 @@ class PaymentLinkDetailScreen extends StatelessWidget {
 
     final amount = link.amount == null ? tr.buyerSetsAmount : '₦${NumberFormat('#,##0').format(link.amount)}';
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: Text(tr.paymentLink), backgroundColor: const Color(0xFFF6F7F9)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(title: Text(tr.paymentLink), backgroundColor: AppColors.surfaceMuted),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
         Container(
           padding: const EdgeInsets.all(18),
@@ -83,8 +84,8 @@ class PaymentLinkDetailScreen extends StatelessWidget {
             const Gap(12),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: const Color(0xFF0B0D1A), borderRadius: BorderRadius.circular(10)),
-              child: SelectableText(embed, style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: Color(0xFFC0DFFF), height: 1.6)),
+              decoration: BoxDecoration(color: AppColors.cFF0B0D1A, borderRadius: BorderRadius.circular(10)),
+              child: SelectableText(embed, style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.primaryBlueLight, height: 1.6)),
             ),
             const Gap(10),
             OutlinedButton.icon(

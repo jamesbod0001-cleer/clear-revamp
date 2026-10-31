@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
 import 'dart:async';
@@ -25,11 +26,11 @@ class DeliveredItemCard extends HookConsumerWidget {
   final String? sellerFirstName;
 
   static final _palette = {
-    UrgencyPhase.calm: _Pal(tr.needsYouToday, tr.checkYourItemToday, Color(0xFFEEFDF3), Color(0xFFBFF5D3), Color(0xFF04190C), Color(0xFF296B42), Color(0xFF005833), Color(0xFF3B935C)),
-    UrgencyPhase.soon: _Pal(tr.timeSRunning, tr.checkYourItemSoon, Color(0xFFFDF0E1), Color(0xFFEBDBC7), Color(0xFF3D2300), Color(0xFF563105), Color(0xFFB86E00), Color(0xFFE8A317)),
-    UrgencyPhase.urgent: _Pal(tr.lastChance, tr.reportNowOrItReleases, Color(0xFFFBEEF2), Color(0xFFF2C4CF), Color(0xFF3D0A0B), Color(0xFF5C0F11), Color(0xFF9F1B1D), Color(0xFF9F1B1D)),
-    UrgencyPhase.paused: _Pal(tr.pausedByCleer, tr.releaseIsOnHold, Color(0xFFEBF1FC), Color(0xFFC2CBDE), Color(0xFF030551), Color(0xFF1D3B75), Color(0xFF365287), Color(0xFF365287)),
-    UrgencyPhase.closed: _Pal(tr.releasing, tr.theWindowHasEnded, Color(0xFFF2F3F2), Color(0xFFE2E3E4), Color(0xFF1C211C), Color(0xFF424742), Color(0xFF424742), Color(0xFF9B9E9B)),
+    UrgencyPhase.calm: _Pal(tr.needsYouToday, tr.checkYourItemToday, AppColors.successLight, AppColors.green200, AppColors.green1000, AppColors.green800, AppColors.success, AppColors.green700),
+    UrgencyPhase.soon: _Pal(tr.timeSRunning, tr.checkYourItemSoon, AppColors.amberTint, AppColors.warningLight, AppColors.cFF3D2300, AppColors.warning, AppColors.amberStrong, AppColors.amberBright),
+    UrgencyPhase.urgent: _Pal(tr.lastChance, tr.reportNowOrItReleases, AppColors.errorLight, AppColors.cFFF2C4CF, AppColors.cFF3D0A0B, AppColors.cFF5C0F11, AppColors.error, AppColors.error),
+    UrgencyPhase.paused: _Pal(tr.pausedByCleer, tr.releaseIsOnHold, AppColors.infoLight, AppColors.blue200, AppColors.secondary, AppColors.blue800, AppColors.blue700, AppColors.blue700),
+    UrgencyPhase.closed: _Pal(tr.releasing, tr.theWindowHasEnded, AppColors.grayComponent, AppColors.outline, AppColors.grey1000, AppColors.grey800, AppColors.grey800, AppColors.grey400),
   };
 
   @override
@@ -83,7 +84,7 @@ class DeliveredItemCard extends HookConsumerWidget {
     final items = [tr.matchesTheListingModelColourSize, tr.powersOnAndWorksAsDescribed, tr.noDamageMissingPartsOrSwaps];
     final allChecked = checks.value.length == items.length;
 
-    TextStyle ts(double size, {FontWeight w = FontWeight.w400, Color c = const Color(0xFF1C211C), double? h}) =>
+    TextStyle ts(double size, {FontWeight w = FontWeight.w400, Color c = AppColors.grey1000, double? h}) =>
         TextStyle(fontSize: size, fontWeight: w, color: c, height: h);
 
     return Container(
@@ -109,10 +110,10 @@ class DeliveredItemCard extends HookConsumerWidget {
         _white(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr.reportAProblemBy, style: ts(12, c: const Color(0xFF6D716D))),
+              Text(tr.reportAProblemBy, style: ts(12, c: AppColors.grey600)),
               Text(paused || lagos == null ? tr.noDeadlineWhilePaused : '${fmt(lagos, lagosNow)} (Lagos)', style: ts(17, w: FontWeight.w600)),
               if (showLocal && !paused)
-                Text(tr.thatSWhereYouAre('${fmt(local!, now.value)}'), style: ts(12, c: const Color(0xFF6D716D))),
+                Text(tr.thatSWhereYouAre('${fmt(local!, now.value)}'), style: ts(12, c: AppColors.grey600)),
             ])),
             Text(clock, style: ts(15, w: FontWeight.w600, c: p.accent).copyWith(fontFamily: tr.jetbrainsMono, fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
@@ -121,12 +122,12 @@ class DeliveredItemCard extends HookConsumerWidget {
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
               value: paused ? 1 : windowFractionLeft(left: left, window: window).clamp(0.02, 1.0),
-              minHeight: 6, backgroundColor: const Color(0xFFF0F1F3), valueColor: AlwaysStoppedAnimation(p.bar),
+              minHeight: 6, backgroundColor: AppColors.surfaceSoft, valueColor: AlwaysStoppedAnimation(p.bar),
             ),
           ),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(tr.reminders, style: ts(11, c: const Color(0xFF6D716D))),
+            Text(tr.reminders, style: ts(11, c: AppColors.grey600)),
             for (final r in reminders)
               _chip(remLabel(r), sent: !paused && left <= r),
           ]),
@@ -136,7 +137,7 @@ class DeliveredItemCard extends HookConsumerWidget {
           Row(children: [
             Expanded(child: Text(tr.quickCheckBeforeYouRelease, style: ts(13, w: FontWeight.w600))),
             Text(allChecked ? tr.allGood : '${checks.value.length} of ${items.length}',
-                style: ts(12, w: FontWeight.w600, c: allChecked ? const Color(0xFF005833) : const Color(0xFF6D716D))),
+                style: ts(12, w: FontWeight.w600, c: allChecked ? AppColors.success : AppColors.grey600)),
           ]),
           for (var i = 0; i < items.length; i++)
             InkWell(
@@ -145,9 +146,9 @@ class DeliveredItemCard extends HookConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 child: Row(children: [
                   PhosphorIcon(checks.value.contains(i) ? PhosphorIcons.checkSquare(PhosphorIconsStyle.fill) : PhosphorIcons.square(),
-                      size: 20, color: checks.value.contains(i) ? const Color(0xFF3B935C) : const Color(0xFFB3B5B3)),
+                      size: 20, color: checks.value.contains(i) ? AppColors.green700 : AppColors.grey300),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(items[i], style: ts(13, c: const Color(0xFF424742)))),
+                  Expanded(child: Text(items[i], style: ts(13, c: AppColors.grey800))),
                 ]),
               ),
             ),
@@ -162,8 +163,8 @@ class DeliveredItemCard extends HookConsumerWidget {
                 height: 46,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: urgent ? Colors.white : const Color(0xFF60E491),
-                    foregroundColor: const Color(0xFF04190C),
+                    backgroundColor: urgent ? Colors.white : AppColors.primary,
+                    foregroundColor: AppColors.green1000,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     textStyle: ts(15, w: FontWeight.w600),
                   ),
@@ -177,9 +178,9 @@ class DeliveredItemCard extends HookConsumerWidget {
               height: 46,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: urgent ? const Color(0xFF9F1B1D) : Colors.transparent,
-                  foregroundColor: urgent ? Colors.white : const Color(0xFF365287),
-                  side: BorderSide(color: urgent ? const Color(0xFF9F1B1D) : const Color(0xFF365287)),
+                  backgroundColor: urgent ? AppColors.error : Colors.transparent,
+                  foregroundColor: urgent ? Colors.white : AppColors.blue700,
+                  side: BorderSide(color: urgent ? AppColors.error : AppColors.blue700),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   textStyle: ts(15, w: FontWeight.w600),
@@ -216,12 +217,12 @@ class DeliveredItemCard extends HookConsumerWidget {
   static Widget _chip(String label, {required bool sent}) => Container(
         height: 20,
         padding: const EdgeInsets.symmetric(horizontal: 7),
-        decoration: BoxDecoration(color: sent ? const Color(0xFFF2F3F2) : const Color(0xFFEBF1FC), borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: sent ? AppColors.grayComponent : AppColors.infoLight, borderRadius: BorderRadius.circular(10)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           PhosphorIcon(sent ? PhosphorIcons.check(PhosphorIconsStyle.bold) : PhosphorIcons.clock(PhosphorIconsStyle.bold),
-              size: 11, color: sent ? const Color(0xFF6D716D) : const Color(0xFF1D3B75)),
+              size: 11, color: sent ? AppColors.grey600 : AppColors.blue800),
           const SizedBox(width: 3),
-          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: sent ? const Color(0xFF6D716D) : const Color(0xFF1D3B75))),
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: sent ? AppColors.grey600 : AppColors.blue800)),
         ]),
       );
 }

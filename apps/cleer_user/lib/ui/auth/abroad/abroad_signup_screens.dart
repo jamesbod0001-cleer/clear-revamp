@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:async';
 
@@ -18,7 +19,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 ///   AbroadDetailsScreen → CreatePassword (existing; signs up with abroadSignup.cognitoAttributes)
 ///   → VerifyPhoneNumber (existing; code arrives by WhatsApp or email) → VerifyIdentityScreen (NIN/BVN + selfie)
 ///   → BankCheckScreen → SecureDeviceScreen → RegistrationSuccess.
-const _ink = Color(0xFF1C211C), _sub = Color(0xFF575C57), _muted = Color(0xFF6D716D), _navy = Color(0xFF030551), _mint = Color(0xFF60E491);
+const _ink = AppColors.grey1000, _sub = AppColors.grey700, _muted = AppColors.grey600, _navy = AppColors.secondary, _mint = AppColors.primary;
 
 class _Shell extends StatelessWidget {
   const _Shell({required this.step, required this.title, required this.subtitle, required this.children, required this.cta, this.onCta, this.below});
@@ -36,7 +37,7 @@ class _Shell extends StatelessWidget {
           actions: [Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text(tr.stepOf6('${step}'), style: const TextStyle(fontSize: 13, color: _muted))))],
           bottom: PreferredSize(preferredSize: const Size.fromHeight(8), child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
-            child: Row(children: [for (var i = 1; i <= 6; i++) Expanded(child: Container(height: 4, margin: EdgeInsets.only(right: i < 6 ? 4 : 0), decoration: BoxDecoration(color: i <= step ? _navy : const Color(0xFFE2E3E4), borderRadius: BorderRadius.circular(4))))]),
+            child: Row(children: [for (var i = 1; i <= 6; i++) Expanded(child: Container(height: 4, margin: EdgeInsets.only(right: i < 6 ? 4 : 0), decoration: BoxDecoration(color: i <= step ? _navy : AppColors.outline, borderRadius: BorderRadius.circular(4))))]),
           )),
         ),
         body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(18, 22, 18, 24), children: [
@@ -49,7 +50,7 @@ class _Shell extends StatelessWidget {
         bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 12), child: Column(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(width: double.infinity, height: 52, child: FilledButton(
             onPressed: onCta,
-            style: FilledButton.styleFrom(backgroundColor: _mint, foregroundColor: const Color(0xFF04190C), disabledBackgroundColor: const Color(0xFFCCCDCC), disabledForegroundColor: const Color(0xFF848784), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            style: FilledButton.styleFrom(backgroundColor: _mint, foregroundColor: AppColors.green1000, disabledBackgroundColor: AppColors.grey200, disabledForegroundColor: AppColors.grey500, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             child: Text(cta),
           )),
           if (below != null) Padding(padding: const EdgeInsets.only(top: 10), child: below),
@@ -58,13 +59,13 @@ class _Shell extends StatelessWidget {
 }
 
 InputDecoration _field(String hint) => InputDecoration(
-      hintText: hint, filled: true, fillColor: const Color(0xFFF2F3F2),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E3E4))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E3E4))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF8799BB), width: 2)),
+      hintText: hint, filled: true, fillColor: AppColors.grayComponent,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.outline)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.outline)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.blue400, width: 2)),
     );
 
-Widget _label(String t) => Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF424742))));
+Widget _label(String t) => Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.grey800)));
 Widget _hint(String t) => Padding(padding: const EdgeInsets.only(top: 6), child: Text(t, style: const TextStyle(fontSize: 12, color: _muted)));
 
 /// Step 1 · country, foreign number, email, code channel.
@@ -92,7 +93,7 @@ class AbroadDetailsScreen extends HookConsumerWidget {
         Row(children: [
           InkWell(
             onTap: () async { final p = await showCountryPicker(context); if (p != null) n.update((x) => x.copyWith(countryIso: p.iso)); },
-            child: Container(height: 52, padding: const EdgeInsets.symmetric(horizontal: 12), decoration: BoxDecoration(border: Border.all(color: const Color(0xFFE2E3E4)), borderRadius: BorderRadius.circular(10)),
+            child: Container(height: 52, padding: const EdgeInsets.symmetric(horizontal: 12), decoration: BoxDecoration(border: Border.all(color: AppColors.outline), borderRadius: BorderRadius.circular(10)),
               child: Row(children: [Text(c.flag), const SizedBox(width: 6), Text(c.dial, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))])),
           ),
           const SizedBox(width: 8),
@@ -110,12 +111,12 @@ class AbroadDetailsScreen extends HookConsumerWidget {
             value: ch, groupValue: s.channel, onChanged: (v) => n.update((x) => x.copyWith(channel: v)), contentPadding: EdgeInsets.zero,
             title: Text(ch == OtpChannel.whatsapp ? tr.whatsapp : tr.email, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(ch == OtpChannel.whatsapp ? tr.toWorksOnWiFi('${c.dial}', '${s.phone.isEmpty ? '…' : s.phone}') : tr.to5c4ce('${s.email.isEmpty ? tr.yourEmail : s.email}')),
-            secondary: PhosphorIcon(ch == OtpChannel.whatsapp ? PhosphorIcons.whatsappLogo(PhosphorIconsStyle.fill) : PhosphorIcons.envelopeSimple(PhosphorIconsStyle.fill), color: ch == OtpChannel.whatsapp ? const Color(0xFF005833) : const Color(0xFF365287)),
+            secondary: PhosphorIcon(ch == OtpChannel.whatsapp ? PhosphorIcons.whatsappLogo(PhosphorIconsStyle.fill) : PhosphorIcons.envelopeSimple(PhosphorIconsStyle.fill), color: ch == OtpChannel.whatsapp ? AppColors.success : AppColors.blue700),
           ),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: const Color(0xFFEBF1FC), border: Border.all(color: const Color(0xFFC2CBDE)), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: AppColors.infoLight, border: Border.all(color: AppColors.blue200), borderRadius: BorderRadius.circular(12)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tr.youLlNeed, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _navy)),
             SizedBox(height: 8),
@@ -132,8 +133,8 @@ class _Need extends StatelessWidget {
   final String t;
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(children: [
-        PhosphorIcon(PhosphorIcons.checkCircle(PhosphorIconsStyle.bold), size: 16, color: const Color(0xFF1D3B75)),
-        const SizedBox(width: 8), Expanded(child: Text(t, style: const TextStyle(fontSize: 13, color: Color(0xFF1D3B75)))),
+        PhosphorIcon(PhosphorIcons.checkCircle(PhosphorIconsStyle.bold), size: 16, color: AppColors.blue800),
+        const SizedBox(width: 8), Expanded(child: Text(t, style: const TextStyle(fontSize: 13, color: AppColors.blue800))),
       ]));
 }
 
@@ -186,7 +187,7 @@ class BankCheckScreen extends HookConsumerWidget {
         const SizedBox(height: 16),
         if (s != null)
           Container(
-            decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFE6E8EB)), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(14)),
             child: Column(children: [
               _xfer(context, tr.send, '₦${s.amount}', copy: false),
               _xfer(context, tr.toAccount, s.accountNumber, copy: true),
@@ -195,21 +196,21 @@ class BankCheckScreen extends HookConsumerWidget {
             ]),
           ),
         if (st == 'STARTING') const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-        if (st == 'WAITING') _note(PhosphorIcons.circleNotch(PhosphorIconsStyle.bold), tr.lookingForYour('${CleerRules.bankCheckAmount}'), const Color(0xFFF2F3F2), const Color(0xFF424742)),
-        if (matched) _note(PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), tr.matchesYourVerifiedNameItS('${detail.value['senderAccountName'] ?? ''}', '${detail.value['bankName'] ?? bank.value?.name ?? ''}', '${detail.value['last4'] ?? ''}', '${CleerRules.bankCheckAmount}'), const Color(0xFFEEFDF3), const Color(0xFF005833)),
+        if (st == 'WAITING') _note(PhosphorIcons.circleNotch(PhosphorIconsStyle.bold), tr.lookingForYour('${CleerRules.bankCheckAmount}'), AppColors.grayComponent, AppColors.grey800),
+        if (matched) _note(PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), tr.matchesYourVerifiedNameItS('${detail.value['senderAccountName'] ?? ''}', '${detail.value['bankName'] ?? bank.value?.name ?? ''}', '${detail.value['last4'] ?? ''}', '${CleerRules.bankCheckAmount}'), AppColors.successLight, AppColors.success),
         if (st == 'MISMATCH') ...[
-          _note(PhosphorIcons.xCircle(PhosphorIconsStyle.fill), tr.isnTInYourNameSo('${detail.value['senderAccountName'] ?? tr.thatAccount}'), const Color(0xFFFBEEF2), const Color(0xFF9F1B1D)),
+          _note(PhosphorIcons.xCircle(PhosphorIconsStyle.fill), tr.isnTInYourNameSo('${detail.value['senderAccountName'] ?? tr.thatAccount}'), AppColors.errorLight, AppColors.error),
           TextButton(onPressed: () { if (bank.value != null) start(bank.value!); }, child: Text(tr.tryAgain)),
         ],
         if (st == 'EXPIRED') TextButton(onPressed: () { if (bank.value != null) start(bank.value!); }, child: Text(tr.thisCheckExpiredStartANew)),
-        if (error.value != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error.value!, style: const TextStyle(fontSize: 13, color: Color(0xFF9F1B1D)))),
+        if (error.value != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error.value!, style: const TextStyle(fontSize: 13, color: AppColors.error))),
       ],
     );
   }
 
   Widget _xfer(BuildContext context, String l, String v, {required bool copy, bool last = false}) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFF0F1F3)))),
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.surfaceSoft))),
         child: Row(children: [
           SizedBox(width: 96, child: Text(l, style: const TextStyle(fontSize: 12, color: _muted))),
           Expanded(child: Text(v, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, fontFamily: copy ? tr.jetbrainsMono : null))),
@@ -262,7 +263,7 @@ class SecureDeviceScreen extends HookConsumerWidget {
           borderRadius: BorderRadius.circular(14),
           child: Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: on.value ? const Color(0xFFEEFDF3) : Colors.white, border: Border.all(color: on.value ? const Color(0xFFBFF5D3) : _navy, width: 1.5), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: on.value ? AppColors.successLight : Colors.white, border: Border.all(color: on.value ? AppColors.green200 : _navy, width: 1.5), borderRadius: BorderRadius.circular(14)),
             child: Row(children: [
               PhosphorIcon(PhosphorIcons.scanSmiley(PhosphorIconsStyle.duotone), size: 28, color: _navy),
               const SizedBox(width: 12),
@@ -271,22 +272,22 @@ class SecureDeviceScreen extends HookConsumerWidget {
                 Text(tr.neededBeforeYourFirstRelease, style: TextStyle(fontSize: 12, color: _muted)),
               ])),
               busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : PhosphorIcon(on.value ? PhosphorIcons.checkCircle(PhosphorIconsStyle.fill) : PhosphorIcons.caretRight(PhosphorIconsStyle.bold), color: on.value ? const Color(0xFF3B935C) : _navy),
+                  : PhosphorIcon(on.value ? PhosphorIcons.checkCircle(PhosphorIconsStyle.fill) : PhosphorIcons.caretRight(PhosphorIconsStyle.bold), color: on.value ? AppColors.green700 : _navy),
             ]),
           ),
         ),
         const SizedBox(height: 18),
-        Text(tr.yourDiasporaAccount, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .7, color: Color(0xFF848784))),
+        Text(tr.yourDiasporaAccount, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .7, color: AppColors.grey500)),
         const SizedBox(height: 8),
         Container(
-          decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFE6E8EB)), borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(14)),
           child: Column(children: [
             for (var i = 0; i < rules.length; i++)
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: Color(0xFFF0F1F3)))),
+                decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: AppColors.surfaceSoft))),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  PhosphorIcon(rules[i].$1, size: 20, color: const Color(0xFF365287)),
+                  PhosphorIcon(rules[i].$1, size: 20, color: AppColors.blue700),
                   const SizedBox(width: 12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(rules[i].$2, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),

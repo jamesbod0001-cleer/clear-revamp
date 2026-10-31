@@ -1,3 +1,5 @@
+import 'package:cleer_admin/l10n/tr.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -42,7 +44,7 @@ class AdminView extends ConsumerWidget {
     final key = vk(view, params);
     return ref.watch(viewProvider(key)).when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('$e'), TextButton(onPressed: () => ref.invalidate(viewProvider(key)), child: const Text('Retry'))])),
+          error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('$e'), TextButton(onPressed: () => ref.invalidate(viewProvider(key)), child: Text(tr.retry))])),
           data: (d) => builder(context, d, () => ref.invalidate(viewProvider(key))),
         );
   }
@@ -61,7 +63,7 @@ class Kpi extends StatelessWidget {
           child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: Theme.of(context).textTheme.labelMedium),
             const SizedBox(height: 6),
-            Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: alert ? const Color(0xFF9F1B1D) : null)),
+            Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: alert ? AppColors.error : null)),
             if (hint != null) Text(hint!, style: Theme.of(context).textTheme.bodySmall),
           ])),
         ),
@@ -75,11 +77,11 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (tone) {
-      PillTone.good => (const Color(0xFFEEFDF3), const Color(0xFF005833)),
-      PillTone.warn => (const Color(0xFFFDF0E1), const Color(0xFF7A5320)),
-      PillTone.bad => (const Color(0xFFFBEEF2), const Color(0xFF9F1B1D)),
-      PillTone.info => (const Color(0xFFEBF1FC), const Color(0xFF030551)),
-      PillTone.neutral => (const Color(0xFFF0F1F3), const Color(0xFF424742)),
+      PillTone.good => (AppColors.successLight, AppColors.success),
+      PillTone.warn => (AppColors.amberTint, AppColors.amberText),
+      PillTone.bad => (AppColors.errorLight, AppColors.error),
+      PillTone.info => (AppColors.infoLight, AppColors.secondary),
+      PillTone.neutral => (AppColors.surfaceSoft, AppColors.grey800),
     };
     return Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)), child: Text(text, style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w600)));
   }
@@ -101,15 +103,15 @@ Future<bool> runAdminAction(BuildContext context, WidgetRef ref, String action, 
   if (sensitive || confirmText != null) {
     final c = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (d) => AlertDialog(
-          title: Text(confirmText ?? 'Confirm'),
+          title: Text(confirmText ?? tr.confirm),
           content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (sensitive) TextField(controller: c, autofocus: true, maxLines: 3, decoration: const InputDecoration(labelText: 'Reason (saved to the audit log)', border: OutlineInputBorder())),
+            if (sensitive) TextField(controller: c, autofocus: true, maxLines: 3, decoration: InputDecoration(labelText: tr.reasonSavedToTheAuditLog, border: OutlineInputBorder())),
           ])),
-          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Confirm'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr.cancel)), FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr.confirm))],
         ));
     if (ok != true) return false;
     reason = c.text.trim();
-    if (sensitive && reason.isEmpty) { if (context.mounted) _snack(context, 'A reason is required.'); return false; }
+    if (sensitive && reason.isEmpty) { if (context.mounted) _snack(context, tr.aReasonIsRequired); return false; }
   }
   try {
     final r = await ref.read(adminApiProvider).action(action, payload, reason: reason);
@@ -155,13 +157,13 @@ class ProofChain extends StatelessWidget {
   final Map? chain;
   @override
   Widget build(BuildContext context) => Section(
-        title: 'Proof chain',
-        trailing: chain == null ? null : Pill(chain!['ok'] == true ? 'Chain intact' : 'Chain broken', tone: chain!['ok'] == true ? PillTone.good : PillTone.bad),
-        child: events.isEmpty ? const Text('No delivery events.') : Column(children: [
+        title: tr.proofChain,
+        trailing: chain == null ? null : Pill(chain!['ok'] == true ? tr.chainIntact : tr.chainBroken, tone: chain!['ok'] == true ? PillTone.good : PillTone.bad),
+        child: events.isEmpty ? Text(tr.noDeliveryEvents) : Column(children: [
           for (final e in events)
             ListTile(
               dense: true, contentPadding: EdgeInsets.zero,
-              leading: Icon(e['type'] == 'ISSUE' ? Icons.error_outline : e['lat'] != null ? Icons.place_outlined : Icons.circle_outlined, size: 18, color: e['type'] == 'ISSUE' ? const Color(0xFF9F1B1D) : null),
+              leading: Icon(e['type'] == 'ISSUE' ? Icons.error_outline : e['lat'] != null ? Icons.place_outlined : Icons.circle_outlined, size: 18, color: e['type'] == 'ISSUE' ? AppColors.error : null),
               title: Text('${e['type']} · ${e['source']}'),
               subtitle: Wrap(spacing: 6, runSpacing: 4, children: [
                 Text('${when(e['occurredAt'])}${e['lat'] != null ? ' · ${(e['lat'] as num).toStringAsFixed(5)}, ${(e['lng'] as num).toStringAsFixed(5)}' : ''}${e['note'] != null ? ' · ${e['note']}' : ''}'),

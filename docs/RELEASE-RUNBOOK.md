@@ -6,17 +6,21 @@ Do these in order. Nothing here has been run yet: the code has only been tested 
 **Environment variables (Amplify Console, every branch)**
 - `AMPLIFY_DATA_BUSINESS_ENV`: `prod` on `main`, `sandbox` elsewhere. The build fails if it's missing.
 - `IDENTITY_PROVIDER`, `MESSAGING_PROVIDER`, `COURIER_PROVIDERS`: real vendors in production. `mock` is refused at runtime in `prod`.
+- `PINPOINT_APP_ID`: required on hosted branches, and the build fails without it. The current value is in the old `backend.ts`.
+- `SENTRY_DSN`: a build setting (`--dart-define=SENTRY_DSN=...`). Empty turns reporting off.
+- `CHECKOUT_REDIRECT_HOSTS`: hosts allowed as the hosted-card return page. Defaults to `app.cleerpayments.com,cleer.ng`.
 - Leave `LOCK_CLIENT_ACCESS` unset and `MIN_APP_BUILD` at `0` until step 4.
 
 **Secrets**
-`FLW_PROD_CLIENT_ID`, `FLW_PROD_CLIENT_SECRET`, `FLW_SANDBOX_CLIENT_ID`, `FLW_SANDBOX_CLIENT_SECRET`, `FLW_SECRET_HASH`, `HANDOVER_CODE_KEY`, `IDENTITY_API_KEY`, `IDENTITY_APP_ID`, `NIN_PEPPER`, `MESSAGING_API_KEY`, `MESSAGING_INBOUND_SECRET`, `WHATSAPP_API_KEY`, `SHIPBUBBLE_API_KEY`, `COURIER_MOCK_SECRET`, `BANK_CHECK_WEBHOOK_SECRET`.
-`HANDOVER_CODE_KEY` is new: use 32 or more random bytes. Keep it stable, because changing it invalidates live handover codes.
+`FLW_PROD_CLIENT_ID`, `FLW_PROD_CLIENT_SECRET`, `FLW_SANDBOX_CLIENT_ID`, `FLW_SANDBOX_CLIENT_SECRET`, `FLW_SECRET_HASH`, `FLW_V3_SECRET_KEY`, `FLW_V3_WEBHOOK_HASH`, `HANDOVER_CODE_KEY`, `IDENTITY_API_KEY`, `IDENTITY_APP_ID`, `NIN_PEPPER`, `MESSAGING_API_KEY`, `MESSAGING_INBOUND_SECRET`, `WHATSAPP_API_KEY`, `SHIPBUBBLE_API_KEY`, `COURIER_MOCK_SECRET`, `BANK_CHECK_WEBHOOK_SECRET`.
+`FLW_V3_SECRET_KEY` and `FLW_V3_WEBHOOK_HASH` are for hosted card checkout. Point the v3 webhook at the same `flutterwave-webhook` URL. `HANDOVER_CODE_KEY` is new: use 32 or more random bytes. Keep it stable, because changing it invalidates live handover codes.
 
 **Before you deploy:** back up production tables. Removing staff's direct model reads and adding field rules changes the API schema, so confirm the deploy plan on staging first.
 
 ## 2. Staging checks
 Backend tests (`npm run test:backend`) cover the logic with fakes. These need real services:
 - AppSync accepts the guard functions on the generated resolvers.
+- Hosted card: the v3 endpoints work (`/v3/payments`, `verify_by_reference`, `transactions/:id/verify`, `transactions/:id/refund`), and webhooks arrive with `verif-hash`. Only `/v3/payments` is confirmed by Flutterwave's docs; the others are from memory.
 - Conditional writes (`client.graphql` with `condition`) really fail when the condition doesn't hold.
 - Bank transfer: the verified charge's `reference` equals the Transaction's. If not, those payouts hold with `CHARGE_NOT_BOUND_TO_AGREEMENT`.
 - `/banks/account-resolve` returns `data.account_name` for real accounts, and `/direct-transfers` accepts `narration`.
@@ -37,7 +41,6 @@ Backend tests (`npm run test:backend`) cover the logic with fakes. These need re
 4. Set `LOCK_CLIENT_ACCESS=true` and deploy. Direct writes and direct proof-file reads now fail.
 Rollback: unset `LOCK_CLIENT_ACCESS` and redeploy.
 
-Before step 4, the app must read proof photos through server links. `agreements/*` photos still load directly, so this needs doing first.
 
 ## 5. Operations
 **Alarms and what to do**

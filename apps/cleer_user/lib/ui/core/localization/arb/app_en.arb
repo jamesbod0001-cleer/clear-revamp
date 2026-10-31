@@ -3031,5 +3031,7 @@
   "silverBadge": "Silver badge",
   "standard24hAutoRelease": "Standard 24h auto-release",
   "standardSupport": "Standard support",
-  "buyerProtection": "Buyer protection"
+  "buyerProtection": "Buyer protection",
+  "skipThePasswordNextTime": "Skip the password next time on this phone",
+  "couldNotOpenDialer": "Could not open the phone dialer"
 }

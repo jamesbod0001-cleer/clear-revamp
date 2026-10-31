@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -130,10 +131,10 @@ class BusinessVerificationScreen extends HookConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
+      backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(
         title: Text(tr.businessVerification),
-        backgroundColor: const Color(0xFFF6F7F9),
+        backgroundColor: AppColors.surfaceMuted,
         leading: step.value > 1 && step.value < 4 ? BackButton(onPressed: () => step.value -= 1) : null,
       ),
       body: SafeArea(child: body),

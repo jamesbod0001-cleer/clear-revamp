@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/models/bank/bank.dart';
@@ -122,7 +123,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                               l10n.dial,
                               style: context.typo.bodyMedium.copyWith(
                                 fontWeight: AppFontWeights.regular,
-                                color: Color(0xFF2F2F2F).withValues(alpha: .75),
+                                color: AppColors.cFF2F2F2F.withValues(alpha: .75),
                               ),
                             ),
                             Gap(Dimens.spacing.sp12),

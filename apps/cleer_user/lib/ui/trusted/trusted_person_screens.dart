@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
@@ -12,7 +13,7 @@ import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// v6 · F6 trusted person on the ground.
-final _ink = Color(0xFF1C211C), _muted = Color(0xFF6D716D), _navy = Color(0xFF030551), _mint = Color(0xFF60E491), _red = Color(0xFF9F1B1D);
+final _ink = AppColors.grey1000, _muted = AppColors.grey600, _navy = AppColors.secondary, _mint = AppColors.primary, _red = AppColors.error;
 final _rels = {'PARENT': tr.parent, 'SIBLING': tr.sibling, 'SPOUSE': tr.spouse, 'FRIEND': tr.friend, 'OTHER': tr.issueReasonOther};
 
 /// Shown on agreement details (buyer, physical goods, funded/pending delivery).
@@ -30,13 +31,13 @@ class TrustedPersonCard extends ConsumerWidget {
       data: (t) {
         if (t == null) {
           return _Box(onTap: onSetup, child: Row(children: [
-            _Ico(PhosphorIcons.userFocus(PhosphorIconsStyle.fill), Color(0xFFEBF1FC), _navy),
+            _Ico(PhosphorIcons.userFocus(PhosphorIconsStyle.fill), AppColors.infoLight, _navy),
             SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr.notInNigeriaRightNow, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               Text(tr.letSomeoneYouTrustReceiveAnd, style: TextStyle(fontSize: 12, color: _muted)),
             ])),
-            PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), color: Color(0xFF9B9E9B)),
+            PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), color: AppColors.grey400),
           ]));
         }
         final status = switch (t.status) {
@@ -47,7 +48,7 @@ class TrustedPersonCard extends ConsumerWidget {
         };
         return _Box(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            CircleAvatar(radius: 19, backgroundColor: Color(0xFFEEFDF3), child: Text(t.name.split(' ').map((w) => w.isEmpty ? '' : w[0]).take(2).join().toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF005833)))),
+            CircleAvatar(radius: 19, backgroundColor: AppColors.successLight, child: Text(t.name.split(' ').map((w) => w.isEmpty ? '' : w[0]).take(2).join().toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.success))),
             SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr.receivesChecksIt('${t.firstName}', '${(_rels[t.relationship] ?? tr.issueReasonOther).toLowerCase()}'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
@@ -56,8 +57,8 @@ class TrustedPersonCard extends ConsumerWidget {
           ]),
           if (status.$1 != null) Container(
             margin: EdgeInsets.only(top: 10), padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(color: status.$2 ? Color(0xFFFBEEF2) : Color(0xFFEEFDF3), borderRadius: BorderRadius.circular(10)),
-            child: Text(status.$1!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: status.$2 ? _red : Color(0xFF005833))),
+            decoration: BoxDecoration(color: status.$2 ? AppColors.errorLight : AppColors.successLight, borderRadius: BorderRadius.circular(10)),
+            child: Text(status.$1!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: status.$2 ? _red : AppColors.success)),
           ),
           SizedBox(height: 10),
           Row(children: [
@@ -106,14 +107,14 @@ class TrustedPersonSetupScreen extends HookConsumerWidget {
     }
 
     Widget perm(String t, String d, bool v, ValueChanged<bool>? on) => SwitchListTile.adaptive(
-        value: v, onChanged: on, activeTrackColor: Color(0xFF3B935C), contentPadding: EdgeInsets.symmetric(horizontal: 14),
+        value: v, onChanged: on, activeTrackColor: AppColors.green700, contentPadding: EdgeInsets.symmetric(horizontal: 14),
         title: Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)), subtitle: Text(d, style: TextStyle(fontSize: 12, color: _muted)));
 
     return Scaffold(
-      backgroundColor: Color(0xFFF6F7F9),
-      appBar: AppBar(backgroundColor: Color(0xFFF6F7F9), title: Text(tr.trustedPersonOnTheGround)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Text(tr.trustedPersonOnTheGround)),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-        Text(tr.theyReceiveTheCheckItAnd('${agreement.description}'), style: TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF575C57))),
+        Text(tr.theyReceiveTheCheckItAnd('${agreement.description}'), style: TextStyle(fontSize: 14, height: 1.5, color: AppColors.grey700)),
         SizedBox(height: 16),
         _Box(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.theirFullName, hintText: tr.eGFolasadeBakare)),
@@ -130,7 +131,7 @@ class TrustedPersonSetupScreen extends HookConsumerWidget {
           ]),
         ])),
         SizedBox(height: 16),
-        Text(tr.whatTheyCanDo, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .7, color: Color(0xFF848784))),
+        Text(tr.whatTheyCanDo, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .7, color: AppColors.grey500)),
         SizedBox(height: 8),
         _Box(pad: EdgeInsets.zero, child: Column(children: [
           perm(tr.receiveItAndGiveTheHandover, tr.neededSoTheRiderCanHand, true, null),
@@ -141,16 +142,16 @@ class TrustedPersonSetupScreen extends HookConsumerWidget {
         ])),
         SizedBox(height: 16),
         Container(
-          padding: EdgeInsets.all(12), decoration: BoxDecoration(color: Color(0xFFEBF1FC), borderRadius: BorderRadius.circular(12)),
+          padding: EdgeInsets.all(12), decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            PhosphorIcon(PhosphorIcons.eyeSlash(PhosphorIconsStyle.fill), size: 18, color: Color(0xFF1D3B75)), SizedBox(width: 10),
-            Expanded(child: Text(tr.noAppNeededWeSendThem, style: TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF1D3B75)))),
+            PhosphorIcon(PhosphorIcons.eyeSlash(PhosphorIconsStyle.fill), size: 18, color: AppColors.blue800), SizedBox(width: 10),
+            Expanded(child: Text(tr.noAppNeededWeSendThem, style: TextStyle(fontSize: 12, height: 1.45, color: AppColors.blue800))),
           ]),
         ),
         SizedBox(height: 20),
         SizedBox(height: 52, child: FilledButton(
           onPressed: ok && !busy.value ? save : null,
-          style: FilledButton.styleFrom(backgroundColor: _mint, foregroundColor: Color(0xFF04190C), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+          style: FilledButton.styleFrom(backgroundColor: _mint, foregroundColor: AppColors.green1000, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
           child: busy.value ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr.sendThemTheLink, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         )),
       ]),
@@ -204,22 +205,22 @@ class TrustedLinkScreen extends HookWidget {
     final items = {'match': tr.itSTheItemThatWas, 'works': tr.itPowersOnAndWorks, 'damage': tr.noDamageMissingPartsOrSwaps};
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
+      backgroundColor: AppColors.surfaceMuted,
       body: SafeArea(child: v == null
           ? Center(child: error.value != null ? Padding(padding: const EdgeInsets.all(24), child: Text(error.value!, textAlign: TextAlign.center)) : const CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 28), children: [
-              Row(children: [PhosphorIcon(PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), size: 14, color: const Color(0xFF005833)), const SizedBox(width: 6), Text(tr.cleerProtectedDelivery, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF005833)))]),
+              Row(children: [PhosphorIcon(PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), size: 14, color: AppColors.success), const SizedBox(width: 6), Text(tr.cleerProtectedDelivery, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.success))]),
               const SizedBox(height: 6),
               Text(tr.hi('${v['firstName']}'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
-              Text(tr.askedYouToReceiveTheFrom('${owner}', '${v['item']}', '${v['sellerFirstName'] ?? tr.theSeller}', '${amount}'), style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF424742))),
+              Text(tr.askedYouToReceiveTheFrom('${owner}', '${v['item']}', '${v['sellerFirstName'] ?? tr.theSeller}', '${amount}'), style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.grey800)),
               const SizedBox(height: 14),
               if (done) _Box(child: Column(children: [
-                PhosphorIcon(status == 'REPORTED' ? PhosphorIcons.warningCircle(PhosphorIconsStyle.fill) : PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), size: 40, color: status == 'REPORTED' ? _red : const Color(0xFF3B935C)),
+                PhosphorIcon(status == 'REPORTED' ? PhosphorIcons.warningCircle(PhosphorIconsStyle.fill) : PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), size: 40, color: status == 'REPORTED' ? _red : AppColors.green700),
                 const SizedBox(height: 8),
                 Text(status == 'REPORTED' ? tr.reportSentTo('${owner}') : v['canRelease'] == true ? tr.doneReleased('${amount}') : tr.thanks('${v['firstName']}'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
-                Text(status == 'REPORTED' ? tr.theMoneyStaysLockedKeepThe : v['canRelease'] == true ? tr.theSellerHasBeenPaidGot('${owner}') : tr.weVeToldItArrivedAnd('${owner}'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: Color(0xFF424742))),
+                Text(status == 'REPORTED' ? tr.theMoneyStaysLockedKeepThe : v['canRelease'] == true ? tr.theSellerHasBeenPaidGot('${owner}') : tr.weVeToldItArrivedAnd('${owner}'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: AppColors.grey800)),
               ]))
               else if (!reporting.value) ...[
                 _Box(pad: EdgeInsets.zero, child: Column(children: [
@@ -228,25 +229,25 @@ class TrustedLinkScreen extends HookWidget {
                     Text(checks.length == 3 ? tr.allGood : tr.of3('${checks.length}'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted)),
                   ])),
                   for (final e in items.entries)
-                    CheckboxListTile(value: checks.contains(e.key), onChanged: busy.value ? null : (on) => run('check', {'key': e.key, 'on': on == true}), title: Text(e.value, style: const TextStyle(fontSize: 14)), controlAffinity: ListTileControlAffinity.leading, activeColor: const Color(0xFF3B935C)),
+                    CheckboxListTile(value: checks.contains(e.key), onChanged: busy.value ? null : (on) => run('check', {'key': e.key, 'on': on == true}), title: Text(e.value, style: const TextStyle(fontSize: 14)), controlAffinity: ListTileControlAffinity.leading, activeColor: AppColors.green700),
                 ])),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(14)),
                   child: Column(children: [
-                    Text(tr.t2HandoverCodeForTheRider, style: TextStyle(fontSize: 13, color: Color(0xFFC2CBDE))),
+                    Text(tr.t2HandoverCodeForTheRider, style: TextStyle(fontSize: 13, color: AppColors.blue200)),
                     const SizedBox(height: 6),
                     Text(v['handoverCode'] as String? ?? '••••••', style: TextStyle(fontFamily: tr.jetbrainsMono, fontSize: 32, fontWeight: FontWeight.w600, letterSpacing: 4, color: Colors.white)),
                     const SizedBox(height: 8),
                     if (v['handoverCode'] == null)
-                      FilledButton(onPressed: busy.value ? null : () { if (checks.length < 3) { error.value = tr.tickAll3ChecksBeforeYou; } else { run('revealCode'); } }, style: FilledButton.styleFrom(backgroundColor: _mint, foregroundColor: const Color(0xFF04190C)), child: Text(tr.showCode))
+                      FilledButton(onPressed: busy.value ? null : () { if (checks.length < 3) { error.value = tr.tickAll3ChecksBeforeYou; } else { run('revealCode'); } }, style: FilledButton.styleFrom(backgroundColor: _mint, foregroundColor: AppColors.green1000), child: Text(tr.showCode))
                     else
-                      Text(tr.readItToTheRiderOnly, style: TextStyle(fontSize: 12, color: Color(0xFFC2CBDE))),
+                      Text(tr.readItToTheRiderOnly, style: TextStyle(fontSize: 12, color: AppColors.blue200)),
                   ]),
                 ),
                 const SizedBox(height: 12),
                 Row(children: [
-                  Expanded(child: FilledButton(onPressed: busy.value ? null : () => run('approve'), style: FilledButton.styleFrom(backgroundColor: _mint, foregroundColor: const Color(0xFF04190C), minimumSize: const Size(0, 48)), child: Text(tr.itSAllFine))),
+                  Expanded(child: FilledButton(onPressed: busy.value ? null : () => run('approve'), style: FilledButton.styleFrom(backgroundColor: _mint, foregroundColor: AppColors.green1000, minimumSize: const Size(0, 48)), child: Text(tr.itSAllFine))),
                   if (v['canReport'] == true) ...[
                     const SizedBox(width: 8),
                     Expanded(child: OutlinedButton(onPressed: () => reporting.value = true, style: OutlinedButton.styleFrom(foregroundColor: _red, side: BorderSide(color: _red), minimumSize: const Size(0, 48)), child: Text(tr.somethingSWrong))),
@@ -273,7 +274,7 @@ class TrustedLinkScreen extends HookWidget {
               ])),
               if (error.value != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error.value!, style: TextStyle(color: _red))),
               const SizedBox(height: 14),
-              Text(tr.onlyForThisDeliveryLinkExpires, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF848784))),
+              Text(tr.onlyForThisDeliveryLinkExpires, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppColors.grey500)),
             ])),
     );
   }
@@ -286,7 +287,7 @@ class _Box extends StatelessWidget {
   final EdgeInsets pad;
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Color(0xFFE6E8EB))), clipBehavior: Clip.antiAlias,
+        color: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppColors.border)), clipBehavior: Clip.antiAlias,
         child: InkWell(onTap: onTap, child: Padding(padding: pad, child: child)),
       );
 }

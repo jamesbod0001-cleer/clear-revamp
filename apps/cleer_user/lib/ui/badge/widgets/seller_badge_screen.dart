@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -44,8 +45,8 @@ class SellerBadgeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: Text(tr.sellerBadge), backgroundColor: const Color(0xFFF6F7F9)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(title: Text(tr.sellerBadge), backgroundColor: AppColors.surfaceMuted),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
         Center(
           child: RepaintBoundary(

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'dart:async';
 
 import 'package:cleer/config/assets.gen.dart';
@@ -52,7 +53,7 @@ class OnboardingCarousel extends HookWidget {
           child: LinearProgressIndicator(
             minHeight: Dimens.size.s8,
             borderRadius: BorderRadius.circular(Dimens.radius.r48),
-            backgroundColor: const Color(0xff4390FD).withValues(alpha: .4),
+            backgroundColor: AppColors.cFF4390FD.withValues(alpha: .4),
             color: context.color.primaryBlue,
             value: (currentPage.value + 1) / 3,
           ),

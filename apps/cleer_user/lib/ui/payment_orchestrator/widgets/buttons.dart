@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -16,7 +17,7 @@ class CancelPaymentButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         backgroundColor: context.color.errorLight,
         foregroundColor: context.color.error,
-        side: BorderSide(color: Color(0xFFF5D6DF)),
+        side: BorderSide(color: AppColors.cFFF5D6DF),
         minimumSize: .zero,
         padding: .fromLTRB(
           Dimens.padding.p6,

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/storage/file_url_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -63,7 +64,7 @@ class DisputeReportCard extends ConsumerWidget {
                       builder: (BuildContext context) {
                         if (reporter?.profilePicture == null) {
                           return Material(
-                            color: const Color(0xFFF97316),
+                            color: AppColors.cFFF97316,
                             child: Center(
                               child: Text(
                                 initials,
@@ -237,7 +238,7 @@ class EvidenceTileCard extends ConsumerWidget {
       case EvidenceFileType.doc:
         return context.color.infoLight;
       case EvidenceFileType.video:
-        return const Color(0xFF1E293B);
+        return AppColors.cFF1E293B;
       case EvidenceFileType.image:
       case EvidenceFileType.unknown:
         return context.color.grey200;

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/routing/routes.dart';
@@ -19,8 +20,8 @@ class PaymentLinksScreen extends ConsumerWidget {
     final links = ref.watch(userPaymentLinksProvider).value ?? const [];
     final n = NumberFormat.compact();
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: Text(tr.paymentLinks), backgroundColor: const Color(0xFFF6F7F9)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(title: Text(tr.paymentLinks), backgroundColor: AppColors.surfaceMuted),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
         Container(
           padding: const EdgeInsets.all(18),

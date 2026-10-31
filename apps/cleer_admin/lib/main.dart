@@ -1,3 +1,5 @@
+import 'package:cleer_admin/l10n/tr.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_auth_cognito/amplify_auth_cognito.dart';
 import 'package:amplify_authenticator/amplify_authenticator.dart';
@@ -8,8 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-const navy = Color(0xFF030551);
-const green = Color(0xFF60E491);
+const navy = AppColors.secondary;
+const green = AppColors.primary;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,9 +28,9 @@ class CleerAdminApp extends ConsumerWidget {
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: navy, primary: navy, secondary: green, surface: Colors.white),
-      scaffoldBackgroundColor: const Color(0xFFF6F7F9),
-      cardTheme: CardThemeData(elevation: 0, color: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Color(0xFFE6E8EB)))),
-      dividerColor: const Color(0xFFF0F1F3),
+      scaffoldBackgroundColor: AppColors.surfaceMuted,
+      cardTheme: CardThemeData(elevation: 0, color: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppColors.border))),
+      dividerColor: AppColors.surfaceSoft,
       visualDensity: VisualDensity.compact,
     );
     // Staff sign in with email + password + TOTP (MFA set to OPTIONAL in auth/resource.ts; enforce for ADMIN in Cognito console).
@@ -36,7 +38,7 @@ class CleerAdminApp extends ConsumerWidget {
     return Authenticator(
       initialStep: AuthenticatorStep.signIn,
       child: MaterialApp.router(
-        title: 'Cleer Admin',
+        onGenerateTitle: (_) => tr.cleerAdmin,
         theme: theme,
         routerConfig: ref.watch(adminRouterProvider),
         builder: Authenticator.builder(),

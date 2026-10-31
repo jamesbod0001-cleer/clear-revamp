@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/photo_viewer_dialog.dart';
@@ -1109,7 +1110,7 @@ class _ProgressNode extends StatelessWidget {
                 strokeAlign: BorderSide.strokeAlignInside,
               ),
               boxShadow: const [
-                BoxShadow(color: Color(0x1E050857), spreadRadius: 4),
+                BoxShadow(color: AppColors.c1E050857, spreadRadius: 4),
               ],
             ),
           ),

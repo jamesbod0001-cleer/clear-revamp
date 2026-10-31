@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/generated/assets.gen.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -46,10 +47,10 @@ class StatusCircleIcon extends StatelessWidget {
     switch (type) {
       case StatusIconType.error:
         return BoxDecoration(
-          color: const Color(0xFFF11010).withValues(alpha: .07),
+          color: AppColors.cFFF11010.withValues(alpha: .07),
           shape: BoxShape.circle,
           border: Border.all(
-            color: const Color(0xFF933B3B).withValues(alpha: .1),
+            color: AppColors.cFF933B3B.withValues(alpha: .1),
             width: Dimens.size.s2,
           ),
         );
@@ -58,7 +59,7 @@ class StatusCircleIcon extends StatelessWidget {
           color: context.color.errorLight,
           shape: BoxShape.circle,
           border: Border.all(
-            color: const Color(0xFFEED8D8),
+            color: AppColors.redBorder,
             width: Dimens.size.s1,
           ),
         );
@@ -75,7 +76,7 @@ class StatusCircleIcon extends StatelessWidget {
         );
       case StatusIconType.success:
         return const BoxDecoration(
-          color: Color(0xFF007443),
+          color: AppColors.cFF007443,
           shape: BoxShape.circle,
         );
       case StatusIconType.successSecondary:

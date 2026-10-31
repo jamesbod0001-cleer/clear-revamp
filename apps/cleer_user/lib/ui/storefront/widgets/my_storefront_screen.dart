@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
@@ -31,8 +32,8 @@ class MyStorefrontScreen extends HookConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: Text(tr.myStorefront), backgroundColor: const Color(0xFFF6F7F9), actions: [
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(title: Text(tr.myStorefront), backgroundColor: AppColors.surfaceMuted, actions: [
         if (store.value != null) IconButton(tooltip: tr.badge, icon: PhosphorIcon(PhosphorIcons.sealCheck()), onPressed: () => SellerBadgeRoute().push(context)),
         if (store.value != null) IconButton(tooltip: tr.share, icon: PhosphorIcon(PhosphorIcons.shareNetwork()), onPressed: () => SharePlus.instance.share(ShareParams(text: tr.shopWithMeSafelyOnCleer('${store.value!.url}')))),
       ]),

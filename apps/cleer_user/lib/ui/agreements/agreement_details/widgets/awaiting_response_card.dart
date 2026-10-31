@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -40,7 +41,7 @@ class AwaitingResponseCard extends HookWidget {
     return Container(
       padding: EdgeInsets.all(Dimens.padding.p16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBF6EF),
+        color: AppColors.cFFFBF6EF,
         border: Border.all(color: context.color.warningLight),
         borderRadius: BorderRadius.circular(Dimens.radius.r12),
       ),

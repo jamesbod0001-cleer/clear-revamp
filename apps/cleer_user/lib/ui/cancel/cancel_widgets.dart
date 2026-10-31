@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
@@ -10,9 +11,9 @@ import 'package:intl/intl.dart';
 
 /// v7 · everything cancel/refund on Agreement details, driven by the server's cancelOptions.
 /// Literal colours (same palette as DeliveredItemCard) so it works without extra theme tokens.
-const _navy = Color(0xFF030551), _ink = Color(0xFF1C211C), _muted = Color(0xFF6D716D), _line = Color(0xFFE6E8EB);
-const _red = Color(0xFF9F1B1D), _redBg = Color(0xFFFBEEF2), _amber = Color(0xFF7A5320), _amberBg = Color(0xFFFDF0E1);
-const _green = Color(0xFF005833), _greenBg = Color(0xFFEEFDF3), _mint = Color(0xFF60E491);
+const _navy = AppColors.secondary, _ink = AppColors.grey1000, _muted = AppColors.grey600, _line = AppColors.border;
+const _red = AppColors.error, _redBg = AppColors.errorLight, _amber = AppColors.amberText, _amberBg = AppColors.amberTint;
+const _green = AppColors.success, _greenBg = AppColors.successLight, _mint = AppColors.primary;
 final _ngn = NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 0);
 String _naira(num v) => _ngn.format(v);
 String _when(DateTime? d) => d == null ? '' : DateFormat('EEE d MMM, h:mm a').format(d);
@@ -193,7 +194,7 @@ class RequestCancelSheet extends HookConsumerWidget {
         TextField(controller: text, maxLines: 3, maxLength: 300, decoration: InputDecoration(hintText: tr.addDetailsOptional, border: OutlineInputBorder())),
         if (p != null) Container(
           margin: const EdgeInsets.only(top: 4, bottom: 12), padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: const Color(0xFFF6F7F9), borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(10)),
           child: Text(options.isBuyer
               ? tr.ifTheyAgreeYouGetBack('${_naira(p.refund)}', '${_naira(p.feeKept)}')
               : tr.ifTheyAgreeTheBuyerGets('${_naira(p.refund)}', '${_naira(p.recoverFromSeller)}'),
@@ -278,7 +279,7 @@ class _Card extends StatelessWidget {
   final (String, VoidCallback)? primary, secondary;
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = switch (tone) { _Tone.good => (_greenBg, _green), _Tone.warn => (_amberBg, _amber), _Tone.bad => (_redBg, _red), _Tone.info => (const Color(0xFFEFF3FB), _navy) };
+    final (bg, fg) = switch (tone) { _Tone.good => (_greenBg, _green), _Tone.warn => (_amberBg, _amber), _Tone.bad => (_redBg, _red), _Tone.info => (AppColors.cFFEFF3FB, _navy) };
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
@@ -290,7 +291,7 @@ class _Card extends StatelessWidget {
           const SizedBox(height: 12),
           Row(children: [
             if (primary != null) Expanded(child: SizedBox(height: 44, child: FilledButton(onPressed: primary!.$2,
-              style: FilledButton.styleFrom(backgroundColor: tone == _Tone.good ? _mint : _navy, foregroundColor: tone == _Tone.good ? const Color(0xFF04190C) : Colors.white), child: Text(primary!.$1)))),
+              style: FilledButton.styleFrom(backgroundColor: tone == _Tone.good ? _mint : _navy, foregroundColor: tone == _Tone.good ? AppColors.green1000 : Colors.white), child: Text(primary!.$1)))),
             if (primary != null && secondary != null) const SizedBox(width: 8),
             if (secondary != null) Expanded(child: SizedBox(height: 44, child: OutlinedButton(onPressed: secondary!.$2, style: OutlinedButton.styleFrom(foregroundColor: fg, side: BorderSide(color: fg)), child: Text(secondary!.$1)))),
           ]),

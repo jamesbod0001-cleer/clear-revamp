@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
@@ -12,12 +13,12 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 /// v6 · F7 receipts + monthly statements, each with View PDF (in-app viewer) and Download (share sheet / browser download).
 final _ngn = NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 0);
 String naira(num? n) => _ngn.format(n ?? 0);
-final _muted = Color(0xFF6D716D), _div = Color(0xFFF0F1F3);
+final _muted = AppColors.grey600, _div = AppColors.surfaceSoft;
 
 final _statusText = {
-  'FUNDED': (tr.heldInEscrow, Color(0xFFEBF1FC), Color(0xFF0144CD)), 'IN_PROGRESS': (tr.heldInEscrow, Color(0xFFEBF1FC), Color(0xFF0144CD)),
-  'READY_FOR_RELEASE': (tr.deliveredAwaitingRelease, Color(0xFFEBF1FC), Color(0xFF0144CD)), 'PROCESSING_RELEASE': (tr.releasing, Color(0xFFEEFDF3), Color(0xFF005833)),
-  'RELEASED': (tr.released, Color(0xFFEEFDF3), Color(0xFF005833)), 'DISPUTED': (tr.inDispute9b98a, Color(0xFFFBEEF2), Color(0xFF9F1B1D)), 'CANCELLED': (tr.refunded, Color(0xFFF2F3F2), Color(0xFF424742)),
+  'FUNDED': (tr.heldInEscrow, AppColors.infoLight, AppColors.info), 'IN_PROGRESS': (tr.heldInEscrow, AppColors.infoLight, AppColors.info),
+  'READY_FOR_RELEASE': (tr.deliveredAwaitingRelease, AppColors.infoLight, AppColors.info), 'PROCESSING_RELEASE': (tr.releasing, AppColors.successLight, AppColors.success),
+  'RELEASED': (tr.released, AppColors.successLight, AppColors.success), 'DISPUTED': (tr.inDispute9b98a, AppColors.errorLight, AppColors.error), 'CANCELLED': (tr.refunded, AppColors.grayComponent, AppColors.grey800),
 };
 final _feeBearer = {'SENDER': tr.paidByBuyer, 'RECIPIENT': tr.paidBySeller, 'SPLIT': tr.split5050044ec, 'WAIVED': tr.coveredByCleer};
 final _delivery = {'COURIER': tr.courier, 'RIDER': tr.ownRider, 'BUS': tr.busPark, 'MEETUP': tr.inPerson, 'DIGITAL': tr.digital};
@@ -40,13 +41,13 @@ class ReceiptScreen extends ConsumerWidget {
     final u = ref.watch(userProfileProvider).value;
     final holder = '${u?.firstName ?? ''} ${u?.lastName ?? ''}'.trim().isEmpty ? tr.you905cb : '${u?.firstName ?? ''} ${u?.lastName ?? ''}'.trim();
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(backgroundColor: const Color(0xFFF6F7F9), title: Text(tr.receipt)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Text(tr.receipt)),
       body: r.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(failureText(e), textAlign: TextAlign.center))),
         data: (m) {
-          final st = _statusText[m['status']] ?? ('${m['status']}', const Color(0xFFF2F3F2), const Color(0xFF424742));
+          final st = _statusText[m['status']] ?? ('${m['status']}', AppColors.grayComponent, AppColors.grey800);
           final out = m['direction'] == 'OUT';
           final date = DateTime.tryParse(m['fundedAt'] as String? ?? '')?.toLocal();
           final rows = <(String, String)>[
@@ -70,7 +71,7 @@ class ReceiptScreen extends ConsumerWidget {
           ];
           return ListView(padding: const EdgeInsets.all(16), children: [
             Container(
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE6E8EB))),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
               clipBehavior: Clip.antiAlias,
               child: Column(children: [
                 Padding(padding: const EdgeInsets.fromLTRB(16, 20, 16, 16), child: Column(children: [
@@ -94,10 +95,10 @@ class ReceiptScreen extends ConsumerWidget {
                   Expanded(child: Text(tr.total, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
                   Text(naira(m['total'] as num?), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 ])),
-                Container(color: const Color(0xFFF6F7F9), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), child: Row(children: [
-                  PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.bold), size: 16, color: const Color(0xFF3B935C)), const SizedBox(width: 8),
+                Container(color: AppColors.surfaceMuted, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), child: Row(children: [
+                  PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.bold), size: 16, color: AppColors.green700), const SizedBox(width: 8),
                   Expanded(child: Text(tr.cleerEscrowReference, style: TextStyle(fontSize: 12, color: _muted))),
-                  Text('#${m['code']}', style: TextStyle(fontFamily: tr.jetbrainsMono, fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF365287))),
+                  Text('#${m['code']}', style: TextStyle(fontFamily: tr.jetbrainsMono, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.blue700)),
                 ])),
               ]),
             ),
@@ -126,18 +127,18 @@ class StatementsScreen extends ConsumerWidget {
     final email = em.value?['email'] as String?;
     final months = List.generate(12, (i) => DateTime(now.year, now.month - i));
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(backgroundColor: const Color(0xFFF6F7F9), title: Text(tr.statementsReceipts)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Text(tr.statementsReceipts)),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Container(
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE6E8EB))),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
           child: SwitchListTile.adaptive(
             value: (em.value?['enabled'] as bool?) ?? true,
-            activeTrackColor: const Color(0xFF3B935C),
+            activeTrackColor: AppColors.green700,
             onChanged: em.hasValue && email != null ? (v) async {
               try { await setStatementEmail(ref, v); } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))); }
             } : null,
-            secondary: PhosphorIcon(PhosphorIcons.envelopeSimple(PhosphorIconsStyle.bold), color: const Color(0xFF030551)),
+            secondary: PhosphorIcon(PhosphorIcons.envelopeSimple(PhosphorIconsStyle.bold), color: AppColors.secondary),
             title: Text(tr.emailMeAMonthlyStatement, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             subtitle: Text(email == null ? tr.addAnEmailInProfileTo : tr.pdfToOnThe1stSkipped('${email}'), style: TextStyle(fontSize: 12, color: _muted)),
           ),
@@ -146,14 +147,14 @@ class StatementsScreen extends ConsumerWidget {
         Text(tr.receiptsAreOnEachAgreementDetails, style: TextStyle(fontSize: 13, color: _muted)),
         const SizedBox(height: 12),
         Container(
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE6E8EB))),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
           child: Column(children: [
             for (var i = 0; i < months.length; i++)
               ListTile(
                 shape: i == 0 ? null : Border(top: BorderSide(color: _div)),
-                leading: PhosphorIcon(PhosphorIcons.fileText(PhosphorIconsStyle.bold), color: const Color(0xFF030551)),
+                leading: PhosphorIcon(PhosphorIcons.fileText(PhosphorIconsStyle.bold), color: AppColors.secondary),
                 title: Text(DateFormat('MMMM yyyy').format(months[i]), style: const TextStyle(fontWeight: FontWeight.w600)),
-                trailing: Text(tr.view, style: TextStyle(color: Color(0xFF365287), fontWeight: FontWeight.w600)),
+                trailing: Text(tr.view, style: TextStyle(color: AppColors.blue700, fontWeight: FontWeight.w600)),
                 onTap: () => onOpenMonth(DateFormat('yyyy-MM').format(months[i])),
               ),
           ]),
@@ -175,8 +176,8 @@ class StatementScreen extends ConsumerWidget {
     final holder = '${u?.firstName ?? ''} ${u?.lastName ?? ''}'.trim();
     final title = DateFormat('MMMM yyyy').format(DateTime.parse('$month-01'));
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(backgroundColor: const Color(0xFFF6F7F9), title: Text('$title statement')),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Text('$title statement')),
       body: s.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(failureText(e))),
@@ -196,10 +197,10 @@ class StatementScreen extends ConsumerWidget {
             )),
             const SizedBox(height: 4),
             Row(children: [
-              for (final (l, v, c) in [(tr.moneyIn, m['moneyIn'], const Color(0xFF005833)), (tr.moneyOut, m['moneyOut'], const Color(0xFF1C211C)), (tr.feesPaid, m['fees'], _muted)])
+              for (final (l, v, c) in [(tr.moneyIn, m['moneyIn'], AppColors.success), (tr.moneyOut, m['moneyOut'], AppColors.grey1000), (tr.feesPaid, m['fees'], _muted)])
                 Expanded(child: Container(
                   margin: const EdgeInsets.only(right: 8), padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE6E8EB))),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(l, style: TextStyle(fontSize: 11, color: _muted)), Text(naira(v as num?), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c))]),
                 )),
             ]),
@@ -208,7 +209,7 @@ class StatementScreen extends ConsumerWidget {
               Padding(padding: EdgeInsets.all(24), child: Center(child: Text(tr.noMoneyMovedThisMonth, style: TextStyle(color: _muted))))
             else
               Container(
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE6E8EB))),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
                 child: Column(children: [
                   for (var i = 0; i < rows.length; i++)
                     Container(
@@ -220,7 +221,7 @@ class StatementScreen extends ConsumerWidget {
                           Text(rows[i]['title'] as String, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                           Text('${rows[i]['note'] ?? ''}${(rows[i]['fee'] as num? ?? 0) > 0 ? tr.fee4c5ae('${naira(rows[i]['fee'] as num)}') : ''}', style: TextStyle(fontSize: 12, color: _muted)),
                         ])),
-                        Text('${(rows[i]['amount'] as num) > 0 ? '+' : '−'}${naira((rows[i]['amount'] as num).abs())}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: (rows[i]['amount'] as num) > 0 ? const Color(0xFF005833) : const Color(0xFF1C211C))),
+                        Text('${(rows[i]['amount'] as num) > 0 ? '+' : '−'}${naira((rows[i]['amount'] as num).abs())}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: (rows[i]['amount'] as num) > 0 ? AppColors.success : AppColors.grey1000)),
                       ]),
                     ),
                 ]),

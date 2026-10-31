@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/generated/assets.gen.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
@@ -44,7 +45,7 @@ class SnackBarHelper {
       case 'DELIVERY':
         stripeColor = context.color.warning;
         backgroundColor = context.color.warningLight;
-        iconBackgroundColor = const Color(0xFFFDF0E1);
+        iconBackgroundColor = AppColors.amberTint;
         icon = PhosphorIcon(
           PhosphorIcons.truck(PhosphorIconsStyle.duotone),
           color: context.color.warning,
@@ -376,7 +377,7 @@ class _SideNotificationWidgetState extends State<_SideNotificationWidget>
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Color(0x0D0C0C0D),
+                    color: AppColors.c0D0C0C0D,
                     blurRadius: 4,
                     offset: const Offset(0, 1),
                   ),

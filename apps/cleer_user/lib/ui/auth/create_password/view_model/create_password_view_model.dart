@@ -16,7 +16,7 @@ class CreatePasswordViewModel extends _$CreatePasswordViewModel {
     required String phoneNumber,
     required String password,
   }) async {
-    _log.info('Attempting to create password for user: $phoneNumber');
+    _log.info('Attempting to create password');
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       final result = await ref
@@ -27,11 +27,11 @@ class CreatePasswordViewModel extends _$CreatePasswordViewModel {
           );
       return await result.fold(
         (onSuccess) {
-          _log.info('Password created successfully for user: $phoneNumber');
+          _log.info('Password created successfully');
         },
         (onFailure) {
           _log.error(
-            'Error creating password for user: $phoneNumber',
+            'Error creating password',
             onFailure,
           );
           throw onFailure;

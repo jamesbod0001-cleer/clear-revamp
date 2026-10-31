@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -45,8 +46,8 @@ class DisputeScreen extends HookConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: Text(tr.dispute), backgroundColor: const Color(0xFFF6F7F9)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(title: Text(tr.dispute), backgroundColor: AppColors.surfaceMuted),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(failureText(e))),
@@ -190,7 +191,7 @@ class _Bubble extends StatelessWidget {
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(12), constraints: const BoxConstraints(maxWidth: 300),
-        decoration: BoxDecoration(color: admin ? const Color(0xFFF1F4FF) : mine ? context.color.secondary : context.color.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.color.outline)),
+        decoration: BoxDecoration(color: admin ? AppColors.blueWash : mine ? context.color.secondary : context.color.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.color.outline)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!mine) Text(admin ? (m.senderName ?? tr.cleer) : m.senderRole.toLowerCase(), style: context.typo.labelSmall),
           Text(m.body, style: context.typo.bodyMedium.copyWith(color: mine && !admin ? context.color.white : null)),

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -23,8 +24,8 @@ class ReferralsScreen extends ConsumerWidget {
     final async = ref.watch(referralSummaryProvider);
     final n = NumberFormat('#,##0');
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: Text(tr.referEarn), backgroundColor: const Color(0xFFF6F7F9)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(title: Text(tr.referEarn), backgroundColor: AppColors.surfaceMuted),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(tr.couldnTLoadReferrals, style: context.typo.bodyMedium)),

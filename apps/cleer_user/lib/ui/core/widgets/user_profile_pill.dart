@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/storage/file_url_provider.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -70,7 +71,7 @@ class UserProfilePill extends ConsumerWidget {
     if (profile!.profilePicture == null) {
       return CircleAvatar(
         radius: Dimens.radius.r20,
-        backgroundColor: const Color(0xFFD6F4E0),
+        backgroundColor: AppColors.cFFD6F4E0,
         foregroundColor: context.color.success,
         child: Text(
           "${profile!.firstName[0]}${profile!.lastName[0]}",

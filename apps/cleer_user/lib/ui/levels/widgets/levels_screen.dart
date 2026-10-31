@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
@@ -20,10 +21,10 @@ class LevelSpec {
 }
 
 final levelSpecs = [
-  LevelSpec(CleerLevel.bronze, tr.bronze, tr.t1CompletedTransaction, 1, [tr.buyerProtection, tr.standardSupport], Color(0xFFF3DFCB), Color(0xFF7A4A1E)),
-  LevelSpec(CleerLevel.silver, tr.silver, tr.t25Completed0LostDisputes, 25, [tr.standard24hAutoRelease, tr.feeCashback10, tr.silverBadge], Color(0xFFE5E6E5), Color(0xFF2E342E)),
-  LevelSpec(CleerLevel.gold, tr.gold, tr.t50CompletedIdVerified, 50, [tr.t12hAutoRelease, tr.feeCashback25, tr.prioritySupport, tr.featuredStorefront], Color(0xFFFBE7B0), Color(0xFF7A5A00)),
-  LevelSpec(CleerLevel.platinum, tr.platinum, tr.t200CompletedBusinessVerified, 200, [tr.lowestFees, tr.accountManager, tr.sameDayDisputeDecisions], Color(0xFFE0E5EE), Color(0xFF030551)),
+  LevelSpec(CleerLevel.bronze, tr.bronze, tr.t1CompletedTransaction, 1, [tr.buyerProtection, tr.standardSupport], AppColors.cFFF3DFCB, AppColors.cFF7A4A1E),
+  LevelSpec(CleerLevel.silver, tr.silver, tr.t25Completed0LostDisputes, 25, [tr.standard24hAutoRelease, tr.feeCashback10, tr.silverBadge], AppColors.grey100, AppColors.grey900),
+  LevelSpec(CleerLevel.gold, tr.gold, tr.t50CompletedIdVerified, 50, [tr.t12hAutoRelease, tr.feeCashback25, tr.prioritySupport, tr.featuredStorefront], AppColors.goldTint, AppColors.goldText),
+  LevelSpec(CleerLevel.platinum, tr.platinum, tr.t200CompletedBusinessVerified, 200, [tr.lowestFees, tr.accountManager, tr.sameDayDisputeDecisions], AppColors.blue100, AppColors.secondary),
 ];
 
 class LevelsScreen extends StatelessWidget {
@@ -38,13 +39,13 @@ class LevelsScreen extends StatelessWidget {
     final next = i + 1 < levelSpecs.length ? levelSpecs[i + 1] : null;
     final progress = next == null ? 1.0 : (completed / next.threshold).clamp(0.0, 1.0);
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: Text(tr.cleerLevels), backgroundColor: const Color(0xFFF6F7F9)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(title: Text(tr.cleerLevels), backgroundColor: AppColors.surfaceMuted),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF424742), Color(0xFF1C211C)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            gradient: const LinearGradient(colors: [AppColors.grey800, AppColors.grey1000], begin: Alignment.topLeft, end: Alignment.bottomRight),
             borderRadius: BorderRadius.circular(22),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -57,7 +58,7 @@ class LevelsScreen extends StatelessWidget {
               ]),
             ]),
             const Gap(14),
-            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 8, color: const Color(0xFFE8A317), backgroundColor: Colors.white12)),
+            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 8, color: AppColors.amberBright, backgroundColor: Colors.white12)),
             const Gap(6),
             Text(next == null ? tr.topLevelReached : tr.ofCompletedMoreTo('${completed}', '${next.threshold}', '${next.threshold - completed}', '${next.name}'),
                 style: context.typo.bodySmall.copyWith(color: context.color.grey300)),

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show ensureWithinLimit;
@@ -32,7 +33,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
     final fmt = NumberFormat('#,##0');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
+      backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: Text('cleer.ng/p/$handle/$slug', style: context.typo.bodySmall), centerTitle: true),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),

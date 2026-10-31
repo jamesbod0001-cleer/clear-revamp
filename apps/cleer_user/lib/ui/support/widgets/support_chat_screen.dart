@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -36,7 +37,7 @@ class SupportChatScreen extends HookConsumerWidget {
     final chips = s.isHuman ? [tr.checkMyDispute, tr.refundStatus, tr.thanks1da20] : [tr.whereSMyMoney, tr.howDoDisputesWork, tr.whatAreTheFees];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
+      backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(
         titleSpacing: 0,
         title: Row(children: [
@@ -135,7 +136,7 @@ class _Bubble extends StatelessWidget {
       return Center(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(color: const Color(0xFFE9EBEF), borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: AppColors.cFFE9EBEF, borderRadius: BorderRadius.circular(20)),
           child: Text(text, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
         ),
       );

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:typed_data';
 
@@ -29,7 +30,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
   Widget build(BuildContext context) {
     final title = widget.title, filename = widget.filename;
     return Scaffold(
-      backgroundColor: const Color(0xFFE4E7EC),
+      backgroundColor: AppColors.cFFE4E7EC,
       appBar: AppBar(
         title: Text(title),
         actions: [
@@ -76,7 +77,7 @@ class PdfActions extends StatelessWidget {
           onPressed: () => PdfViewScreen.open(context, title: title, filename: filename, build: buildPdf),
           icon: PhosphorIcon(PhosphorIcons.filePdf(PhosphorIconsStyle.bold), size: 18),
           label: Text(tr.viewPdf),
-          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF030551), side: const BorderSide(color: Color(0xFF030551)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+          style: OutlinedButton.styleFrom(foregroundColor: AppColors.secondary, side: const BorderSide(color: AppColors.secondary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
         ))),
         const SizedBox(width: 8),
         Expanded(child: SizedBox(height: 48, child: FilledButton.icon(
@@ -86,7 +87,7 @@ class PdfActions extends StatelessWidget {
           },
           icon: PhosphorIcon(PhosphorIcons.downloadSimple(PhosphorIconsStyle.bold), size: 18),
           label: Text(tr.download),
-          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF60E491), foregroundColor: const Color(0xFF04190C), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.green1000, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
         ))),
       ]);
 }

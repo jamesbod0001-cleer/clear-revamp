@@ -8,8 +8,8 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// Opt-in shown on the Create Password step and in Profile → Security.
 class BiometricUnlockTile extends ConsumerWidget {
-  const BiometricUnlockTile({super.key, this.subtitle = 'Skip the password next time on this phone'});
-  final String subtitle;
+  const BiometricUnlockTile({super.key, this.subtitle});
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

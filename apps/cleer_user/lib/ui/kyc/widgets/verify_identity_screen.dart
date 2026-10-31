@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:ui' as ui;
 
@@ -62,8 +63,8 @@ class VerifyIdentityScreen extends HookConsumerWidget {
 
     final verified = limit.value?.tier != null && limit.value!.tier != KycTier.phone;
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
-      appBar: AppBar(title: Text(tr.verifyYourId), backgroundColor: const Color(0xFFF6F7F9)),
+      backgroundColor: AppColors.surfaceMuted,
+      appBar: AppBar(title: Text(tr.verifyYourId), backgroundColor: AppColors.surfaceMuted),
       body: SafeArea(
         child: switch (step.value) {
           _Step.intro => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [

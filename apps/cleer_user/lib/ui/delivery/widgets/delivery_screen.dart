@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -30,10 +31,10 @@ class DeliveryScreen extends ConsumerWidget {
     final isSeller = agreement?.recipient?.id != null && agreement?.recipient?.id == me?.id;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
+      backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(
         title: Text(tr.delivery),
-        backgroundColor: const Color(0xFFF6F7F9),
+        backgroundColor: AppColors.surfaceMuted,
         actions: [IconButton(tooltip: tr.chat, icon: PhosphorIcon(PhosphorIcons.chatCircleDots()), onPressed: () => AgreementChatRoute(id: agreementId).push(context))],
       ),
       body: async.when(

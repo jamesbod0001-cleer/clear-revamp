@@ -16,13 +16,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// Nav item → path → permission needed to see it. Server enforces the same permissions on every call.
 class NavItem {
-  const NavItem(this.path, this.label, this.icon, this.permission);
+  NavItem(this.path, this.label, this.icon, this.permission);
   final String path, label;
   final IconData icon;
   final String? permission; // null = every staff member
 }
 
-const navItems = [
+final navItems = [
   NavItem('/overview', 'Overview', Icons.space_dashboard_outlined, null),
   NavItem('/transactions', 'Transactions', Icons.swap_horiz, null),
   NavItem('/disputes', 'Disputes', Icons.gavel_outlined, 'support.reply'),
@@ -48,26 +48,26 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
         ShellRoute(
           builder: (context, state, child) => AdminShell(location: state.uri.path, child: child),
           routes: [
-            GoRoute(path: '/overview', builder: (_, __) => const OverviewPage()),
-            GoRoute(path: '/transactions', builder: (_, __) => const TransactionsPage(), routes: [
+            GoRoute(path: '/overview', builder: (_, __) => OverviewPage()),
+            GoRoute(path: '/transactions', builder: (_, __) => TransactionsPage(), routes: [
               GoRoute(path: ':id', builder: (_, s) => TransactionDetailPage(id: s.pathParameters['id']!)),
             ]),
-            GoRoute(path: '/disputes', builder: (_, __) => const DisputesPage(), routes: [
+            GoRoute(path: '/disputes', builder: (_, __) => DisputesPage(), routes: [
               GoRoute(path: ':id', builder: (_, s) => DisputeDetailPage(id: s.pathParameters['id']!)),
             ]),
-            GoRoute(path: '/cancellations', builder: (_, __) => const CancellationsPage()),
-            GoRoute(path: '/verification', builder: (_, __) => const VerificationPage()),
-            GoRoute(path: '/support', builder: (_, __) => const SupportPage(), routes: [
+            GoRoute(path: '/cancellations', builder: (_, __) => CancellationsPage()),
+            GoRoute(path: '/verification', builder: (_, __) => VerificationPage()),
+            GoRoute(path: '/support', builder: (_, __) => SupportPage(), routes: [
               GoRoute(path: ':id', builder: (_, s) => SupportThreadPage(id: s.pathParameters['id']!)),
             ]),
-            GoRoute(path: '/deliveries', builder: (_, __) => const DeliveriesPage(), routes: [
+            GoRoute(path: '/deliveries', builder: (_, __) => DeliveriesPage(), routes: [
               GoRoute(path: ':id', builder: (_, s) => ShipmentDetailPage(id: s.pathParameters['id']!)),
             ]),
-            GoRoute(path: '/risk', builder: (_, __) => const RiskPage(), routes: [
+            GoRoute(path: '/risk', builder: (_, __) => RiskPage(), routes: [
               GoRoute(path: 'user/:id', builder: (_, s) => UserDetailPage(id: s.pathParameters['id']!)),
             ]),
-            GoRoute(path: '/exceptions', builder: (_, __) => const ExceptionsPage()),
-            GoRoute(path: '/team', builder: (_, __) => const TeamPage()),
+            GoRoute(path: '/exceptions', builder: (_, __) => ExceptionsPage()),
+            GoRoute(path: '/team', builder: (_, __) => TeamPage()),
           ],
         ),
       ],

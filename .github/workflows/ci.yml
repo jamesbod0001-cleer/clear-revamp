@@ -35,6 +35,10 @@ jobs:
       - run: cd apps/cleer_user && dart run build_runner build --delete-conflicting-outputs
       - run: for p in packages/cleer_core packages/cleer_ui packages/cleer_api apps/cleer_user apps/cleer_admin; do (cd $p && flutter analyze --no-fatal-infos --no-fatal-warnings) || exit 1; done
       - run: cd packages/cleer_core && flutter test
+      - name: Screens carry no raw text or colours
+        run: |
+          ! grep -rnE "\bText\(\s*'[A-Za-z]" apps/cleer_user/lib/ui apps/cleer_admin/lib/ui --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart'
+          ! grep -rnE "Color\(0x" apps/cleer_user/lib apps/cleer_admin/lib --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' --exclude='*.gen.dart'
 
   secrets:
     runs-on: ubuntu-latest

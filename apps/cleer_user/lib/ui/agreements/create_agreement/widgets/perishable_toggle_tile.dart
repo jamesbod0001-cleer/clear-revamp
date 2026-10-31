@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -15,22 +16,22 @@ class PerishableToggleTile extends StatelessWidget {
       onTap: () => onChanged(!value),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE6E8EB))),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
         child: Row(children: [
           Container(
             width: 36, height: 36,
-            decoration: BoxDecoration(color: const Color(0xFFFDF0E1), borderRadius: BorderRadius.circular(10)),
-            child: PhosphorIcon(PhosphorIcons.orangeSlice(PhosphorIconsStyle.bold), size: 18, color: const Color(0xFF563105)),
+            decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(10)),
+            child: PhosphorIcon(PhosphorIcons.orangeSlice(PhosphorIconsStyle.bold), size: 18, color: AppColors.warning),
           ),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr.perishableItem, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1C211C))),
+            Text(tr.perishableItem, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
             SizedBox(height: 1),
             Text(tr.foodCakesFlowersOrFreshProduce,
-                style: TextStyle(fontSize: 12, height: 1.35, color: Color(0xFF6D716D))),
+                style: TextStyle(fontSize: 12, height: 1.35, color: AppColors.grey600)),
           ])),
           const SizedBox(width: 8),
-          Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: const Color(0xFF3B935C)),
+          Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: AppColors.green700),
         ]),
       ),
     );

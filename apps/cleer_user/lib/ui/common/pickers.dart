@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer_core/data/countries.dart';
@@ -8,7 +9,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// v6 · F4/F5 searchable pickers (design: country field + list; bank field + list; popular chips).
-const _ink = Color(0xFF1C211C), _muted = Color(0xFF6D716D), _navy = Color(0xFF030551), _line = Color(0xFFE2E3E4), _div = Color(0xFFF0F1F3);
+const _ink = AppColors.grey1000, _muted = AppColors.grey600, _navy = AppColors.secondary, _line = AppColors.outline, _div = AppColors.surfaceSoft;
 
 class PickerField extends StatelessWidget {
   const PickerField({super.key, required this.leading, required this.title, this.subtitle, required this.onTap});
@@ -32,7 +33,7 @@ class PickerField extends StatelessWidget {
               Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink)),
               if (subtitle != null) Text(subtitle!, style: const TextStyle(fontSize: 11, color: _muted)),
             ])),
-            PhosphorIcon(PhosphorIcons.caretDown(PhosphorIconsStyle.bold), size: 16, color: const Color(0xFF365287)),
+            PhosphorIcon(PhosphorIcons.caretDown(PhosphorIconsStyle.bold), size: 16, color: AppColors.blue700),
           ]),
         ),
       );
@@ -47,7 +48,7 @@ class PopularChips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text(tr.popular, style: TextStyle(fontSize: 11, color: Color(0xFF848784))),
+        Text(tr.popular, style: TextStyle(fontSize: 11, color: AppColors.grey500)),
         for (final i in items)
           ChoiceChip(
             label: Text(label(i)), selected: selected(i), onSelected: (_) => onPick(i), showCheckmark: false,
@@ -85,10 +86,10 @@ class _SearchSheet<T> extends HookWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Row(children: [
-              PhosphorIcon(PhosphorIcons.magnifyingGlass(), color: const Color(0xFF9B9E9B)),
+              PhosphorIcon(PhosphorIcons.magnifyingGlass(), color: AppColors.grey400),
               const SizedBox(width: 8),
               Expanded(child: TextField(controller: q, autofocus: true, decoration: InputDecoration(hintText: hint, border: InputBorder.none))),
-              Text('${hits.length} found', style: const TextStyle(fontSize: 11, color: Color(0xFF9B9E9B))),
+              Text('${hits.length} found', style: const TextStyle(fontSize: 11, color: AppColors.grey400)),
             ]),
           ),
           const Divider(height: 1, color: _div),

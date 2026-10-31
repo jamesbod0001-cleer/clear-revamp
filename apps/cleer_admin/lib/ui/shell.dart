@@ -1,3 +1,4 @@
+import 'package:cleer_admin/l10n/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/main.dart';
@@ -19,9 +20,9 @@ class AdminShell extends ConsumerWidget {
       error: (e, _) => Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Icon(Icons.lock_outline, size: 48),
         const SizedBox(height: 12),
-        Text(e is AdminError && e.code == 'FORBIDDEN' ? 'This account doesn’t have staff access.' : 'Couldn’t load your staff profile: $e'),
+        Text(e is AdminError && e.code == 'FORBIDDEN' ? tr.thisAccountDoesnTHaveStaff : tr.couldnTLoadYourStaffProfile('${e}')),
         const SizedBox(height: 12),
-        OutlinedButton(onPressed: () => Amplify.Auth.signOut(), child: const Text('Sign out')),
+        OutlinedButton(onPressed: () => Amplify.Auth.signOut(), child: Text(tr.signOut)),
       ]))),
       data: (s) {
         final items = navItems.where((n) => n.permission == null || s.can(n.permission!) || (n.path == '/team' && s.can('audit.read'))).toList();
@@ -37,12 +38,12 @@ class AdminShell extends ConsumerWidget {
           unselectedIconTheme: const IconThemeData(color: Colors.white70),
           selectedLabelTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
           unselectedLabelTextStyle: const TextStyle(color: Colors.white70),
-          leading: Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(wide ? 'Cleer Admin' : 'C', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700))),
+          leading: Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(wide ? tr.cleerAdmin : 'C', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700))),
           trailing: Expanded(child: Align(alignment: Alignment.bottomCenter, child: Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (wide) Text('${s.name}\n${s.roleLabel}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              IconButton(tooltip: 'Sign out', onPressed: () => Amplify.Auth.signOut(), icon: const Icon(Icons.logout, color: Colors.white70)),
+              IconButton(tooltip: tr.signOut, onPressed: () => Amplify.Auth.signOut(), icon: const Icon(Icons.logout, color: Colors.white70)),
             ]),
           ))),
           destinations: [for (final n in items) NavigationRailDestination(icon: Icon(n.icon), label: Text(n.label))],

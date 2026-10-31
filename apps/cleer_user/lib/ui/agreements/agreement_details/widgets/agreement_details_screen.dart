@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/auto_release_countdown.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/link_security_sheet.dart';
@@ -120,7 +121,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                       style: OutlinedButton.styleFrom(
                         backgroundColor: context.color.errorLight,
                         foregroundColor: context.color.error,
-                        side: BorderSide(color: Color(0xFFEED8D8)),
+                        side: BorderSide(color: AppColors.redBorder),
                         textStyle: context.typo.bodyMedium.copyWith(height: 1),
                         shape: RoundedRectangleBorder(
                           borderRadius: .circular(Dimens.radius.r40),
@@ -156,7 +157,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                       style: OutlinedButton.styleFrom(
                         backgroundColor: context.color.errorLight,
                         foregroundColor: context.color.error,
-                        side: BorderSide(color: Color(0xFFEED8D8)),
+                        side: BorderSide(color: AppColors.redBorder),
                         textStyle: context.typo.bodyMedium.copyWith(height: 1),
                         shape: RoundedRectangleBorder(
                           borderRadius: .circular(Dimens.radius.r40),

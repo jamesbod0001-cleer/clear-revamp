@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/recipient_resolution/recipient_resolution.dart';
@@ -199,7 +200,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                             borderRadius: BorderRadius.circular(
                               Dimens.radius.r8,
                             ),
-                            border: Border.all(color: Color(0xFFC39E71)),
+                            border: Border.all(color: AppColors.cFFC39E71),
                           ),
                           child: Row(
                             children: [

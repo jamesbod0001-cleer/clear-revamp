@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/generated/assets.gen.dart';
@@ -87,7 +88,7 @@ class ActivityCard extends StatelessWidget {
           size: Dimens.size.s24,
         );
       case ActivityType.delivery:
-        color = const Color(0xFFFDF0E1);
+        color = AppColors.amberTint;
         icon = PhosphorIcon(
           PhosphorIcons.truck(PhosphorIconsStyle.duotone),
           color: context.color.warning,
