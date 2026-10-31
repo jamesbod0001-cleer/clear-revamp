@@ -13,7 +13,15 @@ export function createFundingDeps(client: any, accessToken: string, businessEnv:
             { flutterwaveId: chargeId },
             { nextToken },
         )),
-        fetchCharge: async (chargeId) => (await verifyCharge(chargeId, accessToken, businessEnv))?.data ?? null,
+        fetchCharge: async (chargeId) => {
+            try {
+                return (await verifyCharge(chargeId, accessToken, businessEnv))?.data ?? null;
+            } catch (error) {
+                // "No such charge" is an answer, and a forged id must be flagged. Outages still throw, so callers retry.
+                if (/status 404/.test(String((error as Error).message))) return null;
+                throw error;
+            }
+        },
         listVirtualAccountCharges: (virtualAccountId) => listChargesByVirtualAccount(virtualAccountId, accessToken, businessEnv),
     };
 }

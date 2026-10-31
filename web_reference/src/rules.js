@@ -38,7 +38,7 @@ export function urgencyPhase(leftMs, windowMs, paused = false) {
   return 'urgent';
 }
 
-export const gatewayFee = amount => Math.round(amount * RULES.fees.gatewayRate);
+export const gatewayFee = amount => Math.round(amount * RULES.fees.gatewayRate * 100) / 100;
 
 // ---------------- v7 · cancellation fee policy (mirror of amplify/functions/shared/rules.ts) ----------------
 export const FEE_POLICY = Object.freeze({

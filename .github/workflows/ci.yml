@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci --ignore-scripts
-      - run: npx tsx --test amplify/functions/shared/*.test.ts
+      - run: npm run test:backend
       - run: node --test web_reference/tests/*.js
       - run: npx tsc --noEmit -p amplify/tsconfig.json --types node | grep 'error TS' | grep -v 'amplify/env' && exit 1 || exit 0
       - run: npm audit --omit=dev --audit-level=high

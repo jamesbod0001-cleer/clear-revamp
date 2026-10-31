@@ -1,0 +1,67 @@
+# Cleer release runbook
+
+Do these in order. Nothing here has been run yet: the code has only been tested offline, with fake AWS and Flutterwave.
+
+## 1. Before the first deploy
+**Environment variables (Amplify Console, every branch)**
+- `AMPLIFY_DATA_BUSINESS_ENV`: `prod` on `main`, `sandbox` elsewhere. The build fails if it's missing.
+- `IDENTITY_PROVIDER`, `MESSAGING_PROVIDER`, `COURIER_PROVIDERS`: real vendors in production. `mock` is refused at runtime in `prod`.
+- Leave `LOCK_CLIENT_ACCESS` unset and `MIN_APP_BUILD` at `0` until step 4.
+
+**Secrets**
+`FLW_PROD_CLIENT_ID`, `FLW_PROD_CLIENT_SECRET`, `FLW_SANDBOX_CLIENT_ID`, `FLW_SANDBOX_CLIENT_SECRET`, `FLW_SECRET_HASH`, `HANDOVER_CODE_KEY`, `IDENTITY_API_KEY`, `IDENTITY_APP_ID`, `NIN_PEPPER`, `MESSAGING_API_KEY`, `MESSAGING_INBOUND_SECRET`, `WHATSAPP_API_KEY`, `SHIPBUBBLE_API_KEY`, `COURIER_MOCK_SECRET`, `BANK_CHECK_WEBHOOK_SECRET`.
+`HANDOVER_CODE_KEY` is new: use 32 or more random bytes. Keep it stable, because changing it invalidates live handover codes.
+
+**Before you deploy:** back up production tables. Removing staff's direct model reads and adding field rules changes the API schema, so confirm the deploy plan on staging first.
+
+## 2. Staging checks
+Backend tests (`npm run test:backend`) cover the logic with fakes. These need real services:
+- AppSync accepts the guard functions on the generated resolvers.
+- Conditional writes (`client.graphql` with `condition`) really fail when the condition doesn't hold.
+- Bank transfer: the verified charge's `reference` equals the Transaction's. If not, those payouts hold with `CHARGE_NOT_BOUND_TO_AGREEMENT`.
+- `/banks/account-resolve` returns `data.account_name` for real accounts, and `/direct-transfers` accepts `narration`.
+- Full paths with two real users: seller accepts, buyer pays, deliver, inspect, release. Then dispute and split, each cancel route, milestones, meetup with handover code.
+- As an ordinary user through the API: self-release, changing the bank account, forged Payout, reading another user's bank list. All must be refused.
+
+## 3. Production deploy
+1. Subscribe a watched address to `MoneyAlertsTopicArn`.
+2. Create the first super admin with an authenticator app. Staff actions refuse anyone without one.
+3. Point `customHttp.yml` at the web hosting. Host `/.well-known/` on both `cleer.ng` and `app.cleerpayments.com`.
+4. Replace the Android fingerprints in `assetlinks.json` if the signing key changes.
+5. Keep payout caps low, raising them only while daily reconciliation stays clean.
+
+## 4. Closing direct client access (needs the upgrade period)
+1. Release the app with the `clientWrite` gateway to both stores.
+2. Wait until almost all active users have updated.
+3. Set `MIN_APP_BUILD` to that build. Older apps now show the update screen.
+4. Set `LOCK_CLIENT_ACCESS=true` and deploy. Direct writes and direct proof-file reads now fail.
+Rollback: unset `LOCK_CLIENT_ACCESS` and redeploy.
+
+Before step 4, the app must read proof photos through server links. `agreements/*` photos still load directly, so this needs doing first.
+
+## 5. Operations
+**Alarms and what to do**
+| Alert | Meaning | Action |
+|---|---|---|
+| `PAYOUT_BLOCKED` | Payout failed a money check | Read the exception case, check Flutterwave, then retry or refund |
+| `PAYOUT_AMBIGUOUS`, `REFUND_AMBIGUOUS` | The provider's answer was unclear | Look up the reference in Flutterwave and set the row to match. Never resend first |
+| `REFUND_BLOCKED` | Refund failed a money check | Check for payouts on the agreement |
+| `FUNDING_REJECTED` | Payment doesn't match the agreement | Compare the charge and agreement; refund if the customer really paid |
+| `PROXY_FORBIDDEN` | Call outside the allowlist | Occasional: ignore. Repeated: investigate the caller |
+| `RECONCILE_MISMATCH` | More money out than in | Stop payouts for that agreement; treat as an incident |
+| `RECONCILE_STUCK` | Waiting over 6 hours | Check Flutterwave and settle by hand |
+| `REFERRAL_CREDIT_FAILED` | Reward not credited | Credit by hand after checking |
+
+**Restore test:** restore one table from point-in-time recovery to a new table, compare row counts, then delete it. Do this before launch and every quarter.
+
+**Key rotation**
+- Flutterwave: rotate in the dashboard, update the secrets, deploy, then revoke the old keys.
+- `FLW_SECRET_HASH`: update Flutterwave and Amplify together, then replay missed webhooks.
+- `NIN_PEPPER`: move the old value to `NIN_PEPPER_PREVIOUS` first, or existing identities could register twice.
+
+## 6. Needed from outside
+- External pen test on staging, with critical and high findings fixed.
+- SES production access with DKIM, SPF and DMARC for the sending domain.
+- Real-device QA with `docs/HANDOFF.md`. iOS needs Xcode, which the build machine doesn't have yet.
+- Counsel: escrow licensing, PCI scope, NDPA duties (DPIA, retention, processor agreements including Sentry and Anthropic).
+- Wallet stays off until a CBN-licensed partner, counsel and the pen test sign off.

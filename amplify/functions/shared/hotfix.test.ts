@@ -182,3 +182,45 @@ test('the write gateway only passes approved fields and claims', async () => {
     assert.equal(r.transactionUpdateRefusal('FAILED', { owner: 'me', status: 'SUCCESSFUL' }, 'me'), 'ALREADY_SETTLED');
     assert.equal(r.transactionUpdateRefusal('SUCCESSFUL', { owner: 'me', status: 'PENDING' }, 'me'), null);
 });
+
+test('wallet stays closed and its ledger always balances', async () => {
+    const { postingError, balanceKobo, post, walletIsOpen } = await import('./wallet-ledger');
+    assert.equal(walletIsOpen({}), false);
+    assert.equal(walletIsOpen({ WALLET_ENABLED: 'true' }), false);
+    assert.equal(walletIsOpen({ WALLET_ENABLED: 'false', WALLET_PARTNER: 'x' }), false);
+    assert.equal(walletIsOpen({ WALLET_ENABLED: 'true', WALLET_PARTNER: 'x' }), true);
+    const good = [{ accountId: 'A', direction: 'DEBIT' as const, amountKobo: 100 }, { accountId: 'B', direction: 'CREDIT' as const, amountKobo: 100 }];
+    assert.equal(postingError(good), null);
+    assert.equal(postingError([good[0], { ...good[1], amountKobo: 99 }]), 'UNBALANCED');
+    assert.equal(postingError([good[0], { ...good[1], amountKobo: 1.5 }]), 'INVALID_AMOUNT');
+    assert.equal(balanceKobo([{ direction: 'CREDIT', amountKobo: 500 }, { direction: 'DEBIT', amountKobo: 200 }]), 300);
+    const seen = new Set<string>();
+    const client = { models: { WalletLedgerLine: { create: async (r: any) => { if (seen.has(r.id)) return { errors: [{}] }; seen.add(r.id); return {}; } } } };
+    await post(client, 'p1', good, 'memo');
+    await assert.rejects(post(client, 'p1', good, 'memo'), /POSTING_ALREADY_EXISTS/);
+});
+
+test('product rules match across backend, web and app', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { RULES, gatewayFeeFor } = await import('./rules');
+    const web: any = await import('../../../web_reference/src/rules.js');
+    assert.equal(web.gatewayFee(12345), gatewayFeeFor(12345), 'fee rounding');
+    assert.equal(web.RULES.fees.gatewayRate, RULES.fees.gatewayRate);
+    assert.deepEqual(Object.keys(web.FEE_POLICY).sort(), Object.keys((await import('./rules')).FEE_POLICY).sort());
+    const dart = readFileSync('packages/cleer_core/lib/config/cleer_rules.dart', 'utf8');
+    const num = (name: string) => Number(new RegExp(`${name} = ([\\d.]+)`).exec(dart)?.[1]);
+    const hours = (name: string) => Number(new RegExp(`${name} = Duration\\(hours: (\\d+)\\)`).exec(dart)?.[1]) * 3_600_000;
+    assert.equal(num('gatewayFeeRate'), RULES.fees.gatewayRate);
+    assert.equal(num('limitPhone'), RULES.limits.PHONE);
+    assert.equal(num('limitId'), RULES.limits.NIN);
+    assert.equal(num('limitBusiness'), RULES.limits.BUSINESS);
+    assert.equal(hours('inspectionStandard'), RULES.inspection.standardMs);
+    assert.equal(hours('inspectionPerishable'), RULES.inspection.perishableMs);
+    assert.equal(hours('inspectionGold'), RULES.inspection.goldMs);
+    assert.equal(hours('sellerAcceptWindow'), RULES.cancellation.acceptMs);
+    assert.equal(hours('payAfterAcceptWindow'), RULES.cancellation.payAfterAcceptMs);
+    assert.equal(hours('cancelRequestReply'), RULES.cancellation.requestReplyMs);
+    assert.equal(num('referralReward'), RULES.referral.reward);
+    assert.equal(/walletEnabled = (\w+)/.exec(dart)?.[1], String(RULES.walletEnabled));
+    assert.equal(RULES.walletEnabled, false);
+});

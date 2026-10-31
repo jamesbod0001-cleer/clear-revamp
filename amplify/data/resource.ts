@@ -57,6 +57,8 @@ import { accountAction } from "../functions/account-action/resource";
 import { growthAction } from "../functions/growth-action/resource";
 import { publicLookup } from "../functions/public-lookup/resource";
 import { trustedLink } from "../functions/trusted-link/resource";
+import { walletAction } from "../functions/wallet-action/resource";
+import { WalletLedgerLine } from "./models/wallet";
 import { clientWrite } from "../functions/client-write/resource";
 import { reconcileLedger } from "../functions/reconcile-ledger/resource";
 import { bankCheckWebhook } from "../functions/bank-check-webhook/resource";
@@ -146,6 +148,11 @@ const schema = a.schema({
     .handler(a.handler.function(storefrontAction)),
 
   // ---- v2–v4 completions ----
+  WalletLedgerLine,
+  walletAction: a.mutation().arguments({ action: a.string().required(), payload: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(walletAction)),
   clientWrite: a.mutation().arguments({ action: a.string().required(), input: a.json().required() })
     .returns(a.json())
     .authorization(allow => [allow.authenticated()])
@@ -180,7 +187,7 @@ const schema = a.schema({
   allow.resource(generateAgreementActivity), allow.resource(syncMilestoneToAgreement), allow.resource(processPayouts),
   allow.resource(monthlyStatements), // v6 F7
   allow.resource(processRefund), allow.resource(evaluateDeadlines), allow.resource(supportAiAgent),
-  allow.resource(clientWrite), allow.resource(reconcileLedger), allow.resource(trustedLink), allow.resource(bankCheckWebhook),
+  allow.resource(walletAction), allow.resource(clientWrite), allow.resource(reconcileLedger), allow.resource(trustedLink), allow.resource(bankCheckWebhook),
   allow.resource(verifyIdentity), allow.resource(verifyBusiness), allow.resource(getAccountLimit), allow.resource(trackAccountVolume),
   allow.resource(deliveryAction), allow.resource(courierWebhook), allow.resource(riderGateway), allow.resource(disputeAction),
   allow.resource(scanChatMessage), allow.resource(storefrontAction), allow.resource(adminAction), allow.resource(adminQuery), allow.resource(accountAction), allow.resource(growthAction), allow.resource(publicLookup),
