@@ -22,8 +22,7 @@ Future<void> main() async {
   }
   registerBackgroundNotificationHandler();
   await SentryFlutter.init((options) {
-    options.dsn =
-        'https://7a63c35003e90d5bc01370b5cb432677@o4510894890090496.ingest.de.sentry.io/4510894892122192';
+    options.dsn = const String.fromEnvironment('SENTRY_DSN'); // Empty turns reporting off.
     // Payment app: no user data, screenshots or session replay leave the device.
     options.sendDefaultPii = false;
     options.attachScreenshot = false;

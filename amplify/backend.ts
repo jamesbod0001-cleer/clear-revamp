@@ -49,7 +49,8 @@ import { Alarm, ComparisonOperator, TreatMissingData } from 'aws-cdk-lib/aws-clo
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { FilterPattern, MetricFilter } from 'aws-cdk-lib/aws-logs';
 import { Topic } from 'aws-cdk-lib/aws-sns';
-import { CfnOutput } from 'aws-cdk-lib';
+import { CfnOutput, Stack } from 'aws-cdk-lib';
+import { pinpointAppId } from './config';
 import { CfnWebACL, CfnWebACLAssociation } from 'aws-cdk-lib/aws-wafv2';
 
 const backend = defineBackend({
@@ -103,20 +104,22 @@ tables['VolumeLedger'].grantReadWriteData(vol);
 vol.addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
 vol.addEnvironment('VOLUME_TABLE_NAME', tables['VolumeLedger'].tableName);
 
-// --- Activity notifications (unchanged) ---
+// --- Activity notifications ---
+const pinpointId = pinpointAppId();
+const { region, account } = Stack.of(backend.data.resources.graphqlApi);
 cfnResources.amplifyDynamoDbTables['Activity'].streamSpecification = { streamViewType: StreamViewType.NEW_IMAGE };
 tables['User'].grantReadData(backend.dispatchActivityNotification.resources.lambda);
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
 backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({
   actions: ['mobiletargeting:SendMessages'],
-  resources: ['arn:aws:mobiletargeting:eu-west-1:682718097244:apps/eb6ecf886702464f8200538bee04719b/*'],
+  resources: [`arn:aws:mobiletargeting:${region}:${account}:apps/${pinpointId}/*`],
 }));
 onStream(backend.dispatchActivityNotification, tables['Activity'], [FilterCriteria.filter({ eventName: ['INSERT'] })]);
 
-backend.addOutput({ notifications: { amazon_pinpoint_app_id: 'eb6ecf886702464f8200538bee04719b', aws_region: 'eu-west-1', channels: ['FCM', 'APNS'] } });
+backend.addOutput({ notifications: { amazon_pinpoint_app_id: pinpointId, aws_region: region, channels: ['FCM', 'APNS'] } });
 const pinpoint = new PolicyStatement({
   actions: ['mobiletargeting:UpdateEndpoint', 'mobiletargeting:PutEvents'],
-  resources: ['arn:aws:mobiletargeting:eu-west-1:682718097244:apps/eb6ecf886702464f8200538bee04719b', 'arn:aws:mobiletargeting:eu-west-1:682718097244:apps/eb6ecf886702464f8200538bee04719b/*'],
+  resources: [`arn:aws:mobiletargeting:${region}:${account}:apps/${pinpointId}`, `arn:aws:mobiletargeting:${region}:${account}:apps/${pinpointId}/*`],
 });
 backend.auth.resources.authenticatedUserIamRole.addToPrincipalPolicy(pinpoint);
 

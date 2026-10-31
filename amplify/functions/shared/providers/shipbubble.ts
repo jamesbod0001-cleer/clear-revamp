@@ -37,7 +37,7 @@ export class ShipbubbleCourier implements CourierProvider {
   private async addressCode(a: Addr, fallbackName: string) {
     const d = await this.call('POST', '/v1/shipping/address/validate', {
       name: a.contactName ?? a.name ?? fallbackName,
-      email: `deliveries+${Date.now()}@cleer.ng`, // Shipbubble requires an email; Cleer is the shipper of record
+      email: `deliveries+${Date.now()}@${process.env.SHIPBUBBLE_CONTACT_DOMAIN}`, // Shipbubble requires an email; Cleer is the shipper of record
       phone: a.phone ?? process.env.CLEER_SUPPORT_PHONE ?? '+2340000000000',
       address: a.address ?? a.name,
       ...(a.lat != null && a.lng != null ? { latitude: a.lat, longitude: a.lng } : {}),

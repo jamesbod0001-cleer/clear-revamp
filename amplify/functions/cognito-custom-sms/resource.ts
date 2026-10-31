@@ -1,4 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
+import { resolveBusinessEnv } from '../shared/business-env';
 
 /**
  * Attach in auth/resource.ts:  triggers: { customSmsSender: cognitoCustomSms }  (+ senderKmsKey in backend.ts)
@@ -12,6 +13,7 @@ export const cognitoCustomSms = defineFunction({
   timeoutSeconds: 10,
   resourceGroupName: 'auth',
   environment: {
+    AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
     MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
     MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
