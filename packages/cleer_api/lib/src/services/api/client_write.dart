@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 
-/// Sends a change to the server's clientWrite gateway, which applies the money rules. Returns the row id.
-Future<String> sendClientWrite(APICategory api, String action, Map<String, dynamic> input) async {
+/// Sends a change to the server's clientWrite gateway, which applies the money rules.
+Future<Map<String, dynamic>> sendClientWriteForResult(APICategory api, String action, Map<String, dynamic> input) async {
   final request = GraphQLRequest<String>(
     document: r'mutation W($action: String!, $input: AWSJSON!) { clientWrite(action: $action, input: $input) }',
     variables: {'action': action, 'input': jsonEncode(input)},
@@ -14,10 +14,13 @@ Future<String> sendClientWrite(APICategory api, String action, Map<String, dynam
   if (response.hasErrors || response.data == null) {
     throw ApiOperationException(response.errors.firstOrNull?.message ?? 'Write failed');
   }
-  final outer = jsonDecode(response.data!) as Map<String, dynamic>;
-  var result = outer['clientWrite'];
+  dynamic result = (jsonDecode(response.data!) as Map<String, dynamic>)['clientWrite'];
   while (result is String) {
     result = jsonDecode(result);
   }
-  return (result as Map)['id'] as String;
+  return Map<String, dynamic>.from(result as Map);
 }
+
+/// Returns the id of the row that changed.
+Future<String> sendClientWrite(APICategory api, String action, Map<String, dynamic> input) async =>
+    (await sendClientWriteForResult(api, action, input))['id'] as String;

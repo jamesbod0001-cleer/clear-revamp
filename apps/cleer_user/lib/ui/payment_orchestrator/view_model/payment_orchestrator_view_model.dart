@@ -41,10 +41,6 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
       initialValue: '',
       errorFilter: const LocalErrorFilter(),
     );
-    removeCard = Command.createAsyncNoResult<String>(
-      _removeCard,
-      errorFilter: const LocalErrorFilter(),
-    );
     generateVirtualAccount = Command.createAsyncNoParamNoResult(
       _generateVirtualAccount,
       errorFilter: const LocalErrorFilter(),
@@ -66,7 +62,6 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   }
 
   late Command<Bank, String> generateUSSDCode;
-  late Command<String, void> removeCard;
   late Command<void, void> generateVirtualAccount;
 
   Future<void> payWithOpay() async {
@@ -176,79 +171,6 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
     });
   }
 
-  Future<void> securePaymentWithNewCard(
-    String cardNumber,
-    String expiryMonth,
-    String expiryYear,
-    String cvv, {
-    required bool saveCard,
-  }) async {
-    state = AsyncData(state.value!.copyWith(currentStep: .securingYourPayment));
-    state = await AsyncValue.guard(() async {
-      _log.info('Creating payment method');
-      final createPaymentMethodResult = await ref
-          .read(flutterwaveUseCaseProvider.notifier)
-          .createPaymentMethod(
-            CreatePaymentMethodParams.card(
-              cardNumber: cardNumber,
-              expiryMonth: expiryMonth,
-              expiryYear: expiryYear,
-              cvv: cvv,
-            ),
-            save: saveCard,
-          );
-      if (createPaymentMethodResult.isError()) {
-        _log.error(
-          'Error creating payment method',
-          createPaymentMethodResult.exceptionOrNull(),
-        );
-        throw createPaymentMethodResult.exceptionOrNull()!;
-      }
-      final paymentMethod = createPaymentMethodResult.getOrThrow();
-      await _createCharge(paymentMethod);
-      return state.value!;
-    });
-  }
-
-  Future<void> securePaymentWithSavedCard(PaymentMethod paymentMethod) async {
-    state = AsyncData(state.value!.copyWith(currentStep: .securingYourPayment));
-    state = await AsyncValue.guard(() async {
-      await _createCharge(paymentMethod);
-      return state.value!;
-    });
-  }
-
-  Future<void> _removeCard(String paymentMethodId) async {
-    state = await AsyncValue.guard(() async {
-      _log.info('Removing payment method');
-      final user = ref.read(userProfileProvider);
-      final result = await ref
-          .read(userUseCaseProvider.notifier)
-          .updateUserProfile(
-            user.value!.copyWith(
-              flutterwavePaymentMethodIds: user
-                  .value!
-                  .flutterwavePaymentMethodIds
-                  .where(
-                    (flutterwavePaymentMethodId) =>
-                        flutterwavePaymentMethodId != paymentMethodId,
-                  )
-                  .toList(),
-            ),
-          );
-      return await result.fold(
-        (user) {
-          _log.info('Payment method removed successfully');
-          return state.value!;
-        },
-        (failure) {
-          _log.error('Error removing payment method', failure);
-          throw failure;
-        },
-      );
-    });
-  }
-
   Future<void> _createCharge(PaymentMethod paymentMethod) async {
     _log.info('Attempting to create charge');
     state = const AsyncValue.loading();
@@ -291,93 +213,13 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
           ),
         );
       },
-      otp: () {
-        _log.info('OTP required');
-        state = AsyncData(
-          state.value!.copyWith(
-            currentStep: PaymentOrchestratorStep.enterCardOtp,
-          ),
-        );
-      },
-      pin: () {
-        _log.info('PIN required');
-        state = AsyncData(
-          state.value!.copyWith(
-            currentStep: PaymentOrchestratorStep.enterCardPin,
-          ),
-        );
-      },
+      otp: () => throw StateError('Cards are entered on the hosted page'),
+      pin: () => throw StateError('Cards are entered on the hosted page'),
       bankTransfer:
           (String accountNumber, String bankName, DateTime? expiry) {},
       qrCode: (String imageUrl) {},
       displayInstruction: (String note) {},
     );
-  }
-
-  Future<void> submitCardPin(String pin) async {
-    final chargeId = state.value?.ongoingCharge?.id;
-    if (chargeId == null) {
-      _log.error('No ongoing charge ID to submit PIN for');
-      return;
-    }
-    state = AsyncData(
-      state.value!.copyWith(
-        currentStep: PaymentOrchestratorStep.securingYourPayment,
-      ),
-    );
-    state = await AsyncValue.guard(() async {
-      _log.info('Submitting PIN for charge $chargeId');
-      final result = await ref
-          .read(flutterwaveUseCaseProvider.notifier)
-          .updateCharge(
-            chargeId: chargeId,
-            params: UpdateChargeParams.pin(pin: pin),
-          );
-      return await result.fold(
-        (updatedCharge) async {
-          _log.info('PIN update succeeded, handling next action');
-          await _handleChargeAction(updatedCharge);
-          return state.value!;
-        },
-        (failure) {
-          _log.error('Error submitting PIN', failure);
-          throw failure;
-        },
-      );
-    });
-  }
-
-  Future<void> submitCardOtp(String otp) async {
-    final chargeId = state.value?.ongoingCharge?.id;
-    if (chargeId == null) {
-      _log.error('No ongoing charge ID to submit OTP for');
-      return;
-    }
-    state = AsyncData(
-      state.value!.copyWith(
-        currentStep: PaymentOrchestratorStep.securingYourPayment,
-      ),
-    );
-    state = await AsyncValue.guard(() async {
-      _log.info('Submitting OTP for charge $chargeId');
-      final result = await ref
-          .read(flutterwaveUseCaseProvider.notifier)
-          .updateCharge(
-            chargeId: chargeId,
-            params: UpdateChargeParams.otp(otp: otp),
-          );
-      return await result.fold(
-        (updatedCharge) async {
-          _log.info('OTP update succeeded, handling next action');
-          await _handleChargeAction(updatedCharge);
-          return state.value!;
-        },
-        (failure) {
-          _log.error('Error submitting OTP', failure);
-          throw failure;
-        },
-      );
-    });
   }
 
   Future<PaymentOrchestratorState> _verifyChargeTransaction() async {
@@ -592,6 +434,34 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
     );
   }
 
+  /// Card details are only ever entered on Flutterwave's page. The server sets the amount and creates the record.
+  Future<void> payWithCard() async {
+    state = AsyncData(state.value!.copyWith(currentStep: .securingYourPayment));
+    state = await AsyncValue.guard(() async {
+      final charge = await ref
+          .read(flutterwaveUseCaseProvider.notifier)
+          .startHostedCheckout(state.value!.agreement)
+          .then((r) => r.getOrThrow());
+      return state.value!.copyWith(
+        ongoingCharge: charge,
+        currentStep: PaymentOrchestratorStep.authorizing,
+      );
+    });
+  }
+
+  /// The webhook settles a hosted payment. The redirect only tells us when to start looking.
+  Future<PaymentOrchestratorState> _verifyHostedCheckout() async {
+    final id = state.value!.agreement.id!;
+    for (var i = 0; i < 20; i++) {
+      final agreement = await _fetchAgreement(id);
+      if (agreement.status != AgreementStatus.awaitingFunding) {
+        return state.value!.copyWith(agreement: agreement);
+      }
+      await Future.delayed(const Duration(seconds: 3));
+    }
+    return state.value!.copyWith(currentStep: PaymentOrchestratorStep.waitingForConfirmation);
+  }
+
   Future<void> verifyTransaction() async {
     final keepAliveLink = ref.keepAlive();
     try {
@@ -600,7 +470,10 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
       );
       state = const AsyncValue.loading();
       state = await AsyncValue.guard(() async {
-        if (state.value!.ongoingCharge != null) {
+        final charge = state.value!.ongoingCharge;
+        if (charge != null && charge.id.startsWith('hosted_')) {
+          return await _verifyHostedCheckout();
+        } else if (charge != null) {
           return await _verifyChargeTransaction();
         } else if (state.value!.ongoingVirtualAccount != null) {
           return await _verifyVirtualAccountTransaction();

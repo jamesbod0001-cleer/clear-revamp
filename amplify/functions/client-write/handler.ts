@@ -4,6 +4,9 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/client-write';
 import type { Schema } from '../../data/resource';
 import { randomUUID } from 'node:crypto';
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { agreementForKey, isProofKey, ownerFolderOf } from '../shared/proof-access';
 import { caller, fail, isBuyer, isParticipant, isSeller } from '../shared/auth.utils';
 import { assertPayable } from '../shared/payment-eligibility';
 import { createHostedLink, HOSTED_PREFIX } from '../shared/flutterwave-v3';
@@ -89,6 +92,18 @@ export const handler = async (event: any): Promise<string> => {
       }
       if (input.status && input.status !== stored!.status) await client.models.Transaction.update({ id: stored!.id, status: input.status });
       return JSON.stringify({ id: stored!.id });
+    }
+    case 'proofUrl': {
+      const key = String(input.key ?? '');
+      if (!isProofKey(key)) fail('INVALID_KEY');
+      const { data: me } = await client.models.User.get({ id: sub });
+      if (ownerFolderOf(key) !== me?.identityId) {
+        const agreementId = await agreementForKey(client, key);
+        const { data: a } = agreementId ? await client.models.Agreement.get({ id: agreementId }) : { data: null };
+        if (!a || !isParticipant(a, sub)) fail('NOT_FOUND');
+      }
+      const url = await getSignedUrl(new S3Client({}), new GetObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key }), { expiresIn: 300 });
+      return JSON.stringify({ id: key, url });
     }
     case 'startHostedCheckout': {
       const { data: a } = await client.models.Agreement.get({ id: input.agreementId });

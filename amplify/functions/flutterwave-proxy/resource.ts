@@ -13,6 +13,7 @@ export const flutterwaveProxy = defineFunction({
     FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
     FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
     FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
+    LOCK_CLIENT_ACCESS: process.env.LOCK_CLIENT_ACCESS ?? 'false',
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
   },
 });

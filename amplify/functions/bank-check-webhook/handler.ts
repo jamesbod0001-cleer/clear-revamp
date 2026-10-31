@@ -44,10 +44,11 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
   const refundRef = await refund(c, score >= RULES.payouts.nameMatchMin ? 'BANK_CHECK_OK' : 'NAME_MISMATCH');
 
   if (score >= RULES.payouts.nameMatchMin) {
-    const { data: dest } = await client.models.PayoutDestination.create({
+    const { data: dest, errors: destErrors } = await client.models.PayoutDestination.create({
       userId: user.id, accountName: c.senderName, accountNumber: c.senderAccount, bankCode: c.senderBankCode, bankName: c.senderBankName,
-      isDefault: true, verifiedAt: new Date().toISOString(), source: 'BANK_CHECK',
-    } as any);
+      currency: 'NGN',
+    });
+    if (destErrors?.length || !dest) logger.error('BANK_CHECK_DESTINATION_FAILED', { id: bc.id });
     await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, payoutDestinationId: dest ? `${dest.accountNumber}:${dest.bankCode}` : null, bankName: c.senderBankName });
     await client.models.User.update({ id: user.id, firstPayoutHoldUntil: new Date(Date.now() + RULES.payouts.newBankHoldMs).toISOString() } as any);
     await createActivityRecord(client, user.id, 'PAYMENT', 'Bank confirmed', `${c.senderBankName} ••${last4} is now your payout bank. Your ₦50 is on its way back.`);
@@ -74,9 +75,10 @@ function parseCredit(j: any) {
 function verify(sig: string, raw: string) {
   const secret = env.BANK_CHECK_WEBHOOK_SECRET;
   if (!secret) return false;
-  if (sig === secret) return true; // Flutterwave "verif-hash" style
+  const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  if (same(sig, secret)) return true; // Flutterwave "verif-hash" style
   const mac = createHmac('sha512', secret).update(raw).digest('hex');
-  return sig.length === mac.length && timingSafeEqual(Buffer.from(sig), Buffer.from(mac));
+  return same(sig, mac);
 }
 
 /** Sends the money back to the sender's account. Idempotent on the inbound credit id. */

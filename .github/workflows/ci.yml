@@ -29,7 +29,6 @@ jobs:
       - run: flutter pub get
       - name: Local stand-ins for files made at deploy time
         run: |
-          printf 'FLUTTERWAVE_ENCRYPTION_KEY_SANDBOX=ci\nFLUTTERWAVE_ENCRYPTION_KEY_LIVE=ci\n' > packages/cleer_api/.env
           printf "const amplifyConfig = '{}';\n" > apps/cleer_user/lib/amplify_outputs.dart
           echo '{}' > apps/cleer_admin/amplify_outputs.json
       - run: cd packages/cleer_api && dart run build_runner build --delete-conflicting-outputs

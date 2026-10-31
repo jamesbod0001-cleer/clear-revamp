@@ -257,3 +257,24 @@ test('v3 charges map onto the same funding checks', async () => {
     assert.equal(evaluateCharge(charge, { id: 'abcd1234-ffff', amount: 1000, currency: 'NGN' }, 'abcd1234-x').ok, true);
     assert.equal(evaluateCharge(charge, { id: 'other', amount: 1000, currency: 'NGN' }, 'abcd1234-x').ok, false);
 });
+
+test('the lock flag closes card entry through the proxy', () => {
+    const card = JSON.stringify({ type: 'card' });
+    assert.doesNotThrow(() => authorizeProxyRequest('POST', '/payment-methods', card));
+    process.env.LOCK_CLIENT_ACCESS = 'true';
+    try {
+        assert.throws(() => authorizeProxyRequest('POST', '/payment-methods', card), { name: 'PROXY_FORBIDDEN' });
+        assert.throws(() => authorizeProxyRequest('PUT', '/charges/c1', JSON.stringify({ authorization: {} })), { name: 'PROXY_FORBIDDEN' });
+        assert.doesNotThrow(() => authorizeProxyRequest('POST', '/payment-methods', JSON.stringify({ type: 'ussd' })));
+    } finally { delete process.env.LOCK_CLIENT_ACCESS; }
+});
+
+test('proof file rules read the key safely', async () => {
+    const { ownerFolderOf, agreementInPath, isProofKey } = await import('./proof-access');
+    assert.equal(ownerFolderOf('deliveries/abc/x/1.jpg'), 'abc');
+    assert.equal(ownerFolderOf('kyc/abc/1.jpg'), null);
+    assert.equal(agreementInPath('agreements/a1/photo.jpg'), 'a1');
+    assert.equal(isProofKey('kyc/abc/1.jpg'), false);
+    assert.equal(isProofKey('agreements/../kyc/1.jpg'), false);
+    assert.equal(isProofKey('disputes/abc/1.jpg'), true);
+});

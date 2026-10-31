@@ -134,6 +134,7 @@ s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
 s3Read(backend.adminAction, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'exports/'], true);
 s3Read(backend.adminQuery, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'agreements/']);
 s3Read(backend.trustedLink, ['trusted/'], true);
+s3Read(backend.clientWrite, ['agreements/', 'deliveries/', 'disputes/']);
 
 // --- Cognito admin APIs for admin-action ---
 const pool = backend.auth.resources.userPool;

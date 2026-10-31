@@ -47,6 +47,8 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
     // Listen to PostMessage (Standard)
     _webMessageSubscription = html.window.onMessage.listen((event) async {
       try {
+        // Only our own close_payment page may tell us to start verifying.
+        if (event.origin != html.window.location.origin) return;
         final data = event.data;
         if (data != null && data is Map && data['type'] == 'payment_status') {
           final String status = data['status']?.toString() ?? '';
@@ -94,21 +96,17 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
         NavigationDelegate(
           onNavigationRequest: (NavigationRequest request) async {
             final String url = request.url;
-            debugPrint('Navigation request to: $url');
 
             await _handleUrlNavigation(url);
 
             // Silently prevent non-HTTP/HTTPS schemes (e.g. btravel://, opay://) so WebView doesn't crash
-            if (!url.startsWith('http://') && !url.startsWith('https://')) {
-              debugPrint('Silently preventing non-HTTP scheme: $url');
-              return NavigationDecision.prevent;
-            }
+            // Banks' 3-D Secure pages vary, so hosts can't be listed, but plain http and app schemes never load here.
+            if (!url.startsWith('https://')) return NavigationDecision.prevent;
 
             return NavigationDecision.navigate;
           },
           onUrlChange: (UrlChange change) async {
             final url = change.url ?? '';
-            debugPrint('URL changed to $url');
             await _handleUrlNavigation(url);
           },
           onPageFinished: (String url) {
@@ -122,7 +120,6 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
   }
 
   Future<void> _handleUrlNavigation(String url) async {
-    debugPrint('Checking navigation URL: $url');
 
     // 1. Check for explicit cancellation/failure in queryParameters response JSON
     try {

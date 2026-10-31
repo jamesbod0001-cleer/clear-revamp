@@ -1,3 +1,5 @@
+import 'package:cleer_api/src/services/api/client_write.dart' show sendClientWriteForResult;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:amplify_flutter/amplify_flutter.dart' hide SignedOutException;
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/cleer_core.dart';
@@ -210,6 +212,27 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
         return Failure(failure);
       },
     );
+  }
+
+  Future<ResultDart<Charge, DataFailure>> startHostedCheckout(Agreement agreement) async {
+    try {
+      final checkout = await sendClientWriteForResult(Amplify.API, 'startHostedCheckout', {
+        'agreementId': agreement.id,
+        'redirectUrl': _getPaymentRedirectUrl(),
+      });
+      return Success(Charge(
+        id: checkout['id'] as String,
+        agreementId: agreement.id!,
+        reference: checkout['reference'] as String,
+        amount: (checkout['amount'] as num).toDouble(),
+        currency: agreement.currency,
+        status: ChargeStatus.pending,
+        action: ChargeAction.redirect(checkout['link'] as String),
+      ));
+    } catch (e) {
+      _log.error('Could not start hosted checkout', e);
+      return Failure(DataFailure.unknown(message: failureText(e)));
+    }
   }
 
   String _getPaymentRedirectUrl() {

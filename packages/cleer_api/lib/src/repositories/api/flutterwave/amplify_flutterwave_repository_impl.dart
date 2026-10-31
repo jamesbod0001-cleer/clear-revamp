@@ -1,5 +1,4 @@
 import 'package:amplify_flutter/amplify_flutter.dart';
-import 'package:cleer_api/src/env/env.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_api/src/mappers/flutterwave_mappers.dart';
 import 'package:cleer_api/src/services/api/amplify_flutterwave_proxy_service_client.dart';
@@ -157,32 +156,6 @@ class AmplifyFlutterwaveRepositoryImpl
         log.info('Creating payment method with type: ${params.runtimeType}');
 
         final CreatePaymentMethodRequest request = await params.when(
-          card:
-              (
-              cardNumber,
-              expiryMonth,
-              expiryYear,
-              cvv,
-              cardHolderName,
-              customerId,
-              meta,
-              ) async {
-            final String nonce = PaymentSecurityUtils.generateNonce();
-            final String encryptionKey = Env.flutterwaveEncryptionKey;
-
-            return CreatePaymentMethodRequest(
-              type: PaymentMethodType.card.snakeCase,
-              card: CardRequestObject(
-                encryptedCardNumber: await PaymentSecurityUtils.encryptAESGCM(cardNumber, encryptionKey, nonce),
-                encryptedExpiryMonth: await PaymentSecurityUtils.encryptAESGCM(expiryMonth, encryptionKey, nonce),
-                encryptedExpiryYear: await PaymentSecurityUtils.encryptAESGCM(expiryYear, encryptionKey, nonce),
-                encryptedCvv: await PaymentSecurityUtils.encryptAESGCM(cvv, encryptionKey, nonce),
-                nonce: nonce,
-              ),
-              customerId: customerId,
-              meta: meta,
-            );
-          },
           opay: (customerId, meta) async {
             return CreatePaymentMethodRequest(
               type: PaymentMethodType.opay.snakeCase,
@@ -302,20 +275,6 @@ class AmplifyFlutterwaveRepositoryImpl
         log.info('Updating charge with id: $chargeId');
 
         final authorization = await params.when(
-          pin: (pin) async {
-            final String nonce = PaymentSecurityUtils.generateNonce();
-            final String encryptionKey = Env.flutterwaveEncryptionKey;
-            final String encryptedPin =
-                await PaymentSecurityUtils.encryptAESGCM(
-              pin,
-              encryptionKey,
-              nonce,
-            );
-            return AuthorizationObject(
-              type: 'pin',
-              pin: PinObject(nonce: nonce, encryptedPin: encryptedPin),
-            );
-          },
           otp: (otp) async {
             return AuthorizationObject(
               type: 'otp',

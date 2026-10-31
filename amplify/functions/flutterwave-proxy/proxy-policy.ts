@@ -49,6 +49,11 @@ function parsePayload(payload?: string | null): any {
 }
 
 function checkPayload(method: string, endpoint: string, payload?: string | null) {
+    // Once installed apps have updated, card details can only be entered on the hosted page.
+    if (process.env.LOCK_CLIENT_ACCESS === 'true') {
+        if (method === 'PUT') throw forbidden('card authorization moved to hosted checkout');
+        if (endpoint === '/payment-methods' && parsePayload(payload)?.type === 'card') throw forbidden('card entry moved to hosted checkout');
+    }
     if (method === 'PUT') {
         // Charge updates only submit a PIN or OTP; meta binds a charge to its agreement and must not change.
         const body = parsePayload(payload);

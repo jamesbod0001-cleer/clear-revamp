@@ -74,19 +74,4 @@ PaymentMethod? bankUSSDMethod(Ref ref, String bankCode) {
       );
 }
 
-@riverpod
-bool hasCardMethod(Ref ref) {
-  final savedMethods =
-      ref.watch(flutterwaveSavedPaymentMethodsProvider).value ?? [];
 
-  return savedMethods.any((m) => m.type == PaymentMethodType.card);
-}
-
-@riverpod
-List<PaymentMethod>? cardMethods(Ref ref) {
-  return ref
-      .watch(flutterwaveSavedPaymentMethodsProvider)
-      .value
-      ?.where((m) => m.type == PaymentMethodType.card)
-      .toList();
-}

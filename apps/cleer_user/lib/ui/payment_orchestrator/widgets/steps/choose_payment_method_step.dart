@@ -33,7 +33,7 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
           color: context.color.blue700,
         ),
         label: l10n.payWithCard,
-        onTap: () => viewModel.goTo(.enterCardDetails),
+        onTap: viewModel.payWithCard,
       ),
       _PaymentMethod(
         icon: PhosphorIcon(
