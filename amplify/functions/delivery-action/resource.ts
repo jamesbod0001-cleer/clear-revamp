@@ -9,6 +9,7 @@ export const deliveryAction = defineFunction({
   resourceGroupName: 'data',
   environment: {
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
+    HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
     SHIPBUBBLE_BASE_URL: process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com',
     SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),
     SHIPBUBBLE_CATEGORY_ID: process.env.SHIPBUBBLE_CATEGORY_ID || '0',

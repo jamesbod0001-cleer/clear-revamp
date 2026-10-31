@@ -57,6 +57,8 @@ export const Agreement = a.model({
   payoutHold: a.boolean().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
   payoutHoldReason: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
   payoutAttemptsBase: a.integer().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
+  preDisputeStatus: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
+  completionCountedAt: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
   splitRefundDone: a.boolean().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),
   // v7 — acceptance before payment, deadlines, cancellation. Participants can read these fields but only functions can write them.
   acceptBy: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']), allow.groups(['ADMIN']).to(['read'])]),

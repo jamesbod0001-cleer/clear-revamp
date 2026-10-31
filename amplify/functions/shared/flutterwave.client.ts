@@ -120,3 +120,16 @@ export function tokenFromProcessEnv(): Promise<string> {
         businessEnv,
     });
 }
+
+/** The account's name as the bank reports it. Client-saved names are never trusted for payouts. */
+export async function resolveAccountName(accountNumber: string, bankCode: string, accessToken: string, businessEnv: string): Promise<string> {
+    const response = await fetch(`${getBaseUrl(businessEnv)}/banks/account-resolve`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currency: 'NGN', account: { code: bankCode, number: accountNumber } }),
+    });
+    const body: any = await response.json().catch(() => null);
+    const name = body?.data?.account_name;
+    if (!response.ok || typeof name !== 'string' || !name) throw new Error(`Account name lookup failed (HTTP ${response.status})`);
+    return name;
+}

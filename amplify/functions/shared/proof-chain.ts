@@ -1,4 +1,4 @@
-import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -37,6 +37,15 @@ export function verifyChain(events: any[]) {
 export const sixDigitCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const riderRef = () => Array.from({ length: 6 }, () => REF_ALPHABET[randomInt(0, REF_ALPHABET.length)]).join('');
+
+/** Keyed so a stored hash can't be brute-forced: a six-digit code has only a million values. */
+export const hashHandoverCode = (code: string, key: string) => `h1:${createHmac('sha256', key).update(code).digest('hex')}`;
+
+export function handoverCodeMatches(input: string, stored: string | null | undefined, key: string) {
+  if (!stored) return false;
+  const expected = stored.startsWith('h1:') ? hashHandoverCode(input.trim(), key) : sha256(input.trim()); // older shipments
+  return expected.length === stored.length && timingSafeEqual(Buffer.from(expected), Buffer.from(stored));
+}
 
 export function codeMatches(input: string, hash?: string | null) {
   if (!hash) return false;

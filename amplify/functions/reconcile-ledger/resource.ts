@@ -1,0 +1,18 @@
+import { defineFunction, secret } from '@aws-amplify/backend';
+import { resolveBusinessEnv } from '../shared/business-env';
+
+export const reconcileLedger = defineFunction({
+  name: 'reconcile-ledger',
+  entry: './handler.ts',
+  runtime: 24,
+  timeoutSeconds: 600,
+  memoryMB: 512,
+  resourceGroupName: 'data',
+  environment: {
+    FLW_PROD_CLIENT_ID: secret('FLW_PROD_CLIENT_ID'),
+    FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
+    FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
+    FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
+    AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
+  },
+});

@@ -11,6 +11,7 @@ import { appendDeliveryEvent } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
 import { promoteToNin } from '../shared/kyc.utils';
 import { finalizeCancel, agreedCancelReason } from '../shared/cancel';
+import { moveAgreement } from '../shared/agreement-state';
 import { refreshTrust } from '../shared/trust';
 
 const logger = new Logger({ serviceName: 'admin-action' });
@@ -119,11 +120,14 @@ const ACTIONS: Record<string, Def> = {
   // ----- accounts -----
   'user.freeze': { perm: 'account.actions', sensitive: true, run: async (c) => {
     const u = await get(client.models.User, c.p.userId);
+    const username = await uname(u.id);
     await client.models.User.update({ id: u.id, accountStatus: 'FROZEN' });
-    await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: POOL(), Username: await uname(u.id) }));
+    await cognito.send(new AdminDisableUserCommand({ UserPoolId: POOL(), Username: username }));
+    await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: POOL(), Username: username }));
     return { message: 'Frozen and signed out everywhere', target: ['User', u.id], before: { accountStatus: u.accountStatus }, after: { accountStatus: 'FROZEN' } };
   } },
   'user.unfreeze': { perm: 'account.actions', sensitive: true, run: async (c) => {
+    await cognito.send(new AdminEnableUserCommand({ UserPoolId: POOL(), Username: await uname(c.p.userId) }));
     await client.models.User.update({ id: c.p.userId, accountStatus: 'ACTIVE' });
     return { message: 'Unfrozen', target: ['User', c.p.userId] };
   } },
@@ -152,10 +156,11 @@ const ACTIONS: Record<string, Def> = {
     const splitPercentToSeller = decision === 'SPLIT' ? Math.min(90, Math.max(10, Math.round(Number(c.p.splitPercentToSeller ?? 50)))) : undefined;
     if (!['RELEASE_TO_SELLER', 'REFUND_BUYER', 'SPLIT'].includes(decision)) fail('INVALID_DECISION');
     const now = new Date().toISOString();
+    const status = decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE';
+    const current = await get(client.models.Agreement, d.agreementId);
+    if (!(await moveAgreement(client, current, status, { statusReason: decision === 'SPLIT' ? `SPLIT:${splitPercentToSeller}` : `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason: c.p.prohibited ? 'PROHIBITED' : 'DISPUTE_BUYER', cancelledAt: now } : {}), autoReleaseBlocked: false, releaseEligibleAt: now }, c.sub))) fail('CHANGED', 'This agreement changed. Refresh and check it again.');
     await client.models.Dispute.update({ id: d.id, status: 'RESOLVED', stage: 'DECIDED', decision, splitPercentToSeller, decisionNote: c.reason, decidedById: c.sub, decidedAt: now, lastUpdatedBy: c.sub });
     // RELEASE → process-payouts; REFUND → process-refund (CANCELLED). SPLIT: see HANDOFF (partial refund + partial payout).
-    const status = decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE';
-    await client.models.Agreement.update({ id: d.agreementId, status, statusReason: decision === 'SPLIT' ? `SPLIT:${splitPercentToSeller}` : `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason: c.p.prohibited ? 'PROHIBITED' : 'DISPUTE_BUYER', cancelledAt: now } : {}), autoReleaseBlocked: false, releaseEligibleAt: now, lastUpdatedBy: c.sub });
     if (decision !== 'REFUND_BUYER') {
       const { data: a } = await client.models.Agreement.get({ id: d.agreementId });
       // Seller won → recompute trust in log-agreement-status; buyer lost a dispute they raised:

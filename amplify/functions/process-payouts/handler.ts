@@ -8,7 +8,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/process-payouts';
 import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
-import { getAccessToken, getBaseUrl, createRefund } from "../shared/flutterwave.client";
+import { getAccessToken, getBaseUrl, createRefund, resolveAccountName } from "../shared/flutterwave.client";
 import { nameMatchScore, NAME_MATCH_AUTO } from '../shared/name-match';
 import { createActivityRecord } from '../shared/activity.utils';
 import { applyFeeRecoveries } from '../shared/cancel';
@@ -187,9 +187,10 @@ export const handler = async (_event: any) => {
         if (!a.releaseEligibleAt || new Date(a.releaseEligibleAt) > now || a.payoutHold) continue;
         const { data: dest } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
         if (!dest) { await hold(a.id, 'PAYOUT_FAILED', 'Payout destination missing', a.recipientId); continue; }
-        const nm = await nameAllowed(a.recipientId, dest.accountName);
-        if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${dest.accountName}” doesn’t match the seller (score ${nm.score.toFixed(2)})`, a.recipientId); continue; }
         const token = await ensureToken();
+        const bankName = await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv);
+        const nm = await nameAllowed(a.recipientId, bankName);
+        if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${bankName}” doesn’t match the seller (score ${nm.score.toFixed(2)})`, a.recipientId); continue; }
         const pct = splitOf(a.statusReason);
         const sellerAmount = pct ? round2(a.amount * pct / 100) : a.amount;
         const gate = await fundingGate(a, sellerAmount, token, businessEnv);
@@ -208,9 +209,10 @@ export const handler = async (_event: any) => {
         if (!a || a.payoutHold) continue;
         const { data: dest } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
         if (!dest) { await hold(a.id, 'PAYOUT_FAILED', 'Payout destination missing', a.recipientId); continue; }
-        const nm = await nameAllowed(a.recipientId, dest.accountName);
-        if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${dest.accountName}” doesn’t match the seller`, a.recipientId); continue; }
         const token = await ensureToken();
+        const bankName = await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv);
+        const nm = await nameAllowed(a.recipientId, bankName);
+        if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${bankName}” doesn’t match the seller`, a.recipientId); continue; }
         const gate = await fundingGate(a, m.amount, token, businessEnv);
         if ('blocked' in gate) { await blockPayout(a, gate.blocked, m.id); continue; }
         await createAndExecutePayout('MILESTONE', m.id, a, m.amount, m.participants as string[], dest, flwBaseUrl, token, businessEnv);

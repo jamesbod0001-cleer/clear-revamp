@@ -1,5 +1,6 @@
 import { createActivityRecord } from './activity.utils';
 import { RULES, inspectionWindowMs, humanWindow } from './rules';
+import { moveAgreement } from './agreement-state';
 
 /**
  * v6 · call whenever there is proof of delivery (handover code, courier POD, buyer "Collected" at the park).
@@ -18,14 +19,14 @@ export async function startInspection(client: any, agreement: any, actor: string
   const now = new Date();
 
   if (windowMs === 0) {
-    await client.models.Agreement.update({ id: agreement.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now.toISOString(), inspectionWindowSec: 0, remindersSent: [], lastUpdatedBy: actor });
+    if (!(await moveAgreement(client, agreement, 'PROCESSING_RELEASE', { releaseEligibleAt: now.toISOString(), inspectionWindowSec: 0, remindersSent: [] }, actor))) return { windowMs, releaseEligibleAt: null }; // a dispute beats proof of delivery
     if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'PAYMENT', 'Handed over · funds released', 'You gave your code after checking the item, so the money went to the seller straight away.', agreement.id);
     if (agreement.recipientId) await createActivityRecord(client, agreement.recipientId, 'PAYMENT', 'Payment released', 'The buyer confirmed the handover with their code. Your payout is on its way.', agreement.id);
     return { windowMs, releaseEligibleAt: now.toISOString() };
   }
 
   const eligible = new Date(now.getTime() + windowMs).toISOString();
-  await client.models.Agreement.update({ id: agreement.id, status: 'READY_FOR_RELEASE', releaseEligibleAt: eligible, inspectionWindowSec: Math.round(windowMs / 1000), remindersSent: [], lastUpdatedBy: actor });
+  if (!(await moveAgreement(client, agreement, 'READY_FOR_RELEASE', { releaseEligibleAt: eligible, inspectionWindowSec: Math.round(windowMs / 1000), remindersSent: [] }, actor))) return { windowMs, releaseEligibleAt: null }; // a dispute beats proof of delivery
   if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Item delivered · check it now',
     `You have ${humanWindow(windowMs)} to report a problem. After that the money is released to the seller and can’t be reversed.`, agreement.id);
   return { windowMs, releaseEligibleAt: eligible };

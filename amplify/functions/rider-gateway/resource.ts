@@ -9,6 +9,7 @@ export const riderGateway = defineFunction({
   resourceGroupName: 'data',
   environment: {
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
+    HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
     MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
     MESSAGING_VOICE_URL: process.env.MESSAGING_VOICE_URL || '',

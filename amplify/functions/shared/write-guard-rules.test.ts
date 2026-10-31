@@ -93,3 +93,34 @@ test('settings that affect release timing and fees lock after draft', () => {
         assert.equal(checkAgreementUpdate({ [field]: 1 }, funded, 'seller'), `LOCKED_FIELD_${field}`);
     }
 });
+
+test('server status changes follow the state machine', async () => {
+    const { canTransition, moveAgreement } = await import('./agreement-state');
+    assert.equal(canTransition('DISPUTED', 'IN_PROGRESS'), true);
+    assert.equal(canTransition('RELEASED', 'CANCELLED'), false);
+    assert.equal(canTransition('CANCELLED', 'FUNDED'), false);
+    assert.equal(canTransition('READY_FOR_RELEASE', 'READY_FOR_RELEASE'), true);
+    let calls = 0;
+    const client = { graphql: async () => { calls++; return {}; } };
+    assert.equal(await moveAgreement(client, { id: 'a', status: 'RELEASED' }, 'CANCELLED', {}, 'x'), false);
+    assert.equal(calls, 0);
+    assert.equal(await moveAgreement(client, { id: 'a', status: 'IN_PROGRESS' }, 'DISPUTED', {}, 'x'), true);
+    assert.equal(calls, 1);
+});
+
+test('handover codes are keyed and older hashes still work', async () => {
+    const { hashHandoverCode, handoverCodeMatches, sha256 } = await import('./proof-chain');
+    const stored = hashHandoverCode('123456', 'key');
+    assert.notEqual(stored, hashHandoverCode('123456', 'other-key'));
+    assert.equal(handoverCodeMatches('123456', stored, 'key'), true);
+    assert.equal(handoverCodeMatches('000000', stored, 'key'), false);
+    assert.equal(handoverCodeMatches('123456', sha256('123456'), 'key'), true);
+    assert.equal(handoverCodeMatches('123456', null, 'key'), false);
+});
+
+test('names need every word to match', async () => {
+    const { nameMatchScore, NAME_MATCH_AUTO } = await import('./name-match');
+    assert.ok(nameMatchScore('Tunde Bakare', 'BAKARE TUNDE ADE') >= NAME_MATCH_AUTO);
+    assert.ok(nameMatchScore('Tunde Bakare', 'Bakare') < NAME_MATCH_AUTO);
+    assert.ok(nameMatchScore('Tunde Bakare', 'Emeka Bakare') < NAME_MATCH_AUTO);
+});

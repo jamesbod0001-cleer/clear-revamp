@@ -42,7 +42,9 @@ export const Shipment = a.model({
 
   pickup: a.ref('Place'),
   dropoff: a.ref('Place'),
-  handoverCodeHash: a.string(), // buyer's 6-digit code, hashed; seller/rider enters it at handover
+  // Buyer's 6-digit code, hashed. The seller enters it at handover, so participants can never read the hash.
+  handoverCodeHash: a.string().authorization((allow) => [allow.groups(['ADMIN']).to(['read'])]),
+  handoverCodeAttempts: a.integer().authorization((allow) => [allow.groups(['ADMIN']).to(['read'])]),
   handoverCodeExpiresAt: a.datetime(),
   eta: a.datetime(),
   lastLat: a.float(),

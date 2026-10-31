@@ -141,3 +141,14 @@ test('conditional update reports a lost race instead of throwing', async () => {
     await updateAgreementIfStatus({ graphql: async (q: any) => { sent = q; return {}; } }, { id: 'a' }, 'FUNDED');
     assert.deepEqual(sent.variables.condition, { status: { eq: 'FUNDED' } });
 });
+
+test('ledger flags money out without enough money in', async () => {
+    const { ledgerMismatch, stuckItems } = await import('./ledger');
+    assert.equal(ledgerMismatch(1000, [{ status: 'SUCCESSFUL', amount: 600 }], [{ status: 'PENDING', amount: 400 }]), null);
+    assert.ok(ledgerMismatch(1000, [{ status: 'SUCCESSFUL', amount: 600 }], [{ status: 'PENDING', amount: 401 }]));
+    assert.ok(ledgerMismatch(null, [{ status: 'PENDING', amount: 1 }], []));
+    assert.equal(ledgerMismatch(null, [{ status: 'FAILED', amount: 1 }], []), null);
+    const now = Date.parse('2026-10-31T12:00:00Z');
+    const rows = [{ status: 'PENDING', amount: 1, createdAt: '2026-10-31T01:00:00Z' }, { status: 'PENDING', amount: 1, createdAt: '2026-10-31T11:00:00Z' }, { status: 'SUCCESSFUL', amount: 1, createdAt: '2026-10-30T00:00:00Z' }];
+    assert.equal(stuckItems(rows, now, 6 * 3_600_000).length, 1);
+});

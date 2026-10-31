@@ -40,6 +40,7 @@ import { growthAction } from './functions/growth-action/resource';
 import { publicLookup } from './functions/public-lookup/resource';
 import { flutterwaveProxy } from './functions/flutterwave-proxy/resource';
 import { trustedLink } from './functions/trusted-link/resource';
+import { reconcileLedger } from './functions/reconcile-ledger/resource';
 import { bankCheckWebhook } from './functions/bank-check-webhook/resource';
 import { installWriteGuard } from './data/write-guard/wire';
 import { Alarm, ComparisonOperator, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
@@ -55,7 +56,7 @@ const backend = defineBackend({
   evaluateDeadlines, supportAiAgent,
   verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway,
   disputeAction, scanChatMessage, storefrontAction, adminAction, adminQuery, accountAction, growthAction, publicLookup,
-  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook,
+  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger,
 });
 
 // --- Auth overrides (unchanged) ---
@@ -149,6 +150,8 @@ new Rule(stack, 'EvaluateDeadlinesSchedule', { schedule: Schedule.expression('cr
 // v6: every 5 minutes — 2h perishable windows and the 15m reminder need fine-grained checks. evaluate-deadlines checks event.mode to skip the daily nudges.
 new Rule(stack, 'AutoReleaseHourly', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(new LambdaFunction(backend.evaluateDeadlines.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'autoRelease' }) }));
 
+new Rule(stack, 'ReconcileLedgerDaily', { schedule: Schedule.expression('cron(0 5 * * ? *)') }).addTarget(new LambdaFunction(backend.reconcileLedger.resources.lambda));
+
 // v6 F7 · monthly statement email — 07:00 Lagos (06:00 UTC) on the 1st of every month.
 const ms = backend.monthlyStatements.resources.lambda;
 new Rule(stack, 'MonthlyStatementsSchedule', { schedule: Schedule.expression('cron(0 6 1 * ? *)') })
@@ -165,6 +168,8 @@ new CfnOutput(stack, 'MoneyAlertsTopicArn', { value: alertsTopic.topicArn });
 for (const [message, fn] of [
   ['PAYOUT_BLOCKED', backend.processPayouts], ['PAYOUT_AMBIGUOUS', backend.processPayouts],
   ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
+  ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
+  ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus],
   ['FUNDING_REJECTED', backend.flutterwaveWebhook], ['PROXY_FORBIDDEN', backend.flutterwaveProxy],
 ] as const) {
   const filter = new MetricFilter(stack, `${message}Filter`, {

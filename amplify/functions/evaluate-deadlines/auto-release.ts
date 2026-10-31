@@ -1,4 +1,6 @@
 import { createActivityRecord } from '../shared/activity.utils';
+import { moveAgreement } from '../shared/agreement-state';
+import { listAll } from '../shared/list-all';
 
 /**
  * v5 — call from evaluate-deadlines handler (add `await runAutoRelease(client)` before the final log line)
@@ -13,19 +15,19 @@ import { createActivityRecord } from '../shared/activity.utils';
  */
 export async function runAutoRelease(client: any) {
   const now = new Date().toISOString();
-  const { data: due } = await client.models.Agreement.agreementsByStatus({ status: 'READY_FOR_RELEASE' }, { limit: 500 });
+  const due = await listAll<any>((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'READY_FOR_RELEASE' }, { limit: 500, nextToken }));
   for (const a of due) {
     if (!a.releaseEligibleAt || a.releaseEligibleAt > now || a.autoReleaseBlocked) continue;
     if (!a.activeShipmentId) {
       // Services / digital: existing behaviour.
-      await client.models.Agreement.update({ id: a.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now, lastUpdatedBy: 'AUTO_RELEASE' });
+      await moveAgreement(client, a, 'PROCESSING_RELEASE', { releaseEligibleAt: now }, 'AUTO_RELEASE');
       continue;
     }
     const { data: events } = await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: a.activeShipmentId });
     const strong = events.some((e: any) => e.type === 'BUYER_CONFIRMED' || e.type === 'CODE_CONFIRMED');
     if (strong) {
-      await client.models.Agreement.update({ id: a.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now, lastUpdatedBy: 'AUTO_RELEASE' });
-      if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Funds released', 'The release window ended with no problem reported.', a.id);
+      const moved = await moveAgreement(client, a, 'PROCESSING_RELEASE', { releaseEligibleAt: now }, 'AUTO_RELEASE');
+      if (moved && a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Funds released', 'The release window ended with no problem reported.', a.id);
     } else {
       await client.models.Agreement.update({ id: a.id, autoReleaseBlocked: true, autoReleaseBlockReason: 'SILENT_BUYER_WEAK_PROOF', lastUpdatedBy: 'AUTO_RELEASE' });
       await client.models.ExceptionCase.create({ kind: 'SILENT_BUYER', severity: 'MEDIUM', status: 'OPEN', agreementId: a.id, userId: a.senderId,

@@ -35,13 +35,20 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       await survey('CLAIMED_OFFER');
       return JSON.stringify({ ok: true, message: 'Offer applied — your next transaction is fee-free (30 days).' });
     }
-    case 'pause':
+    case 'pause': {
+      const { data: current } = await client.models.User.get({ id: sub });
+      if (current?.accountStatus === 'FROZEN' || current?.accountStatus === 'CLOSED') fail('NOT_ALLOWED', 'Contact support about your account.');
       await client.models.User.update({ id: sub, accountStatus: 'PAUSED' });
       await survey('PAUSED');
       return JSON.stringify({ ok: true, message: 'Account paused. Log in any time to resume.' });
-    case 'resume':
+    }
+    case 'resume': {
+      // Only undoes the user's own pause: a staff freeze or a closed account stays as it is.
+      const { data: me } = await client.models.User.get({ id: sub });
+      if (me?.accountStatus !== 'PAUSED') fail('NOT_PAUSED', 'Your account isn’t paused. Contact support if you need help.');
       await client.models.User.update({ id: sub, accountStatus: 'ACTIVE' });
       return JSON.stringify({ ok: true, message: 'Welcome back.' });
+    }
     case 'contactSupport':
       await survey('CONTACTED_SUPPORT');
       return JSON.stringify({ ok: true });

@@ -26,3 +26,42 @@ export async function debitReferralBalance(client: any, userId: string, amount: 
         return false;
     }
 }
+
+/** Writes only if `condition` holds. Returns false when it doesn't. */
+export async function updateAgreementIf(client: any, input: Record<string, unknown>, condition: Record<string, unknown>): Promise<boolean> {
+    try {
+        const result = await client.graphql({ query: UPDATE_IF, variables: { input, condition } });
+        return !result.errors?.length;
+    } catch {
+        return false;
+    }
+}
+
+const UPDATE_REFERRAL_IF = /* GraphQL */ `mutation UpdateReferralIf($input: UpdateReferralInput!, $condition: ModelReferralConditionInput) {
+  updateReferral(input: $input, condition: $condition) { id }
+}`;
+
+/** Moves a referral on only if it is still in `expectedStatus`, so it can be rewarded once. */
+export async function updateReferralIfStatus(client: any, input: Record<string, unknown>, expectedStatus: string): Promise<boolean> {
+    try {
+        const result = await client.graphql({ query: UPDATE_REFERRAL_IF, variables: { input, condition: { status: { eq: expectedStatus } } } });
+        return !result.errors?.length;
+    } catch {
+        return false;
+    }
+}
+
+/** Adds to a referral balance, retrying if another write changed it first. */
+export async function creditReferralBalance(client: any, userId: string, amount: number): Promise<boolean> {
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const { data: user } = await client.models.User.get({ id: userId });
+        if (!user) return false;
+        const balance = user.referralBalance ?? null;
+        const condition = balance === null ? { referralBalance: { attributeExists: false } } : { referralBalance: { eq: balance } };
+        try {
+            const result = await client.graphql({ query: UPDATE_USER_IF, variables: { input: { id: userId, referralBalance: (balance ?? 0) + amount }, condition } });
+            if (!result.errors?.length) return true;
+        } catch { /* lost the race: read again */ }
+    }
+    return false;
+}

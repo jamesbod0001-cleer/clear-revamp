@@ -1,3 +1,4 @@
+import { creditReferralBalance, updateAgreementIf, updateReferralIfStatus } from '../shared/conditional-update';
 import { DynamoDBStreamHandler } from 'aws-lambda';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Amplify } from 'aws-amplify';
@@ -28,9 +29,9 @@ async function qualifyReferral(userId: string, ag: any) {
   const r = refs.find(x => x.refereeId === userId && x.status === 'JOINED');
   if (!r) return;
   if (r.referrerId === ag.senderId || r.referrerId === ag.recipientId) { await client.models.Referral.update({ id: r.id, status: 'REJECTED' }); return; } // self-dealing
-  await client.models.Referral.update({ id: r.id, status: 'QUALIFIED', qualifyingAgreementId: ag.id, qualifyingAmount: ag.amount });
-  const { data: ref } = await client.models.User.get({ id: r.referrerId });
-  if (ref) await client.models.User.update({ id: ref.id, referralBalance: (ref.referralBalance ?? 0) + (r.rewardAmount ?? 1000) });
+  // Conditional on JOINED, so a redelivered stream record or a second agreement can't reward twice.
+  if (!(await updateReferralIfStatus(client, { id: r.id, status: 'QUALIFIED', qualifyingAgreementId: ag.id, qualifyingAmount: ag.amount }, 'JOINED'))) return;
+  if (!(await creditReferralBalance(client, r.referrerId, r.rewardAmount ?? 1000))) { logger.error('REFERRAL_CREDIT_FAILED', { referralId: r.id }); throw new Error('Referral credit failed'); }
   await client.models.Referral.update({ id: r.id, status: 'PAID' });
 }
 
@@ -51,7 +52,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       const nd = n.physicalDeliveryContext?.status, od = o?.physicalDeliveryContext?.status;
       if (nd && nd !== od) await logStatusChange(client, n.id, 'AGREEMENT', 'DELIVERY_STATUS', od || null, nd, n.lastUpdatedBy || 'SYSTEM');
 
-      if (n.status === 'RELEASED' && o?.status !== 'RELEASED') {
+      if (n.status === 'RELEASED' && o?.status !== 'RELEASED'
+        && await updateAgreementIf(client, { id: n.id, completionCountedAt: new Date().toISOString() }, { completionCountedAt: { attributeExists: false } })) {
         for (const uid of [n.senderId, n.recipientId].filter(Boolean)) { await bumpCompleted(uid); await qualifyReferral(uid, n); }
         if (n.storefrontListingId) {
           const { data: l } = await client.models.Listing.get({ id: n.storefrontListingId });

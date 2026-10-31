@@ -6,7 +6,7 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import { env } from '$amplify/env/rider-gateway';
 import type { Schema } from '../../data/resource';
 import { getMessaging } from '../shared/providers/messaging-provider';
-import { appendDeliveryEvent, codeMatches } from '../shared/proof-chain';
+import { appendDeliveryEvent, handoverCodeMatches } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
 import { startInspection } from '../shared/inspection';
 
@@ -92,7 +92,7 @@ async function apply(s: any, op: string, arg: string | undefined, source: string
       const { data: tries } = await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: s.id });
       const wrong = tries.filter(e => e.type === 'ISSUE' && e.note === 'Wrong handover code (rider)').length;
       if (wrong >= MAX_CODE_TRIES) return 'Too many wrong codes. The seller has been notified.';
-      if (!codeMatches(arg ?? '', s.handoverCodeHash)) {
+      if (!handoverCodeMatches(arg ?? '', s.handoverCodeHash, env.HANDOVER_CODE_KEY)) {
         await appendDeliveryEvent(client, s, { type: 'ISSUE', source, actorId: actor, note: 'Wrong handover code (rider)' });
         return 'Wrong code. Ask the buyer to check their Cleer SMS.';
       }

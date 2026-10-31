@@ -57,6 +57,7 @@ import { accountAction } from "../functions/account-action/resource";
 import { growthAction } from "../functions/growth-action/resource";
 import { publicLookup } from "../functions/public-lookup/resource";
 import { trustedLink } from "../functions/trusted-link/resource";
+import { reconcileLedger } from "../functions/reconcile-ledger/resource";
 import { bankCheckWebhook } from "../functions/bank-check-webhook/resource";
 import { TrustedPerson, BankCheck, DataExportRequest, TrustedLinkView, StatementEmail, FeeRecovery } from "./models/v6";
 import { monthlyStatements } from "../functions/monthly-statements/resource";
@@ -174,7 +175,7 @@ const schema = a.schema({
   allow.resource(generateAgreementActivity), allow.resource(syncMilestoneToAgreement), allow.resource(processPayouts),
   allow.resource(monthlyStatements), // v6 F7
   allow.resource(processRefund), allow.resource(evaluateDeadlines), allow.resource(supportAiAgent),
-  allow.resource(trustedLink), allow.resource(bankCheckWebhook),
+  allow.resource(reconcileLedger), allow.resource(trustedLink), allow.resource(bankCheckWebhook),
   allow.resource(verifyIdentity), allow.resource(verifyBusiness), allow.resource(getAccountLimit), allow.resource(trackAccountVolume),
   allow.resource(deliveryAction), allow.resource(courierWebhook), allow.resource(riderGateway), allow.resource(disputeAction),
   allow.resource(scanChatMessage), allow.resource(storefrontAction), allow.resource(adminAction), allow.resource(adminQuery), allow.resource(accountAction), allow.resource(growthAction), allow.resource(publicLookup),

@@ -17,7 +17,9 @@ export function nameMatchScore(a: string, b: string): number {
   if (!A.length || !B.length) return 0;
   const [short, long] = A.length <= B.length ? [A, B] : [B, A];
   const scores = short.map(t => Math.max(...long.map(u => tokenSim(t, u))));
-  return scores.reduce((x, y) => x + y, 0) / scores.length;
+  // One shared word (a common surname) isn't a match, and one close word can't average out a wrong one.
+  if (short.length < 2 && long.length >= 2) return Math.min(...scores) * 0.5;
+  return Math.min(...scores);
 }
 
 export const NAME_MATCH_AUTO = 0.85;   // auto-approve

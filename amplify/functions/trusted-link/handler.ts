@@ -8,6 +8,7 @@ import type { Schema } from '../../data/resource';
 import { createActivityRecord } from '../shared/activity.utils';
 import { appendDeliveryEvent } from '../shared/proof-chain';
 import { startInspection } from '../shared/inspection';
+import { moveAgreement } from '../shared/agreement-state';
 
 const logger = new Logger({ serviceName: 'trusted-link' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -81,7 +82,7 @@ export const handler: Schema['trustedLinkAction']['functionHandler'] = async (ev
         if (s) await appendDeliveryEvent(client, s, { type: 'BUYER_CONFIRMED', source: 'TRUSTED_PERSON', note: `Checked by ${tp!.name}` });
       }
       if (tp!.canRelease) {
-        await client.models.Agreement.update({ id: ag!.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now, autoReleaseBlocked: false, lastUpdatedBy: `TRUSTED:${tp!.id}` });
+        if (!(await moveAgreement(client, ag!, 'PROCESSING_RELEASE', { releaseEligibleAt: now, autoReleaseBlocked: false }, `TRUSTED:${tp!.id}`))) fail('CHANGED', 'This agreement just changed.');
         await createActivityRecord(client, tp!.ownerId, 'PAYMENT', 'Released by your trusted person', `${tp!.name.split(' ')[0]} checked it and released the money for you.`, ag!.id);
       } else {
         if (ag!.status !== 'READY_FOR_RELEASE') await startInspection(client, ag, `TRUSTED:${tp!.id}`);

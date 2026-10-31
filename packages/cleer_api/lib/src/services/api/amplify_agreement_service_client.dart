@@ -147,7 +147,7 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     'cancelRequestedById', 'cancelRequestedAt', 'cancelRequestReason', 'cancelRespondBy', 'cancelRequestStatus',
     'cancelReason', 'cancelledAt', 'adminFeeToBuyer', 'adminRecoverFee',
     'statusReason', 'feeWaived', 'activeShipmentId', 'autoReleaseBlocked', 'trustedPersonId', 'autoReleaseBlockReason',
-    'payoutHold', 'payoutHoldReason', 'payoutAttemptsBase', 'splitRefundDone',
+    'preDisputeStatus', 'completionCountedAt', 'payoutHold', 'payoutHoldReason', 'payoutAttemptsBase', 'splitRefundDone',
   };
 
   Future<Agreement> updateAgreement(Agreement agreement) async {
