@@ -3033,5 +3033,19 @@
   "standardSupport": "Standard support",
   "buyerProtection": "Buyer protection",
   "skipThePasswordNextTime": "Skip the password next time on this phone",
-  "couldNotOpenDialer": "Could not open the phone dialer"
+  "couldNotOpenDialer": "Could not open the phone dialer",
+  "idTypeNin": "NIN",
+  "idTypeBvn": "BVN",
+  "paymentLinkAppBarTitle": "cleer.ng/p/{p0}/{p1}",
+  "@paymentLinkAppBarTitle": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeOk": "OK"
 }

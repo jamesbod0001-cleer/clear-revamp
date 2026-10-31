@@ -34,7 +34,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
-      appBar: AppBar(title: Text('cleer.ng/p/$handle/$slug', style: context.typo.bodySmall), centerTitle: true),
+      appBar: AppBar(title: Text(tr.paymentLinkAppBarTitle(handle, slug), style: context.typo.bodySmall), centerTitle: true),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => Center(child: Text(tr.thisLinkIsnTAvailable)),

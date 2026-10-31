@@ -90,8 +90,8 @@ class VerifyIdentityScreen extends HookConsumerWidget {
               Gap(16),
               SegmentedButton<String>(
                 segments: [
-                  ButtonSegment(value: 'NIN', label: Text('NIN'), tooltip: tr.fromNimc),
-                  ButtonSegment(value: 'BVN', label: Text('BVN'), tooltip: tr.fromYourBank),
+                  ButtonSegment(value: 'NIN', label: Text(tr.idTypeNin), tooltip: tr.fromNimc),
+                  ButtonSegment(value: 'BVN', label: Text(tr.idTypeBvn), tooltip: tr.fromYourBank),
                 ],
                 selected: {idType.value},
                 showSelectedIcon: false,

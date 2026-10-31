@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/agreements/agreement_details/view_model/review_delivery_information_view_model.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/emphasized_action_card.dart';
@@ -103,7 +104,7 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
                           await launchUrl(url);
                         } else {
                           SnackBarHelper.showError(
-                            'Could not open the phone dialer',
+                            tr.couldNotOpenDialer,
                           );
                         }
                       },
@@ -127,7 +128,7 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
                           await launchUrl(url);
                         } else {
                           SnackBarHelper.showError(
-                            'Could not open the phone dialer',
+                            tr.couldNotOpenDialer,
                           );
                         }
                       },

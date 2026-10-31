@@ -28,7 +28,7 @@ class BiometricUnlockTile extends ConsumerWidget {
         title: Text(tr.unlockWithBiometrics, style: context.typo.titleSmall),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Text(subtitle, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+          child: Text(subtitle ?? tr.skipThePasswordNextTime, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
         ),
         onChanged: (v) async {
           final svc = ref.read(biometricServiceProvider);
