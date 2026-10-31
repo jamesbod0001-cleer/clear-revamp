@@ -1,5 +1,6 @@
 import { createActivityRecord } from '../shared/activity.utils';
 import { moveAgreement } from '../shared/agreement-state';
+import { milestoneSilenceOver } from '../shared/level-perks';
 import { listAll } from '../shared/list-all';
 
 /**
@@ -13,6 +14,20 @@ import { listAll } from '../shared/list-all';
  *      → block + SILENT_BUYER exception for admin review of the proof chain.
  *  - autoReleaseBlocked (issue reported / late claim / courier failed) → never auto-release.
  */
+/** Milestones: buyer silent for 72h after the seller marked one ready → it releases, unless the deal is in dispute or on hold. */
+export async function runMilestoneSilence(client: any) {
+  const nowMs = Date.now(), now = new Date(nowMs).toISOString();
+  const ready = await listAll<any>((nextToken) => client.models.Milestone.milestonesByStatus({ status: 'READY_FOR_RELEASE' }, { nextToken }));
+  for (const m of ready) {
+    if (!milestoneSilenceOver(m, nowMs)) continue;
+    const { data: a } = await client.models.Agreement.get({ id: m.agreementId });
+    if (!a || a.status !== 'IN_PROGRESS' || a.autoReleaseBlocked || a.payoutHold) continue;
+    await client.models.Milestone.update({ id: m.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now, lastUpdatedBy: 'AUTO_RELEASE' });
+    if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Milestone released', `“${m.name}” was released: no response in 72 hours.`, a.id);
+    if (a.recipientId) await createActivityRecord(client, a.recipientId, 'PAYMENT', 'Milestone released', `The buyer didn’t respond in 72 hours, so “${m.name}” is on its way to you.`, a.id);
+  }
+}
+
 export async function runAutoRelease(client: any) {
   const now = new Date().toISOString();
   const due = await listAll<any>((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'READY_FOR_RELEASE' }, { limit: 500, nextToken }));

@@ -33,7 +33,7 @@ import { Referral } from "./models/referral";
 import { PaymentLink, ReferralWithdrawal, WalletWaitlist } from "./models/payment-link";
 import { SupportThread, SupportMessage } from "./models/support";
 import { LinkEvent } from "./models/agreement.link-security";
-import { Promo, ExitSurvey } from "./models/growth";
+import { CashbackCredit, Promo, ExitSurvey } from "./models/growth";
 import { supportAiAgent } from "../functions/support-ai-agent/resource";
 // v5
 import { IdentityClaim, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup } from "./models/kyc";
@@ -148,7 +148,7 @@ const schema = a.schema({
     .handler(a.handler.function(storefrontAction)),
 
   // ---- v2–v4 completions ----
-  WalletLedgerLine,
+  WalletLedgerLine, CashbackCredit,
   walletAction: a.mutation().arguments({ action: a.string().required(), payload: a.json() })
     .returns(a.json())
     .authorization(allow => [allow.authenticated()])

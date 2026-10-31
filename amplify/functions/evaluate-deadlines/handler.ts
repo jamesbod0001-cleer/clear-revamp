@@ -6,7 +6,9 @@ import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
 import { createActivityRecord } from '../shared/activity.utils';
 import { formatCurrency } from '../shared/currency.utils';
-import { runAutoRelease } from './auto-release';
+import { runAutoRelease, runMilestoneSilence } from './auto-release';
+import { decisionOverdue } from '../shared/level-perks';
+import { listAll } from '../shared/list-all';
 import { sweepCancellations } from '../shared/cancel';
 import { runReleaseReminders } from './reminders';
 
@@ -28,6 +30,8 @@ export const handler = async (event: any) => {
     try {
       await runReleaseReminders(client); // v6 buyer urgency (12h/4h/1h · 1h/15m)
       await runAutoRelease(client);
+      await runMilestoneSilence(client);
+      await flagOverdueDecisions();
       await escalateOverdueDisputes();
       await sweepCancellations(client); // v7: accept 72h · pay 48h · cancel reply 24h → dispute · non-delivery notice
       return { success: true };
@@ -116,6 +120,18 @@ export const handler = async (event: any) => {
 };
 
 /** Respondent missed the 48h window → move to IN_REVIEW and tell both sides Cleer will decide on current evidence. */
+/** Cleer promises a decision within 72h of a report. Overdue ones go to the top of the queue and alert staff, once each. */
+async function flagOverdueDecisions() {
+  const now = Date.now();
+  const open = await listAll<any>((nextToken) => client.models.Dispute.list({ filter: { or: [{ status: { eq: 'OPEN' } }, { status: { eq: 'UNDER_REVIEW' } }] }, nextToken }));
+  for (const d of open) {
+    if (!decisionOverdue(d, now) || d.decisionOverdueAt) continue;
+    await client.models.Dispute.update({ id: d.id, priority: 'HIGH', decisionOverdueAt: new Date(now).toISOString(), lastUpdatedBy: 'SYSTEM_DEADLINE_SWEEPER' } as any);
+    logger.error('DISPUTE_DECISION_OVERDUE', { disputeId: d.id, agreementId: d.agreementId });
+    await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'HIGH', status: 'OPEN', agreementId: d.agreementId, summary: 'Dispute decision is past the 72-hour promise', suggestedAction: 'Decide this dispute now', createdAt: new Date(now).toISOString() });
+  }
+}
+
 async function escalateOverdueDisputes() {
   const cutoff = new Date(Date.now() - RESPOND_GRACE_HOURS * 3_600_000).toISOString();
   const { data } = await client.models.Dispute.list({ filter: { stage: { eq: 'AWAITING_RESPONSE' }, respondBy: { le: cutoff } }, limit: 500 });

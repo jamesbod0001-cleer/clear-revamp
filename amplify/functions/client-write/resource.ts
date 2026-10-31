@@ -12,6 +12,9 @@ export const clientWrite = defineFunction({
     FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
     FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
     FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
+    FLW_V3_SECRET_KEY: secret('FLW_V3_SECRET_KEY'),
+    CHECKOUT_REDIRECT_HOSTS: process.env.CHECKOUT_REDIRECT_HOSTS ?? 'app.cleerpayments.com,cleer.ng',
+    CHECKOUT_NO_EMAIL_DOMAIN: process.env.CHECKOUT_NO_EMAIL_DOMAIN ?? 'cleer.ng',
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
   },
 });

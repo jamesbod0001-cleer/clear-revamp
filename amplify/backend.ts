@@ -172,7 +172,7 @@ for (const [message, fn] of [
   ['PAYOUT_BLOCKED', backend.processPayouts], ['PAYOUT_AMBIGUOUS', backend.processPayouts],
   ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
   ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
-  ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus],
+  ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines],
   ['FUNDING_REJECTED', backend.flutterwaveWebhook], ['PROXY_FORBIDDEN', backend.flutterwaveProxy],
 ] as const) {
   const filter = new MetricFilter(stack, `${message}Filter`, {

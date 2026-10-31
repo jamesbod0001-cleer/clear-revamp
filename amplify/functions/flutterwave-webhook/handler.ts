@@ -1,3 +1,4 @@
+import { fetchV3Charge, V3_PREFIX } from '../shared/flutterwave-v3';
 import { Amplify } from 'aws-amplify';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/flutterwave-webhook';
@@ -7,6 +8,8 @@ import * as crypto from 'crypto';
 import * as flw from '../shared/flutterwave.client';
 import * as db from './db.utils';
 import { canAcceptFunding, evaluateCharge } from '../shared/funding-check';
+
+const safeEqual = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); };
 
 const logger = new Logger({ logLevel: "INFO", serviceName: "flutterwave-webhook" });
 let isConfigured = false;
@@ -24,24 +27,23 @@ export const handler: Handler = async (event) => {
         ? Buffer.from(event.body, 'base64').toString()
         : event.body;
 
-    const signature = event.headers['flutterwave-signature'] || event.headers['verif-hash'];
+    // Hosted checkout (v3) sends its own hash in verif-hash. Everything else is signed by v4.
+    const v3Hash = event.headers['verif-hash'];
+    const isV3Event = !!v3Hash && safeEqual(String(v3Hash), env.FLW_V3_WEBHOOK_HASH ?? '');
+    const signature = event.headers['flutterwave-signature'];
     const secretHash = env.FLW_SECRET_HASH;
 
-    if (!signature || !secretHash) {
+    if (!isV3Event && (!signature || !secretHash)) {
         logger.error('Missing signature or secret hash');
         return { statusCode: 401 };
     }
 
-    const expectedSignature = crypto
-        .createHmac('sha256', secretHash)
-        .update(rawBody)
-        .digest('base64');
-
-    const received = Buffer.from(String(signature));
-    const expected = Buffer.from(expectedSignature);
-    if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
-        logger.error('Unauthorized. Signature match failed.');
-        return { statusCode: 401 };
+    if (!isV3Event) {
+        const expectedSignature = crypto.createHmac('sha256', secretHash).update(rawBody).digest('base64');
+        if (!safeEqual(String(signature), expectedSignature)) {
+            logger.error('Unauthorized. Signature match failed.');
+            return { statusCode: 401 };
+        }
     }
 
     try {
@@ -52,7 +54,7 @@ export const handler: Handler = async (event) => {
 
         // Inflow (Collections / Charges / Virtual Accounts)
         if (eventType === 'charge.completed') {
-            await processCharge(payload.data);
+            await processCharge(payload.data, isV3Event);
         }
         // Outflow (Payouts / Transfers)
         else if (eventType === 'transfer.disburse') {
@@ -70,7 +72,7 @@ export const handler: Handler = async (event) => {
     }
 };
 
-async function processCharge(data: any) {
+async function processCharge(data: any, isV3Event: boolean) {
     const reference = data.tx_ref || data.reference;
 
     // Look up transaction by reference (works for Card, USSD, OPay, and Bank Transfers)
@@ -83,12 +85,13 @@ async function processCharge(data: any) {
 
     // 2. Query Flutterwave API to verify charge authenticity and exact amount
     const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
-    const token = await flw.getAccessToken({
-        clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!,
-        clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
-        businessEnv: businessEnv
-    });
-    const verification = await flw.verifyCharge(data.id, token, businessEnv);
+    const verification = isV3Event
+        ? { data: await fetchV3Charge(`${V3_PREFIX}${data.id}`) as any }
+        : await flw.verifyCharge(data.id, await flw.getAccessToken({
+            clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!,
+            clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
+            businessEnv: businessEnv
+        }), businessEnv);
 
     const flwStatus = verification.data?.status?.toLowerCase();
 

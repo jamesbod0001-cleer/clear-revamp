@@ -13,6 +13,8 @@ export const flutterwaveWebhook = defineFunction({
         FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
         FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
         FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
+        FLW_V3_WEBHOOK_HASH: secret('FLW_V3_WEBHOOK_HASH'),
+        FLW_V3_SECRET_KEY: secret('FLW_V3_SECRET_KEY'),
         AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv()
     }
 });

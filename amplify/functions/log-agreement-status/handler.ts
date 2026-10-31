@@ -1,3 +1,6 @@
+import { formatCurrency } from '../shared/currency.utils';
+import { createActivityRecord } from '../shared/activity.utils';
+import { cashbackFor, feeShares } from '../shared/level-perks';
 import { creditReferralBalance, updateAgreementIf, updateReferralIfStatus } from '../shared/conditional-update';
 import { DynamoDBStreamHandler } from 'aws-lambda';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
@@ -35,6 +38,21 @@ async function qualifyReferral(userId: string, ag: any) {
   await client.models.Referral.update({ id: r.id, status: 'PAID' });
 }
 
+/** Fee cashback for Silver and above, credited to the withdrawable balance. Row id makes it once per person per deal. */
+async function payCashback(ag: any) {
+  const shares = feeShares(ag.amount, ag.feeBearer);
+  for (const [userId, fee] of [[ag.senderId, shares.buyer], [ag.recipientId, shares.seller]] as [string, number][]) {
+    if (!userId) continue;
+    const { data: u } = await client.models.User.get({ id: userId });
+    const amount = cashbackFor(u?.level, fee, ag.feeWaived);
+    if (amount <= 0) continue;
+    const { errors } = await client.models.CashbackCredit.create({ id: `CB-${ag.id}-${userId}`, userId, agreementId: ag.id, amount, level: u!.level, participants: [userId], createdAt: new Date().toISOString() });
+    if (errors?.length) continue; // already paid
+    if (!(await creditReferralBalance(client, userId, amount))) { logger.error('REFERRAL_CREDIT_FAILED', { agreementId: ag.id, userId }); continue; }
+    await createActivityRecord(client, userId, 'PAYMENT', 'Cashback earned', `${formatCurrency(amount, ag.currency)} fee cashback for your ${String(u!.level).toLowerCase()} level. Withdraw it from Referrals.`, ag.id);
+  }
+}
+
 /**
  * v5 full replacement. Status history (unchanged) + completedCount / trust / level on RELEASED,
  * trust/level refresh when a dispute is decided against someone (lostDisputes changes are written by admin-action).
@@ -55,6 +73,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       if (n.status === 'RELEASED' && o?.status !== 'RELEASED'
         && await updateAgreementIf(client, { id: n.id, completionCountedAt: new Date().toISOString() }, { completionCountedAt: { attributeExists: false } })) {
         for (const uid of [n.senderId, n.recipientId].filter(Boolean)) { await bumpCompleted(uid); await qualifyReferral(uid, n); }
+        await payCashback(n);
         if (n.storefrontListingId) {
           const { data: l } = await client.models.Listing.get({ id: n.storefrontListingId });
           if (l) await client.models.Listing.update({ id: l.id, soldCount: (l.soldCount ?? 0) + 1, ...(l.stock != null ? { stock: Math.max(0, l.stock - 1) } : {}) });

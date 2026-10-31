@@ -225,3 +225,35 @@ test('product rules match across backend, web and app', async () => {
     assert.equal(/walletEnabled = (\w+)/.exec(dart)?.[1], String(RULES.walletEnabled));
     assert.equal(RULES.walletEnabled, false);
 });
+
+test('level perks, fee sharing and deadlines', async () => {
+    const { feeShares, cashbackFor, milestoneSilenceOver, decisionOverdue } = await import('./level-perks');
+    assert.deepEqual(feeShares(1000, 'SENDER'), { buyer: 20, seller: 0 });
+    assert.deepEqual(feeShares(1000, null), { buyer: 20, seller: 0 });
+    assert.deepEqual(feeShares(1000, 'RECIPIENT'), { buyer: 0, seller: 20 });
+    assert.deepEqual(feeShares(1000, 'SPLIT'), { buyer: 10, seller: 10 });
+    assert.equal(cashbackFor('SILVER', 20), 2);
+    assert.equal(cashbackFor('GOLD', 20), 5);
+    assert.equal(cashbackFor('PLATINUM', 20), 5);
+    assert.equal(cashbackFor('BRONZE', 20), 0);
+    assert.equal(cashbackFor('GOLD', 20, true), 0);
+    assert.equal(cashbackFor('GOLD', 0), 0);
+    const now = Date.parse('2026-11-05T00:00:00Z');
+    assert.equal(milestoneSilenceOver({ status: 'READY_FOR_RELEASE', updatedAt: '2026-11-01T00:00:00Z' }, now), true);
+    assert.equal(milestoneSilenceOver({ status: 'READY_FOR_RELEASE', updatedAt: '2026-11-04T00:00:00Z' }, now), false);
+    assert.equal(milestoneSilenceOver({ status: 'DISPUTED', updatedAt: '2026-11-01T00:00:00Z' }, now), false);
+    assert.equal(decisionOverdue({ status: 'UNDER_REVIEW', createdAt: '2026-11-01T00:00:00Z' }, now), true);
+    assert.equal(decisionOverdue({ status: 'RESOLVED', createdAt: '2026-11-01T00:00:00Z' }, now), false);
+});
+
+test('v3 charges map onto the same funding checks', async () => {
+    const { toProviderCharge, isV3Id } = await import('./flutterwave-v3');
+    const { evaluateCharge } = await import('./funding-check');
+    assert.equal(isV3Id('hosted_x'), true);
+    assert.equal(isV3Id('v3_1'), true);
+    assert.equal(isV3Id('chg_1'), false);
+    const charge = toProviderCharge({ id: 9, status: 'successful', amount: 1020, currency: 'NGN', tx_ref: 'abcd1234-x', meta: { cleer_agreement_id: 'abcd1234-ffff' } });
+    assert.equal(charge?.id, 'v3_9');
+    assert.equal(evaluateCharge(charge, { id: 'abcd1234-ffff', amount: 1000, currency: 'NGN' }, 'abcd1234-x').ok, true);
+    assert.equal(evaluateCharge(charge, { id: 'other', amount: 1000, currency: 'NGN' }, 'abcd1234-x').ok, false);
+});

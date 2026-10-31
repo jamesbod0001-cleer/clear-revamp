@@ -1,0 +1,59 @@
+// Hosted card checkout. Flutterwave's documented hosted link is on v3, so cards use v3 and everything else stays on v4.
+import type { ProviderCharge } from './funding-check';
+
+const BASE = 'https://api.flutterwave.com/v3';
+
+const secretKey = () => {
+    const key = process.env.FLW_V3_SECRET_KEY;
+    if (!key) throw new Error('FLW_V3_SECRET_KEY is not set');
+    return key;
+};
+
+const headers = () => ({ Authorization: `Bearer ${secretKey()}`, 'Content-Type': 'application/json' });
+
+export const HOSTED_PREFIX = 'hosted_';
+export const V3_PREFIX = 'v3_';
+export const isV3Id = (id: string) => id.startsWith(HOSTED_PREFIX) || id.startsWith(V3_PREFIX);
+
+export function toProviderCharge(data: any): ProviderCharge | null {
+    if (!data?.id) return null;
+    return { id: `${V3_PREFIX}${data.id}`, status: data.status, amount: data.amount, currency: data.currency, reference: data.tx_ref, meta: data.meta ?? null };
+}
+
+export interface HostedLinkRequest {
+    reference: string; amount: number; currency: string; redirectUrl: string; agreementId: string;
+    customer: { email: string; name: string; phone?: string | null };
+}
+
+export async function createHostedLink(r: HostedLinkRequest): Promise<string> {
+    const response = await fetch(`${BASE}/payments`, {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({
+            tx_ref: r.reference, amount: r.amount, currency: r.currency, redirect_url: r.redirectUrl, payment_options: 'card',
+            customer: { email: r.customer.email, name: r.customer.name, phonenumber: r.customer.phone ?? undefined },
+            meta: { cleer_agreement_id: r.agreementId },
+        }),
+    });
+    const body: any = await response.json().catch(() => null);
+    const link = body?.data?.link;
+    if (!response.ok || typeof link !== 'string') throw new Error(`Hosted checkout failed (HTTP ${response.status})`);
+    return link;
+}
+
+/** Looks a charge up by our id. Returns null if Flutterwave has no such transaction. Outages throw, so callers retry. */
+export async function fetchV3Charge(id: string): Promise<ProviderCharge | null> {
+    const path = id.startsWith(HOSTED_PREFIX)
+        ? `/transactions/verify_by_reference?tx_ref=${encodeURIComponent(id.slice(HOSTED_PREFIX.length))}`
+        : `/transactions/${encodeURIComponent(id.slice(V3_PREFIX.length))}/verify`;
+    const response = await fetch(`${BASE}${path}`, { headers: headers() });
+    if (response.status === 400 || response.status === 404) return null;
+    if (!response.ok) throw new Error(`Verification failed with status ${response.status}`);
+    return toProviderCharge((await response.json())?.data);
+}
+
+export async function refundV3Charge(id: string, amount: number): Promise<any> {
+    const response = await fetch(`${BASE}/transactions/${encodeURIComponent(id.slice(V3_PREFIX.length))}/refund`, { method: 'POST', headers: headers(), body: JSON.stringify({ amount }) });
+    if (!response.ok) throw new Error(`Refund failed with status ${response.status}`);
+    return response.json();
+}

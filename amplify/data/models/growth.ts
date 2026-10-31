@@ -49,3 +49,14 @@ export const ExitSurvey = a.model({
   createdAt: a.datetime(),
 }).authorization(allow => [allow.owner().identityClaim('sub').to(['create']), allow.group('ADMIN')]);
 // pauseAccount: sets User.status = PAUSED (no marketing, keeps data). closeAccount: blocked while any agreement is open or wallet > 0.
+
+/** One row per person per completed deal, so cashback can't be paid twice. */
+export const CashbackCredit = a.model({
+  id: a.id().required(),
+  userId: a.id().required(),
+  agreementId: a.id().required(),
+  amount: a.float().required(),
+  level: a.string(),
+  participants: a.string().array(),
+  createdAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]);

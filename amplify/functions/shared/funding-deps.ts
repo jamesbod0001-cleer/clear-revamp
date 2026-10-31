@@ -1,6 +1,7 @@
 import { listAll } from './list-all';
 import { verifyCharge, listChargesByVirtualAccount } from './flutterwave.client';
 import type { FundingDeps } from './funding-check';
+import { fetchV3Charge, isV3Id } from './flutterwave-v3';
 
 /** Wires the funding check to the data client and Flutterwave. Provider errors propagate, so callers fail closed. */
 export function createFundingDeps(client: any, accessToken: string, businessEnv: string): FundingDeps {
@@ -14,6 +15,7 @@ export function createFundingDeps(client: any, accessToken: string, businessEnv:
             { nextToken },
         )),
         fetchCharge: async (chargeId) => {
+            if (isV3Id(chargeId)) return fetchV3Charge(chargeId);
             try {
                 return (await verifyCharge(chargeId, accessToken, businessEnv))?.data ?? null;
             } catch (error) {

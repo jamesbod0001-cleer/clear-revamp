@@ -3,7 +3,12 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/client-write';
 import type { Schema } from '../../data/resource';
-import { caller, fail, isParticipant, isSeller } from '../shared/auth.utils';
+import { randomUUID } from 'node:crypto';
+import { caller, fail, isBuyer, isParticipant, isSeller } from '../shared/auth.utils';
+import { assertPayable } from '../shared/payment-eligibility';
+import { createHostedLink, HOSTED_PREFIX } from '../shared/flutterwave-v3';
+import { feeShares } from '../shared/level-perks';
+import { gatewayFeeFor } from '../shared/rules';
 import { checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from '../shared/write-guard-rules';
 import { agreementPatch, deliveryRoleRefusal, milestoneCreateInput, milestonePatch, needsVerifiedFunding, transactionCreateInput, transactionUpdateRefusal } from '../shared/client-write-rules';
 import { moveAgreement } from '../shared/agreement-state';
@@ -84,6 +89,27 @@ export const handler = async (event: any): Promise<string> => {
       }
       if (input.status && input.status !== stored!.status) await client.models.Transaction.update({ id: stored!.id, status: input.status });
       return JSON.stringify({ id: stored!.id });
+    }
+    case 'startHostedCheckout': {
+      const { data: a } = await client.models.Agreement.get({ id: input.agreementId });
+      await assertPayable(client, a, sub);
+      const agreement = a!;
+      if (!isBuyer(agreement, sub)) fail('FORBIDDEN', 'Only the buyer pays.');
+      const redirect = new URL(String(input.redirectUrl));
+      const hosts = (process.env.CHECKOUT_REDIRECT_HOSTS ?? '').split(',').map((h) => h.trim());
+      if (redirect.protocol !== 'https:' || !hosts.includes(redirect.host)) fail('INVALID_REDIRECT', 'This payment page isn’t allowed.');
+      const { data: me } = await client.models.User.get({ id: sub });
+      if (!me) fail('NOT_FOUND');
+      const shares = feeShares(agreement.amount, agreement.feeBearer);
+      const amount = Math.round((agreement.amount + shares.buyer) * 100) / 100;
+      const idPart = agreement.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
+      const reference = `${idPart}${randomUUID().replace(/-/g, '').slice(0, 16)}`;
+      const flutterwaveId = `${HOSTED_PREFIX}${reference}`;
+      const { errors } = await client.models.Transaction.create({ agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency, cleerFee: 0, gatewayFee: gatewayFeeFor(agreement.amount), paymentMethodType: 'CARD', status: 'PENDING', owner: sub } as any);
+      if (errors?.length) fail('CREATE_FAILED');
+      const link = await createHostedLink({ reference, amount, currency: agreement.currency, redirectUrl: redirect.toString(), agreementId: agreement.id,
+        customer: { email: me!.email ?? `no-email+${sub}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`, name: `${me!.firstName} ${me!.lastName}`, phone: me!.phoneNumber } });
+      return JSON.stringify({ id: flutterwaveId, link, reference, amount });
     }
     default:
       return fail('UNKNOWN_ACTION');

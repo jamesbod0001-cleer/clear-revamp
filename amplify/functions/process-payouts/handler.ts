@@ -2,6 +2,7 @@
 // Adds: SPLIT dispute decisions (pay pct%, refund the rest), payout-name check (account must be in the seller's
 // legal/business name), and a hold after 3 failed attempts (finance retries from the admin console).
 
+import { feeShares } from '../shared/level-perks';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -94,6 +95,10 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
   // v7 · take any gateway fees Cleer refunded to buyers because this seller was at fault (shared/cancel.ts). Safe on retries.
   const recovery = await applyFeeRecoveries(client, agreement.recipientId, agreementId, amount);
   if (recovery.deduct > 0) { logger.info(`Fee recovery ₦${recovery.deduct} from ${agreementId}`, { ids: recovery.ids }); amount = Math.round((amount - recovery.deduct) * 100) / 100; }
+
+  // If the seller agreed to carry some of the gateway fee, it comes out of their payout.
+  const sellerFee = feeShares(amount, agreement.feeBearer).seller;
+  amount = Math.round((amount - sellerFee) * 100) / 100;
 
   const reference = generateReference(entityType, entityId, failedCount);
   // The reference doubles as the row id: create fails if it exists, so only one run can send this payment.

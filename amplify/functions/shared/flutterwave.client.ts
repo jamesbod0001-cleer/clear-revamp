@@ -1,3 +1,4 @@
+import { refundV3Charge, V3_PREFIX } from './flutterwave-v3';
 import { Logger } from "@aws-lambda-powertools/logger";
 
 const logger = new Logger({ serviceName: "flutterwave-client" });
@@ -65,6 +66,7 @@ export interface CreateRefundParams {
 }
 
 export async function createRefund(params: CreateRefundParams) {
+    if (params.chargeId.startsWith(V3_PREFIX)) return normalizeV3Refund(await refundV3Charge(params.chargeId, params.amount));
     logger.info(`Initiating refund for charge ID: ${params.chargeId}, amount: ${params.amount}`);
     const baseUrl = getBaseUrl(params.businessEnv);
 
@@ -133,3 +135,5 @@ export async function resolveAccountName(accountNumber: string, bankCode: string
     if (!response.ok || typeof name !== 'string' || !name) throw new Error(`Account name lookup failed (HTTP ${response.status})`);
     return name;
 }
+
+const normalizeV3Refund = (body: any) => ({ data: { id: body?.data?.id != null ? String(body.data.id) : undefined, status: body?.data?.status } });

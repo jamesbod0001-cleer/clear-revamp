@@ -9,6 +9,7 @@ export const Dispute = a.model({
   reason: a.string().required(),
   description: a.string().required(),
   evidenceKeys: a.string().array(),   // legacy; new uploads go to DisputeEvidence
+  decisionOverdueAt: a.datetime(),
   status: a.enum(['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED']),
   stage: a.enum(['AWAITING_RESPONSE', 'AWAITING_INFO', 'IN_REVIEW', 'DECIDED']),
   respondBy: a.datetime(),            // respondent has 48h; then admin decides on available evidence
