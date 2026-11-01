@@ -3322,5 +3322,24 @@
   "exitPreview": "Exit preview",
   "madeInLagos": "Cleer 2.0 · Made in Lagos 🇳🇬",
   "newLabel": "New",
-  "trustLabel": "TRUST"
+  "trustLabel": "TRUST",
+  "youPayName": "You pay {p0}",
+  "@youPayName": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "namePaysYou": "{p0} pays you",
+  "@namePaysYou": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "statusDotCategory": "{p0} · {p1}",
+  "@statusDotCategory": {
+    "placeholders": {
+      "p0": {},
+      "p1": {}
+    }
+  }
 }

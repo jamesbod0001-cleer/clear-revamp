@@ -26,6 +26,8 @@ import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
 import 'package:cleer_ui/widgets/menu_section_header.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:cleer/config/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
@@ -101,161 +103,118 @@ class AgreementDetailsScreen extends ConsumerWidget {
     return AppOfflineBannerWrapper(
       child: Scaffold(
         appBar: AppBar(
-          titleSpacing: Dimens.padding.p18,
-          titleTextStyle: context.typo.headlineSmall,
+          backgroundColor: context.color.secondary,
+          foregroundColor: context.color.background,
           automaticallyImplyLeading: false,
-          title: Column(
-            crossAxisAlignment: .start,
-            children: [
-              Gap(Dimens.spacing.sp15),
-              Row(
-                mainAxisAlignment: .spaceBetween,
-                children: [
-                  AppBackButton(),
-                  if ([
-                        AgreementStatus.awaitingFunding,
-                        AgreementStatus.awaitingRecipient,
-                      ].contains(agreement.status) &&
-                      agreement.initiator?.id == user?.id)
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: context.color.errorLight,
-                        foregroundColor: context.color.error,
-                        side: BorderSide(color: AppColors.redBorder),
-                        textStyle: context.typo.bodyMedium.copyWith(height: 1),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: .circular(Dimens.radius.r40),
-                        ),
-                        minimumSize: .zero,
-                        padding: .symmetric(
-                          horizontal: Dimens.padding.p10,
-                          vertical: Dimens.padding.p8,
-                        ),
-                        tapTargetSize: .shrinkWrap,
-                      ),
-                      // v7: the server decides (cancel now / decline / ask to cancel) and handles any refund.
-                      onPressed: () => startCancelFlow(context, ref, agreement),
-                      child: Row(
-                        mainAxisSize: .min,
-                        children: [
-                          PhosphorIcon(
-                            PhosphorIcons.x(),
-                            size: Dimens.size.s16,
-                          ),
-                          Gap(Dimens.spacing.sp4),
-                          Text(l10n.cancelAgreement),
-                        ],
-                      ),
-                    )
-                  else if (!agreement.isDisputed &&
-                      ![
-                        AgreementStatus.awaitingFunding,
-                        AgreementStatus.awaitingRecipient,
-                        AgreementStatus.released,
-                      ].contains(agreement.status))
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: context.color.errorLight,
-                        foregroundColor: context.color.error,
-                        side: BorderSide(color: AppColors.redBorder),
-                        textStyle: context.typo.bodyMedium.copyWith(height: 1),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: .circular(Dimens.radius.r40),
-                        ),
-                        minimumSize: .zero,
-                        padding: .symmetric(
-                          horizontal: Dimens.padding.p10,
-                          vertical: Dimens.padding.p8,
-                        ),
-                        tapTargetSize: .shrinkWrap,
-                      ),
-                      onPressed: () => ReportIssueBottomSheet.show(
-                        context,
-                        agreement: agreement,
-                      ),
-                      child: Row(
-                        mainAxisSize: .min,
-                        children: [
-                          PhosphorIcon(
-                            PhosphorIcons.warning(.duotone),
-                            size: Dimens.size.s16,
-                          ),
-                          Gap(Dimens.spacing.sp4),
-                          Text(l10n.reportIssue),
-                        ],
-                      ),
-                    ),
-                ],
+          titleSpacing: Dimens.padding.p18,
+          toolbarHeight: 236,
+          flexibleSpace: Opacity(
+            opacity: .7,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                image: DecorationImage(image: Assets.images.onboardingBackground.provider(), fit: BoxFit.cover),
               ),
-              Gap(Dimens.spacing.sp22),
-              Row(
-                crossAxisAlignment: .start,
-                children: [
+            ),
+          ),
+          title: Builder(builder: (context) {
+            final me = user?.id;
+            final other = agreement.sender?.id == me ? agreement.recipient : agreement.sender;
+            final otherName = '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim();
+            String ini(User? u) => [u?.firstName, u?.lastName]
+                .where((x) => x != null && x.isNotEmpty)
+                .map((x) => x![0].toUpperCase())
+                .join();
+            final c = context.color;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Gap(Dimens.spacing.sp6),
+                Row(children: [
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    onPressed: () => context.canPop() ? context.pop() : AgreementsRoute().go(context),
+                    icon: PhosphorIcon(v5icons.PhosphorIcons.arrowLeft(), color: c.background, size: 22),
+                  ),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: .start,
-                      children: [
-                        Gap(Dimens.spacing.sp2),
-                        Text(
-                          '${l10n.nairaSign}${NumberFormat('#,###.##').format(agreement.amount)}',
-                          style: context.typo.headlineMedium.copyWith(
-                            color: context.color.grey800,
-                          ),
-                        ),
-                        Gap(Dimens.spacing.sp6),
-                        Text(
-                          agreement.getDisplayTitle(context, currentUser: user),
-                          style: context.typo.titleLarge,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Gap(Dimens.spacing.sp12),
-                        Row(
-                          mainAxisSize: .min,
-                          children: [
-                            Container(
-                              decoration: BoxDecoration(
-                                color: agreement.getStatusPillColor(context),
-                                borderRadius: BorderRadius.circular(
-                                  Dimens.radius.r20,
-                                ),
-                              ),
-                              padding: .symmetric(
-                                horizontal: Dimens.padding.p6,
-                                vertical: Dimens.padding.p3,
-                              ),
-                              child: Text(
-                                agreement.getStatusText(context),
-                                style: context.typo.bodySmall.copyWith(
-                                  color: agreement.getStatusTextColor(context),
-                                ),
-                              ),
-                            ),
-                            Gap(Dimens.spacing.sp8),
-                            Text(
-                              l10n.dueDate(
-                                agreement.dueDate != null
-                                    ? DateFormat(
-                                        'd MMM',
-                                      ).format(agreement.dueDate!)
-                                    : '',
-                              ),
-                              style: context.typo.bodySmall.copyWith(
-                                color: context.color.grey600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                    child: Center(
+                      child: Text('#${agreement.shortCode}', style: context.typo.bodySmall.copyWith(color: c.blue300)),
                     ),
                   ),
-                  Gap(Dimens.spacing.sp24),
-                  StatusCircleIcon(type: .agreement),
-                ],
-              ),
-            ],
-          ),
-          toolbarHeight: 216,
+                  if (agreement.id != null)
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      onPressed: () => AgreementChatRoute(id: agreement.id!).push(context),
+                      icon: PhosphorIcon(v5icons.PhosphorIcons.chatCircleDots(), color: c.background, size: 22),
+                    ),
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    onPressed: () => SharePlus.instance.share(ShareParams(text: agreement.shareLink)),
+                    icon: PhosphorIcon(v5icons.PhosphorIcons.shareNetwork(), color: c.background, size: 22),
+                  ),
+                ]),
+                Gap(Dimens.spacing.sp8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: agreement.getStatusPillColor(context),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    tr.statusDotCategory(agreement.getStatusText(context), agreement.category.label),
+                    style: context.typo.bodySmall.copyWith(color: agreement.getStatusTextColor(context)),
+                  ),
+                ),
+                Gap(Dimens.spacing.sp8),
+                Text(
+                  '${l10n.nairaSign}${NumberFormat('#,###.##').format(agreement.amount)}',
+                  style: context.typo.headlineMedium.copyWith(color: c.background, fontSize: 36),
+                ),
+                Gap(Dimens.spacing.sp2),
+                Text(agreement.description,
+                    style: context.typo.bodyMedium.copyWith(color: c.blue200), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Gap(Dimens.spacing.sp12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: c.background.withValues(alpha: .07),
+                    border: Border.all(color: c.blue200.withValues(alpha: .18)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(children: [
+                    SizedBox(
+                      width: 52,
+                      height: 30,
+                      child: Stack(children: [
+                        CircleAvatar(
+                          radius: 15,
+                          backgroundColor: c.primaryBlueLight,
+                          child: Text(ini(user), style: context.typo.labelSmall.copyWith(color: c.secondary, fontSize: 11)),
+                        ),
+                        Positioned(
+                          left: 22,
+                          child: CircleAvatar(
+                            radius: 15,
+                            backgroundColor: c.green400,
+                            child: Text(ini(other), style: context.typo.labelSmall.copyWith(color: c.green1000, fontSize: 11)),
+                          ),
+                        ),
+                      ]),
+                    ),
+                    const Gap(8),
+                    Expanded(
+                      child: Text(
+                        agreement.sender?.id == me ? tr.youPayName(otherName) : tr.namePaysYou(otherName),
+                        style: context.typo.bodySmall.copyWith(color: c.outline),
+                      ),
+                    ),
+                  ]),
+                ),
+              ],
+            );
+          }),
         ),
         body: SafeArea(
           child: Builder(
@@ -594,9 +553,9 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                   Gap(Dimens.spacing.sp28),
                                   Expanded(
                                     child: Text(
-                                      DateFormat(
-                                        'dd/MM/yyyy',
-                                      ).format(agreement.expectedReleaseDate!),
+                                      agreement.expectedReleaseDate == null
+                                          ? '—'
+                                          : DateFormat('dd/MM/yyyy').format(agreement.expectedReleaseDate!),
                                       style: context.typo.bodyMedium.copyWith(
                                         fontWeight: AppFontWeights.regular,
                                       ),

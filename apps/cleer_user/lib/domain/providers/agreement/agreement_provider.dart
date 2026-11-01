@@ -238,6 +238,7 @@ class AgreementStatusHistory extends _$AgreementStatusHistory {
 
   @override
   FutureOr<List<StatusHistory>> build(String agreementId) async {
+    if (ref.watch(guestModeProvider)) return _sort(SampleData.statusHistory(agreementId));
     // Keep in memory for 5 mins of inactivity
     ref.cacheFor(const Duration(minutes: 5));
 
@@ -297,6 +298,9 @@ class AgreementDetails extends _$AgreementDetails {
 
   @override
   FutureOr<Agreement> build(String agreementId) async {
+    if (ref.watch(guestModeProvider)) {
+      return [...SampleData.ongoingAgreements, ...SampleData.completedAgreements].firstWhere((a) => a.id == agreementId);
+    }
     final repository = ref.watch(agreementRepositoryProvider);
 
     ref.listenForSubscriptionRecovery(

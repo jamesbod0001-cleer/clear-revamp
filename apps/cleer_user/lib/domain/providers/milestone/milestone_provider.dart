@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -20,6 +21,7 @@ class AgreementMilestones extends _$AgreementMilestones {
 
   @override
   FutureOr<List<Milestone>> build(String agreementId) async {
+    if (ref.watch(guestModeProvider)) return const [];
     final repository = ref.watch(milestoneRepositoryProvider);
 
     ref.listenForSubscriptionRecovery(

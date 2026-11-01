@@ -181,6 +181,7 @@ class DeliveredItemCard extends HookConsumerWidget {
                   backgroundColor: urgent ? AppColors.error : Colors.transparent,
                   foregroundColor: urgent ? Colors.white : AppColors.blue700,
                   side: BorderSide(color: urgent ? AppColors.error : AppColors.blue700),
+                  minimumSize: const Size(0, 46),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   textStyle: ts(15, w: FontWeight.w600),

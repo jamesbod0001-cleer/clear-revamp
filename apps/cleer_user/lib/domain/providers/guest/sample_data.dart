@@ -32,6 +32,7 @@ abstract final class SampleData {
       id: 'a1', shortCode: 'K7P2QX', amount: 1150000, currency: 'NGN', disbursementType: DisbursementType.oneTime,
       category: AgreementCategory.physicalGoods, description: 'iPhone 15 Pro Max, 256GB', initiatorRole: InitiatorRole.sender,
       status: AgreementStatus.readyForRelease, initiator: guestUser, sender: guestUser, recipient: chioma,
+      physicalDeliveryContext: const PhysicalDeliveryContext(status: PhysicalDeliveryContextStatus.inTransit),
       participants: const ['guest', 's1'], createdAt: _today.subtract(const Duration(days: 6)),
       expectedReleaseDate: _today.add(const Duration(days: 1)),
     ),
@@ -100,6 +101,23 @@ abstract final class SampleData {
       entityId: 'a5', createdAt: _today.subtract(const Duration(days: 1, hours: 9)),
     ),
   ];
+
+  static List<StatusHistory> statusHistory(String agreementId) {
+    final a = [...ongoingAgreements, ...completedAgreements].where((x) => x.id == agreementId).firstOrNull;
+    if (a == null) return const [];
+    final created = a.createdAt ?? _today;
+    StatusHistory h(String from, String to, int hoursAfter, String by) => StatusHistory(
+        entityId: agreementId, entityType: 'AGREEMENT', context: '', oldStatus: from, newStatus: to, changedBy: by,
+        createdAt: created.add(Duration(hours: hoursAfter)));
+    return switch (a.status) {
+      AgreementStatus.readyForRelease => [h('DRAFT', 'AWAITING_RECIPIENT', 0, 'guest'), h('AWAITING_RECIPIENT', 'FUNDED', 2, 'guest'), h('FUNDED', 'IN_PROGRESS', 30, 's1'), h('IN_PROGRESS', 'READY_FOR_RELEASE', 120, 's1')],
+      AgreementStatus.inProgress => [h('DRAFT', 'AWAITING_RECIPIENT', 0, 'guest'), h('AWAITING_RECIPIENT', 'FUNDED', 5, 'guest'), h('FUNDED', 'IN_PROGRESS', 24, 's3')],
+      AgreementStatus.disputed => [h('DRAFT', 'AWAITING_RECIPIENT', 0, 'guest'), h('AWAITING_RECIPIENT', 'FUNDED', 1, 'guest'), h('FUNDED', 'IN_PROGRESS', 20, 's5'), h('IN_PROGRESS', 'DISPUTED', 90, 'guest')],
+      AgreementStatus.released => [h('DRAFT', 'AWAITING_RECIPIENT', 0, 'guest'), h('AWAITING_RECIPIENT', 'FUNDED', 1, 'guest'), h('FUNDED', 'RELEASED', 140, 'guest')],
+      AgreementStatus.cancelled => [h('DRAFT', 'AWAITING_RECIPIENT', 0, 'guest'), h('AWAITING_RECIPIENT', 'CANCELLED', 48, 'guest')],
+      _ => [h('DRAFT', 'AWAITING_RECIPIENT', 0, 'guest')],
+    };
+  }
 
   static const eligibility = StorefrontEligibility(
       eligible: true, ninVerified: true, completedCount: 34, trustScore: 92, lostDisputes: 0, missing: []);
