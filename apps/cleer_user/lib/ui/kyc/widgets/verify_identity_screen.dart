@@ -13,6 +13,7 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -69,9 +70,11 @@ class VerifyIdentityScreen extends HookConsumerWidget {
       }
     }
 
-    Future<void> takeSelfie() async {
+    Future<void> takeSelfie({bool upload = false}) async {
+      // Browsers without a camera (desktops) can upload a photo; phones use the front camera.
       final f = await ImagePicker().pickImage(
-          source: ImageSource.camera, preferredCameraDevice: CameraDevice.front, maxWidth: 1080, imageQuality: 85);
+          source: upload ? ImageSource.gallery : ImageSource.camera,
+          preferredCameraDevice: CameraDevice.front, maxWidth: 1080, imageQuality: 85);
       if (f != null) selfie.value = f;
     }
 
@@ -141,6 +144,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
           busy: step.value == _Step.submitting,
           error: error.value,
           onTake: takeSelfie,
+          onUpload: kIsWeb ? () => takeSelfie(upload: true) : null,
           onSubmit: selfie.value == null ? null : submit,
         ),
       _Step.found => _Found(
@@ -393,6 +397,7 @@ class _Selfie extends StatelessWidget {
     required this.busy,
     required this.error,
     required this.onTake,
+    this.onUpload,
     required this.onSubmit,
   });
   final String idName;
@@ -400,6 +405,7 @@ class _Selfie extends StatelessWidget {
   final bool busy;
   final String? error;
   final VoidCallback onTake;
+  final VoidCallback? onUpload;
   final VoidCallback? onSubmit;
 
   @override
@@ -448,6 +454,13 @@ class _Selfie extends StatelessWidget {
                 : Text(tr.checkItsReallyMe),
           ),
         if (selfie != null && !busy) Center(child: TextButton(onPressed: onTake, child: Text(tr.retake))),
+        if (onUpload != null && !busy) ...[
+          Center(child: TextButton(onPressed: onUpload, child: Text(tr.uploadAPhotoInstead))),
+          Center(
+            child: Text(tr.onAComputerYouCanUploadAClearPhoto,
+                textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: context.color.grey500)),
+          ),
+        ],
         const Gap(20),
       ],
     );
