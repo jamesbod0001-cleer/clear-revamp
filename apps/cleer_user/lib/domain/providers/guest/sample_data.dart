@@ -120,6 +120,27 @@ abstract final class SampleData {
     };
   }
 
+  /// Mirrors the cancel-options action for the sample agreements.
+  static Map<String, dynamic> cancelOptions(String agreementId) {
+    final iso = (DateTime d) => d.toUtc().toIso8601String();
+    return switch (agreementId) {
+      'a2' => {
+          'status': 'AWAITING_FUNDING', 'isBuyer': true, 'paid': 0, 'acceptedAt': iso(_today.subtract(const Duration(hours: 3))),
+          'payBy': iso(_today.add(const Duration(hours: 45))), 'canCancelNow': true, 'cancelNowReason': 'UNPAID',
+        },
+      'a4' => {
+          'status': 'AWAITING_RECIPIENT', 'isBuyer': false, 'paid': 0, 'acceptBy': iso(_today.add(const Duration(days: 5))),
+          'canCancelNow': true, 'cancelNowReason': 'UNPAID',
+        },
+      'a1' => {'status': 'READY_FOR_RELEASE', 'isBuyer': true, 'paid': 1150000, 'shipped': true, 'mustDispute': true},
+      'a3' => {
+          'status': 'IN_PROGRESS', 'isBuyer': true, 'paid': 340000, 'canRequest': true,
+          'refundPreview': {'mutual': {'refund': 333200, 'feeKept': 6800, 'recoverFromSeller': 0, 'feeToBuyer': false}},
+        },
+      _ => {'status': 'DISPUTED', 'isBuyer': true, 'paid': 62500, 'shipped': true, 'mustDispute': true},
+    };
+  }
+
   static const eligibility = StorefrontEligibility(
       eligible: true, ninVerified: true, completedCount: 34, trustScore: 92, lostDisputes: 0, missing: []);
   static const accountLimit = AccountLimit(tier: KycTier.nin, limit: 1000000, used: 0, remaining: 1000000);

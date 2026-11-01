@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -58,11 +60,15 @@ class CancelOptions {
   final Map<String, RefundPreview> previews;
 }
 
-final cancelOptionsProvider = FutureProvider.autoDispose.family<CancelOptions, String>((ref, agreementId) async =>
-    CancelOptions(_m(await runGrowth(ref.watch(growthRepositoryProvider), 'cancelOptions', {'agreementId': agreementId}))));
+final cancelOptionsProvider = FutureProvider.autoDispose.family<CancelOptions, String>((ref, agreementId) async {
+  if (ref.watch(guestModeProvider)) return CancelOptions(SampleData.cancelOptions(agreementId));
+  return CancelOptions(_m(await runGrowth(ref.watch(growthRepositoryProvider), 'cancelOptions', {'agreementId': agreementId})));
+});
 
-final refundStatusProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, agreementId) async =>
-    _m(await runGrowth(ref.watch(growthRepositoryProvider), 'refundStatus', {'agreementId': agreementId})));
+final refundStatusProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, agreementId) async {
+  if (ref.watch(guestModeProvider)) return const {};
+  return _m(await runGrowth(ref.watch(growthRepositoryProvider), 'refundStatus', {'agreementId': agreementId}));
+});
 
 Future<Map<String, dynamic>> _act(WidgetRef ref, String action, String agreementId, [Map<String, dynamic> extra = const {}]) async {
   final r = _m(await runGrowth(ref.read(growthRepositoryProvider), action, {'agreementId': agreementId, ...extra}));

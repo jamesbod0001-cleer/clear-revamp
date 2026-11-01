@@ -10,6 +10,7 @@ import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
 import 'package:cleer_ui/utils/keys.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -76,7 +77,10 @@ GoRouter router(Ref ref) {
         if (path == createPasswordPath || path == successPath || path == verifyIdPath || isAbroadSetup(path)) return null;
         // Everyone verifies NIN or BVN before the welcome screen (prototype step 3 of sign-up).
         final tier = ref.read(accountLimitProvider).value?.tier;
-        final next = tier != null && tier != KycTier.phone ? successPath : verifyIdPath;
+        final idDone = tier != null && tier != KycTier.phone;
+        // Abroad sign-up continues with the ₦50 bank check and device lock after the ID step.
+        if (idDone && ref.read(abroadSignupProvider) != null) return const BankCheckRoute().location;
+        final next = idDone ? successPath : verifyIdPath;
         if (intentPath != null && intentPath.isNotEmpty) return '$next?redirectTo=${Uri.encodeComponent(intentPath)}';
         return next;
       }
