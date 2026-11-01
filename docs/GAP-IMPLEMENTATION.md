@@ -14,7 +14,7 @@ This is a Flutter workspace with customer and administrator apps, shared domain/
 | Backend handler tests | 54 passed |
 | User Flutter tests | 53 passed, including device inventory/error/forget, unavailable notification channels and GPS/map guards |
 | Core Flutter tests | 12 passed |
-| Admin Flutter tests | 2 passed: role-specific security UI and identity approval disabled before audited reveal |
+| Admin Flutter tests | 5 passed: role-specific security UI, identity approval reveal gate, and authenticator enrollment/success/rejection gates |
 | Reference and CI script tests | 19 passed |
 | Backend TypeScript check | Passed; only generated `$amplify/env/*` imports exempted |
 | User/admin static analysis | Zero errors; warnings and informational issues remain |
@@ -39,3 +39,7 @@ The test suite checks exclusive identity claims, age boundaries, missing livenes
 - **Outstanding payment method:** OPay remains hidden pending actual payment/refund certification; dormant method code is not a validated integration. Hosted card authentication and the wallet waitlist remain intentional.
 
 See [prototype audit](PROTOTYPE-AUDIT.md), [163-step checklist](PROTOTYPE-CHECKLIST.md) and [release runbook](RELEASE-RUNBOOK.md).
+
+## Staff onboarding follow-up
+
+The admin console now exposes staff sign-in only and guides authenticated staff through time-based authenticator enrollment before opening tools. Verified staff email remains the login alias; optional customer phone verification can be skipped without moving an existing customer phone alias. Server staff-role and TOTP checks remain enforced. Bootstrap staff provisioning must be explicitly authorized and audited; do not delete customer identities or force-transfer their phone aliases to resolve a duplicate-signup error.

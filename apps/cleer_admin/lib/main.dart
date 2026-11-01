@@ -34,9 +34,23 @@ class CleerAdminApp extends ConsumerWidget {
       visualDensity: VisualDensity.compact,
     );
     // Staff sign in with email + password + TOTP (MFA set to OPTIONAL in auth/resource.ts; enforce for ADMIN in Cognito console).
-    // No self sign-up value: non-staff accounts get FORBIDDEN from adminQuery('me') and see the no-access screen.
+    // Public customer signup is excluded; non-staff identities are still refused by the backend.
     return Authenticator(
       initialStep: AuthenticatorStep.signIn,
+      authenticatorBuilder: (context, state) {
+        if ([AuthenticatorStep.verifyUser, AuthenticatorStep.confirmVerifyUser].contains(state.currentStep)) {
+          return Scaffold(body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr.staffPhoneVerificationOptional), const SizedBox(height: 16), FilledButton(onPressed: state.skipVerifyUser, child: Text(tr.continueToStaffSetup)),
+          ])))));
+        }
+        if ([AuthenticatorStep.signIn, AuthenticatorStep.signUp, AuthenticatorStep.onboarding].contains(state.currentStep)) {
+          return Scaffold(body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr.staffSignIn, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 12), Text(tr.staffInviteOnly), const SizedBox(height: 20), SignInForm(),
+          ])))));
+        }
+        return null;
+      },
       child: MaterialApp.router(
         onGenerateTitle: (_) => tr.cleerAdmin,
         theme: theme,

@@ -1,3 +1,4 @@
+import 'package:cleer_admin/ui/widgets/staff_mfa_gate.dart';
 import 'package:cleer_admin/l10n/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_admin/data/admin_api.dart';
@@ -50,7 +51,7 @@ class AdminShell extends ConsumerWidget {
           ))),
           destinations: [for (final n in items) NavigationRailDestination(icon: Icon(n.icon), label: Text(n.label))],
         );
-        return Scaffold(body: Row(children: [rail, Expanded(child: child)]));
+        return StaffMfaGate(child: Scaffold(body: Row(children: [rail, Expanded(child: child)])));
       },
     );
   }
