@@ -2,7 +2,6 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 

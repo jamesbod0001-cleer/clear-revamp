@@ -9,23 +9,22 @@ import 'package:cleer/ui/auth/create_account/view_model/create_account_view_mode
 import 'package:cleer/ui/auth/create_account/widgets/create_account_form.dart';
 import 'package:cleer/ui/auth/widgets/auth_responsive_layout.dart';
 import 'package:cleer/ui/auth/verify_phone_number/models/verification_details.dart';
-import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
-import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
-import 'package:cleer_ui/widgets/step_progress_indicator.dart';
+import 'package:cleer/ui/auth/widgets/invite_banner.dart';
+import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class CreateAccountScreen extends ConsumerWidget {
+class CreateAccountScreen extends HookConsumerWidget {
   const CreateAccountScreen({super.key, this.redirectTo});
 
   final String? redirectTo;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-
+    final step = useState(0);
     String? shortCode;
     if (redirectTo != null && redirectTo!.startsWith('/a/')) {
       shortCode = redirectTo!.split('/a/').last.split('?').first;
@@ -36,19 +35,6 @@ class CreateAccountScreen extends ConsumerWidget {
           .watch(acceptAgreementViewModelProvider(shortCode))
           .value
           ?.agreementPreview;
-    }
-
-    String title = l10n.letsGetYouStarted;
-    String? subtitle = l10n.justAFewStepsToSetUpYourAccountAndKeepYourMoneySafe;
-
-    if (preview != null) {
-      if (preview.initiatorRole == InitiatorRole.sender) {
-        title = l10n.verifyYourIdentityToReceiveFunds;
-        subtitle = null;
-      } else {
-        title = l10n.confirmYourIdentity;
-        subtitle = l10n.thisHelpsUsToKeepPaymentsSecureAndCompliant;
-      }
     }
 
     ref.listen(createAccountViewModelProvider, (prev, next) {
@@ -114,35 +100,20 @@ class CreateAccountScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: .start,
                   children: [
-                    if (context.isMobile) ...[
-                      Gap(Dimens.spacing.sp16),
-                      Row(
-                        mainAxisAlignment: .spaceBetween,
-                        children: [AppBackButton(), StepProgressIndicator()],
-                      ),
-                      Gap(Dimens.spacing.sp24),
-                    ] else
-                      Gap(Dimens.spacing.sp56),
+                    Gap(context.isMobile ? Dimens.spacing.sp16 : Dimens.spacing.sp56),
+                    SignupStepHeader(step: 1, onBack: step.value == 0 ? null : () => step.value = 0),
+                    Gap(Dimens.spacing.sp20),
                     OfflineWarningBanner(isDisconnected: isDisconnected),
-                    Row(
-                      mainAxisAlignment: .spaceBetween,
-                      children: [
-                        Text(title, style: context.typo.headlineSmall),
-                        if (context.isAtLeastTablet) StepProgressIndicator(),
-                      ],
-                    ),
-                    if (subtitle != null) ...[
-                      Gap(Dimens.spacing.sp8),
-                      Text(
-                        subtitle,
-                        style: context.typo.bodyMedium.copyWith(
-                          fontWeight: AppFontWeights.regular,
-                          color: context.color.grey600,
-                        ),
-                      ),
+                    if (preview != null) ...[
+                      const InviteBanner(from: null),
+                      Gap(Dimens.spacing.sp16),
                     ],
-                    Gap(Dimens.spacing.sp32),
-                    Expanded(child: CreateAccountForm(redirectTo: redirectTo)),
+                    Expanded(
+                      child: CreateAccountForm(
+                        redirectTo: redirectTo,
+                        onStepChanged: (v) => step.value = v,
+                      ),
+                    ),
                   ],
                 ),
               ),

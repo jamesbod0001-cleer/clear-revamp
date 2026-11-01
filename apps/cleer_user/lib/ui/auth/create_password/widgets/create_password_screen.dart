@@ -6,8 +6,12 @@ import 'package:cleer/ui/auth/create_password/widgets/password_validation_checkl
 import 'package:cleer/ui/auth/widgets/auth_responsive_layout.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
-import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
-import 'package:cleer_ui/widgets/step_progress_indicator.dart';
+import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/auth/widgets/biometric_unlock_tile.dart';
+import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer_ui/widgets/buttons/primary_button.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -27,11 +31,8 @@ class CreatePasswordScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final TextEditingController passwordController = useTextEditingController();
-    final TextEditingController confirmPasswordController =
-        useTextEditingController();
     final checklistIsMet = useState(false);
     useListenable(passwordController);
-    useListenable(confirmPasswordController);
 
     final bool viewModelsLoading = ref
         .watch(createPasswordViewModelProvider)
@@ -72,13 +73,7 @@ class CreatePasswordScreen extends HookConsumerWidget {
                           ? Dimens.spacing.sp16
                           : Dimens.spacing.sp56,
                     ),
-                    Row(
-                      mainAxisAlignment: .spaceBetween,
-                      children: [
-                        AppBackButton(),
-                        StepProgressIndicator(currentStep: 3),
-                      ],
-                    ),
+                    const SignupStepHeader(step: 3),
                     Gap(
                       context.isMobile
                           ? Dimens.spacing.sp24
@@ -86,12 +81,12 @@ class CreatePasswordScreen extends HookConsumerWidget {
                     ),
                     OfflineWarningBanner(isDisconnected: isDisconnected),
                     Text(
-                      l10n.createYourPassword,
+                      tr.createAPassword,
                       style: context.typo.headlineSmall,
                     ),
                     Gap(Dimens.spacing.sp8),
                     Text(
-                      l10n.createAPasswordToProtectYourAccount,
+                      tr.youLlNeedItToApproveReleasesOnNewDevices,
                       style: context.typo.bodyMedium.copyWith(
                         fontWeight: AppFontWeights.regular,
                         color: context.color.grey600,
@@ -100,38 +95,39 @@ class CreatePasswordScreen extends HookConsumerWidget {
                     Gap(Dimens.spacing.sp32),
                     CustomTextFormField(
                       controller: passwordController,
-                      labelText: l10n.enterPassword,
+                      labelText: tr.password,
                       isPassword: true,
                     ),
-                    Gap(Dimens.spacing.sp20),
-                    CustomTextFormField(
-                      controller: confirmPasswordController,
-                      labelText: l10n.confirmPassword,
-                      isPassword: true,
-                      validator: (value) {
-                        final confirmPassword = value ?? '';
-                        if (confirmPassword.isEmpty) {
-                          return l10n.pleaseEnterYourPassword;
-                        }
-                        if (passwordController.text != confirmPassword) {
-                          return l10n.passwordDoesNotMatch;
-                        }
-                        return null;
-                      },
-                    ),
-                    Gap(Dimens.spacing.sp28),
+                    Gap(Dimens.spacing.sp12),
                     PasswordValidationChecklist(
                       passwordController: passwordController,
                       isPasswordValid: (valid) => checklistIsMet.value = valid,
                     ),
+                    Gap(Dimens.spacing.sp16),
+                    const BiometricUnlockTile(),
                     const Spacer(),
-                    Gap(Dimens.spacing.sp40),
-                    FilledButton(
-                      onPressed:
-                          (checklistIsMet.value &&
-                              passwordController.text ==
-                                  confirmPasswordController.text &&
-                              confirmPasswordController.text.isNotEmpty)
+                    Gap(Dimens.spacing.sp16),
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: tr.byCreatingAnAccountYouAgreeToCleerS),
+                        TextSpan(
+                          text: tr.terms,
+                          style: TextStyle(color: context.color.blue700),
+                          recognizer: TapGestureRecognizer()..onTap = () => PolicyRoute(docKey: 'tos').push(context),
+                        ),
+                        TextSpan(text: tr.andWord),
+                        TextSpan(
+                          text: tr.privacyPolicy,
+                          style: TextStyle(color: context.color.blue700),
+                          recognizer: TapGestureRecognizer()..onTap = () => PolicyRoute(docKey: 'privacy').push(context),
+                        ),
+                        const TextSpan(text: '.'),
+                      ]),
+                      style: context.typo.bodySmall.copyWith(color: context.color.grey600),
+                    ),
+                    Gap(Dimens.spacing.sp12),
+                    PrimaryButton(
+                      onPressed: checklistIsMet.value
                           ? () => ref
                                 .read(createPasswordViewModelProvider.notifier)
                                 .createPassword(
@@ -139,7 +135,7 @@ class CreatePasswordScreen extends HookConsumerWidget {
                                   password: passwordController.text,
                                 )
                           : null,
-                      child: Text(l10n.createPassword),
+                      child: Text(tr.createAccount),
                     ),
                     Gap(context.isMobile ? Dimens.spacing.sp20 : Dimens.spacing.sp32),
                   ],

@@ -58,7 +58,7 @@ class QuickUnlockScreen extends HookConsumerWidget {
                     style: context.typo.headlineSmall.copyWith(color: context.color.secondary)),
               ),
               const Gap(18),
-              Text(tr.welcomeBack1992e('${user?.firstName ?? ''}'),
+              Text(tr.welcomeBack1992e(user?.firstName ?? ''),
                   textAlign: TextAlign.center, style: context.typo.headlineSmall.copyWith(color: context.color.background)),
               const Gap(6),
               Text(masked, style: context.typo.bodyMedium.copyWith(color: context.color.blue300)),

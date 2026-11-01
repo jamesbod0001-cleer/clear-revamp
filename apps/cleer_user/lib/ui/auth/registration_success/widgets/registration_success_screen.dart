@@ -4,15 +4,13 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
-import 'package:cleer/config/assets.gen.dart';
-import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/routing/pending_route_provider.dart';
-import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/registration_success/view_model/registration_success_view_model.dart';
 import 'package:cleer/ui/auth/widgets/auth_responsive_layout.dart';
 import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/generated/assets.gen.dart' as ui_assets;
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -28,7 +26,7 @@ class RegistrationSuccessScreen extends HookConsumerWidget {
     // v5: one-time onboarding — FIRST_FREE promo + referral attribution (server is idempotent).
     useEffect(() {
       final code = referralCode ?? ref.read(pendingReferralCodeProvider);
-      runGrowth(ref.read(growthRepositoryProvider), 'onboard', {if (code != null) 'referralCode': code})
+      runGrowth(ref.read(growthRepositoryProvider), 'onboard', {'referralCode': ?code})
           .then((_) => ref.read(pendingReferralCodeProvider.notifier).set(null))
           .catchError((_) => null);
       return null;
@@ -49,13 +47,13 @@ class RegistrationSuccessScreen extends HookConsumerWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: context.color.white,
-                  boxShadow: [BoxShadow(color: context.color.successLight, spreadRadius: 12)],
+                  border: Border.all(color: context.color.green700.withValues(alpha: .12), width: 2),
                 ),
-                child: Center(child: Assets.images.safeClose.image(width: 56)),
+                child: Center(child: ui_assets.Assets.images.shield.image(width: 52)),
               ),
             ),
             const Gap(28),
-            Text(tr.youReCleer('${user?.firstName ?? ''}'),
+            Text(tr.youReCleer(user?.firstName ?? ''),
                 textAlign: TextAlign.center, style: context.typo.headlineSmall),
             const Gap(8),
             Text(tr.yourAccountIsSecuredPaymentsYou,
@@ -101,7 +99,7 @@ class _InviteCard extends StatelessWidget {
           const Gap(4),
           Consumer(builder: (context, ref, _) {
             final who = ref.watch(_inviteFromProvider(path)).value;
-            return Text(who == null ? tr.someoneSentYouAPaymentAgreement : tr.sentYouAPaymentAgreement('${who}'), style: context.typo.titleMedium.copyWith(color: context.color.white));
+            return Text(who == null ? tr.someoneSentYouAPaymentAgreement : tr.sentYouAPaymentAgreement(who), style: context.typo.titleMedium.copyWith(color: context.color.white));
           }),
           const Gap(12),
           FilledButton(onPressed: onReview, child: Text(tr.reviewIt)),

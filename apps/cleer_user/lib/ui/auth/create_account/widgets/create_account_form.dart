@@ -49,6 +49,16 @@ class CreateAccountForm extends HookConsumerWidget {
         ? tr.weLlTextYouA6
         : tr.useTheNameOnYourBank;
 
+    final abroadLink = TextButton.icon(
+      style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32), foregroundColor: context.color.blue700),
+      onPressed: () => AbroadSignupRoute().push(context),
+      icon: PhosphorIcon(PhosphorIcons.globeHemisphereWest(PhosphorIconsStyle.fill), size: 16),
+      label: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(tr.liveOutsideNigeriaSignUpWithAForeignNumber, style: context.typo.bodySmall.copyWith(fontWeight: FontWeight.w600)),
+        const Gap(4),
+        PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), size: 12),
+      ]),
+    );
     return PopScope(
       canPop: step.value == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -77,6 +87,8 @@ class CreateAccountForm extends HookConsumerWidget {
               Text(tr.weNeverShowYourFullNumber,
                   style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
             ]),
+            const Gap(4),
+            abroadLink,
           ] else ...[
             CustomTextFormField(labelText: l10n.firstName, controller: first, textInputType: .name, onChanged: (_) => sync()),
             Gap(Dimens.spacing.sp20),
@@ -120,9 +132,6 @@ class CreateAccountForm extends HookConsumerWidget {
               ),
             ])),
           ),
-          Gap(Dimens.spacing.sp16),
-          Text(l10n.byTappingNextYouAgreeToCleerTermsOfService,
-              style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
           Gap(context.isMobile ? Dimens.spacing.sp20 : Dimens.spacing.sp32),
         ],
       ),

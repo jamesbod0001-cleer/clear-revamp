@@ -1,0 +1,45 @@
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
+import 'package:flutter/material.dart';
+import 'package:gap/gap.dart';
+
+/// Back arrow, "Step n of total" and a full-width segmented progress bar.
+class SignupStepHeader extends StatelessWidget {
+  const SignupStepHeader({super.key, required this.step, this.total = 4, this.onBack});
+
+  final int step;
+  final int total;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              AppBackButton(onPressed: onBack),
+              Text(tr.stepOf('$step', '$total'), style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+            ],
+          ),
+          const Gap(10),
+          Row(
+            children: [
+              for (var i = 1; i <= total; i++) ...[
+                if (i > 1) const Gap(6),
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: i <= step ? context.color.secondary : context.color.outline,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      );
+}

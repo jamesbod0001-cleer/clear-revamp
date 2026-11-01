@@ -34,7 +34,7 @@ class _Shell extends StatelessWidget {
         backgroundColor: Colors.white,
         appBar: AppBar(
           backgroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0,
-          actions: [Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text(tr.stepOf6('${step}'), style: const TextStyle(fontSize: 13, color: _muted))))],
+          actions: [Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text(tr.stepOf6('$step'), style: const TextStyle(fontSize: 13, color: _muted))))],
           bottom: PreferredSize(preferredSize: const Size.fromHeight(8), child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 4),
             child: Row(children: [for (var i = 1; i <= 6; i++) Expanded(child: Container(height: 4, margin: EdgeInsets.only(right: i < 6 ? 4 : 0), decoration: BoxDecoration(color: i <= step ? _navy : AppColors.outline, borderRadius: BorderRadius.circular(4))))]),
@@ -110,7 +110,7 @@ class AbroadDetailsScreen extends HookConsumerWidget {
           RadioListTile<OtpChannel>(
             value: ch, groupValue: s.channel, onChanged: (v) => n.update((x) => x.copyWith(channel: v)), contentPadding: EdgeInsets.zero,
             title: Text(ch == OtpChannel.whatsapp ? tr.whatsapp : tr.email, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(ch == OtpChannel.whatsapp ? tr.toWorksOnWiFi('${c.dial}', '${s.phone.isEmpty ? '…' : s.phone}') : tr.to5c4ce('${s.email.isEmpty ? tr.yourEmail : s.email}')),
+            subtitle: Text(ch == OtpChannel.whatsapp ? tr.toWorksOnWiFi(c.dial, s.phone.isEmpty ? '…' : s.phone) : tr.to5c4ce(s.email.isEmpty ? tr.yourEmail : s.email)),
             secondary: PhosphorIcon(ch == OtpChannel.whatsapp ? PhosphorIcons.whatsappLogo(PhosphorIconsStyle.fill) : PhosphorIcons.envelopeSimple(PhosphorIconsStyle.fill), color: ch == OtpChannel.whatsapp ? AppColors.success : AppColors.blue700),
           ),
         const SizedBox(height: 8),
@@ -247,10 +247,10 @@ class SecureDeviceScreen extends HookConsumerWidget {
       } finally { busy.value = false; }
     }
     final rules = [
-      (PhosphorIcons.chatCircleText(PhosphorIconsStyle.bold), tr.codesBy('${s.channel == OtpChannel.whatsapp ? tr.whatsapp : 'email'}'), tr.neverSmsFaceIdCoversLog),
+      (PhosphorIcons.chatCircleText(PhosphorIconsStyle.bold), tr.codesBy(s.channel == OtpChannel.whatsapp ? tr.whatsapp : 'email'), tr.neverSmsFaceIdCoversLog),
       (PhosphorIcons.gauge(PhosphorIconsStyle.bold), tr.t1mAccountLimit, tr.addCacBusinessRegistrationToRaise),
       (PhosphorIcons.hourglassMedium(PhosphorIconsStyle.bold), tr.t24hHoldOnYourFirstPayout, tr.theUsualRuleForAnyNew),
-      (PhosphorIcons.globeHemisphereWest(PhosphorIconsStyle.bold), tr.logInsFromAreNormalFor('${c.name}'), tr.weWonTFlagThemAs),
+      (PhosphorIcons.globeHemisphereWest(PhosphorIconsStyle.bold), tr.logInsFromAreNormalFor(c.name), tr.weWonTFlagThemAs),
       (PhosphorIcons.clock(PhosphorIconsStyle.bold), tr.deadlinesInYourTimeToo, tr.inspectionWindowsShowYourLocalTime),
       (PhosphorIcons.userFocus(PhosphorIconsStyle.bold), tr.trustedPersonOnTheGround, tr.letFamilyOrAFriendIn),
     ];

@@ -10,13 +10,13 @@ import 'package:cleer/ui/auth/widgets/auth_responsive_layout.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/code_pinput.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
-import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
-import 'package:cleer_ui/widgets/step_progress_indicator.dart';
+import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:pinput/pinput.dart';
 
 class VerifyPhoneNumberScreen extends HookConsumerWidget {
   const VerifyPhoneNumberScreen({
@@ -95,13 +95,7 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                           ? Dimens.spacing.sp16
                           : Dimens.spacing.sp56,
                     ),
-                    Row(
-                      mainAxisAlignment: .spaceBetween,
-                      children: [
-                        AppBackButton(),
-                        StepProgressIndicator(currentStep: 2),
-                      ],
-                    ),
+                    const SignupStepHeader(step: 2),
                     Gap(
                       context.isMobile
                           ? Dimens.spacing.sp24
@@ -109,18 +103,25 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                     ),
                     OfflineWarningBanner(isDisconnected: isDisconnected),
                     Text(
-                      l10n.verifyPhoneNumber,
+                      tr.enterTheCode,
                       style: context.typo.headlineSmall,
                     ),
                     Gap(Dimens.spacing.sp8),
-                    Text(
-                      l10n.enterVerificationCode(details.destination),
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: tr.sentTo(details.destination)),
+                        TextSpan(
+                          text: tr.editNumber,
+                          style: context.typo.bodyLink.copyWith(color: context.color.blue700),
+                          recognizer: TapGestureRecognizer()..onTap = () => Navigator.of(context).maybePop(),
+                        ),
+                      ]),
                       style: context.typo.bodyMedium.copyWith(
                         fontWeight: AppFontWeights.regular,
                         color: context.color.grey600,
                       ),
                     ),
-                    Gap(Dimens.spacing.sp80),
+                    Gap(Dimens.spacing.sp28),
                     CodePinput(
                       controller: codeController,
                       hasError: state.hasError,
@@ -130,24 +131,13 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                         }
                       },
                     ),
-                    Gap(Dimens.spacing.sp48),
+                    Gap(Dimens.spacing.sp20),
                     Center(
                       child: OtpHelpRow(
                         onResendSms: () async => viewmodel.resendCode(details.username),
                       ),
                     ),
                     const Spacer(),
-                    Gap(Dimens.spacing.sp40),
-                    FilledButton(
-                      onPressed: codeController.length == 6
-                          ? () => viewmodel.verifyPhoneNumber(
-                              details.username,
-                              codeController.text,
-                            )
-                          : null,
-                      child: Text(l10n.verify),
-                    ),
-                    Gap(context.isMobile ? Dimens.spacing.sp20 : Dimens.spacing.sp32),
                   ],
                 ),
               ),

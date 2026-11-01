@@ -3070,5 +3070,27 @@
   "onboardingTitle3b": "confidence.",
   "onboardingBody3": "We hold the money and release it only when you approve. Buyers and sellers are both protected.",
   "iAlreadyHaveAnAccount": "I already have an account",
-  "lookAroundWithoutAnAccount": "Look around without an account"
+  "lookAroundWithoutAnAccount": "Look around without an account",
+  "liveOutsideNigeriaSignUpWithAForeignNumber": "Live outside Nigeria? Sign up with a foreign number",
+  "enterTheCode": "Enter the code",
+  "sentTo": "Sent to {p0} · ",
+  "@sentTo": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "editNumber": "Edit number",
+  "createAPassword": "Create a password",
+  "youLlNeedItToApproveReleasesOnNewDevices": "You’ll need it to approve releases on new devices.",
+  "byCreatingAnAccountYouAgreeToCleerS": "By creating an account you agree to Cleer’s ",
+  "andWord": " and ",
+  "terms": "Terms",
+  "createAccount": "Create account",
+  "finishSigningUpToReviewIt": "{p0} sent you a payment request. Finish signing up to review it.",
+  "@finishSigningUpToReviewIt": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "someone": "Someone"
 }
