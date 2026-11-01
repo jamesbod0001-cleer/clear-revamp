@@ -111,7 +111,8 @@ export const FeeRecovery = a.model({
   amount: a.float().required(),
   reason: a.string(),
   status: a.enum(['OPEN', 'RECOVERED', 'WAIVED']),
-  recoveredOnAgreementId: a.id(),        // the payout it was deducted from
+  recoveredOnAgreementId: a.id(),        // the agreement whose payout carries the deduction
+  recoveredOnPayoutId: a.string(),       // stable AGREEMENT/MILESTONE entity key, shared by its retries
   recoveredAt: a.datetime(),
   waivedById: a.id(),
   sellerIds: a.string().array(),          // owner field so the seller can see it

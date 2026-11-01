@@ -10,6 +10,7 @@ import { appendDeliveryEvent } from '../shared/proof-chain';
 import { checkHandoverCode } from '../shared/handover-code';
 import { createActivityRecord } from '../shared/activity.utils';
 import { startInspection } from '../shared/inspection';
+import { riderWebAction, riderWebPage } from '../shared/rider-web';
 
 const logger = new Logger({ serviceName: 'rider-gateway' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -25,6 +26,15 @@ const client = generateClient<Schema>();
  *  Voice: press 1/2/3 (3 then code digits)
  */
 export const handler: LambdaFunctionURLHandler = async (event) => {
+  if (event.requestContext.http.method === 'GET') return riderWebPage();
+  if ((event.headers['content-type'] ?? '').includes('application/json')) {
+    let body: any;
+    try { body = JSON.parse(event.body ?? '{}'); } catch { return { statusCode: 400, body: JSON.stringify({ message: 'Invalid request.' }) }; }
+    if (body.riderToken) {
+      try { return { statusCode: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(await riderWebAction(client, body, apply)) }; }
+      catch (e: any) { return { statusCode: 400, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify({ message: String(e.message).split('|').at(-1) }) }; }
+    }
+  }
   const m = getMessaging();
   const raw = event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64').toString() : (event.body ?? '');
   if (!m.verifyInbound(event.headers as any, raw, event.queryStringParameters as any)) return { statusCode: 401, body: 'unauthorised' };

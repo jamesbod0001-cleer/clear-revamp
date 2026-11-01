@@ -85,7 +85,6 @@ class AbroadDetailsScreen extends HookConsumerWidget {
     final n = ref.read(abroadSignupProvider.notifier);
     useEffect(() { if (ref.read(abroadSignupProvider) == null) Future.microtask(n.start); return null; }, const []);
     final phone = useTextEditingController(text: s.phone), email = useTextEditingController(text: s.email);
-    final first = useTextEditingController(text: s.firstName), last = useTextEditingController(text: s.lastName);
     final busy = useState(false);
     final c = s.country;
     // Creates the Cognito account (codes go by WhatsApp or email through the custom sender) and opens the code screen.
@@ -93,12 +92,17 @@ class AbroadDetailsScreen extends HookConsumerWidget {
       busy.value = true;
       try {
         final r = await ref.read(authUseCaseProvider.notifier).signUp(SignUpParams(
-              firstName: s.firstName.trim(), lastName: s.lastName.trim(), phoneNumber: s.e164, email: s.email.trim(), otpChannel: s.otpChannelValue,
+              firstName: 'Pending', lastName: 'Verification', phoneNumber: s.e164, email: s.email.trim(), otpChannel: s.otpChannelValue,
             ));
         if (!context.mounted) return;
         r.fold(
           (ok) => ok.when(
-            success: () => CreatePasswordRoute(phoneNumber: s.e164).push(context),
+            success: () async {
+              final started = await ref.read(authUseCaseProvider.notifier).beginVerifiedRegistration(s.e164);
+              if (!context.mounted) return;
+              if (started.isError()) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.signupSessionRecovery))); return; }
+              const SignupVerifyIdentityRoute().go(context);
+            },
             confirmationRequired: (destination, medium) => VerifyPhoneRoute(
               $extra: VerificationDetails(username: s.e164, destination: s.channel == OtpChannel.email ? s.email.trim() : destination, deliveryMedium: medium),
             ).push(context),
@@ -115,13 +119,6 @@ class AbroadDetailsScreen extends HookConsumerWidget {
       cta: busy.value ? tr.sendingYourCode : tr.continueText, onCta: s.isValid && !busy.value ? signUp : null,
       below: TextButton(onPressed: () { n.cancel(); onUseNigerianNumber(); }, child: Text(tr.haveANigerianNumberUseIt)),
       children: [
-        _label(tr.yourName),
-        Row(children: [
-          Expanded(child: TextField(controller: first, textCapitalization: TextCapitalization.words, decoration: _field(tr.firstNameHint), onChanged: (v) => n.update((x) => x.copyWith(firstName: v)))),
-          const SizedBox(width: 8),
-          Expanded(child: TextField(controller: last, textCapitalization: TextCapitalization.words, decoration: _field(tr.lastNameHint), onChanged: (v) => n.update((x) => x.copyWith(lastName: v)))),
-        ]),
-        const SizedBox(height: 16),
         _label(tr.whereDoYouLiveNow),
         CountryField(iso: s.countryIso, onChanged: (iso) => n.update((x) => x.copyWith(countryIso: iso))),
         const SizedBox(height: 16),

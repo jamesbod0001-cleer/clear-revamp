@@ -14,7 +14,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run test:backend
       - run: node --test web_reference/tests/*.js
-      - run: npx tsc --noEmit -p amplify/tsconfig.json --types node | grep 'error TS' | grep -v 'amplify/env' && exit 1 || exit 0
+      - run: node --test scripts/*.test.mjs
+      - run: npm run typecheck:backend
       - run: npm audit --omit=dev --audit-level=high
       - name: Backend synthesizes, including the write guard
         env: { CDK_DEFAULT_REGION: eu-west-1, CDK_DEFAULT_ACCOUNT: '111111111111', AWS_REGION: eu-west-1, AWS_ACCESS_KEY_ID: x, AWS_SECRET_ACCESS_KEY: x }
@@ -35,6 +36,8 @@ jobs:
       - run: cd apps/cleer_user && dart run build_runner build --delete-conflicting-outputs
       - run: for p in packages/cleer_core packages/cleer_ui packages/cleer_api apps/cleer_user apps/cleer_admin; do (cd $p && flutter analyze --no-fatal-infos --no-fatal-warnings) || exit 1; done
       - run: cd packages/cleer_core && flutter test
+      - run: cd apps/cleer_user && flutter test
+      - run: cd apps/cleer_admin && flutter test
       - name: Screens carry no raw text or colours
         run: |
           ! grep -rnE "\bText\(\s*'[A-Za-z]" apps/cleer_user/lib/ui apps/cleer_admin/lib/ui --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart'

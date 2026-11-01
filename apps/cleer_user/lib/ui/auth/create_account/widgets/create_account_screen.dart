@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/models/sign_up_result/sign_up_result.dart';
@@ -43,7 +44,13 @@ class CreateAccountScreen extends HookConsumerWidget {
         if (result == null) return;
 
         result.when(
-          success: () {},
+          success: () async {
+            final form = ref.read(createAccountViewModelProvider).value!.createAccountFormData;
+            final started = await ref.read(authUseCaseProvider.notifier).beginVerifiedRegistration('+234${form.phoneNumber.replaceAll(' ', '')}');
+            if (!context.mounted) return;
+            if (started.isError()) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.signupSessionRecovery))); return; }
+            SignupVerifyIdentityRoute(redirectTo: redirectTo).go(context);
+          },
           confirmationRequired: (String destination, String deliveryMedium) {
             final formData = ref
                 .read(createAccountViewModelProvider)

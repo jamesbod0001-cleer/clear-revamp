@@ -21,6 +21,8 @@ dependencies:
     sdk: flutter
   cleer_ui:
     path: ../../packages/cleer_ui
+  cleer_api:
+    path: ../../packages/cleer_api
   flutter_hooks: ^0.21.3+1
   intl: ^0.20.2
   url_launcher: ^6.3.2

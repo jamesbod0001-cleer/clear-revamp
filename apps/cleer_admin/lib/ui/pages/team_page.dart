@@ -132,10 +132,9 @@ class _MyApprovals extends ConsumerWidget {
           for (final a in rows) ListTile(
             dense: true, contentPadding: EdgeInsets.zero,
             title: Text('${a['action']}'), subtitle: Text('${a['reason'] ?? ''} · ${when(a['createdAt'])}'),
-            trailing: a['status'] == 'APPROVED'
+              trailing: a['status'] == 'APPROVED' && a['action'] != 'access.grant'
                 ? FilledButton(onPressed: () async {
-                    final payload = Map<String, dynamic>.from(a['payload'] is String ? jsonDecode(a['payload']) : a['payload']);
-                    if (await runAdminAction(context, ref, a['action'], {...payload, 'approvalId': a['id']}, sensitive: true, confirmText: tr.runApprovedAction)) { refresh(); onDone(); }
+                    if (await runAdminAction(context, ref, 'approval.execute', {'id': a['id']}, sensitive: true, confirmText: tr.runApprovedAction)) { refresh(); onDone(); }
                   }, child: Text(tr.run))
                 : Pill('${a['status']}', tone: toneFor(a['status'])),
           ),

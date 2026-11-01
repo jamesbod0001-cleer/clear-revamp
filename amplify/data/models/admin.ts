@@ -12,7 +12,25 @@ export const StaffMember = a.model({
   refundLimit: a.float(),           // max ₦ this person can refund without a second approver
   shift: a.string(),
   permissionOverrides: a.json(),    // { "<permission>": true|false }
+  customerUserId: a.id(),           // employee's customer account, linked by a different authorized reviewer
+  deviceInstallationHash: a.string(),
   lastSeenAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+
+export const StaffAccessGrant = a.model({
+  id: a.id().required(), staffId: a.id().required(), permission: a.string().required(),
+  approvedById: a.id().required(), expiresAt: a.datetime().required(),
+  status: a.enum(['ACTIVE', 'REVOKED']), createdAt: a.datetime(),
+}).identifier(['id']).secondaryIndexes(i => [i('staffId').sortKeys(['createdAt']).queryField('grantsByStaff')])
+  .authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+
+export const StaffSecurityPolicy = a.model({
+  id: a.id().required(), officeOnly: a.boolean(), allowedCidrs: a.string().array(),
+  blockLinkedAccounts: a.boolean(), alertOffShift: a.boolean(), requireMoneyReauth: a.boolean(),
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+
+export const StaffElevation = a.model({
+  id: a.id().required(), staffId: a.id().required(), expiresAt: a.datetime().required(),
 }).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 export const AdminAuditLog = a.model({
@@ -26,6 +44,7 @@ export const AdminAuditLog = a.model({
   reason: a.string(),
   sensitive: a.boolean(),
   ip: a.string(),
+  offShift: a.boolean(),
   createdAt: a.datetime(),
 }).secondaryIndexes((index) => [
   index("actorId").sortKeys(["createdAt"]).queryField("auditByActor"),

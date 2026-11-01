@@ -123,6 +123,7 @@ class AmplifyAgreementRepositoryImpl
         final response = await _amplifyAgreementServiceClient
             .queryUserAgreementsByStatus(
               status: amplify_model.AgreementStatus.RELEASED,
+              closed: true,
               limit: 100,
               nextRequest: nextRequest,
             );

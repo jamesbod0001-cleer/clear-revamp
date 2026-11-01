@@ -1,6 +1,10 @@
 import { DynamoDBStreamHandler } from 'aws-lambda';
-import { DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
+import { DynamoDBClient, GetItemCommand, PutItemCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { PinpointClient, SendMessagesCommand } from '@aws-sdk/client-pinpoint';
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { dispatchNotifications } from '../shared/notification-dispatch';
+import { notificationAvailability } from '../shared/notification-preferences';
+import { getMessaging } from '../shared/providers/messaging-provider';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Logger } from "@aws-lambda-powertools/logger";
 
@@ -40,17 +44,29 @@ export const handler: DynamoDBStreamHandler = async (event) => {
             const user = unmarshall(userResponse.Item);
             const deviceToken = user.deviceToken;
 
-            if (!deviceToken) {
-                logger.info('User has no deviceToken registered', { userId });
-                continue;
-            }
-
             // 2. Determine Platform (Apple APNs tokens are always 64-character hex strings)
             const isAppleToken = /^[0-9a-fA-F]{64}$/.test(deviceToken);
             const channelType = isAppleToken ? 'APNS' : 'GCM';
 
-            if (process.env.PINPOINT_APP_ID === 'disabled') continue; // this environment sends no push
-
+            await dispatchNotifications(activity, user, {
+                available: notificationAvailability(),
+                claim: async (deliveryId, channel) => {
+                    try {
+                        await ddbClient.send(new PutItemCommand({ TableName: process.env.DELIVERY_TABLE_NAME,
+                            Item: { id: { S: deliveryId }, activityId: { S: id }, channel: { S: channel }, status: { S: 'PENDING' }, createdAt: { S: new Date().toISOString() } },
+                            ConditionExpression: 'attribute_not_exists(id)' }));
+                        return true;
+                    } catch (e: any) { if (e.name === 'ConditionalCheckFailedException') return false; throw e; }
+                },
+                sent: async (deliveryId) => { await ddbClient.send(new UpdateItemCommand({ TableName: process.env.DELIVERY_TABLE_NAME, Key: { id: { S: deliveryId } },
+                    UpdateExpression: 'SET #status = :sent', ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':sent': { S: 'SENT' } } })); },
+                send: async (channel) => {
+                    if (channel === 'email') {
+                        await new SESv2Client({}).send(new SendEmailCommand({ FromEmailAddress: process.env.NOTIFICATION_FROM_EMAIL!, Destination: { ToAddresses: [user.email] },
+                            Content: { Simple: { Subject: { Data: heading, Charset: 'UTF-8' }, Body: { Text: { Data: `${supportingText}\n\nOpen Cleer to view your update.`, Charset: 'UTF-8' } } } } }));
+                        return;
+                    }
+                    if (channel === 'sms') { await getMessaging().sendSms(user.phoneNumber, `Cleer: ${heading}. Open the app for details.`); return; }
             // 3. Dispatch Push Notification via Pinpoint
             const pinpointResponse = await pinpointClient.send(new SendMessagesCommand({
                 ApplicationId: process.env.PINPOINT_APP_ID,
@@ -93,12 +109,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
 
             const result = pinpointResponse.MessageResponse?.Result?.[deviceToken];
             if (result?.DeliveryStatus !== 'SUCCESSFUL') {
-                logger.error('Failed to send push notification', {
-                    userId,
-                    platform: channelType,
-                    deliveryStatus: result?.DeliveryStatus,
-                    statusMessage: result?.StatusMessage
-                });
+                throw new Error(`Push delivery failed: ${result?.DeliveryStatus ?? 'UNKNOWN'}`);
             } else {
                 logger.info('Push notification dispatched successfully', {
                     userId,
@@ -106,6 +117,9 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                     platform: channelType
                 });
             }
+                },
+            });
+
 
         } catch (error) {
             logger.error('Error processing Activity stream record', {

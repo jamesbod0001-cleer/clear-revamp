@@ -1,0 +1,11 @@
+export type NotificationChannel = 'push' | 'email' | 'sms';
+export const NOTIFICATION_DEFAULTS = { push: true, email: false, sms: false };
+export function notificationPreferences(raw: unknown): Record<NotificationChannel, boolean> {
+  let parsed: any = raw;
+  if (typeof raw === 'string') { try { parsed = JSON.parse(raw); } catch { parsed = {}; } }
+  return Object.fromEntries(Object.entries(NOTIFICATION_DEFAULTS).map(([key, fallback]) => [key, typeof parsed?.[key] === 'boolean' ? parsed[key] : fallback])) as Record<NotificationChannel, boolean>;
+}
+export function notificationAvailability() {
+  return { push: process.env.PINPOINT_APP_ID !== 'disabled', email: !!process.env.NOTIFICATION_FROM_EMAIL,
+    sms: !!process.env.MESSAGING_PROVIDER && process.env.MESSAGING_PROVIDER !== 'mock' };
+}

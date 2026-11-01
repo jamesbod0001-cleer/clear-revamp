@@ -12,6 +12,7 @@ class AuthState with _$AuthState {
   const factory AuthState.signedIn({
     required AuthIdentity? identity,
     @Default(true) bool isRegistrationComplete,
+    @Default(false) bool requiresPasswordSetup,
   }) = SignedIn;
 
   // State when the user is signed out

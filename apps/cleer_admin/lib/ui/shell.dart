@@ -25,10 +25,12 @@ class AdminShell extends ConsumerWidget {
         OutlinedButton(onPressed: () => Amplify.Auth.signOut(), child: Text(tr.signOut)),
       ]))),
       data: (s) {
-        final items = navItems.where((n) => n.permission == null || s.can(n.permission!) || (n.path == '/team' && s.can('audit.read'))).toList();
+        final items = navItems.where((n) => n.visibleTo(s)).toList();
         final idx = items.indexWhere((n) => location.startsWith(n.path));
         final wide = MediaQuery.sizeOf(context).width >= 1000;
         final rail = NavigationRail(
+          scrollable: true,
+          trailingAtBottom: true,
           extended: wide,
           backgroundColor: navy,
           selectedIndex: idx < 0 ? 0 : idx,

@@ -5,11 +5,13 @@ import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { Logger } from '@aws-lambda-powertools/logger';
 import { env } from '$amplify/env/verify-identity';
 import type { Schema } from '../../data/resource';
+import { listAll } from '../shared/list-all';
 import { caller, fail } from '../shared/auth.utils';
 import { hmac } from '../shared/limits';
 import { nameMatchScore, NAME_MATCH_AUTO, NAME_MATCH_REVIEW } from '../shared/name-match';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { promoteToNin } from '../shared/kyc.utils';
+import { identityEvidenceRejection, canonicalNin, claimIdentity } from '../shared/identity-policy';
 
 const logger = new Logger({ serviceName: 'verify-identity' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -39,12 +41,12 @@ export const handler: Schema['verifyIdentity']['functionHandler'] = async (event
 
   // Rate limit
   const since = new Date(Date.now() - 86_400_000).toISOString();
-  const { data: recent } = await client.models.IdentityVerification.identityVerificationsByUser({ userId: sub, createdAt: { ge: since } });
+  const recent = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByUser({ userId: sub, createdAt: { ge: since } }, { nextToken }));
   const attemptsUsed = recent.filter(r => r.status !== 'MANUAL_REVIEW').length;
   if (attemptsUsed >= MAX_ATTEMPTS_24H) fail('TOO_MANY_ATTEMPTS', 'Too many attempts. Try again in 24 hours or contact support.');
   if (recent.some(r => r.status === 'MANUAL_REVIEW')) return { status: 'MANUAL_REVIEW', reason: 'ALREADY_IN_REVIEW', attemptsLeft: MAX_ATTEMPTS_24H - attemptsUsed };
 
-  // Separate hash namespaces so a NIN and a BVN can never collide; both enforce one person = one account.
+  // The presented identifier is retained for legacy duplicate checks. Both ID routes claim a canonical NIN below.
   const ninHash = hmac(idType === 'BVN' ? `BVN:${nin}` : nin, env.NIN_PEPPER);
   const base = { userId: sub, idType, ninLast4: nin.slice(-4), ninHash, selfieKey, participants: [sub], createdAt: new Date().toISOString() };
   const record = async (status: 'VERIFIED' | 'FAILED' | 'MANUAL_REVIEW', extra: Record<string, any> = {}) =>
@@ -54,7 +56,7 @@ export const handler: Schema['verifyIdentity']['functionHandler'] = async (event
   // During a pepper rotation, set NIN_PEPPER_PREVIOUS so identities verified under the old pepper still count.
   const previousPepper = process.env.NIN_PEPPER_PREVIOUS;
   const hashes = previousPepper ? [ninHash, hmac(idType === 'BVN' ? `BVN:${nin}` : nin, previousPepper)] : [ninHash];
-  const dupes = (await Promise.all(hashes.map((h) => client.models.IdentityVerification.identityVerificationsByNinHash({ ninHash: h })))).flatMap((r) => r.data);
+  const dupes = (await Promise.all(hashes.map(h => listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByNinHash({ ninHash: h }, { nextToken }))))).flat();
   if (dupes.some(d => d.userId !== sub && d.status === 'VERIFIED')) {
     await record('FAILED', { failureReason: idType === 'BVN' ? 'BVN_IN_USE' : 'NIN_IN_USE' });
     await client.models.ExceptionCase.create({ kind: 'DUPLICATE_ACCOUNT', severity: 'HIGH', status: 'OPEN', userId: sub, summary: `NIN ending ${nin.slice(-4)} already verified on another account`, suggestedAction: 'Compare devices + bank accounts; freeze the newer account if same person', createdAt: new Date().toISOString() });
@@ -75,10 +77,35 @@ export const handler: Schema['verifyIdentity']['functionHandler'] = async (event
   const left = MAX_ATTEMPTS_24H - attemptsUsed - 1;
   if (!r.found) { const reason = idType === 'BVN' ? 'BVN_NOT_FOUND' : 'NIN_NOT_FOUND'; await record('FAILED', { failureReason: reason, provider: provider.name, providerRef: r.ref }); return { status: 'FAILED', reason, attemptsLeft: left }; }
 
+  const evidenceFailure = identityEvidenceRejection(r);
+  if (evidenceFailure) {
+    await record('FAILED', { failureReason: evidenceFailure, provider: provider.name, providerRef: r.ref });
+    return { status: 'FAILED', reason: evidenceFailure, attemptsLeft: left };
+  }
+  const personNin = canonicalNin(idType, nin, r);
+  if (!personNin) {
+    await record('FAILED', { failureReason: 'IDENTITY_LINK_REQUIRED', provider: provider.name, providerRef: r.ref });
+    return { status: 'FAILED', reason: 'IDENTITY_LINK_REQUIRED', attemptsLeft: left };
+  }
+  const canonicalHash = hmac(personNin, env.NIN_PEPPER);
+  const canonicalHashes = previousPepper ? [canonicalHash, hmac(personNin, previousPepper)] : [canonicalHash];
+  // Also inspect historical verification rows while older NIN records are migrated to claims.
+  for (const hash of canonicalHashes) {
+    const { data: owner, errors } = await client.models.IdentityClaim.get({ id: hash });
+    const historic = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByNinHash({ ninHash: hash }, { nextToken }));
+    if (errors?.length) fail('PROVIDER_ERROR', 'Identity ownership could not be checked. Try again.');
+    if ((owner && owner.userId !== sub) || historic.some(v => v.userId !== sub && v.status === 'VERIFIED')) {
+      await record('FAILED', { failureReason: 'IDENTITY_IN_USE' });
+      return { status: 'FAILED', reason: 'IDENTITY_IN_USE', attemptsLeft: left };
+    }
+  }
+
   const legalFirst = titleCase(r.firstName!), legalLast = titleCase(r.lastName!);
-  const nameScore = nameMatchScore(`${user.firstName} ${user.lastName}`, `${r.firstName} ${r.middleName ?? ''} ${r.lastName}`);
+  const awaitingLegalName = user.firstName === 'Pending' && user.lastName === 'Verification' && !user.nameLocked;
+  const nameScore = awaitingLegalName ? 1 : nameMatchScore(`${user.firstName} ${user.lastName}`, `${r.firstName} ${r.middleName ?? ''} ${r.lastName}`);
   const face = r.faceMatchScore ?? 0, live = r.livenessScore ?? 0;
-  const common = { provider: provider.name, providerRef: r.ref, nameMatchScore: nameScore, livenessScore: live };
+  const common = { provider: provider.name, providerRef: r.ref, nameMatchScore: nameScore, livenessScore: live,
+    adultVerified: true, canonicalHash, legalFirstName: legalFirst, legalLastName: legalLast };
 
   if (live < LIVENESS_MIN) { await record('FAILED', { ...common, failureReason: 'LIVENESS_FAILED' }); return { status: 'FAILED', reason: 'LIVENESS_FAILED', attemptsLeft: left }; }
   if (face < FACE_MIN || nameScore < NAME_MATCH_REVIEW) {
@@ -97,13 +124,9 @@ export const handler: Schema['verifyIdentity']['functionHandler'] = async (event
   }
 
   // The real one-identity check: create fails if this hash is already claimed, even by a request at the same moment.
-  const claim = await client.models.IdentityClaim.create({ id: ninHash, userId: sub, createdAt: new Date().toISOString() });
-  if (claim.errors?.length) {
-    const { data: owner } = await client.models.IdentityClaim.get({ id: ninHash });
-    if (!owner || owner.userId !== sub) {
+  if (!(await claimIdentity(client, canonicalHash, sub))) {
       await record('FAILED', { ...common, failureReason: idType === 'BVN' ? 'BVN_IN_USE' : 'NIN_IN_USE' });
       return { status: 'FAILED', reason: idType === 'BVN' ? 'BVN_IN_USE' : 'NIN_IN_USE', attemptsLeft: left };
-    }
   }
   await record('VERIFIED', common);
   await promoteToNin(client, sub, legalFirst, legalLast);

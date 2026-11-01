@@ -1,10 +1,13 @@
 import 'package:cleer_ui/generated/assets.gen.dart' as ui_assets;
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/agreements/agreements/state/agreements_state.dart';
+import 'package:cleer/ui/agreements/agreements/view_model/agreements_view_model.dart';
 import 'package:cleer/ui/action_alerts/models/action_alert.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// A simple configuration class to hold the painted properties
@@ -49,7 +52,10 @@ extension ActionAlertUIExtension on ActionAlert {
         backgroundColor: backgroundColor,
         contentColor: foregroundColor,
         onTap: () {
-          // TODO: Route to disputes
+          ProviderScope.containerOf(context, listen: false)
+              .read(agreementsViewModelProvider.notifier)
+              .openWithFilter(OngoingAgreementFilter.disputed);
+          AgreementsRoute().go(context);
         },
       ),
 
@@ -63,9 +69,7 @@ extension ActionAlertUIExtension on ActionAlert {
         ),
         backgroundColor: backgroundColor,
         contentColor: foregroundColor,
-        onTap: () {
-          // TODO: Route to NIN
-        },
+        onTap: () => VerifyIdentityRoute().push(context),
       ),
 
       AddEmailAlert _ => AlertUIProperties(

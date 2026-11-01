@@ -103,6 +103,14 @@ class AgreementUseCase extends _$AgreementUseCase {
               ),
             );
 
+        Map<String, dynamic> trust = const {};
+        try {
+          final data = await runGrowth(ref.read(growthRepositoryProvider), 'recipientTrust', {'accountNumber': accountNumber, 'bankCode': bankCode});
+          trust = Map<String, dynamic>.from(data as Map);
+        } catch (_) { /* An unavailable score must stay unknown, never become a perfect score. */ }
+        final score = trust['trustScore'];
+        final trustScore = score is int && score >= 0 && score <= 100 ? score : null;
+        final joinedAt = DateTime.tryParse(trust['joinedAt'] as String? ?? '');
         return existingPayoutResult.fold(
           (option) {
             return option.fold(
@@ -115,7 +123,8 @@ class AgreementUseCase extends _$AgreementUseCase {
                     accountName: resolvedName, // Use name from Flutterwave
                     accountNumber: accountNumber,
                     bankCode: bankCode,
-                    isRegisteredUser: false,
+                    isRegisteredUser: trust['registered'] == true,
+                    trustScore: trustScore, recipientJoinedAt: joinedAt,
                   ),
                 );
               },
@@ -145,8 +154,10 @@ class AgreementUseCase extends _$AgreementUseCase {
                     accountNumber: payout.accountNumber,
                     bankCode: payout.bankCode,
                     recipient: payout.user, // Link to existing User object
-                    isRegisteredUser: payout.user != null,
+                    isRegisteredUser: payout.user != null || trust['registered'] == true,
                     payoutDestination: payout,
+                    trustScore: trustScore,
+                    recipientJoinedAt: joinedAt,
                   ),
                 );
               },

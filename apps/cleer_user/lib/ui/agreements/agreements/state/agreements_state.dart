@@ -3,7 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'agreements_state.freezed.dart';
 
 // NEW: sending / receiving (gap 08)
-enum OngoingAgreementFilter { all, needsAction, awaitingOtherParty, sending, receiving }
+enum OngoingAgreementFilter { all, needsAction, awaitingOtherParty, sending, receiving, disputed }
 
 @freezed
 abstract class AgreementsState with _$AgreementsState {

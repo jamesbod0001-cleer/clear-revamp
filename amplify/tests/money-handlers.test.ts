@@ -42,6 +42,41 @@ test('a genuinely funded release pays the seller exactly once', async () => {
   assert.equal(db.rows('Payout').length, 1);
 });
 
+test('two milestones deduct a seller debt once across retries and repeat sweeps', async () => {
+  const a = seed({ status: 'IN_PROGRESS', disbursementType: 'MILESTONE' });
+  db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 100, status: 'OPEN' });
+  for (const id of ['m1', 'm2']) db.seed('Milestone', {
+    id, agreementId: AGREEMENT_ID, amount: 500, status: 'PROCESSING_RELEASE', releaseEligibleAt: past,
+    participants: ['buyer', 'seller'], agreement: async () => ({ data: a }),
+  });
+  let first = true;
+  const flw = installFlutterwave({ charges: { chg_1: realCharge }, transferResponse: () => {
+    if (first) { first = false; return new Response(JSON.stringify({ status: 'failed' }), { status: 400 }); }
+    return new Response(JSON.stringify({ status: 'success', data: { id: 'trf' } }), { status: 200 });
+  } });
+  await payouts({}); await payouts({}); await payouts({});
+  assert.deepEqual(flw.transfers.map(t => t.payment_instruction.amount.value), [400, 500, 400]);
+  assert.equal(db.rows('FeeRecovery')[0].recoveredOnPayoutId, 'MILESTONE:m1');
+  assert.equal(db.rows('Payout').filter(p => p.status === 'PENDING').reduce((sum, p) => sum + p.amount, 0), 900);
+});
+
+test('seller gateway fee uses the agreed amount before recovering older debts', async () => {
+  seed({ feeBearer: 'RECIPIENT' });
+  db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 100, status: 'OPEN' });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  await payouts({});
+  assert.equal(flw.transfers[0].payment_instruction.amount.value, 880);
+});
+
+test('fee recovery leaves the minimum payout after the seller gateway fee', async () => {
+  seed({ feeBearer: 'RECIPIENT' });
+  db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 890, status: 'OPEN' });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  await payouts({});
+  assert.equal(flw.transfers[0].payment_instruction.amount.value, 980);
+  assert.equal(db.rows('FeeRecovery')[0].status, 'OPEN');
+});
+
 test('a forged successful transaction pays nothing and holds the agreement', async () => {
   seed({}, { flutterwaveId: 'chg_fake' });
   const flw = installFlutterwave({ charges: {} });

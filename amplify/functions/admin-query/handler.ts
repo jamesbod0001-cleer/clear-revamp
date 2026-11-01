@@ -7,7 +7,13 @@ import { env } from '$amplify/env/admin-query';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { can, roleOf, ROLE_PERMISSIONS } from '../shared/admin-permissions';
+import { canViewAdmin } from '../shared/admin-view-permissions';
 import { verifyChain } from '../shared/proof-chain';
+import { redactAdmin } from '../shared/admin-redaction';
+import { listAll } from '../shared/list-all';
+import { adminAnalytics } from '../shared/admin-analytics';
+import { disputeCopilot } from '../shared/dispute-copilot';
+import { staffSecurity, sourceIp, offShift, JIT_PERMISSIONS } from '../shared/staff-security';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -25,23 +31,40 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
   const role = roleOf(groups);
   const { data: me } = await client.models.StaffMember.get({ id: sub });
   if (!role || !me || me.status !== 'ACTIVE') fail('FORBIDDEN');
-  const overrides = typeof me.permissionOverrides === 'string' ? JSON.parse(me.permissionOverrides) : me.permissionOverrides;
+  const security = await staffSecurity(client, event, me, role);
+  const { overrides } = security;
+  if (!canViewAdmin(role, event.arguments.view, overrides)) fail('FORBIDDEN');
   const p = typeof event.arguments.params === 'string' ? JSON.parse(event.arguments.params) : (event.arguments.params ?? {});
   const reveal = !!p.reveal && can(role, 'pii.reveal', overrides);
-  if (p.reveal && reveal) await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: 'pii.reveal', targetType: event.arguments.view, targetId: p.id ?? null, sensitive: true, createdAt: new Date().toISOString() });
+  if (p.reveal && !reveal) fail('FORBIDDEN');
+  if (reveal) {
+    const reason = String(p.reason ?? '').trim();
+    if (reason.length < 5 || reason.length > 1000) fail('REASON_REQUIRED', 'Explain why you need to reveal customer data.');
+    const outsideShift = offShift(me.shift);
+    const audit = await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: 'pii.reveal', targetType: event.arguments.view, targetId: p.id ?? null, reason, sensitive: true, ip: sourceIp(event), offShift: outsideShift, createdAt: new Date().toISOString() });
+    if (audit.errors?.length || !audit.data) fail('AUDIT_FAILED', 'The data reveal could not be recorded. Try again.');
+    if (outsideShift && security.policy.alertOffShift) await client.models.ExceptionCase.create({ kind: 'INSIDER_RISK', severity: 'HIGH', status: 'OPEN', userId: sub, summary: 'Customer data revealed outside the employee’s shift.', suggestedAction: 'Review the associated staff audit entry.', createdAt: new Date().toISOString() });
+  }
   const since = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
   const views: Record<string, () => Promise<any>> = {
     async me() {
-      const perms = Object.keys(Object.fromEntries(ROLE_PERMISSIONS.SUPER_ADMIN.map(k => [k, 1]))).filter(k => can(role, k as any, overrides));
-      return { id: me.id, name: me.name, email: me.email, role, permissions: perms };
+      const perms = [...new Set([...ROLE_PERMISSIONS.SUPER_ADMIN, 'access.request'])].filter(k => can(role, k as any, overrides));
+      return { id: me.id, name: me.name, email: me.email, role, permissions: perms, validUntil: security.activeGrants.map(g => g.expiresAt).sort()[0] ?? null };
+    },
+    async myAccess() {
+      const requests = await listAll<any>(nextToken => client.models.ApprovalRequest.approvalsByRequester({ requestedById: sub }, { nextToken }));
+      return { grants: security.activeGrants, requests: requests.filter(a => a.action === 'access.grant').slice(-50), requestable: JIT_PERMISSIONS.filter(perm => security.permanent[perm] !== false && !can(role, perm, security.permanent)),
+        policy: security.policy, currentIp: sourceIp(event) ?? null };
     },
     /** v7 · agreed cancellations above ₦50,000 awaiting review + recent cancellations with fee handling. */
     /** Time-limited link to a stored file. Goes through here so every view is permission-checked and audited. */
     async fileUrl() {
       const key = String(p.key ?? '');
       if (!/^(kyc|kyb|disputes|deliveries|agreements)\//.test(key) || key.includes('..')) fail('INVALID_KEY');
-      if (/^(kyc|kyb)\//.test(key) && !reveal) fail('FORBIDDEN', 'You don’t have access to identity documents.');
+      if (/^(kyc|kyb)\//.test(key) && (!reveal || !canViewAdmin(role, 'kycQueue', overrides))) fail('FORBIDDEN', 'You don’t have access to identity documents.');
+      if (key.startsWith('disputes/') && !canViewAdmin(role, 'dispute', overrides)) fail('FORBIDDEN');
+      if (key.startsWith('deliveries/') && !canViewAdmin(role, 'shipment', overrides)) fail('FORBIDDEN');
       await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: 'file.view', targetType: 'File', targetId: key, sensitive: true, createdAt: new Date().toISOString() });
       return { url: await getSignedUrl(new S3Client({}), new GetObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key }), { expiresIn: 300 }) };
     },
@@ -70,17 +93,27 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         feeRecoveries: { open: openRec.length, openAmount: openRec.reduce((s, r) => s + r.amount, 0), items: openRec.slice(0, 50).map(r => ({ id: r.id, sellerId: r.sellerId, agreementId: r.agreementId, amount: r.amount, reason: r.reason, createdAt: r.createdAt })) } };
     },
     async overview() {
-      const statuses = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'RELEASED'] as const;
+      const days = p.days ?? 30;
+      if (![1, 7, 30, 90].includes(days)) fail('INVALID_PERIOD');
+      const [agreements, transactions, users, histories] = await Promise.all([
+        listAll<any>(nextToken => client.models.Agreement.list({ limit: 500, nextToken })),
+        listAll<any>(nextToken => client.models.Transaction.list({ limit: 500, nextToken })),
+        listAll<any>(nextToken => client.models.User.list({ limit: 500, nextToken })),
+        listAll<any>(nextToken => client.models.StatusHistory.list({ filter: { createdAt: { ge: since(days + 1) } }, limit: 500, nextToken })),
+      ]);
+      const statuses = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'PROCESSING_RELEASE', 'RELEASED'] as const;
       const counts: Record<string, { n: number; value: number }> = {};
       for (const s of statuses) {
-        const { data } = await client.models.Agreement.agreementsByStatus({ status: s, createdAt: { ge: since(p.days ?? 30) } }, { limit: 1000 });
+        const data = agreements.filter(a => a.status === s);
         counts[s] = { n: data.length, value: data.reduce((x, a) => x + a.amount, 0) };
       }
-      const { data: openDisputes } = await client.models.Dispute.list({ filter: { status: { ne: 'RESOLVED' } }, limit: 500 });
-      const { data: kyc } = await client.models.IdentityVerification.identityVerificationsByStatus({ status: 'MANUAL_REVIEW' });
-      const { data: exc } = await client.models.ExceptionCase.exceptionsByStatus({ status: 'OPEN' });
-      const inEscrow = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED'].reduce((x, s) => x + counts[s].value, 0);
-      return { counts, inEscrow, openDisputes: openDisputes.filter(d => d.status !== 'DISMISSED').length, kycQueue: kyc.length, openExceptions: exc.length, highExceptions: exc.filter(e => e.severity === 'HIGH').length };
+      const [openDisputes, kyc, exc] = await Promise.all([
+        listAll<any>(nextToken => client.models.Dispute.list({ filter: { status: { ne: 'RESOLVED' } }, limit: 500, nextToken })),
+        listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByStatus({ status: 'MANUAL_REVIEW' }, { nextToken })),
+        listAll<any>(nextToken => client.models.ExceptionCase.exceptionsByStatus({ status: 'OPEN' }, { nextToken })),
+      ]);
+      const inEscrow = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'PROCESSING_RELEASE'].reduce((x, s) => x + counts[s].value, 0);
+      return { counts, inEscrow, analytics: adminAnalytics(agreements, transactions, users, histories, days), openDisputes: openDisputes.filter(d => d.status !== 'DISMISSED').length, kycQueue: kyc.length, openExceptions: exc.length, highExceptions: exc.filter(e => e.severity === 'HIGH').length };
     },
     async transactions() {
       const { data } = p.status ? await client.models.Agreement.agreementsByStatus({ status: p.status }, { limit: p.limit ?? 100, sortDirection: 'DESC' })
@@ -108,6 +141,11 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       const { data: a } = await client.models.Agreement.get({ id: d.agreementId });
       const { data: events } = a?.activeShipmentId ? await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: a.activeShipmentId }) : { data: [] as any[] };
       return { dispute: d, agreement: a, evidence: ev, messages: msgs, deliveryEvents: events, chain: verifyChain(events) };
+    },
+    async disputeCopilot() {
+      const result = await disputeCopilot(client, p.id, p.question);
+      await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: 'copilot.dispute', targetType: 'Dispute', targetId: p.id, createdAt: new Date().toISOString() });
+      return result;
     },
     async kycQueue() {
       const { data: ids } = await client.models.IdentityVerification.identityVerificationsByStatus({ status: 'MANUAL_REVIEW' });
@@ -170,17 +208,19 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       const out = [];
       for (const s of staff) {
         const { data: logs } = await client.models.AdminAuditLog.auditByActor({ actorId: s.id, createdAt: { ge: since(7) } }, { limit: 1000 });
-        const sensitive = logs.filter(l => l.sensitive).length;
+        const actual = logs.filter(l => !l.action.startsWith('attempt:'));
+        const sensitive = actual.filter(l => l.sensitive).length;
         const reveals = logs.filter(l => l.action === 'pii.reveal').length;
-        const [start, end] = (s.shift ?? '00:00–23:59').split('–').map(t => parseInt(t));
-        const offShift = logs.filter(l => { const h = (new Date(l.createdAt!).getUTCHours() + 1) % 24; return h < start || h >= end; }).length; // WAT = UTC+1
-        const score = Math.min(100, sensitive * 3 + reveals * 4 + offShift * 6);
-        out.push({ staffId: s.id, name: s.name, role: s.role, sensitive, reveals, offShift, score });
+        const offShiftCount = actual.filter(l => l.offShift === true || offShift(s.shift, new Date(l.createdAt!))).length;
+        const score = Math.min(100, sensitive * 3 + reveals * 4 + offShiftCount * 6);
+        out.push({ staffId: s.id, name: s.name, role: s.role, sensitive, reveals, offShift: offShiftCount, score });
       }
       return out.sort((a, b) => b.score - a.score);
     },
   };
   const v = views[event.arguments.view];
   if (!v) fail('UNKNOWN_VIEW');
-  return JSON.stringify(await v());
+  const result = await v();
+  // Staff's own session metadata is not customer PII; every customer-data view is sanitized at the boundary.
+  return JSON.stringify(['me', 'fileUrl'].includes(event.arguments.view) ? result : redactAdmin(result, reveal));
 };

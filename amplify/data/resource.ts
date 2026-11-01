@@ -15,7 +15,7 @@ import { joinAgreement } from "../functions/join-agreement/resource";
 import { logAgreementStatus } from "../functions/log-agreement-status/resource";
 import { logMilestoneStatus } from "../functions/log-milestone-status/resource";
 import { flutterwaveProxy } from "../functions/flutterwave-proxy/resource";
-import { Activity } from "./models/activity";
+import { Activity, NotificationDelivery } from "./models/activity";
 import { generateAgreementActivity } from "../functions/generate-agreement-activity/resource";
 import { DeliveryDetails } from "./custom-types/delivery-details";
 import { PhysicalDeliveryContext } from "./custom-types/physical-delivery-context";
@@ -37,10 +37,10 @@ import { CashbackCredit, Promo, ExitSurvey } from "./models/growth";
 import { supportAiAgent } from "../functions/support-ai-agent/resource";
 // v5
 import { IdentityClaim, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup } from "./models/kyc";
-import { HandoverCode, Shipment, DeliveryEvent, Place, CourierQuote } from "./models/delivery";
+import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote } from "./models/delivery";
 import { Storefront, Listing, StorefrontEligibility } from "./models/storefront";
 import { AgreementMessage } from "./models/chat";
-import { StaffMember, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult } from "./models/admin";
+import { StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult } from "./models/admin";
 import { verifyIdentity } from "../functions/verify-identity/resource";
 import { verifyBusiness } from "../functions/verify-business/resource";
 import { getAccountLimit } from "../functions/get-account-limit/resource";
@@ -66,15 +66,15 @@ import { TrustedPerson, BankCheck, DataExportRequest, TrustedLinkView, Statement
 import { monthlyStatements } from "../functions/monthly-statements/resource";
 
 const schema = a.schema({
-  User, Agreement, PayoutDestination, Milestone, Transaction, Photo, StatusHistory, Activity,
+  User, Agreement, PayoutDestination, Milestone, Transaction, Photo, StatusHistory, Activity, NotificationDelivery,
   Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
   Rating, Referral, PaymentLink, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey,
   IdentityClaim, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup,
-  HandoverCode, Shipment, DeliveryEvent, Place, CourierQuote,
+  HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote,
   Storefront, Listing, StorefrontEligibility,
   AgreementMessage,
-  StaffMember, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult,
+  StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult,
   TrustedPerson, BankCheck, DataExportRequest, StatementEmail, FeeRecovery, TrustedLinkView, // v6
 
   trustedLinkAction: a.mutation()

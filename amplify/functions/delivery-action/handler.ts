@@ -12,6 +12,8 @@ import { startInspection } from '../shared/inspection';
 import { enabledCouriers, courierByName } from '../shared/providers/courier-provider';
 import { getMessaging } from '../shared/providers/messaging-provider';
 import { createActivityRecord } from '../shared/activity.utils';
+import { randomBytes } from 'node:crypto';
+import { sha256 } from '../shared/proof-chain';
 
 const logger = new Logger({ serviceName: 'delivery-action' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -104,7 +106,11 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const { s } = await createShipment(c, 'RIDER', { riderName: c.p.name, riderPhone, riderRef: ref, dropoff: c.p.dropoff, status: 'BOOKED' });
     await appendDeliveryEvent(client, s, { type: 'RIDER_ASSIGNED', source: 'SELLER_APP', actorId: c.sub, note: `${c.p.name} ${riderPhone.slice(0, 7)}***` });
     const m = getMessaging();
-    await m.sendSms(riderPhone, `Cleer delivery ${ref}. Dial ${process.env.USSD_CODE ?? '*347*123#'} or reply by SMS:\nPICKUP ${ref}\nDELIVERED ${ref} <buyer code>\nPROBLEM ${ref} <note>`);
+    const token = randomBytes(32).toString('base64url');
+    const access = await client.models.RiderAccess.create({ id: sha256(token), shipmentId: s.id, phone: riderPhone, expiresAt: new Date(Date.now() + 48 * 3_600_000).toISOString() });
+    if (access.errors?.length || !access.data) fail('LINK_FAILED');
+    const link = process.env.RIDER_GATEWAY_URL ? `${process.env.RIDER_GATEWAY_URL}#${token}` : '';
+    await m.sendSms(riderPhone, `Cleer delivery ${ref}. ${link ? `Open ${link} to update delivery and share location, or ` : ''}dial ${process.env.USSD_CODE ?? '*347*123#'} or reply by SMS:\nPICKUP ${ref}\nDELIVERED ${ref} <buyer code>\nPROBLEM ${ref} <note>`);
     await notifyBuyer(c, 'Rider assigned', `${c.p.name} is bringing your item. Check it before you share your handover code.`);
     return { shipment: s };
   },

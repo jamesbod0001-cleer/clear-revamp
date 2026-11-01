@@ -74,12 +74,18 @@ GoRouter router(Ref ref) {
       // --- creating account ---
       if (!isReadyForHome) {
         const verifyIdPath = '/signup/verify_id';
-        if (path == createPasswordPath || path == successPath || path == verifyIdPath || isAbroadSetup(path)) return null;
+        if (path == verifyIdPath || isAbroadSetup(path)) return null;
         // Everyone verifies NIN or BVN before the welcome screen (prototype step 3 of sign-up).
         final tier = ref.read(accountLimitProvider).value?.tier;
         final idDone = tier != null && tier != KycTier.phone;
+        if (idDone && authState is SignedIn && authState.requiresPasswordSetup) {
+          if (path == createPasswordPath) return null;
+          if (ref.read(abroadSignupProvider) != null) return BankCheckRoute(redirectTo: intentPath).location;
+          final phone = authState.identity?.phoneNumber ?? '';
+          return CreatePasswordRoute(phoneNumber: phone, redirectTo: intentPath).location;
+        }
+        if (idDone && path == successPath) return null;
         // Abroad sign-up continues with the ₦50 bank check and device lock after the ID step.
-        if (idDone && ref.read(abroadSignupProvider) != null) return const BankCheckRoute().location;
         final next = idDone ? successPath : verifyIdPath;
         if (intentPath != null && intentPath.isNotEmpty) return '$next?redirectTo=${Uri.encodeComponent(intentPath)}';
         return next;

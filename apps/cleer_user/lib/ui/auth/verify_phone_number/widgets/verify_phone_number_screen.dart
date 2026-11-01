@@ -38,11 +38,14 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
         if (signUpDomainResult == null) return;
 
         signUpDomainResult.when(
-          success: () {
-            CreatePasswordRoute(
-              phoneNumber: details.username,
-              redirectTo: redirectTo,
-            ).push(context);
+          success: () async {
+            final started = await ref.read(authUseCaseProvider.notifier).beginVerifiedRegistration(details.username);
+            if (!context.mounted) return;
+            if (started.isError()) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.signupSessionRecovery)));
+              return;
+            }
+            SignupVerifyIdentityRoute(redirectTo: redirectTo).go(context);
           },
           confirmationRequired: (String destination, String deliveryMedium) {
             VerifyPhoneRoute(

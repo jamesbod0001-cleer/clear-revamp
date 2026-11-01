@@ -5,14 +5,18 @@ import 'package:cleer_admin/ui/widgets/common.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 
 /// NIN manual reviews (borderline name/face matches) + CAC business submissions.
-class VerificationPage extends ConsumerWidget {
+class VerificationPage extends HookConsumerWidget {
   const VerificationPage({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) => PageScaffold(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final revealReason = useState<String?>(null);
+    return PageScaffold(
         title: tr.idCacVerification,
-        child: AdminView(view: 'kycQueue', builder: (context, d, refresh) {
+        actions: [TextButton(onPressed: () async { if (revealReason.value != null) { revealReason.value = null; return; } final reason = await requestDataRevealReason(context); if (reason != null) revealReason.value = reason; }, child: Text(revealReason.value == null ? tr.revealDetailsAudited : tr.hideDetails))],
+        child: AdminView(view: 'kycQueue', params: {'reveal': revealReason.value != null, if (revealReason.value != null) 'reason': revealReason.value}, builder: (context, d, refresh) {
           final ids = List<Map>.from(d['identity']);
           final biz = List<Map>.from(d['business']);
           return ListView(children: [
@@ -26,7 +30,7 @@ class VerificationPage extends ConsumerWidget {
                   trailing: Wrap(spacing: 6, children: [
                     TextButton(onPressed: () => context.go('/risk/user/${v['userId']}'), child: Text(tr.user)),
                     OutlinedButton(onPressed: () async { if (await runAdminAction(context, ref, 'kyc.reject', {'id': v['id']}, sensitive: true, confirmText: tr.rejectThisNinCheck)) refresh(); }, child: Text(tr.reject)),
-                    FilledButton(onPressed: () async { final names = await _legalName(context); if (names != null && context.mounted && await runAdminAction(context, ref, 'kyc.approve', {'id': v['id'], 'legalFirstName': names.$1, 'legalLastName': names.$2}, sensitive: true, confirmText: tr.approveNinFor('${names.$1}', '${names.$2}'))) refresh(); }, child: Text(tr.approve)),
+                    FilledButton(onPressed: v['adultVerified'] == true && revealReason.value != null ? () async { if (await runAdminAction(context, ref, 'kyc.approve', {'id': v['id']}, sensitive: true, confirmText: tr.approveNinFor('${v['legalFirstName'] ?? ''}', '${v['legalLastName'] ?? ''}'))) refresh(); } : null, child: Text(tr.approve)),
                   ]),
                 ),
             ])),
@@ -52,18 +56,8 @@ class VerificationPage extends ConsumerWidget {
         }),
       );
 
-  Future<(String, String)?> _legalName(BuildContext context) async {
-    final f = TextEditingController(), l = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (d) => AlertDialog(
-          title: Text(tr.legalNameAsOnNimcRecord),
-          content: SizedBox(width: 400, child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: f, decoration: InputDecoration(labelText: tr.firstName)),
-            TextField(controller: l, decoration: InputDecoration(labelText: tr.lastName)),
-          ])),
-          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr.cancel)), FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr.continue2e026))],
-        ));
-    return ok == true && f.text.trim().isNotEmpty && l.text.trim().isNotEmpty ? (f.text.trim(), l.text.trim()) : null;
   }
+
 }
 
 /// User lookup + account actions (freeze, sign out everywhere). Reached from transactions, KYC, risk.

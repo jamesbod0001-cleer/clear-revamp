@@ -20,6 +20,12 @@ export const HandoverCode = a.model({
   attempts: a.integer(),
 }).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
+/** Hashed, short-lived bearer links sent only to the assigned rider. */
+export const RiderAccess = a.model({
+  id: a.id().required(), shipmentId: a.id().required(), phone: a.phone().required(),
+  expiresAt: a.datetime().required(), lastLocationAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+
 export const Shipment = a.model({
   agreementId: a.id().required(),
   agreement: a.belongsTo('Agreement', 'agreementId'),
@@ -76,7 +82,7 @@ export const DeliveryEvent = a.model({
   shipment: a.belongsTo('Shipment', 'shipmentId'),
   agreementId: a.id().required(),
   type: a.enum(['BOOKED', 'RIDER_ASSIGNED', 'PICKED_UP', 'LOCATION', 'LOADED', 'DEPARTED', 'AT_PARK', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CODE_CONFIRMED', 'BUYER_CONFIRMED', 'PACKING_PHOTO', 'PACKING_VIDEO', 'WAYBILL', 'HANDOVER_PHOTO', 'MEETUP_SET', 'MEETUP_CHECKIN', 'MEETUP_CHECKLIST', 'ISSUE', 'FAILED', 'CANCELLED', 'ADMIN_NOTE']),
-  source: a.enum(['COURIER_API', 'RIDER_USSD', 'RIDER_SMS', 'RIDER_VOICE', 'SELLER_APP', 'BUYER_APP', 'PARK_OFFICE', 'SYSTEM', 'ADMIN']),
+  source: a.enum(['COURIER_API', 'RIDER_USSD', 'RIDER_SMS', 'RIDER_VOICE', 'RIDER_WEB', 'SELLER_APP', 'BUYER_APP', 'PARK_OFFICE', 'SYSTEM', 'ADMIN']),
   actorId: a.string(),
   note: a.string(),
   mediaKeys: a.string().array(),

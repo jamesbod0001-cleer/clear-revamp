@@ -21,6 +21,7 @@ class CreateAccountViewModel extends _$CreateAccountViewModel {
   Future<void> signUp() async {
     _log.info('Attempting to create account');
     final formData = state.value!.createAccountFormData;
+    final previous = state.value!;
 
     final cleanDigits = formData.phoneNumber.replaceAll(' ', '');
     final fullE164Number = '+234$cleanDigits';
@@ -30,8 +31,8 @@ class CreateAccountViewModel extends _$CreateAccountViewModel {
           .read(authUseCaseProvider.notifier)
           .signUp(
             SignUpParams(
-              firstName: formData.firstName,
-              lastName: formData.lastName,
+              firstName: 'Pending', // Cognito requires names; authoritative names come from ID verification.
+              lastName: 'Verification',
               phoneNumber: fullE164Number,
               email: formData.email,
             ),
@@ -39,7 +40,7 @@ class CreateAccountViewModel extends _$CreateAccountViewModel {
       return result.fold(
         (result) {
           _log.info('Successfully created account');
-          return state.value!.copyWith(signUpDomainResult: result);
+          return previous.copyWith(signUpDomainResult: result);
         },
         (failure) {
           _log.error('Error creating account', failure);
@@ -65,8 +66,6 @@ class CreateAccountViewModel extends _$CreateAccountViewModel {
 
 extension CreateAccountFormDataExtension on CreateAccountFormData {
   bool get isValid =>
-      firstName.isValidName &&
-      lastName.isValidName &&
       email.isValidEmailOptional &&
       phoneNumber.isValidPhone;
 }

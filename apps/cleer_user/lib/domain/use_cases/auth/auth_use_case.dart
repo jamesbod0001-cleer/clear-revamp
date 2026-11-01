@@ -58,6 +58,8 @@ class AuthUseCase extends _$AuthUseCase {
     return await identityResult.fold(
       (identity) async {
         _log.info('Current user auth identity: $identity');
+        final needsPasswordSetup = await _secureStorageService.getTempPassword(identity.phoneNumber) != null;
+        final registrationPending = isCompilingRegistration || needsPasswordSetup;
 
         // Get (or create) the user from the DB
         final syncResult = await _userRepository.getOrCreateUserProfile(
@@ -96,12 +98,12 @@ class AuthUseCase extends _$AuthUseCase {
                 (patchedUser) => _finalizeSignIn(
                   identity,
                   patchedUser,
-                  isCompilingRegistration,
+                  registrationPending, needsPasswordSetup,
                 ),
                 (failure) => _finalizeSignIn(
                   identity,
                   userFromDb,
-                  isCompilingRegistration,
+                  registrationPending, needsPasswordSetup,
                 ), // Fallback to stale if update fails
               );
             }
@@ -109,7 +111,7 @@ class AuthUseCase extends _$AuthUseCase {
             return _finalizeSignIn(
               identity,
               userFromDb,
-              isCompilingRegistration,
+              registrationPending, needsPasswordSetup,
             );
           },
           (failure) {
@@ -145,8 +147,12 @@ class AuthUseCase extends _$AuthUseCase {
     AuthIdentity identity,
     User user,
     bool isCompilingRegistration,
+    bool needsPasswordSetup,
   ) {
     _log.info('Successfully synced user profile');
+    unawaited(_secureStorageService.installationId().then((id) async {
+      await ref.read(growthRepositoryProvider).action('registerDevice', {'installationId': id});
+    }).catchError((_) { _log.warn('Device-link signal could not be registered.'); }));
     
     // Save to Passport cache for offline access (Mobile only)
     if (!kIsWeb) {
@@ -166,6 +172,7 @@ class AuthUseCase extends _$AuthUseCase {
     return AuthState.signedIn(
       identity: identity,
       isRegistrationComplete: !isCompilingRegistration,
+      requiresPasswordSetup: needsPasswordSetup,
     );
   }
 
@@ -359,6 +366,22 @@ class AuthUseCase extends _$AuthUseCase {
     return result;
   }
 
+  /// The OTP is confirmed before we sign in with the device-held temporary password.
+  /// This lets the protected ID/selfie step run before the customer chooses their password.
+  Future<ResultDart<void, AuthFailure>> beginVerifiedRegistration(String phoneNumber) async {
+    _isProcessingRegistration = true;
+    try {
+      final temporary = await _secureStorageService.getTempPassword(phoneNumber);
+      if (temporary == null) return Failure(AuthFailure.unknown(code: 'SIGNUP_SESSION_EXPIRED'));
+      final signedIn = await _authRepository.signInUser(SignInParams(identifier: phoneNumber, password: temporary));
+      if (signedIn.isError()) return Failure(signedIn.exceptionOrNull()!);
+      state = AsyncValue.data(await _syncUserProfile(isCompilingRegistration: true));
+      return Success.unit();
+    } catch (_) {
+      return Failure(AuthFailure.unknown(code: 'SIGNUP_SETUP_FAILED'));
+    } finally { _isProcessingRegistration = false; }
+  }
+
   Future<ResultDart<void, AuthFailure>> confirmSignUpAndSetPassword({
     required String phoneNumber,
     required String password,
@@ -370,16 +393,12 @@ class AuthUseCase extends _$AuthUseCase {
       if (tempPass == null) return Failure(AuthFailure.unknown(code: 'PASSWORD_ALREADY_SET'));
 
       _log.info('Attempting to confirm sign up for user: $phoneNumber');
-      final authResult = await _authRepository
-          .signInUser(SignInParams(identifier: phoneNumber, password: tempPass))
-          .flatMap(
-            (_) => _authRepository.updatePassword(
+      final authResult = await _authRepository.updatePassword(
               UpdatePasswordParams(
                 oldPassword: tempPass,
                 newPassword: password,
               ),
-            ),
-          );
+            );
 
       _log.info('Auth result: $authResult');
       return await authResult.fold(
@@ -391,14 +410,15 @@ class AuthUseCase extends _$AuthUseCase {
 
           return await identityResult.fold(
             (identity) async {
+              final verifiedUser = (await _userRepository.getUser(identity.userId)).getOrNull();
               _log.info(
                 'Creating mandatory Flutterwave customer for: ${identity.userId}',
               );
               final customerResult = await _flutterwaveRepository
                   .createCustomer(
                     params: CreateCustomerParams(
-                      firstName: identity.firstName,
-                      lastName: identity.lastName,
+                      firstName: verifiedUser?.firstName ?? identity.firstName,
+                      lastName: verifiedUser?.lastName ?? identity.lastName,
                       phoneNumber: phoneNumber,
                     ),
                     userId: identity.userId,

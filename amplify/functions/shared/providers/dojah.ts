@@ -10,7 +10,7 @@ import type { IdentityProvider, NinResult, CacResult } from './identity-provider
  * Env: IDENTITY_PROVIDER=dojah, IDENTITY_BASE_URL=https://api.dojah.io (sandbox: https://sandbox.dojah.io),
  *      secrets IDENTITY_API_KEY (secret key), IDENTITY_APP_ID.
  * Liveness: Dojah's selfie match does not return a liveness score. Set IDENTITY_LIVENESS_PATH to your plan's
- * liveness endpoint to enforce it server-side; otherwise liveness is treated as passed and only face-match gates.
+ * liveness endpoint to enforce it server-side; missing/invalid evidence is rejected.
  */
 export class DojahIdentityProvider implements IdentityProvider {
   name = 'dojah';
@@ -42,17 +42,18 @@ export class DojahIdentityProvider implements IdentityProvider {
   private async idWithSelfie(path: string, body: Record<string, string>, selfieJpeg: Buffer): Promise<NinResult> {
     const r = await this.call('POST', path, body);
     const e = r?.entity;
-    if (!e || !e.first_name) return { found: false };
+    if (!e || !(e.first_name ?? e.firstname)) return { found: false };
     const conf = e.selfie_verification?.confidence_value;
-    let liveness = 1;
+    let liveness = 0;
     if (process.env.IDENTITY_LIVENESS_PATH) {
       const l = await this.call('POST', process.env.IDENTITY_LIVENESS_PATH, { image: selfieJpeg.toString('base64') }).catch(() => null);
       const s = l?.entity?.liveness?.liveness_probability ?? l?.entity?.liveness_probability ?? l?.entity?.score;
-      liveness = s == null ? 0 : (s > 1 ? s / 100 : s);
+      liveness = typeof s !== 'number' || !Number.isFinite(s) || s < 0 || s > 100 ? 0 : (s > 1 ? s / 100 : s);
     }
     return {
-      found: true, firstName: e.first_name, middleName: e.middle_name ?? undefined, lastName: e.last_name, dob: e.date_of_birth,
-      faceMatchScore: conf == null ? (e.selfie_verification?.match ? 0.9 : 0) : conf / 100,
+      found: true, firstName: e.first_name ?? e.firstname, middleName: e.middle_name ?? e.middlename, lastName: e.last_name ?? e.surname, dob: e.date_of_birth ?? e.birthdate,
+      nin: e.nin,
+      faceMatchScore: typeof conf === 'number' && Number.isFinite(conf) && conf >= 0 && conf <= 100 ? conf / 100 : 0,
       livenessScore: liveness, ref: r.reference_id ?? `dojah_${Date.now()}`,
     };
   }

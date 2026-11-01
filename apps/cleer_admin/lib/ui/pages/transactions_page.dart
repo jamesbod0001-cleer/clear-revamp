@@ -49,14 +49,19 @@ class TransactionDetailPage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reveal = useState(false);
+    final revealReason = useState<String?>(null);
     final s = ref.watch(sessionProvider).value;
     return PageScaffold(
       title: tr.transaction,
       actions: [
-        if (s?.can('pii.reveal') == true) TextButton.icon(onPressed: () => reveal.value = !reveal.value, icon: Icon(reveal.value ? Icons.visibility_off : Icons.visibility), label: Text(reveal.value ? tr.hideDetails : tr.revealDetailsAudited)),
+        if (s?.can('pii.reveal') == true) TextButton.icon(onPressed: () async {
+          if (reveal.value) { reveal.value = false; revealReason.value = null; return; }
+          final reason = await requestDataRevealReason(context);
+          if (reason != null && context.mounted) { revealReason.value = reason; reveal.value = true; }
+        }, icon: Icon(reveal.value ? Icons.visibility_off : Icons.visibility), label: Text(reveal.value ? tr.hideDetails : tr.revealDetailsAudited)),
         IconButton(onPressed: () => context.go('/transactions'), icon: const Icon(Icons.close)),
       ],
-      child: AdminView(view: 'transaction', params: {'id': id, 'reveal': reveal.value}, builder: (context, d, refresh) {
+      child: AdminView(view: 'transaction', params: {'id': id, 'reveal': reveal.value, if (revealReason.value != null) 'reason': revealReason.value}, builder: (context, d, refresh) {
         final a = Map<String, dynamic>.from(d['agreement']);
         Widget party(String label, Map? u) => Expanded(child: Section(title: label, child: u == null ? const Text('—') : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${u['name']}', style: const TextStyle(fontWeight: FontWeight.w600)), Text('${u['phone']}'),

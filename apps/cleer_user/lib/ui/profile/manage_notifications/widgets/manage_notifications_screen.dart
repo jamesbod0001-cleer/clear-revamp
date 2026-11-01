@@ -1,102 +1,47 @@
-import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
-import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
-import 'package:cleer_ui/themes/dimensions.dart';
-import 'package:cleer_ui/themes/theme.dart';
-import 'package:cleer_ui/themes/theme_utils.dart';
-import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
-import 'package:cleer_ui/widgets/custom_switch.dart';
-import 'package:cleer_ui/widgets/menu_section_header.dart';
+import 'package:cleer/domain/providers/notification_settings_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show runGrowth, failureText;
+import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:gap/gap.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class ManageNotificationsScreen extends HookWidget {
+class ManageNotificationsScreen extends HookConsumerWidget {
   const ManageNotificationsScreen({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return AppOfflineBannerWrapper(
-      child: Scaffold(
-      appBar: AppBar(
-        titleSpacing: Dimens.padding.p18,
-        titleTextStyle: context.typo.headlineSmall,
-        automaticallyImplyLeading: false,
-        title: Column(
-          crossAxisAlignment: .start,
-          children: [
-            Gap(Dimens.spacing.sp12),
-            AppBackButton(),
-            Gap(Dimens.spacing.sp24),
-            Text(l10n.manageNotifications),
-          ],
-        ),
-        toolbarHeight: 102,
-      ),
-      body: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(
-              top: Dimens.padding.p4,
-            ),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                Text(
-                  l10n.chooseHowAndWhenYouReceiveUpdates,
-                  style: context.typo.bodyMedium.copyWith(
-                    fontWeight: AppFontWeights.regular,
-                    color: context.color.grey600,
-                  ),
-                ),
-                Gap(Dimens.spacing.sp40),
-                MenuSectionHeader(title: l10n.deliveryChannels),
-                Row(
-                  mainAxisAlignment: .spaceBetween,
-                  children: [
-                    Text(
-                      l10n.pushNotifications,
-                      style: context.typo.bodyMedium.copyWith(
-                        fontWeight: AppFontWeights.regular,
-                        color: context.color.grey600,
-                      ),
-                    ),
-                    CustomSwitch(value: true, onChanged: (val) {}),
-                  ],
-                ),
-                Gap(Dimens.spacing.sp24),
-                Row(
-                  mainAxisAlignment: .spaceBetween,
-                  children: [
-                    Text(
-                      l10n.emailNotifications,
-                      style: context.typo.bodyMedium.copyWith(
-                        fontWeight: AppFontWeights.regular,
-                        color: context.color.grey600,
-                      ),
-                    ),
-                    CustomSwitch(value: true, onChanged: (val) {}),
-                  ],
-                ),
-                Gap(Dimens.spacing.sp24),
-                Row(
-                  mainAxisAlignment: .spaceBetween,
-                  children: [
-                    Text(
-                      l10n.sms,
-                      style: context.typo.bodyMedium.copyWith(
-                        fontWeight: AppFontWeights.regular,
-                        color: context.color.grey600,
-                      ),
-                    ),
-                    CustomSwitch(value: true, onChanged: (val) {}),
-                  ],
-                ),
-              ]),
-            ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(notificationSettingsProvider);
+    final busy = useState(false);
+    Future<void> save(String channel, bool enabled) async {
+      if (busy.value) return;
+      busy.value = true;
+      try {
+        await runGrowth(ref.read(growthRepositoryProvider), 'notificationSet', {'channel': channel, 'enabled': enabled});
+        await ref.refresh(notificationSettingsProvider.future);
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      } finally { if (context.mounted) busy.value = false; }
+    }
+    return Scaffold(
+      appBar: AppBar(title: Text(tr.manageNotifications)),
+      body: settings.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(failureText(e)),
+          TextButton(onPressed: () => ref.invalidate(notificationSettingsProvider), child: Text(tr.tryAgain))])),
+        data: (s) => ListView(padding: const EdgeInsets.all(20), children: [
+          Text(tr.notificationPreferencesExplanation),
+          const SizedBox(height: 16),
+          for (final channel in ['push', 'email', 'sms']) SwitchListTile(
+            key: ValueKey('notification-$channel'), contentPadding: EdgeInsets.zero,
+            title: Text(switch (channel) { 'push' => tr.pushNotifications, 'email' => tr.emailNotifications, _ => tr.sms }),
+            subtitle: s.available[channel] == true ? null : Text(tr.notificationChannelUnavailable),
+            value: s.preferences[channel] ?? false,
+            onChanged: busy.value || s.available[channel] != true ? null : (value) => guestGuard(context, ref, () => save(channel, value)),
           ),
-        ],
+          if (busy.value) const LinearProgressIndicator(),
+        ]),
       ),
-    ),
-  );
-}
+    );
+  }
 }

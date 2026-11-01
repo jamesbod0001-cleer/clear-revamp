@@ -8,6 +8,7 @@ export interface NinResult {
   firstName?: string; lastName?: string; middleName?: string; dob?: string;
   faceMatchScore?: number;  // 0..1
   livenessScore?: number;   // 0..1
+  nin?: string;            // authoritative NIN returned by a BVN provider; never a caller assertion
   ref?: string;
 }
 export interface CacResult {
@@ -27,7 +28,7 @@ class MockIdentityProvider implements IdentityProvider {
   name = 'mock';
   async verifyNinWithSelfie(nin: string): Promise<NinResult> {
     if (nin.endsWith('0000')) return { found: false };
-    return { found: true, firstName: 'TUNDE', lastName: 'BAKARE', faceMatchScore: nin.endsWith('9999') ? 0.4 : 0.93, livenessScore: 0.97, ref: `mock_${Date.now()}` };
+    return { found: true, firstName: 'TUNDE', lastName: 'BAKARE', dob: '1990-04-15', nin, faceMatchScore: nin.endsWith('9999') ? 0.4 : 0.93, livenessScore: 0.97, ref: `mock_${Date.now()}` };
   }
   async verifyBvnWithSelfie(bvn: string, selfie: Buffer): Promise<NinResult> { return this.verifyNinWithSelfie(bvn); }
   async lookupCac(type: 'BN' | 'RC', number: string): Promise<CacResult> {
@@ -61,7 +62,7 @@ class HttpIdentityProvider implements IdentityProvider {
       firstName: e.first_name ?? e.firstName, lastName: e.last_name ?? e.lastName ?? e.surname, middleName: e.middle_name,
       dob: e.date_of_birth ?? e.dob,
       faceMatchScore: normScore(e.selfie_verification?.confidence_value ?? e.face_match?.score),
-      livenessScore: normScore(e.liveness?.score ?? 1),
+      livenessScore: normScore(e.liveness?.score),
       ref: r.reference ?? r.id,
     };
   }
@@ -70,7 +71,7 @@ class HttpIdentityProvider implements IdentityProvider {
     const e = r.entity ?? r.data ?? r;
     return {
       found: !!(e.first_name ?? e.firstName), firstName: e.first_name ?? e.firstName, lastName: e.last_name ?? e.lastName, middleName: e.middle_name,
-      dob: e.date_of_birth ?? e.dob, faceMatchScore: normScore(e.selfie_verification?.confidence_value ?? e.face_match?.score), livenessScore: normScore(e.liveness?.score ?? 1), ref: r.reference ?? r.id,
+      dob: e.date_of_birth ?? e.dob, nin: e.nin, faceMatchScore: normScore(e.selfie_verification?.confidence_value ?? e.face_match?.score), livenessScore: normScore(e.liveness?.score), ref: r.reference ?? r.id,
     };
   }
   async lookupCac(type: 'BN' | 'RC', number: string): Promise<CacResult> {
@@ -82,7 +83,7 @@ class HttpIdentityProvider implements IdentityProvider {
     };
   }
 }
-const normScore = (v: any) => v == null ? undefined : (v > 1 ? v / 100 : v);
+const normScore = (v: unknown) => typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100 ? undefined : (v > 1 ? v / 100 : v);
 
 import { DojahIdentityProvider } from './dojah';
 

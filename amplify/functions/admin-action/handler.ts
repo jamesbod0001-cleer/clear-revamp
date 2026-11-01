@@ -13,10 +13,14 @@ import { can, roleOf, DUAL_APPROVAL, type Permission, type Role } from '../share
 import { appendDeliveryEvent } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
 import { promoteToNin } from '../shared/kyc.utils';
+import { claimIdentity } from '../shared/identity-policy';
 import { finalizeCancel, agreedCancelReason } from '../shared/cancel';
 import { moveAgreement } from '../shared/agreement-state';
 import { samePayload, useApproval } from '../shared/approvals';
 import { refreshTrust } from '../shared/trust';
+import { staffSecurity, enforceLinkedAccount, sourceIp, offShift, ipAllowed, JIT_PERMISSIONS, staffSessionKey, parseJson } from '../shared/staff-security';
+import { requireReleaseAuthentication } from '../shared/release-auth';
+import { createHash } from 'node:crypto';
 
 const logger = new Logger({ serviceName: 'admin-action' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -33,8 +37,9 @@ async function uname(sub: string) {
 }
 const ROLES: Role[] = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'];
 
-type Ctx = { sub: string; name: string; role: Role; overrides: any; p: any; reason?: string | null };
-type Def = { perm: Permission; sensitive?: boolean; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any }> };
+type Ctx = { sub: string; name: string; role: Role; overrides: any; permanent: any; staff: any; event: any; ip?: string; p: any; reason?: string | null };
+type Def = { perm: Permission; sensitive?: boolean; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
+const MONEY_ACTIONS = new Set(['dispute.decide', 'refund.issue', 'cancel.approve', 'fee.waive', 'payout.retry', 'payout.changeDestination', 'release.unblock', 'dataExport.fulfil']);
 
 /**
  * adminAction(action, payload, reason). Every call: role check → (four-eyes if required) → run → audit log.
@@ -46,14 +51,32 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   const { data: me } = await client.models.StaffMember.get({ id: sub });
   if (!role || !me || me.status !== 'ACTIVE') fail('FORBIDDEN', 'Staff account inactive.');
   await requireTotp(sub);
-  const { action, reason } = event.arguments;
-  const p = typeof event.arguments.payload === 'string' ? JSON.parse(event.arguments.payload) : (event.arguments.payload ?? {});
+  let { action, reason } = event.arguments;
+  let p = typeof event.arguments.payload === 'string' ? JSON.parse(event.arguments.payload) : (event.arguments.payload ?? {});
+  if (action === 'approval.execute') {
+    const { data: ap } = await client.models.ApprovalRequest.get({ id: p.id });
+    if (!ap || ap.requestedById !== sub || ap.status !== 'APPROVED' || ap.expiresAt! <= new Date().toISOString()) fail('NOT_APPROVED');
+    action = ap.action; reason = reason || ap.reason;
+    p = { ...parseJson(ap.payload), approvalId: ap.id };
+  }
   const def = ACTIONS[action];
   if (!def) fail('UNKNOWN_ACTION');
-  const overrides = typeof me.permissionOverrides === 'string' ? JSON.parse(me.permissionOverrides) : me.permissionOverrides;
+  const security = await staffSecurity(client, event, me, role);
+  const { overrides, permanent, policy } = security;
   if (!can(role, def.perm, overrides)) fail('FORBIDDEN', `Your role (${role}) can’t ${action}.`);
   if (def.sensitive && !reason?.trim()) fail('REASON_REQUIRED', 'Add a reason — sensitive actions are audited.');
-  const ctx: Ctx = { sub, name: me.name, role, overrides, p, reason };
+  const ctx: Ctx = { sub, name: me.name, role, overrides, permanent, staff: me, event, ip: sourceIp(event), p, reason };
+  if (def.sensitive && policy.blockLinkedAccounts) await enforceLinkedAccount(client, me, action, p);
+  if (MONEY_ACTIONS.has(action) && policy.requireMoneyReauth) {
+    const { data: elevated } = await client.models.StaffElevation.get({ id: staffSessionKey(event) });
+    if (!elevated || elevated.staffId !== sub || !Number.isFinite(Date.parse(elevated.expiresAt)) || Date.parse(elevated.expiresAt) <= Date.now()) fail('REAUTH_REQUIRED', 'Confirm your password and authenticator code in Access & security.');
+  }
+  const outsideShift = offShift(me.shift);
+  if (def.sensitive) {
+    const attempt = await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: `attempt:${action}`, reason, sensitive: true, ip: ctx.ip, offShift: outsideShift, createdAt: new Date().toISOString() });
+    if (attempt.errors?.length || !attempt.data) fail('AUDIT_FAILED');
+    if (outsideShift && policy.alertOffShift) await client.models.ExceptionCase.create({ kind: 'INSIDER_RISK', severity: 'HIGH', status: 'OPEN', userId: sub, summary: `Sensitive staff action outside shift: ${action}`, suggestedAction: 'Review the staff audit log and confirm this access was expected.', createdAt: new Date().toISOString() });
+  }
 
   // Refund limit per staff member
   if (action === 'dispute.decide' || action === 'refund.issue') {
@@ -74,7 +97,7 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   const out = await def.run(ctx);
   await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action, targetType: out.target?.[0], targetId: out.target?.[1], before: JSON.stringify(out.before ?? null), after: JSON.stringify(out.after ?? null), reason, sensitive: !!def.sensitive, createdAt: new Date().toISOString() });
   logger.info('admin action', { action, sub, target: out.target });
-  return { ok: true, message: out.message, data: JSON.stringify(out.data ?? null) };
+  return { ok: !out.pendingApprovalId, message: out.message, pendingApprovalId: out.pendingApprovalId, data: JSON.stringify(out.data ?? null) };
 };
 
 async function queueApproval(c: Ctx, action: string, payload: any, why: string) {
@@ -98,12 +121,74 @@ async function requireTotp(sub: string) {
 const notSelf = (c: Ctx, id: string) => { if (id === c.sub) fail('SELF_CHANGE', 'Ask another admin to change your own access.'); };
 
 const ACTIONS: Record<string, Def> = {
+  'session.elevate': { perm: 'access.request', run: async c => {
+    await requireReleaseAuthentication(c.sub, c.p.password, c.p.totp, cognito, true);
+    const input = { id: staffSessionKey(c.event), staffId: c.sub, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString() };
+    const existing = await client.models.StaffElevation.get({ id: input.id });
+    const written = existing.data ? await client.models.StaffElevation.update(input) : await client.models.StaffElevation.create(input);
+    if (written.errors?.length) fail('SECURITY_UNAVAILABLE');
+    return { message: 'Identity confirmed for 15 minutes.', data: { expiresAt: input.expiresAt } };
+  } },
+  'session.registerDevice': { perm: 'access.request', run: async c => {
+    if (!/^[a-f0-9]{64}$/.test(c.p.installationId ?? '')) fail('INVALID_DEVICE');
+    await client.models.StaffMember.update({ id: c.sub, deviceInstallationHash: createHash('sha256').update(`device:${c.p.installationId}`).digest('hex') });
+    return { message: 'Device registered.' };
+  } },
+  'access.request': { perm: 'access.request', sensitive: true, run: async c => {
+    if (!JIT_PERMISSIONS.includes(c.p.permission) || ![15, 30, 60].includes(c.p.minutes)) fail('INVALID_ACCESS_REQUEST');
+    if (c.permanent[c.p.permission] === false) fail('EXPLICITLY_DENIED');
+    if (can(c.role, c.p.permission, c.permanent)) fail('ALREADY_ALLOWED', 'You already have this permission.');
+    return queueApproval(c, 'access.grant', { permission: c.p.permission, minutes: c.p.minutes }, 'Temporary access requires a second authorized admin');
+  } },
+  'access.revoke': { perm: 'access.request', sensitive: true, run: async c => {
+    const grant = await get(client.models.StaffAccessGrant, c.p.id);
+    if (grant.staffId !== c.sub && !can(c.role, 'team.manage', c.permanent)) fail('FORBIDDEN');
+    await client.models.StaffAccessGrant.update({ id: grant.id, status: 'REVOKED' });
+    return { message: 'Access revoked.', target: ['StaffAccessGrant', grant.id] };
+  } },
+  'security.configure': { perm: 'team.manage', sensitive: true, run: async c => {
+    if (c.role !== 'SUPER_ADMIN') fail('FORBIDDEN');
+    const { officeOnly, allowedCidrs, blockLinkedAccounts, alertOffShift, requireMoneyReauth } = c.p;
+    if (![officeOnly, blockLinkedAccounts, alertOffShift, requireMoneyReauth].every(v => typeof v === 'boolean') || !Array.isArray(allowedCidrs) || allowedCidrs.length > 50) fail('INVALID_POLICY');
+    if (officeOnly && !ipAllowed(c.ip, allowedCidrs)) fail('WOULD_LOCK_OUT', 'The approved networks must include your current office/VPN address.');
+    const input = { id: 'default', officeOnly, allowedCidrs, blockLinkedAccounts, alertOffShift, requireMoneyReauth };
+    const old = await client.models.StaffSecurityPolicy.get({ id: 'default' });
+    const result = old.data ? await client.models.StaffSecurityPolicy.update(input) : await client.models.StaffSecurityPolicy.create(input);
+    if (result.errors?.length || !result.data) fail('SECURITY_UNAVAILABLE');
+    return { message: 'Security policy updated.', target: ['StaffSecurityPolicy', 'default'] };
+  } },
+  'staff.linkCustomer': { perm: 'account.actions', sensitive: true, run: async c => {
+    if (!can(c.role, 'team.manage', c.permanent) || c.p.staffId === c.sub) fail('FORBIDDEN');
+    await get(client.models.User, c.p.userId); await get(client.models.StaffMember, c.p.staffId);
+    await client.models.StaffMember.update({ id: c.p.staffId, customerUserId: c.p.userId });
+    return { message: 'Employee customer account linked.', target: ['StaffMember', c.p.staffId] };
+  } },
   // ----- approvals -----
   'approval.decide': { perm: 'team.manage', sensitive: true, run: async (c) => {
+    if (typeof c.p.approve !== 'boolean') fail('INVALID_DECISION');
     const ap = await get(client.models.ApprovalRequest, c.p.id);
     if (ap.requestedById === c.sub) fail('SELF_APPROVAL', 'A different admin must approve this.');
-    if (ap.status !== 'PENDING' || ap.expiresAt < new Date().toISOString()) fail('NOT_PENDING');
-    await client.models.ApprovalRequest.update({ id: ap.id, status: c.p.approve ? 'APPROVED' : 'REJECTED', decidedById: c.sub, decidedAt: new Date().toISOString() });
+    if (ap.status !== 'PENDING' || !Number.isFinite(Date.parse(ap.expiresAt)) || Date.parse(ap.expiresAt) <= Date.now()) fail('NOT_PENDING');
+    if (c.p.approve) {
+      if (ap.action === 'security.configure' && c.role !== 'SUPER_ADMIN') fail('FORBIDDEN');
+      const requested = parseJson(ap.payload);
+      const needed = ap.action === 'access.grant' ? requested.permission : ACTIONS[ap.action]?.perm;
+      if (!needed || !can(c.role, needed, c.permanent)) fail('FORBIDDEN', 'You cannot approve access or actions you do not permanently hold.');
+      if (ap.action === 'access.grant') {
+        if (!JIT_PERMISSIONS.includes(requested.permission) || ![15, 30, 60].includes(requested.minutes)) fail('INVALID_ACCESS_REQUEST');
+        const grant = { id: ap.id, staffId: ap.requestedById, permission: requested.permission, approvedById: c.sub,
+          expiresAt: new Date(Date.now() + requested.minutes * 60_000).toISOString(), status: 'ACTIVE' as const, createdAt: new Date().toISOString() };
+        const claimed = await client.models.StaffAccessGrant.create(grant);
+        if (claimed.errors?.length) {
+          const old = await client.models.StaffAccessGrant.get({ id: ap.id });
+          if (old.data?.approvedById !== c.sub) fail('CHANGED');
+        }
+      }
+    }
+    const decided = await client.graphql({ query: `mutation DecideApproval($input: UpdateApprovalRequestInput!, $condition: ModelApprovalRequestConditionInput) { updateApprovalRequest(input: $input, condition: $condition) { id } }`, variables: {
+      input: { id: ap.id, status: c.p.approve ? 'APPROVED' : 'REJECTED', decidedById: c.sub, decidedAt: new Date().toISOString() }, condition: { status: { eq: 'PENDING' } },
+    } }) as any;
+    if (decided.errors?.length) fail('CHANGED', 'Another reviewer already decided this request.');
     return { message: c.p.approve ? 'Approved — the requester can now run it.' : 'Rejected', target: ['ApprovalRequest', ap.id] };
   } },
 
@@ -111,8 +196,10 @@ const ACTIONS: Record<string, Def> = {
   'kyc.approve': { perm: 'kyc.review', sensitive: true, run: async (c) => {
     const v = await get(client.models.IdentityVerification, c.p.id);
     if (v.status !== 'MANUAL_REVIEW') fail('NOT_IN_REVIEW');
+    if (!v.adultVerified || !v.canonicalHash || !v.legalFirstName || !v.legalLastName || !Number.isFinite(v.livenessScore) || v.livenessScore < 0.8) fail('REVERIFY_REQUIRED', 'The customer must repeat verification with age, identity-link and liveness evidence.');
+    if (!(await claimIdentity(client, v.canonicalHash, v.userId))) fail('IDENTITY_IN_USE');
     await client.models.IdentityVerification.update({ id: v.id, status: 'VERIFIED', reviewedById: c.sub, reviewNote: c.reason });
-    await promoteToNin(client, v.userId, c.p.legalFirstName, c.p.legalLastName);
+    await promoteToNin(client, v.userId, v.legalFirstName, v.legalLastName);
     return { message: 'NIN approved · limit raised to ₦1m', target: ['User', v.userId] };
   } },
   'kyc.reject': { perm: 'kyc.review', sensitive: true, run: async (c) => {

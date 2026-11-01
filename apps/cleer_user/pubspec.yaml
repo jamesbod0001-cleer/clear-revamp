@@ -29,6 +29,8 @@ resolution: workspace
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
   local_auth: ^2.3.0
   qr_flutter: ^4.1.0
   geolocator: ^13.0.1

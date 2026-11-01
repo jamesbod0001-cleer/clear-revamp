@@ -174,6 +174,7 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
 
   Future<PaginatedResult<Agreement>> queryUserAgreementsByStatus({
     required AgreementStatus status,
+    bool closed = false,
     int limit = 20,
     GraphQLRequest<PaginatedResult<Agreement>>? nextRequest,
   }) async {
@@ -261,11 +262,13 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
   ''';
 
     final request = GraphQLRequest<PaginatedResult<Agreement>>(
-      document: graphQLDocument,
-      variables: {'status': status.name, 'limit': limit},
+      document: closed ? graphQLDocument
+          .replaceFirst(r'query AgreementsByStatus($status: AgreementStatus!', r'query ClosedAgreements($filter: ModelAgreementFilterInput')
+          .replaceFirst(r'agreementsByStatus(status: $status, sortDirection: DESC,', r'listAgreements(filter: $filter,') : graphQLDocument,
+      variables: {if (closed) 'filter': {'or': [for (final value in ['RELEASED', 'CANCELLED', 'REJECTED']) {'status': {'eq': value}}]} else 'status': status.name, 'limit': limit},
       authorizationMode: APIAuthorizationType.userPools,
       modelType: const PaginatedModelType(Agreement.classType),
-      decodePath: 'agreementsByStatus',
+      decodePath: closed ? 'listAgreements' : 'agreementsByStatus',
     );
     final response = await _amplifyAPI.query(request: request).response;
     return validateRequiredResponse(response);

@@ -1,5 +1,6 @@
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/ui/pages/cancellations_page.dart';
+import 'package:cleer_admin/ui/pages/access_security_page.dart';
 import 'package:cleer_admin/ui/pages/deliveries_page.dart';
 import 'package:cleer_admin/ui/pages/disputes_page.dart';
 import 'package:cleer_admin/ui/pages/exceptions_page.dart';
@@ -20,10 +21,18 @@ class NavItem {
   final String path, label;
   final IconData icon;
   final String? permission; // null = every staff member
+
+  bool visibleTo(StaffSession session) => switch (path) {
+    '/disputes' => ['support.reply', 'dispute.decide', 'refund.issue', 'risk.manage'].any(session.can),
+    '/deliveries' => ['delivery.manage', 'risk.manage'].any(session.can),
+    '/team' => ['team.manage', 'audit.read'].any(session.can),
+    _ => permission == null || session.can(permission!),
+  };
 }
 
 final navItems = [
   NavItem('/overview', 'Overview', Icons.space_dashboard_outlined, null),
+  NavItem('/access', 'Access & security', Icons.admin_panel_settings_outlined, null),
   NavItem('/transactions', 'Transactions', Icons.swap_horiz, null),
   NavItem('/disputes', 'Disputes', Icons.gavel_outlined, 'support.reply'),
   NavItem('/cancellations', 'Cancellations', Icons.undo, 'refund.issue'),
@@ -41,7 +50,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
         final s = ref.read(sessionProvider).value;
         if (s == null) return null;
         final item = navItems.where((n) => state.uri.path.startsWith(n.path)).firstOrNull;
-        if (item?.permission != null && !s.can(item!.permission!) && !(item.path == '/team' && s.can('audit.read'))) return '/overview';
+        if (item != null && !item.visibleTo(s)) return '/overview';
         return null;
       },
       routes: [
@@ -49,6 +58,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
           builder: (context, state, child) => AdminShell(location: state.uri.path, child: child),
           routes: [
             GoRoute(path: '/overview', builder: (_, __) => OverviewPage()),
+            GoRoute(path: '/access', builder: (_, __) => const AccessSecurityPage()),
             GoRoute(path: '/transactions', builder: (_, __) => TransactionsPage(), routes: [
               GoRoute(path: ':id', builder: (_, s) => TransactionDetailPage(id: s.pathParameters['id']!)),
             ]),

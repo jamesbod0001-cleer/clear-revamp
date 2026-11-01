@@ -18,6 +18,7 @@ import { moveAgreement } from '../shared/agreement-state';
 import { evaluateCharge, isChargeSuccessful, verifyAgreementFunding } from '../shared/funding-check';
 import { createFundingDeps } from '../shared/funding-deps';
 import { getAccessToken, verifyCharge } from '../shared/flutterwave.client';
+import { requireReleaseAuthentication } from '../shared/release-auth';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -41,6 +42,29 @@ export const handler = async (event: any): Promise<string> => {
   const now = Date.now();
 
   switch (event.arguments.action) {
+    case 'releaseFunds': {
+      const { data: agreement } = await client.models.Agreement.get({ id: input.agreementId });
+      if (!agreement || !isBuyer(agreement, sub)) fail('FORBIDDEN', 'Only the buyer can release funds.');
+      const to = 'PROCESSING_RELEASE';
+      const change = { id: agreement.id, status: to };
+      refuse(checkAgreementUpdate(change, agreement as any, sub));
+      if (agreement.status === to) return JSON.stringify({ id: agreement.id });
+      // Reauthentication is bound to the caller and this operation; a local biometric flag cannot bypass it.
+      await requireReleaseAuthentication(sub, input.password, input.totp);
+      if (input.milestoneId) {
+        const { data: milestone } = await client.models.Milestone.get({ id: input.milestoneId });
+        if (!milestone || milestone.agreementId !== agreement.id || agreement.activeMilestoneId !== milestone.id) fail('NOT_FOUND');
+        refuse(checkMilestoneUpdate({ id: milestone.id, status: to }, milestone as any, agreement as any, sub));
+        const result: any = await client.graphql({ query: `mutation ReleaseMilestone($input: UpdateMilestoneInput!, $condition: ModelMilestoneConditionInput) { updateMilestone(input: $input, condition: $condition) { id } }`, variables: {
+          input: { id: milestone.id, status: to, lastUpdatedBy: sub, ...milestonePatch({ status: to }, milestone as any, now) }, condition: { status: { eq: milestone.status } },
+        } });
+        if (result.errors?.length) fail('CHANGED', 'This milestone changed. Refresh and try again.');
+        return JSON.stringify({ id: milestone.id });
+      }
+      if (agreement.disbursementType === 'MILESTONES') fail('MILESTONE_REQUIRED');
+      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now), sub))) fail('CHANGED');
+      return JSON.stringify({ id: agreement.id });
+    }
     case 'updateAgreement': {
       const { data: stored } = await client.models.Agreement.get({ id: input.id });
       if (!stored || !isParticipant(stored, sub)) fail('NOT_FOUND');
@@ -48,6 +72,7 @@ export const handler = async (event: any): Promise<string> => {
       refuse(checkAgreementUpdate(input, a, sub));
       refuse(deliveryRoleRefusal(input, a, isSeller(a, sub)));
       const to = input.status ?? a.status;
+      if (to === 'PROCESSING_RELEASE' && a.status !== to) fail('REAUTH_REQUIRED', 'Use the release confirmation flow.');
       if (needsVerifiedFunding(a.status, to)) {
         const funding = await verifyAgreementFunding(a, createFundingDeps(client, await token(), env.AMPLIFY_DATA_BUSINESS_ENV!));
         if (!funding.ok) fail('PAYMENT_NOT_CONFIRMED', 'We haven’t received confirmation of this payment yet.');
@@ -60,6 +85,7 @@ export const handler = async (event: any): Promise<string> => {
       const { data: stored } = await client.models.Milestone.get({ id: input.id });
       if (!stored || !(stored.participants ?? []).includes(sub)) fail('NOT_FOUND');
       const { data: parent } = await client.models.Agreement.get({ id: stored!.agreementId });
+      if (input.status === 'PROCESSING_RELEASE' && stored.status !== input.status) fail('REAUTH_REQUIRED', 'Use the release confirmation flow.');
       refuse(checkMilestoneUpdate(input, stored as any, parent as any, sub));
       const { errors } = await client.models.Milestone.update({ id: stored!.id, status: input.status ?? stored!.status, lastUpdatedBy: sub, ...milestonePatch(input, stored as any, now) });
       if (errors?.length) fail('CHANGED', 'This milestone just changed. Pull to refresh.');

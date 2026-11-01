@@ -27,11 +27,11 @@ test('AVA answers, using facts and the user\'s screen', async () => {
   claude((req) => { seen = JSON.parse(JSON.stringify(req)); return say('Your money is safe.'); });
   const r: any = await ask('how does escrow work', { screen: '/agreements/details', agreementId: 'a1' });
   assert.equal(r.reply, 'Your money is safe.');
-  assert.match(seen.system, /You are AVA/);
+  assert.match(seen.system, /You are Ada/);
   const text = seen.messages.at(-1).content;
   assert.match(text, /MINE1/);
   assert.match(text, /How escrow works/);
-  assert.equal(db.rows('SupportMessage').at(-1)!.senderName, 'AVA');
+  assert.equal(db.rows('SupportMessage').at(-1)!.senderName, 'Ada');
 });
 
 test('context can\'t expose someone else\'s agreement', async () => {

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer/domain/providers/v6/v6_providers.dart' show abroadSignupProvider;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -62,7 +63,12 @@ class VerifyIdentityScreen extends HookConsumerWidget {
 
     void done() {
       if (signup) {
-        RegistrationSuccessRoute(redirectTo: redirectTo).go(context);
+        final abroad = ref.read(abroadSignupProvider);
+        if (abroad != null) {
+          BankCheckRoute(redirectTo: redirectTo).go(context);
+        } else {
+          CreatePasswordRoute(phoneNumber: user?.phoneNumber ?? '', redirectTo: redirectTo).go(context);
+        }
       } else if (redirectTo != null) {
         context.go(redirectTo!);
       } else {
@@ -111,7 +117,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
     }
 
     final header = signup
-        ? SignupStepHeader(step: 4, onBack: step.value == _Step.enter ? null : reEnter)
+        ? SignupStepHeader(step: 3, onBack: step.value == _Step.enter ? null : reEnter)
         : Row(children: [
             AppBackButton(onPressed: step.value == _Step.enter || step.value == _Step.intro ? null : reEnter),
           ]);
@@ -199,7 +205,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
 _Block _blockFor(IdentityResult r) => switch (r.status) {
       IdentityStatus.manualReview => _Block.review,
       _ => switch (r.reason) {
-          'NIN_IN_USE' || 'BVN_IN_USE' => _Block.dup,
+          'NIN_IN_USE' || 'BVN_IN_USE' || 'IDENTITY_IN_USE' => _Block.dup,
           'FACE_MISMATCH' || 'LIVENESS_FAILED' => _Block.noMatch,
           'NIN_NOT_FOUND' || 'BVN_NOT_FOUND' => _Block.notMe,
           _ => _Block.other,

@@ -2,6 +2,7 @@ import 'package:cleer_admin/l10n/tr.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/ui/widgets/common.dart';
+import 'package:cleer_admin/ui/widgets/dispute_copilot.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
@@ -65,6 +66,8 @@ class DisputeDetailPage extends ConsumerWidget {
               TextButton(onPressed: () => context.go('/transactions/${dp['agreementId']}'), child: Text(tr.openTransaction)),
             ]),
           ),
+          const SizedBox(height: 12),
+          DisputeCopilot(disputeId: id),
           const SizedBox(height: 12),
           if (open) Section(title: tr.decide, child: Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton(onPressed: () async { if (await runAdminAction(context, ref, 'dispute.assign', {'disputeId': id})) refresh(); }, child: Text(tr.assignToMe)),

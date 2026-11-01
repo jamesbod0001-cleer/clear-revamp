@@ -52,6 +52,10 @@ class IdentityResult {
         reason: j['reason'], legalFirstName: j['legalFirstName'], legalLastName: j['legalLastName'], attemptsLeft: j['attemptsLeft']);
 
   String get reasonText => switch (reason) {
+        'UNDERAGE' => 'Cleer is available to people aged 18 or older.',
+        'DOB_UNVERIFIED' => 'We couldn’t confirm your date of birth from the identity provider. Contact support.',
+        'IDENTITY_LINK_REQUIRED' => 'This BVN result cannot be linked to your NIN securely. Please verify with your NIN instead.',
+        'IDENTITY_IN_USE' || 'BVN_IN_USE' => 'This identity is already linked to another Cleer account. Contact support if this is you.',
         'NIN_NOT_FOUND' => 'We couldn’t find that NIN. Check the 11 digits (dial *346# to get it).',
         'NAME_MISMATCH' => 'The name on your NIN doesn’t match your Cleer account. We’ll review it manually.',
         'FACE_MISMATCH' => 'Your selfie didn’t match your NIN photo. Try again in good light, no glasses or cap.',
@@ -142,7 +146,7 @@ class DeliveryEvent {
         'MEETUP_SET' => 'Meetup arranged', 'MEETUP_CHECKIN' => 'Checked in at meetup', 'MEETUP_CHECKLIST' => 'Item checked', 'ISSUE' => 'Problem reported',
         'FAILED' => 'Delivery failed', 'CANCELLED' => 'Delivery cancelled', 'ADMIN_NOTE' => 'Note from Cleer', _ => type };
   String get sourceText => switch (source) {
-        'COURIER_API' => 'Courier', 'RIDER_USSD' => 'Rider · USSD', 'RIDER_SMS' => 'Rider · SMS', 'RIDER_VOICE' => 'Rider · call',
+        'COURIER_API' => 'Courier', 'RIDER_USSD' => 'Rider · USSD', 'RIDER_SMS' => 'Rider · SMS', 'RIDER_VOICE' => 'Rider · call', 'RIDER_WEB' => 'Rider · web',
         'SELLER_APP' => 'Seller', 'BUYER_APP' => 'Buyer', 'PARK_OFFICE' => 'Park office', 'ADMIN' => 'Cleer', _ => 'System' };
 }
 

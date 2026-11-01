@@ -174,11 +174,10 @@ class UserCompletedAgreements extends _$UserCompletedAgreements {
     final currentList = state.value;
     if (currentList == null) return;
 
-    final isReleased = updatedItem.status == AgreementStatus.released;
+    final isReleased = [AgreementStatus.released, AgreementStatus.cancelled, AgreementStatus.rejected].contains(updatedItem.status);
 
     if (!isReleased) {
-      // Completed agreements tab only shows released agreements.
-      // If an agreement in the list changes away from RELEASED, remove it.
+      // Remove agreements that return to an open state.
       final exists = currentList.items.any((i) => i.id == updatedItem.id);
       if (exists) {
         final newItems = currentList.items
@@ -205,30 +204,21 @@ class UserCompletedAgreements extends _$UserCompletedAgreements {
     state = AsyncData(currentList.copyWith(items: newItems));
   }
 
+  bool _loadingMore = false;
   Future<void> loadMore() async {
     final currentList = state.value;
-    if (currentList == null ||
-        !currentList.hasNextPage ||
-        currentList.nextRequest == null) {
-      return;
-    }
-
-    final repository = ref.read(agreementRepositoryProvider);
-    final result = await repository.getUserCompletedAgreements(
-      nextRequest: currentList.nextRequest,
-    );
-
-    if (result.isSuccess()) {
+    if (_loadingMore || currentList == null || !currentList.hasNextPage || currentList.nextRequest == null) return;
+    _loadingMore = true;
+    try {
+      final result = await ref.read(agreementRepositoryProvider).getUserCompletedAgreements(nextRequest: currentList.nextRequest);
+      if (!ref.mounted) return;
       final nextPage = result.getOrThrow();
-      state = AsyncData(
-        currentList.copyWith(
-          items: [...currentList.items, ...nextPage.items],
-          hasNextPage: nextPage.hasNextPage,
-          nextRequest: nextPage.nextRequest,
-        ),
-      );
-    }
+      final latest = state.value ?? currentList;
+      final byId = {for (final item in [...latest.items, ...nextPage.items]) item.id: item};
+      state = AsyncData(latest.copyWith(items: byId.values.toList(), hasNextPage: nextPage.hasNextPage, nextRequest: nextPage.nextRequest));
+    } finally { _loadingMore = false; }
   }
+
 }
 
 @Riverpod(retry: noRetry)

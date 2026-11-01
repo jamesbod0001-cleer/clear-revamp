@@ -56,14 +56,19 @@ class ShipmentDetailPage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reveal = useState(false);
+    final revealReason = useState<String?>(null);
     final s = ref.watch(sessionProvider).value;
     return PageScaffold(
       title: tr.delivery,
       actions: [
-        if (s?.can('pii.reveal') == true) TextButton(onPressed: () => reveal.value = !reveal.value, child: Text(reveal.value ? tr.hidePhone : tr.revealPhoneAudited)),
+        if (s?.can('pii.reveal') == true) TextButton(onPressed: () async {
+          if (reveal.value) { reveal.value = false; revealReason.value = null; return; }
+          final reason = await requestDataRevealReason(context);
+          if (reason != null && context.mounted) { revealReason.value = reason; reveal.value = true; }
+        }, child: Text(reveal.value ? tr.hidePhone : tr.revealPhoneAudited)),
         IconButton(onPressed: () => context.go('/deliveries'), icon: const Icon(Icons.close)),
       ],
-      child: AdminView(view: 'shipment', params: {'id': id, 'reveal': reveal.value}, builder: (context, d, refresh) {
+      child: AdminView(view: 'shipment', params: {'id': id, 'reveal': reveal.value, if (revealReason.value != null) 'reason': revealReason.value}, builder: (context, d, refresh) {
         final sh = Map<String, dynamic>.from(d['shipment']);
         return ListView(children: [
           Section(title: '${sh['method']} · ${sh['provider'] ?? sh['busCompany'] ?? sh['riderName'] ?? ''}', trailing: Pill('${sh['status']}', tone: toneFor(sh['status'])), child: Wrap(spacing: 16, runSpacing: 8, children: [

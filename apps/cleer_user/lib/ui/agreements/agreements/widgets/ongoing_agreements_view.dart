@@ -203,6 +203,7 @@ class _OngoingFiltersRow extends ConsumerWidget {
                     l10n.awaitingOtherParty,
                   OngoingAgreementFilter.sending => l10n.sending,
                   OngoingAgreementFilter.receiving => l10n.receiving,
+                  OngoingAgreementFilter.disputed => l10n.inDispute,
                 };
               }
 

@@ -27,7 +27,7 @@ export const handler: Schema["askSupportAgent"]["functionHandler"] = async (even
   const { data: thread } = await client.models.SupportThread.get({ id: threadId });
   if (!thread || thread.userId !== userId) throw new Error('NOT_FOUND|Conversation not found.');
   const now = () => new Date().toISOString();
-  const say = (text: string) => client.models.SupportMessage.create({ threadId, sender: 'AI', senderName: 'AVA', text, participants: thread.participants, createdAt: now() });
+  const say = (text: string) => client.models.SupportMessage.create({ threadId, sender: 'AI', senderName: 'Ada', text, participants: thread.participants, createdAt: now() });
 
   const check = evaluateUserMessage(message);
   if (check.allowed === false && check.reason === 'empty') throw new Error('EMPTY|Type a message first.');
@@ -44,7 +44,7 @@ export const handler: Schema["askSupportAgent"]["functionHandler"] = async (even
   const past = await listAll<any>((nextToken) => client.models.SupportMessage.supportMessagesByThread({ threadId }, { sortDirection: 'DESC', limit: 200, nextToken }));
   const dayStart = new Date(Date.now() - 86_400_000).toISOString();
   if (past.filter((m) => m.sender === 'USER' && (m.createdAt ?? '') >= dayStart).length > RULES.support.maxMessagesPerDay) {
-    const reply = 'You’ve reached today’s limit for AVA. Tap Talk to a person if you still need help.';
+    const reply = 'You’ve reached today’s limit for Ada. Tap Talk to a person if you still need help.';
     await say(reply);
     return { reply, handoff: false, actions: [] };
   }
@@ -112,7 +112,7 @@ export const handler: Schema["askSupportAgent"]["functionHandler"] = async (even
     const result = await runAva(history, runTool);
     if (result.refused) {
       handoff = true;
-      await client.models.SupportThread.update({ id: threadId, status: 'WAITING_HUMAN', subject: 'AVA couldn’t answer' });
+      await client.models.SupportThread.update({ id: threadId, status: 'WAITING_HUMAN', subject: 'Ada couldn’t answer' });
     }
     reply = result.text ? scrubAssistantReply(result.text) : '';
   } catch (error) {

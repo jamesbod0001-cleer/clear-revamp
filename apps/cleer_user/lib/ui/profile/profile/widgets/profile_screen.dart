@@ -124,7 +124,7 @@ class ProfileScreen extends ConsumerWidget {
         _Item(PhosphorIcons.password(PhosphorIconsStyle.duotone), tr.changePasswordLabel, '', c.infoLight, c.secondary,
             () => guestGuard(context, ref, () => ChangePasswordRoute().push(context))),
         _Item(PhosphorIcons.deviceMobile(PhosphorIconsStyle.duotone), tr.signedInDevices, tr.manageYourDevices, c.infoLight, c.secondary,
-            () => guestGuard(context, ref, () => AccountSecurityRoute().push(context))),
+            () => guestGuard(context, ref, () => const SignedInDevicesRoute().push(context))),
       ]),
       (tr.preferencesSection, [
         _Item(PhosphorIcons.bellRinging(PhosphorIconsStyle.duotone), tr.notificationsLabel, tr.pushSmsAndEmail, AppColors.amberTint, c.warning,

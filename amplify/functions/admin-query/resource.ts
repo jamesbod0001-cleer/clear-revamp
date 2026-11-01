@@ -8,6 +8,8 @@ export const adminQuery = defineFunction({
   timeoutSeconds: 30,
   resourceGroupName: 'data',
   environment: {
+    ADMIN_COPILOT_MODEL_ID: process.env.ADMIN_COPILOT_MODEL_ID || 'eu.anthropic.claude-sonnet-4-6',
+    SUPPORT_LLM_REGION: process.env.SUPPORT_LLM_REGION || '',
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
   },
 });

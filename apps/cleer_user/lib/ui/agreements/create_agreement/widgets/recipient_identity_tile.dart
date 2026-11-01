@@ -77,15 +77,10 @@ class RecipientIdentityTile extends HookConsumerWidget {
               ) {
                 if (recipientResolution != null) {
                   bool isRegisteredUser = recipientResolution.isRegisteredUser;
-                  final joinDate = isRegisteredUser
-                      ? recipientResolution.recipient!.createdAt!
-                      : DateTime.now();
-                  final formattedDate = DateFormat('MMM yyyy').format(joinDate);
-
-                  /// TODO: Implement trust score checker here.
-                  // final int trustScore = resolution.recipient?.trustScore ?? 100;
-                  final int trustScore = 100;
-                  final bool lowTrustScore = trustScore < 40;
+                  final joinDate = recipientResolution.recipientJoinedAt ?? recipientResolution.recipient?.createdAt;
+                  final formattedDate = joinDate == null ? '—' : DateFormat('MMM yyyy').format(joinDate);
+                  final trustScore = recipientResolution.trustScore;
+                  final bool lowTrustScore = trustScore != null && trustScore < 40;
 
                   return Column(
                     children: [
@@ -172,7 +167,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                                             ),
                                             Gap(Dimens.spacing.sp4),
                                             Text(
-                                              '$trustScore',
+                                              trustScore == null ? l10n.trustScoreUnavailable : '$trustScore',
                                               style: context.typo.bodySmall
                                                   .copyWith(
                                                     color: lowTrustScore
@@ -227,7 +222,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                                         ),
                                         Gap(Dimens.spacing.sp6),
                                         Text(
-                                          l10n.lowTrustScoreWarning(trustScore),
+                                          l10n.lowTrustScoreWarning(trustScore ?? 0),
                                           style: context.typo.bodyMedium
                                               .copyWith(
                                                 fontWeight:

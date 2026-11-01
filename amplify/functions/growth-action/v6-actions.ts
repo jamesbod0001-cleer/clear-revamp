@@ -5,6 +5,7 @@ import { RULES } from '../shared/rules';
 import { nigerianBanks } from '../shared/banks';
 import { buildStatement } from '../shared/statement';
 import { cancelAction } from '../shared/cancel';
+import { notificationPreferences, notificationAvailability } from '../shared/notification-preferences';
 
 /**
  * v6 growthAction actions. Wire from growth-action/handler.ts `default:` branch:
@@ -21,6 +22,37 @@ export async function v6Action(client: any, me: any, sub: string, action: string
   // v7 · cancellation & refunds (shared/cancel.ts)
   if (['acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
   switch (action) {
+    case 'registerDevice': {
+      if (!/^[a-f0-9]{64}$/.test(p.installationId ?? '')) fail('INVALID_DEVICE');
+      const result = await client.models.User.update({ id: sub, deviceInstallationHash: sha(`device:${p.installationId}`) });
+      if (result.errors?.length) fail('DEVICE_REGISTRATION_FAILED');
+      return { ok: true };
+    }
+    case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability() };
+    case 'notificationSet': {
+      const channels = ['push', 'email', 'sms'];
+      if (!channels.includes(p.channel) || typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
+      if (p.enabled && !notificationAvailability()[p.channel as 'push' | 'email' | 'sms']) fail('CHANNEL_UNAVAILABLE', 'This notification channel is not available yet.');
+      if (p.enabled && p.channel === 'email' && (!me.email || !me.isEmailVerified)) fail('VERIFY_EMAIL', 'Verify your email before enabling email updates.');
+      // Separate fields inside AWSJSON would otherwise race on independent switches. Use a conditional snapshot.
+      const preferences = { ...notificationPreferences(me.notificationPreferences), [p.channel]: p.enabled };
+      const version = me.notificationPreferencesVersion;
+      const condition = version == null ? { notificationPreferencesVersion: { attributeExists: false } } : { notificationPreferencesVersion: { eq: version } };
+      const result = await client.graphql({ query: `mutation SetNotifications($input: UpdateUserInput!, $condition: ModelUserConditionInput) { updateUser(input: $input, condition: $condition) { id } }`, variables: { input: { id: sub, notificationPreferences: JSON.stringify(preferences), notificationPreferencesVersion: (version ?? 0) + 1 }, condition } });
+      if (result.errors?.length) fail('CHANGED', 'Your settings changed. Refresh and try again.');
+      return { preferences, available: notificationAvailability() };
+    }
+    case 'recipientTrust': {
+      if (!/^\d{10}$/.test(p.accountNumber ?? '') || !/^[A-Za-z0-9_-]{2,12}$/.test(p.bankCode ?? '')) fail('INVALID_ACCOUNT');
+      const destination = await client.models.PayoutDestination.get({ accountNumber: p.accountNumber, bankCode: p.bankCode });
+      if (destination.errors?.length) fail('LOOKUP_FAILED');
+      if (!destination.data?.userId) return { registered: false, trustScore: null, joinedAt: null };
+      if (destination.data.userId === sub) fail('SELF_TRANSFER', 'You can’t send money to yourself.');
+      const user = await client.models.User.get({ id: destination.data.userId });
+      if (user.errors?.length) fail('LOOKUP_FAILED');
+      const score = user.data?.trustScore;
+      return { registered: !!user.data, trustScore: Number.isInteger(score) && score >= 0 && score <= 100 ? score : null, joinedAt: user.data?.createdAt ?? null };
+    }
     // ---------------- F6 trusted person ----------------
     case 'trustedCreate':
     case 'trustedUpdate': {

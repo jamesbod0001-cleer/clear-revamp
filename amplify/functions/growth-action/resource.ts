@@ -1,5 +1,6 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv } from '../shared/business-env';
+import { pinpointAppId } from '../../config';
 
 export const growthAction = defineFunction({
   name: 'growth-action',
@@ -8,6 +9,8 @@ export const growthAction = defineFunction({
   timeoutSeconds: 30,
   resourceGroupName: 'data',
   environment: {
+    PINPOINT_APP_ID: pinpointAppId(),
+    NOTIFICATION_FROM_EMAIL: process.env.NOTIFICATION_FROM_EMAIL || '',
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
     MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
     MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',

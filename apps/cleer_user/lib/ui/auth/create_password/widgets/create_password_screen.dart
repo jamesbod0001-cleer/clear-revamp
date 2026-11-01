@@ -42,7 +42,7 @@ class CreatePasswordScreen extends HookConsumerWidget {
     final bool isRedirectingOrSyncing = ref
         .watch(authUseCaseProvider)
         .maybeWhen(
-          data: (state) => state is SignedIn,
+          data: (state) => state is SignedIn && !state.requiresPasswordSetup,
           loading: () => true,
           orElse: () => false,
         );
@@ -75,7 +75,7 @@ class CreatePasswordScreen extends HookConsumerWidget {
                           ? Dimens.spacing.sp16
                           : Dimens.spacing.sp56,
                     ),
-                    const SignupStepHeader(step: 3),
+                    const SignupStepHeader(step: 4),
                     Gap(
                       context.isMobile
                           ? Dimens.spacing.sp24

@@ -16,6 +16,10 @@ export const IdentityVerification = a.model({
   idType: a.enum(['NIN', 'BVN']),
   ninLast4: a.string(),
   ninHash: a.string(),          // HMAC-SHA256(nin, NIN_PEPPER) — dedupe across accounts, never the raw NIN
+  canonicalHash: a.string(),
+  adultVerified: a.boolean(),
+  legalFirstName: a.string(),
+  legalLastName: a.string(),
   provider: a.string(),
   providerRef: a.string(),
   status: a.enum(['PENDING', 'VERIFIED', 'FAILED', 'MANUAL_REVIEW']),

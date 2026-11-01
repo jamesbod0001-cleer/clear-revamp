@@ -36,7 +36,7 @@ class SupportMessage {
 }
 
 class SupportChatState {
-  const SupportChatState({this.threadId, this.messages = const [], this.isTyping = false, this.isHuman = false, this.actions = const [], this.agentName = 'AVA', this.error});
+  const SupportChatState({this.threadId, this.messages = const [], this.isTyping = false, this.isHuman = false, this.actions = const [], this.agentName = 'Ada', this.error});
   final String? threadId;
   final List<SupportMessage> messages;
   final bool isTyping;

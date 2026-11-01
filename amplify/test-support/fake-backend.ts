@@ -6,6 +6,8 @@ function matches(row: Row, filter?: Row): boolean {
   if (!filter) return true;
   return Object.entries(filter).every(([field, rule]: [string, any]) => {
     if (field === 'or') return rule.some((f: Row) => matches(row, f));
+    if (field === 'and') return rule.every((f: Row) => matches(row, f));
+    if (rule?.attributeExists !== undefined) return (row[field] !== undefined && row[field] !== null) === rule.attributeExists;
     if (rule?.eq !== undefined) return row[field] === rule.eq;
     if (rule?.ne !== undefined) return row[field] !== rule.ne;
     if (rule?.ge !== undefined) return (row[field] ?? '') >= rule.ge;
@@ -59,10 +61,10 @@ export class FakeDb {
       graphql: async ({ query, variables }: Row) => {
         const name = /update(\w+)\(/.exec(query)![1];
         const row = db.table(name).get(variables.input.id);
-        const met = Object.entries(variables.condition ?? {}).every(([f, c]: [string, any]) => c.attributeExists === false ? (row?.[f] ?? null) === null : row?.[f] === c.eq);
+        const met = !!row && matches(row, variables.condition);
         if (!row || !met) return { errors: [{ errorType: 'ConditionalCheckFailedException' }] };
         db.table(name).set(variables.input.id, { ...row, ...variables.input });
-        return { data: {} };
+        return { data: { [`update${name}`]: { ...row, ...variables.input } } };
       },
     };
   }

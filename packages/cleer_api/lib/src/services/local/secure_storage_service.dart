@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -14,6 +15,16 @@ SecureStorageService secureStorageService(Ref ref) {
 class SecureStorageService {
   final FlutterSecureStorage _storage;
   SecureStorageService(this._storage);
+
+  Future<String> installationId() async {
+    const key = 'cleer.installation.id.v1';
+    final existing = await _storage.read(key: key);
+    if (existing != null && RegExp(r'^[a-f0-9]{64}$').hasMatch(existing)) return existing;
+    final random = Random.secure();
+    final value = List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    await _storage.write(key: key, value: value);
+    return value;
+  }
 
   // Constants for Key Management
   static const String _flwTokenKey = "FLW_ACCESS_TOKEN";

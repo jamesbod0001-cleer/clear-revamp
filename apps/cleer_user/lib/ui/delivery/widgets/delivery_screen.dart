@@ -8,6 +8,7 @@ import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show naira;
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
+import 'live_delivery_map.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
@@ -60,6 +61,7 @@ class DeliveryScreen extends ConsumerWidget {
               _SourceStrip(s: s, isSeller: isSeller),
               const Gap(10),
               _Header(s: s),
+              if (s.method == DeliveryMethod.rider || s.method == DeliveryMethod.courier) LiveDeliveryMap(shipment: s, events: st.events),
               const Gap(16),
               _Actions(agreementId: agreementId, s: s, isSeller: isSeller),
               const Gap(20),

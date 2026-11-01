@@ -35,6 +35,7 @@ Future<List<Agreement>> agreementsScreenList(Ref ref) async {
     OngoingAgreementFilter.awaitingOtherParty => ref.watch(awaitingOtherPartyAgreementsProvider),
     OngoingAgreementFilter.sending => agreements.where((a) => a.isSentBy(user)).toList(),
     OngoingAgreementFilter.receiving => agreements.where((a) => a.isReceivedBy(user)).toList(),
+    OngoingAgreementFilter.disputed => agreements.where((a) => a.isDisputed).toList(),
   };
 
   if (query.isEmpty) return base;

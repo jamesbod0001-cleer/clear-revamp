@@ -93,11 +93,12 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
   }
 
   // v7 · take any gateway fees Cleer refunded to buyers because this seller was at fault (shared/cancel.ts). Safe on retries.
-  const recovery = await applyFeeRecoveries(client, agreement.recipientId, agreementId, amount);
+  // Fee sharing is based on the agreed gross amount, before recovering debts from other transactions.
+  const sellerFee = feeShares(amount, agreement.feeBearer).seller;
+  const recovery = await applyFeeRecoveries(client, agreement.recipientId, agreementId, amount - sellerFee, `${entityType}:${entityId}`);
   if (recovery.deduct > 0) { logger.info(`Fee recovery ₦${recovery.deduct} from ${agreementId}`, { ids: recovery.ids }); amount = Math.round((amount - recovery.deduct) * 100) / 100; }
 
   // If the seller agreed to carry some of the gateway fee, it comes out of their payout.
-  const sellerFee = feeShares(amount, agreement.feeBearer).seller;
   amount = Math.round((amount - sellerFee) * 100) / 100;
 
   const reference = generateReference(entityType, entityId, failedCount);

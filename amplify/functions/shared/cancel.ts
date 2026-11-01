@@ -267,17 +267,37 @@ export async function sweepCancellations(client: any) {
   }
 }
 
-/** Taken from the seller's payout before it is sent. Returns the deduction and marks recoveries; safe on retries. */
-export async function applyFeeRecoveries(client: any, sellerId: string | null | undefined, payoutAgreementId: string, grossAmount: number) {
+const CLAIM_RECOVERY = /* GraphQL */ `mutation ClaimFeeRecovery($input: UpdateFeeRecoveryInput!, $condition: ModelFeeRecoveryConditionInput) {
+  updateFeeRecovery(input: $input, condition: $condition) { id }
+}`;
+
+/** Bind each debt to one payout entity. Its retries reuse the deduction; other milestones cannot. */
+export async function applyFeeRecoveries(client: any, sellerId: string | null | undefined, payoutAgreementId: string, grossAmount: number, payoutEntityId: string) {
   if (!sellerId) return { deduct: 0, ids: [] as string[] };
-  const { data } = await client.models.FeeRecovery.feeRecoveriesBySeller({ sellerId }, { limit: 200 });
-  const mine = data.filter((r: any) => r.status === 'OPEN' || (r.status === 'RECOVERED' && r.recoveredOnAgreementId === payoutAgreementId));
+  const data = await listAll<any>((nextToken) => client.models.FeeRecovery.feeRecoveriesBySeller({ sellerId }, { limit: 200, nextToken }));
+  // Reapply this entity's existing claims first, even if an eventually consistent index still shows OPEN.
+  const mine = data.filter((r: any) => r.status === 'OPEN' || (r.status === 'RECOVERED' && r.recoveredOnPayoutId === payoutEntityId))
+    .sort((a: any, b: any) => Number(b.recoveredOnPayoutId === payoutEntityId) - Number(a.recoveredOnPayoutId === payoutEntityId));
   let deduct = 0; const ids: string[] = [];
   const cap = Math.max(0, grossAmount - 100); // always leave something to pay out
   for (const r of mine) {
-    if (deduct + r.amount > cap) break;
+    if (!Number.isFinite(r.amount) || r.amount <= 0 || deduct + r.amount > cap) continue;
+    const result = await client.graphql({ query: CLAIM_RECOVERY, variables: {
+      input: { id: r.id, status: 'RECOVERED', recoveredOnAgreementId: payoutAgreementId, recoveredOnPayoutId: payoutEntityId, recoveredAt: iso() },
+      condition: { or: [
+        { status: { eq: 'OPEN' } },
+        { status: { eq: 'RECOVERED' }, recoveredOnPayoutId: { eq: payoutEntityId } },
+      ] },
+    } });
+    if (result.errors?.length) {
+      // A competing payout/waiver may have won. Read the current row; transport/auth errors must block payout.
+      const current = await client.models.FeeRecovery.get({ id: r.id });
+      if (current.errors?.length || !current.data || current.data.status === 'OPEN') throw new Error('Fee recovery claim could not be confirmed');
+      if (current.data.status !== 'RECOVERED' || current.data.recoveredOnPayoutId !== payoutEntityId) continue;
+    } else if (!result.data?.updateFeeRecovery) {
+      throw new Error('Fee recovery claim returned no record');
+    }
     deduct += r.amount; ids.push(r.id);
-    if (r.status === 'OPEN') await client.models.FeeRecovery.update({ id: r.id, status: 'RECOVERED', recoveredOnAgreementId: payoutAgreementId, recoveredAt: iso() });
   }
   return { deduct: Math.round(deduct * 100) / 100, ids };
 }

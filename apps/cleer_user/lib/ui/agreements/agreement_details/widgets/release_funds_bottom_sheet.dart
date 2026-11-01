@@ -1,4 +1,5 @@
 import 'package:cleer/domain/providers/milestone/milestone_provider.dart';
+import 'release_auth_dialog.dart';
 import 'package:cleer/ui/agreements/agreement_details/view_model/release_funds_view_model.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/rate_counterparty_sheet.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -25,7 +26,6 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final viewModel = ref.read(releaseFundsViewModelProvider(agreement.id!).notifier);
     final fmt = NumberFormat('#,###.##');
 
     late String title, subtitle, body, actionText;
@@ -98,11 +98,11 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
         Gap(Dimens.spacing.sp24),
         PrimaryButton(
           onPressed: () async {
+            if (!await confirmReleaseAuthentication(context, ref, agreement.id!) || !context.mounted) return;
             // Capture everything we need before the sheet is popped.
             final container = ProviderScope.containerOf(context);
             final rootContext = Navigator.of(context, rootNavigator: true).context;
             context.pop();
-            await viewModel.releaseFunds();
             // NEW (gap 10): only rate after a successful release.
             final result = container.read(releaseFundsViewModelProvider(agreement.id!));
             if (!result.hasError && rootContext.mounted) {

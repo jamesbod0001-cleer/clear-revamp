@@ -17,6 +17,9 @@ export const User = a.model({
   flutterwaveCustomerId: a.string().required(),
   flutterwavePaymentMethodIds: a.string().array(),
   deviceToken: a.string(),
+  notificationPreferencesVersion: a.integer().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  notificationPreferences: a.json().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  deviceInstallationHash: a.string().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
 
   // v5 — identity + limits
   kycTier: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]), // PHONE | NIN | BUSINESS (null = PHONE)

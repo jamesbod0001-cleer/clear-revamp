@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:async';
+import 'package:cleer_api/cleer_api.dart' show secureStorageServiceProvider;
 
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -25,12 +27,14 @@ class AdminApi {
     )).response;
     _check(r);
     final m = (jsonDecode(r.data!) as Map)['adminAction'] as Map;
-    return ActionResult(ok: m['ok'] == true, message: m['message'] ?? '', pendingApprovalId: m['pendingApprovalId']);
+    dynamic data = m['data'];
+    if (data is String) { try { data = jsonDecode(data); } catch (_) { data = null; } }
+    return ActionResult(ok: m['ok'] == true, message: m['message'] ?? '', pendingApprovalId: m['pendingApprovalId'], data: data);
   }
 
-  Future<Uri> fileUrl(String key) async {
+  Future<Uri> fileUrl(String key, {String? revealReason}) async {
     if (key.startsWith('http')) return Uri.parse(key);
-    final r = await query('fileUrl', {'key': key});
+    final r = await query('fileUrl', {'key': key, if (revealReason != null) 'reveal': true, if (revealReason != null) 'reason': revealReason});
     return Uri.parse(r['url'] as String);
   }
 
@@ -43,10 +47,11 @@ class AdminApi {
 }
 
 class ActionResult {
-  const ActionResult({required this.ok, required this.message, this.pendingApprovalId});
+  const ActionResult({required this.ok, required this.message, this.pendingApprovalId, this.data});
   final bool ok;
   final String message;
   final String? pendingApprovalId;
+  final dynamic data;
 }
 
 class AdminError implements Exception {
@@ -68,6 +73,14 @@ class StaffSession {
 
 final sessionProvider = FutureProvider<StaffSession>((ref) async {
   final m = Map<String, dynamic>.from(await ref.watch(adminApiProvider).query('me'));
+  final expiry = DateTime.tryParse(m['validUntil'] as String? ?? '');
+  if (expiry != null && expiry.isAfter(DateTime.now())) {
+    final timer = Timer(expiry.difference(DateTime.now()), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+  }
+  unawaited(ref.read(secureStorageServiceProvider).installationId().then((id) async {
+    await ref.read(adminApiProvider).action('session.registerDevice', {'installationId': id});
+  }).catchError((_) {}));
   return StaffSession(id: m['id'], name: m['name'], email: m['email'], role: m['role'], permissions: Set<String>.from(m['permissions']));
 });
 

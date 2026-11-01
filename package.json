@@ -8,6 +8,7 @@
     "test": "test"
   },
   "scripts": {
+    "typecheck:backend": "node scripts/check-backend-types.mjs",
     "test:backend": "tsx --test amplify/functions/shared/*.test.ts && TSX_TSCONFIG_PATH=amplify/tests/tsconfig.json tsx --test amplify/tests/*.test.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

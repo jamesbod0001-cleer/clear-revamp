@@ -68,6 +68,8 @@ const backend = defineBackend({
 const { cfnUserPool } = backend.auth.resources.cfnResources;
 cfnUserPool.policies = { passwordPolicy: { minimumLength: 8, requireLowercase: true, requireNumbers: true, requireSymbols: false, requireUppercase: true } };
 cfnUserPool.usernameAttributes = [];
+cfnUserPool.deviceConfiguration = { challengeRequiredOnNewDevice: false, deviceOnlyRememberedOnUserPrompt: true };
+backend.auth.resources.cfnResources.cfnUserPoolClient.explicitAuthFlows = ['ALLOW_USER_SRP_AUTH', 'ALLOW_USER_PASSWORD_AUTH', 'ALLOW_REFRESH_TOKEN_AUTH'];
 // Custom code sender: its key comes from the pool, and OTP_DELIVERY=aws sends through SNS and SES.
 const otpSender = backend.cognitoCustomSms.resources.lambda as LambdaFn;
 const senderKmsKey = otpSender.stack.node.findAll().find(c => c.node.id.endsWith('CustomSenderKey')) as { keyArn: string } | undefined;
@@ -79,10 +81,11 @@ if (process.env.OTP_DELIVERY === 'aws') {
 cfnUserPool.aliasAttributes = ['phone_number', 'email'];
 
 // --- Public function URLs (webhooks) ---
-const publicUrl = (fn: any) => fn.resources.lambda.addFunctionUrl({ authType: FunctionUrlAuthType.NONE, cors: { allowedOrigins: ['*'], allowedMethods: [HttpMethod.POST], allowedHeaders: ['*'] } });
+const publicUrl = (fn: any, methods = [HttpMethod.POST]) => fn.resources.lambda.addFunctionUrl({ authType: FunctionUrlAuthType.NONE, cors: { allowedOrigins: ['*'], allowedMethods: methods, allowedHeaders: ['*'] } });
 publicUrl(backend.flutterwaveWebhook);
 const courierUrl = publicUrl(backend.courierWebhook);
-const riderUrl = publicUrl(backend.riderGateway);
+const riderUrl = publicUrl(backend.riderGateway, [HttpMethod.GET, HttpMethod.POST]);
+(backend.deliveryAction.resources.lambda as any).addEnvironment('RIDER_GATEWAY_URL', riderUrl.url);
 const bankCheckUrl = publicUrl(backend.bankCheckWebhook);
 backend.addOutput({ custom: { courierWebhookUrl: courierUrl.url, riderGatewayUrl: riderUrl.url, bankCheckWebhookUrl: bankCheckUrl.url } });
 
@@ -119,6 +122,9 @@ const { region, account } = Stack.of(backend.data.resources.graphqlApi);
 cfnResources.amplifyDynamoDbTables['Activity'].streamSpecification = { streamViewType: StreamViewType.NEW_IMAGE };
 tables['User'].grantReadData(backend.dispatchActivityNotification.resources.lambda);
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
+tables['NotificationDelivery'].grantReadWriteData(backend.dispatchActivityNotification.resources.lambda);
+(backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('DELIVERY_TABLE_NAME', tables['NotificationDelivery'].tableName);
+if (process.env.NOTIFICATION_FROM_EMAIL) backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 if (pushEnabled()) {
   backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({
     actions: ['mobiletargeting:SendMessages'],
@@ -154,7 +160,11 @@ s3Read(backend.clientWrite, ['agreements/', 'deliveries/', 'disputes/']);
 
 // --- Cognito admin APIs for admin-action ---
 const pool = backend.auth.resources.userPool;
+(backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
+(backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
+backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers'], resources: [pool.userPoolArn] }));
 (backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
+(backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
 backend.adminAction.resources.lambda.addToRolePolicy(new PolicyStatement({
   actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminCreateUser', 'cognito-idp:AdminAddUserToGroup', 'cognito-idp:AdminRemoveUserFromGroup', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminEnableUser', 'cognito-idp:AdminGetUser'],
   resources: [pool.userPoolArn],
@@ -184,6 +194,7 @@ ms.grantInvoke(backend.growthAction.resources.lambda);
 
 // --- AVA on Bedrock ---
 backend.supportAiAgent.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.*', `arn:aws:bedrock:*:${stack.account}:inference-profile/*`] }));
+backend.adminQuery.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.*', `arn:aws:bedrock:*:${stack.account}:inference-profile/*`] }));
 
 // --- Money alerts ---
 const alertsTopic = new Topic(stack, 'MoneyAlerts');

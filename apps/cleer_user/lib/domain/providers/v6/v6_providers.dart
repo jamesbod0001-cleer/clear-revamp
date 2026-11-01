@@ -44,7 +44,7 @@ class AbroadSignup {
   final OtpChannel channel;
   Country get country => countryByIso(countryIso);
   String get e164 => '${country.dial}${phone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '')}';
-  bool get isValid => phone.replaceAll(RegExp(r'\D'), '').length >= 6 && RegExp(r'^\S+@\S+\.\S+$').hasMatch(email.trim()) && firstName.trim().isNotEmpty && lastName.trim().isNotEmpty;
+  bool get isValid => phone.replaceAll(RegExp(r'\D'), '').length >= 6 && RegExp(r'^\S+@\S+\.\S+$').hasMatch(email.trim());
   String get otpChannelValue => channel == OtpChannel.whatsapp ? 'WHATSAPP' : 'EMAIL';
   AbroadSignup copyWith({String? countryIso, String? phone, String? email, OtpChannel? channel, String? firstName, String? lastName}) =>
       AbroadSignup(countryIso: countryIso ?? this.countryIso, phone: phone ?? this.phone, email: email ?? this.email, channel: channel ?? this.channel,

@@ -125,6 +125,19 @@ Future<bool> runAdminAction(BuildContext context, WidgetRef ref, String action, 
 
 void _snack(BuildContext c, String t) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(t)));
 
+Future<String?> requestDataRevealReason(BuildContext context) async {
+  final controller = TextEditingController();
+  try {
+    return await showDialog<String>(context: context, builder: (dialog) => AlertDialog(
+      title: Text(tr.revealDetailsAudited),
+      content: TextField(controller: controller, autofocus: true, maxLines: 3, maxLength: 1000,
+        decoration: InputDecoration(labelText: tr.reasonSavedToTheAuditLog)),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text(tr.cancel)),
+        FilledButton(onPressed: () { if (controller.text.trim().length >= 5) Navigator.pop(dialog, controller.text.trim()); }, child: Text(tr.continue2e026))],
+    ));
+  } finally { controller.dispose(); }
+}
+
 class FileChip extends ConsumerWidget {
   const FileChip({super.key, required this.k, this.label});
   final String k;
@@ -133,7 +146,15 @@ class FileChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => ActionChip(
         avatar: Icon(RegExp(r'\.(mp4|mov|m4v)$').hasMatch(k) ? Icons.play_circle_outline : RegExp(r'\.pdf$').hasMatch(k) ? Icons.picture_as_pdf_outlined : Icons.image_outlined, size: 16),
         label: Text(label ?? k.split('/').last, overflow: TextOverflow.ellipsis),
-        onPressed: () async => launchUrl(await ref.read(adminApiProvider).fileUrl(k)),
+        onPressed: () async {
+          try {
+            final identityDocument = k.startsWith('kyc/') || k.startsWith('kyb/');
+            final reason = identityDocument ? await requestDataRevealReason(context) : null;
+            if (identityDocument && reason == null) return;
+            final uri = await ref.read(adminApiProvider).fileUrl(k, revealReason: reason);
+            await launchUrl(uri);
+          } catch (e) { if (context.mounted) _snack(context, '$e'); }
+        },
       );
 }
 

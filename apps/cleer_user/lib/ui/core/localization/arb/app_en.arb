@@ -2356,7 +2356,7 @@
   "whatOthersSee": "What others see",
   "othersOnlySeeYourFirstName": "Others only see your first name, last initial, trust score and verification badge, never your NIN, BVN, phone or bank details.",
   "dataPrivacy": "Data & privacy",
-  "askAvaAboutThis": "Ask AVA about this",
+  "askAvaAboutThis": "Ask Ada about this",
   "updatedMinRead": "Updated {p0} · {p1} min read",
   "@updatedMinRead": {
     "placeholders": {
@@ -2563,9 +2563,9 @@
   },
   "cleerSupport": "Cleer support",
   "connectingYouToACleerSupport": "Connecting you to a Cleer support agent… We usually reply within a few minutes (8am–8pm).",
-  "ava": "AVA",
-  "hiIMAvaCleerS": "Hi 👋 I’m AVA, Cleer’s AI assistant. I can help with payments, releases, disputes and fees. What do you need?",
-  "askAvaAnything": "Ask AVA anything…",
+  "ava": "Ada",
+  "hiIMAvaCleerS": "Hi 👋 I’m Ada, Cleer’s AI assistant. I can help with payments, releases, disputes and fees. What do you need?",
+  "askAvaAnything": "Ask Ada anything…",
   "message6a8b6": "Message {p0}…",
   "@message6a8b6": {
     "placeholders": {
@@ -2574,7 +2574,7 @@
       }
     }
   },
-  "avaAi": "AVA · AI",
+  "avaAi": "Ada · AI",
   "cleerSupport14e57": "{p0} · Cleer support",
   "@cleerSupport14e57": {
     "placeholders": {
@@ -2586,7 +2586,7 @@
   "human": "Human",
   "aiAssistantRepliesInstantly": "AI assistant · replies instantly",
   "onlineHumanAgent": "Online · human agent",
-  "avaCleerAi": "AVA · Cleer AI",
+  "avaCleerAi": "Ada · Cleer AI",
   "howDoDisputesWork": "How do disputes work?",
   "refundStatus": "Refund status",
   "history": "History",
@@ -3051,7 +3051,7 @@
     }
   },
   "disputeOk": "OK",
-  "askAva": "Ask AVA",
+  "askAva": "Ask Ada",
   "avaOpenAgreements": "Open my agreements",
   "avaOpenVerify": "Verify my identity",
   "avaOpenPayout": "Payout accounts",
@@ -3315,7 +3315,7 @@
   "pushSmsAndEmail": "Push, SMS and email",
   "dataPrivacyLabel": "Data & privacy",
   "helpSupportLabel": "Help & support",
-  "chatWithAvaOrOurTeam": "Chat with AVA (AI) or our team",
+  "chatWithAvaOrOurTeam": "Chat with Ada (AI) or our team",
   "termsPoliciesLabel": "Terms & policies",
   "closeAccount": "Close account",
   "logOut": "Log out",
@@ -3452,5 +3452,28 @@
   "moveMoneyToYourBankAnyTime": "Move money to your bank any time",
   "logInToSeeDetails": "Log in to see",
   "detailsAreHidden": "Details are hidden for your safety",
-  "logInWithTheInvitedNumber": "This agreement is locked to a phone number. Log in or create an account with that number to see it and respond."
+  "logInWithTheInvitedNumber": "This agreement is locked to a phone number. Log in or create an account with that number to see it and respond.",
+  "trustScoreUnavailable": "Trust unavailable",
+  "confirmReleaseIdentity": "Confirm it’s you",
+  "releaseAuthenticationExplanation": "Confirm your Cleer password to approve this release. If you use an authenticator app, enter its current code too.",
+  "authenticatorCodeOptional": "Authenticator code (if enabled)",
+  "notificationPreferencesExplanation": "Choose how Cleer sends activity updates. Sign-in codes and essential security notices are handled separately.",
+  "notificationChannelUnavailable": "This channel is not available yet.",
+  "deviceTrackingExplanation": "Devices tracked by Cleer sign-in are listed here. Forgetting a device removes its remembered sign-in status. To end sessions, sign out everywhere.",
+  "noTrackedDevices": "No tracked devices yet.",
+  "unnamedDevice": "Unnamed device",
+  "thisDevice": "This device",
+  "forgetDevice": "Forget device",
+  "forgetDeviceExplanation": "Forget this device? It will need to authenticate again on a future sign-in. This does not immediately end an existing session.",
+  "rememberThisDevice": "Remember this device",
+  "signOutEverywhere": "Sign out everywhere",
+  "signOutEverywhereExplanation": "End your sign-in sessions on every device, including this one?",
+  "deliveryLocation": "Delivery location",
+  "noDeliveryLocation": "No location has been shared yet.",
+  "lastLocationUpdate": "Last location update",
+  "showDeliveryMap": "Show map",
+  "mapPrivacyExplanation": "Loading the map requests map tiles from the configured map service for this area.",
+  "signupSessionRecovery": "We couldn’t continue signup. Try again or sign in to resume.",
+  "signupLegalNameExplanation": "We’ll confirm your legal name from your NIN or BVN after your phone is verified.",
+  "loadMoreAgreements": "Load more agreements"
 }
