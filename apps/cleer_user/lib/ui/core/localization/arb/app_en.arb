@@ -3400,5 +3400,20 @@
     }
   },
   "yourPasswordMayAlreadyBeSet": "Your password may already be set. Try logging in with it.",
-  "weCouldntCreateTheAgreement": "We couldn’t create the agreement. Please try again."
+  "weCouldntCreateTheAgreement": "We couldn’t create the agreement. Please try again.",
+  "createAgreementButton": "Create agreement",
+  "retry": "Try again",
+  "errNetwork": "We couldn't reach Cleer. Check your internet connection and try again.",
+  "errPermission": "You don't have access to do this. Log in again, or contact support.",
+  "errNotFound": "We couldn't find that. It may have been removed.",
+  "errInvalid": "Some details weren't accepted. Check them and try again.",
+  "errTimeout": "This is taking too long. Please try again.",
+  "errServer": "Something went wrong on our side. Please try again.",
+  "errWithCode": "{p0} If it keeps happening, tell support: {p1}",
+  "@errWithCode": {
+    "placeholders": {
+      "p0": {},
+      "p1": {}
+    }
+  }
 }

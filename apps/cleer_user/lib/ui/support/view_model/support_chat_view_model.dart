@@ -64,6 +64,9 @@ class SupportChatViewModel extends _$SupportChatViewModel {
     return SupportChatState(messages: [_hello]);
   }
 
+  /// Also the Try again button on the chat screen.
+  Future<void> reload() => _load();
+
   Future<void> _load() async {
     try {
       final r = Map<String, dynamic>.from(await runGrowth(ref.read(growthRepositoryProvider), 'supportThread'));
@@ -73,7 +76,7 @@ class SupportChatViewModel extends _$SupportChatViewModel {
       if (!ref.mounted) return;
       state = state.copyWith(threadId: t['id'], messages: [_hello, ...msgs], isHuman: human, agentName: t['assignedAdminName'] ?? (human ? tr.cleerSupport : tr.ava));
       _sub?.cancel();
-      _sub = ref.read(growthRepositoryProvider).observeSupport(t['id']).listen(_onIncoming);
+      _sub = ref.read(growthRepositoryProvider).observeSupport(t['id']).listen(_onIncoming, onError: (_) {}); // Replies still come back with each send.
     } catch (e) {
       if (ref.mounted) state = state.copyWith(error: failureText(e));
     }
@@ -90,7 +93,9 @@ class SupportChatViewModel extends _$SupportChatViewModel {
 
   Future<void> sendMessage(String text, {String? attachmentKey}) async {
     final t = text.trim();
-    if ((t.isEmpty && attachmentKey == null) || state.threadId == null) return;
+    if (t.isEmpty && attachmentKey == null) return;
+    if (state.threadId == null) await _load(); // The first load failed: try again rather than do nothing.
+    if (state.threadId == null || !ref.mounted) return;
     _append(SupportMessage(id: 'local-${DateTime.now().microsecondsSinceEpoch}', sender: SupportSender.user, text: t.isEmpty ? '[photo]' : t, createdAt: DateTime.now(), attachmentKey: attachmentKey));
     final repo = ref.read(growthRepositoryProvider);
     try {
@@ -115,9 +120,15 @@ class SupportChatViewModel extends _$SupportChatViewModel {
   }
 
   Future<void> requestHuman() async {
-    if (state.isHuman || state.threadId == null) return;
-    await runGrowth(ref.read(growthRepositoryProvider), 'supportEscalate', {'threadId': state.threadId});
-    _onEscalated();
+    if (state.isHuman) return;
+    if (state.threadId == null) await _load();
+    if (state.threadId == null || !ref.mounted) return;
+    try {
+      await runGrowth(ref.read(growthRepositoryProvider), 'supportEscalate', {'threadId': state.threadId});
+      _onEscalated();
+    } catch (e) {
+      if (ref.mounted) state = state.copyWith(error: failureText(e));
+    }
   }
 
   void _onEscalated() {

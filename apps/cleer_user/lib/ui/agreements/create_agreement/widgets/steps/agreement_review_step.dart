@@ -318,29 +318,6 @@ class AgreementReviewStep extends HookConsumerWidget {
                             ),
                           ],
                         ),
-                        Row(
-                          mainAxisAlignment: .spaceBetween,
-                          children: [
-                            Text(
-                              "${l10n.fees}:",
-                              style: context.typo.bodyMedium.copyWith(
-                                fontWeight: AppFontWeights.regular,
-                                color: context.color.grey600,
-                              ),
-                            ),
-                            Gap(Dimens.spacing.sp28),
-                            Expanded(
-                              child: Text(
-                                "${l10n.nairaSign}${NumberFormat('#,###.##').format(FeeCalculator.calculateTotalFee(double.tryParse(formData.amount) ?? 0.0))}",
-                                style: context.typo.bodyMedium.copyWith(
-                                  fontWeight: AppFontWeights.regular,
-                                ),
-                                textAlign: .end,
-                                overflow: .ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
                         if (formData.disbursementType == .oneTime)
                           Row(
                             mainAxisAlignment: .spaceBetween,
@@ -439,7 +416,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
                         }
                       },
-                      child: Text(type == .send ? tr.continueToPayment : tr.sendRequest),
+                      child: Text(type == .send ? tr.createAgreementButton : tr.sendRequest),
                     ),
                     Gap(Dimens.spacing.sp20),
                   ],

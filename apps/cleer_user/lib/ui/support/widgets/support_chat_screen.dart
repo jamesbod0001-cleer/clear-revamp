@@ -94,6 +94,16 @@ class SupportChatScreen extends HookConsumerWidget {
         ],
       ),
       body: Column(children: [
+        if (s.error != null)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            color: context.color.errorLight,
+            child: Row(children: [
+              Expanded(child: Text(s.error!, style: context.typo.bodySmall.copyWith(color: context.color.error))),
+              TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 36)), onPressed: vm.reload, child: Text(tr.tryAgain)),
+            ]),
+          ),
         Expanded(
           child: ListView.separated(
             controller: scroll,

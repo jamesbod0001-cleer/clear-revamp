@@ -182,8 +182,7 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
         },
         (failure) {
           _log.error('Error initiating agreement', failure);
-          final text = failureText(failure);
-          error = text.startsWith('[GraphQL') ? tr.weCouldntCreateTheAgreement : text;
+          error = failureText(failure);
           return currentState.copyWith(agreement: null);
         },
       );

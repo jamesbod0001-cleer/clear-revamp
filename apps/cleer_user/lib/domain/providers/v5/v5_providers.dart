@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
@@ -19,8 +20,9 @@ part 'v5_providers.g.dart';
 
 /// Human message from a DataFailure (server sends "CODE|message"; the client puts message in DataFailure.message).
 String failureText(Object e) {
-  try { final m = (e as dynamic).message as String?; if (m != null && m.isNotEmpty) return m; } catch (_) {}
-  return 'Something went wrong. Please try again.';
+  String? message;
+  try { message = (e as dynamic).message as String?; } catch (_) {}
+  return userErrorText(e, message: message);
 }
 String? failureCode(Object e) { try { return (e as dynamic).code as String?; } catch (_) { return null; } }
 
