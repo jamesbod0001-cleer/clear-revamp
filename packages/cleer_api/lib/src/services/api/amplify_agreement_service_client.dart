@@ -133,8 +133,18 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
   }
 
   Future<Agreement> createAgreement(Agreement agreement) async {
-    final request = ModelMutations.create(
+    final base = ModelMutations.create(
       agreement,
+      authorizationMode: APIAuthorizationType.userPools,
+    );
+    // Server-owned fields are read-only for clients, and even a null value for one is rejected.
+    final input = Map<String, dynamic>.from(base.variables['input'] as Map? ?? const {})
+      ..removeWhere((k, v) => v == null || serverOwnedFields.contains(k));
+    final request = GraphQLRequest<Agreement>(
+      document: base.document,
+      variables: {...base.variables, 'input': input},
+      modelType: base.modelType,
+      decodePath: base.decodePath,
       authorizationMode: APIAuthorizationType.userPools,
     );
     final response = await _amplifyAPI.mutate(request: request).response;

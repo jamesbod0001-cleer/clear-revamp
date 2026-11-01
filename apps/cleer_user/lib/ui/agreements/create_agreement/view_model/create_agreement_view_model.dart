@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
@@ -156,10 +157,12 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
   //   );
   // }
 
-  Future<void> initiateAgreement() async {
+  /// Returns a message when the agreement could not be created.
+  Future<String?> initiateAgreement() async {
     _log.info('Initiating agreement');
     final currentState = state.value;
-    if (currentState == null) return;
+    if (currentState == null) return null;
+    String? error;
     final formData = state.value!.formData;
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
@@ -179,10 +182,12 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
         },
         (failure) {
           _log.error('Error initiating agreement', failure);
-          return state.value!.copyWith(agreement: null);
+          error = failureText(failure);
+          return currentState.copyWith(agreement: null);
         },
       );
     });
+    return error;
   }
 
   void onFormChanged(CreateAgreementFormData formData) {

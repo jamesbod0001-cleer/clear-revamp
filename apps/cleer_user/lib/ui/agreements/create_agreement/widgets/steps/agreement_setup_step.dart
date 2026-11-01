@@ -936,7 +936,12 @@ class _PhoneRecipient extends HookConsumerWidget {
         controller: phone,
         keyboardType: TextInputType.phone,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)],
-        decoration: InputDecoration(prefixText: '+234  ', hintText: tr.phoneNumberLabel),
+        decoration: InputDecoration(
+          prefix: null,
+          prefixIcon: Padding(padding: const EdgeInsets.fromLTRB(14, 14, 8, 14), child: Text('+234', style: context.typo.bodyLarge)),
+          prefixIconConstraints: const BoxConstraints(),
+          hintText: tr.phoneNumberLabel,
+        ),
       ),
       if (error.value != null) ...[
         const Gap(8),

@@ -29,8 +29,12 @@ class AmplifyV5ServiceClient {
     final res = mutation ? await _api.mutate(request: req).response : await _api.query(request: req).response;
     _check(res);
     final data = jsonDecode(res.data!) as Map<String, dynamic>;
-    final v = data[root];
-    return v is String && (v.startsWith('{') || v.startsWith('[') || v == 'null') ? jsonDecode(v) : v; // AWSJSON
+    var v = data[root];
+    // AWSJSON from a Lambda returning JSON.stringify arrives encoded more than once.
+    while (v is String && (v.startsWith('{') || v.startsWith('[') || v.startsWith('"') || v == 'null')) {
+      v = jsonDecode(v);
+    }
+    return v;
   }
 
   void _check(GraphQLResponse<String> res) {

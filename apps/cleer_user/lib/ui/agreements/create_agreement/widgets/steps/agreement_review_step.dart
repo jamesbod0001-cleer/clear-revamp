@@ -434,7 +434,10 @@ class AgreementReviewStep extends HookConsumerWidget {
                         // v5 — account limit (₦10k / ₦1m / ₦20m lifetime). Server re-checks.
                         final amount = double.tryParse(formData?.amount ?? '') ?? 0;
                         if (!await ensureWithinLimit(context, ref, amount)) return;
-                        viewModel.initiateAgreement();
+                        final error = await viewModel.initiateAgreement();
+                        if (error != null && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+                        }
                       },
                       child: Text(type == .send ? tr.continueToPayment : tr.sendRequest),
                     ),
