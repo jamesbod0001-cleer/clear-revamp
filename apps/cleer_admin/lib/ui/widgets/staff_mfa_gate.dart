@@ -4,11 +4,20 @@ import 'package:cleer_admin/l10n/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class StaffMfaService {
   Future<bool> enabled() async => (await Amplify.Auth.getPlugin(AmplifyAuthCognito.pluginKey).fetchMfaPreference()).enabled.contains(MfaType.totp);
-  Future<String> begin() async => (await Amplify.Auth.setUpTotp()).sharedSecret;
+  Future<TotpSetupDetails> begin() async {
+    final attributes = await Amplify.Auth.fetchUserAttributes();
+    String? email;
+    for (final attribute in attributes) {
+      if (attribute.userAttributeKey == AuthUserAttributeKey.email) email = attribute.value;
+    }
+    final details = await Amplify.Auth.setUpTotp();
+    return email == null ? details : TotpSetupDetails(sharedSecret: details.sharedSecret, username: email);
+  }
   Future<void> confirm(String code) async {
     await Amplify.Auth.verifyTotpSetup(code);
     await Amplify.Auth.getPlugin(AmplifyAuthCognito.pluginKey).updateMfaPreference(totp: MfaPreference.preferred);
@@ -25,7 +34,8 @@ class StaffMfaGate extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(staffMfaEnabledProvider);
-    final secret = useState<String?>(null), error = useState<String?>(null);
+    final secret = useState<TotpSetupDetails?>(null);
+    final error = useState<String?>(null);
     final busy = useState(false);
     final code = useTextEditingController();
     Future<void> act(Future<void> Function() action) async {
@@ -46,7 +56,15 @@ class StaffMfaGate extends HookConsumerWidget {
           const SizedBox(height: 16),
           if (secret.value == null) FilledButton(onPressed: busy.value ? null : () => act(() async { final value = await ref.read(staffMfaServiceProvider).begin(); if (context.mounted) secret.value = value; }), child: Text(tr.setUpAuthenticator))
           else ...[
-            Text(tr.authenticatorManualKey), const SizedBox(height: 8), SelectableText(secret.value!), const SizedBox(height: 16),
+            Center(child: Semantics(label: tr.scanAuthenticatorQr, child: QrImageView(
+              data: secret.value!.getSetupUri(appName: 'Cleer Admin').toString(),
+              size: 224, padding: const EdgeInsets.all(16), backgroundColor: Colors.white,
+            ))),
+            const SizedBox(height: 8), Text(tr.scanAuthenticatorQr, textAlign: TextAlign.center),
+            ExpansionTile(title: Text(tr.cannotScanAuthenticatorQr), children: [
+              Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(tr.authenticatorManualKey), const SizedBox(height: 8), SelectableText(secret.value!.sharedSecret)])),
+            ]),
+            const SizedBox(height: 16),
             TextField(controller: code, enabled: !busy.value, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)], decoration: InputDecoration(labelText: tr.authenticatorCode)),
             const SizedBox(height: 16),
             FilledButton(onPressed: busy.value ? null : () => act(() async {

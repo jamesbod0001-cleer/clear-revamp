@@ -23,6 +23,7 @@ dependencies:
     path: ../../packages/cleer_ui
   cleer_api:
     path: ../../packages/cleer_api
+  qr_flutter: ^4.1.0
   flutter_hooks: ^0.21.3+1
   intl: ^0.20.2
   url_launcher: ^6.3.2

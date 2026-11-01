@@ -14,7 +14,7 @@ This is a Flutter workspace with customer and administrator apps, shared domain/
 | Backend handler tests | 54 passed |
 | User Flutter tests | 53 passed, including device inventory/error/forget, unavailable notification channels and GPS/map guards |
 | Core Flutter tests | 12 passed |
-| Admin Flutter tests | 12 passed: security UI, authenticator enrollment gates, and actual AWSJSON response decoding |
+| Admin Flutter tests | 13 passed: security UI, authenticator enrollment gates, and actual AWSJSON response decoding |
 | Reference and CI script tests | 19 passed |
 | Backend TypeScript check | Passed; only generated `$amplify/env/*` imports exempted |
 | User/admin static analysis | Zero errors; warnings and informational issues remain |
@@ -47,3 +47,5 @@ The admin console now exposes staff sign-in only and guides authenticated staff 
 ## Admin API response decoding
 
 The deployed AppSync AWSJSON boundary can return a serialized Lambda JSON string inside another JSON string. The admin client now decodes a bounded number of layers before constructing staff records or list views. The real response shape was checked against the testing API; regression cases exercise unencoded, single-encoded and double-encoded responses, action data, malformed data and GraphQL authorization errors. This fixes the browser Map-construction failure during staff profile loading.
+
+Authenticator enrollment now renders the SDK-generated `otpauth://` setup URI as an on-device QR code labelled with the staff email. Scanning is the primary path; the manual key stays collapsed as a fallback. Confirmation still requires a valid six-digit authenticator code, and enrollment state is cleared after success.

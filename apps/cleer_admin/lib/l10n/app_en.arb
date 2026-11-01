@@ -786,12 +786,14 @@
   "staffSignIn": "Staff sign in",
   "staffInviteOnly": "Use your invited staff email and password. Staff accounts are provisioned by an administrator; customer signup does not grant access.",
   "setUpStaffAuthenticator": "Secure your staff account",
-  "staffAuthenticatorInstructions": "Add a time-based account in Google Authenticator, Microsoft Authenticator, or another authenticator app. Enter the setup key below, then confirm the six-digit code from the app. Staff tools require this protection.",
+  "staffAuthenticatorInstructions": "Open your authenticator app, choose Add account → Scan QR code, and scan the code below. Then enter the six-digit code from the app to finish.",
   "setUpAuthenticator": "Set up authenticator",
   "authenticatorManualKey": "Setup key — keep this private. Choose a time-based account named Cleer Admin.",
   "authenticatorSetupFailed": "Authenticator setup failed. Please try again.",
   "authenticatorStatusFailed": "Could not check authenticator setup. Please retry.",
   "enterSixDigitAuthenticatorCode": "Enter the six-digit code from your authenticator app.",
   "staffPhoneVerificationOptional": "Staff access uses your verified email and authenticator app. You do not need to move a phone number from a customer account.",
-  "continueToStaffSetup": "Continue to staff setup"
+  "continueToStaffSetup": "Continue to staff setup",
+  "scanAuthenticatorQr": "Scan with Google Authenticator, Microsoft Authenticator, or another authenticator app.",
+  "cannotScanAuthenticatorQr": "Can’t scan? Enter the key manually"
 }
