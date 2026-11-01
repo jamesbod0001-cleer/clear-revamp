@@ -3059,5 +3059,16 @@
   "avaOpenLevels": "My level",
   "avaOpenStatements": "Statements",
   "avaOpenVerifyLink": "Verify a link",
-  "avaOpenPolicies": "Policies"
+  "avaOpenPolicies": "Policies",
+  "onboardingTitle1a": "Don’t just send.",
+  "onboardingTitle1b": "Secure.",
+  "onboardingBody1": "Lock funds safely. The receiver sees the payment but can’t touch it until you approve.",
+  "onboardingTitle2a": "Inspect,",
+  "onboardingTitle2b": "then release.",
+  "onboardingBody2": "Confirm the delivery or service. Release to pay instantly, or report an issue if something’s wrong.",
+  "onboardingTitle3a": "Trade with",
+  "onboardingTitle3b": "confidence.",
+  "onboardingBody3": "We hold the money and release it only when you approve. Buyers and sellers are both protected.",
+  "iAlreadyHaveAnAccount": "I already have an account",
+  "lookAroundWithoutAnAccount": "Look around without an account"
 }
