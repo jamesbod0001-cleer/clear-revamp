@@ -365,8 +365,9 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     final request = GraphQLRequest<String>(
       document: document,
       variables: {'shortCode': shortCode},
-      // CRITICAL: Force API Key auth so web links work without login
-      authorizationMode: APIAuthorizationType.apiKey,
+      // Signed in: the server needs to know who is asking, to recognise the invited number.
+      // Signed out: API key, so links open without login.
+      authorizationMode: (await Amplify.Auth.fetchAuthSession()).isSignedIn ? APIAuthorizationType.userPools : APIAuthorizationType.apiKey,
     );
     final response = await _amplifyAPI.query(request: request).response;
 

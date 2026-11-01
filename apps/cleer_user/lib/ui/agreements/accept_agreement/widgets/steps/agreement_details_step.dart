@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_trigger.dart';
@@ -161,10 +162,7 @@ class AgreementDetailsStep extends HookConsumerWidget {
           if (state.hasError &&
               state.error is UnknownDataFailure &&
               (state.error as UnknownDataFailure).code == 'BackendException') {
-            String? errorMessage =
-                state.error != null && state.error is UnknownDataFailure
-                ? (state.error as UnknownDataFailure).message
-                : null;
+            String? errorMessage = state.error == null ? null : failureText(state.error!);
             return Padding(
               padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(
                 bottom: MediaQuery.of(context).padding.bottom,
@@ -318,7 +316,7 @@ class _AgreementSummaryCard extends StatelessWidget {
               Gap(Dimens.spacing.sp28),
               Expanded(
                 child: Text(
-                  "${l10n.nairaSign}${NumberFormat('#,###.##').format(previewAgreement.amount)}",
+                  previewAgreement.amount == 0 ? tr.logInToSeeDetails : "${l10n.nairaSign}${NumberFormat('#,###.##').format(previewAgreement.amount)}",
                   style: context.typo.labelMedium,
                   textAlign: .end,
                 ),

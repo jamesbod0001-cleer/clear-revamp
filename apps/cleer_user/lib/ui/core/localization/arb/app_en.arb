@@ -3449,5 +3449,6 @@
   "releasedMoneyLandsInstantly": "Released money lands instantly",
   "chooseToKeepItOrSendToBank": "Choose to keep it in Cleer or send to your bank",
   "freeInstantWithdrawals": "Free instant withdrawals",
-  "moveMoneyToYourBankAnyTime": "Move money to your bank any time"
+  "moveMoneyToYourBankAnyTime": "Move money to your bank any time",
+  "logInToSeeDetails": "Log in to see"
 }

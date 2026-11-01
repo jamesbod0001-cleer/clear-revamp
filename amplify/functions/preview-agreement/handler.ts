@@ -46,7 +46,8 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
     const { data: me } = await client.models.User.get({ id: callerId });
     callerPhone = me?.phoneNumber ?? null;
   }
-  const isInvitee = !item.linkLocked || (!!callerPhone && callerPhone === item.invitedPhone) || !!item.participants?.includes(callerId ?? '');
+  // Locked means locked to a number: a link with no invited number is open to whoever has it.
+  const isInvitee = !item.linkLocked || !item.invitedPhone || (!!callerPhone && callerPhone === item.invitedPhone) || !!item.participants?.includes(callerId ?? '');
 
   await client.models.Agreement.update({ id: item.id, linkOpenCount: (item.linkOpenCount ?? 0) + 1 });
   await client.models.LinkEvent.create({
@@ -58,8 +59,11 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   const initiatorPreview = initiator ? { id: initiator.id, firstName: initiator.firstName, lastName: (initiator.lastName ?? '').slice(0, 1) + '.' } : null;
 
   if (!isInvitee) {
+    // A signed-in wrong number is told so; someone signed out must log in before seeing any details.
+    if (callerId) throw new Error('LINK_LOCKED_TO_OTHER_NUMBER|This agreement is for a different phone number.');
     return {
       shortCode: item.shortCode, status: item.status, category: item.category, currency: item.currency,
+      amount: 0, description: '', disbursementType: item.disbursementType,
       initiatorRole: item.initiatorRole, initiator: initiatorPreview,
       amountRange: range(item.amount), lockedToMasked: mask(item.invitedPhone), isInvitee: false,
     } as any;
@@ -70,14 +74,19 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
     const { data: p } = await client.models.PayoutDestination.get({ accountNumber: item.recipientAccountNumber, bankCode: item.recipientBankCode });
     if (p) bank = { bankName: p.bankName, accountName: p.accountName, last4: p.accountNumber.slice(-4) };
   }
-  // Milestones fetch unchanged from the previous version (omitted for brevity) — include if MILESTONES.
+  let milestones: any[] | undefined;
+  if (item.disbursementType === 'MILESTONES') {
+    const { data: ms } = await client.models.Milestone.list({ filter: { agreementId: { eq: item.id } }, limit: 100 });
+    milestones = ms.map((m: any) => ({ id: m.id, name: m.name, amount: m.amount, order: m.order, status: m.status, expectedReleaseDate: m.expectedReleaseDate }));
+  }
   return {
     shortCode: item.shortCode, amount: item.amount, currency: item.currency, category: item.category,
     description: item.description, status: item.status, initiatorRole: item.initiatorRole,
     disbursementType: item.disbursementType, expectedReleaseDate: item.expectedReleaseDate,
     initiator: initiatorPreview,
     recipientBankName: bank.bankName ?? null, recipientAccountName: bank.accountName ?? null,
-    recipientAccountNumber: bank.last4 ? '••••' + bank.last4 : null, // never the full number
+    recipientAccountNumber: item.recipientAccountNumber === 'PENDING' ? 'PENDING' : bank.last4 ? '••••' + bank.last4 : null, // never the full number
+    milestones,
     lockedToMasked: mask(item.invitedPhone), isInvitee: true,
   } as any;
 };

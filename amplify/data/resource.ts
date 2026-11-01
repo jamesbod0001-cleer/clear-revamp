@@ -88,7 +88,7 @@ const schema = a.schema({
     .handler(a.handler.custom({ entry: './resolvers/get-server-time.js' })),
   getAgreementPreview: a.query().arguments({ shortCode: a.string().required() })
     .returns(a.ref('AgreementPreview'))
-    .authorization(allow => [allow.publicApiKey()])
+    .authorization(allow => [allow.publicApiKey(), allow.authenticated()])
     .handler(a.handler.function(previewAgreement)),
   joinAgreement: a.mutation().arguments({ shortCode: a.string().required() })
     .returns(a.string())
