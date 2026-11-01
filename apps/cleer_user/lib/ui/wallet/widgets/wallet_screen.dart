@@ -37,6 +37,28 @@ class WalletComingSoonScreen extends StatelessWidget {
             ]),
           ),
           const Gap(16),
+          for (final (icon, t, d) in [
+            (PhosphorIcons.lightning(PhosphorIconsStyle.duotone), tr.payInOneTap, tr.fundEscrowFromYourBalance),
+            (PhosphorIcons.arrowDownLeft(PhosphorIconsStyle.duotone), tr.releasedMoneyLandsInstantly, tr.chooseToKeepItOrSendToBank),
+            (PhosphorIcons.bank(PhosphorIconsStyle.duotone), tr.freeInstantWithdrawals, tr.moveMoneyToYourBankAnyTime),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: context.color.successLight, borderRadius: BorderRadius.circular(10)),
+                  child: Center(child: PhosphorIcon(icon, size: 19, color: context.color.success)),
+                ),
+                const Gap(12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t, style: context.typo.titleSmall),
+                  Text(d, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                ])),
+              ]),
+            ),
+          const Gap(4),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: Colors.white),
             onPressed: onNotifyMe,
