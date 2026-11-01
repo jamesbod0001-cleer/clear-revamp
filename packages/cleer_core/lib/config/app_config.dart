@@ -11,6 +11,8 @@ class AppConfig {
     switch (environment) {
       case 'main':
         return 'https://app.cleerpayments.com';
+      case 'testing':
+        return 'https://testing.cleerpayments.com';
       case 'develop':
       case 'local':
       default:

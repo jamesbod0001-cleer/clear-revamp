@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Deploys this code to a separate "testing" environment, always on sandbox money rails.
+# It never touches the feature/ai-support-assistant stack or main.
+#   ./scripts/deploy-testing.sh preflight   read-only checks
+#   ./scripts/deploy-testing.sh backend     deploy the backend, pull outputs
+#   ./scripts/deploy-testing.sh web         build and upload the web app
+#   ./scripts/deploy-testing.sh domain      point testing.cleerpayments.com at this branch
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+BRANCH=testing
+REGION="${AWS_REGION:-eu-west-1}"
+BACKEND_APP_ID="${CLEER_BACKEND_APP_ID:-d13yzvq5dhw2v2}"
+HOSTING_APP_ID="${CLEER_HOSTING_APP_ID:-d29iuwfag2smf7}"
+DOMAIN=cleerpayments.com
+PREFIX=testing
+AWS_ARGS=(--region "$REGION")
+SECRETS=(BANK_CHECK_WEBHOOK_SECRET COURIER_MOCK_SECRET FLW_SANDBOX_CLIENT_ID FLW_SANDBOX_CLIENT_SECRET FLW_SECRET_HASH FLW_V3_SECRET_KEY FLW_V3_WEBHOOK_HASH HANDOVER_CODE_KEY IDENTITY_API_KEY IDENTITY_APP_ID MESSAGING_API_KEY MESSAGING_INBOUND_SECRET NIN_PEPPER SHIPBUBBLE_API_KEY WHATSAPP_API_KEY )
+
+export AWS_REGION="$REGION" CI=1 AWS_BRANCH="$BRANCH"
+export AMPLIFY_DATA_BUSINESS_ENV=sandbox
+export PINPOINT_APP_ID="${PINPOINT_APP_ID:?Set PINPOINT_APP_ID}"
+export CHECKOUT_REDIRECT_HOSTS="testing.cleerpayments.com"
+export PUBLIC_WEB_BASE="https://testing.cleerpayments.com"
+unset LOCK_CLIENT_ACCESS
+
+ensure_branch() { # app-id
+  aws amplify get-branch "${AWS_ARGS[@]}" --app-id "$1" --branch-name "$BRANCH" >/dev/null 2>&1 ||
+    aws amplify create-branch "${AWS_ARGS[@]}" --app-id "$1" --branch-name "$BRANCH" --stage DEVELOPMENT --no-enable-auto-build >/dev/null
+}
+
+preflight() {
+  aws sts get-caller-identity "${AWS_ARGS[@]}" --query Account --output text
+  aws amplify get-app "${AWS_ARGS[@]}" --app-id "$BACKEND_APP_ID" --query 'app.name' --output text
+  aws amplify get-app "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --query 'app.name' --output text
+  echo "Old branch auto-build (backend, hosting):"
+  aws amplify get-branch "${AWS_ARGS[@]}" --app-id "$BACKEND_APP_ID" --branch-name feature/ai-support-assistant --query 'branch.enableAutoBuild' --output text || true
+  aws amplify get-branch "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --branch-name feature/ai-support-assistant --query 'branch.enableAutoBuild' --output text || true
+  aws amplify list-jobs "${AWS_ARGS[@]}" --app-id "$BACKEND_APP_ID" --branch-name feature/ai-support-assistant --max-results 3 --query 'jobSummaries[].[jobId,status,commitId,startTime]' --output text || true
+  echo "Current domain mapping:"
+  aws amplify get-domain-association "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --domain-name "$DOMAIN" --query 'domainAssociation.subDomains[].subDomainSetting' --output text || true
+  local names missing=()
+  names=$(aws ssm describe-parameters "${AWS_ARGS[@]}" --parameter-filters "Key=Name,Option=Contains,Values=/amplify/" --query 'Parameters[].Name' --output text | tr '\t' '\n' | grep -E "/amplify/(shared/$BACKEND_APP_ID|$BACKEND_APP_ID/$BRANCH)" || true)
+  for s in "${SECRETS[@]}"; do grep -q "/$s\$" <<<"$names" || missing+=("$s"); done
+  if ((${#missing[@]})); then echo "Secrets still to set: ${missing[*]}"; else echo "All secrets present."; fi
+}
+
+backend() {
+  ensure_branch "$BACKEND_APP_ID"
+  npm ci --ignore-scripts
+  npx ampx pipeline-deploy --branch "$BRANCH" --app-id "$BACKEND_APP_ID"
+  npx ampx generate outputs --app-id "$BACKEND_APP_ID" --branch "$BRANCH" --format dart --out-dir apps/cleer_user/lib
+  npx ampx generate outputs --app-id "$BACKEND_APP_ID" --branch "$BRANCH" --out-dir apps/cleer_admin
+}
+
+web() {
+  ensure_branch "$HOSTING_APP_ID"
+  flutter pub get
+  (cd apps/cleer_user && dart run build_runner build && flutter build web --release --dart-define=APP_ENV=testing --dart-define=SENTRY_DSN="${SENTRY_DSN:-}")
+  local zip; zip="$(mktemp -d)/web.zip"
+  (cd apps/cleer_user/build/web && zip -qr "$zip" .)
+  local out job url
+  out=$(aws amplify create-deployment "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --branch-name "$BRANCH" --output json)
+  job=$(python3 -c 'import json,sys;print(json.load(sys.stdin)["jobId"])' <<<"$out")
+  url=$(python3 -c 'import json,sys;print(json.load(sys.stdin)["zipUploadUrl"])' <<<"$out")
+  curl -fsS -T "$zip" "$url"
+  aws amplify start-deployment "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --branch-name "$BRANCH" --job-id "$job" >/dev/null
+  echo "Started job $job: https://$BRANCH.$HOSTING_APP_ID.amplifyapp.com"
+}
+
+domain() {
+  # Keeps every other subdomain as it is and repoints only testing.
+  local current updated
+  current=$(aws amplify get-domain-association "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --domain-name "$DOMAIN" --output json)
+  updated=$(python3 -c '
+import json,sys
+subs=[s["subDomainSetting"] for s in json.load(sys.stdin)["domainAssociation"]["subDomains"]]
+subs=[s for s in subs if s["prefix"]!="testing"]+[{"prefix":"testing","branchName":"testing"}]
+print(json.dumps(subs))' <<<"$current")
+  aws amplify update-domain-association "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --domain-name "$DOMAIN" --sub-domain-settings "$updated" >/dev/null
+  echo "Requested testing.$DOMAIN -> $BRANCH"
+}
+
+"${1:?preflight, backend, web or domain}"
