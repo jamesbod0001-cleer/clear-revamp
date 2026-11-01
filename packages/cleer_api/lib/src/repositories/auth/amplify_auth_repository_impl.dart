@@ -108,6 +108,7 @@ class AmplifyAuthRepositoryImpl extends AuthRepository {
         lastName: params.lastName,
         phoneNumber: params.phoneNumber,
         email: params.email,
+        otpChannel: params.otpChannel,
         password: params.password,
       );
       final amplifyResult = await _amplifyAuthServiceClient.signUpUser(request);

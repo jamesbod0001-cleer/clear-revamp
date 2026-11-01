@@ -47,6 +47,7 @@ class AmplifyAuthServiceClient {
       if (request.email != null) AuthUserAttributeKey.email: request.email!,
       AuthUserAttributeKey.givenName: request.firstName,
       AuthUserAttributeKey.familyName: request.lastName,
+      if (request.otpChannel != null) const CognitoUserAttributeKey.custom('otp_channel'): request.otpChannel!,
     };
     final result = await _amplifyAuth.signUp(
       username: request.username,

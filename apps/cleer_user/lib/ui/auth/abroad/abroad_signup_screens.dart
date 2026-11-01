@@ -9,6 +9,12 @@ import 'package:cleer/ui/common/pickers.dart';
 import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/data/countries.dart';
 import 'package:cleer_core/data/nigerian_banks.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/auth/verify_phone_number/models/verification_details.dart';
+import 'package:cleer/ui/core/localization/error_messages.dart';
+import 'package:cleer_core/cleer_core.dart';
+import 'package:cleer_core/models/sign_up_result/sign_up_result.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -79,13 +85,43 @@ class AbroadDetailsScreen extends HookConsumerWidget {
     final n = ref.read(abroadSignupProvider.notifier);
     useEffect(() { if (ref.read(abroadSignupProvider) == null) Future.microtask(n.start); return null; }, const []);
     final phone = useTextEditingController(text: s.phone), email = useTextEditingController(text: s.email);
+    final first = useTextEditingController(text: s.firstName), last = useTextEditingController(text: s.lastName);
+    final busy = useState(false);
     final c = s.country;
+    // Creates the Cognito account (codes go by WhatsApp or email through the custom sender) and opens the code screen.
+    Future<void> signUp() async {
+      busy.value = true;
+      try {
+        final r = await ref.read(authUseCaseProvider.notifier).signUp(SignUpParams(
+              firstName: s.firstName.trim(), lastName: s.lastName.trim(), phoneNumber: s.e164, email: s.email.trim(), otpChannel: s.otpChannelValue,
+            ));
+        if (!context.mounted) return;
+        r.fold(
+          (ok) => ok.when(
+            success: () => CreatePasswordRoute(phoneNumber: s.e164).push(context),
+            confirmationRequired: (destination, medium) => VerifyPhoneRoute(
+              $extra: VerificationDetails(username: s.e164, destination: destination, deliveryMedium: medium),
+            ).push(context),
+          ),
+          (f) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(getAuthErrorMessage(f, context)))),
+        );
+      } finally {
+        busy.value = false;
+      }
+    }
     return _Shell(
       step: 1, title: tr.signingUpFromAbroad,
       subtitle: tr.noNigerianNumberNeededYourNin,
-      cta: tr.continueText, onCta: s.isValid ? onContinue : null,
+      cta: busy.value ? tr.sendingYourCode : tr.continueText, onCta: s.isValid && !busy.value ? signUp : null,
       below: TextButton(onPressed: () { n.cancel(); onUseNigerianNumber(); }, child: Text(tr.haveANigerianNumberUseIt)),
       children: [
+        _label(tr.yourName),
+        Row(children: [
+          Expanded(child: TextField(controller: first, textCapitalization: TextCapitalization.words, decoration: _field(tr.firstNameHint), onChanged: (v) => n.update((x) => x.copyWith(firstName: v)))),
+          const SizedBox(width: 8),
+          Expanded(child: TextField(controller: last, textCapitalization: TextCapitalization.words, decoration: _field(tr.lastNameHint), onChanged: (v) => n.update((x) => x.copyWith(lastName: v)))),
+        ]),
+        const SizedBox(height: 16),
         _label(tr.whereDoYouLiveNow),
         CountryField(iso: s.countryIso, onChanged: (iso) => n.update((x) => x.copyWith(countryIso: iso))),
         const SizedBox(height: 16),

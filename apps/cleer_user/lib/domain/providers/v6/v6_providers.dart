@@ -38,14 +38,17 @@ String _shortFor(String name) {
 enum OtpChannel { whatsapp, email }
 
 class AbroadSignup {
-  const AbroadSignup({this.countryIso = 'GB', this.phone = '', this.email = '', this.channel = OtpChannel.whatsapp});
+  const AbroadSignup({this.countryIso = 'GB', this.phone = '', this.email = '', this.channel = OtpChannel.whatsapp, this.firstName = '', this.lastName = ''});
+  final String firstName, lastName;
   final String countryIso, phone, email;
   final OtpChannel channel;
   Country get country => countryByIso(countryIso);
   String get e164 => '${country.dial}${phone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '')}';
-  bool get isValid => phone.replaceAll(RegExp(r'\D'), '').length >= 6 && RegExp(r'^\S+@\S+\.\S+$').hasMatch(email.trim());
-  AbroadSignup copyWith({String? countryIso, String? phone, String? email, OtpChannel? channel}) =>
-      AbroadSignup(countryIso: countryIso ?? this.countryIso, phone: phone ?? this.phone, email: email ?? this.email, channel: channel ?? this.channel);
+  bool get isValid => phone.replaceAll(RegExp(r'\D'), '').length >= 6 && RegExp(r'^\S+@\S+\.\S+$').hasMatch(email.trim()) && firstName.trim().isNotEmpty && lastName.trim().isNotEmpty;
+  String get otpChannelValue => channel == OtpChannel.whatsapp ? 'WHATSAPP' : 'EMAIL';
+  AbroadSignup copyWith({String? countryIso, String? phone, String? email, OtpChannel? channel, String? firstName, String? lastName}) =>
+      AbroadSignup(countryIso: countryIso ?? this.countryIso, phone: phone ?? this.phone, email: email ?? this.email, channel: channel ?? this.channel,
+          firstName: firstName ?? this.firstName, lastName: lastName ?? this.lastName);
 
   /// Cognito attributes for signUp (see HANDOFF v6 F4).
   Map<CognitoUserAttributeKey, String> get cognitoAttributes => {

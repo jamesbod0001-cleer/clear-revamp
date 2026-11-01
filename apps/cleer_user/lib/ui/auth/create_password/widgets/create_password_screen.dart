@@ -11,6 +11,9 @@ import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/gestures.dart';
+import 'package:cleer_ui/widgets/form_error.dart';
+import 'package:cleer/ui/core/localization/error_messages.dart';
+import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -79,6 +82,12 @@ class CreatePasswordScreen extends HookConsumerWidget {
                           : Dimens.spacing.sp52,
                     ),
                     OfflineWarningBanner(isDisconnected: isDisconnected),
+                    FormError(
+                      hasError: ref.watch(createPasswordViewModelProvider).hasError,
+                      errorMessage: ref.watch(createPasswordViewModelProvider).error is AuthFailure
+                          ? getAuthErrorMessage(ref.watch(createPasswordViewModelProvider).error as AuthFailure, context)
+                          : ref.watch(createPasswordViewModelProvider).error?.toString(),
+                    ),
                     Text(
                       tr.createAPassword,
                       style: context.typo.headlineSmall,
