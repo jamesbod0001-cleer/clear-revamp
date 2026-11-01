@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
@@ -111,6 +112,6 @@ class _InviteCard extends StatelessWidget {
 
 /// Creator's first name for the pending /a/:code invite (public, non-sensitive).
 final _inviteFromProvider = FutureProvider.autoDispose.family<String?, String>((ref, path) async {
-  final r = await runPublic(ref.watch(growthRepositoryProvider), 'verifyLink', {'url': 'https://cleer.ng$path'});
+  final r = await runPublic(ref.watch(growthRepositoryProvider), 'verifyLink', {'url': '${AppConfig.publicBaseUrl}$path'});
   return r?['status'] == 'GENUINE' ? r['creatorFirstName'] as String? : null;
 });

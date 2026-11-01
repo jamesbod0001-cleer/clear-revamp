@@ -3036,13 +3036,16 @@
   "couldNotOpenDialer": "Could not open the phone dialer",
   "idTypeNin": "NIN",
   "idTypeBvn": "BVN",
-  "paymentLinkAppBarTitle": "cleer.ng/p/{p0}/{p1}",
+  "paymentLinkAppBarTitle": "{p0}/p/{p1}/{p2}",
   "@paymentLinkAppBarTitle": {
     "placeholders": {
       "p0": {
         "type": "String"
       },
       "p1": {
+        "type": "String"
+      },
+      "p2": {
         "type": "String"
       }
     }

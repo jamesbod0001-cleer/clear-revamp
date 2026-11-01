@@ -49,6 +49,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
             const isAppleToken = /^[0-9a-fA-F]{64}$/.test(deviceToken);
             const channelType = isAppleToken ? 'APNS' : 'GCM';
 
+            if (process.env.PINPOINT_APP_ID === 'disabled') continue; // this environment sends no push
+
             // 3. Dispatch Push Notification via Pinpoint
             const pinpointResponse = await pinpointClient.send(new SendMessagesCommand({
                 ApplicationId: process.env.PINPOINT_APP_ID,

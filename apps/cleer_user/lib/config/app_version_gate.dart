@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/app_config.dart';
 import 'dart:convert';
 
 import 'package:amplify_api/amplify_api.dart';
@@ -43,7 +44,7 @@ class UpdateRequiredApp extends StatelessWidget {
                 const SizedBox(height: 12),
                 const Text('This version can’t make changes to your agreements any more. Your money is safe in escrow.', textAlign: TextAlign.center),
                 const SizedBox(height: 24),
-                FilledButton(onPressed: () => launchUrl(Uri.parse('https://cleer.ng/app'), mode: LaunchMode.externalApplication), child: const Text('Update now')),
+                FilledButton(onPressed: () => launchUrl(Uri.parse('${AppConfig.publicBaseUrl}/app'), mode: LaunchMode.externalApplication), child: const Text('Update now')),
               ]),
             ),
           ),

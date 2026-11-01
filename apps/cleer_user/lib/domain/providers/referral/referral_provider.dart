@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/cleer_core.dart' show GrowthRepository;
@@ -21,7 +22,7 @@ class ReferralSummary {
   final double earned; // available to withdraw
   final double pending; // joined but not yet qualified
   final List<Referral> referrals;
-  String get link => 'https://cleer.ng/r/$code';
+  String get link => '${AppConfig.publicBaseUrl}/r/$code';
 }
 
 /// growthAction('referralSummary') — creates the user's code on first call.

@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -13,7 +14,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 /// Route: VerifyLinkRoute (/verify_link). Backend: verifyCleerLink(url) query (guest + auth).
 enum LinkCheck { genuine, expired, revoked, notFound, notCleer }
 
-final _cleerHost = RegExp(r'^(https?://)?(www\.)?cleer\.ng/(a|p|s)/', caseSensitive: false);
+final _cleerHost = RegExp('^(https?://)?(www\\.)?${RegExp.escape(AppConfig.publicHost)}/(a|p|s)/', caseSensitive: false);
 
 class VerifyLinkScreen extends HookConsumerWidget {
   const VerifyLinkScreen({super.key});

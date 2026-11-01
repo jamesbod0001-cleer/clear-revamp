@@ -6,4 +6,6 @@ const required = (name: string, sandboxDefault: string) => {
   return sandboxDefault;
 };
 
-export const pinpointAppId = () => required('PINPOINT_APP_ID', 'local-sandbox');
+/** 'disabled' turns push off, so an environment shares no notification project with any other. */
+export const pinpointAppId = () => required('PINPOINT_APP_ID', 'disabled');
+export const pushEnabled = () => pinpointAppId() !== 'disabled';

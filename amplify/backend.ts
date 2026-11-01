@@ -50,7 +50,7 @@ import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { FilterPattern, MetricFilter } from 'aws-cdk-lib/aws-logs';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { CfnOutput, Stack } from 'aws-cdk-lib';
-import { pinpointAppId } from './config';
+import { pinpointAppId, pushEnabled } from './config';
 import { CfnWebACL, CfnWebACLAssociation } from 'aws-cdk-lib/aws-wafv2';
 
 const backend = defineBackend({
@@ -110,18 +110,22 @@ const { region, account } = Stack.of(backend.data.resources.graphqlApi);
 cfnResources.amplifyDynamoDbTables['Activity'].streamSpecification = { streamViewType: StreamViewType.NEW_IMAGE };
 tables['User'].grantReadData(backend.dispatchActivityNotification.resources.lambda);
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
-backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({
-  actions: ['mobiletargeting:SendMessages'],
-  resources: [`arn:aws:mobiletargeting:${region}:${account}:apps/${pinpointId}/*`],
-}));
+if (pushEnabled()) {
+  backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({
+    actions: ['mobiletargeting:SendMessages'],
+    resources: [`arn:aws:mobiletargeting:${region}:${account}:apps/${pinpointId}/*`],
+  }));
+}
 onStream(backend.dispatchActivityNotification, tables['Activity'], [FilterCriteria.filter({ eventName: ['INSERT'] })]);
 
+if (pushEnabled()) {
 backend.addOutput({ notifications: { amazon_pinpoint_app_id: pinpointId, aws_region: region, channels: ['FCM', 'APNS'] } });
 const pinpoint = new PolicyStatement({
   actions: ['mobiletargeting:UpdateEndpoint', 'mobiletargeting:PutEvents'],
   resources: [`arn:aws:mobiletargeting:${region}:${account}:apps/${pinpointId}`, `arn:aws:mobiletargeting:${region}:${account}:apps/${pinpointId}/*`],
 });
 backend.auth.resources.authenticatedUserIamRole.addToPrincipalPolicy(pinpoint);
+}
 
 // --- S3 access for functions (IAM, not storage allow.resource → avoids data↔storage cycle) ---
 const bucket = backend.storage.resources.bucket;

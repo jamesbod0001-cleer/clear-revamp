@@ -57,7 +57,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       // SMS to the invited number when the other side hasn't joined yet (dispatch-activity-notification handles push for joined users).
       if (!otherId && ag!.invitedPhone) {
         const { getMessaging } = await import('../shared/providers/messaging-provider');
-        await getMessaging().sendSms(ag!.invitedPhone, `Cleer: ${me!.firstName} sent you a payment agreement for "${ag!.description}". Open https://cleer.ng/a/${ag!.shortCode}`).catch(() => null);
+        await getMessaging().sendSms(ag!.invitedPhone, `Cleer: ${me!.firstName} sent you a payment agreement for "${ag!.description}". Open ${process.env.PUBLIC_WEB_BASE}/a/${ag!.shortCode}`).catch(() => null);
       }
       await client.models.Agreement.update({ id: ag!.id, lastReminderAt: now });
       return out({ ok: true, message: 'Reminder sent' });

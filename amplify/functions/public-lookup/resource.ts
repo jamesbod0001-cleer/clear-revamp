@@ -7,5 +7,5 @@ export const publicLookup = defineFunction({
   runtime: 24,
   timeoutSeconds: 10,
   resourceGroupName: 'data',
-  environment: { MIN_APP_BUILD: process.env.MIN_APP_BUILD ?? '0', AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv() },
+  environment: { PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE || 'https://cleer.ng', MIN_APP_BUILD: process.env.MIN_APP_BUILD ?? '0', AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv() },
 });

@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:go_router/go_router.dart';
@@ -34,7 +35,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
-      appBar: AppBar(title: Text(tr.paymentLinkAppBarTitle(handle, slug), style: context.typo.bodySmall), centerTitle: true),
+      appBar: AppBar(title: Text(tr.paymentLinkAppBarTitle(AppConfig.publicHost, handle, slug), style: context.typo.bodySmall), centerTitle: true),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => Center(child: Text(tr.thisLinkIsnTAvailable)),

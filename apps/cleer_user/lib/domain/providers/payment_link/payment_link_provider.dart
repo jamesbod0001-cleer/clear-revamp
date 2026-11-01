@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/cleer_core.dart' show GrowthRepository;
@@ -25,7 +26,7 @@ class PaymentLink {
   final int paidCount;
   final bool active;
   final LinkSeller? seller; // public lookup only
-  String get url => 'https://cleer.ng/p/$handle/$slug';
+  String get url => '${AppConfig.publicBaseUrl}/p/$handle/$slug';
 
   factory PaymentLink.fromJson(Map j) => PaymentLink(
         id: j['id'], title: j['title'], slug: j['slug'], handle: j['handle'], amount: (j['amount'] as num?)?.toDouble(),

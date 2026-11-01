@@ -35,8 +35,9 @@ export const handler = async (event: any): Promise<string | undefined> => {
     }
     case 'verifyLink': {
       const url = String(p.url ?? '').trim();
-      if (LOOKALIKE.test(url) && !/^(https?:\/\/)?(www\.)?cleer\.ng\//i.test(url)) return JSON.stringify({ status: 'LOOKALIKE' });
-      const m = /^(?:https?:\/\/)?(?:www\.)?cleer\.ng\/(a|p|s)\/([^?#]+)/i.exec(url);
+      const host = new URL(process.env.PUBLIC_WEB_BASE!).host.replace(/\./g, '\\.');
+      if (LOOKALIKE.test(url) && !new RegExp(`^(https?://)?(www\\.)?${host}/`, 'i').test(url)) return JSON.stringify({ status: 'LOOKALIKE' });
+      const m = new RegExp(`^(?:https?://)?(?:www\\.)?${host}/(a|p|s)/([^?#]+)`, 'i').exec(url);
       if (!m) return JSON.stringify({ status: 'NOT_CLEER' });
       const [, kind, rest] = m;
       if (kind === 'a') {

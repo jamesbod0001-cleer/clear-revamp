@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
@@ -16,7 +17,7 @@ class PaymentLinkDetailScreen extends StatelessWidget {
   const PaymentLinkDetailScreen({super.key, required this.link});
   final PaymentLink link;
 
-  String get embed => '<a href="${link.url}" class="cleer-pay">Pay safely with Cleer</a>\n<script src="https://cleer.ng/button.js" async></script>';
+  String get embed => '<a href="${link.url}" class="cleer-pay">Pay safely with Cleer</a>\n<script src="${AppConfig.publicBaseUrl}/button.js" async></script>';
 
   @override
   Widget build(BuildContext context) {

@@ -20,7 +20,7 @@ SECRETS=(BANK_CHECK_WEBHOOK_SECRET COURIER_MOCK_SECRET FLW_SANDBOX_CLIENT_ID FLW
 
 export AWS_REGION="$REGION" CI=1 AWS_BRANCH="$BRANCH"
 export AMPLIFY_DATA_BUSINESS_ENV=sandbox
-export PINPOINT_APP_ID="${PINPOINT_APP_ID:?Set PINPOINT_APP_ID}"
+export PINPOINT_APP_ID=disabled # testing sends no push and shares no project
 export CHECKOUT_REDIRECT_HOSTS="testing.cleerpayments.com"
 export PUBLIC_WEB_BASE="https://testing.cleerpayments.com"
 unset LOCK_CLIENT_ACCESS

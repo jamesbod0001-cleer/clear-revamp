@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -142,7 +143,7 @@ class _CreateStore extends HookWidget {
       const Gap(12),
       TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.storeName)),
       const Gap(8),
-      TextField(controller: handle, inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-z0-9-]')), LengthLimitingTextInputFormatter(24)], decoration: InputDecoration(labelText: tr.link, prefixText: 'cleer.ng/s/', errorText: handle.text.isNotEmpty && !valid ? tr.t324LowercaseLettersNumbersOr : null)),
+      TextField(controller: handle, inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-z0-9-]')), LengthLimitingTextInputFormatter(24)], decoration: InputDecoration(labelText: tr.link, prefixText: '${AppConfig.publicHost}/s/', errorText: handle.text.isNotEmpty && !valid ? tr.t324LowercaseLettersNumbersOr : null)),
       const Gap(8),
       TextField(controller: city, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr.city)),
       const Gap(8),
