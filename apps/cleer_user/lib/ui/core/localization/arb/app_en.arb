@@ -3450,5 +3450,7 @@
   "chooseToKeepItOrSendToBank": "Choose to keep it in Cleer or send to your bank",
   "freeInstantWithdrawals": "Free instant withdrawals",
   "moveMoneyToYourBankAnyTime": "Move money to your bank any time",
-  "logInToSeeDetails": "Log in to see"
+  "logInToSeeDetails": "Log in to see",
+  "detailsAreHidden": "Details are hidden for your safety",
+  "logInWithTheInvitedNumber": "This agreement is locked to a phone number. Log in or create an account with that number to see it and respond."
 }

@@ -203,12 +203,16 @@ class AgreementDetailsStep extends HookConsumerWidget {
                       hasError: !isEligible && user != null,
                       errorMessage: eligibilityError,
                     ),
-                    if (previewAgreement.disbursementType == .milestones)
+                    if (previewAgreement.disbursementType == .milestones && previewAgreement.milestones != null)
                       _MilestoneBreakdown(
                         milestones: List.from(previewAgreement.milestones!)
                           ..sort((a, b) => a.order.compareTo(b.order)),
                       ),
-                    _AgreementSummaryCard(previewAgreement: previewAgreement),
+                    // Signed out on a number-locked link: the server sends no details.
+                    if (previewAgreement.amount == 0)
+                      const _LockedDetailsCard()
+                    else
+                      _AgreementSummaryCard(previewAgreement: previewAgreement),
                     // Only the person who can accept chooses a bank: never the creator.
                     if (pendingPayout && user != null && isEligible) _PayoutChooser(selected: chosenPayout),
                   ]),
@@ -414,9 +418,9 @@ class _AgreementSummaryCard extends StatelessWidget {
                 Gap(Dimens.spacing.sp28),
                 Expanded(
                   child: Text(
-                    DateFormat(
-                      'dd/MM/yyyy',
-                    ).format(previewAgreement.expectedReleaseDate!),
+                    previewAgreement.expectedReleaseDate == null
+                        ? '—'
+                        : DateFormat('dd/MM/yyyy').format(previewAgreement.expectedReleaseDate!),
                     style: context.typo.bodyMedium.copyWith(
                       fontWeight: AppFontWeights.regular,
                     ),
@@ -739,4 +743,30 @@ class _PayoutChooser extends ConsumerWidget {
       }),
     ]);
   }
+}
+
+
+class _LockedDetailsCard extends StatelessWidget {
+  const _LockedDetailsCard();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: context.color.white,
+          border: Border.all(color: context.color.outline),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          PhosphorIcon(PhosphorIcons.lockKey(PhosphorIconsStyle.fill), size: 22, color: context.color.secondary),
+          const Gap(12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr.detailsAreHidden, style: context.typo.titleSmall),
+              const Gap(4),
+              Text(tr.logInWithTheInvitedNumber, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+            ]),
+          ),
+        ]),
+      );
 }
