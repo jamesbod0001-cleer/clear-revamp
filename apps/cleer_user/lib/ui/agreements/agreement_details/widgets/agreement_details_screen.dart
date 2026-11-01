@@ -393,6 +393,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                           AgreementStatus.released,
                         ].contains(agreement.status))
                           Gap(Dimens.spacing.sp48),
+                        if (![AgreementStatus.cancelled, AgreementStatus.rejected].contains(agreement.status))
                         agreementStatusHistoryState.maybeWhen(
                           error: (error, stackTrace) => error.toErrorState(
                             ref,
@@ -434,7 +435,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 Gap(Dimens.spacing.sp28),
                                 Expanded(
                                   child: Text(
-                                    '${agreement.payoutDestination?.bankName} - ${agreement.payoutDestination?.accountName}',
+                                    agreement.payoutDestination == null ? '—' : '${agreement.payoutDestination?.bankName} - ${agreement.payoutDestination?.accountName}',
                                     style: context.typo.bodyMedium.copyWith(
                                       fontWeight: AppFontWeights.regular,
                                     ),

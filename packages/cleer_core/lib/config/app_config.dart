@@ -11,6 +11,9 @@ class AppConfig {
   static String get publicHost => environment == 'testing' ? 'testing.cleerpayments.com' : 'cleer.ng';
   static String get publicBaseUrl => 'https://$publicHost';
 
+  /// Base for links back into the running app; testing must never point at another environment.
+  static String get appBaseUrl => environment == 'testing' ? publicBaseUrl : baseUrl;
+
   static String get baseUrl {
     switch (environment) {
       case 'main':

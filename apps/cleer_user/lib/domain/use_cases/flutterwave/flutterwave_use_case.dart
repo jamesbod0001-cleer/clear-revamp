@@ -240,7 +240,7 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
       return '${html.window.location.origin}/close_payment.html';
     }
 
-    return '${AppConfig.baseUrl}/close_payment.html';
+    return '${AppConfig.appBaseUrl}/close_payment.html';
   }
 
   Future<ResultDart<Charge, DataFailure>> createCharge({

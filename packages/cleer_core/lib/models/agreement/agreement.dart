@@ -34,5 +34,5 @@ abstract class Agreement with _$Agreement {
     DateTime? createdAt,
   }) = _Agreement;
 
-  String get shareLink => '${AppConfig.baseUrl}/a/$shortCode';
+  String get shareLink => '${AppConfig.appBaseUrl}/a/$shortCode';
 }

@@ -3376,5 +3376,9 @@
   "onAComputerYouCanUploadAClearPhoto": "On a computer you can upload a clear, recent photo of your face.",
   "whatsThisFor": "What’s this for?",
   "expectedDelivery": "Expected delivery",
-  "reviewAgreement": "Review agreement"
+  "reviewAgreement": "Review agreement",
+  "agreementCancelled": "Agreement cancelled",
+  "agreementDeclined": "Agreement declined",
+  "thisAgreementIsClosed": "This agreement is closed. If you paid, your refund status shows below.",
+  "closedLabel": "Closed"
 }

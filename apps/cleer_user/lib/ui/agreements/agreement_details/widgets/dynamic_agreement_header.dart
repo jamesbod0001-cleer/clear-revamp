@@ -13,6 +13,7 @@ import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -40,11 +41,13 @@ class DynamicAgreementHeader extends ConsumerWidget {
         activeAgreementDisputeProvider(agreement.id!),
       );
       final dispute = disputeState.value;
+      final disputeLoading = disputeState.isLoading && !disputeState.isReloading;
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const DisputeNoticeCard(),
+          if (dispute != null || disputeLoading) ...[
           Gap(Dimens.spacing.sp20),
           Skeletonizer(
             enabled: disputeState.isLoading && !disputeState.isReloading,
@@ -58,6 +61,7 @@ class DynamicAgreementHeader extends ConsumerWidget {
                   ),
             ),
           ),
+          ],
         ],
       );
     }
@@ -415,15 +419,19 @@ class AgreementActionBanner extends StatelessWidget {
         }
         break;
 
+      case AgreementStatus.cancelled:
+      case AgreementStatus.rejected:
+        return _BannerData(
+          PhosphorIcons.xCircle(PhosphorIconsStyle.duotone),
+          tr.closedLabel,
+          agreement.status == AgreementStatus.cancelled ? tr.agreementCancelled : tr.agreementDeclined,
+          tr.thisAgreementIsClosed,
+        );
+
       default:
         break;
     }
 
-    return _BannerData(
-      PhosphorIcons.info(PhosphorIconsStyle.duotone),
-      kEmpty,
-      kEmpty,
-      kEmpty,
-    );
+    return null;
   }
 }

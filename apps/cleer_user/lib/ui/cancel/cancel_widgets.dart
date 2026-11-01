@@ -291,9 +291,9 @@ class _Card extends StatelessWidget {
           const SizedBox(height: 12),
           Row(children: [
             if (primary != null) Expanded(child: SizedBox(height: 44, child: FilledButton(onPressed: primary!.$2,
-              style: FilledButton.styleFrom(backgroundColor: tone == _Tone.good ? _mint : _navy, foregroundColor: tone == _Tone.good ? AppColors.green1000 : Colors.white), child: Text(primary!.$1)))),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12), backgroundColor: tone == _Tone.good ? _mint : _navy, foregroundColor: tone == _Tone.good ? AppColors.green1000 : Colors.white), child: Text(primary!.$1)))),
             if (primary != null && secondary != null) const SizedBox(width: 8),
-            if (secondary != null) Expanded(child: SizedBox(height: 44, child: OutlinedButton(onPressed: secondary!.$2, style: OutlinedButton.styleFrom(foregroundColor: fg, side: BorderSide(color: fg)), child: Text(secondary!.$1)))),
+            if (secondary != null) Expanded(child: SizedBox(height: 44, child: OutlinedButton(onPressed: secondary!.$2, style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12), foregroundColor: fg, side: BorderSide(color: fg)), child: Text(secondary!.$1)))),
           ]),
         ],
       ]),
