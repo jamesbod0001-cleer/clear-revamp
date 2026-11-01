@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/auto_release_countdown.dart';
@@ -71,26 +73,14 @@ class AgreementDetailsScreen extends ConsumerWidget {
 
     if ((agreement!.status == AgreementStatus.awaitingRecipient ||
             agreement.status == AgreementStatus.awaitingFunding) &&
-        agreement.initiator?.id != user?.id) {
+        agreement.initiator?.id != user?.id &&
+        !ref.watch(guestModeProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         AcceptAgreementRoute(shortCode: agreement.shortCode).go(context);
       });
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (agreement.status == AgreementStatus.cancelled ||
-        agreement.status == AgreementStatus.rejected) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            AgreementsRoute().go(context);
-          }
-        }
-      });
-      return const Center(child: CircularProgressIndicator());
-    }
 
     final agreementStatusHistoryState = ref.watch(
       agreementStatusHistoryProvider(agreement.id!),
@@ -145,7 +135,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                     IconButton(
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                      onPressed: () => AgreementChatRoute(id: agreement.id!).push(context),
+                      onPressed: () => guestGuard(context, ref, () => AgreementChatRoute(id: agreement.id!).push(context)),
                       icon: PhosphorIcon(v5icons.PhosphorIcons.chatCircleDots(), color: c.background, size: 22),
                     ),
                   IconButton(
@@ -620,13 +610,13 @@ class AgreementDetailsScreen extends ConsumerWidget {
 
 
 /// v5 — entry points to Delivery, Chat and Dispute. Shown once the agreement is funded.
-class _V5AgreementActions extends StatelessWidget {
+class _V5AgreementActions extends ConsumerWidget {
   const _V5AgreementActions({required this.agreement, required this.userId});
   final Agreement agreement;
   final String? userId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final id = agreement.id;
     if (id == null) return const SizedBox.shrink();
     const live = [AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease, AgreementStatus.disputed];
@@ -634,9 +624,10 @@ class _V5AgreementActions extends StatelessWidget {
     final physical = agreement.category == AgreementCategory.physicalGoods;
     final isParticipant = agreement.participants?.contains(userId) ?? false;
     if (!isParticipant) return const SizedBox.shrink();
-    Widget chip(IconData icon, String label, VoidCallback onTap) => Expanded(
+    void guarded(VoidCallback a) => guestGuard(context, ref, a);
+    Widget chip(IconData icon, String label, VoidCallback action) => Expanded(
           child: OutlinedButton.icon(
-            onPressed: onTap,
+            onPressed: () => guarded(action),
             icon: v5icons.PhosphorIcon(icon, size: 18),
             label: Text(label, overflow: TextOverflow.ellipsis),
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
@@ -665,7 +656,7 @@ class _V5AgreementActions extends StatelessWidget {
         // v6 F7 · receipt
         if (hasReceipt)
           Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-            onPressed: () => ReceiptRoute(id: id, counterparty: '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim().isEmpty ? tr.otherParty : '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim()).push(context),
+            onPressed: () => guarded(() => ReceiptRoute(id: id, counterparty: '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim().isEmpty ? tr.otherParty : '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim()).push(context)),
             icon: v5icons.PhosphorIcon(v5icons.PhosphorIcons.receipt(), size: 18),
             label: Text(tr.receipt),
           )),

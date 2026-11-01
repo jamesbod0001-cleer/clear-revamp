@@ -54,10 +54,10 @@ class QuickActionsSection extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
           child: Row(children: [
-            _Link(icon: PhosphorIcons.linkSimple(PhosphorIconsStyle.duotone), label: tr.paymentLink, onTap: () => PaymentLinksRoute().push(context)),
-            _Link(icon: PhosphorIcons.gift(PhosphorIconsStyle.duotone), label: tr.referEarn, onTap: () => ReferralsRoute().push(context)),
+            _Link(icon: PhosphorIcons.linkSimple(PhosphorIconsStyle.duotone), label: tr.paymentLink, onTap: () => guestGuard(context, ref, () => PaymentLinksRoute().push(context))),
+            _Link(icon: PhosphorIcons.gift(PhosphorIconsStyle.duotone), label: tr.referEarn, onTap: () => guestGuard(context, ref, () => ReferralsRoute().push(context))),
             _Link(icon: PhosphorIcons.shieldCheck(PhosphorIconsStyle.duotone), label: tr.verifyLink, onTap: () => VerifyLinkRoute().push(context)),
-            _Link(icon: PhosphorIcons.sealCheck(PhosphorIconsStyle.duotone), label: tr.sellerBadge, onTap: () => SellerBadgeRoute().push(context)),
+            _Link(icon: PhosphorIcons.sealCheck(PhosphorIconsStyle.duotone), label: tr.sellerBadge, onTap: () => guestGuard(context, ref, () => SellerBadgeRoute().push(context))),
           ]),
         ),
       ),

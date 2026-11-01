@@ -9,6 +9,7 @@ import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -428,9 +429,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                         if (!await ensureWithinLimit(context, ref, amount)) return;
                         viewModel.initiateAgreement();
                       },
-                      child: Text(
-                        type == .send ? l10n.confirmAndPay : l10n.confirm,
-                      ),
+                      child: Text(type == .send ? tr.continueToPayment : tr.sendRequest),
                     ),
                     Gap(Dimens.spacing.sp20),
                   ],

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
@@ -72,7 +73,7 @@ class ProfileScreen extends ConsumerWidget {
             isEmailVerified: emailOk,
           ),
         );
-    void verifyEmail() => (user?.email == null ? AddEmailRoute() : VerifyEmailRoute()).push(context);
+    void verifyEmail() => guestGuard(context, ref, () => (user?.email == null ? AddEmailRoute() : VerifyEmailRoute()).push(context));
 
     final badges = <(PhosphorIconData, String, _BadgeTone, VoidCallback?)>[
       if (guest)
@@ -87,22 +88,22 @@ class ProfileScreen extends ConsumerWidget {
         (PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), tr.idVerifiedLabel, _BadgeTone.ok, null)
       else
         (PhosphorIcons.identificationCard(PhosphorIconsStyle.bold), tr.verifyIdLabel, _BadgeTone.info,
-            () => VerifyIdentityRoute().push(context)),
+            () => guestGuard(context, ref, () => VerifyIdentityRoute().push(context))),
       (PhosphorIcons.bank(PhosphorIconsStyle.fill), bank == null ? tr.noPayoutBank : tr.bankLinked, _BadgeTone.neutral, null),
     ];
 
     final groups = <(String, List<_Item>)>[
       (tr.growWithCleer, [
         _Item(PhosphorIcons.gift(PhosphorIconsStyle.duotone), tr.referEarn, tr.getPaidWhenFriendsTradeSafely, c.successLight, c.success,
-            () => ReferralsRoute().push(context)),
+            () => guestGuard(context, ref, () => ReferralsRoute().push(context))),
         _Item(PhosphorIcons.medal(PhosphorIconsStyle.duotone), tr.cleerLevels, tr.theMoreYouTradeSafely, AppColors.amberTint, c.warning,
             () => LevelsRoute().push(context)),
         _Item(PhosphorIcons.storefront(PhosphorIconsStyle.duotone), tr.storefront, tr.yourShopOnCleer, c.infoLight, c.secondary,
-            () => StorefrontRoute().push(context)),
+            () => guestGuard(context, ref, () => StorefrontRoute().push(context))),
         _Item(PhosphorIcons.sealCheck(PhosphorIconsStyle.duotone), tr.sellerBadge, tr.stickersStoryForInstagram, c.infoLight, c.secondary,
-            () => SellerBadgeRoute().push(context)),
+            () => guestGuard(context, ref, () => SellerBadgeRoute().push(context))),
         _Item(PhosphorIcons.linkSimple(PhosphorIconsStyle.duotone), tr.paymentLinks, tr.forYourWebsiteAds, c.infoLight, c.secondary,
-            () => PaymentLinksRoute().push(context)),
+            () => guestGuard(context, ref, () => PaymentLinksRoute().push(context))),
       ]),
       (tr.securitySection, [
         _Item(PhosphorIcons.fingerprint(PhosphorIconsStyle.duotone), tr.biometricUnlock, bioOn ? tr.onForThisPhone : tr.offLabel,
@@ -117,21 +118,21 @@ class ProfileScreen extends ConsumerWidget {
                     : tr.personalIdBusinessCac,
             idVerified ? c.successLight : AppColors.amberTint,
             idVerified ? c.success : c.warning,
-            () => VerifyIdentityRoute().push(context)),
+            () => guestGuard(context, ref, () => VerifyIdentityRoute().push(context))),
         _Item(PhosphorIcons.shieldWarning(PhosphorIconsStyle.duotone), tr.verifyALink, tr.checkAnyLinkBeforeYouPay, c.errorLight, c.error,
             () => const VerifyLinkRoute().push(context)),
         _Item(PhosphorIcons.password(PhosphorIconsStyle.duotone), tr.changePasswordLabel, '', c.infoLight, c.secondary,
-            () => ChangePasswordRoute().push(context)),
+            () => guestGuard(context, ref, () => ChangePasswordRoute().push(context))),
         _Item(PhosphorIcons.deviceMobile(PhosphorIconsStyle.duotone), tr.signedInDevices, tr.manageYourDevices, c.infoLight, c.secondary,
-            () => AccountSecurityRoute().push(context)),
+            () => guestGuard(context, ref, () => AccountSecurityRoute().push(context))),
       ]),
       (tr.preferencesSection, [
         _Item(PhosphorIcons.bellRinging(PhosphorIconsStyle.duotone), tr.notificationsLabel, tr.pushSmsAndEmail, AppColors.amberTint, c.warning,
-            () => ManageNotificationsRoute().push(context)),
+            () => guestGuard(context, ref, () => ManageNotificationsRoute().push(context))),
         _Item(PhosphorIcons.receipt(PhosphorIconsStyle.duotone), tr.statementsReceipts, '', c.grayComponent, c.grey800,
-            () => StatementsRoute().push(context)),
+            () => guestGuard(context, ref, () => StatementsRoute().push(context))),
         _Item(PhosphorIcons.lockKey(PhosphorIconsStyle.duotone), tr.dataPrivacyLabel, '', c.grayComponent, c.grey800,
-            () => DataPrivacyRoute().push(context)),
+            () => guestGuard(context, ref, () => DataPrivacyRoute().push(context))),
       ]),
       (tr.supportSection, [
         _Item(PhosphorIcons.chatsCircle(PhosphorIconsStyle.duotone), tr.helpSupportLabel, tr.chatWithAvaOrOurTeam, c.infoLight, c.secondary,
@@ -168,7 +169,7 @@ class ProfileScreen extends ConsumerWidget {
                     _Pill(
                       icon: PhosphorIcons.storefront(),
                       label: tr.myStorefront,
-                      onTap: () => StorefrontRoute().push(context),
+                      onTap: () => guestGuard(context, ref, () => StorefrontRoute().push(context)),
                     ),
                   ]),
                   const Gap(22),
@@ -282,14 +283,14 @@ class ProfileScreen extends ConsumerWidget {
                   Row(children: [
                     Expanded(child: Text(tr.payoutAccount, style: context.typo.titleSmall)),
                     GestureDetector(
-                      onTap: () => PayoutDestinationRoute().push(context),
+                      onTap: () => guestGuard(context, ref, () => PayoutDestinationRoute().push(context)),
                       child: Text(tr.manage, style: context.typo.labelMedium.copyWith(color: c.blue700)),
                     ),
                   ]),
                   const Gap(12),
                   if (bank == null)
                     InkWell(
-                      onTap: () => PayoutDestinationRoute().push(context),
+                      onTap: () => guestGuard(context, ref, () => PayoutDestinationRoute().push(context)),
                       borderRadius: BorderRadius.circular(18),
                       child: Container(
                         padding: const EdgeInsets.all(14),
@@ -319,7 +320,7 @@ class ProfileScreen extends ConsumerWidget {
                   else
                     _Card(children: [
                       InkWell(
-                        onTap: () => PayoutDestinationRoute().push(context),
+                        onTap: () => guestGuard(context, ref, () => PayoutDestinationRoute().push(context)),
                         child: Padding(
                           padding: const EdgeInsets.all(14),
                           child: Row(children: [

@@ -49,8 +49,12 @@ preflight() {
 
 backend() {
   ensure_branch "$BACKEND_APP_ID"
-  # SES needs a verified sender; use the first one in this account and region.
-  OTP_EMAIL_FROM=$(aws sesv2 list-email-identities "${AWS_ARGS[@]}" --query 'EmailIdentities[?SendingEnabled]|[0].IdentityName' --output text)
+  # SES needs a verified sender: the testing domain once it is verified, otherwise the first verified identity.
+  if [[ "$(aws sesv2 get-email-identity "${AWS_ARGS[@]}" --email-identity mail.testing.cleerpayments.com --query VerifiedForSendingStatus --output text 2>/dev/null)" == "True" ]]; then
+    OTP_EMAIL_FROM="Cleer <no-reply@mail.testing.cleerpayments.com>"
+  else
+    OTP_EMAIL_FROM=$(aws sesv2 list-email-identities "${AWS_ARGS[@]}" --query 'EmailIdentities[?SendingEnabled]|[0].IdentityName' --output text)
+  fi
   export OTP_EMAIL_FROM
   npm ci --ignore-scripts
   npx ampx pipeline-deploy --branch "$BRANCH" --app-id "$BACKEND_APP_ID"

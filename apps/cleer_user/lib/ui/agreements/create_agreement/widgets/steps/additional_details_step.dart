@@ -91,12 +91,11 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     Gap(Dimens.spacing.sp12),
-                    MenuSectionHeader(title: l10n.additionalDetails),
-                    if (formData?.disbursementType == .oneTime) ...[
+                                        if (formData?.disbursementType == .oneTime) ...[
 
                       CustomTextFormField(
                         controller: releaseDateController,
-                        labelText: l10n.releaseDate,
+                        labelText: tr.expectedDelivery,
                         readOnly: true,
                         suffixIcon: IconButton(
                           onPressed: () => _showDatePickerBottomSheet(
@@ -135,7 +134,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         crossAxisAlignment: .start,
                         children: [
                           Text(
-                            l10n.description,
+                            tr.whatsThisFor,
                             style: context.typo.bodyMedium.copyWith(
                               color: context.color.grey600,
                             ),
@@ -212,7 +211,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         onPressed: isFormComplete
                             ? () => viewModel.moveToNextStep()
                             : null,
-                        child: Text(l10n.reviewDetails),
+                        child: Text(tr.reviewAgreement),
                       ),
                       Gap(Dimens.spacing.sp20),
                     ],
@@ -262,11 +261,10 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     Gap(Dimens.spacing.sp12),
-                    MenuSectionHeader(title: l10n.additionalDetails),
-                    if (formData?.disbursementType == .oneTime) ...[
+                                        if (formData?.disbursementType == .oneTime) ...[
                       CustomTextFormField(
                         controller: releaseDateController,
-                        labelText: l10n.releaseDate,
+                        labelText: tr.expectedDelivery,
                         readOnly: true,
                         suffixIcon: IconButton(
                           onPressed: () => _showDatePickerBottomSheet(
@@ -306,7 +304,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         crossAxisAlignment: .start,
                         children: [
                           Text(
-                            l10n.description,
+                            tr.whatsThisFor,
                             style: context.typo.bodyMedium.copyWith(
                               color: context.color.grey600,
                             ),
@@ -382,7 +380,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         onPressed: isFormComplete
                             ? () => viewModel.moveToNextStep()
                             : null,
-                        child: Text(l10n.reviewDetails),
+                        child: Text(tr.reviewAgreement),
                       ),
                       Gap(Dimens.spacing.sp20),
                     ],

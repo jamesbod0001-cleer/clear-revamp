@@ -3373,5 +3373,8 @@
   "lastNameHint": "Last name",
   "sendingYourCode": "Sending your code…",
   "uploadAPhotoInstead": "Upload a photo instead",
-  "onAComputerYouCanUploadAClearPhoto": "On a computer you can upload a clear, recent photo of your face."
+  "onAComputerYouCanUploadAClearPhoto": "On a computer you can upload a clear, recent photo of your face.",
+  "whatsThisFor": "What’s this for?",
+  "expectedDelivery": "Expected delivery",
+  "reviewAgreement": "Review agreement"
 }

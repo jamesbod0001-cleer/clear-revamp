@@ -56,15 +56,33 @@ class FeeBreakdownCard extends StatelessWidget {
         if (onBearerChanged != null) ...[
           Text(l10n.whoCoversTheGatewayFee, style: context.typo.titleSmall),
           Gap(Dimens.spacing.sp8),
-          SegmentedButton<FeeBearer>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(value: FeeBearer.sender, label: Text(isRequest ? l10n.them : l10n.me)),
-              ButtonSegment(value: FeeBearer.split, label: Text(l10n.split5050)),
-              ButtonSegment(value: FeeBearer.recipient, label: Text(isRequest ? l10n.me : l10n.recipient)),
-            ],
-            selected: {bearer},
-            onSelectionChanged: (s) => onBearerChanged!(s.first),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: context.color.grayComponent, borderRadius: BorderRadius.circular(10)),
+            child: Row(children: [
+              for (final (b, label) in [
+                (FeeBearer.sender, isRequest ? l10n.them : l10n.me),
+                (FeeBearer.split, l10n.split5050),
+                (FeeBearer.recipient, isRequest ? l10n.me : l10n.recipient),
+              ])
+                Expanded(
+                  child: InkWell(
+                    onTap: () => onBearerChanged!(b),
+                    borderRadius: BorderRadius.circular(7),
+                    child: Container(
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: bearer == b ? context.color.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Text(label,
+                          style: context.typo.labelMedium.copyWith(
+                              color: bearer == b ? context.color.secondary : context.color.grey600)),
+                    ),
+                  ),
+                ),
+            ]),
           ),
           Gap(Dimens.spacing.sp16),
         ],

@@ -288,8 +288,9 @@ class _AgreementSummaryCard extends StatelessWidget {
     return Container(
       padding: .all(Dimens.padding.p12),
       decoration: BoxDecoration(
-        color: context.color.blue100,
-        borderRadius: .circular(Dimens.radius.r8),
+        color: context.color.white,
+        border: Border.all(color: context.color.outline),
+        borderRadius: .circular(20),
       ),
       child: Column(
         crossAxisAlignment: .stretch,
