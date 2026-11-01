@@ -16,6 +16,6 @@ export const Referral = a.model({
 }).secondaryIndexes((index) => [
   index("referrerId").sortKeys(["createdAt"]).queryField("referralsByReferrer"),
   index("code").queryField("referralsByCode"),
-]).authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]);
+]).authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);
 // Add to User: referralCode: a.string(), referredByCode: a.string(), referralBalance: a.float().default(0)
 // Payout of earnings reuses process-payouts with a REFERRAL payout type. Fraud rules: same device/BVN/bank = reject.

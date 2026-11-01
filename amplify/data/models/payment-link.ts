@@ -23,7 +23,7 @@ export const PaymentLink = a.model({
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
   allow.publicApiKey().to(['read']),
   allow.guest().to(['read']),
-]);
+]).disableOperations(['subscriptions']);
 
 export const ReferralWithdrawal = a.model({
   userId: a.id().required(),
@@ -35,9 +35,9 @@ export const ReferralWithdrawal = a.model({
   participants: a.string().array(),
   createdAt: a.datetime(),
 }).secondaryIndexes((index) => [index("reference").queryField("referralWithdrawalByReference")])
-  .authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]);
+  .authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);
 
 export const WalletWaitlist = a.model({
   id: a.id().required(),             // userId
   createdAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);

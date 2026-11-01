@@ -9,4 +9,4 @@ export const WalletLedgerLine = a.model({
   amountKobo: a.integer().required(),
   memo: a.string(),
   createdAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);

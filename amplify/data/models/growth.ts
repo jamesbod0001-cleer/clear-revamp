@@ -13,7 +13,7 @@ export const WalletLedger = a.model({
 }).secondaryIndexes((index) => [
   index("userId").sortKeys(["createdAt"]).queryField("walletLedgerByUser"),
   index("reference").queryField("walletLedgerByReference"),
-]).authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]);
+]).authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);
 // Add to User: walletBalance: a.float().default(0) (updated ONLY by ledger-writer function in a DynamoDB transaction),
 //              keepReleasedInWallet: a.boolean().default(false)
 // release-funds: if recipient.keepReleasedInWallet → RELEASE_IN ledger row instead of payout.
@@ -35,7 +35,7 @@ export const Promo = a.model({
   expiresAt: a.datetime(),
   participants: a.string().array(),
 }).secondaryIndexes((index) => [index("userId").queryField("promosByUser")])
-  .authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]);
+  .authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);
 // FIRST_FREE: created in post-confirmation (maxAmount 100000). Fraud: one per BVN/device/bank.
 // WINBACK: scheduled function 'detect-dormant' (daily EventBridge) → users with no agreement in 30/45/60 days
 //   → create Promo + push + SMS ("Your next transaction is on us"). Stop after 3 nudges.
@@ -47,7 +47,7 @@ export const ExitSurvey = a.model({
   reason: a.enum(['FEES', 'SLOW', 'DISPUTE', 'RARELY_USE', 'OTHER']),
   outcome: a.enum(['CLAIMED_OFFER', 'PAUSED', 'CONTACTED_SUPPORT', 'CLOSED']),
   createdAt: a.datetime(),
-}).authorization(allow => [allow.owner().identityClaim('sub').to(['create']), allow.group('ADMIN')]);
+}).authorization(allow => [allow.owner().identityClaim('sub').to(['create']), allow.group('ADMIN')]).disableOperations(['subscriptions']);
 // pauseAccount: sets User.status = PAUSED (no marketing, keeps data). closeAccount: blocked while any agreement is open or wallet > 0.
 
 /** One row per person per completed deal, so cashback can't be paid twice. */
@@ -59,4 +59,4 @@ export const CashbackCredit = a.model({
   level: a.string(),
   participants: a.string().array(),
   createdAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]);
+}).identifier(['id']).authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);

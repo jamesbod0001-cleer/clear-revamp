@@ -18,7 +18,7 @@ export const HandoverCode = a.model({
   id: a.id().required(), // the shipment id
   hash: a.string().required(),
   attempts: a.integer(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 export const Shipment = a.model({
   agreementId: a.id().required(),

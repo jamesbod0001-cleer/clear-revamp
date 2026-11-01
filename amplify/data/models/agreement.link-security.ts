@@ -23,7 +23,7 @@ export const LinkEvent = a.model({
   createdAt: a.datetime(),
 }).secondaryIndexes((index) => [
   index("agreementId").sortKeys(["createdAt"]).queryField("linkEventsByAgreement"),
-]).authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]);
+]).authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);
 
 // New custom operations (data/resource.ts):
 //   revokeAgreementLink(agreementId: ID!) → Agreement           (initiator only)

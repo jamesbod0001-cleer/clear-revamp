@@ -29,7 +29,7 @@ export const TrustedPerson = a.model({
   i('tokenHash').queryField('trustedPersonByToken'),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').to(['read']),
-]);
+]).disableOperations(['subscriptions']);
 
 /** F4 · ₦50 bank check for users abroad (replaces the Nigerian SIM check). */
 export const BankCheck = a.model({
@@ -50,7 +50,7 @@ export const BankCheck = a.model({
   i('userId').queryField('bankChecksByUser'),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').to(['read']),
-]);
+]).disableOperations(['subscriptions']);
 
 /** F8 · NDPA data export request (fulfilled within 72h). */
 export const DataExportRequest = a.model({
@@ -62,7 +62,7 @@ export const DataExportRequest = a.model({
   sentAt: a.datetime(),
   participants: a.string().array(),
 }).secondaryIndexes(i => [i('userId').queryField('dataExportsByUser')])
-  .authorization(allow => [allow.ownersDefinedIn('participants').to(['read']), allow.groups(['ADMIN'])]);
+  .authorization(allow => [allow.ownersDefinedIn('participants').to(['read']), allow.groups(['ADMIN'])]).disableOperations(['subscriptions']);
 
 /** Public shape returned to the trusted person's SMS page (no owner bank, balance or other agreements). */
 export const TrustedLinkView = a.customType({
@@ -102,7 +102,7 @@ export const StatementEmail = a.model({
   rowCount: a.integer(),
   error: a.string(),
 }).secondaryIndexes(i => [i('month').sortKeys(['status']).queryField('statementEmailsByMonth')])
-  .authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+  .authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 /** v7 · gateway fee Cleer refunded to a buyer because the seller was at fault; taken from the seller's next payout. */
 export const FeeRecovery = a.model({
@@ -117,4 +117,4 @@ export const FeeRecovery = a.model({
   sellerIds: a.string().array(),          // owner field so the seller can see it
   createdAt: a.datetime(),
 }).secondaryIndexes(i => [i('sellerId').sortKeys(['createdAt']).queryField('feeRecoveriesBySeller')])
-  .authorization(allow => [allow.ownersDefinedIn('sellerIds').identityClaim('sub').to(['read'])]);
+  .authorization(allow => [allow.ownersDefinedIn('sellerIds').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);

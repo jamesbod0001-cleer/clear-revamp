@@ -9,7 +9,7 @@ export const IdentityClaim = a.model({
   id: a.id().required(),
   userId: a.id().required(),
   createdAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 export const IdentityVerification = a.model({
   userId: a.id().required(),
@@ -33,7 +33,7 @@ export const IdentityVerification = a.model({
   index("status").sortKeys(["createdAt"]).queryField("identityVerificationsByStatus"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-]);
+]).disableOperations(['subscriptions']);
 
 export const BusinessVerification = a.model({
   userId: a.id().required(),
@@ -53,7 +53,7 @@ export const BusinessVerification = a.model({
   index("status").sortKeys(["createdAt"]).queryField("businessVerificationsByStatus"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-]);
+]).disableOperations(['subscriptions']);
 
 /** One row per (agreement, user) the first time it is FUNDED. id = `${agreementId}#${userId}` → idempotent. */
 export const VolumeLedger = a.model({
@@ -62,7 +62,7 @@ export const VolumeLedger = a.model({
   agreementId: a.id().required(),
   amount: a.float().required(),
   createdAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 export const AccountLimit = a.customType({
   tier: a.string().required(),     // PHONE | NIN | BUSINESS

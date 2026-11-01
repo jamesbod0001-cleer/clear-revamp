@@ -13,7 +13,7 @@ export const StaffMember = a.model({
   shift: a.string(),
   permissionOverrides: a.json(),    // { "<permission>": true|false }
   lastSeenAt: a.datetime(),
-}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 export const AdminAuditLog = a.model({
   actorId: a.id().required(),
@@ -30,7 +30,7 @@ export const AdminAuditLog = a.model({
 }).secondaryIndexes((index) => [
   index("actorId").sortKeys(["createdAt"]).queryField("auditByActor"),
   index("targetId").sortKeys(["createdAt"]).queryField("auditByTarget"),
-]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 export const ApprovalRequest = a.model({
   requestedById: a.id().required(),
@@ -46,7 +46,7 @@ export const ApprovalRequest = a.model({
 }).secondaryIndexes((index) => [
   index("status").sortKeys(["createdAt"]).queryField("approvalsByStatus"),
   index("requestedById").sortKeys(["createdAt"]).queryField("approvalsByRequester"),
-]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 export const ExceptionCase = a.model({
   kind: a.enum(['ACCOUNT_TAKEOVER', 'PAYOUT_FAILED', 'CHARGEBACK', 'DUPLICATE_ACCOUNT', 'NAME_MISMATCH', 'COURIER_LOST', 'LATE_CLAIM', 'SILENT_BUYER', 'LIMIT_BREACH', 'SUSPICIOUS_LINK', 'INSIDER_RISK', 'CANCEL_REVIEW', 'UNAUTHORISED_CANCEL', 'FEE_RECOVERY', 'DATA_EXPORT', 'OTHER']),
@@ -61,7 +61,7 @@ export const ExceptionCase = a.model({
   createdAt: a.datetime(),
 }).secondaryIndexes((index) => [
   index("status").sortKeys(["createdAt"]).queryField("exceptionsByStatus"),
-]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]);
+]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 export const AdminResult = a.customType({
   ok: a.boolean().required(),

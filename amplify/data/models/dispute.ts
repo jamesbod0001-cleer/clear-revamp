@@ -53,7 +53,7 @@ export const DisputeEvidence = a.model({
   index("disputeId").sortKeys(["createdAt"]).queryField("evidenceByDispute"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-]);
+]).disableOperations(['subscriptions']);
 
 export const DisputeMessage = a.model({
   disputeId: a.id().required(),

@@ -25,7 +25,7 @@ export const Storefront = a.model({
   allow.guest().to(['read']),
   allow.publicApiKey().to(['read']), // public /s/:handle page (signed-out buyers)
   allow.authenticated().to(['read']),
-]);
+]).disableOperations(['subscriptions']);
 
 export const Listing = a.model({
   storefrontId: a.id().required(),
@@ -47,7 +47,7 @@ export const Listing = a.model({
   allow.guest().to(['read']),
   allow.publicApiKey().to(['read']), // public /s/:handle page (signed-out buyers)
   allow.authenticated().to(['read']),
-]);
+]).disableOperations(['subscriptions']);
 
 export const StorefrontEligibility = a.customType({
   eligible: a.boolean().required(),
