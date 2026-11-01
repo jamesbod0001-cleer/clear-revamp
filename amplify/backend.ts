@@ -183,7 +183,7 @@ ms.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], res
 ms.grantInvoke(backend.growthAction.resources.lambda);
 
 // --- AVA on Bedrock ---
-backend.supportAiAgent.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock-mantle:CreateInference'], resources: ['*'] }));
+backend.supportAiAgent.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.*', `arn:aws:bedrock:*:${stack.account}:inference-profile/*`] }));
 
 // --- Money alerts ---
 const alertsTopic = new Topic(stack, 'MoneyAlerts');

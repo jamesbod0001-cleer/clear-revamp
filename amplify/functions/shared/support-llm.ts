@@ -1,4 +1,4 @@
-import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk';
+import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk';
 
 export const AVA_SYSTEM = `You are AVA, the friendly AI assistant inside Cleer, a Nigerian escrow payments app.
 You help with anything in the app: payments, deliveries, disputes, cancellations, verification, payouts and selling.
@@ -20,10 +20,10 @@ export const AVA_TOOLS = [
     input_schema: { type: 'object' as const, properties: { reason: { type: 'string' }, summary: { type: 'string', description: 'Two sentences for the agent: what the user needs and what was tried.' } }, required: ['reason', 'summary'] } },
 ];
 
-const MODEL = () => process.env.SUPPORT_LLM_MODEL_ID || 'anthropic.claude-sonnet-5';
+const MODEL = () => process.env.SUPPORT_LLM_MODEL_ID || 'eu.anthropic.claude-sonnet-4-6';
 
-let client: AnthropicBedrockMantle | undefined;
-const getClient = () => (client ??= new AnthropicBedrockMantle({ awsRegion: process.env.SUPPORT_LLM_REGION || process.env.AWS_REGION }));
+let client: AnthropicBedrock | undefined;
+const getClient = () => (client ??= new AnthropicBedrock({ awsRegion: process.env.SUPPORT_LLM_REGION || process.env.AWS_REGION }));
 
 export type AvaToolRunner = (name: string, input: any) => Promise<string>;
 
@@ -32,7 +32,7 @@ export async function runAva(messages: any[], runTool: AvaToolRunner, maxTurns =
   let text = '';
   for (let turn = 0; turn < maxTurns; turn++) {
     const response: any = await getClient().messages.create({
-      model: MODEL(), max_tokens: 2000, system: AVA_SYSTEM, tools: AVA_TOOLS, messages, output_config: { effort: 'low' },
+      model: MODEL(), max_tokens: 2000, system: AVA_SYSTEM, tools: AVA_TOOLS, messages,
     } as any);
     if (response.stop_reason === 'refusal') return { text: '', refused: true };
     messages.push({ role: 'assistant', content: response.content });
