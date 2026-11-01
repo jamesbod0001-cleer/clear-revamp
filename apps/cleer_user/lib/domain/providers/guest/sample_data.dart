@@ -33,6 +33,7 @@ abstract final class SampleData {
       category: AgreementCategory.physicalGoods, description: 'iPhone 15 Pro Max, 256GB', initiatorRole: InitiatorRole.sender,
       status: AgreementStatus.readyForRelease, initiator: guestUser, sender: guestUser, recipient: chioma,
       physicalDeliveryContext: const PhysicalDeliveryContext(status: PhysicalDeliveryContextStatus.inTransit),
+      releaseEligibleAt: _today.add(const Duration(hours: 8, minutes: 30)),
       participants: const ['guest', 's1'], createdAt: _today.subtract(const Duration(days: 6)),
       expectedReleaseDate: _today.add(const Duration(days: 1)),
     ),
