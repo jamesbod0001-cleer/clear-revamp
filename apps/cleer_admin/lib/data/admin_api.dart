@@ -8,27 +8,47 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// Thin client for adminQuery / adminAction. The server re-checks role + permissions on every call.
 class AdminApi {
+  AdminApi({this.queryRequest, this.mutateRequest});
+  final Future<GraphQLResponse<String>> Function(GraphQLRequest<String>)? queryRequest;
+  final Future<GraphQLResponse<String>> Function(GraphQLRequest<String>)? mutateRequest;
+
+  // AWSJSON can contain the Lambda's serialized JSON inside another JSON string.
+  // Decode only a bounded number of layers and fail clearly on malformed data.
+  static dynamic decodeValue(dynamic value) {
+    try {
+      for (var layer = 0; value is String && layer < 4; layer++) {
+        value = jsonDecode(value);
+      }
+    } on FormatException {
+      throw AdminError('INVALID_RESPONSE', 'The server returned an invalid response. Please retry.');
+    }
+    if (value is String) throw AdminError('INVALID_RESPONSE', 'The server returned an invalid response. Please retry.');
+    return value;
+  }
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async {
-    final r = await Amplify.API.query(request: GraphQLRequest<String>(
+    final request = GraphQLRequest<String>(
       document: r'query Q($view: String!, $params: AWSJSON) { adminQuery(view: $view, params: $params) }',
       variables: {'view': view, 'params': jsonEncode(params)},
       authorizationMode: APIAuthorizationType.userPools,
-    )).response;
+    );
+    final r = await (queryRequest?.call(request) ?? Amplify.API.query(request: request).response);
     _check(r);
     final raw = (jsonDecode(r.data!) as Map)['adminQuery'];
-    return raw is String ? jsonDecode(raw) : raw;
+    final decoded = decodeValue(raw);
+    if (decoded is! Map && decoded is! List) throw AdminError('INVALID_RESPONSE', 'The server returned an invalid response. Please retry.');
+    return decoded;
   }
 
   Future<ActionResult> action(String action, Map<String, dynamic> payload, {String? reason}) async {
-    final r = await Amplify.API.mutate(request: GraphQLRequest<String>(
+    final request = GraphQLRequest<String>(
       document: r'mutation A($action: String!, $payload: AWSJSON, $reason: String) { adminAction(action: $action, payload: $payload, reason: $reason) { ok message pendingApprovalId data } }',
       variables: {'action': action, 'payload': jsonEncode(payload), 'reason': reason},
       authorizationMode: APIAuthorizationType.userPools,
-    )).response;
+    );
+    final r = await (mutateRequest?.call(request) ?? Amplify.API.mutate(request: request).response);
     _check(r);
     final m = (jsonDecode(r.data!) as Map)['adminAction'] as Map;
-    dynamic data = m['data'];
-    if (data is String) { try { data = jsonDecode(data); } catch (_) { data = null; } }
+    final data = decodeValue(m['data']);
     return ActionResult(ok: m['ok'] == true, message: m['message'] ?? '', pendingApprovalId: m['pendingApprovalId'], data: data);
   }
 

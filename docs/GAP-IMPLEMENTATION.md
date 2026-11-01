@@ -14,7 +14,7 @@ This is a Flutter workspace with customer and administrator apps, shared domain/
 | Backend handler tests | 54 passed |
 | User Flutter tests | 53 passed, including device inventory/error/forget, unavailable notification channels and GPS/map guards |
 | Core Flutter tests | 12 passed |
-| Admin Flutter tests | 5 passed: role-specific security UI, identity approval reveal gate, and authenticator enrollment/success/rejection gates |
+| Admin Flutter tests | 12 passed: security UI, authenticator enrollment gates, and actual AWSJSON response decoding |
 | Reference and CI script tests | 19 passed |
 | Backend TypeScript check | Passed; only generated `$amplify/env/*` imports exempted |
 | User/admin static analysis | Zero errors; warnings and informational issues remain |
@@ -43,3 +43,7 @@ See [prototype audit](PROTOTYPE-AUDIT.md), [163-step checklist](PROTOTYPE-CHECKL
 ## Staff onboarding follow-up
 
 The admin console now exposes staff sign-in only and guides authenticated staff through time-based authenticator enrollment before opening tools. Verified staff email remains the login alias; optional customer phone verification can be skipped without moving an existing customer phone alias. Server staff-role and TOTP checks remain enforced. Bootstrap staff provisioning must be explicitly authorized and audited; do not delete customer identities or force-transfer their phone aliases to resolve a duplicate-signup error.
+
+## Admin API response decoding
+
+The deployed AppSync AWSJSON boundary can return a serialized Lambda JSON string inside another JSON string. The admin client now decodes a bounded number of layers before constructing staff records or list views. The real response shape was checked against the testing API; regression cases exercise unencoded, single-encoded and double-encoded responses, action data, malformed data and GraphQL authorization errors. This fixes the browser Map-construction failure during staff profile loading.
