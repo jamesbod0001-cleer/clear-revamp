@@ -83,6 +83,7 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
         child: CustomScrollView(
           slivers: [
             SliverFillRemaining(
+              hasScrollBody: false,
               child: Padding(
                 padding: Dimens.of(context).edgeInsetsScreenHorizontal,
                 child: Column(

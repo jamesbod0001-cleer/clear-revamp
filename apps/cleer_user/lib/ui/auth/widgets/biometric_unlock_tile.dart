@@ -1,6 +1,7 @@
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -20,16 +21,16 @@ class BiometricUnlockTile extends ConsumerWidget {
         side: BorderSide(color: context.color.outline),
       ),
       child: SwitchListTile.adaptive(
-        value: enabled,
+        value: enabled && !kIsWeb,
         activeTrackColor: context.color.green700,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         secondary: PhosphorIcon(PhosphorIcons.fingerprint(PhosphorIconsStyle.duotone), color: context.color.secondary, size: 24),
         title: Text(tr.unlockWithBiometrics, style: context.typo.titleSmall),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Text(subtitle ?? tr.skipThePasswordNextTime, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+          child: Text(kIsWeb ? tr.availableInTheCleerApp : (subtitle ?? tr.skipThePasswordNextTime), style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
         ),
-        onChanged: (v) async {
+        onChanged: kIsWeb ? null : (v) async {
           final svc = ref.read(biometricServiceProvider);
           if (v && !await svc.isAvailable()) {
             if (context.mounted) {

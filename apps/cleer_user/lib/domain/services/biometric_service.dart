@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -13,8 +14,14 @@ class BiometricService {
   final FlutterSecureStorage _storage;
   static const _enabledKey = 'cleer.biometric.enabled';
 
-  Future<bool> isAvailable() async =>
-      await _auth.canCheckBiometrics && (await _auth.getAvailableBiometrics()).isNotEmpty;
+  Future<bool> isAvailable() async {
+    if (kIsWeb) return false;
+    try {
+      return await _auth.canCheckBiometrics && (await _auth.getAvailableBiometrics()).isNotEmpty;
+    } catch (_) {
+      return false; // No sensor or no platform support counts as unavailable.
+    }
+  }
 
   Future<bool> isEnabled() async => (await _storage.read(key: _enabledKey)) == 'true';
 

@@ -63,13 +63,14 @@ class PasswordValidationChecklist extends HookWidget {
         Gap(Dimens.spacing.sp6),
         Text(label, style: context.typo.bodySmall.copyWith(color: color, fontWeight: FontWeight.w600)),
         Gap(Dimens.spacing.sp12),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: 6,
-          children: [for (final r in rules) _Rule(label: r.$1, isMet: r.$2)],
-        ),
+        for (var i = 0; i < rules.length; i += 2)
+          Padding(
+            padding: EdgeInsets.only(bottom: i + 2 < rules.length ? 8 : 0),
+            child: Row(children: [
+              Expanded(child: _Rule(label: rules[i].$1, isMet: rules[i].$2)),
+              if (i + 1 < rules.length) Expanded(child: _Rule(label: rules[i + 1].$1, isMet: rules[i + 1].$2)),
+            ]),
+          ),
       ],
     );
   }
