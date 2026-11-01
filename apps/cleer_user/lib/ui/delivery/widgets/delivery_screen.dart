@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
@@ -33,7 +35,12 @@ class DeliveryScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(
-        title: Text(tr.delivery),
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr.delivery, style: context.typo.titleLarge),
+          if (agreement != null)
+            Text('#${agreement.shortCode} · ${agreement.description}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+        ]),
         backgroundColor: AppColors.surfaceMuted,
         actions: [IconButton(tooltip: tr.chat, icon: PhosphorIcon(PhosphorIcons.chatCircleDots()), onPressed: () => AgreementChatRoute(id: agreementId).push(context))],
       ),
@@ -50,12 +57,14 @@ class DeliveryScreen extends ConsumerWidget {
           return RefreshIndicator(
             onRefresh: () async => ref.invalidate(agreementDeliveryProvider(agreementId)),
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+              _SourceStrip(s: s, isSeller: isSeller),
+              const Gap(10),
               _Header(s: s),
               const Gap(16),
               _Actions(agreementId: agreementId, s: s, isSeller: isSeller),
               const Gap(20),
               Row(children: [
-                Text(tr.proofTimeline, style: context.typo.titleMedium),
+                Text(tr.everyStepWithProof, style: context.typo.titleMedium),
                 const Spacer(),
                 PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill), size: 16, color: context.color.primary),
                 const Gap(4),
@@ -85,20 +94,49 @@ class _Header extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(20)),
-      child: Row(children: [
-        PhosphorIcon(icon, size: 36, color: context.color.white),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(color: context.color.primary.withValues(alpha: .14), borderRadius: BorderRadius.circular(12)),
+          child: Center(child: PhosphorIcon(icon, size: 24, color: context.color.primary)),
+        ),
         const Gap(12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: context.typo.titleMedium.copyWith(color: context.color.white)),
-          Text(sub, style: context.typo.bodySmall.copyWith(color: context.color.white)),
+          Text(s.method == DeliveryMethod.courier ? tr.trackedBy(title) : title, style: context.typo.bodySmall.copyWith(color: context.color.blue300)),
+          const Gap(2),
+          Text(statusText(s.status), style: context.typo.titleLarge.copyWith(color: context.color.white)),
+          const Gap(2),
+          Text(sub, style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
         ])),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(20)),
-          child: Text(statusText(s.status), style: context.typo.labelMedium.copyWith(color: context.color.secondary)),
-        ),
       ]),
     );
+  }
+}
+
+class _SourceStrip extends StatelessWidget {
+  const _SourceStrip({required this.s, required this.isSeller});
+  final Shipment s;
+  final bool isSeller;
+  @override
+  Widget build(BuildContext context) {
+    final text = switch (s.method) {
+      DeliveryMethod.courier => tr.liveStatusFrom(s.provider ?? tr.courier),
+      DeliveryMethod.rider => tr.updatesFromRiderLink,
+      DeliveryMethod.bus => tr.sellerPhotosArrivalSignals,
+      DeliveryMethod.meetup => tr.confirmedByCheckins,
+    };
+    return Row(children: [
+      Flexible(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(color: context.color.infoLight, borderRadius: BorderRadius.circular(20)),
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.labelSmall.copyWith(color: context.color.blue800, fontSize: 11, fontWeight: FontWeight.w600)),
+        ),
+      ),
+      const Spacer(),
+      Text(isSeller ? tr.sellerView : tr.buyerView, style: context.typo.labelSmall.copyWith(color: context.color.grey600, fontSize: 11)),
+    ]);
   }
 }
 
@@ -118,6 +156,7 @@ class _Actions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ctl = ref.read(agreementDeliveryProvider(agreementId).notifier);
     Future<void> run(String a, [Map<String, dynamic> p = const {}, String? ok]) async {
+      if (ref.read(guestModeProvider)) { guestGuard(context, ref, () {}); return; }
       try {
         await ctl.run(a, p);
         if (ok != null && context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
@@ -139,7 +178,7 @@ class _Actions extends ConsumerWidget {
         if (!{ShipmentStatus.delivered}.contains(s.status)) TextButton(onPressed: () => _confirmCancel(context, () => run('cancel', {'reason': tr.sellerCancelled}, tr.deliveryCancelled)), child: Text(tr.cancelThisDelivery)),
       ],
       if (!isSeller && !done) ...[
-        _CodeCard(onShow: () async { final r = await ctl.run('resendCode'); return r['handoverCode'] as String?; }),
+        _CodeCard(onShow: () async { if (ref.read(guestModeProvider)) { guestGuard(context, ref, () {}); return null; } final r = await ctl.run('resendCode'); return r['handoverCode'] as String?; }),
         if (s.method == DeliveryMethod.bus && s.status == ShipmentStatus.inTransit)
           OutlinedButton(onPressed: () async { final keys = await pickAndUploadPhotos(context, ref, scope: 'park'); await run('busArrived', {'photoKeys': keys ?? [], ...await currentPosition()}, tr.thanksNowCheckThePackageBefore); }, child: Text(tr.myPackageIsAtThePark)),
         if (s.method == DeliveryMethod.meetup) ...[
@@ -168,15 +207,40 @@ class _CodeCard extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final code = useState<String?>(null);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: context.color.outline)),
-      child: Row(children: [
-        PhosphorIcon(PhosphorIcons.password(PhosphorIconsStyle.duotone), color: context.color.secondary),
-        const Gap(12),
-        Expanded(child: Text(code.value != null ? tr.yourHandoverCode('${code.value}') : tr.onlyShareYourHandoverCodeAfter, style: context.typo.bodySmall)),
-        TextButton(onPressed: () async => code.value = await onShow(), child: Text(code.value == null ? tr.showNewCode : tr.newCode)),
-      ]),
+    final digits = code.value?.split('') ?? List.filled(4, '•');
+    return InkWell(
+      onTap: code.value == null ? () async => code.value = await onShow() : null,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: context.color.blue300)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            PhosphorIcon(PhosphorIcons.key(PhosphorIconsStyle.fill), size: 18, color: context.color.secondary),
+            const Gap(8),
+            Expanded(child: Text(tr.yourHandoverCodeTitle, style: context.typo.titleSmall)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: AppColors.warningLight, borderRadius: BorderRadius.circular(10)),
+              child: Text(tr.notUsedYet, style: context.typo.labelSmall.copyWith(color: context.color.warning, fontSize: 11)),
+            ),
+          ]),
+          const Gap(12),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (final d in digits)
+              Container(
+                width: 44,
+                height: 52,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: context.color.outline)),
+                child: Text(d, style: context.typo.titleLarge),
+              ),
+          ]),
+          const Gap(10),
+          Text(tr.tapToShowHandover, textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+        ]),
+      ),
     );
   }
 }
@@ -222,20 +286,40 @@ class _ChooseMethod extends ConsumerWidget {
     Future<void> run(String a, Map<String, dynamic> p) async {
       try { await ctl.run(a, p); } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))); }
     }
-    Widget tile(IconData i, String t, String d, VoidCallback onTap) => Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: context.color.outline)),
-          child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), leading: PhosphorIcon(i, size: 30, color: context.color.secondary), title: Text(t, style: context.typo.titleSmall), subtitle: Text(d), trailing: const Icon(Icons.chevron_right), onTap: onTap),
+    Widget tile(IconData i, String t, String d, VoidCallback onTap) => Expanded(
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+              decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.color.outline)),
+              child: Column(children: [
+                PhosphorIcon(i, size: 26, color: context.color.secondary),
+                const Gap(6),
+                Text(t, style: context.typo.titleSmall),
+                Text(d, textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: context.color.grey600, fontSize: 11)),
+              ]),
+            ),
+          ),
         );
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Text(tr.howWillYouDeliver, style: context.typo.headlineSmall),
+      Text(tr.markAsShipped, style: context.typo.headlineSmall),
       const Gap(6),
-      Text(tr.theBuyerSIsSafeIn('${naira(amount)}'), style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
+      Text(tr.howAreYouSendingIt, style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
+      const Gap(4),
+      Text(tr.theBuyerSIsSafeIn('${naira(amount)}'), style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
       const Gap(16),
-      tile(PhosphorIcons.truck(PhosphorIconsStyle.duotone), tr.courier, tr.gigKwikAndOthersLiveTracking, () => CustomBottomSheet.show(context: context, child: CourierBookingSheet(agreementId: agreementId, onBook: (p) => run('bookCourier', p)))),
-      tile(PhosphorIcons.motorcycle(PhosphorIconsStyle.duotone), tr.myOwnRider, tr.worksOnAnyPhoneUssdSms, () => CustomBottomSheet.show(context: context, child: AssignRiderSheet(onAssign: (p) => run('assignRider', p)))),
-      tile(PhosphorIcons.bus(PhosphorIconsStyle.duotone), tr.busParkWaybill, tr.interstatePhotosWaybillAsProof, () => BusShipmentRoute(id: agreementId).push(context)),
-      tile(PhosphorIcons.handshake(PhosphorIconsStyle.duotone), tr.meetInPerson, tr.pickASafePublicPlace, () => CustomBottomSheet.show(context: context, child: MeetupSheet(onSet: (p) => run('setMeetup', p)))),
+      Row(children: [
+        tile(PhosphorIcons.truck(PhosphorIconsStyle.duotone), tr.courier, tr.courierExamples, () => CustomBottomSheet.show(context: context, child: CourierBookingSheet(agreementId: agreementId, onBook: (p) => run('bookCourier', p)))),
+        const Gap(8),
+        tile(PhosphorIcons.motorcycle(PhosphorIconsStyle.duotone), tr.myRider, tr.anyPhoneNoApp, () => CustomBottomSheet.show(context: context, child: AssignRiderSheet(onAssign: (p) => run('assignRider', p)))),
+      ]),
+      const Gap(8),
+      Row(children: [
+        tile(PhosphorIcons.bus(PhosphorIconsStyle.duotone), tr.busPark, tr.busExamples, () => BusShipmentRoute(id: agreementId).push(context)),
+        const Gap(8),
+        tile(PhosphorIcons.handshake(PhosphorIconsStyle.duotone), tr.inPerson, tr.meetAndHandOver, () => CustomBottomSheet.show(context: context, child: MeetupSheet(onSet: (p) => run('setMeetup', p)))),
+      ]),
     ]);
   }
 }

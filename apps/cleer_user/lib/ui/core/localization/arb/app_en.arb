@@ -3415,5 +3415,33 @@
       "p0": {},
       "p1": {}
     }
+  },
+  "everyStepWithProof": "Every step, with proof",
+  "markAsShipped": "Mark as shipped",
+  "howAreYouSendingIt": "How are you sending it?",
+  "courierExamples": "GIG, Kwik, DHL & others",
+  "myRider": "My rider",
+  "anyPhoneNoApp": "Any phone · no app needed",
+  "busExamples": "GUO, ABC, Chisco…",
+  "meetAndHandOver": "Meet & hand over",
+  "yourHandoverCodeTitle": "Your handover code",
+  "notUsedYet": "Not used yet",
+  "tapToShowHandover": "Tap to show. Only share it once the item is in your hands. Giving the code confirms delivery and starts your check.",
+  "liveStatusFrom": "Live status from {p0}",
+  "updatesFromRiderLink": "Updates from the rider’s SMS link · no app",
+  "sellerPhotosArrivalSignals": "Seller photos + arrival signals",
+  "confirmedByCheckins": "Confirmed by buyer & seller check-ins",
+  "sellerView": "Seller view",
+  "buyerView": "Buyer view",
+  "trackedBy": "Tracked by {p0}",
+  "@liveStatusFrom": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "@trackedBy": {
+    "placeholders": {
+      "p0": {}
+    }
   }
 }

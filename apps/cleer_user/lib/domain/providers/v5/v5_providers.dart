@@ -87,6 +87,7 @@ class AgreementDelivery extends _$AgreementDelivery {
 
   @override
   Future<DeliveryState> build(String agreementId) async {
+    if (ref.watch(guestModeProvider)) return DeliveryState(shipment: SampleData.shipment(agreementId), events: SampleData.deliveryEvents);
     final repo = ref.watch(deliveryRepositoryProvider);
     ref.onDispose(() { for (final s in _subs) { s.cancel(); } });
     _subs.add(repo.observeShipment(agreementId).listen((s) {

@@ -141,6 +141,16 @@ abstract final class SampleData {
     };
   }
 
+  static Shipment shipment(String agreementId) => Shipment(
+      id: 'sh1', agreementId: agreementId, method: DeliveryMethod.courier, status: ShipmentStatus.inTransit,
+      provider: 'GIG Logistics', waybillNumber: 'GIG-88213451', eta: _today.add(const Duration(days: 1)));
+
+  static final deliveryEvents = <DeliveryEvent>[
+    DeliveryEvent(id: 'e1', type: 'PACKING_PHOTO', source: 'SELLER', occurredAt: _today.subtract(const Duration(days: 1, hours: 4)), note: 'Photo of sealed box with order code'),
+    DeliveryEvent(id: 'e2', type: 'PICKED_UP', source: 'COURIER_API', occurredAt: _today.subtract(const Duration(days: 1, hours: 2)), note: 'Waybill GIG-88213451 scanned at Ikeja'),
+    DeliveryEvent(id: 'e3', type: 'BOOKED', source: 'COURIER_API', occurredAt: _today.subtract(const Duration(hours: 3)), note: 'Arrived at GIG Lekki hub'),
+  ];
+
   static const eligibility = StorefrontEligibility(
       eligible: true, ninVerified: true, completedCount: 34, trustScore: 92, lostDisputes: 0, missing: []);
   static const accountLimit = AccountLimit(tier: KycTier.nin, limit: 1000000, used: 0, remaining: 1000000);
