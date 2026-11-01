@@ -5,7 +5,8 @@ set -euo pipefail
 REGION="${AWS_REGION:-eu-west-1}"
 PREFIX="/amplify/d13yzvq5dhw2v2/testing-branch-8a7e7bcb99"
 
-echo "Account: $(aws sts get-caller-identity --query Account --output text)"
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text) || { echo "AWS credentials are missing or expired. Refresh them and run this again." >&2; exit 1; }
+echo "Account: $ACCOUNT"
 echo "Writing under: $PREFIX"
 
 put() {
