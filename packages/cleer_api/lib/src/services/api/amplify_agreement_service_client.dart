@@ -138,8 +138,9 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
       authorizationMode: APIAuthorizationType.userPools,
     );
     // Server-owned fields are read-only for clients, and even a null value for one is rejected.
+    // The server also refuses a client-chosen id on this model, so it generates it.
     final input = Map<String, dynamic>.from(base.variables['input'] as Map? ?? const {})
-      ..removeWhere((k, v) => v == null || serverOwnedFields.contains(k));
+      ..removeWhere((k, v) => v == null || k == 'id' || serverOwnedFields.contains(k));
     final request = GraphQLRequest<Agreement>(
       document: base.document,
       variables: {...base.variables, 'input': input},

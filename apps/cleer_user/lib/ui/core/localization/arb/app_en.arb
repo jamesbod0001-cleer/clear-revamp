@@ -3399,5 +3399,6 @@
       "p1": {}
     }
   },
-  "yourPasswordMayAlreadyBeSet": "Your password may already be set. Try logging in with it."
+  "yourPasswordMayAlreadyBeSet": "Your password may already be set. Try logging in with it.",
+  "weCouldntCreateTheAgreement": "We couldn’t create the agreement. Please try again."
 }
