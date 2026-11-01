@@ -20,7 +20,7 @@ export const AVA_TOOLS = [
     input_schema: { type: 'object' as const, properties: { reason: { type: 'string' }, summary: { type: 'string', description: 'Two sentences for the agent: what the user needs and what was tried.' } }, required: ['reason', 'summary'] } },
 ];
 
-const MODEL = () => process.env.SUPPORT_LLM_MODEL_ID || 'anthropic.claude-opus-5-5';
+const MODEL = () => process.env.SUPPORT_LLM_MODEL_ID || 'anthropic.claude-sonnet-5';
 
 let client: AnthropicBedrockMantle | undefined;
 const getClient = () => (client ??= new AnthropicBedrockMantle({ awsRegion: process.env.SUPPORT_LLM_REGION || process.env.AWS_REGION }));
