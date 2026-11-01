@@ -1,770 +1,392 @@
-import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
-import 'package:cleer/ui/preview/guest_gate.dart';
-import 'package:cleer/ui/home/home/widgets/promo_cards.dart';
-import 'package:cleer/ui/home/home/widgets/activity_bell_button.dart';
-import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/activity/activity_provider.dart';
+import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
-import 'package:cleer/ui/agreements/agreements/view_model/agreements_view_model.dart';
-import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner.dart';
 import 'package:cleer/ui/home/home/view_model/notification_permission_view_model.dart';
-import 'package:cleer/ui/home/home/widgets/notification_permission_bottom_sheet.dart';
-import 'package:cleer/ui/agreements/agreements/widgets/agreement_card.dart';
-import 'package:cleer/ui/agreements/agreements/widgets/agreement_card_skeleton_list.dart';
-import 'package:cleer/ui/core/widgets/user_profile_pill.dart';
+import 'package:cleer/ui/home/home/widgets/activity_bell_button.dart';
 import 'package:cleer/ui/home/home/widgets/escrow_summary_card.dart';
-import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
-import 'package:cleer/routing/routes.dart';
-import 'package:cleer/ui/action_alerts/widgets/action_alerts_carousel.dart';
-import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
-import 'package:cleer_core/cleer_core.dart';
-import 'package:cleer_core/models/paginated_list/paginated_list.dart';
-import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer/ui/home/home/widgets/notification_permission_bottom_sheet.dart';
+import 'package:cleer/ui/home/home/widgets/promo_cards.dart';
 import 'package:cleer/ui/home/home/widgets/quick_actions_section.dart';
+import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart';
+import 'package:cleer/ui/home/home/widgets/trust_score_explainer_sheet.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
-import 'package:flutter/gestures.dart';
+import 'package:cleer/ui/levels/widgets/levels_screen.dart';
+import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer_core/cleer_core.dart';
+import 'package:cleer_core/models/v5/v5_models.dart';
+import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer_ui/widgets/activity_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+/// Home, laid out like the prototype: greeting header, protected-funds card,
+/// start-a-transaction, needs-your-action, then setup checklist or recent activity.
 class HomeScreen extends HookConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-
     useEffect(() {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        final viewModel =
-            ref.read(notificationPermissionViewModelProvider.notifier);
+        final viewModel = ref.read(notificationPermissionViewModelProvider.notifier);
         final shouldShow = await viewModel.checkAndShowNudge();
-
-        if (shouldShow && context.mounted) {
-          NotificationPermissionBottomSheet.show(context);
-        }
+        if (shouldShow && context.mounted) NotificationPermissionBottomSheet.show(context);
       });
       return null;
-    }, []);
+    }, const []);
 
+    final guest = ref.watch(guestModeProvider);
     final user = ref.watch(userProfileProvider).value;
-
     final ongoingState = ref.watch(userOngoingAgreementsProvider);
-    final ongoingAgreements = ongoingState.value;
-    final needsActionList = ref.watch(needsActionAgreementsProvider);
-    final awaitingOtherPartyList = ref.watch(
-      awaitingOtherPartyAgreementsProvider,
-    );
-    final protectedAmountState = ref.watch(currentlyProtectedAmountProvider);
-    final protectedAmount = protectedAmountState.value ?? 0.0;
+    final needsAction = ref.watch(needsActionAgreementsProvider);
+    final awaiting = ref.watch(awaitingOtherPartyAgreementsProvider);
+    final protectedState = ref.watch(currentlyProtectedAmountProvider);
+    final activities = ref.watch(userActivitiesProvider).value?.items ?? const <Activity>[];
+    final eligibility = ref.watch(storefrontEligibilityProvider).value;
+    final completed = eligibility?.completedCount ?? 0;
+    final isLoading = (ongoingState.isLoading && !ongoingState.isReloading) ||
+        (protectedState.isLoading && !protectedState.isReloading);
+    final isNewUser = !isLoading && (ongoingState.value?.isEmpty ?? true) && completed == 0;
+    final level = levelSpecs.lastWhere((s) => completed >= s.threshold, orElse: () => levelSpecs.first);
+    final tier = ref.watch(accountLimitProvider).value?.tier;
+    final legacyGate = !guest && tier == KycTier.phone && !isNewUser;
+    final score = eligibility?.trustScore ?? (isNewUser ? 0 : 70);
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12 ? tr.goodMorning : hour < 17 ? tr.goodAfternoon : tr.goodEvening;
+    final name = (user?.firstName ?? '').isEmpty ? tr.guest : user!.firstName;
+    final initials = [user?.firstName, user?.lastName]
+        .where((s) => s != null && s.isNotEmpty)
+        .map((s) => s![0].toUpperCase())
+        .join();
 
-    final isSummaryLoading =
-        (ongoingState.isLoading && !ongoingState.isReloading) ||
-        (protectedAmountState.isLoading && !protectedAmountState.isReloading);
+    void openTrust() => TrustScoreExplainerSheet.show(
+          context,
+          factors: TrustScoreFactors(
+            score: score,
+            completedAgreements: completed,
+            onTimeReleaseRate: completed == 0 ? 1 : 1 - (eligibility?.lostDisputes ?? 0) / completed,
+            disputesLost: eligibility?.lostDisputes ?? 0,
+            isPhoneVerified: true,
+            isEmailVerified: user?.isEmailVerified == true,
+          ),
+        );
 
-    final activitiesState = ref.watch(userActivitiesProvider);
+    Future<void> refresh() async {
+      ref.invalidate(userProfileProvider);
+      ref.invalidate(userOngoingAgreementsProvider);
+      ref.invalidate(userActivitiesProvider);
+      ref.invalidate(storefrontEligibilityProvider);
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        toolbarHeight:
-            (context.isMobile ? Dimens.size.s126 : Dimens.size.s72) -
-            MediaQuery.of(context).padding.top,
-        flexibleSpace: ResponsiveLayout(
-          mobile: Container(
-            height: Dimens.size.s126,
-            alignment: .bottomCenter,
-            padding: .symmetric(
-              horizontal: Dimens.mobile.paddingScreenHorizontal,
-              vertical: Dimens.padding.p22,
-            ),
-            decoration: BoxDecoration(
-              color: context.color.secondary,
-              image: DecorationImage(
-                image: Assets.images.appBarBackground.provider(),
-                fit: BoxFit.cover,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: .spaceBetween,
-              children: [
-                Text(
-                  l10n.cleer,
-                  style: context.typo.headlineMedium.copyWith(
-                    color: context.color.background,
-                    fontWeight: AppFontWeights.bold,
-                    height: 1,
-                    letterSpacing: 0,
-                  ),
-                ),
-                Row(
-                  children: [
-                    const ActivityBellButton(),
-                    GestureDetector(
-                      onTap: () => HelpSupportRoute().push(context),
-                      child: Assets.images.helpButton.image(
-                        height: Dimens.size.s28,
-                        frameBuilder:
-                            (
-                              context,
-                              frameChild,
-                              frame,
-                              wasSynchronouslyLoaded,
-                            ) {
-                              if (wasSynchronouslyLoaded || frame != null) {
-                                return frameChild;
-                              }
-                              return Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: .circular(Dimens.radius.r40),
-                                  color: context.color.blue800.withValues(
-                                    alpha: .3,
-                                  ),
-                                ),
-                                padding: .symmetric(
-                                  horizontal: Dimens.padding.p10,
-                                  vertical: Dimens.padding.p6,
-                                ),
-                                child: Row(
-                                  children: [
-                                    PhosphorIcon(
-                                      PhosphorIcons.headset(.duotone),
-                                      color: context.color.blue100,
-                                      size: Dimens.size.s16,
-                                    ),
-                                    Gap(Dimens.spacing.sp4),
-                                    Text(
-                                      l10n.help,
-                                      style: context.typo.bodyMedium.copyWith(
-                                        height: 1,
-                                        color: context.color.blue100,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                      ),
-                    ),
-                    Gap(Dimens.spacing.sp12),
-                    GestureDetector(
-                      onTap: () => ActivityTimelineRoute().go(context),
-                      child: Assets.images.activityButton.image(
-                        height: Dimens.size.s28,
-                        frameBuilder:
-                            (
-                              context,
-                              frameChild,
-                              frame,
-                              wasSynchronouslyLoaded,
-                            ) {
-                              if (wasSynchronouslyLoaded || frame != null) {
-                                return frameChild;
-                              }
-                              return Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: .circular(Dimens.radius.r40),
-                                  color: context.color.blue800.withValues(
-                                    alpha: .3,
-                                  ),
-                                ),
-                                padding: .symmetric(
-                                  horizontal: Dimens.padding.p10,
-                                  vertical: Dimens.padding.p6,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Assets.icons.rewindTime.svg(
-                                      width: Dimens.size.s16,
-                                      height: Dimens.size.s16,
-                                      colorFilter: ColorFilter.mode(
-                                        context.color.blue100,
-                                        BlendMode.srcIn,
-                                      ),
-                                    ),
-                                    Gap(Dimens.spacing.sp4),
-                                    Text(
-                                      l10n.activity,
-                                      style: context.typo.bodyMedium.copyWith(
-                                        height: 1,
-                                        color: context.color.blue100,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          desktop: Container(
-            decoration: BoxDecoration(
-              color: context.color.background,
-              border: .all(
-                color: context.color.outline,
-                strokeAlign: BorderSide.strokeAlignInside,
-              ),
-            ),
-            height: Dimens.size.s72,
-            alignment: .center,
-            padding: .symmetric(
-              horizontal: context.isTablet
-                  ? Dimens.tablet.paddingScreenHorizontal
-                  : Dimens.desktop.paddingScreenHorizontal,
-            ),
-            child: Row(
-              mainAxisAlignment: .spaceBetween,
-              children: [
-                Text(l10n.home, style: context.typo.headlineSmall),
-                UserProfilePill(
-                  profile: user,
-                  // onTap: () => ProfileRoute().go(context),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      backgroundColor: AppColors.surfaceMuted,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            const AppOfflineBanner(isFullWidth: true),
-            if (ref.watch(guestModeProvider)) const GuestBanner(),
-            Expanded(
-              child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: Dimens.of(context).edgeInsetsScreenHorizontal,
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  Gap(
-                    context.isMobile
-                        ? Dimens.spacing.sp20
-                        : Dimens.spacing.sp32,
-                  ),
-                  if (ref.watch(userProfileProvider).value case final me?) ...[
-                    PromoCard(firstName: me.firstName),
-                    Gap(Dimens.spacing.sp16),
-                  ],
-                  EscrowSummaryCard(
-                    currentlyProtectedAmount: protectedAmount,
-                    trustScore: 100,
-                    needsActionCount: needsActionList.length,
-                    awaitingOtherPartyCount: awaitingOtherPartyList.length,
-                    isLoading: isSummaryLoading,
-                    hasError: ongoingState.hasError || protectedAmountState.hasError,
-                  ),
-                ]),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: ActionAlertsCarousel(topSpacing: Dimens.spacing.sp28),
-            ),
-            SliverPadding(
-              padding: Dimens.of(context).edgeInsetsScreenHorizontal.copyWith(
-                bottom: MediaQuery.of(context).padding.bottom,
-              ),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  Gap(
-                    context.isMobile
-                        ? Dimens.spacing.sp40
-                        : Dimens.spacing.sp32,
-                  ),
-                  const AccountLimitCard(),
-                  Gap(Dimens.spacing.sp16),
-                  QuickActionsSection(),
-                  Gap(
-                    context.isMobile
-                        ? Dimens.spacing.sp40
-                        : Dimens.spacing.sp32,
-                  ),
-                  if (!context.isDesktop) ...[
-                    Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: .spaceBetween,
-                          children: [
-                            Text(
-                              l10n.recentActivity,
-                              style:
-                                  (context.isMobile
-                                          ? context.typo.titleSmall
-                                          : context.typo.titleMedium)
-                                      .copyWith(color: context.color.grey800),
-                            ),
-                            GestureDetector(
-                              onTap: () => context.isMobile
-                                  ? ActivityTimelineRoute().go(context)
-                                  : ActivityTabRoute().go(context),
-                              child: Text(
-                                l10n.viewAll,
-                                style: context.typo.bodyLink.copyWith(
-                                  color: context.color.blue700,
-                                  decorationColor: context.color.blue700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Gap(
-                          context.isMobile
-                              ? Dimens.spacing.sp16
-                              : Dimens.spacing.sp12,
-                        ),
-
-                        activitiesState.when(
-                          skipLoadingOnReload: true,
-                          data: (PaginatedList<Activity> activities) {
-                            if (activities.items.isEmpty) {
-                              return Padding(
-                                padding: EdgeInsets.symmetric(
-                                  vertical: Dimens.spacing.sp32,
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    l10n.noRecentActivityYet,
-                                    style: context.typo.bodyMedium.copyWith(
-                                      color: context.color.grey600,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }
-
-                            final recentActivities = activities.items
-                                .take(3)
-                                .toList();
-
-                            return ListView.separated(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              padding: EdgeInsets.zero,
-                              itemCount: recentActivities.length,
-                              itemBuilder: (BuildContext context, int index) =>
-                                  ActivityCard(
-                                    activity: recentActivities[index],
-                                    showDayContext: true,
-                                  ),
-                              separatorBuilder:
-                                  (BuildContext context, int index) =>
-                                      Gap(Dimens.spacing.sp28),
-                            );
-                          },
-                          error: (error, stack) => error.toErrorState(
-                            ref,
-                            variant: .card,
-                            onRetry: () {
-                              if (ref.read(userProfileProvider).hasError) {
-                                ref.invalidate(userProfileProvider);
-                              } else {
-                                ref.invalidate(userActivitiesProvider);
-                              }
-                            },
-                          ),
-                          loading: () => ActivityCardSkeletonList(itemCount: 3),
-                        ),
-                      ],
-                    ),
-
-                    Gap(
-                      context.isMobile
-                          ? Dimens.spacing.sp20
-                          : Dimens.spacing.sp32,
-                    ),
-                  ],
-                ]),
-              ),
-            ),
-            if (context.isDesktop)
-              SliverPadding(
-                padding: Dimens.of(context).edgeInsetsScreenHorizontal.copyWith(
-                  bottom:
-                      MediaQuery.paddingOf(context).bottom + Dimens.padding.p32,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+        child: Column(children: [
+          const AppOfflineBanner(isFullWidth: true),
+          if (guest) const GuestBanner(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: refresh,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
                     children: [
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              flex: 680,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: context.color.white,
-                                  borderRadius: .circular(Dimens.radius.r12),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      color: context.color.transparent,
-                                      padding: .symmetric(
-                                        horizontal: Dimens.padding.p18,
-                                        vertical: 14.5,
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            l10n.recentActivity,
-                                            style: context.typo.titleMedium
-                                                .copyWith(
-                                                  color: context.color.grey800,
-                                                ),
-                                          ),
-                                          GestureDetector(
-                                            onTap: () =>
-                                                ActivityTabRoute().go(context),
-                                            child: Text(
-                                              l10n.viewAll,
-                                              style: context.typo.bodyLink
-                                                  .copyWith(
-                                                    color:
-                                                        context.color.blue700,
-                                                    decorationColor:
-                                                        context.color.blue700,
-                                                  ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    activitiesState.when(
-                                      skipLoadingOnReload: true,
-                                      data:
-                                          (PaginatedList<Activity> activities) {
-                                            if (activities.items.isEmpty) {
-                                              return Padding(
-                                                padding: EdgeInsets.symmetric(
-                                                  vertical: Dimens.spacing.sp32,
-                                                ),
-                                                child: Center(
-                                                  child: Text(
-                                                    l10n.noRecentActivityYet,
-                                                    style: context
-                                                        .typo
-                                                        .bodyMedium
-                                                        .copyWith(
-                                                          color: context
-                                                              .color
-                                                              .grey600,
-                                                        ),
-                                                  ),
-                                                ),
-                                              );
-                                            }
-
-                                            final recentActivities = activities
-                                                .items
-                                                .take(4)
-                                                .toList();
-
-                                            return Padding(
-                                              padding: EdgeInsets.all(
-                                                Dimens.padding.p12,
-                                              ),
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  for (
-                                                    int i = 0;
-                                                    i < recentActivities.length;
-                                                    i++
-                                                  ) ...[
-                                                    ActivityCard(
-                                                      activity:
-                                                          recentActivities[i],
-                                                      showDayContext: true,
-                                                    ),
-                                                    if (i <
-                                                        recentActivities
-                                                                .length -
-                                                            1)
-                                                      Gap(Dimens.spacing.sp28),
-                                                  ],
-                                                ],
-                                              ),
-                                            );
-                                          },
-                                      error: (error, stack) => error.toErrorState(
-                                        ref,
-                                        variant: .card,
-                                        onRetry: () {
-                                          if (ref.read(userProfileProvider).hasError) {
-                                            ref.invalidate(userProfileProvider);
-                                          } else {
-                                            ref.invalidate(userOngoingAgreementsProvider);
-                                          }
-                                        },
-                                      ),
-                                      loading: () => ActivityCardSkeletonList(
-                                        itemCount: 4,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                      _Header(
+                        greeting: greeting,
+                        name: name,
+                        initials: initials.isEmpty ? '·' : initials,
+                        onProfile: () => ProfileRoute().go(context),
+                      ),
+                      const Gap(20),
+                      if (legacyGate) ...[
+                        _LegacyNinBanner(onTap: () => VerifyIdentityRoute().push(context)),
+                        const Gap(16),
+                      ],
+                      EscrowSummaryCard(
+                        currentlyProtectedAmount: protectedState.value ?? 0,
+                        trustScore: score,
+                        needsActionCount: needsAction.length,
+                        awaitingOtherPartyCount: awaiting.length,
+                        isNewAccount: isNewUser,
+                        isLoading: isLoading,
+                        hasError: ongoingState.hasError || protectedState.hasError,
+                        levelName: isNewUser ? null : level.name,
+                        onNeedsActionTap: () => AgreementsRoute().go(context),
+                        onAwaitingTap: () => AgreementsRoute().go(context),
+                        onTrustScoreTap: openTrust,
+                        onWalletTap: () => WalletRoute().push(context),
+                        onLevelTap: () => LevelsRoute().push(context),
+                      ),
+                      const Gap(16),
+                      if (user != null) ...[
+                        PromoCard(firstName: user.firstName),
+                        const Gap(16),
+                      ],
+                      const QuickActionsSection(),
+                      const Gap(20),
+                      if (needsAction.isNotEmpty) ...[
+                        _SectionTitle(
+                          title: tr.needsYourActionTitle,
+                          count: needsAction.length,
+                          action: tr.viewAllLower,
+                          onAction: () => AgreementsRoute().go(context),
+                        ),
+                        const Gap(12),
+                        _Card(children: [
+                          for (final a in needsAction.take(2)) _AlertRow(agreement: a, me: user?.id),
+                        ]),
+                        const Gap(20),
+                      ],
+                      if (isNewUser) ...[
+                        _SectionTitle(title: tr.finishSettingUp),
+                        const Gap(12),
+                        const SetupChecklistCard(),
+                        const Gap(12),
+                        _Card(children: [
+                          Padding(
+                            padding: const EdgeInsets.all(18),
+                            child: Column(children: [
+                              PhosphorIcon(PhosphorIcons.clockCounterClockwise(PhosphorIconsStyle.duotone),
+                                  size: 28, color: context.color.secondary),
+                              const Gap(6),
+                              Text(tr.noActivityYet, style: context.typo.titleSmall),
+                              Text(tr.yourFirstTransactionWillShowUpHere,
+                                  style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                            ]),
+                          ),
+                        ]),
+                      ] else ...[
+                        _SectionTitle(
+                          title: tr.recentActivityTitle,
+                          action: tr.seeAll,
+                          onAction: () => const ActivityTimelineRoute().push(context),
+                        ),
+                        const Gap(12),
+                        if (activities.isEmpty)
+                          _Card(children: [
+                            Padding(
+                              padding: const EdgeInsets.all(18),
+                              child: Center(
+                                child: Text(tr.noActivityYet, style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
                               ),
                             ),
-                            Gap(Dimens.spacing.sp20),
-                            Expanded(
-                              flex: 412,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: context.color.white,
-                                  borderRadius: .circular(Dimens.radius.r12),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      color: context.color.transparent,
-                                      padding: .symmetric(
-                                        horizontal: Dimens.padding.p18,
-                                        vertical: 14.5,
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Text(
-                                                l10n.ongoingAgreements,
-                                                style: context.typo.titleMedium
-                                                    .copyWith(
-                                                      color:
-                                                          context.color.grey800,
-                                                    ),
-                                              ),
-                                              if (ongoingAgreements != null &&
-                                                  ongoingAgreements
-                                                      .isNotEmpty) ...[
-                                                Gap(Dimens.spacing.sp6),
-                                                Container(
-                                                  padding: .symmetric(
-                                                    horizontal:
-                                                        Dimens.padding.p5,
-                                                  ),
-                                                  decoration: BoxDecoration(
-                                                    shape: BoxShape.circle,
-                                                    color:
-                                                        context.color.blue100,
-                                                  ),
-                                                  child: Text(
-                                                    ongoingAgreements.length
-                                                        .toString(),
-                                                    style: context
-                                                        .typo
-                                                        .bodySmall
-                                                        .copyWith(
-                                                          color: context
-                                                              .color
-                                                              .grey600,
-                                                        ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                          GestureDetector(
-                                            onTap: () {
-                                              ref.read(
-                                                  agreementsViewModelProvider
-                                                      .notifier,
-                                                )
-                                                ..setTabIndex(0)
-                                                ..setFilter(.all);
-                                              AgreementsRoute().go(context);
-                                            },
-                                            child: Text(
-                                              l10n.viewAll,
-                                              style: context.typo.bodyLink
-                                                  .copyWith(
-                                                    color:
-                                                        context.color.blue700,
-                                                    decorationColor:
-                                                        context.color.blue700,
-                                                  ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    ongoingState.when(
-                                      skipLoadingOnReload: true,
-                                      data: (List<Agreement> ongoingAgreements) {
-                                        if (ongoingAgreements.isEmpty) {
-                                          return Padding(
-                                            padding: EdgeInsets.symmetric(
-                                              horizontal: Dimens.padding.p12,
-                                              vertical: Dimens.padding.p40,
-                                            ),
-                                            child: AppEmptyState(
-                                              icon: Assets.icons.handshakeOff
-                                                  .svg(
-                                                    width: Dimens.size.s80,
-                                                    height: Dimens.size.s80,
-                                                    colorFilter:
-                                                        ColorFilter.mode(
-                                                          context
-                                                              .color
-                                                              .blue1000,
-                                                          BlendMode.srcIn,
-                                                        ),
-                                                  ),
-                                              title:
-                                                  l10n.noOngoingAgreementsYet,
-                                              iconBottomSpacing:
-                                                  Dimens.spacing.sp32,
-                                              subtitle: RichText(
-                                                text: TextSpan(
-                                                  style: context.typo.bodyMedium
-                                                      .copyWith(
-                                                        color: context
-                                                            .color
-                                                            .grey800,
-                                                      ),
-                                                  children: [
-                                                    TextSpan(
-                                                      text: l10n.sendFunds,
-                                                      style: context
-                                                          .typo
-                                                          .bodyLink
-                                                          .copyWith(
-                                                            color: context
-                                                                .color
-                                                                .blue700,
-                                                            decorationColor:
-                                                                context
-                                                                    .color
-                                                                    .blue700,
-                                                          ),
-                                                      recognizer:
-                                                          TapGestureRecognizer()
-                                                            ..onTap = () =>
-                                                                CreateAgreementRoute(
-                                                                  type: .send,
-                                                                ).go(context),
-                                                    ),
-                                                    const TextSpan(text: ' '),
-                                                    TextSpan(text: l10n.or),
-                                                    const TextSpan(text: ' '),
-                                                    TextSpan(
-                                                      text: l10n.requestPayment,
-                                                      style: context
-                                                          .typo
-                                                          .bodyLink
-                                                          .copyWith(
-                                                            color: context
-                                                                .color
-                                                                .blue700,
-                                                            decorationColor:
-                                                                context
-                                                                    .color
-                                                                    .blue700,
-                                                          ),
-                                                      recognizer:
-                                                          TapGestureRecognizer()
-                                                            ..onTap = () =>
-                                                                CreateAgreementRoute(
-                                                                  type:
-                                                                      .request,
-                                                                ).go(context),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          );
-                                        }
-
-                                        final recentOngoingAgreements =
-                                            ongoingAgreements.take(3).toList();
-
-                                        return Material(
-                                          color: context.color.transparent,
-                                          child: Padding(
-                                            padding: EdgeInsets.all(
-                                              Dimens.padding.p12,
-                                            ),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                for (
-                                                  int i = 0;
-                                                  i <
-                                                      recentOngoingAgreements
-                                                          .length;
-                                                  i++
-                                                ) ...[
-                                                  AgreementCard(
-                                                    isLast:
-                                                        i ==
-                                                        (recentOngoingAgreements
-                                                                .length -
-                                                            1),
-                                                    agreement:
-                                                        recentOngoingAgreements[i],
-                                                  ),
-                                                  if (i <
-                                                      recentOngoingAgreements
-                                                              .length -
-                                                          1)
-                                                    Gap(Dimens.spacing.sp16),
-                                                ],
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      error: (error, stack) => error.toErrorState(
-                                        ref,
-                                        variant: .card,
-                                        onRetry: () {
-                                          if (ref.read(userProfileProvider).hasError) {
-                                            ref.invalidate(userProfileProvider);
-                                          } else {
-                                            ref.invalidate(userOngoingAgreementsProvider);
-                                          }
-                                        },
-                                      ),
-                                      loading: () => Padding(
-                                        padding: EdgeInsets.all(
-                                          Dimens.padding.p12,
-                                        ),
-                                        child: AgreementCardSkeletonList(),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                          ])
+                        else
+                          _Card(children: [
+                            for (final a in activities.take(3))
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                child: ActivityCard(activity: a),
                               ),
+                          ]),
+                      ],
+                      const Gap(20),
+                      Center(
+                        child: Text.rich(
+                          TextSpan(children: [
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill),
+                                  size: 14, color: context.color.grey500),
                             ),
-                          ],
+                            const TextSpan(text: ' '),
+                            TextSpan(text: tr.protectedByCleerEscrow),
+                            TextSpan(
+                              text: tr.howItWorks,
+                              style: TextStyle(color: context.color.blue700, fontWeight: FontWeight.w600),
+                              recognizer: null,
+                            ),
+                          ]),
+                          style: context.typo.bodySmall.copyWith(color: context.color.grey500),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.greeting, required this.name, required this.initials, required this.onProfile});
+  final String greeting, name, initials;
+  final VoidCallback onProfile;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(
+          child: InkWell(
+            onTap: onProfile,
+            borderRadius: BorderRadius.circular(24),
+            child: Row(children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: context.color.primaryBlueLight,
+                child: Text(initials, style: context.typo.titleSmall.copyWith(color: context.color.secondary)),
+              ),
+              const Gap(12),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(greeting, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                Text(name, style: context.typo.titleMedium),
+              ]),
+            ]),
           ),
         ),
-      ],
-    ),
-  ),
-);
+        const ActivityBellButton(),
+      ]);
+}
+
+class _LegacyNinBanner extends StatelessWidget {
+  const _LegacyNinBanner({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: context.color.secondary,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: context.color.primary, borderRadius: BorderRadius.circular(12)),
+                child: Center(
+                  child: PhosphorIcon(PhosphorIcons.identificationCard(PhosphorIconsStyle.fill),
+                      size: 20, color: context.color.secondary),
+                ),
+              ),
+              const Gap(12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr.verifyYourNinToKeepUsingCleer,
+                      style: context.typo.titleSmall.copyWith(color: context.color.background)),
+                  const Gap(2),
+                  Text(tr.newRuleForEveryAccount, style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
+                ]),
+              ),
+              const Gap(8),
+              PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), size: 14, color: context.color.blue300),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.title, this.count, this.action, this.onAction});
+  final String title;
+  final int? count;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Text(title, style: context.typo.titleSmall),
+        if (count != null) ...[
+          const Gap(8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+            decoration: BoxDecoration(color: context.color.successLight, borderRadius: BorderRadius.circular(10)),
+            child: Text('$count',
+                style: context.typo.labelSmall.copyWith(color: context.color.success, fontSize: 11, fontWeight: FontWeight.w600)),
+          ),
+        ],
+        const Spacer(),
+        if (action != null)
+          GestureDetector(
+            onTap: onAction,
+            child: Text(action!, style: context.typo.labelMedium.copyWith(color: context.color.blue700)),
+          ),
+      ]);
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.color.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: context.color.outline),
+        ),
+        child: Column(children: [
+          for (final (i, c) in children.indexed) ...[
+            if (i > 0) Divider(height: 1, color: context.color.grayComponent),
+            c,
+          ],
+        ]),
+      );
+}
+
+class _AlertRow extends StatelessWidget {
+  const _AlertRow({required this.agreement, required this.me});
+  final Agreement agreement;
+  final String? me;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = agreement;
+    final other = a.sender?.id == me ? a.recipient : a.sender;
+    final release = a.status == AgreementStatus.readyForRelease;
+    final head = release
+        ? tr.deliveredYour(other?.firstName ?? '', a.description.split(',').first)
+        : tr.requestedAmount(other == null ? '' : '${other.firstName} ${other.lastName}'.trim(), naira(a.amount));
+    final sub = release ? tr.confirmReceiptToRelease(naira(a.amount)) : tr.fundToStartWork(a.description.split(':').first);
+    return InkWell(
+      onTap: () => AgreementDetailsRoute(id: a.id!).push(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: context.color.infoLight, borderRadius: BorderRadius.circular(12)),
+            child: Center(
+              child: PhosphorIcon(release ? PhosphorIcons.package(PhosphorIconsStyle.fill) : PhosphorIcons.moneyWavy(PhosphorIconsStyle.fill),
+                  size: 20, color: context.color.secondary),
+            ),
+          ),
+          const Gap(12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(head, style: context.typo.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const Gap(2),
+              Text(sub, style: context.typo.bodySmall.copyWith(color: context.color.grey600), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+          const Gap(8),
+          Container(
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(15)),
+            child: Text(tr.review, style: context.typo.labelSmall.copyWith(color: context.color.white, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+      ),
+    );
   }
 }

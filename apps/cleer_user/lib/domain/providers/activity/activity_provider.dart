@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -18,6 +20,7 @@ class UserActivities extends _$UserActivities {
 
   @override
   FutureOr<PaginatedList<Activity>> build() async {
+    if (ref.watch(guestModeProvider)) return PaginatedList(items: SampleData.activities, hasNextPage: false);
     final repository = ref.watch(activityRepositoryProvider);
 
     // The "Self-Healing" Listener for Offline/Online Recovery

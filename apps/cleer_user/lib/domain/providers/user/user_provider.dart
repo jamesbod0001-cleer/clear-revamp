@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -18,6 +20,7 @@ class UserProfile extends _$UserProfile {
 
   @override
   FutureOr<User?> build() async {
+    if (ref.watch(guestModeProvider)) return SampleData.guestUser;
     final authState = ref.watch(authUseCaseProvider).value;
     final userId = authState?.currentUserAuthIdentity?.userId;
 

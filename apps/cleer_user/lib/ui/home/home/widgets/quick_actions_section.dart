@@ -16,7 +16,7 @@ class QuickActionsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(l10n.startATransaction, style: context.typo.titleMedium),
+      Text(tr.startATransactionTitle, style: context.typo.titleSmall),
       const Gap(12),
       IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -24,8 +24,11 @@ class QuickActionsSection extends ConsumerWidget {
             child: _ActionCard(
               icon: PhosphorIcons.arrowUpRight(PhosphorIconsStyle.bold),
               iconBg: context.color.primary,
-              title: l10n.sendFunds,
-              subtitle: tr.heldSafelyUntilYouConfirmDelivery,
+              title: tr.sendFundsTitle,
+              subtitle: tr.heldUntilYouConfirmDelivery,
+              pill: tr.youReTheBuyer,
+              pillBg: context.color.successLight,
+              pillFg: context.color.success,
               onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .send).push(context)),
             ),
           ),
@@ -33,42 +36,63 @@ class QuickActionsSection extends ConsumerWidget {
           Expanded(
             child: _ActionCard(
               icon: PhosphorIcons.arrowDownLeft(PhosphorIconsStyle.bold),
-              iconBg: context.color.primaryBlueLight,
-              title: l10n.requestPayment,
-              subtitle: tr.securedBeforeYouStartTheWork,
+              iconBg: context.color.primaryBlue,
+              title: tr.requestPaymentTitle,
+              subtitle: tr.securedBeforeYouDeliver,
+              pill: tr.youReTheSeller,
+              pillBg: context.color.infoLight,
+              pillFg: context.color.blue900,
               onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .request).push(context)),
             ),
           ),
         ]),
       ),
       const Gap(10),
-      Row(children: [
-        Expanded(
-          child: _Tile(
-            dark: true,
-            icon: PhosphorIcons.linkSimple(PhosphorIconsStyle.duotone),
-            title: tr.paymentLink,
-            subtitle: tr.forYourSiteAds,
-            onTap: () => PaymentLinksRoute().push(context),
-          ),
+      Material(
+        color: context.color.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: context.color.outline)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          child: Row(children: [
+            _Link(icon: PhosphorIcons.linkSimple(PhosphorIconsStyle.duotone), label: tr.paymentLink, onTap: () => PaymentLinksRoute().push(context)),
+            _Link(icon: PhosphorIcons.gift(PhosphorIconsStyle.duotone), label: tr.referEarn, onTap: () => ReferralsRoute().push(context)),
+            _Link(icon: PhosphorIcons.shieldCheck(PhosphorIconsStyle.duotone), label: tr.verifyLink, onTap: () => VerifyLinkRoute().push(context)),
+            _Link(icon: PhosphorIcons.sealCheck(PhosphorIconsStyle.duotone), label: tr.sellerBadge, onTap: () => SellerBadgeRoute().push(context)),
+          ]),
         ),
-        const Gap(10),
-        Expanded(
-          child: _Tile(
-            dark: false,
-            icon: PhosphorIcons.gift(PhosphorIconsStyle.duotone),
-            title: tr.referEarn,
-            subtitle: tr.t1000PerFriend,
-            onTap: () => ReferralsRoute().push(context),
-          ),
-        ),
-      ]),
+      ),
     ]);
   }
 }
 
+class _Link extends StatelessWidget {
+  const _Link({required this.icon, required this.label, required this.onTap});
+  final PhosphorIconData icon;
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: context.color.infoLight, borderRadius: BorderRadius.circular(12)),
+              child: Center(child: PhosphorIcon(icon, size: 20, color: context.color.secondary)),
+            ),
+            const Gap(6),
+            Text(label, style: context.typo.labelSmall.copyWith(color: context.color.grey800, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      );
+}
+
 class _ActionCard extends StatelessWidget {
-  const _ActionCard({required this.icon, required this.iconBg, required this.title, required this.subtitle, required this.onTap});
+  const _ActionCard({required this.icon, required this.iconBg, required this.title, required this.subtitle, required this.onTap, this.pill, this.pillBg, this.pillFg});
+  final String? pill;
+  final Color? pillBg, pillFg;
   final PhosphorIconData icon;
   final Color iconBg;
   final String title;
@@ -95,44 +119,17 @@ class _ActionCard extends StatelessWidget {
               Text(title, style: context.typo.titleMedium),
               const Gap(3),
               Text(subtitle, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+              if (pill != null) ...[
+                const Gap(10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(10)),
+                  child: Text(pill!, style: context.typo.labelSmall.copyWith(color: pillFg, fontSize: 11, fontWeight: FontWeight.w600)),
+                ),
+              ],
             ]),
           ),
         ),
       );
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({required this.dark, required this.icon, required this.title, required this.subtitle, required this.onTap});
-  final bool dark;
-  final PhosphorIconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = dark ? context.color.secondary : context.color.primary;
-    final fg = dark ? context.color.background : context.color.green1000;
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(children: [
-            PhosphorIcon(icon, size: 22, color: dark ? context.color.primaryBlue : context.color.secondary),
-            const Gap(10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: context.typo.titleSmall.copyWith(color: fg)),
-                Text(subtitle, style: context.typo.bodySmall.copyWith(color: dark ? context.color.blue300 : context.color.green900, fontSize: 11)),
-              ]),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-}

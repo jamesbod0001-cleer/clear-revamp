@@ -3201,5 +3201,56 @@
     "placeholders": {
       "p0": {}
     }
-  }
+  },
+  "goodMorning": "Good morning",
+  "goodAfternoon": "Good afternoon",
+  "goodEvening": "Good evening",
+  "needYourAction": "Need your action",
+  "awaitingOthers": "Awaiting others",
+  "comingSoonTitle": "Coming soon",
+  "cleerLevel": "Cleer Level",
+  "needsYourActionTitle": "Needs your action",
+  "viewAllLower": "View all",
+  "review": "Review",
+  "recentActivityTitle": "Recent activity",
+  "seeAll": "See all",
+  "yourFirstTransactionWillShowUpHere": "Your first transaction will show up here.",
+  "protectedByCleerEscrow": "Protected by Cleer escrow · ",
+  "verifyYourNinToKeepUsingCleer": "Verify your NIN to keep using Cleer",
+  "newRuleForEveryAccount": "New rule for every account. You can browse, but sending, receiving and accepting are paused until you verify. Takes 2 minutes.",
+  "verifyLink": "Verify link",
+  "youReTheBuyer": "You’re the buyer",
+  "youReTheSeller": "You’re the seller",
+  "heldUntilYouConfirmDelivery": "Held until you confirm delivery.",
+  "securedBeforeYouDeliver": "Secured before you deliver.",
+  "startATransactionTitle": "Start a transaction",
+  "sendFundsTitle": "Send funds",
+  "requestPaymentTitle": "Request payment",
+  "deliveredYour": "{p0} delivered your {p1}",
+  "@deliveredYour": {
+    "placeholders": {
+      "p0": {},
+      "p1": {}
+    }
+  },
+  "confirmReceiptToRelease": "Confirm receipt to release {p0}",
+  "@confirmReceiptToRelease": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "requestedAmount": "{p0} requested {p1}",
+  "@requestedAmount": {
+    "placeholders": {
+      "p0": {},
+      "p1": {}
+    }
+  },
+  "fundToStartWork": "Fund “{p0}” to start work",
+  "@fundToStartWork": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "guest": "Guest"
 }

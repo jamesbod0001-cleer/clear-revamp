@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -25,6 +27,7 @@ class UserOngoingAgreements extends _$UserOngoingAgreements {
 
   @override
   FutureOr<List<Agreement>> build() async {
+    if (ref.watch(guestModeProvider)) return _sort(List.of(SampleData.ongoingAgreements));
     final repository = ref.watch(agreementRepositoryProvider);
 
     // The "Self-Healing" Listener MUST be at the top
@@ -125,6 +128,7 @@ class UserCompletedAgreements extends _$UserCompletedAgreements {
 
   @override
   FutureOr<PaginatedList<Agreement>> build() async {
+    if (ref.watch(guestModeProvider)) return PaginatedList(items: SampleData.completedAgreements, hasNextPage: false);
     final repository = ref.watch(agreementRepositoryProvider);
 
     ref.listenForSubscriptionRecovery(

@@ -1,6 +1,7 @@
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
@@ -23,6 +24,9 @@ class EscrowSummaryCard extends StatelessWidget {
     this.onNeedsActionTap,
     this.onAwaitingTap,
     this.onTrustScoreTap,
+    this.levelName,
+    this.onWalletTap,
+    this.onLevelTap,
   });
 
   final double currentlyProtectedAmount;
@@ -36,21 +40,28 @@ class EscrowSummaryCard extends StatelessWidget {
   final VoidCallback? onAwaitingTap;
   final VoidCallback? onTrustScoreTap;
 
+  /// When set, a second row shows Cleer Wallet (coming soon) and Cleer Level.
+  final String? levelName;
+  final VoidCallback? onWalletTap;
+  final VoidCallback? onLevelTap;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final divider = context.color.blue200.withValues(alpha: .14);
 
-    Widget stat(int n, String label, Color numColor, VoidCallback? onTap) => Expanded(
+    Widget stat(String n, String label, Color numColor, VoidCallback? onTap, PhosphorIconData icon) => Expanded(
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(children: [
+                PhosphorIcon(icon, size: 18, color: context.color.blue300),
+                const Gap(10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('$n', style: context.typo.titleLarge.copyWith(color: numColor)),
-                    Text(label, style: context.typo.bodySmall.copyWith(color: context.color.blue300)),
+                    Text(label, style: context.typo.bodySmall.copyWith(color: context.color.blue300, fontSize: 11)),
+                    Text(n, style: context.typo.titleSmall.copyWith(color: numColor)),
                   ]),
                 ),
                 PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), size: 13, color: context.color.blue500),
@@ -87,9 +98,24 @@ class EscrowSummaryCard extends StatelessWidget {
               decoration: BoxDecoration(border: Border(top: BorderSide(color: divider))),
               child: IntrinsicHeight(
                 child: Row(children: [
-                  stat(needsActionCount, l10n.needsYourAction, context.color.primary, onNeedsActionTap),
+                  stat('$needsActionCount', tr.needYourAction, context.color.primary, onNeedsActionTap,
+                      PhosphorIcons.bellRinging(PhosphorIconsStyle.fill)),
                   VerticalDivider(width: 1, color: divider),
-                  stat(awaitingOtherPartyCount, l10n.awaitingOtherParty, context.color.primaryBlueLight, onAwaitingTap),
+                  stat('$awaitingOtherPartyCount', tr.awaitingOthers, context.color.primaryBlueLight, onAwaitingTap,
+                      PhosphorIcons.hourglassMedium(PhosphorIconsStyle.fill)),
+                ]),
+              ),
+            ),
+          if (!hasError && levelName != null)
+            DecoratedBox(
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: divider))),
+              child: IntrinsicHeight(
+                child: Row(children: [
+                  stat(tr.comingSoonTitle, tr.cleerWallet, AppColors.warningLight, onWalletTap,
+                      PhosphorIcons.wallet(PhosphorIconsStyle.fill)),
+                  VerticalDivider(width: 1, color: divider),
+                  stat(levelName!, tr.cleerLevel, context.color.background, onLevelTap,
+                      PhosphorIcons.medal(PhosphorIconsStyle.fill)),
                 ]),
               ),
             ),

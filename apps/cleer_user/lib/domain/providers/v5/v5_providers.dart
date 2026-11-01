@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart' hide XFile;
@@ -50,6 +52,7 @@ final pendingReferralCodeProvider = NotifierProvider<PendingReferralCode, String
 // ---------------- Limits ----------------
 @riverpod
 Future<AccountLimit> accountLimit(Ref ref) async {
+  if (ref.watch(guestModeProvider)) return SampleData.accountLimit;
   ref.watch(userProfileProvider.select((u) => u.value?.id));
   return (await ref.watch(kycRepositoryProvider).getAccountLimit()).getOrThrow();
 }
@@ -154,7 +157,7 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
 
 // ---------------- Storefront ----------------
 @riverpod
-Future<StorefrontEligibility> storefrontEligibility(Ref ref) async => (await ref.watch(storefrontRepositoryProvider).eligibility()).getOrThrow();
+Future<StorefrontEligibility> storefrontEligibility(Ref ref) async => ref.watch(guestModeProvider) ? SampleData.eligibility : (await ref.watch(storefrontRepositoryProvider).eligibility()).getOrThrow();
 
 @riverpod
 Future<Storefront?> myStorefront(Ref ref) async {
