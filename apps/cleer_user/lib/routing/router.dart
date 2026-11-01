@@ -9,6 +9,8 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
 import 'package:cleer_ui/utils/keys.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -70,9 +72,13 @@ GoRouter router(Ref ref) {
 
       // --- creating account ---
       if (!isReadyForHome) {
-        if (path == createPasswordPath || path == successPath) return null;
-        if (intentPath != null && intentPath.isNotEmpty) return '$successPath?redirectTo=${Uri.encodeComponent(intentPath)}';
-        return successPath;
+        const verifyIdPath = '/signup/verify_id';
+        if (path == createPasswordPath || path == successPath || path == verifyIdPath || isAbroadSetup(path)) return null;
+        // Everyone verifies NIN or BVN before the welcome screen (prototype step 3 of sign-up).
+        final tier = ref.read(accountLimitProvider).value?.tier;
+        final next = tier != null && tier != KycTier.phone ? successPath : verifyIdPath;
+        if (intentPath != null && intentPath.isNotEmpty) return '$next?redirectTo=${Uri.encodeComponent(intentPath)}';
+        return next;
       }
 
       // --- signed in: biometric quick unlock once per launch ---

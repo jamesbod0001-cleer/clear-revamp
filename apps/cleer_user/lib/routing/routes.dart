@@ -124,6 +124,14 @@ class SecureDeviceRoute extends GoRouteData with $SecureDeviceRoute {
   Widget build(BuildContext context, GoRouterState state) => SecureDeviceScreen(onDone: () => const RegistrationSuccessRoute().go(context));
 }
 
+@TypedGoRoute<SignupVerifyIdentityRoute>(path: '/signup/verify_id')
+class SignupVerifyIdentityRoute extends GoRouteData with $SignupVerifyIdentityRoute {
+  final String? redirectTo;
+  const SignupVerifyIdentityRoute({this.redirectTo});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => VerifyIdentityScreen(signup: true, redirectTo: redirectTo);
+}
+
 @TypedGoRoute<PreviewRoute>(path: '/preview')
 class PreviewRoute extends GoRouteData with $PreviewRoute {
   const PreviewRoute();

@@ -3092,5 +3092,114 @@
       "p0": {}
     }
   },
-  "someone": "Someone"
+  "someone": "Someone",
+  "verifyYourIdentity": "Verify your identity",
+  "enterYour11DigitNinOrBvn": "Enter your 11-digit NIN or BVN, whichever you prefer. Your legal name comes from {p0}, so nobody can pretend to be you.",
+  "@enterYour11DigitNinOrBvn": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "phoneVerifiedPill": "{p0} verified",
+  "@phoneVerifiedPill": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "oneRealPersonPerAccount": "One real person per account",
+  "stopsFakeNamesBurnerAccounts": "Stops fake names, burner accounts and trust-score resets.",
+  "payoutsAlwaysReachYou": "Payouts always reach you",
+  "yourBankNameMustMatchYourIdName": "Your bank name must match your {p0} name.",
+  "@yourBankNameMustMatchYourIdName": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "requiredByCbn": "Required by CBN",
+  "nigerianFintechsMustVerifyEveryAccount": "Nigerian fintechs must verify every account with NIN or BVN.",
+  "verifyId": "Verify {p0}",
+  "@verifyId": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "checkingWith": "Checking with {p0}…",
+  "@checkingWith": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "quickSelfie": "Quick selfie",
+  "weCompareItWithYourIdPhoto": "We compare it with your {p0} photo so nobody else can use your identity.",
+  "@weCompareItWithYourIdPhoto": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "centreYourFaceAndBlinkWhenAsked": "Centre your face and blink when asked",
+  "holdStillCheckingItsReallyYou": "Hold still… checking it’s really you",
+  "takeSelfie": "Take selfie",
+  "checkItsReallyMe": "Check it’s really me",
+  "isThisYou": "Is this you?",
+  "weFoundThisRecordWith": "We found this record with {p0}.",
+  "@weFoundThisRecordWith": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "legalNameLabel": "LEGAL NAME",
+  "idMatchedTo": "{p0} ••• {p1} · matched to {p2}",
+  "@idMatchedTo": {
+    "placeholders": {
+      "p0": {},
+      "p1": {},
+      "p2": {}
+    }
+  },
+  "thisBecomesYourNameOnCleer": "This becomes your name on Cleer and can’t be edited. Your payout bank must be in this name.",
+  "yesThatsMe": "Yes, that’s me",
+  "thisIsntMe": "This isn’t me",
+  "thisIdAlreadyHasAnAccount": "This {p0} already has an account",
+  "@thisIdAlreadyHasAnAccount": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "onePersonOneCleerAccount": "One person, one Cleer account. It’s linked to another phone number. Log in there. If you changed your number, we’ll move the account to this one after a selfie check.",
+  "logInInstead": "Log in instead",
+  "iChangedMyNumber": "I changed my number",
+  "weCouldntVerifyYou": "We couldn’t verify you",
+  "theSelfieDidntMatchYourIdPhoto": "The selfie didn’t match the photo on your {p0} record. For your safety we can’t open an account. Try again in good light, or chat with us.",
+  "@theSelfieDidntMatchYourIdPhoto": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "chatWithSupport": "Chat with support",
+  "letsCheckThatId": "Let’s check that {p0}",
+  "@letsCheckThatId": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "ifThisIsntYourRecord": "If this isn’t your record, the {p0} may have been typed wrong, or someone may be using your number. Re-enter it, or report it and we’ll investigate.",
+  "@ifThisIsntYourRecord": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "reEnterId": "Re-enter {p0}",
+  "@reEnterId": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "privacy": "Privacy",
+  "verificationDidntGoThrough": "Verification didn’t go through",
+  "attemptsLeftToday": "{p0} attempts left today",
+  "@attemptsLeftToday": {
+    "placeholders": {
+      "p0": {}
+    }
+  }
 }

@@ -4,7 +4,6 @@ import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/create_password/view_model/create_password_view_model.dart';
 import 'package:cleer/ui/auth/create_password/widgets/password_validation_checklist.dart';
 import 'package:cleer/ui/auth/widgets/auth_responsive_layout.dart';
-import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/widgets/biometric_unlock_tile.dart';
@@ -29,7 +28,6 @@ class CreatePasswordScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
     final TextEditingController passwordController = useTextEditingController();
     final checklistIsMet = useState(false);
     useListenable(passwordController);

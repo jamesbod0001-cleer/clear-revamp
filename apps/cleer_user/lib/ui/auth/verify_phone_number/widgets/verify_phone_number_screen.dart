@@ -9,7 +9,6 @@ import 'package:cleer/ui/auth/verify_phone_number/view_model/verify_phone_number
 import 'package:cleer/ui/auth/widgets/auth_responsive_layout.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/code_pinput.dart';
-import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/gestures.dart';
@@ -29,7 +28,6 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
     final codeController = useTextEditingController();
     useListenable(codeController);
     final state = ref.watch(verifyPhoneNumberViewModelProvider);
