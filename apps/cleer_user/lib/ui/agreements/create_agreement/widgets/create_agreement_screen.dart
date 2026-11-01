@@ -13,9 +13,9 @@ import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
 import 'package:cleer/ui/core/widgets/user_profile_pill.dart';
 import 'package:cleer_ui/cleer_ui.dart';
-import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
-import 'package:cleer_ui/widgets/step_progress_indicator.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/payment_orchestrator_view.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
@@ -95,30 +95,55 @@ class CreateAgreementScreen extends ConsumerWidget {
               titleTextStyle: context.typo.headlineSmall,
               automaticallyImplyLeading: false,
               title: context.isMobile
-                  ? Column(
-                      crossAxisAlignment: .start,
-                      children: [
-                        Gap(Dimens.spacing.sp4),
-                        Row(
-                          mainAxisAlignment: .spaceBetween,
-                          children: [
-                            AppBackButton(onPressed: () => handleBack()),
-                            StepProgressIndicator(
-                              currentStep: state.value!.currentStep.index + 1,
-                            ),
-                          ],
-                        ),
-                        Gap(Dimens.spacing.sp24),
-                        Text(
-                          type.isSend
-                              ? (currentStep == .review
-                                    ? l10n.reviewDetails
-                                    : l10n.sendFunds)
-                              : l10n.requestFunds,
-                          style: context.typo.headlineSmall,
-                        ),
-                      ],
-                    )
+                  ? Builder(builder: (context) {
+                      final stepNo = (state.value!.currentStep.index + 1).clamp(1, 3);
+                      return Column(
+                        crossAxisAlignment: .start,
+                        children: [
+                          Gap(Dimens.spacing.sp4),
+                          Row(
+                            children: [
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                onPressed: handleBack,
+                                icon: PhosphorIcon(
+                                    isFirstStep ? PhosphorIcons.x() : PhosphorIcons.arrowLeft(), size: 22),
+                              ),
+                              Expanded(
+                                child: Center(
+                                  child: Text(
+                                    currentStep == .review
+                                        ? tr.reviewTitle
+                                        : type.isSend
+                                            ? tr.sendFundsTitle
+                                            : tr.requestPaymentTitle,
+                                    style: context.typo.titleMedium,
+                                  ),
+                                ),
+                              ),
+                              Text(tr.stepNOf3('$stepNo'),
+                                  style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                            ],
+                          ),
+                          Gap(Dimens.spacing.sp12),
+                          Row(children: [
+                            for (var i = 1; i <= 3; i++) ...[
+                              if (i > 1) const Gap(4),
+                              Expanded(
+                                child: Container(
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: i <= stepNo ? context.color.secondary : context.color.outline,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ]),
+                        ],
+                      );
+                    })
                   : Container(
                       width: double.infinity,
                       height: Dimens.size.s72,
@@ -138,7 +163,7 @@ class CreateAgreementScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-              toolbarHeight: context.isMobile ? 110 : Dimens.size.s72,
+              toolbarHeight: context.isMobile ? 72 : Dimens.size.s72,
             ),
       body: SafeArea(
         bottom: false,
