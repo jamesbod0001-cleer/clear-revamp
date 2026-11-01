@@ -21,6 +21,8 @@ const rand = (n: number, alpha = ALPHA) => Array.from({ length: n }, () => alpha
 const CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const shortCode = () => { const c = rand(12, CODE); return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`; };
 const MIN_WITHDRAW = 1000;
+const LOOKUPS_PER_HOUR = 30;
+const lookups = new Map<string, { hour: number; count: number }>();
 
 /**
  * growthAction(action, payload) — v2–v4 features that previously had TODOs.
@@ -44,7 +46,29 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       const feeBearer = ['SENDER', 'SPLIT', 'RECIPIENT'].includes(p.feeBearer) ? p.feeBearer : 'SENDER';
       const invitedPhone = typeof p.invitedPhone === 'string' && /^\+\d{10,15}$/.test(p.invitedPhone) ? p.invitedPhone : undefined;
       await client.models.Agreement.update({ id: ag!.id, isPerishable: p.isPerishable === true, feeBearer: feeBearer as any, ...(invitedPhone ? { invitedPhone, linkLocked: true } : {}), lastUpdatedBy: sub });
+      // Tell an invitee who already has an account. Everyone else gets the link the creator shares.
+      if (invitedPhone) {
+        const { data: found } = await client.models.User.userByPhone({ phoneNumber: invitedPhone });
+        if (found?.[0] && found[0].id !== sub) await createActivityRecord(client, found[0].id, 'AGREEMENT', 'New agreement', `${me!.firstName} sent you an agreement for “${ag!.description}”. Open ${process.env.PUBLIC_WEB_BASE}/a/${ag!.shortCode}`, ag!.id);
+      }
       return out({ ok: true });
+    }
+
+    // Signed-in only, limited per user, and only a masked name: enough to confirm who you are paying.
+    case 'lookupRecipient': {
+      const digits = String(p.phone ?? '').replace(/\D/g, '');
+      const national = digits.startsWith('234') ? digits.slice(3) : digits.replace(/^0/, '');
+      if (national.length !== 10) fail('INVALID_PHONE', 'Enter a 10-digit Nigerian number.');
+      const hour = Math.floor(Date.now() / 3_600_000);
+      const used = lookups.get(sub);
+      const count = used?.hour === hour ? used.count + 1 : 1;
+      lookups.set(sub, { hour, count });
+      if (count > LOOKUPS_PER_HOUR) fail('TOO_MANY', 'Too many lookups. Try again in an hour.');
+      const { data } = await client.models.User.userByPhone({ phoneNumber: `+234${national}` });
+      const u = data?.[0];
+      if (!u) return out({ found: false });
+      if (u.id === sub) fail('SELF', 'That’s your own number.');
+      return out({ found: true, name: `${u.firstName} ${(u.lastName ?? '').slice(0, 1)}.`.trim(), trustScore: u.trustScore ?? null, completedCount: u.completedCount ?? 0 });
     }
 
     case 'sendReminder': {

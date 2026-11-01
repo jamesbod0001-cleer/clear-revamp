@@ -76,8 +76,12 @@ Future<Map<String, dynamic>> _act(WidgetRef ref, String action, String agreement
   return r;
 }
 
-Future<Map<String, dynamic>> acceptAsSeller(Ref ref, String agreementId) async =>
-    _m(await runGrowth(ref.read(growthRepositoryProvider), 'acceptAsSeller', {'agreementId': agreementId}));
+Future<Map<String, dynamic>> acceptAsSeller(Ref ref, String agreementId, {String? payoutAccountNumber, String? payoutBankCode}) async =>
+    _m(await runGrowth(ref.read(growthRepositoryProvider), 'acceptAsSeller', {
+      'agreementId': agreementId,
+      if (payoutAccountNumber != null) 'payoutAccountNumber': payoutAccountNumber,
+      if (payoutBankCode != null) 'payoutBankCode': payoutBankCode,
+    }));
 
 Future<Map<String, dynamic>> cancelNow(WidgetRef ref, String id, {String? reason, bool decline = false}) => _act(ref, 'cancelNow', id, {'reason': ?reason, if (decline) 'decline': true});
 Future<Map<String, dynamic>> requestCancel(WidgetRef ref, String id, String reason) => _act(ref, 'cancelRequest', id, {'reason': reason});

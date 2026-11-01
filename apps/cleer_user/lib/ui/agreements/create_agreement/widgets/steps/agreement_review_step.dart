@@ -38,7 +38,14 @@ class AgreementReviewStep extends HookConsumerWidget {
     String? bankName = type == .send
         ? formData?.recipientBank?.name
         : formData?.payoutDestination?.bankName;
-    String? accountNumber = type == .send
+    final byPhone = type == .send && !(formData?.payToBank ?? false);
+    if (byPhone) {
+      accountName = formData?.invitedPhone;
+      bankName = tr.chosenByRecipient;
+    }
+    String? accountNumber = byPhone
+        ? '—'
+        : type == .send
         ? formData?.recipientAccountNumber
         : formData?.payoutDestination?.accountNumber;
 
@@ -223,7 +230,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                           mainAxisAlignment: .spaceBetween,
                           children: [
                             Text(
-                              l10n.accountName,
+                              byPhone ? tr.payingPhone : l10n.accountName,
                               style: context.typo.bodyMedium.copyWith(
                                 fontWeight: AppFontWeights.regular,
                                 color: context.color.grey600,
@@ -246,7 +253,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                           mainAxisAlignment: .spaceBetween,
                           children: [
                             Text(
-                              l10n.bankName,
+                              byPhone ? tr.payoutBank : l10n.bankName,
                               style: context.typo.bodyMedium.copyWith(
                                 fontWeight: AppFontWeights.regular,
                                 color: context.color.grey600,
@@ -414,7 +421,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                           onChanged: (v) => viewModel.onFormChanged(formData.copyWith(isPerishable: v)),
                         ),
                       Gap(Dimens.spacing.sp16),
-                      TextFormField(
+                      if (!byPhone) TextFormField(
                         initialValue: formData.invitedPhone,
                         keyboardType: TextInputType.phone,
                         decoration: InputDecoration(labelText: l10n.lockLinkToPhone, helperText: l10n.lockLinkToPhoneHelp),

@@ -1,3 +1,4 @@
+import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
@@ -66,7 +67,7 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
     );
   }
 
-  Future<void> acceptAgreementAsRecipient() async {
+  Future<void> acceptAgreementAsRecipient({PayoutDestination? payout}) async {
     state = AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       var agreement = await _joinAndGetAgreement();
@@ -74,7 +75,7 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
       // AWAITING_FUNDING and gives the buyer 48h to pay. Older pay-first agreements keep the old path below.
       if (agreement.initiatorRole == InitiatorRole.sender &&
           agreement.status == AgreementStatus.awaitingRecipient) {
-        final r = await acceptAsSeller(ref, agreement.id!);
+        final r = await acceptAsSeller(ref, agreement.id!, payoutAccountNumber: payout?.accountNumber, payoutBankCode: payout?.bankCode);
         if (r['accepted'] == true) {
           final fresh = await ref.read(agreementUseCaseProvider.notifier).getAgreement(agreement.id!);
           agreement = fresh.getOrNull() ?? agreement.copyWith(status: AgreementStatus.awaitingFunding);
@@ -205,6 +206,8 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
         return user.id == preview.recipient!.id
             ? null
             : EligibilityErrorType.notTheRecipient;
+      } else if (preview.recipientAccountNumber == kPendingPayout) {
+        return null; // Locked to the invited number on the server; the seller picks their bank.
       } else {
         return IdentityUtils.isNameMatch(
               userName: user.fullName,

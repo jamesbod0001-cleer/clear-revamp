@@ -49,6 +49,7 @@ abstract class CreateAgreementFormData with _$CreateAgreementFormData {
     @Default(false) bool isPerishable,
     @Default('SENDER') String feeBearer,
     @Default('') String invitedPhone,
+    @Default(false) bool payToBank,
   }) = _CreateAgreementFormData;
 
   factory CreateAgreementFormData.empty(AgreementType type) =>

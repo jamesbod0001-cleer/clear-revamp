@@ -3,6 +3,9 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'agreement.freezed.dart';
 
+/// Bank placeholder on agreements sent to a phone number; the seller sets the real one when accepting.
+const kPendingPayout = 'PENDING';
+
 @freezed
 abstract class Agreement with _$Agreement {
   const Agreement._();

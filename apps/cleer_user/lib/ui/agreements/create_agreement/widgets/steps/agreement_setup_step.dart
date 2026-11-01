@@ -1,3 +1,6 @@
+import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
@@ -172,10 +175,12 @@ class AgreementSetupStep extends HookConsumerWidget {
         AgreementType.send =>
           ((formData?.amount.isNotEmpty ?? false) &&
                   double.parse(formData?.amount ?? '0') >= 1500) &&
-              (formData?.recipientAccountNumber.length == 10) &&
-              (formData?.recipientBank != null) &&
+              ((formData?.payToBank ?? false)
+                  ? (formData?.recipientAccountNumber.length == 10) &&
+                      (formData?.recipientBank != null) &&
+                      (resolution != null)
+                  : RegExp(r'^\+234\d{10}$').hasMatch(formData?.invitedPhone ?? '')) &&
               (formData?.disbursementType != null) &&
-              (resolution != null) &&
               (formData?.category != null) &&
               (formData?.category == .physicalGoods
                   ? formData?.disbursementType == .oneTime
@@ -640,6 +645,14 @@ class _PaymentDestinationSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
 
+    final vm = ref.read(createAgreementViewModelProvider(type).notifier);
+    if (type == AgreementType.send && !(formData?.payToBank ?? false)) {
+      return _PhoneRecipient(
+        initial: formData?.invitedPhone ?? '',
+        onChanged: (e164) => vm.onFormChanged(ref.read(createAgreementViewModelProvider(type)).value!.formData.copyWith(invitedPhone: e164)),
+        onUseBank: () => vm.onFormChanged(ref.read(createAgreementViewModelProvider(type)).value!.formData.copyWith(payToBank: true, invitedPhone: '')),
+      );
+    }
     return Column(
       crossAxisAlignment: .stretch,
       children: [
@@ -763,6 +776,13 @@ class _PaymentDestinationSection extends ConsumerWidget {
                 },
               ),
               RecipientIdentityTile(type: type),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => vm.onFormChanged(ref.read(createAgreementViewModelProvider(type)).value!.formData.copyWith(payToBank: false)),
+                  child: Text(tr.useAPhoneNumberInstead),
+                ),
+              ),
             ],
           ),
         ),
@@ -867,4 +887,92 @@ class _CategoryCard extends StatelessWidget {
           ),
         ),
       );
+}
+
+
+/// Prototype step 2: find the person by number; anyone not on Cleer gets an invite link.
+class _PhoneRecipient extends HookConsumerWidget {
+  const _PhoneRecipient({required this.initial, required this.onChanged, required this.onUseBank});
+  final String initial;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onUseBank;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phone = useTextEditingController(text: initial.replaceFirst('+234', ''));
+    useListenable(phone);
+    final national = phone.text.replaceAll(' ', '').replaceFirst(RegExp(r'^0'), '');
+    final valid = national.length == 10;
+    final result = useState<Map<String, dynamic>?>(null);
+    final error = useState<String?>(null);
+    useEffect(() {
+      result.value = null;
+      error.value = null;
+      if (!valid) {
+        Future.microtask(() => onChanged(''));
+        return null;
+      }
+      var live = true;
+      () async {
+        try {
+          final r = await runGrowth(ref.read(growthRepositoryProvider), 'lookupRecipient', {'phone': '+234$national'});
+          if (!live) return;
+          result.value = Map<String, dynamic>.from(r as Map);
+          onChanged('+234$national');
+        } catch (e) {
+          if (!live) return;
+          error.value = failureText(e);
+          onChanged('');
+        }
+      }();
+      return () => live = false;
+    }, [national]);
+    final c = context.color;
+    final r = result.value;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(tr.whoAreYouPaying, style: context.typo.labelMedium.copyWith(color: c.grey800)),
+      const Gap(6),
+      TextField(
+        controller: phone,
+        keyboardType: TextInputType.phone,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)],
+        decoration: InputDecoration(prefixText: '+234  ', hintText: tr.phoneNumberLabel),
+      ),
+      if (error.value != null) ...[
+        const Gap(8),
+        Text(error.value!, style: context.typo.bodySmall.copyWith(color: c.error)),
+      ],
+      if (r != null) ...[
+        const Gap(8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: r['found'] == true ? c.successLight : c.infoLight,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(children: [
+            PhosphorIcon(
+              r['found'] == true ? PhosphorIcons.sealCheck(PhosphorIconsStyle.fill) : PhosphorIcons.paperPlaneTilt(PhosphorIconsStyle.duotone),
+              size: 20,
+              color: r['found'] == true ? c.success : c.secondary,
+            ),
+            const Gap(10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(r['found'] == true ? '${r['name']}' : tr.notOnCleerYet, style: context.typo.labelMedium),
+                Text(
+                  r['found'] == true ? tr.trustedBy('${r['trustScore'] ?? '—'}', '${r['completedCount'] ?? 0}') : tr.weWillGiveYouALink,
+                  style: context.typo.bodySmall.copyWith(color: c.grey800),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ],
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(onPressed: onUseBank, child: Text(tr.useABankAccountInstead)),
+      ),
+    ]);
+  }
 }

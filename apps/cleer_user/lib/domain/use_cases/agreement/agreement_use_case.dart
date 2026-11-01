@@ -179,7 +179,10 @@ class AgreementUseCase extends _$AgreementUseCase {
 
     PayoutDestination? payoutDestination;
 
-    if (formData.initiatorRole == .sender) {
+    if (formData.initiatorRole == .sender && !formData.payToBank) {
+      // Sent to a phone number: the seller sets their own bank when accepting.
+      payoutDestination = const PayoutDestination(accountNumber: kPendingPayout, bankCode: kPendingPayout, bankName: '', accountName: '');
+    } else if (formData.initiatorRole == .sender) {
       _log.info('Initiator is sender');
       if (formData.recipientResolution!.payoutDestination != null) {
         _log.info('Using existing payout destination');

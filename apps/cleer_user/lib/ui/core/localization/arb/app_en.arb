@@ -3380,5 +3380,23 @@
   "agreementCancelled": "Agreement cancelled",
   "agreementDeclined": "Agreement declined",
   "thisAgreementIsClosed": "This agreement is closed. If you paid, your refund status shows below.",
-  "closedLabel": "Closed"
+  "closedLabel": "Closed",
+  "whoAreYouPaying": "Who are you paying?",
+  "phoneNumberLabel": "Their phone number",
+  "notOnCleerYet": "Not on Cleer yet",
+  "weWillGiveYouALink": "You’ll get a link to send them. They sign up, verify their ID and choose their payout bank before you pay.",
+  "useABankAccountInstead": "Use a bank account instead",
+  "useAPhoneNumberInstead": "Use a phone number instead",
+  "payingPhone": "Paying",
+  "payoutBank": "Payout bank",
+  "chosenByRecipient": "They choose when they accept",
+  "chooseYourPayoutBank": "Choose your payout bank",
+  "mustBeInYourName": "It must be in your own name. Cleer pays you here when funds are released.",
+  "trustedBy": "Trust {p0} · {p1} completed",
+  "@trustedBy": {
+    "placeholders": {
+      "p0": {},
+      "p1": {}
+    }
+  }
 }

@@ -1,3 +1,7 @@
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer_core/models/payout_destination/payout_destination.dart';
+import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_trigger.dart';
+import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/milestone/milestone_preview.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -38,6 +42,8 @@ class AgreementDetailsStep extends HookConsumerWidget {
     );
     final AgreementPreview? previewAgreement = state.value?.agreementPreview;
 
+    final pendingPayout = previewAgreement?.recipientAccountNumber == kPendingPayout;
+    final chosenPayout = useState<PayoutDestination?>(null);
     final errorType = viewModel.getEligibilityError(user, previewAgreement);
     final bool isEligible = errorType == null;
 
@@ -85,7 +91,7 @@ class AgreementDetailsStep extends HookConsumerWidget {
       // v5 — account limit check before joining (join-agreement enforces it too).
       if (previewAgreement != null && !await ensureWithinLimit(context, ref, previewAgreement.amount)) return;
       if (previewAgreement?.initiatorRole == InitiatorRole.sender) {
-        await viewModel.acceptAgreementAsRecipient();
+        await viewModel.acceptAgreementAsRecipient(payout: chosenPayout.value);
       } else if (previewAgreement?.initiatorRole == InitiatorRole.recipient) {
         await viewModel.acceptAgreementAsSender();
       }
@@ -113,7 +119,9 @@ class AgreementDetailsStep extends HookConsumerWidget {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (isEligible) {
             hasAutoTriggered.value = true;
-            if (action == 'accept') {
+            if (action == 'accept' && pendingPayout) {
+              isAutoProcessing.value = false; // They still have to choose a payout bank.
+            } else if (action == 'accept') {
               handleAccept();
             } else if (action == 'decline') {
               handleDecline();
@@ -203,6 +211,7 @@ class AgreementDetailsStep extends HookConsumerWidget {
                           ..sort((a, b) => a.order.compareTo(b.order)),
                       ),
                     _AgreementSummaryCard(previewAgreement: previewAgreement),
+                    if (pendingPayout && user != null) _PayoutChooser(selected: chosenPayout),
                   ]),
                 ),
               ),
@@ -210,7 +219,7 @@ class AgreementDetailsStep extends HookConsumerWidget {
                 shortCode: shortCode,
                 user: user,
                 previewAgreement: previewAgreement,
-                isEligible: isEligible,
+                isEligible: isEligible && (!pendingPayout || user == null || chosenPayout.value != null),
                 onPrimaryButtonPressed: onPrimaryButtonPressed,
                 handleDecline: handleDecline,
                 handleGuestRouting: handleGuestRouting,
@@ -330,7 +339,7 @@ class _AgreementSummaryCard extends StatelessWidget {
               Gap(Dimens.spacing.sp28),
               Expanded(
                 child: Text(
-                  '${previewAgreement.recipientBankName} - ${previewAgreement.recipientAccountName}',
+                  previewAgreement.recipientAccountNumber == kPendingPayout ? tr.chosenByRecipient : '${previewAgreement.recipientBankName} - ${previewAgreement.recipientAccountName}',
                   style: context.typo.bodyMedium.copyWith(
                     fontWeight: AppFontWeights.regular,
                   ),
@@ -359,7 +368,7 @@ class _AgreementSummaryCard extends StatelessWidget {
                                 .recipientAccountNumber
                                 ?.maskAccountNumber ??
                             ''
-                      : previewAgreement.recipientAccountNumber ?? '',
+                      : previewAgreement.recipientAccountNumber == kPendingPayout ? '—' : previewAgreement.recipientAccountNumber ?? '',
                   style: context.typo.bodyMedium.copyWith(
                     fontWeight: AppFontWeights.regular,
                   ),
@@ -686,5 +695,49 @@ class _ActionFooter extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+class _PayoutChooser extends ConsumerWidget {
+  const _PayoutChooser({required this.selected});
+  final ValueNotifier<PayoutDestination?> selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final banks = ref.watch(userPayoutDestinationsProvider).value ?? const <PayoutDestination>[];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Gap(Dimens.spacing.sp20),
+      Text(tr.chooseYourPayoutBank, style: context.typo.titleSmall),
+      Gap(Dimens.spacing.sp4),
+      Text(tr.mustBeInYourName, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+      Gap(Dimens.spacing.sp12),
+      for (final b in banks)
+        InkWell(
+          onTap: () => selected.value = b,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: context.color.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: selected.value?.accountNumber == b.accountNumber && selected.value?.bankCode == b.bankCode
+                      ? context.color.secondary
+                      : context.color.outline,
+                  width: 2),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${b.bankName} ••••${b.accountNumber.substring(b.accountNumber.length - 4)}', style: context.typo.titleSmall),
+              Text(b.accountName, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+            ]),
+          ),
+        ),
+      AddBankAccountTrigger.card(onResult: (b) {
+        selected.value = b;
+        ref.invalidate(userPayoutDestinationsProvider);
+      }),
+    ]);
   }
 }

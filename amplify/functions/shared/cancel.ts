@@ -113,6 +113,9 @@ export async function cancelOptions(client: any, a: any, sub: string) {
   };
 }
 
+/** Placeholder bank on agreements sent to a phone number; never matches a real destination, so payouts hold. */
+export const PENDING_PAYOUT = 'PENDING';
+
 export async function cancelAction(client: any, sub: string, action: string, p: any): Promise<unknown> {
   const { data: a } = await client.models.Agreement.get({ id: p.agreementId });
   if (!a || !(isParticipant(a, sub) || a.initiatorId === sub)) fail('NOT_FOUND');
@@ -125,6 +128,12 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
     /** Seller taps Accept on a buyer-created agreement (after joinAgreement). Declining never calls this. */
     case 'acceptAsSeller': {
       if (a.recipientId !== sub) fail('FORBIDDEN', 'Only the seller can accept.');
+      // Invited by phone: the seller names their own payout bank here, before the buyer can pay.
+      if (a.recipientAccountNumber === PENDING_PAYOUT) {
+        const { data: d } = await client.models.PayoutDestination.get({ accountNumber: String(p.payoutAccountNumber ?? ''), bankCode: String(p.payoutBankCode ?? '') });
+        if (!d || d.userId !== sub) fail('PAYOUT_REQUIRED', 'Choose a payout bank in your own name to accept.');
+        await client.models.Agreement.update({ id: a.id, recipientAccountNumber: d.accountNumber, recipientBankCode: d.bankCode, lastUpdatedBy: sub });
+      }
       const accepted = await markAcceptedAwaitingPayment(client, a, sub);
       return { accepted, legacyPaid: !accepted && a.status === 'AWAITING_RECIPIENT' };
     }
