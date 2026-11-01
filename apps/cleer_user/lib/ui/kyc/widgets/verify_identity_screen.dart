@@ -280,6 +280,7 @@ class _Enter extends StatelessWidget {
               const Gap(6),
               TextField(
                 controller: nin,
+                autofocus: true,
                 keyboardType: TextInputType.number,
                 maxLength: 11,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -340,7 +341,11 @@ class _Enter extends StatelessWidget {
           ),
         ),
         PrimaryButton(onPressed: onContinue, child: Text(tr.verifyId(idName))),
-        const Gap(20),
+        if (onContinue == null) ...[
+          const Gap(6),
+          Center(child: Text(tr.enterYour11DigitsAndTick, style: context.typo.bodySmall.copyWith(color: context.color.grey500))),
+        ],
+        const Gap(14),
       ],
     );
   }

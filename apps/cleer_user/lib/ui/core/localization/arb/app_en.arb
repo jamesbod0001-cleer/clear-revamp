@@ -3363,5 +3363,9 @@
     "placeholders": {
       "p0": {}
     }
-  }
+  },
+  "doThisLater": "Do this later",
+  "weCouldntStartTheBankCheck": "We couldn’t start the bank check right now. You can do it later from your profile.",
+  "biometricsNotAvailableHere": "Face ID or fingerprint isn’t available in this browser. Set it up in the Cleer app later; you can continue for now.",
+  "enterYour11DigitsAndTick": "Enter all 11 digits and tick the consent box to continue."
 }

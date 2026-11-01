@@ -203,7 +203,13 @@ class BankCheckScreen extends HookConsumerWidget {
           TextButton(onPressed: () { if (bank.value != null) start(bank.value!); }, child: Text(tr.tryAgain)),
         ],
         if (st == 'EXPIRED') TextButton(onPressed: () { if (bank.value != null) start(bank.value!); }, child: Text(tr.thisCheckExpiredStartANew)),
-        if (error.value != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error.value!, style: const TextStyle(fontSize: 13, color: AppColors.error))),
+        if (error.value != null) ...[
+          _note(PhosphorIcons.warningCircle(PhosphorIconsStyle.fill), error.value!, AppColors.errorLight, AppColors.error),
+          if (s == null) ...[
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr.weCouldntStartTheBankCheck, style: TextStyle(fontSize: 12, color: _muted))),
+            Center(child: TextButton(onPressed: onDone, child: Text(tr.doThisLater))),
+          ],
+        ],
       ],
     );
   }
@@ -235,6 +241,11 @@ class SecureDeviceScreen extends HookConsumerWidget {
     final s = ref.watch(abroadSignupProvider) ?? const AbroadSignup();
     final on = useState(false);
     final busy = useState(false);
+    final available = useState<bool?>(null);
+    useEffect(() {
+      ref.read(biometricServiceProvider).isAvailable().then((v) => available.value = v).catchError((_) => available.value = false);
+      return null;
+    }, const []);
     final Country c = s.country;
     Future<void> enrol() async {
       busy.value = true;
@@ -256,8 +267,18 @@ class SecureDeviceScreen extends HookConsumerWidget {
     ];
     return _Shell(
       step: 5, title: tr.lockItToThisPhone, subtitle: tr.faceIdReplacesSmsForLog,
-      cta: tr.continueText, onCta: on.value ? onDone : null,
+      cta: tr.continueText, onCta: on.value || available.value == false ? onDone : null,
       children: [
+        if (available.value == false)
+          Container(
+            margin: const EdgeInsets.only(bottom: 14), padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              PhosphorIcon(PhosphorIcons.info(PhosphorIconsStyle.fill), color: AppColors.blue800, size: 22),
+              const SizedBox(width: 10),
+              Expanded(child: Text(tr.biometricsNotAvailableHere, style: const TextStyle(fontSize: 13, color: AppColors.blue800))),
+            ]),
+          ),
         InkWell(
           onTap: on.value || busy.value ? null : enrol,
           borderRadius: BorderRadius.circular(14),
