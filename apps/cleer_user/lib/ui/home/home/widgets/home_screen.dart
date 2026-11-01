@@ -14,6 +14,7 @@ import 'package:cleer/ui/home/home/widgets/promo_cards.dart';
 import 'package:cleer/ui/home/home/widgets/quick_actions_section.dart';
 import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart';
 import 'package:cleer/ui/home/home/widgets/trust_score_explainer_sheet.dart';
+import 'package:cleer/ui/kyc/widgets/legacy_nin_banner.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
 import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
@@ -111,7 +112,7 @@ class HomeScreen extends HookConsumerWidget {
                       ),
                       const Gap(20),
                       if (legacyGate) ...[
-                        _LegacyNinBanner(onTap: () => VerifyIdentityRoute().push(context)),
+                        const LegacyNinBanner(),
                         const Gap(16),
                       ],
                       EscrowSummaryCard(
@@ -253,45 +254,6 @@ class _Header extends StatelessWidget {
       ]);
 }
 
-class _LegacyNinBanner extends StatelessWidget {
-  const _LegacyNinBanner({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: context.color.secondary,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: context.color.primary, borderRadius: BorderRadius.circular(12)),
-                child: Center(
-                  child: PhosphorIcon(PhosphorIcons.identificationCard(PhosphorIconsStyle.fill),
-                      size: 20, color: context.color.secondary),
-                ),
-              ),
-              const Gap(12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr.verifyYourNinToKeepUsingCleer,
-                      style: context.typo.titleSmall.copyWith(color: context.color.background)),
-                  const Gap(2),
-                  Text(tr.newRuleForEveryAccount, style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
-                ]),
-              ),
-              const Gap(8),
-              PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), size: 14, color: context.color.blue300),
-            ]),
-          ),
-        ),
-      );
-}
 
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({required this.title, this.count, this.action, this.onAction});

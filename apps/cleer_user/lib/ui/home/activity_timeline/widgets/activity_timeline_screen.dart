@@ -43,9 +43,16 @@ class ActivityTimelineScreen extends HookConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Gap(Dimens.spacing.sp12),
-                    const AppBackButton(),
-                    Gap(Dimens.spacing.sp24),
-                    Text(l10n.activityTimeline),
+                    Row(children: [
+                      const AppBackButton(),
+                      Expanded(child: Center(child: Text(tr.activityTitle, style: context.typo.titleMedium))),
+                      GestureDetector(
+                        onTap: () => markActivitiesRead(ref.read(growthRepositoryProvider))
+                            .then((_) => ref.invalidate(userActivitiesProvider))
+                            .catchError((_) => null),
+                        child: Text(tr.markAllRead, style: context.typo.labelMedium.copyWith(color: context.color.blue700)),
+                      ),
+                    ]),
                   ],
                 )
               : Container(
@@ -71,7 +78,7 @@ class ActivityTimelineScreen extends HookConsumerWidget {
                     ],
                   ),
                 ),
-          toolbarHeight: context.isMobile ? 102 : Dimens.size.s72,
+          toolbarHeight: context.isMobile ? 68 : Dimens.size.s72,
         ),
         body: activitiesState.when(
           skipLoadingOnReload: true,
@@ -124,9 +131,7 @@ class ActivityTimelineScreen extends HookConsumerWidget {
                   SliverPadding(
                     padding: Dimens.of(context).edgeInsetsScreenHorizontal
                         .copyWith(
-                          top: context.isMobile
-                              ? Dimens.padding.p36
-                              : Dimens.padding.p32,
+                          top: Dimens.padding.p16,
                           bottom: Dimens.padding.p20,
                         ),
                     sliver: MultiSliver(
@@ -214,13 +219,15 @@ class ActivityTimelineScreen extends HookConsumerWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.only(
-              top: slivers.isEmpty ? 0 : Dimens.padding.p40,
+              top: slivers.isEmpty ? 0 : Dimens.padding.p16,
               bottom: Dimens.padding.p16,
             ),
             child: Text(
-              groupName,
-              style: context.typo.titleSmall.copyWith(
-                color: context.color.grey600,
+              groupName.toUpperCase(),
+              style: context.typo.labelSmall.copyWith(
+                color: context.color.grey500,
+                letterSpacing: .8,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -231,7 +238,7 @@ class ActivityTimelineScreen extends HookConsumerWidget {
         SliverList(
           delegate: SliverChildBuilderDelegate((context, index) {
             return Padding(
-              padding: EdgeInsets.only(bottom: Dimens.padding.p28),
+              padding: EdgeInsets.only(bottom: Dimens.padding.p20),
               child: ActivityCard(activity: groupItems[index]),
             );
           }, childCount: groupItems.length),

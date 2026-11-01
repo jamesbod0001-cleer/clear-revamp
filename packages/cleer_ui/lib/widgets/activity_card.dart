@@ -56,6 +56,17 @@ class ActivityCard extends StatelessWidget {
             ],
           ),
         ),
+        if (activity.isRead != true) ...[
+          Gap(Dimens.spacing.sp8),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: context.color.primaryBlue),
+            ),
+          ),
+        ],
         if (context.isAtLeastTablet) ...[
           Gap(Dimens.spacing.sp24),
           Text(

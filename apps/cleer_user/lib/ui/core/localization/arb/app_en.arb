@@ -3252,5 +3252,75 @@
       "p0": {}
     }
   },
-  "guest": "Guest"
+  "guest": "Guest",
+  "markAllRead": "Mark all read",
+  "activityTitle": "Activity",
+  "legalNameFromNin": "Legal name · from NIN",
+  "previewAccount": "Preview account",
+  "sampleDataLabel": "Sample data",
+  "joinedToday": "Joined today",
+  "memberSinceDate": "Member since {p0}",
+  "@memberSinceDate": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "previewMode": "Preview mode",
+  "phoneVerified": "Phone verified",
+  "emailNotVerified": "Email not verified",
+  "idVerifiedLabel": "ID verified",
+  "verifyIdLabel": "Verify ID",
+  "bankLinked": "Bank linked",
+  "noPayoutBank": "No payout bank",
+  "completedStat": "Completed",
+  "totalSent": "Total sent",
+  "totalReceived": "Total received",
+  "getReceiptsAndAdd5": "Get receipts and add +5 to your trust score",
+  "verifyAction": "Verify",
+  "payoutAccount": "Payout account",
+  "manage": "Manage",
+  "defaultTag": "Default",
+  "sampleTag": "Sample",
+  "nameVerifiedSuffix": "{p0} · name verified",
+  "@nameVerifiedSuffix": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "previewSuffix": "{p0} · preview",
+  "@previewSuffix": {
+    "placeholders": {
+      "p0": {}
+    }
+  },
+  "securitySection": "Security",
+  "preferencesSection": "Preferences",
+  "supportSection": "Support",
+  "biometricUnlock": "Biometric unlock",
+  "onForThisPhone": "On for this phone",
+  "offLabel": "Off",
+  "getPaidWhenFriendsTradeSafely": "Get paid when friends trade safely",
+  "theMoreYouTradeSafely": "The more you trade safely, the more you get",
+  "yourShopOnCleer": "Your shop on Cleer",
+  "stickersStoryForInstagram": "Stickers & story for Instagram, WhatsApp",
+  "forYourWebsiteAds": "For your website & ads",
+  "personalIdBusinessCac": "Personal ID & business (CAC)",
+  "personalVerifiedAddBusiness": "Personal ✓ · Add business (CAC)",
+  "personalAndBusinessVerified": "Personal ✓ · Business (CAC) ✓",
+  "checkAnyLinkBeforeYouPay": "Check any link before you pay",
+  "changePasswordLabel": "Change password",
+  "signedInDevices": "Signed-in devices",
+  "manageYourDevices": "Manage the phones signed in to your account",
+  "notificationsLabel": "Notifications",
+  "pushSmsAndEmail": "Push, SMS and email",
+  "dataPrivacyLabel": "Data & privacy",
+  "helpSupportLabel": "Help & support",
+  "chatWithAvaOrOurTeam": "Chat with AVA (AI) or our team",
+  "termsPoliciesLabel": "Terms & policies",
+  "closeAccount": "Close account",
+  "logOut": "Log out",
+  "exitPreview": "Exit preview",
+  "madeInLagos": "Cleer 2.0 · Made in Lagos 🇳🇬",
+  "newLabel": "New",
+  "trustLabel": "TRUST"
 }

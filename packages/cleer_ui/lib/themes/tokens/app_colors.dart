@@ -62,6 +62,7 @@ abstract final class AppColors {
   static const Color primary = Color(0xFF60E491);
   static const Color primaryBlueLight = Color(0xFFC0DFFF);
   static const Color redBorder = Color(0xFFEED8D8);
+  static const Color bankOrange = Color(0xFFDD4F05);
   static const Color secondary = Color(0xFF030551);
   static const Color success = Color(0xFF005833);
   static const Color successLight = Color(0xFFEEFDF3);
