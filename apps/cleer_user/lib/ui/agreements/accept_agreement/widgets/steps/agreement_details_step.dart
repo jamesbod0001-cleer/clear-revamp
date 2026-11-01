@@ -209,7 +209,8 @@ class AgreementDetailsStep extends HookConsumerWidget {
                           ..sort((a, b) => a.order.compareTo(b.order)),
                       ),
                     _AgreementSummaryCard(previewAgreement: previewAgreement),
-                    if (pendingPayout && user != null) _PayoutChooser(selected: chosenPayout),
+                    // Only the person who can accept chooses a bank: never the creator.
+                    if (pendingPayout && user != null && isEligible) _PayoutChooser(selected: chosenPayout),
                   ]),
                 ),
               ),
