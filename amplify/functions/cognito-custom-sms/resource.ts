@@ -10,10 +10,12 @@ export const cognitoCustomSms = defineFunction({
   name: 'cognito-custom-sms',
   entry: './handler.ts',
   runtime: 24,
-  timeoutSeconds: 10,
+  timeoutSeconds: 15,
   resourceGroupName: 'auth',
   environment: {
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
+    OTP_DELIVERY: process.env.OTP_DELIVERY || '',
+    OTP_EMAIL_FROM: process.env.OTP_EMAIL_FROM || '',
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
     MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
     MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',

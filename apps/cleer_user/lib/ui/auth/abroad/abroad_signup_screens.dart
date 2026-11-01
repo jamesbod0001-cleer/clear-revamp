@@ -100,7 +100,7 @@ class AbroadDetailsScreen extends HookConsumerWidget {
           (ok) => ok.when(
             success: () => CreatePasswordRoute(phoneNumber: s.e164).push(context),
             confirmationRequired: (destination, medium) => VerifyPhoneRoute(
-              $extra: VerificationDetails(username: s.e164, destination: destination, deliveryMedium: medium),
+              $extra: VerificationDetails(username: s.e164, destination: s.channel == OtpChannel.email ? s.email.trim() : destination, deliveryMedium: medium),
             ).push(context),
           ),
           (f) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(getAuthErrorMessage(f, context)))),

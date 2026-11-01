@@ -1,3 +1,4 @@
+import { cognitoCustomSms } from './functions/cognito-custom-sms/resource';
 import { defineBackend } from '@aws-amplify/backend';
 import { auth } from './auth/resource';
 import { data } from './data/resource';
@@ -60,13 +61,21 @@ const backend = defineBackend({
   evaluateDeadlines, supportAiAgent,
   verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway,
   disputeAction, scanChatMessage, storefrontAction, adminAction, adminQuery, accountAction, growthAction, publicLookup,
-  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction,
+  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms,
 });
 
 // --- Auth overrides (unchanged) ---
 const { cfnUserPool } = backend.auth.resources.cfnResources;
 cfnUserPool.policies = { passwordPolicy: { minimumLength: 8, requireLowercase: true, requireNumbers: true, requireSymbols: false, requireUppercase: true } };
 cfnUserPool.usernameAttributes = [];
+// Custom code sender: its key comes from the pool, and OTP_DELIVERY=aws sends through SNS and SES.
+const otpSender = backend.cognitoCustomSms.resources.lambda as LambdaFn;
+const senderKmsKey = otpSender.stack.node.findAll().find(c => c.node.id.endsWith('CustomSenderKey')) as { keyArn: string } | undefined;
+if (senderKmsKey) otpSender.addEnvironment('KMS_KEY_ARN', senderKmsKey.keyArn);
+if (process.env.OTP_DELIVERY === 'aws') {
+  otpSender.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
+  otpSender.addToRolePolicy(new PolicyStatement({ actions: ['sns:Publish'], notResources: ['arn:aws:sns:*:*:*'] }));
+}
 cfnUserPool.aliasAttributes = ['phone_number', 'email'];
 
 // --- Public function URLs (webhooks) ---

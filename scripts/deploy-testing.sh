@@ -20,6 +20,7 @@ SECRETS=(BANK_CHECK_WEBHOOK_SECRET COURIER_MOCK_SECRET FLW_SANDBOX_CLIENT_ID FLW
 
 export AWS_REGION="$REGION" CI=1 AWS_BRANCH="$BRANCH"
 export AMPLIFY_DATA_BUSINESS_ENV=sandbox
+export OTP_DELIVERY=aws # codes go through SNS and SES only
 export PINPOINT_APP_ID=disabled # testing sends no push and shares no project
 export CHECKOUT_REDIRECT_HOSTS="testing.cleerpayments.com"
 export PUBLIC_WEB_BASE="https://testing.cleerpayments.com"
@@ -48,6 +49,9 @@ preflight() {
 
 backend() {
   ensure_branch "$BACKEND_APP_ID"
+  # SES needs a verified sender; use the first one in this account and region.
+  OTP_EMAIL_FROM=$(aws sesv2 list-email-identities "${AWS_ARGS[@]}" --query 'EmailIdentities[?SendingEnabled]|[0].IdentityName' --output text)
+  export OTP_EMAIL_FROM
   npm ci --ignore-scripts
   npx ampx pipeline-deploy --branch "$BRANCH" --app-id "$BACKEND_APP_ID"
   npx ampx generate outputs --app-id "$BACKEND_APP_ID" --branch "$BRANCH" --format dart --out-dir apps/cleer_user/lib
