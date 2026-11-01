@@ -9,7 +9,9 @@ code() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$@"; }
 gql() { curl -s --max-time 20 "$API" -H "x-api-key: $KEY" -H 'content-type: application/json' -d "$1"; }
 
 check 'site loads' "$(code "$SITE")" 200
-check 'app links file' "$(curl -s -o /dev/null -w '%{content_type}' --max-time 20 "$SITE/.well-known/apple-app-site-association" | cut -d';' -f1)" application/json
+check 'iOS app links served without redirect' "$(code "$SITE/.well-known/apple-app-site-association")" 200
+check 'iOS app links are JSON' "$(curl -s -o /dev/null -w '%{content_type}' --max-time 20 "$SITE/.well-known/apple-app-site-association" | cut -d';' -f1)" application/json
+check 'Android app links' "$(code "$SITE/.well-known/assetlinks.json")" 200
 check 'security header' "$(curl -sI --max-time 20 "$SITE" | grep -ci '^x-content-type-options: nosniff')" 1
 check 'unsigned webhook refused' "$(code -X POST "$WEBHOOK" -d '{}')" 401
 check 'forged signature refused' "$(code -X POST "$WEBHOOK" -H 'flutterwave-signature: forged' -d '{}')" 401

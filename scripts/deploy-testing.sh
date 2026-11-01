@@ -4,6 +4,7 @@
 #   ./scripts/deploy-testing.sh preflight   read-only checks
 #   ./scripts/deploy-testing.sh backend     deploy the backend, pull outputs
 #   ./scripts/deploy-testing.sh web         build and upload the web app
+#   ./scripts/deploy-testing.sh hosting    apply security headers and the app-links rewrite
 #   ./scripts/deploy-testing.sh domain      point testing.cleerpayments.com at this branch
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -57,6 +58,8 @@ web() {
   ensure_branch "$HOSTING_APP_ID"
   flutter pub get
   (cd apps/cleer_user && dart run build_runner build && flutter build web --release --dart-define=APP_ENV=testing --dart-define=SENTRY_DSN="${SENTRY_DSN:-}")
+  # Amplify redirects files with no extension, and iOS refuses redirects, so a rewrite serves this copy.
+  cp apps/cleer_user/build/web/.well-known/apple-app-site-association apps/cleer_user/build/web/.well-known/apple-app-site-association.json
   local zip; zip="$(mktemp -d)/web.zip"
   (cd apps/cleer_user/build/web && zip -qr "$zip" .)
   local out job url
@@ -66,6 +69,18 @@ web() {
   curl -fsS -T "$zip" "$url"
   aws amplify start-deployment "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --branch-name "$BRANCH" --job-id "$job" >/dev/null
   echo "Started job $job: https://$BRANCH.$HOSTING_APP_ID.amplifyapp.com"
+}
+
+hosting() {
+  # Applies customHttp.yml and the app-links rewrite to the whole hosting app, including its other branches.
+  local rules
+  rules=$(aws amplify get-app "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --query 'app.customRules' --output json | python3 -c '
+import json,sys
+source="/.well-known/apple-app-site-association"
+rules=[r for r in json.load(sys.stdin) if r["source"]!=source]
+print(json.dumps([{"source":source,"target":source+".json","status":"200"}]+rules))')
+  aws amplify update-app "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --custom-rules "$rules" --custom-headers "$(cat customHttp.yml)" >/dev/null
+  echo "Hosting rules and headers applied."
 }
 
 domain() {
@@ -81,4 +96,4 @@ print(json.dumps(subs))' <<<"$current")
   echo "Requested testing.$DOMAIN -> $BRANCH"
 }
 
-"${1:?preflight, backend, web or domain}"
+"${1:?preflight, backend, web, hosting or domain}"
