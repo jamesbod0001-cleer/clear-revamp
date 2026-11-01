@@ -12,6 +12,7 @@ import 'package:cleer/ui/auth/verify_phone_number/models/verification_details.da
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -38,7 +39,7 @@ class LoginScreen extends ConsumerWidget {
     }
 
     String title = l10n.welcomeBack;
-    String? subtitle = l10n.pickUpWhereYouLeftOff;
+    String? subtitle = tr.logInWithYourPhoneNumberOrEmail;
 
     if (preview != null) {
       if (preview.initiatorRole == InitiatorRole.sender) {

@@ -89,19 +89,6 @@ class AgreementSetupStep extends HookConsumerWidget {
       return null;
     }, [selectedCategory.value]);
 
-    useEffect(() {
-      if (amountController.text == '' && context.isMobile) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _showAgreementNumpadOverlay(
-            context,
-            amountController,
-            isAutomaticallyOpened: true,
-            ref: ref,
-          );
-        });
-      }
-      return null;
-    }, [amountController]);
 
     useEffect(
       () {
@@ -227,45 +214,65 @@ class AgreementSetupStep extends HookConsumerWidget {
           );
         },
         child: ResponsiveLayout(
-          mobile: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: Dimens.of(context).edgeInsetsScreenHorizontal,
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    Gap(Dimens.spacing.sp12),
-                    CustomTextFormField(
-                      controller: amountController,
-                      labelText: l10n.amount,
-                      readOnly: true,
-                      onTap: () => _showAgreementNumpadOverlay(
-                        context,
-                        amountController,
-                        ref: ref,
+          mobile: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: Dimens.of(context).edgeInsetsScreenHorizontal.copyWith(top: 16, bottom: 16),
+                  children: [
+                    Row(children: [
+                      _CategoryCard(
+                        icon: PhosphorIcons.package(PhosphorIconsStyle.duotone),
+                        label: tr.physicalGoodsLabel,
+                        example: tr.electronicsFashion,
+                        selected: selectedCategory.value == AgreementCategory.physicalGoods,
+                        onTap: () => selectedCategory.value = AgreementCategory.physicalGoods,
                       ),
-                      prefixIcon: Padding(
-                        padding: EdgeInsets.only(right: Dimens.padding.p8),
-                        child: Text(
-                          l10n.nairaSign,
-                          style: context.typo.bodyLarge.copyWith(
-                            color: context.color.grey600,
+                      const Gap(8),
+                      _CategoryCard(
+                        icon: PhosphorIcons.briefcase(PhosphorIconsStyle.duotone),
+                        label: tr.servicesWorkLabel,
+                        example: tr.freelanceRepairs,
+                        selected: selectedCategory.value == AgreementCategory.servicesWork,
+                        onTap: () => selectedCategory.value = AgreementCategory.servicesWork,
+                      ),
+                    ]),
+                    const Gap(22),
+                    InkWell(
+                      onTap: () => _showAgreementNumpadOverlay(context, amountController, ref: ref),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Column(children: [
+                        Text(type.isSend ? tr.howMuchAreYouSending : tr.howMuchAreYouRequesting,
+                            style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                        const Gap(8),
+                        Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${l10n.nairaSign}${amountController.text.isEmpty ? '0' : amountController.text}',
+                                style: context.typo.displayMedium.copyWith(
+                                    fontSize: 52, fontWeight: FontWeight.w600, letterSpacing: -1.5, color: context.color.secondary),
+                              ),
+                            ),
+                          ),
+                          const Gap(4),
+                          Container(width: 3, height: 48, decoration: BoxDecoration(color: context.color.primaryBlue, borderRadius: BorderRadius.circular(2))),
+                        ]),
+                        const Gap(10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(color: context.color.grayComponent, borderRadius: BorderRadius.circular(20)),
+                          child: Text(
+                            tr.gatewayFeeTwoPercent('${l10n.nairaSign}${NumberFormat('#,##0').format(
+                              (double.tryParse(amountController.text.replaceAll(',', '')) ?? 0) * 0.02,
+                            )}'),
+                            style: context.typo.bodySmall.copyWith(color: context.color.grey800),
                           ),
                         ),
-                      ),
-                      suffixIcon: IconButton(
-                        onPressed: () => _showAgreementNumpadOverlay(
-                          context,
-                          amountController,
-                          ref: ref,
-                        ),
-                        icon: PhosphorIcon(
-                          PhosphorIcons.numpad(),
-                          color: context.color.blue700,
-                        ),
-                      ),
+                      ]),
                     ),
-                    Gap(Dimens.spacing.sp40),
-
+                    const Gap(24),
                     _PaymentDestinationSection(
                       type: type,
                       formData: formData,
@@ -274,71 +281,21 @@ class AgreementSetupStep extends HookConsumerWidget {
                       selectedBank: selectedBank,
                       selectedPayoutDestination: selectedPayoutDestination,
                     ),
-                    Gap(Dimens.spacing.sp40),
-
-                    CustomTextFormField(
-                      controller: categoryController,
-                      labelText: l10n.paymentCategory,
-                      readOnly: true,
-                      onTap: () => _showCategoryPickerBottomSheet(
-                        context,
-                        selectedCategory,
-                      ),
-                      suffixIcon: IconButton(
-                        onPressed: () => _showCategoryPickerBottomSheet(
-                          context,
-                          selectedCategory,
-                        ),
-                        icon: PhosphorIcon(
-                          PhosphorIcons.caretDown(),
-                          color: context.color.blue700,
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return l10n.fieldRequired(tr.paymentCategory0e92b);
-                        }
-                        return null;
-                      },
-                    ),
-                    if (selectedCategory.value != null &&
-                        selectedCategory.value != .physicalGoods) ...[
-                      Gap(Dimens.spacing.sp40),
+                    if (selectedCategory.value != null && selectedCategory.value != .physicalGoods) ...[
+                      const Gap(16),
                       _DisbursementTypeSection(
                         selectedType: selectedDisbursementType.value,
-                        onChanged: (value) {
-                          selectedDisbursementType.value = value;
-                          viewModel.onFormChanged(
-                            state.value!.formData.copyWith(
-                              disbursementType: value,
-                            ),
-                          );
-                        },
+                        onChanged: (v) => selectedDisbursementType.value = v,
                       ),
                     ],
-                  ]),
+                  ],
                 ),
               ),
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(
-                    bottom: MediaQuery.of(context).padding.bottom,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: .end,
-                    children: [
-                      Gap(Dimens.spacing.sp30),
-                      PrimaryButton(
-                        onPressed: isFormCompleteAndValid()
-                            ? () =>
-                                  _handleNextStep(context, viewModel, formData)
-                            : null,
-                        child: Text(l10n.next),
-                      ),
-                      Gap(Dimens.spacing.sp20),
-                    ],
-                  ),
+              Padding(
+                padding: Dimens.of(context).edgeInsetsScreenHorizontal.copyWith(top: 10, bottom: 20),
+                child: PrimaryButton(
+                  onPressed: isFormCompleteAndValid() ? () => _handleNextStep(context, viewModel, formData) : null,
+                  child: Text(tr.continueText),
                 ),
               ),
             ],
@@ -875,4 +832,39 @@ class _DisbursementTypeSection extends StatelessWidget {
       ],
     );
   }
+}
+
+
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({required this.icon, required this.label, required this.example, required this.selected, required this.onTap});
+  final PhosphorIconData icon;
+  final String label, example;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: context.color.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: selected ? context.color.secondary : context.color.outline, width: 2),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                PhosphorIcon(icon, size: 20, color: selected ? context.color.secondary : context.color.grey600),
+                const Spacer(),
+                if (selected) PhosphorIcon(PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), size: 18, color: context.color.secondary),
+              ]),
+              const Gap(6),
+              Text(label, style: context.typo.labelMedium),
+              Text(example, style: context.typo.bodySmall.copyWith(color: context.color.grey600, fontSize: 11)),
+            ]),
+          ),
+        ),
+      );
 }

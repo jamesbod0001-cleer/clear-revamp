@@ -91,7 +91,16 @@ class LoginForm extends HookConsumerWidget {
         const Spacer(),
         PrimaryButton(onPressed: state.value!.isFormValid ? viewModel.login : null, child: Text(l10n.login)),
         if (bioEnabled) ...[
-          Gap(Dimens.spacing.sp12),
+          Gap(Dimens.spacing.sp10),
+          Row(children: [
+            Expanded(child: Divider(color: context.color.outline)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(tr.orWord, style: context.typo.bodySmall.copyWith(color: context.color.grey500)),
+            ),
+            Expanded(child: Divider(color: context.color.outline)),
+          ]),
+          Gap(Dimens.spacing.sp10),
           OutlinedButton.icon(
             onPressed: () => QuickUnlockRoute(redirectTo: redirectTo).go(context),
             icon: PhosphorIcon(PhosphorIcons.fingerprint(PhosphorIconsStyle.bold)),
@@ -101,9 +110,9 @@ class LoginForm extends HookConsumerWidget {
         Gap(Dimens.spacing.sp16),
         Center(
           child: Text.rich(TextSpan(children: [
-            TextSpan(text: '${l10n.dontHaveAnAccount} ', style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
+            TextSpan(text: '${tr.newToCleer} ', style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
             TextSpan(
-              text: l10n.signUp,
+              text: tr.createAnAccount,
               style: context.typo.bodyLink.copyWith(color: context.color.blue700),
               recognizer: TapGestureRecognizer()..onTap = () => CreateAccountRoute(redirectTo: redirectTo).pushReplacement(context),
             ),

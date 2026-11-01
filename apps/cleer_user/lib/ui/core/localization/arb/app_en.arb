@@ -3348,5 +3348,20 @@
       "p0": {}
     }
   },
-  "reviewTitle": "Review"
+  "reviewTitle": "Review",
+  "logInWithYourPhoneNumberOrEmail": "Log in with your phone number or email.",
+  "newToCleer": "New to Cleer?",
+  "orWord": "or",
+  "howMuchAreYouSending": "How much are you sending?",
+  "howMuchAreYouRequesting": "How much are you requesting?",
+  "physicalGoodsLabel": "Physical goods",
+  "electronicsFashion": "Electronics, fashion…",
+  "servicesWorkLabel": "Services & work",
+  "freelanceRepairs": "Freelance, repairs…",
+  "gatewayFeeTwoPercent": "Gateway fee 2% · {p0}",
+  "@gatewayFeeTwoPercent": {
+    "placeholders": {
+      "p0": {}
+    }
+  }
 }
