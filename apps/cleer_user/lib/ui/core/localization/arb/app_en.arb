@@ -3398,5 +3398,6 @@
       "p0": {},
       "p1": {}
     }
-  }
+  },
+  "yourPasswordMayAlreadyBeSet": "Your password may already be set. Try logging in with it."
 }

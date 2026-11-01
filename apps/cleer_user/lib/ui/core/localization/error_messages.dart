@@ -24,9 +24,7 @@ String getAuthErrorMessage(
           : localizations.notAuthorizedServiceExceptionMessage,
     NetworkException() => localizations.networkExceptionMessage,
     UserNotFoundException() => localizations.userNotFoundExceptionMessage,
-    UnknownAuthFailure(:final code, :final message) =>
-      (code == null || message == null)
-          ? tr.codeMessage('${code}', '${message}')
-          : localizations.unknownExceptionMessage,
+    UnknownAuthFailure(:final code) =>
+      code == 'PASSWORD_ALREADY_SET' ? tr.yourPasswordMayAlreadyBeSet : localizations.unknownExceptionMessage,
   };
 }

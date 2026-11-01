@@ -367,7 +367,7 @@ class AuthUseCase extends _$AuthUseCase {
       _isProcessingRegistration = true;
 
       final tempPass = await _secureStorageService.getTempPassword(phoneNumber);
-      if (tempPass == null) return Failure(AuthFailure.unknown());
+      if (tempPass == null) return Failure(AuthFailure.unknown(code: 'PASSWORD_ALREADY_SET'));
 
       _log.info('Attempting to confirm sign up for user: $phoneNumber');
       final authResult = await _authRepository
@@ -418,12 +418,11 @@ class AuthUseCase extends _$AuthUseCase {
                   return Success.unit();
                 },
                 // Map PaymentFailure to AuthFailure if necessary
-                (paymentFailure) {
-                  _log.error(
-                    'CRITICAL: Flutterwave customer creation failed. Blocking registration.',
-                    paymentFailure,
-                  );
-                  return Failure(AuthFailure.unknown());
+                (paymentFailure) async {
+                  // The account is already created. The customer is created again when they first pay.
+                  _log.error('Flutterwave customer creation failed; will retry at first payment.', paymentFailure);
+                  state = AsyncValue.data(await _syncUserProfile(isCompilingRegistration: true));
+                  return Success.unit();
                 },
               );
             },
