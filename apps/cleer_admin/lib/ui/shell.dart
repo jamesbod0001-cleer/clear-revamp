@@ -51,8 +51,18 @@ class AdminShell extends ConsumerWidget {
           ))),
           destinations: [for (final n in items) NavigationRailDestination(icon: Icon(n.icon), label: Text(n.label))],
         );
-        return StaffMfaGate(child: Scaffold(body: Row(children: [rail, Expanded(child: child)])));
+        return StaffMfaGate(child: _StaffDeviceRegistration(id: s.id, child: Scaffold(body: Row(children: [rail, Expanded(child: child)]))));
       },
     );
+  }
+}
+
+class _StaffDeviceRegistration extends ConsumerWidget {
+  const _StaffDeviceRegistration({required this.id, required this.child});
+  final String id;
+  final Widget child;
+  @override Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(staffDeviceRegistrationProvider(id));
+    return child;
   }
 }

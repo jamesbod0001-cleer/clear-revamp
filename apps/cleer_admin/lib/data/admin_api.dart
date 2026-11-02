@@ -94,16 +94,22 @@ class StaffSession {
 }
 
 final sessionProvider = FutureProvider<StaffSession>((ref) async {
+  ref.listen(adminLiveChangesProvider, (_, next) {
+    if (['StaffMember', 'StaffAccessGrant', 'StaffSecurityPolicy'].contains(next.value?['kind'])) ref.invalidateSelf();
+  });
   final m = Map<String, dynamic>.from(await ref.watch(adminApiProvider).query('me'));
   final expiry = DateTime.tryParse(m['validUntil'] as String? ?? '');
   if (expiry != null && expiry.isAfter(DateTime.now())) {
     final timer = Timer(expiry.difference(DateTime.now()), ref.invalidateSelf);
     ref.onDispose(timer.cancel);
   }
-  unawaited(ref.read(secureStorageServiceProvider).installationId().then((id) async {
-    await ref.read(adminApiProvider).action('session.registerDevice', {'installationId': id});
-  }).catchError((_) {}));
   return StaffSession(id: m['id'], name: m['name'], email: m['email'], role: m['role'], permissions: Set<String>.from(m['permissions']));
+});
+
+// Register once per staff identity after MFA; permission refreshes must not create a write/event loop.
+final staffDeviceRegistrationProvider = FutureProvider.family<void, String>((ref, id) async {
+  final installationId = await ref.read(secureStorageServiceProvider).installationId();
+  await ref.read(adminApiProvider).action('session.registerDevice', {'installationId': installationId});
 });
 
 /// Generic view loader. Key is a string so family equality is stable: ref.watch(viewProvider(vk('disputes', {'status': 'OPEN'}))).

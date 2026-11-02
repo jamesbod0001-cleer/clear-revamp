@@ -6,6 +6,8 @@ A DynamoDB stream publisher covers agreements, milestones/history, deliveries/pr
 
 Customer views reconcile from the server on relevant events, subscription establishment and app resume. Reads are coalesced and serialized; a change arriving during a read schedules a fresh follow-up. Watched delivery/detail/chat/dispute/milestone screens also reconcile every 5 seconds, and account/list views every 10 seconds, while in the foreground. Polling stops for unobserved or background views. Errors in critical snapshot reads surface rather than being treated as successful updates. The existing model subscriptions remain as additional triggers.
 
+Staff grant/status/policy changes refresh the effective staff session; device registration runs once per identity after MFA so session refresh cannot create a write/event loop. Role-claim changes may require signing in again.
+
 Admin views refresh on committed change events and reconcile every 10 seconds while visible. Audited revealed details, signed-file URLs and AI/Copilot requests are excluded from automatic repetition. Revealed views show a notice; hiding details restores automatic updates.
 
 The expiring rider-link page polls minimal delivery state every 5 seconds while visible. It reflects terminal/disputed changes, disables closed actions, and stops GPS sharing when hidden or closed. GPS remains opt-in and throttled. Reassignment and expiry invalidate the link. Rider status writes compare the current status and rider before committing, so late updates cannot overwrite a newer state or reassignment.
@@ -13,3 +15,5 @@ The expiring rider-link page polls minimal delivery state every 5 seconds while 
 Snapshot reads paginate active agreements, delivery history, dispute records/evidence/messages and agreement chat. Delivery snapshots replace prior state, including clearing a removed shipment; events are not blindly appended to an obsolete local snapshot.
 
 Local regression tests cover metadata scope/privacy, duplicate publication, failed publication, rider terminal/CAS behavior, concurrent refreshes, pause/resume/error recovery, both parties observing the same delivery changes, removed-shipment clearing and admin live-view updates. Real subscriptions and deployed artifacts are checked in testing before release. These checks do not certify live payment settlement, real courier reliability, continuous GPS availability, or every physical-device/network transition. A short delay from DynamoDB streams, network conditions or server processing remains possible; the rider page and fallback reconciliation are polling, not websocket subscriptions.
+
+The Activity table keeps its existing stream image format. A read-only deployment resource resolves its active stream ARN so both notification dispatch and live invalidation bind to the current stream rather than a stale Amplify custom-table output.
