@@ -1,0 +1,76 @@
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { describeLimit, LimitExceededError } from './limits';
+
+type Row = Record<string, any>;
+export interface VolumeStore {
+  getUser(id: string): Promise<Row | null>;
+  getLedger(id: string): Promise<Row | null>;
+  commit(changes: { user: Row; ledger: Row | null; nextUser: Row; nextLedger: Row }[]): Promise<boolean>;
+}
+const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const same = (names: string[], row: Row, values: Row, aliases: Row, prefix: string) => names.map((name, i) => {
+  const key = `#${prefix}${i}`, value = `:${prefix}${i}`; aliases[key] = name;
+  if (row[name] == null) return `(attribute_not_exists(${key}) OR attribute_type(${key}, :nullType))`;
+  values[value] = row[name]; return `${key} = ${value}`;
+}).join(' AND ');
+export const dynamoVolumeStore: VolumeStore = {
+  async getUser(id) { return (await ddb.send(new GetCommand({ TableName: process.env.USER_TABLE_NAME!, Key: { id }, ConsistentRead: true }))).Item ?? null; },
+  async getLedger(id) { return (await ddb.send(new GetCommand({ TableName: process.env.VOLUME_TABLE_NAME!, Key: { id }, ConsistentRead: true }))).Item ?? null; },
+  async commit(changes) {
+    const now = new Date().toISOString();
+    const TransactItems: any[] = [];
+    for (const { user, ledger, nextUser, nextLedger } of changes) {
+      const values: Row = { ':nullType': 'NULL', ':used': nextUser.lifetimeVolume, ':held': nextUser.reservedVolume, ':at': now }, aliases: Row = {};
+      const condition = same(['lifetimeVolume', 'reservedVolume', 'kycTier', 'accountStatus'], user, values, aliases, 'u');
+      // :nullType is only required for absent/null fields. DynamoDB rejects unused expression values.
+      if (!condition.includes(':nullType')) delete values[':nullType'];
+      TransactItems.push({ Update: { TableName: process.env.USER_TABLE_NAME!, Key: { id: user.id }, ConditionExpression: `attribute_exists(id) AND ${condition}`,
+        UpdateExpression: 'SET lifetimeVolume = :used, reservedVolume = :held, updatedAt = :at', ExpressionAttributeNames: aliases, ExpressionAttributeValues: values } });
+      const lv: Row = { ':nullType': 'NULL' }, ln: Row = {};
+      const lc = ledger ? same(['status', 'amount'], ledger, lv, ln, 'l') : 'attribute_not_exists(id)';
+      if (!lc.includes(':nullType')) delete lv[':nullType'];
+      TransactItems.push({ Put: { TableName: process.env.VOLUME_TABLE_NAME!, Item: { ...nextLedger, updatedAt: now, __typename: 'VolumeLedger' }, ConditionExpression: lc,
+        ...(Object.keys(ln).length ? { ExpressionAttributeNames: ln } : {}), ...(Object.keys(lv).length ? { ExpressionAttributeValues: lv } : {}) } });
+    }
+    try { await ddb.send(new TransactWriteCommand({ TransactItems })); return true; }
+    catch (e: any) {
+      if (e.name === 'TransactionCanceledException' && e.CancellationReasons?.some((r: any) => r.Code === 'ConditionalCheckFailed') && e.CancellationReasons.every((r: any) => ['None', 'ConditionalCheckFailed'].includes(r.Code))) return false;
+      throw e;
+    }
+  },
+};
+
+/** Reserve both parties' headroom before creating a processor payment. A retry reuses the same hold.
+ * COUNTED is permanent even after refunds; legacy rows without a status have already been counted.
+ */
+export async function updateVolume(agreement: Row, action: 'reserve' | 'count' | 'release', store: VolumeStore = dynamoVolumeStore) {
+  if (!agreement.id || !Number.isFinite(agreement.amount) || agreement.amount <= 0) throw new Error('INVALID_AMOUNT');
+  const ids = [...new Set([agreement.senderId, agreement.recipientId].filter(Boolean))] as string[];
+  if (action === 'reserve' && ids.length !== 2) throw new Error('PARTIES_REQUIRED');
+  const amount = Math.round(agreement.amount * 100) / 100;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const changes = [];
+    for (const id of ids) {
+      const user = await store.getUser(id), ledger = await store.getLedger(`${agreement.id}#${id}`);
+      if (!user) throw new Error('USER_NOT_FOUND');
+      const oldStatus = ledger ? (ledger.status ?? 'COUNTED') : null;
+      if (oldStatus === 'COUNTED' || (action === 'release' && oldStatus !== 'RESERVED')) continue;
+      if (ledger && ledger.amount !== amount && oldStatus === 'RESERVED') throw new Error('RESERVED_AMOUNT_CHANGED');
+      const used = Math.max(0, user.lifetimeVolume ?? 0), held = Math.max(0, user.reservedVolume ?? 0);
+      if (action === 'reserve' || (action === 'count' && oldStatus !== 'RESERVED')) {
+        if (['FROZEN', 'CLOSED'].includes(user.accountStatus)) throw new Error('ACCOUNT_RESTRICTED');
+        const limit = describeLimit({ ...user, reservedVolume: held - (oldStatus === 'RESERVED' ? amount : 0) });
+        const exceeds = limit.tier === 'PHONE' ? Math.round(amount * 100) >= Math.round(limit.remaining * 100) : Math.round(amount * 100) > Math.round(limit.remaining * 100);
+        if (exceeds) throw new LimitExceededError(id, limit.tier, limit.remaining);
+      }
+      if (action === 'reserve' && oldStatus === 'RESERVED') continue;
+      const nextUser = { ...user, lifetimeVolume: Math.round((used + (action === 'count' ? amount : 0)) * 100) / 100,
+        reservedVolume: Math.round(Math.max(0, held + (action === 'reserve' ? amount : oldStatus === 'RESERVED' ? -amount : 0)) * 100) / 100 };
+      changes.push({ user, ledger, nextUser, nextLedger: { id: `${agreement.id}#${id}`, userId: id, agreementId: agreement.id, amount,
+        status: action === 'reserve' ? 'RESERVED' : action === 'count' ? 'COUNTED' : 'RELEASED', createdAt: ledger?.createdAt ?? new Date().toISOString() } });
+    }
+    if (!changes.length || await store.commit(changes)) return;
+  }
+  throw new Error('ACCOUNT_LIMIT_BUSY|Please try again.');
+}

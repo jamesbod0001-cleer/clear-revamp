@@ -743,7 +743,7 @@ class _PhysicalGoodsTimeline extends HookConsumerWidget {
     }, [calculatedCurrentStep]);
 
     final user = ref.watch(userProfileProvider).value;
-    final isRecipient = agreement.recipient?.id == user?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == user?.id;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

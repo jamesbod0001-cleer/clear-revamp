@@ -19,7 +19,8 @@ class AccountLimit {
   final KycTier? nextTier;
   final double? nextLimit;
 
-  bool allows(double amount) => amount <= remaining;
+  bool allows(double amount) => amount.isFinite && amount > 0 &&
+      (tier == KycTier.phone ? (amount * 100).round() < (remaining * 100).round() : (amount * 100).round() <= (remaining * 100).round());
   double get usedFraction => limit == 0 ? 1 : (used / limit).clamp(0, 1);
 
   factory AccountLimit.fromJson(Map<String, dynamic> j) => AccountLimit(

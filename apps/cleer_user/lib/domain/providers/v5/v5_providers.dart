@@ -52,6 +52,13 @@ class PendingReferralCode extends Notifier<String?> {
 }
 final pendingReferralCodeProvider = NotifierProvider<PendingReferralCode, String?>(PendingReferralCode.new);
 
+final paymentEnvironmentProvider = FutureProvider.autoDispose<String>((ref) async {
+  final config = await runPublic(ref.watch(growthRepositoryProvider), 'appConfig', {});
+  final mode = config['paymentEnvironment'];
+  if (mode != 'live' && mode != 'sandbox') throw StateError('Payment configuration unavailable');
+  return mode as String;
+});
+
 // ---------------- Limits ----------------
 @riverpod
 Future<AccountLimit> accountLimit(Ref ref) async {

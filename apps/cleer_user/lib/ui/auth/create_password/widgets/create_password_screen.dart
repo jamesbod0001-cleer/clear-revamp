@@ -1,4 +1,5 @@
 import 'package:cleer/domain/providers/network/network_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/create_password/view_model/create_password_view_model.dart';
@@ -33,6 +34,13 @@ class CreatePasswordScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final TextEditingController passwordController = useTextEditingController();
     final checklistIsMet = useState(false);
+    final firstName = useTextEditingController();
+    final lastName = useTextEditingController();
+    useListenable(firstName);
+    useListenable(lastName);
+    final needsName =
+        (ref.watch(accountLimitProvider).value?.tier ?? KycTier.phone) ==
+        KycTier.phone;
     useListenable(passwordController);
 
     final bool viewModelsLoading = ref
@@ -83,15 +91,23 @@ class CreatePasswordScreen extends HookConsumerWidget {
                     ),
                     OfflineWarningBanner(isDisconnected: isDisconnected),
                     FormError(
-                      hasError: ref.watch(createPasswordViewModelProvider).hasError,
-                      errorMessage: ref.watch(createPasswordViewModelProvider).error is AuthFailure
-                          ? getAuthErrorMessage(ref.watch(createPasswordViewModelProvider).error as AuthFailure, context)
-                          : ref.watch(createPasswordViewModelProvider).error?.toString(),
+                      hasError: ref
+                          .watch(createPasswordViewModelProvider)
+                          .hasError,
+                      errorMessage:
+                          ref.watch(createPasswordViewModelProvider).error
+                              is AuthFailure
+                          ? getAuthErrorMessage(
+                              ref.watch(createPasswordViewModelProvider).error
+                                  as AuthFailure,
+                              context,
+                            )
+                          : ref
+                                .watch(createPasswordViewModelProvider)
+                                .error
+                                ?.toString(),
                     ),
-                    Text(
-                      tr.createAPassword,
-                      style: context.typo.headlineSmall,
-                    ),
+                    Text(tr.createAPassword, style: context.typo.headlineSmall),
                     Gap(Dimens.spacing.sp8),
                     Text(
                       tr.youLlNeedItToApproveReleasesOnNewDevices,
@@ -101,6 +117,18 @@ class CreatePasswordScreen extends HookConsumerWidget {
                       ),
                     ),
                     Gap(Dimens.spacing.sp32),
+                    if (needsName) ...[
+                      CustomTextFormField(
+                        controller: firstName,
+                        labelText: 'First name',
+                      ),
+                      const Gap(12),
+                      CustomTextFormField(
+                        controller: lastName,
+                        labelText: 'Last name',
+                      ),
+                      const Gap(16),
+                    ],
                     CustomTextFormField(
                       controller: passwordController,
                       labelText: tr.password,
@@ -116,36 +144,60 @@ class CreatePasswordScreen extends HookConsumerWidget {
                     const Spacer(),
                     Gap(Dimens.spacing.sp16),
                     Text.rich(
-                      TextSpan(children: [
-                        TextSpan(text: tr.byCreatingAnAccountYouAgreeToCleerS),
-                        TextSpan(
-                          text: tr.terms,
-                          style: TextStyle(color: context.color.blue700),
-                          recognizer: TapGestureRecognizer()..onTap = () => PolicyRoute(docKey: 'tos').push(context),
-                        ),
-                        TextSpan(text: tr.andWord),
-                        TextSpan(
-                          text: tr.privacyPolicy,
-                          style: TextStyle(color: context.color.blue700),
-                          recognizer: TapGestureRecognizer()..onTap = () => PolicyRoute(docKey: 'privacy').push(context),
-                        ),
-                        const TextSpan(text: '.'),
-                      ]),
-                      style: context.typo.bodySmall.copyWith(color: context.color.grey600),
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: tr.byCreatingAnAccountYouAgreeToCleerS,
+                          ),
+                          TextSpan(
+                            text: tr.terms,
+                            style: TextStyle(color: context.color.blue700),
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () =>
+                                  PolicyRoute(docKey: 'tos').push(context),
+                          ),
+                          TextSpan(text: tr.andWord),
+                          TextSpan(
+                            text: tr.privacyPolicy,
+                            style: TextStyle(color: context.color.blue700),
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () =>
+                                  PolicyRoute(docKey: 'privacy').push(context),
+                          ),
+                          const TextSpan(text: '.'),
+                        ],
+                      ),
+                      style: context.typo.bodySmall.copyWith(
+                        color: context.color.grey600,
+                      ),
                     ),
                     Gap(Dimens.spacing.sp12),
                     PrimaryButton(
-                      onPressed: checklistIsMet.value
+                      onPressed:
+                          checklistIsMet.value &&
+                              (!needsName ||
+                                  (firstName.text.trim().isNotEmpty &&
+                                      lastName.text.trim().isNotEmpty))
                           ? () => ref
                                 .read(createPasswordViewModelProvider.notifier)
                                 .createPassword(
+                                  firstName: needsName
+                                      ? firstName.text.trim()
+                                      : null,
+                                  lastName: needsName
+                                      ? lastName.text.trim()
+                                      : null,
                                   phoneNumber: phoneNumber,
                                   password: passwordController.text,
                                 )
                           : null,
                       child: Text(tr.createAccount),
                     ),
-                    Gap(context.isMobile ? Dimens.spacing.sp20 : Dimens.spacing.sp32),
+                    Gap(
+                      context.isMobile
+                          ? Dimens.spacing.sp20
+                          : Dimens.spacing.sp32,
+                    ),
                   ],
                 ),
               ),

@@ -31,8 +31,12 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
   }
 
   Future<ResultDart<String, DataFailure>> _ensureCustomerId(User user) async {
-    if (user.flutterwaveCustomerId.isNotEmpty) {
-      return Success(user.flutterwaveCustomerId);
+    try {
+      final customer = await sendClientWriteForResult(Amplify.API, 'paymentCustomer', {});
+      final id = customer['id'] as String?;
+      if (id != null && id.isNotEmpty) return Success(id);
+    } catch (_) {
+      return Failure(DataFailure.unknown(message: 'Could not check your payment profile. Please try again.'));
     }
     _log.info('Flutterwave customer ID is empty for user: ${user.id}. Creating customer...');
     final createCustomerResult = await _flutterwaveRepository.createCustomer(

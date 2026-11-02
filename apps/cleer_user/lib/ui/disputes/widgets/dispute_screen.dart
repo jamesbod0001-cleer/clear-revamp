@@ -53,7 +53,7 @@ class DisputeScreen extends HookConsumerWidget {
         error: (e, _) => Center(child: Text(failureText(e))),
         data: (v) {
           final d = v.dispute;
-          if (d == null || !d.isOpen && d.status != 'RESOLVED') return _OpenForm(isBuyer: agreement?.sender?.id == me?.id, onSubmit: (reason, text) => run('open', {'reason': reason, 'description': text}, tr.disputeOpenedFundsAreFrozenIn));
+          if (d == null || !d.isOpen && d.status != 'RESOLVED') return _OpenForm(isBuyer: (agreement?.senderId ?? agreement?.sender?.id) == me?.id, onSubmit: (reason, text) => run('open', {'reason': reason, 'description': text}, tr.disputeOpenedFundsAreFrozenIn));
           final iAmRespondent = d.respondentId == me?.id;
           final awaitingMe = iAmRespondent && d.stage == 'AWAITING_RESPONSE';
           return Column(children: [
@@ -62,7 +62,7 @@ class DisputeScreen extends HookConsumerWidget {
               if (awaitingMe) ...[
                 const Gap(12),
                 Row(children: [
-                  Expanded(child: OutlinedButton(onPressed: () => _respond(context, accept: true, onSend: (b) => run('respond', {'accept': true, 'body': b}, tr.thanksResolved)), child: Text(agreement?.recipient?.id == me?.id ? tr.acceptRefund : tr.accept))),
+                  Expanded(child: OutlinedButton(onPressed: () => _respond(context, accept: true, onSend: (b) => run('respond', {'accept': true, 'body': b}, tr.thanksResolved)), child: Text((agreement?.recipientId ?? agreement?.recipient?.id) == me?.id ? tr.acceptRefund : tr.accept))),
                   const Gap(8),
                   Expanded(child: FilledButton(onPressed: () => _respond(context, accept: false, onSend: (b) => run('respond', {'accept': false, 'body': b}, tr.sentCleerWillReviewBothSides)), child: Text(tr.giveMySide))),
                 ]),

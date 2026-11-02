@@ -16,7 +16,13 @@ String naira(num v) => '₦${_n.format(v)}';
 /// Call before create / accept / fund. Returns true if the amount fits the account limit;
 /// otherwise shows the upgrade sheet and returns false. The server enforces the same rule.
 Future<bool> ensureWithinLimit(BuildContext context, WidgetRef ref, double amount) async {
-  final limit = await ref.refresh(accountLimitProvider.future).catchError((_) => const AccountLimit(tier: KycTier.phone, limit: 10000, used: 0, remaining: 10000));
+  late AccountLimit limit;
+  try {
+    limit = await ref.refresh(accountLimitProvider.future);
+  } catch (_) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not check your account limit. Please try again.')));
+    return false;
+  }
   if (limit.allows(amount)) return true;
   if (!context.mounted) return false;
   await CustomBottomSheet.show(context: context, child: LimitReachedSheet(limit: limit, amount: amount));

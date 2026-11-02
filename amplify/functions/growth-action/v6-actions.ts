@@ -22,6 +22,23 @@ export async function v6Action(client: any, me: any, sub: string, action: string
   // v7 · cancellation & refunds (shared/cancel.ts)
   if (['acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
   switch (action) {
+    case 'activityDetails': {
+      const r = await client.models.Activity.get({ id: p.id });
+      if (r.errors?.length) fail('LOOKUP_FAILED');
+      const activity = r.data;
+      if (!activity || activity.userId !== sub) fail('NOT_FOUND');
+      if (!activity.isRead) {
+        const update = await client.models.Activity.update({ id: activity.id, isRead: true });
+        if (update.errors?.length) fail('UPDATE_FAILED');
+      }
+      let agreementId: string | null = null;
+      if (activity.entityId) {
+        const a = await client.models.Agreement.get({ id: activity.entityId });
+        if (a.errors?.length) fail('LOOKUP_FAILED');
+        if (a.data && isParticipant(a.data, sub)) agreementId = a.data.id;
+      }
+      return { activity: { ...activity, isRead: true }, agreementId };
+    }
     case 'registerDevice': {
       if (!/^[a-f0-9]{64}$/.test(p.installationId ?? '')) fail('INVALID_DEVICE');
       const result = await client.models.User.update({ id: sub, deviceInstallationHash: sha(`device:${p.installationId}`) });

@@ -285,8 +285,8 @@ List<Agreement> needsActionAgreements(Ref ref) {
         agreement.status == AgreementStatus.awaitingRecipient ||
         agreement.status == AgreementStatus.awaitingFunding;
     final amINotInitiator = agreement.initiator?.id != currentUser?.id;
-    final isSender = agreement.sender?.id == currentUser?.id;
-    final isRecipient = agreement.recipient?.id == currentUser?.id;
+    final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
 
     // 1. Core agreement states
     bool needsAction =
@@ -343,8 +343,8 @@ List<Agreement> awaitingOtherPartyAgreements(Ref ref) {
         agreement.status == AgreementStatus.awaitingRecipient ||
         agreement.status == AgreementStatus.awaitingFunding;
     final amIInitiator = agreement.initiator?.id == currentUser?.id;
-    final isSender = agreement.sender?.id == currentUser?.id;
-    final isRecipient = agreement.recipient?.id == currentUser?.id;
+    final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
 
     // 1. Core agreement states
     bool isAwaiting =
@@ -399,7 +399,7 @@ Future<double> currentlyProtectedAmount(Ref ref) async {
   double totalProtected = 0.0;
 
   for (final agreement in agreements) {
-    final isRecipient = agreement.recipient?.id == currentUser?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
     if (agreement.status == AgreementStatus.awaitingFunding ||
         (isRecipient && agreement.status == .awaitingRecipient)) {
       continue;
@@ -444,10 +444,10 @@ Future<(int count, double sent, double received)> userPerformanceStats(
   for (final agreement in completedAgreements.items) {
     if (agreement.status == AgreementStatus.released) {
       successfulCount++;
-      if (agreement.sender?.id == user.id) {
+      if ((agreement.senderId ?? agreement.sender?.id) == user.id) {
         totalSent += agreement.amount;
       }
-      if (agreement.recipient?.id == user.id) {
+      if ((agreement.recipientId ?? agreement.recipient?.id) == user.id) {
         totalReceived += agreement.amount;
       }
     }

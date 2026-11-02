@@ -8,13 +8,13 @@ export const flutterwaveWebhook = defineFunction({
     resourceGroupName: 'data',
     environment: {
         // This makes the secret available as an environment variable in the handler
-        FLW_SECRET_HASH: secret('FLW_SECRET_HASH'),
+        FLW_SECRET_HASH: secret(resolveBusinessEnv() === 'prod' ? 'FLW_LIVE_SECRET_HASH' : 'FLW_SECRET_HASH'),
         FLW_PROD_CLIENT_ID: secret('FLW_PROD_CLIENT_ID'),
         FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
         FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
         FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
-        FLW_V3_WEBHOOK_HASH: secret('FLW_V3_WEBHOOK_HASH'),
-        FLW_V3_SECRET_KEY: secret('FLW_V3_SECRET_KEY'),
+        FLW_V3_WEBHOOK_HASH: secret(resolveBusinessEnv() === 'prod' ? 'FLW_V3_LIVE_WEBHOOK_HASH' : 'FLW_V3_WEBHOOK_HASH'),
+        FLW_V3_SECRET_KEY: secret(resolveBusinessEnv() === 'prod' ? 'FLW_V3_LIVE_SECRET_KEY' : 'FLW_V3_SECRET_KEY'),
         AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv()
     }
 });

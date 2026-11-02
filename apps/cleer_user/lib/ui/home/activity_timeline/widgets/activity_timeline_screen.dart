@@ -1,3 +1,4 @@
+import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
@@ -239,7 +240,7 @@ class ActivityTimelineScreen extends HookConsumerWidget {
           delegate: SliverChildBuilderDelegate((context, index) {
             return Padding(
               padding: EdgeInsets.only(bottom: Dimens.padding.p20),
-              child: ActivityCard(activity: groupItems[index]),
+              child: ActivityCard(activity: groupItems[index], onTap: () => ActivityDetailRoute(id: groupItems[index].id!).push(context)),
             );
           }, childCount: groupItems.length),
         ),

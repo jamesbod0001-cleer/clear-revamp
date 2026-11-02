@@ -9,10 +9,10 @@ const NEXT: Record<Tier, Tier | null> = { PHONE: 'NIN', NIN: 'BUSINESS', BUSINES
 export const tierOf = (u: { kycTier?: string | null }): Tier =>
   (u.kycTier === 'NIN' || u.kycTier === 'BUSINESS') ? u.kycTier : 'PHONE';
 
-export function describeLimit(user: { kycTier?: string | null; lifetimeVolume?: number | null }) {
+export function describeLimit(user: { kycTier?: string | null; lifetimeVolume?: number | null; reservedVolume?: number | null }) {
   const tier = tierOf(user);
   const limit = TIER_LIMITS[tier];
-  const used = Math.max(0, user.lifetimeVolume ?? 0);
+  const used = Math.round((Math.max(0, user.lifetimeVolume ?? 0) + Math.max(0, user.reservedVolume ?? 0)) * 100) / 100;
   const next = NEXT[tier];
   return { tier, limit, used, remaining: Math.max(0, limit - used), nextTier: next, nextLimit: next ? TIER_LIMITS[next] : null };
 }
@@ -31,7 +31,8 @@ export async function assertWithinLimit(client: any, userId: string, amount: num
     const e = new Error('ACCOUNT_RESTRICTED|Your account is restricted. Contact support.'); e.name = 'ACCOUNT_RESTRICTED'; throw e;
   }
   const d = describeLimit(user);
-  if (amount > d.remaining) throw new LimitExceededError(userId, d.tier, d.remaining);
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('INVALID_AMOUNT');
+  if (d.tier === 'PHONE' ? Math.round(amount * 100) >= Math.round(d.remaining * 100) : Math.round(amount * 100) > Math.round(d.remaining * 100)) throw new LimitExceededError(userId, d.tier, d.remaining);
   return d;
 }
 

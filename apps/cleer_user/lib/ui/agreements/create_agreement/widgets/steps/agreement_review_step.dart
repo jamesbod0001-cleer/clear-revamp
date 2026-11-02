@@ -387,7 +387,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                       Gap(Dimens.spacing.sp20),
                       FeeBreakdownCard(
                         amount: double.parse(formData.amount),
-                        counterpartyName: l10n.otherParty,
+                        counterpartyName: formData.recipientResolution?.accountName ?? (type == AgreementType.request ? 'Buyer' : 'Seller'),
                         bearer: FeeBearer.values.firstWhere((b) => b.name.toUpperCase() == formData.feeBearer, orElse: () => FeeBearer.sender),
                         onBearerChanged: (b) => viewModel.onFormChanged(formData.copyWith(feeBearer: b.name.toUpperCase())),
                         isRequest: type == AgreementType.request,

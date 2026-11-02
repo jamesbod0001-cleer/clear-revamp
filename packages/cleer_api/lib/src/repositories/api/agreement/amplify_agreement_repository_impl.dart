@@ -21,6 +21,22 @@ class AmplifyAgreementRepositoryImpl
     required AmplifyAgreementServiceClient amplifyAgreementServiceClient,
   }) : _amplifyAgreementServiceClient = amplifyAgreementServiceClient;
 
+  Future<List<Agreement>> _withContext(List<Agreement> agreements) async {
+    final result = <Agreement>[];
+    for (var offset = 0; offset < agreements.length; offset += 100) {
+      final batch = agreements.skip(offset).take(100).toList();
+      final ids = batch.map((a) => a.id).whereType<String>().toList();
+      if (ids.isEmpty) { result.addAll(batch); continue; }
+      final context = await _amplifyAgreementServiceClient.agreementContext(ids);
+      for (final agreement in batch) {
+        final c = context[agreement.id] as Map? ?? const {};
+        result.add(agreement.copyWith(senderId: c['senderId'], recipientId: c['recipientId'], initiatorId: c['initiatorId'],
+          senderName: c['senderName'], recipientName: c['recipientName'], initiatorName: c['initiatorName'], chatAccepted: c['chatAccepted'] == true, canSendChat: c['canSendChat'] == true));
+      }
+    }
+    return result;
+  }
+
   @override
   AmplifyLogger get log => AmplifyLogger('AmplifyAgreementRepositoryImpl');
 
@@ -55,9 +71,9 @@ class AmplifyAgreementRepositoryImpl
                       .toAmplify()
                       .copyWith(createdAt: serverTime),
                 );
-            return (await _amplifyAgreementServiceClient.queryAgreement(
+            return (await _withContext([(await _amplifyAgreementServiceClient.queryAgreement(
               response.id,
-            )).toDomain();
+            )).toDomain()])).single;
           }
 
           // Collision logic
@@ -87,7 +103,7 @@ class AmplifyAgreementRepositoryImpl
         final response = await _amplifyAgreementServiceClient.queryAgreement(
           id,
         );
-        return response.toDomain();
+        return (await _withContext([response.toDomain()])).single;
       },
       operationName: 'GetAgreement',
       targetId: id,
@@ -106,9 +122,9 @@ class AmplifyAgreementRepositoryImpl
           agreement.copyWith(lastUpdatedBy: currentUserId).toAmplify(),
         );
         log.info(response.createdAt.toString());
-        return (await _amplifyAgreementServiceClient.queryAgreement(
+        return (await _withContext([(await _amplifyAgreementServiceClient.queryAgreement(
           response.id,
-        )).toDomain();
+        )).toDomain()])).single;
       },
       operationName: 'UpdateAgreement',
       targetId: agreement.id,
@@ -128,10 +144,7 @@ class AmplifyAgreementRepositoryImpl
               nextRequest: nextRequest,
             );
         return PaginatedList(
-          items: response.items
-              .whereType<amplify_model.Agreement>()
-              .map((e) => e.toDomain())
-              .toList(),
+          items: await _withContext(response.items.whereType<amplify_model.Agreement>().map((e) => e.toDomain()).toList()),
           hasNextPage: response.hasNextResult,
           nextRequest: response.requestForNextResult,
         );
@@ -188,7 +201,7 @@ class AmplifyAgreementRepositoryImpl
           if (!response.hasNextResult || response.requestForNextResult == null) break;
           response = await _amplifyAgreementServiceClient.queryUserAgreements(PaginatedRequest(nextRequest: response.requestForNextResult));
         }
-        return {for (final row in rows) row.id: row}.values.map((e) => e.toDomain()).toList();
+        return _withContext({for (final row in rows) row.id: row}.values.map((e) => e.toDomain()).toList());
       },
       operationName: 'GetUserOngoingAgreements',
     );
@@ -265,9 +278,9 @@ class AmplifyAgreementRepositoryImpl
                     )
                     .toAmplify(),
               );
-          return (await _amplifyAgreementServiceClient.queryAgreement(
+          return (await _withContext([(await _amplifyAgreementServiceClient.queryAgreement(
             updatedResponse.id,
-          )).toDomain();
+          )).toDomain()])).single;
         } else {
           throw BackendException(
             'This function is only meant to be called for agreements with one time disbursement type.',

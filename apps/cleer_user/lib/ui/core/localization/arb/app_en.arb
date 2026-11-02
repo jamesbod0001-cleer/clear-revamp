@@ -2032,10 +2032,10 @@
   "biometricsArenTSetUpOn": "Biometrics aren’t set up on this phone",
   "unlockWithBiometrics": "Unlock with biometrics",
   "shareInviteLink": "Share invite link",
-  "friendsGet500OffTheirFirst": "Friends get ₦500 off their first fee. You earn ₦1,000 when they complete a transaction of ₦10,000 or more.",
+  "friendsGet500OffTheirFirst": "You earn ₦1,000 when a friend signs up with your code and completes a transaction of ₦10,000 or more with someone else.",
   "give500Get1000": "Give ₦500, get ₦1,000",
   "paidToYourPayoutBankSelf": "Paid to your payout bank. Self-referrals and duplicate accounts don’t qualify.",
-  "t1ShareYourCodeOrLink": "1. Share your code or link.\n2. Your friend signs up and gets ₦500 off their first fee.\n3. You get ₦1,000 when they complete a ₦10,000+ transaction.",
+  "t1ShareYourCodeOrLink": "1. Share your code or link.\n2. Your friend signs up using your code.\n3. You get ₦1,000 when they complete a ₦10,000+ transaction with someone else. Verification is required at that amount.",
   "howReferralsWork": "How referrals work",
   "invited": "Invited",
   "earned1000": "Earned ₦1,000",
@@ -2923,7 +2923,7 @@
       }
     }
   },
-  "unverifiedAccountsCanTransactUpTo": "Unverified accounts can transact up to ₦10,000 in total.",
+  "unverifiedAccountsCanTransactUpTo": "Unverified accounts can transact below ₦10,000 in total. Verification is required before reaching ₦10,000.",
   "trust51794": " · trust {p0}",
   "@trust51794": {
     "placeholders": {
@@ -3475,5 +3475,9 @@
   "mapPrivacyExplanation": "Loading the map requests map tiles from the configured map service for this area.",
   "signupSessionRecovery": "We couldn’t continue signup. Try again or sign in to resume.",
   "signupLegalNameExplanation": "We’ll confirm your legal name from your NIN or BVN after your phone is verified.",
-  "loadMoreAgreements": "Load more agreements"
+  "loadMoreAgreements": "Load more agreements",
+  "chatOpensAfterAcceptance": "Chat opens after both parties accept the agreement.",
+  "retryActivity": "Could not load activity. Tap to retry.",
+  "activityDetails": "Activity details",
+  "openRelatedAgreement": "View agreement"
 }

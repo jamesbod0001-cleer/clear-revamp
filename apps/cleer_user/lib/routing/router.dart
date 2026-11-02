@@ -75,18 +75,19 @@ GoRouter router(Ref ref) {
       if (!isReadyForHome) {
         const verifyIdPath = '/signup/verify_id';
         if (path == verifyIdPath || isAbroadSetup(path)) return null;
-        // Everyone verifies NIN or BVN before the welcome screen (prototype step 3 of sign-up).
+        // Identity verification may be deferred for accounts below the cumulative PHONE limit.
         final tier = ref.read(accountLimitProvider).value?.tier;
         final idDone = tier != null && tier != KycTier.phone;
-        if (idDone && authState is SignedIn && authState.requiresPasswordSetup) {
+        if (authState is SignedIn && authState.requiresPasswordSetup && (idDone || path == createPasswordPath)) {
           if (path == createPasswordPath) return null;
           if (ref.read(abroadSignupProvider) != null) return BankCheckRoute(redirectTo: intentPath).location;
           final phone = authState.identity?.phoneNumber ?? '';
           return CreatePasswordRoute(phoneNumber: phone, redirectTo: intentPath).location;
         }
-        if (idDone && path == successPath) return null;
+        if (authState is SignedIn && !authState.requiresPasswordSetup && path == successPath) return null;
         // Abroad sign-up continues with the ₦50 bank check and device lock after the ID step.
-        final next = idDone ? successPath : verifyIdPath;
+        final passwordDone = authState is SignedIn && !authState.requiresPasswordSetup;
+        final next = idDone || passwordDone ? successPath : verifyIdPath;
         if (intentPath != null && intentPath.isNotEmpty) return '$next?redirectTo=${Uri.encodeComponent(intentPath)}';
         return next;
       }

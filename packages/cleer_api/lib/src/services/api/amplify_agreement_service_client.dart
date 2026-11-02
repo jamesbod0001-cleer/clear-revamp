@@ -22,6 +22,8 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
   AmplifyAgreementServiceClient({required APICategory amplifyAPI})
     : _amplifyAPI = amplifyAPI;
 
+  Future<Map<String, dynamic>> agreementContext(List<String> ids) => sendClientWriteForResult(_amplifyAPI, 'agreementContext', {'ids': ids});
+
   Future<Agreement> queryAgreement(String id) async {
     final request = ModelQueries.get(
       Agreement.classType,

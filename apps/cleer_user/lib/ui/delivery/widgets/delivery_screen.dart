@@ -31,7 +31,7 @@ class DeliveryScreen extends ConsumerWidget {
     final agreement = ref.watch(agreementDetailsProvider(agreementId)).value;
     final me = ref.watch(userProfileProvider).value;
     final async = ref.watch(agreementDeliveryProvider(agreementId));
-    final isSeller = agreement?.recipient?.id != null && agreement?.recipient?.id == me?.id;
+    final isSeller = (agreement?.recipientId ?? agreement?.recipient?.id) != null && (agreement?.recipientId ?? agreement?.recipient?.id) == me?.id;
 
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,

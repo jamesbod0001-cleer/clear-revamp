@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys this code to a separate "testing" environment, always on sandbox money rails.
+# Deploys to testing. Sandbox is the default; CLEER_TESTING_PAYMENT_MODE=live opts into real money.
 # It never touches the feature/ai-support-assistant stack or main.
 #   ./scripts/deploy-testing.sh preflight   read-only checks
 #   ./scripts/deploy-testing.sh backend     deploy the backend, pull outputs
@@ -19,7 +19,12 @@ AWS_ARGS=(--region "$REGION")
 SECRETS=(BANK_CHECK_WEBHOOK_SECRET COURIER_MOCK_SECRET FLW_SANDBOX_CLIENT_ID FLW_SANDBOX_CLIENT_SECRET FLW_SECRET_HASH FLW_V3_SECRET_KEY FLW_V3_WEBHOOK_HASH HANDOVER_CODE_KEY IDENTITY_API_KEY IDENTITY_APP_ID MESSAGING_API_KEY MESSAGING_INBOUND_SECRET NIN_PEPPER SHIPBUBBLE_API_KEY WHATSAPP_API_KEY )
 
 export AWS_REGION="$REGION" CI=1 AWS_BRANCH="$BRANCH"
-export AMPLIFY_DATA_BUSINESS_ENV=sandbox
+PAYMENT_MODE="${CLEER_TESTING_PAYMENT_MODE:-sandbox}"
+case "$PAYMENT_MODE" in
+  sandbox) export AMPLIFY_DATA_BUSINESS_ENV=sandbox ;;
+  live) export AMPLIFY_DATA_BUSINESS_ENV=prod ;;
+  *) echo "CLEER_TESTING_PAYMENT_MODE must be sandbox or live" >&2; exit 1 ;;
+esac
 export OTP_DELIVERY=aws # codes go through SNS and SES only
 export PINPOINT_APP_ID=disabled # testing sends no push and shares no project
 export CHECKOUT_REDIRECT_HOSTS="testing.cleerpayments.com"
@@ -48,6 +53,7 @@ preflight() {
 }
 
 backend() {
+  if [[ "$PAYMENT_MODE" == live ]]; then python3 scripts/check-testing-live-payments.py; fi
   ensure_branch "$BACKEND_APP_ID"
   # SES needs a verified sender: the testing domain once it is verified, otherwise the first verified identity.
   if [[ "$(aws sesv2 get-email-identity "${AWS_ARGS[@]}" --email-identity mail.testing.cleerpayments.com --query VerifiedForSendingStatus --output text 2>/dev/null)" == "True" ]]; then

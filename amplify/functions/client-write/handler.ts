@@ -1,3 +1,4 @@
+import { chatAccepted, canSendChat } from '../shared/chat-policy';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -42,6 +43,35 @@ export const handler = async (event: any): Promise<string> => {
   const now = Date.now();
 
   switch (event.arguments.action) {
+    case 'paymentCustomer': {
+      const result = await client.models.User.get({ id: sub });
+      if (result.errors?.length || !result.data) fail('USER_NOT_FOUND');
+      return JSON.stringify({ id: env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' ? result.data.paymentCustomerLiveId : result.data.paymentCustomerSandboxId });
+    }
+    case 'agreementContext': {
+      const ids = Array.isArray(input.ids) ? [...new Set(input.ids)] : [];
+      if (!ids.length || ids.length > 100 || ids.some(id => typeof id !== 'string')) fail('INVALID_REQUEST');
+      const users = new Map<string, any>();
+      const name = async (id: string | null | undefined) => {
+        if (!id) return null;
+        if (!users.has(id)) { const r = await client.models.User.get({ id }); if (r.errors?.length) fail('LOOKUP_FAILED'); users.set(id, r.data); }
+        const u = users.get(id); if (!u) return null;
+        const first = u.legalFirstName || u.firstName, last = u.legalLastName || u.lastName;
+        if (first === 'Pending' && last === 'Verification') return null;
+        return `${first || ''} ${last || ''}`.trim() || null;
+      };
+      const result: Record<string, any> = {};
+      for (const id of ids as string[]) {
+        const r = await client.models.Agreement.get({ id });
+        if (r.errors?.length) fail('LOOKUP_FAILED');
+        const a = r.data;
+        if (!a || !isParticipant(a, sub)) fail('NOT_FOUND');
+        result[id] = { senderId: a.senderId, recipientId: a.recipientId, initiatorId: a.initiatorId,
+          senderName: await name(a.senderId), recipientName: await name(a.recipientId), initiatorName: await name(a.initiatorId),
+          chatAccepted: chatAccepted(a), canSendChat: canSendChat(a) };
+      }
+      return JSON.stringify(result);
+    }
     case 'releaseFunds': {
       const { data: agreement } = await client.models.Agreement.get({ id: input.agreementId });
       if (!agreement || !isBuyer(agreement, sub)) fail('FORBIDDEN', 'Only the buyer can release funds.');

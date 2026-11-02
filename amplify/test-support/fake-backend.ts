@@ -56,6 +56,50 @@ export class FakeDb {
   client() {
     const db = this;
     return {
+      referralMoney: {
+        award: async (r: Row, a: Row) => {
+          const current = db.table('Referral').get(r.id), referee = db.table('User').get(r.refereeId), referrer = db.table('User').get(r.referrerId);
+          if (!current || !referee || !referrer) throw new Error('Missing referral account');
+          if (current.status !== 'JOINED' || referee.referralRewardedId || r.refereeId === r.referrerId || [a.senderId, a.recipientId].includes(r.referrerId)) return false;
+          db.seed('Referral', { ...current, status: 'PAID', qualifyingAgreementId: a.id, qualifyingAmount: a.amount });
+          db.seed('User', { ...referee, referralRewardedId: r.id });
+          db.seed('User', { ...referrer, referralBalance: (referrer.referralBalance ?? 0) + (r.rewardAmount ?? 1000) });
+          return true;
+        },
+        cashback: async (credit: Row) => {
+          const user = db.table('User').get(credit.userId);
+          if (!user) throw new Error('Missing cashback account');
+          if (db.table('CashbackCredit').has(credit.id)) return false;
+          db.seed('CashbackCredit', credit); db.seed('User', { ...user, referralBalance: (user.referralBalance ?? 0) + credit.amount }); return true;
+        },
+        withdraw: async (w: Row) => {
+          const user = db.table('User').get(w.userId);
+          if (!user || user.referralBalance !== w.amount || db.table('ReferralWithdrawal').has(w.id)) return false;
+          db.seed('ReferralWithdrawal', w); db.seed('User', { ...user, referralBalance: 0 }); return true;
+        },
+        settle: async (w: Row, succeeded: boolean) => {
+          const current = db.table('ReferralWithdrawal').get(w.id), user = db.table('User').get(w.userId);
+          if (!current || !user) throw new Error('Missing withdrawal account');
+          if (current.status !== 'PENDING') return;
+          db.seed('ReferralWithdrawal', { ...current, status: succeeded ? 'SUCCESSFUL' : 'FAILED' });
+          if (!succeeded) db.seed('User', { ...user, referralBalance: (user.referralBalance ?? 0) + w.amount });
+        },
+        bind: async (r: Row) => {
+          const user = db.table('User').get(r.refereeId), current = db.table('Referral').get(r.id);
+          if (!user || (user.referredByCode && user.referredByCode !== r.code)) throw new Error('Referral already bound');
+          if (current) { if (current.code !== r.code) throw new Error('Referral already bound'); return; }
+          db.seed('Referral', r); db.seed('User', { ...user, referredByCode: r.code });
+        },
+      },
+      volumeStore: {
+        getUser: async (id: string) => structuredClone(db.table('User').get(id) ?? null),
+        getLedger: async (id: string) => structuredClone(db.table('VolumeLedger').get(id) ?? null),
+        commit: async (changes: any[]) => {
+          if (changes.some(c => JSON.stringify(db.table('User').get(c.user.id)) !== JSON.stringify(c.user) || JSON.stringify(db.table('VolumeLedger').get(c.nextLedger.id) ?? null) !== JSON.stringify(c.ledger))) return false;
+          for (const c of changes) { db.seed('User', c.nextUser); db.seed('VolumeLedger', c.nextLedger); }
+          return true;
+        },
+      },
       models: new Proxy({}, { get: (_t, name: string) => db.model(name) }),
       // Generated conditional mutations.
       graphql: async ({ query, variables }: Row) => {

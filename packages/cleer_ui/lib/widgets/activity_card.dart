@@ -13,13 +13,15 @@ class ActivityCard extends StatelessWidget {
     super.key,
     required this.activity,
     this.showDayContext = false,
+    this.onTap,
   });
   final Activity activity;
   final bool showDayContext;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return InkWell(onTap: onTap, child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Skeleton.leaf(child: _buildAvatar(context)),
@@ -77,7 +79,7 @@ class ActivityCard extends StatelessWidget {
           ),
         ],
       ],
-    );
+    ));
   }
 
   Widget _buildAvatar(BuildContext context) {

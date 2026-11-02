@@ -3,7 +3,6 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/flutterwave-proxy';
 import type { Schema } from '../../data/resource';
-import { assertAgreementWithinLimits } from '../shared/limits';
 
 /**
  * v5 — account-limit guard for money-in calls (used by handler.ts).
@@ -35,4 +34,11 @@ export async function guardFunding(method: string, endpoint: string, headersStr:
     await assertPayable(client, a, identity?.sub);
   }
   return Object.keys(headers).length ? JSON.stringify(headers) : null;
+}
+
+export async function recordPaymentCustomer(sub: string, id: string) {
+  if (!sub || !id) throw new Error('INVALID_CUSTOMER');
+  const field = env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' ? 'paymentCustomerLiveId' : 'paymentCustomerSandboxId';
+  const result = await client.models.User.update({ id: sub, [field]: id });
+  if (result.errors?.length) throw new Error('CUSTOMER_SAVE_FAILED');
 }

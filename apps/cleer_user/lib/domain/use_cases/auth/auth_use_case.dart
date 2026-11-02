@@ -385,12 +385,20 @@ class AuthUseCase extends _$AuthUseCase {
   Future<ResultDart<void, AuthFailure>> confirmSignUpAndSetPassword({
     required String phoneNumber,
     required String password,
+    String? firstName, String? lastName,
   }) async {
     try {
       _isProcessingRegistration = true;
 
       final tempPass = await _secureStorageService.getTempPassword(phoneNumber);
       if (tempPass == null) return Failure(AuthFailure.unknown(code: 'PASSWORD_ALREADY_SET'));
+
+      if (firstName != null && lastName != null) {
+        final identity = (await _authRepository.getAuthIdentity()).getOrThrow();
+        final user = (await _userRepository.getUser(identity.userId)).getOrThrow();
+        final update = await _userRepository.updateUserProfile(user.copyWith(firstName: firstName, lastName: lastName));
+        if (update.isError()) return Failure(AuthFailure.unknown(code: 'PROFILE_UPDATE_FAILED'));
+      }
 
       _log.info('Attempting to confirm sign up for user: $phoneNumber');
       final authResult = await _authRepository.updatePassword(

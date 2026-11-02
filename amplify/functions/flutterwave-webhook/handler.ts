@@ -146,6 +146,7 @@ async function processCharge(data: any, isV3Event: boolean) {
 }
 
 async function processTransfer(data: any) {
+    if (await db.settleReferralTransfer(data)) return;
     logger.info(`Processing transfer webhook for reference: ${data.reference}`);
 
     const payout = await db.findPayoutByRef(data.reference);

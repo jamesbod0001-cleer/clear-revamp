@@ -108,8 +108,8 @@ class AgreementDetailsScreen extends ConsumerWidget {
           ),
           title: Builder(builder: (context) {
             final me = user?.id;
-            final other = agreement.sender?.id == me ? agreement.recipient : agreement.sender;
-            final otherName = '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim();
+            final other = (agreement.senderId ?? agreement.sender?.id) == me ? agreement.recipient : agreement.sender;
+            final otherName = agreement.counterpartyName(user);
             String ini(User? u) => [u?.firstName, u?.lastName]
                 .where((x) => x != null && x.isNotEmpty)
                 .map((x) => x![0].toUpperCase())
@@ -131,7 +131,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                       child: Text('#${agreement.shortCode}', style: context.typo.bodySmall.copyWith(color: c.blue300)),
                     ),
                   ),
-                  if (agreement.id != null)
+                  if (agreement.id != null && agreement.chatAccepted)
                     IconButton(
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -196,7 +196,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                     const Gap(8),
                     Expanded(
                       child: Text(
-                        agreement.sender?.id == me ? tr.youPayName(otherName) : tr.namePaysYou(otherName),
+                        (agreement.senderId ?? agreement.sender?.id) == me ? tr.youPayName(otherName) : tr.namePaysYou(otherName),
                         style: context.typo.bodySmall.copyWith(color: c.outline),
                       ),
                     ),
@@ -228,7 +228,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                           Gap(Dimens.spacing.sp16),
                           AwaitingResponseCard(
                             agreement: agreement,
-                            counterpartyName: (agreement.initiator?.id == agreement.sender?.id ? agreement.recipient : agreement.sender)?.firstName ?? tr.theOtherPerson,
+                            counterpartyName: agreement.counterpartyName(ref.read(userProfileProvider).value),
                             onSendReminder: () async {
                               try {
                                 final msg = await sendAgreementReminder(ref.read(growthRepositoryProvider), agreement.id!);
@@ -459,7 +459,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 Gap(Dimens.spacing.sp28),
                                 Expanded(
                                   child: Text(
-                                    agreement.sender?.id == user?.id
+                                    (agreement.senderId ?? agreement.sender?.id) == user?.id
                                         ? agreement
                                                   .payoutDestination
                                                   ?.accountNumber
@@ -580,7 +580,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                         // Gap(Dimens.spacing.sp40),
                         // PrimaryButton(
                         //   onPressed:
-                        //       ((agreement.sender?.id == user?.id)
+                        //       (((agreement.senderId ?? agreement.sender?.id) == user?.id)
                         //           ? [
                         //               AgreementStatus.readyForRelease,
                         //             ].contains(agreement.status)
@@ -590,7 +590,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                         //       ? () {}
                         //       : null,
                         //   child: Text(
-                        //     agreement.sender?.id == user?.id
+                        //     (agreement.senderId ?? agreement.sender?.id) == user?.id
                         //         ? l10n.releaseFunds
                         //         : l10n.requestRelease,
                         //   ),
@@ -634,7 +634,7 @@ class _V5AgreementActions extends ConsumerWidget {
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
           ),
         );
-    final isBuyer = agreement.sender?.id == userId;
+    final isBuyer = (agreement.senderId ?? agreement.sender?.id) == userId;
     final other = isBuyer ? agreement.recipient : agreement.sender;
     final hasReceipt = funded || const [AgreementStatus.released, AgreementStatus.cancelled, AgreementStatus.rejected].contains(agreement.status);
     final ended = const [AgreementStatus.cancelled, AgreementStatus.rejected].contains(agreement.status);
@@ -646,7 +646,7 @@ class _V5AgreementActions extends ConsumerWidget {
         if (ended) ...[RefundStatusTile(agreementId: id), Gap(Dimens.spacing.sp12)],
         Row(children: [
           if (physical && funded) ...[chip(v5icons.PhosphorIcons.truck(), tr.delivery, () => DeliveryRoute(id: id).push(context)), Gap(Dimens.spacing.sp8)],
-          chip(v5icons.PhosphorIcons.chatCircleDots(), tr.chat, () => AgreementChatRoute(id: id).push(context)),
+          if (agreement.chatAccepted) chip(v5icons.PhosphorIcons.chatCircleDots(), tr.chat, () => AgreementChatRoute(id: id).push(context)),
           if (funded) ...[Gap(Dimens.spacing.sp8), chip(v5icons.PhosphorIcons.warningCircle(), agreement.status == AgreementStatus.disputed ? tr.dispute : tr.problem, () => DisputeRoute(id: id).push(context))],
         ]),
         // v6 F6 · trusted person (buyer, physical goods, money held, not disputed)
@@ -657,7 +657,7 @@ class _V5AgreementActions extends ConsumerWidget {
         // v6 F7 · receipt
         if (hasReceipt)
           Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-            onPressed: () => guarded(() => ReceiptRoute(id: id, counterparty: '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim().isEmpty ? tr.otherParty : '${other?.firstName ?? ''} ${other?.lastName ?? ''}'.trim()).push(context)),
+            onPressed: () => guarded(() => ReceiptRoute(id: id, counterparty: agreement.counterpartyName(ref.read(userProfileProvider).value)).push(context)),
             icon: v5icons.PhosphorIcon(v5icons.PhosphorIcons.receipt(), size: 18),
             label: Text(tr.receipt),
           )),

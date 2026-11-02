@@ -120,6 +120,12 @@ export function installWriteGuard({ apiId, resolvers, tables }: Resources) {
     milestoneCheck.addDependency(parentSource);
     prepend(updateMilestone, [milestoneLoad, milestoneCheck]);
 
+    const chat = find('Mutation.createAgreementMessage');
+    const chatSource = tableSource(chat, 'WriteGuardChatAgreementSource', tables['Agreement']);
+    const chatGuard = makeFunction(chat, 'WriteGuardChatAcceptance', 'chat.ts', chatSource.name);
+    chatGuard.addDependency(chatSource);
+    prepend(chat, [chatGuard]);
+
     const updateUser = find('Mutation.updateUser');
     const userSource = tableSource(updateUser, 'WriteGuardUserSource', tables['User']);
     const userGuard = makeFunction(updateUser, 'WriteGuardUpdateUser', 'user.ts', userSource.name);

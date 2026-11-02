@@ -51,15 +51,16 @@ class HomeScreen extends HookConsumerWidget {
     final needsAction = ref.watch(needsActionAgreementsProvider);
     final awaiting = ref.watch(awaitingOtherPartyAgreementsProvider);
     final protectedState = ref.watch(currentlyProtectedAmountProvider);
-    final activities = ref.watch(userActivitiesProvider).value?.items ?? const <Activity>[];
+    final activityState = ref.watch(userActivitiesProvider);
+    final activities = activityState.value?.items ?? const <Activity>[];
     final eligibility = ref.watch(storefrontEligibilityProvider).value;
     final completed = eligibility?.completedCount ?? 0;
     final isLoading = (ongoingState.isLoading && !ongoingState.isReloading) ||
         (protectedState.isLoading && !protectedState.isReloading);
-    final isNewUser = !isLoading && (ongoingState.value?.isEmpty ?? true) && completed == 0;
+    final isNewUser = !isLoading && (ongoingState.value?.isEmpty ?? true) && completed == 0 && activities.isEmpty;
     final level = levelSpecs.lastWhere((s) => completed >= s.threshold, orElse: () => levelSpecs.first);
     final tier = ref.watch(accountLimitProvider).value?.tier;
-    final legacyGate = !guest && tier == KycTier.phone && !isNewUser;
+    final legacyGate = !guest && tier == KycTier.phone && (ref.watch(accountLimitProvider).value?.used ?? 0) >= 10000;
     final score = eligibility?.trustScore ?? (isNewUser ? 0 : 70);
     final hour = DateTime.now().hour;
     final greeting = hour < 12 ? tr.goodMorning : hour < 17 ? tr.goodAfternoon : tr.goodEvening;
@@ -155,27 +156,17 @@ class HomeScreen extends HookConsumerWidget {
                         const Gap(12),
                         const SetupChecklistCard(),
                         const Gap(12),
-                        _Card(children: [
-                          Padding(
-                            padding: const EdgeInsets.all(18),
-                            child: Column(children: [
-                              PhosphorIcon(PhosphorIcons.clockCounterClockwise(PhosphorIconsStyle.duotone),
-                                  size: 28, color: context.color.secondary),
-                              const Gap(6),
-                              Text(tr.noActivityYet, style: context.typo.titleSmall),
-                              Text(tr.yourFirstTransactionWillShowUpHere,
-                                  style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
-                            ]),
-                          ),
-                        ]),
-                      ] else ...[
+                      ],
+                      ...[
                         _SectionTitle(
                           title: tr.recentActivityTitle,
                           action: tr.seeAll,
                           onAction: () => const ActivityTimelineRoute().push(context),
                         ),
                         const Gap(12),
-                        if (activities.isEmpty)
+                        if (activityState.isLoading && activities.isEmpty) const Center(child: CircularProgressIndicator())
+                        else if (activityState.hasError) TextButton(onPressed: () => ref.invalidate(userActivitiesProvider), child: Text(tr.retryActivity))
+                        else if (activities.isEmpty)
                           _Card(children: [
                             Padding(
                               padding: const EdgeInsets.all(18),
@@ -189,7 +180,7 @@ class HomeScreen extends HookConsumerWidget {
                             for (final a in activities.take(3))
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                                child: ActivityCard(activity: a),
+                                child: ActivityCard(activity: a, onTap: a.id == null ? null : () => ActivityDetailRoute(id: a.id!).push(context)),
                               ),
                           ]),
                       ],
@@ -311,11 +302,12 @@ class _AlertRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = agreement;
-    final other = a.sender?.id == me ? a.recipient : a.sender;
+    final isBuyer = (a.senderId ?? a.sender?.id) == me;
+    final name = (isBuyer ? a.recipientName : a.senderName) ?? (isBuyer ? a.recipient?.fullName : a.sender?.fullName) ?? (isBuyer ? 'Seller' : 'Buyer');
     final release = a.status == AgreementStatus.readyForRelease;
     final head = release
-        ? tr.deliveredYour(other?.firstName ?? '', a.description.split(',').first)
-        : tr.requestedAmount(other == null ? '' : '${other.firstName} ${other.lastName}'.trim(), naira(a.amount));
+        ? tr.deliveredYour(name, a.description.split(',').first)
+        : tr.requestedAmount(name, naira(a.amount));
     final sub = release ? tr.confirmReceiptToRelease(naira(a.amount)) : tr.fundToStartWork(a.description.split(':').first);
     return InkWell(
       onTap: () => AgreementDetailsRoute(id: a.id!).push(context),

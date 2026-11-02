@@ -1,3 +1,4 @@
+import { settleWithdrawal } from '../shared/referral-money';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
@@ -273,4 +274,17 @@ export async function flagLatePayment(agreement: any, transaction: any) {
         suggestedAction: 'Refund in full from Admin → Transactions → Refund (fee to buyer: yes). Check the virtual account expiry setting.',
         createdAt: new Date().toISOString(),
     });
+}
+
+export async function settleReferralTransfer(data: any) {
+    if (typeof data?.reference !== 'string' || !data.reference.startsWith('REF-')) return false;
+    const rows = await listAll((nextToken) => client.models.ReferralWithdrawal.referralWithdrawalByReference({ reference: data.reference }, { nextToken }));
+    const w = rows.length === 1 ? rows[0] : null;
+    if (!w) return false;
+    if (w.flutterwaveId && w.flutterwaveId !== data.id) throw new Error('REFERRAL_TRANSFER_MISMATCH');
+    const status = String(data.status).toUpperCase();
+    if (['SUCCESSFUL', 'SUCCEEDED', 'COMPLETED', 'FAILED'].includes(status)) {
+        await settleWithdrawal(client, w, status !== 'FAILED');
+    }
+    return true;
 }

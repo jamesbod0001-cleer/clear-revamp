@@ -113,7 +113,7 @@ const onStream = (fn: any, table: any, filters = [anyModification]) =>
   fn.resources.lambda.addEventSource(new DynamoEventSource(table === tables['Activity'] ? activityStreamTable : table, { startingPosition: StartingPosition.LATEST, filters, bisectBatchOnError: true, retryAttempts: 5 }));
 
 // Publish scoped invalidations from committed table changes, including conditional/IAM writes.
-const liveKinds = ['StatusHistory', 'Agreement', 'Milestone', 'Shipment', 'DeliveryEvent', 'Dispute', 'DisputeEvidence', 'DisputeMessage', 'AgreementMessage', 'Transaction', 'Payout', 'Refund', 'Activity', 'IdentityVerification', 'BusinessVerification', 'User', 'FeeRecovery', 'ExceptionCase', 'StaffMember', 'ApprovalRequest', 'StaffAccessGrant', 'StaffSecurityPolicy', 'SupportThread', 'SupportMessage'];
+const liveKinds = ['StatusHistory', 'Agreement', 'Milestone', 'Shipment', 'DeliveryEvent', 'Dispute', 'DisputeEvidence', 'DisputeMessage', 'AgreementMessage', 'Transaction', 'Payout', 'Refund', 'Activity', 'IdentityVerification', 'BusinessVerification', 'User', 'FeeRecovery', 'ExceptionCase', 'StaffMember', 'ApprovalRequest', 'StaffAccessGrant', 'StaffSecurityPolicy', 'SupportThread', 'SupportMessage', 'Referral', 'ReferralWithdrawal', 'CashbackCredit'];
 const syncTables: Record<string, string> = {};
 for (const kind of liveKinds) {
   cfnResources.amplifyDynamoDbTables[kind].streamSpecification = { streamViewType: kind === 'Activity' ? StreamViewType.NEW_IMAGE : StreamViewType.NEW_AND_OLD_IMAGES };
@@ -133,11 +133,21 @@ onStream(backend.logDisputeStatus, tables['Dispute']);
 onStream(backend.scanChatMessage, tables['AgreementMessage'], [FilterCriteria.filter({ eventName: ['INSERT'] })]);
 
 // track-account-volume writes User + VolumeLedger atomically (DynamoDB transaction)
-const vol = backend.trackAccountVolume.resources.lambda as any;
-tables['User'].grantReadWriteData(vol);
-tables['VolumeLedger'].grantReadWriteData(vol);
-vol.addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
-vol.addEnvironment('VOLUME_TABLE_NAME', tables['VolumeLedger'].tableName);
+for (const fn of [backend.trackAccountVolume, backend.clientWrite, backend.flutterwaveProxy]) {
+  const vol = fn.resources.lambda as any;
+  tables['User'].grantReadWriteData(vol);
+  tables['VolumeLedger'].grantReadWriteData(vol);
+  vol.addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
+  vol.addEnvironment('VOLUME_TABLE_NAME', tables['VolumeLedger'].tableName);
+}
+
+// Referral credits and withdrawal debits use atomic ledger transactions.
+for (const fn of [backend.logAgreementStatus, backend.growthAction, backend.flutterwaveWebhook]) {
+  for (const [key, model] of Object.entries({ USER: 'User', REFERRAL: 'Referral', CASHBACK: 'CashbackCredit', WITHDRAWAL: 'ReferralWithdrawal' })) {
+    tables[model].grantReadWriteData(fn.resources.lambda);
+    (fn.resources.lambda as LambdaFn).addEnvironment(`${key}_TABLE_NAME`, tables[model].tableName);
+  }
+}
 
 // --- Activity notifications ---
 const pinpointId = pinpointAppId();

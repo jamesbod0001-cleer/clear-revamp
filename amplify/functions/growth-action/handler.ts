@@ -1,11 +1,12 @@
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/growth-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail, isParticipant } from '../shared/auth.utils';
-import { debitReferralBalance } from '../shared/conditional-update';
+import { bindReferral, claimWithdrawal, settleWithdrawal } from '../shared/referral-money';
+import { listAll } from '../shared/list-all';
 import { getAccessToken, getBaseUrl } from '../shared/flutterwave.client';
 import { nameMatchScore, NAME_MATCH_AUTO } from '../shared/name-match';
 import { refreshTrust } from '../shared/trust';
@@ -95,13 +96,16 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
     // ---------------- Onboarding (call once after sign-up) ----------------
     case 'onboard': {
       const { data: promos } = await client.models.Promo.promosByUser({ userId: sub });
-      if (!promos.some(x => x.kind === 'FIRST_FREE')) await client.models.Promo.create({ userId: sub, kind: 'FIRST_FREE', label: 'Your first transaction is fee-free', maxAmount: 100_000, usesLeft: 1, expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), participants: [sub] });
+      if (!promos.some(x => x.kind === 'FIRST_FREE')) await client.models.Promo.create({ id: `FIRST_FREE-${sub}`, userId: sub, kind: 'FIRST_FREE', label: 'Your first transaction is fee-free', maxAmount: 100_000, usesLeft: 1, expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), participants: [sub] });
       const code = String(p.referralCode ?? '').trim().toUpperCase();
-      if (code && !me!.referredByCode) {
-        const { data: [referrer] } = await client.models.User.list({ filter: { referralCode: { eq: code } }, limit: 1 });
+      const boundCode = me.referredByCode || code;
+      if (boundCode) {
+        const referrers = await listAll((nextToken) => client.models.User.list({ filter: { referralCode: { eq: boundCode } }, nextToken }));
+        const referrer = referrers.length === 1 ? referrers[0] : null;
         if (referrer && referrer.id !== sub) {
-          await client.models.User.update({ id: sub, referredByCode: code });
-          await client.models.Referral.create({ referrerId: referrer.id, refereeId: sub, code, status: 'JOINED', rewardAmount: 1000, refereeDiscount: 500, participants: [referrer.id, sub], createdAt: now });
+          const previous = await listAll((nextToken) => client.models.Referral.referralsByCode({ code: boundCode }, { nextToken }));
+          if (!previous.some(r => r.refereeId === sub)) await bindReferral(client, { id: `REFEREE-${sub}`, referrerId: referrer.id, refereeId: sub, code: boundCode,
+            status: 'JOINED', rewardAmount: 1000, refereeDiscount: 500, participants: [referrer.id, sub], createdAt: now });
         }
       }
       return out({ ok: true });
@@ -110,12 +114,12 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
     // ---------------- Referrals ----------------
     case 'referralSummary': {
       let code = me.referralCode;
-      if (!code) { code = `${(me.firstName ?? 'CLEER').replace(/[^A-Za-z]/g, '').slice(0, 5).toUpperCase()}${rand(3, '23456789')}`; await client.models.User.update({ id: sub, referralCode: code }); }
-      const { data: refs } = await client.models.Referral.referralsByReferrer({ referrerId: sub }, { sortDirection: 'DESC', limit: 200 });
+      if (!code) { code = `CLEER${createHash('sha256').update(sub).digest('hex').slice(0, 20).toUpperCase()}`; await client.models.User.update({ id: sub, referralCode: code }); }
+      const refs = await listAll((nextToken) => client.models.Referral.referralsByReferrer({ referrerId: sub }, { sortDirection: 'DESC', nextToken }));
       const names = await Promise.all(refs.map(async r => r.refereeId ? (await client.models.User.get({ id: r.refereeId })).data?.firstName ?? 'Friend' : 'Invited friend'));
       return out({
         code, earned: me.referralBalance ?? 0,
-        pending: refs.filter(r => r.status === 'JOINED').length * 1000,
+        pending: refs.filter(r => r.status === 'JOINED').reduce((sum, r) => sum + (r.rewardAmount ?? 1000), 0),
         referrals: refs.map((r, i) => ({ name: names[i], status: r.status, qualifyingAmount: r.qualifyingAmount, joinedAt: r.createdAt })),
       });
     }
@@ -126,24 +130,25 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       const legal = `${me.legalFirstName ?? me.firstName} ${me.legalLastName ?? me.lastName}`;
       const dest = dests.find(d => nameMatchScore(legal, d.accountName) >= NAME_MATCH_AUTO);
       if (!dest) fail('NO_PAYOUT_ACCOUNT', 'Add a payout bank account in your own name first.');
-      // Debit first (conditional on unchanged balance) so a double tap can't pay twice.
-      if (!(await debitReferralBalance(client, sub, amount))) fail('TRY_AGAIN', 'Please try again.');
-      const reference = `REF-${sub.replace(/-/g, '').slice(0, 20)}-${Date.now()}`;
-      const { data: w } = await client.models.ReferralWithdrawal.create({ userId: sub, amount, reference, status: 'PENDING', participants: [sub], createdAt: now });
+      const reference = `REF-${randomUUID()}`;
+      const w = { id: reference, userId: sub, amount, reference, status: 'PENDING', participants: [sub], createdAt: now };
+      if (!(await claimWithdrawal(client, w))) fail('TRY_AGAIN', 'Please try again.');
       const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
       try {
         const token = await getAccessToken({ clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!, clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!, businessEnv });
-        const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+        const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': reference };
         if (businessEnv !== 'prod') headers['X-Scenario-Key'] = 'scenario:successful';
         const res = await fetch(`${getBaseUrl(businessEnv)}/direct-transfers`, { method: 'POST', headers, body: JSON.stringify({ action: 'instant', type: 'bank', reference,
           payment_instruction: { source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: amount }, recipient: { bank: { account_number: dest!.accountNumber, code: dest!.bankCode } } } }) });
         const body: any = await res.json().catch(() => ({}));
         if (!res.ok || body.status === 'failed') throw new Error(body?.error?.message ?? body?.message ?? `HTTP ${res.status}`);
-        await client.models.ReferralWithdrawal.update({ id: w!.id, flutterwaveId: body.data?.id });
+        const updated = await client.models.ReferralWithdrawal.update({ id: w.id, flutterwaveId: body.data?.id });
+        if (updated.errors?.length) throw new Error('Could not persist transfer reference');
+        if (['SUCCESSFUL', 'SUCCEEDED', 'COMPLETED'].includes(String(body.data?.status).toUpperCase())) await settleWithdrawal(client, w, true);
       } catch (e: any) {
-        await client.models.ReferralWithdrawal.update({ id: w!.id, status: 'FAILED', failureReason: e.message });
-        await client.models.User.update({ id: sub, referralBalance: amount }); // give it back
-        fail('PAYOUT_FAILED', 'We couldn’t send your earnings. Your balance is unchanged — try again later.');
+        // A timeout can mean the bank accepted the transfer. Hold it for reconciliation instead of enabling a second withdrawal.
+        await client.models.ReferralWithdrawal.update({ id: w.id, failureReason: 'Provider confirmation pending; reconciliation required.' });
+        return out({ ok: true, message: 'Your withdrawal is awaiting provider confirmation. It is recorded and will not be sent twice.' });
       }
       return out({ ok: true, message: `₦${amount.toLocaleString()} is on its way to ${dest!.bankName}.` });
     }

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/home/activity_timeline/widgets/activity_details_screen.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer/ui/auth/abroad/abroad_signup_screens.dart';
@@ -269,7 +270,7 @@ class VerifyLinkRoute extends GoRouteData with $VerifyLinkRoute {
 @TypedStatefulShellRoute<ShellRouteData>(
   branches: [
     TypedStatefulShellBranch<HomeBranch>(routes: [
-      TypedGoRoute<HomeRoute>(path: '/home', routes: [TypedGoRoute<ActivityTimelineRoute>(path: 'activity_timeline')]),
+      TypedGoRoute<HomeRoute>(path: '/home', routes: [TypedGoRoute<ActivityTimelineRoute>(path: 'activity_timeline'), TypedGoRoute<ActivityDetailRoute>(path: 'activity/:id')]),
     ]),
     TypedStatefulShellBranch<AgreementsBranch>(routes: [
       TypedGoRoute<AgreementsRoute>(path: '/agreements', routes: [
@@ -404,7 +405,7 @@ class TrustedPersonRoute extends GoRouteData with $TrustedPersonRoute {
 class ReceiptRoute extends GoRouteData with $ReceiptRoute {
   final String id;
   final String counterparty;
-  const ReceiptRoute({required this.id, this.counterparty = 'the other party'});
+  const ReceiptRoute({required this.id, this.counterparty = ''});
   @override
   Widget build(BuildContext context, GoRouterState state) => ReceiptScreen(agreementId: id, counterpartyName: counterparty);
 }
@@ -536,4 +537,10 @@ class BusinessVerificationRoute extends GoRouteData with $BusinessVerificationRo
 class StorefrontRoute extends GoRouteData with $StorefrontRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => const MyStorefrontScreen();
+}
+
+class ActivityDetailRoute extends GoRouteData with $ActivityDetailRoute {
+  const ActivityDetailRoute({required this.id});
+  final String id;
+  @override Widget build(BuildContext context, GoRouterState state) => ActivityDetailsScreen(id: id);
 }

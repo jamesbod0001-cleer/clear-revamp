@@ -4,7 +4,7 @@ import type { Schema } from "../../data/resource";
 import { env } from '$amplify/env/flutterwave-proxy';
 import { Logger } from "@aws-lambda-powertools/logger";
 import { getBaseUrl, getAccessToken as fetchNewToken } from "../shared/flutterwave.client";
-import { guardFunding } from './limit-guard';
+import { guardFunding, recordPaymentCustomer } from './limit-guard';
 import { authorizeProxyRequest } from './proxy-policy';
 
 const logger = new Logger({ logLevel: "INFO", serviceName: "flutterwave-proxy" });
@@ -25,6 +25,7 @@ export const handler: Schema["flutterwaveProxy"]["functionHandler"] = async (eve
     throw error;
   }
   const { method, endpoint } = request;
+  if (method === 'POST' && endpoint === '/customers' && (!event.identity || JSON.parse(payload ?? '{}')?.meta?.cleer_id !== (event.identity as any).sub)) throw new Error('CUSTOMER_MUST_BE_CALLER');
 
   // v5: money-in calls must reference an agreement whose parties are within their account limits.
   // Throws "LIMIT_EXCEEDED|…" / "AGREEMENT_REQUIRED|…" — passed straight to the app.
@@ -32,6 +33,7 @@ export const handler: Schema["flutterwaveProxy"]["functionHandler"] = async (eve
 
   try {
     const responseData = await executeWithTokenRetry(method, endpoint, payload, cleanHeaders);
+    if (method === 'POST' && endpoint === '/customers') await recordPaymentCustomer((event.identity as any).sub, responseData?.data?.id);
     logger.info("Proxy request successful", { route });
     return JSON.stringify(responseData);
   } catch (error: any) {

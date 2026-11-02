@@ -106,7 +106,7 @@ extension AgreementUIExtensions on Agreement {
 
   String getDisplayTitle(BuildContext context, {required User? currentUser}) {
     final l10n = AppLocalizations.of(context)!;
-    String partnerName = counterparty(currentUser)?.fullName ?? tr.loading;
+    final partnerName = counterpartyName(currentUser);
     switch (status) {
       case AgreementStatus.draft:
       case AgreementStatus.awaitingRecipient:
@@ -114,17 +114,23 @@ extension AgreementUIExtensions on Agreement {
       case AgreementStatus.awaitingFunding:
         return l10n.awaitingPaymentStatus(description);
       default:
-        return l10n.agreementWith(partnerName);
+        return partnerName.isEmpty ? description : l10n.agreementWith(partnerName);
     }
+  }
+
+  String counterpartyName(User? user) {
+    final isBuyer = user?.id == (senderId ?? sender?.id);
+    final name = isBuyer ? (recipientName ?? recipient?.fullName) : (senderName ?? sender?.fullName);
+    return name?.trim().isNotEmpty == true ? name!.trim() : (isBuyer ? 'Seller not joined yet' : 'Buyer not joined yet');
   }
 
   User? counterparty(User? currentUser) {
     if (currentUser == null) return null;
-    return currentUser.id == sender?.id ? recipient : sender;
+    return currentUser.id == (senderId ?? sender?.id) ? recipient : sender;
   }
 
-  bool isSentBy(User? u) => u != null && sender?.id == u.id;
-  bool isReceivedBy(User? u) => u != null && recipient?.id == u.id;
+  bool isSentBy(User? u) => u != null && (senderId ?? sender?.id) == u.id;
+  bool isReceivedBy(User? u) => u != null && (recipientId ?? recipient?.id) == u.id;
 
   /// Single source of truth for "Action required" (previously inline in getActionWidget).
   bool needsActionFrom(User? currentUser) {

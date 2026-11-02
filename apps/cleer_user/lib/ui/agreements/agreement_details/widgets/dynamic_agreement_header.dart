@@ -73,8 +73,8 @@ class DynamicAgreementHeader extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final isSender = agreement.sender?.id == currentUser?.id;
-    final isRecipient = agreement.recipient?.id == currentUser?.id;
+    final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
 
     // STEP 1: Attempt to get a high-priority action card
     final actionCard = _getActionCard(isSender, isRecipient);
@@ -260,8 +260,8 @@ class AgreementActionBanner extends StatelessWidget {
   _BannerData? _getBannerData(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final amIInitiator = agreement.initiator?.id == currentUser?.id;
-    final isSender = agreement.sender?.id == currentUser?.id;
-    final isRecipient = agreement.recipient?.id == currentUser?.id;
+    final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
 
     final activeStatus = agreement.activeMilestoneStatus;
 

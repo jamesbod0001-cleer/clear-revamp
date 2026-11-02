@@ -1,3 +1,4 @@
+import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
@@ -22,14 +23,13 @@ class AgreementChatScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(agreementChatProvider(agreementId));
+    final async = ref.watch(agreementDetailsProvider(agreementId)).value?.chatAccepted == true ? ref.watch(agreementChatProvider(agreementId)) : const AsyncData<List<ChatMessage>>([]);
     final agreement = ref.watch(agreementDetailsProvider(agreementId)).value;
     final me = ref.watch(userProfileProvider).value;
     final c = useTextEditingController();
     final scroll = useScrollController();
     final sending = useState(false);
     useListenable(c);
-    final other = agreement == null ? null : (agreement.sender?.id == me?.id ? agreement.recipient : agreement.sender);
 
     useEffect(() {
       WidgetsBinding.instance.addPostFrameCallback((_) { if (scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent); });
@@ -38,7 +38,7 @@ class AgreementChatScreen extends HookConsumerWidget {
 
     Future<void> send({String? photoKey}) async {
       final participants = agreement?.participants ?? [];
-      if (participants.isEmpty) return;
+      if (participants.isEmpty || agreement?.canSendChat != true) return;
       final body = c.text.trim();
       if (body.isEmpty && photoKey == null) return;
       sending.value = true;
@@ -55,7 +55,7 @@ class AgreementChatScreen extends HookConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(other?.firstName ?? tr.chat, style: context.typo.titleMedium),
+        Text(agreement?.counterpartyName(me).isNotEmpty == true ? agreement!.counterpartyName(me) : tr.chat, style: context.typo.titleMedium),
         if (agreement != null) Text(agreement.description, style: context.typo.bodySmall, overflow: TextOverflow.ellipsis),
       ])),
       body: Column(children: [
@@ -69,21 +69,21 @@ class AgreementChatScreen extends HookConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text(failureText(e))),
           data: (msgs) => msgs.isEmpty
-              ? Center(child: Text(tr.sayHelloAndAgreeOnDelivery, style: context.typo.bodyMedium))
+              ? Center(child: Text(agreement?.chatAccepted == true ? tr.sayHelloAndAgreeOnDelivery : tr.chatOpensAfterAcceptance, style: context.typo.bodyMedium))
               : ListView.builder(controller: scroll, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: msgs.length, itemBuilder: (_, i) => _Msg(m: msgs[i], mine: msgs[i].senderId == me?.id)),
         )),
         SafeArea(top: false, child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
           child: Row(children: [
-            IconButton(icon: const Icon(Icons.add_a_photo_outlined), onPressed: sending.value ? null : () async {
+            IconButton(icon: const Icon(Icons.add_a_photo_outlined), onPressed: sending.value || agreement?.canSendChat != true ? null : () async {
               final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 80);
               if (f == null) return;
               final key = await ref.uploadProof(f, folder: 'deliveries', scope: 'chat-$agreementId');
               await send(photoKey: key);
             }),
-            Expanded(child: TextField(controller: c, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr.message))),
+            Expanded(child: TextField(controller: c, enabled: agreement?.canSendChat == true, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: tr.message))),
             const Gap(6),
-            IconButton.filled(onPressed: c.text.trim().isEmpty || sending.value ? null : () => send(), icon: const Icon(Icons.send)),
+            IconButton.filled(onPressed: c.text.trim().isEmpty || sending.value || agreement?.canSendChat != true ? null : () => send(), icon: const Icon(Icons.send)),
           ]),
         )),
       ]),

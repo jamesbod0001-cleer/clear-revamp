@@ -61,6 +61,7 @@ export const BusinessVerification = a.model({
 
 /** One row per (agreement, user) the first time it is FUNDED. id = `${agreementId}#${userId}` → idempotent. */
 export const VolumeLedger = a.model({
+  status: a.enum(['RESERVED', 'COUNTED', 'RELEASED']),
   id: a.id().required(),
   userId: a.id().required(),
   agreementId: a.id().required(),

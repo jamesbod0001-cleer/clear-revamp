@@ -1,7 +1,9 @@
 import { formatCurrency } from '../shared/currency.utils';
 import { createActivityRecord } from '../shared/activity.utils';
 import { cashbackFor, feeShares } from '../shared/level-perks';
-import { creditReferralBalance, updateAgreementIf, updateReferralIfStatus } from '../shared/conditional-update';
+import { updateAgreementIf } from '../shared/conditional-update';
+import { awardReferral, awardCashback } from '../shared/referral-money';
+import { listAll } from '../shared/list-all';
 import { DynamoDBStreamHandler } from 'aws-lambda';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Amplify } from 'aws-amplify';
@@ -28,14 +30,12 @@ async function qualifyReferral(userId: string, ag: any) {
   if (ag.amount < 10_000) return;
   const { data: u } = await client.models.User.get({ id: userId });
   if (!u?.referredByCode) return;
-  const { data: refs } = await client.models.Referral.referralsByCode({ code: u.referredByCode });
+  const refs = await listAll((nextToken) => client.models.Referral.referralsByCode({ code: u.referredByCode! }, { nextToken }));
   const r = refs.find(x => x.refereeId === userId && x.status === 'JOINED');
   if (!r) return;
-  if (r.referrerId === ag.senderId || r.referrerId === ag.recipientId) { await client.models.Referral.update({ id: r.id, status: 'REJECTED' }); return; } // self-dealing
-  // Conditional on JOINED, so a redelivered stream record or a second agreement can't reward twice.
-  if (!(await updateReferralIfStatus(client, { id: r.id, status: 'QUALIFIED', qualifyingAgreementId: ag.id, qualifyingAmount: ag.amount }, 'JOINED'))) return;
-  if (!(await creditReferralBalance(client, r.referrerId, r.rewardAmount ?? 1000))) { logger.error('REFERRAL_CREDIT_FAILED', { referralId: r.id }); throw new Error('Referral credit failed'); }
-  await client.models.Referral.update({ id: r.id, status: 'PAID' });
+  // A deal with the referrer does not qualify, but a later genuine deal still can.
+  if ([ag.senderId, ag.recipientId].includes(r.referrerId)) return;
+  await awardReferral(client, r, ag);
 }
 
 /** Fee cashback for Silver and above, credited to the withdrawable balance. Row id makes it once per person per deal. */
@@ -46,9 +46,8 @@ async function payCashback(ag: any) {
     const { data: u } = await client.models.User.get({ id: userId });
     const amount = cashbackFor(u?.level, fee, ag.feeWaived);
     if (amount <= 0) continue;
-    const { errors } = await client.models.CashbackCredit.create({ id: `CB-${ag.id}-${userId}`, userId, agreementId: ag.id, amount, level: u!.level, participants: [userId], createdAt: new Date().toISOString() });
-    if (errors?.length) continue; // already paid
-    if (!(await creditReferralBalance(client, userId, amount))) { logger.error('REFERRAL_CREDIT_FAILED', { agreementId: ag.id, userId }); continue; }
+    const credited = await awardCashback(client, { id: `CB-${ag.id}-${userId}`, userId, agreementId: ag.id, amount, level: u!.level, participants: [userId], createdAt: new Date().toISOString() });
+    if (!credited) continue;
     await createActivityRecord(client, userId, 'PAYMENT', 'Cashback earned', `${formatCurrency(amount, ag.currency)} fee cashback for your ${String(u!.level).toLowerCase()} level. Withdraw it from Referrals.`, ag.id);
   }
 }
@@ -72,12 +71,15 @@ export const handler: DynamoDBStreamHandler = async (event) => {
 
       if (n.status === 'RELEASED' && o?.status !== 'RELEASED'
         && await updateAgreementIf(client, { id: n.id, completionCountedAt: new Date().toISOString() }, { completionCountedAt: { attributeExists: false } })) {
-        for (const uid of [n.senderId, n.recipientId].filter(Boolean)) { await bumpCompleted(uid); await qualifyReferral(uid, n); }
-        await payCashback(n);
+        for (const uid of [n.senderId, n.recipientId].filter(Boolean)) await bumpCompleted(uid);
         if (n.storefrontListingId) {
           const { data: l } = await client.models.Listing.get({ id: n.storefrontListingId });
           if (l) await client.models.Listing.update({ id: l.id, soldCount: (l.soldCount ?? 0) + 1, ...(l.stock != null ? { stock: Math.max(0, l.stock - 1) } : {}) });
         }
+      }
+      if (n.status === 'RELEASED' && o?.status !== 'RELEASED') {
+        for (const uid of [n.senderId, n.recipientId].filter(Boolean)) await qualifyReferral(uid, n);
+        await payCashback(n);
       }
       // Dispute decided → refresh trust for both (lostDisputes may have changed).
       if (o?.status === 'DISPUTED' && n.status !== 'DISPUTED') {

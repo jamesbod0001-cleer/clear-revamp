@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
@@ -48,6 +49,14 @@ class UserActivities extends _$UserActivities {
 
     // Initial Fetch (Page 1)
     final result = await repository.getUserActivities(userId: user.id);
+    if (ref.mounted) attachLiveRefresh(ref, () async {
+      final fresh = (await repository.getUserActivities(userId: user.id)).getOrThrow();
+      if (!ref.mounted) return;
+      final current = state.value;
+      final rows = {for (final a in [...?current?.items, ...fresh.items]) a.id: a}.values.toList()
+        ..sort((a, b) => (b.createdAt ?? DateTime(1970)).compareTo(a.createdAt ?? DateTime(1970)));
+      state = AsyncData(fresh.copyWith(items: rows, hasNextPage: current?.hasNextPage == true || fresh.hasNextPage, nextRequest: current?.nextRequest ?? fresh.nextRequest));
+    }, interval: const Duration(seconds: 10), onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 
@@ -83,7 +92,9 @@ class UserActivities extends _$UserActivities {
   }
 
   /// Called by the UI when the user scrolls to the bottom of the feed
+  bool _loadingMore = false;
   Future<void> loadMore() async {
+    if (_loadingMore) return;
     final currentList = state.value;
 
     // Guard: If we are already loading, or there's no next page, do nothing
@@ -96,18 +107,21 @@ class UserActivities extends _$UserActivities {
 
     final repository = ref.read(activityRepositoryProvider);
 
+    _loadingMore = true;
     final result = await repository.getUserActivities(
       userId: user.id,
       nextRequest: currentList.nextRequest, // Pass the token to Amplify
     );
 
+    _loadingMore = false;
+    if (!ref.mounted) return;
     if (result.isSuccess()) {
       final nextPage = result.getOrThrow();
 
       // Append the new page to the bottom of the existing items
       state = AsyncData(
         PaginatedList(
-          items: [...currentList.items, ...nextPage.items],
+          items: {for (final a in [...?state.value?.items, ...nextPage.items]) a.id: a}.values.toList(),
           hasNextPage: nextPage.hasNextPage,
           nextRequest: nextPage.nextRequest,
         ),

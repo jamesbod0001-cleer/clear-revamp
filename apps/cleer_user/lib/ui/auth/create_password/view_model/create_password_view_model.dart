@@ -15,6 +15,7 @@ class CreatePasswordViewModel extends _$CreatePasswordViewModel {
   Future<void> createPassword({
     required String phoneNumber,
     required String password,
+    String? firstName, String? lastName,
   }) async {
     _log.info('Attempting to create password');
     state = const AsyncValue.loading();
@@ -24,6 +25,7 @@ class CreatePasswordViewModel extends _$CreatePasswordViewModel {
           .confirmSignUpAndSetPassword(
             phoneNumber: phoneNumber,
             password: password,
+            firstName: firstName, lastName: lastName,
           );
       return await result.fold(
         (onSuccess) {

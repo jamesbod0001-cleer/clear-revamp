@@ -194,6 +194,9 @@ class VerifyIdentityScreen extends HookConsumerWidget {
               header,
               const Gap(20),
               Expanded(child: body),
+              if (signup && !verified && ref.read(abroadSignupProvider) == null && step.value != _Step.submitting)
+                TextButton(onPressed: () => CreatePasswordRoute(phoneNumber: user?.phoneNumber ?? '', redirectTo: redirectTo).go(context), child: const Text('Verify later · transact below ₦10,000 in total')),
+              if (signup) const Gap(12),
             ],
           ),
         ),

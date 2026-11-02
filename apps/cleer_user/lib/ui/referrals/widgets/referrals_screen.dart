@@ -34,10 +34,10 @@ class ReferralsScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: context.color.primary, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr.youVeEarned, style: context.typo.titleSmall.copyWith(color: context.color.green900)),
+              Text('Available to withdraw', style: context.typo.titleSmall.copyWith(color: context.color.green900)),
               const Gap(6),
               Text('₦${n.format(s.earned)}', style: context.typo.headlineLarge.copyWith(color: context.color.green1000)),
-              Text(tr.friendsPending('${s.referrals.length}', '${n.format(s.pending)}'),
+              Text(tr.friendsPending('${s.referrals.where((r) => r.status == ReferralStatus.joined).length}', '${n.format(s.pending)}'),
                   style: context.typo.bodySmall.copyWith(color: context.color.green900)),
               const Gap(14),
               Row(children: [
@@ -81,7 +81,9 @@ class ReferralsScreen extends ConsumerWidget {
                     _ => tr.completedTransaction('${n.format(r.qualifyingAmount ?? 0)}'),
                   }),
                   trailing: Text(switch (r.status) {
-                    ReferralStatus.qualified || ReferralStatus.paid => tr.earned1000,
+                    ReferralStatus.paid => tr.earned1000,
+                    ReferralStatus.qualified => tr.pending,
+                    ReferralStatus.rejected => 'Not eligible',
                     ReferralStatus.joined => tr.pending,
                     ReferralStatus.invited => tr.invited,
                   }),
