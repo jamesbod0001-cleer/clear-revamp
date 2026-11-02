@@ -1,3 +1,5 @@
+import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from 'aws-cdk-lib/custom-resources';
+import { Table } from 'aws-cdk-lib/aws-dynamodb';
 import { publishLiveChange } from './functions/publish-live-change/resource';
 import { cognitoCustomSms } from './functions/cognito-custom-sms/resource';
 import { defineBackend } from '@aws-amplify/backend';
@@ -97,17 +99,26 @@ for (const t of ['Agreement', 'Milestone', 'Dispute', 'AgreementMessage']) {
 }
 const tables = backend.data.resources.tables;
 installWriteGuard({ apiId: backend.data.apiId, resolvers: cfnResources.cfnResolvers, tables });
+// Amplify's custom-table output can retain a disabled ARN after a stream-format change.
+// Resolve Activity's active ARN from DynamoDB, without rotating its existing stream.
+const currentActivityStream = new AwsCustomResource(Stack.of(backend.data.resources.graphqlApi), 'CurrentActivityStream', {
+  onUpdate: { service: 'DynamoDB', action: 'describeTable', parameters: { TableName: tables['Activity'].tableName }, physicalResourceId: PhysicalResourceId.of('CurrentActivityStream-v1') },
+  policy: AwsCustomResourcePolicy.fromSdkCalls({ resources: [tables['Activity'].tableArn] }), installLatestAwsSdk: false,
+});
+const activityStreamTable = Table.fromTableAttributes(Stack.of(backend.data.resources.graphqlApi), 'CurrentActivityStreamTable', {
+  tableArn: tables['Activity'].tableArn, tableStreamArn: currentActivityStream.getResponseField('Table.LatestStreamArn'),
+});
 const anyModification = FilterCriteria.filter({ eventName: FilterRule.or('INSERT', 'MODIFY') });
 const onStream = (fn: any, table: any, filters = [anyModification]) =>
-  fn.resources.lambda.addEventSource(new DynamoEventSource(table, { startingPosition: StartingPosition.LATEST, filters, bisectBatchOnError: true, retryAttempts: 5 }));
+  fn.resources.lambda.addEventSource(new DynamoEventSource(table === tables['Activity'] ? activityStreamTable : table, { startingPosition: StartingPosition.LATEST, filters, bisectBatchOnError: true, retryAttempts: 5 }));
 
 // Publish scoped invalidations from committed table changes, including conditional/IAM writes.
 const liveKinds = ['StatusHistory', 'Agreement', 'Milestone', 'Shipment', 'DeliveryEvent', 'Dispute', 'DisputeEvidence', 'DisputeMessage', 'AgreementMessage', 'Transaction', 'Payout', 'Refund', 'Activity', 'IdentityVerification', 'BusinessVerification', 'User', 'FeeRecovery', 'ExceptionCase', 'StaffMember', 'ApprovalRequest', 'StaffAccessGrant', 'StaffSecurityPolicy', 'SupportThread', 'SupportMessage'];
 const syncTables: Record<string, string> = {};
 for (const kind of liveKinds) {
-  cfnResources.amplifyDynamoDbTables[kind].streamSpecification = { streamViewType: StreamViewType.NEW_AND_OLD_IMAGES };
+  cfnResources.amplifyDynamoDbTables[kind].streamSpecification = { streamViewType: kind === 'Activity' ? StreamViewType.NEW_IMAGE : StreamViewType.NEW_AND_OLD_IMAGES };
   syncTables[tables[kind].tableName] = kind;
-  onStream(backend.publishLiveChange, tables[kind], [FilterCriteria.filter({ eventName: FilterRule.or('INSERT', 'MODIFY', 'REMOVE') })]);
+  onStream(backend.publishLiveChange, tables[kind], [FilterCriteria.filter({ eventName: kind === 'Activity' ? FilterRule.or('INSERT', 'MODIFY') : FilterRule.or('INSERT', 'MODIFY', 'REMOVE') })]);
 }
 (backend.publishLiveChange.resources.lambda as LambdaFn).addEnvironment('SYNC_TABLE_KINDS', JSON.stringify(syncTables));
 cfnResources.amplifyDynamoDbTables['LiveChange'].timeToLiveAttribute = { attributeName: 'expiresAt', enabled: true };
@@ -131,7 +142,7 @@ vol.addEnvironment('VOLUME_TABLE_NAME', tables['VolumeLedger'].tableName);
 // --- Activity notifications ---
 const pinpointId = pinpointAppId();
 const { region, account } = Stack.of(backend.data.resources.graphqlApi);
-cfnResources.amplifyDynamoDbTables['Activity'].streamSpecification = { streamViewType: StreamViewType.NEW_AND_OLD_IMAGES };
+cfnResources.amplifyDynamoDbTables['Activity'].streamSpecification = { streamViewType: StreamViewType.NEW_IMAGE };
 tables['User'].grantReadData(backend.dispatchActivityNotification.resources.lambda);
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
 tables['NotificationDelivery'].grantReadWriteData(backend.dispatchActivityNotification.resources.lambda);

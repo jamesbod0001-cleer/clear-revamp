@@ -49,7 +49,7 @@ for(const action of ['pickup','onway','delivered','problem'])document.getElement
 function stop(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;document.getElementById('stop').hidden=true;}document.getElementById('stop').onclick=stop;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else send('get');});
 document.getElementById('location').onclick=()=>{if(!navigator.geolocation){message.textContent='Location is not available on this device.';return;}if(watch!==null)return;watch=navigator.geolocation.watchPosition(p=>{if(Date.now()-last<15000||busy)return;last=Date.now();send('location',{lat:p.coords.latitude,lng:p.coords.longitude,accuracyM:p.coords.accuracy});},()=>{message.textContent='Location permission was not granted.';stop();},{enableHighAccuracy:true,maximumAge:10000});document.getElementById('stop').hidden=false;};
-const poll=setInterval(()=>{if(!document.hidden&&!busy)send('get');},5000);window.addEventListener('pagehide',()=>{stop();clearInterval(poll);});send('get');
+const poll=setInterval(()=>{if(!document.hidden&&!busy)send('get');},5000);window.addEventListener('pagehide',stop);window.addEventListener('pageshow',()=>{if(!document.hidden)send('get');});send('get');
 
 </script></body></html>` };
 }
