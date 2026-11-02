@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'dart:async';
 
@@ -48,6 +49,10 @@ class AgreementMilestones extends _$AgreementMilestones {
     ref.onDispose(() => _updateSub?.cancel());
 
     final result = await repository.getMilestonesByAgreement(agreementId);
+    if (ref.mounted) attachLiveRefresh(ref, () async {
+      final value = (await repository.getMilestonesByAgreement(agreementId)).getOrThrow();
+      if (ref.mounted) state = AsyncData(_sort(value));
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
     return _sort(result.getOrThrow());
   }
 

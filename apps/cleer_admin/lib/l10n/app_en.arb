@@ -795,5 +795,6 @@
   "staffPhoneVerificationOptional": "Staff access uses your verified email and authenticator app. You do not need to move a phone number from a customer account.",
   "continueToStaffSetup": "Continue to staff setup",
   "scanAuthenticatorQr": "Scan with Google Authenticator, Microsoft Authenticator, or another authenticator app.",
-  "cannotScanAuthenticatorQr": "Can’t scan? Enter the key manually"
+  "cannotScanAuthenticatorQr": "Can’t scan? Enter the key manually",
+  "revealedDataRefreshNotice": "Revealed details refresh on demand. Hide details to resume automatic updates."
 }

@@ -10,8 +10,8 @@ part 'amplify_v5_service_client.g.dart';
 
 const _shipmentFields = 'id agreementId method status provider trackingUrl riderName riderPhone riderRef busCompany originPark destinationPark waybillNumber packingVideoKey meetupPlace { name address lat lng kind } meetupAt eta lastLat lastLng lastLocationAt deliveredAt confirmedAt';
 const _eventFields = 'id shipmentId agreementId type source note mediaKeys lat lng occurredAt hash';
-const _chatFields = 'id agreementId senderId kind body photo { key width height } flagged createdAt';
-const _disputeFields = 'id agreementId reason status stage respondentId raisedById respondBy decision decisionNote isLateClaim';
+const _chatFields = 'id agreementId senderId kind body photo { key width height } flagged createdAt participants';
+const _disputeFields = 'createdAt id agreementId reason status stage respondentId raisedById respondBy decision decisionNote isLateClaim';
 const _storeFields = 'id ownerId handle name bio city whatsapp instagram status isRegisteredBusiness views';
 const _listingFields = 'id storefrontId ownerId title description price category photos { key } stock deliveryMethods active soldCount';
 
@@ -44,10 +44,24 @@ class AmplifyV5ServiceClient {
     throw i > 0 ? BackendException(raw.substring(i + 1), code: raw.substring(0, i)) : BackendException(raw);
   }
 
-  Stream<Map<String, dynamic>> _sub(String doc, String root, Map<String, dynamic> vars) => _api
-      .subscribe(GraphQLRequest<String>(document: doc, variables: vars, authorizationMode: APIAuthorizationType.userPools))
-      .where((e) => e.data != null)
-      .map((e) => (jsonDecode(e.data!) as Map<String, dynamic>)[root] as Map<String, dynamic>);
+  Stream<Map<String, dynamic>> _sub(String doc, String root, Map<String, dynamic> vars) async* {
+    await for (final event in _api.subscribe(GraphQLRequest<String>(document: doc, variables: vars, authorizationMode: APIAuthorizationType.userPools))) {
+      _check(event);
+      final value = (jsonDecode(event.data!) as Map)[root];
+      if (value is Map) yield Map<String, dynamic>.from(value);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _list(String document, String root, Map<String, dynamic> variables) async {
+    final items = <Map<String, dynamic>>[];
+    String? token;
+    do {
+      final page = await _run(document, root, {...variables, 'nextToken': token});
+      items.addAll(List<Map<String, dynamic>>.from((page as Map)['items'] ?? []));
+      token = page['nextToken'] as String?;
+    } while (token != null);
+    return items;
+  }
 
   // ---- limits / identity ----
   Future<Map<String, dynamic>> getAccountLimit() async => Map<String, dynamic>.from(await _run(
@@ -89,17 +103,14 @@ class AmplifyV5ServiceClient {
     return Map<String, dynamic>.from(r is Map ? r : {'ok': true});
   }
   Future<List<Map<String, dynamic>>> disputesByAgreement(String agreementId) async {
-    final r = await _run('query Q(\$a: ID!) { disputesByAgreementId(agreementId: \$a) { items { $_disputeFields } } }', 'disputesByAgreementId', {'a': agreementId});
-    return List<Map<String, dynamic>>.from(r['items']);
+    final rows = await _list('query Q(\$a: ID!, \$nextToken: String) { disputesByAgreementId(agreementId: \$a, nextToken: \$nextToken) { items { $_disputeFields } nextToken } }', 'disputesByAgreementId', {'a': agreementId});
+    rows.sort((a, b) => (a['createdAt'] as String? ?? '').compareTo(b['createdAt'] as String? ?? ''));
+    return rows;
   }
-  Future<List<Map<String, dynamic>>> evidence(String disputeId) async {
-    final r = await _run(r'query Q($d: ID!) { evidenceByDispute(disputeId: $d, sortDirection: ASC) { items { id side kind key note createdAt } } }', 'evidenceByDispute', {'d': disputeId});
-    return List<Map<String, dynamic>>.from(r['items']);
-  }
-  Future<List<Map<String, dynamic>>> disputeMessages(String disputeId) async {
-    final r = await _run(r'query Q($d: ID!) { messagesByDispute(disputeId: $d, sortDirection: ASC) { items { id senderId senderRole senderName body createdAt } } }', 'messagesByDispute', {'d': disputeId});
-    return List<Map<String, dynamic>>.from(r['items']);
-  }
+  Future<List<Map<String, dynamic>>> evidence(String disputeId) => _list(
+    r'query Q($d: ID!, $nextToken: String) { evidenceByDispute(disputeId: $d, sortDirection: ASC, nextToken: $nextToken) { items { id side kind key note createdAt } nextToken } }', 'evidenceByDispute', {'d': disputeId});
+  Future<List<Map<String, dynamic>>> disputeMessages(String disputeId) => _list(
+    r'query Q($d: ID!, $nextToken: String) { messagesByDispute(disputeId: $d, sortDirection: ASC, nextToken: $nextToken) { items { id senderId senderRole senderName body createdAt } nextToken } }', 'messagesByDispute', {'d': disputeId});
   Stream<Map<String, dynamic>> onDisputeMessage(String disputeId) => _sub(
       r'subscription S($f: ModelSubscriptionDisputeMessageFilterInput) { onCreateDisputeMessage(filter: $f) { id senderId senderRole senderName body createdAt } }', 'onCreateDisputeMessage', {'f': {'disputeId': {'eq': disputeId}}});
 
@@ -135,10 +146,8 @@ class AmplifyV5ServiceClient {
   }
 
   // ---- chat ----
-  Future<List<Map<String, dynamic>>> chat(String agreementId) async {
-    final r = await _run('query Q(\$a: ID!) { messagesByAgreement(agreementId: \$a, sortDirection: ASC, limit: 500) { items { $_chatFields } } }', 'messagesByAgreement', {'a': agreementId});
-    return List<Map<String, dynamic>>.from(r['items']);
-  }
+  Future<List<Map<String, dynamic>>> chat(String agreementId) => _list(
+    'query Q(\$a: ID!, \$nextToken: String) { messagesByAgreement(agreementId: \$a, sortDirection: ASC, nextToken: \$nextToken, limit: 200) { items { $_chatFields } nextToken } }', 'messagesByAgreement', {'a': agreementId});
   Future<Map<String, dynamic>> sendChat(Map<String, dynamic> input) async => Map<String, dynamic>.from(await _run(
       'mutation C(\$input: CreateAgreementMessageInput!) { createAgreementMessage(input: \$input) { $_chatFields } }', 'createAgreementMessage', {'input': input}, true));
   Stream<Map<String, dynamic>> onChat(String agreementId) => _sub(

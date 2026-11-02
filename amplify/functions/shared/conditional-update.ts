@@ -1,6 +1,6 @@
 // The generated client's model.update ignores conditions, so this calls the mutation directly.
 const UPDATE_IF = /* GraphQL */ `mutation UpdateAgreementIf($input: UpdateAgreementInput!, $condition: ModelAgreementConditionInput) {
-  updateAgreement(input: $input, condition: $condition) { id status }
+  updateAgreement(input: $input, condition: $condition) { id status participants updatedAt }
 }`;
 
 /** Writes only if the stored status still matches. Returns false when another write got there first. */

@@ -1,3 +1,4 @@
+import { publishLiveChange } from './functions/publish-live-change/resource';
 import { cognitoCustomSms } from './functions/cognito-custom-sms/resource';
 import { defineBackend } from '@aws-amplify/backend';
 import { auth } from './auth/resource';
@@ -55,7 +56,7 @@ import { pinpointAppId, pushEnabled } from './config';
 import { CfnWebACL, CfnWebACLAssociation } from 'aws-cdk-lib/aws-wafv2';
 
 const backend = defineBackend({
-  auth, data, storage,
+  auth, data, storage, publishLiveChange,
   logAgreementStatus, logMilestoneStatus, logDisputeStatus, flutterwaveWebhook, previewAgreement,
   generateAgreementActivity, dispatchActivityNotification, syncMilestoneToAgreement, processPayouts, processRefund,
   evaluateDeadlines, supportAiAgent,
@@ -100,6 +101,17 @@ const anyModification = FilterCriteria.filter({ eventName: FilterRule.or('INSERT
 const onStream = (fn: any, table: any, filters = [anyModification]) =>
   fn.resources.lambda.addEventSource(new DynamoEventSource(table, { startingPosition: StartingPosition.LATEST, filters, bisectBatchOnError: true, retryAttempts: 5 }));
 
+// Publish scoped invalidations from committed table changes, including conditional/IAM writes.
+const liveKinds = ['StatusHistory', 'Agreement', 'Milestone', 'Shipment', 'DeliveryEvent', 'Dispute', 'DisputeEvidence', 'DisputeMessage', 'AgreementMessage', 'Transaction', 'Payout', 'Refund', 'Activity', 'IdentityVerification', 'BusinessVerification', 'User', 'FeeRecovery', 'ExceptionCase', 'StaffMember', 'ApprovalRequest', 'StaffAccessGrant', 'StaffSecurityPolicy', 'SupportThread', 'SupportMessage'];
+const syncTables: Record<string, string> = {};
+for (const kind of liveKinds) {
+  cfnResources.amplifyDynamoDbTables[kind].streamSpecification = { streamViewType: StreamViewType.NEW_AND_OLD_IMAGES };
+  syncTables[tables[kind].tableName] = kind;
+  onStream(backend.publishLiveChange, tables[kind], [FilterCriteria.filter({ eventName: FilterRule.or('INSERT', 'MODIFY', 'REMOVE') })]);
+}
+(backend.publishLiveChange.resources.lambda as LambdaFn).addEnvironment('SYNC_TABLE_KINDS', JSON.stringify(syncTables));
+cfnResources.amplifyDynamoDbTables['LiveChange'].timeToLiveAttribute = { attributeName: 'expiresAt', enabled: true };
+
 onStream(backend.logAgreementStatus, tables['Agreement']);
 onStream(backend.generateAgreementActivity, tables['Agreement']);
 onStream(backend.processRefund, tables['Agreement']);
@@ -119,7 +131,7 @@ vol.addEnvironment('VOLUME_TABLE_NAME', tables['VolumeLedger'].tableName);
 // --- Activity notifications ---
 const pinpointId = pinpointAppId();
 const { region, account } = Stack.of(backend.data.resources.graphqlApi);
-cfnResources.amplifyDynamoDbTables['Activity'].streamSpecification = { streamViewType: StreamViewType.NEW_IMAGE };
+cfnResources.amplifyDynamoDbTables['Activity'].streamSpecification = { streamViewType: StreamViewType.NEW_AND_OLD_IMAGES };
 tables['User'].grantReadData(backend.dispatchActivityNotification.resources.lambda);
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
 tables['NotificationDelivery'].grantReadWriteData(backend.dispatchActivityNotification.resources.lambda);

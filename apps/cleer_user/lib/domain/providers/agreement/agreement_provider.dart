@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
@@ -22,6 +23,7 @@ part 'agreement_provider.g.dart';
 @Riverpod(keepAlive: true, retry: noRetry)
 class UserOngoingAgreements extends _$UserOngoingAgreements {
   StreamSubscription? _updateSub;
+  LiveRefreshController? _liveRefresh;
 
   final _log = AmplifyLogger('UserOngoingAgreements');
 
@@ -51,6 +53,10 @@ class UserOngoingAgreements extends _$UserOngoingAgreements {
     ref.onDispose(() => _updateSub?.cancel());
 
     final result = await repository.getUserOngoingAgreements();
+    if (ref.mounted) _liveRefresh = attachLiveRefresh(ref, () async {
+      final value = (await repository.getUserOngoingAgreements()).getOrThrow();
+      if (ref.mounted) state = AsyncData(_sort(value));
+    }, interval: const Duration(seconds: 10), onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
     return _sort(result.getOrThrow());
   }
 
@@ -65,40 +71,7 @@ class UserOngoingAgreements extends _$UserOngoingAgreements {
         );
   }
 
-  Future<void> _handleUpdate(Agreement incompleteItem) async {
-    final repository = ref.read(agreementRepositoryProvider);
-    final agreementResult = await repository.getAgreement(incompleteItem.id!);
-    if (!ref.mounted) return;
-
-    if (agreementResult.isError()) return;
-    final updatedItem = agreementResult.getOrNull()!;
-
-    final currentList = state.value ?? [];
-    final oldItem = currentList.singleWhereOrNull(
-      (i) => i.id == updatedItem.id,
-    );
-
-    final isOngoing = _isOngoing(updatedItem.status);
-    final isTerminal = _isTerminal(updatedItem.status);
-
-    List<Agreement> newList;
-
-    if (oldItem == null) {
-      if (!isOngoing) return;
-      newList = [updatedItem, ...currentList];
-    } else {
-      if (isOngoing) {
-        newList = currentList
-            .map((i) => i.id == updatedItem.id ? updatedItem : i)
-            .toList();
-      } else if (isTerminal) {
-        newList = currentList.where((i) => i.id != updatedItem.id).toList();
-      } else {
-        newList = currentList;
-      }
-    }
-    state = AsyncData(_sort(newList));
-  }
+  Future<void> _handleUpdate(Agreement item) async { _liveRefresh?.notify(); }
 
   // Helpers to keep build() clean
   List<Agreement> _sort(List<Agreement> list) =>
@@ -124,6 +97,7 @@ class UserOngoingAgreements extends _$UserOngoingAgreements {
 @Riverpod(keepAlive: true, retry: noRetry)
 class UserCompletedAgreements extends _$UserCompletedAgreements {
   StreamSubscription? _updateSub;
+  LiveRefreshController? _liveRefresh;
   final _log = AmplifyLogger('UserCompletedAgreements');
 
   @override
@@ -149,6 +123,15 @@ class UserCompletedAgreements extends _$UserCompletedAgreements {
     ref.onDispose(() => _updateSub?.cancel());
 
     final result = await repository.getUserCompletedAgreements();
+    if (ref.mounted) _liveRefresh = attachLiveRefresh(ref, () async {
+      final fresh = (await repository.getUserCompletedAgreements()).getOrThrow();
+      if (!ref.mounted) return;
+      final current = state.value;
+      final byId = {for (final a in [...?current?.items, ...fresh.items]) a.id: a};
+      state = AsyncData(fresh.copyWith(items: byId.values.toList(),
+        hasNextPage: current?.hasNextPage == true || fresh.hasNextPage,
+        nextRequest: current?.nextRequest ?? fresh.nextRequest));
+    }, interval: const Duration(seconds: 10), onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 
@@ -163,46 +146,7 @@ class UserCompletedAgreements extends _$UserCompletedAgreements {
         );
   }
 
-  Future<void> _handleUpdate(Agreement incompleteItem) async {
-    final repository = ref.read(agreementRepositoryProvider);
-    final agreementResult = await repository.getAgreement(incompleteItem.id!);
-    if (!ref.mounted) return;
-
-    if (agreementResult.isError()) return;
-    final updatedItem = agreementResult.getOrNull()!;
-
-    final currentList = state.value;
-    if (currentList == null) return;
-
-    final isReleased = [AgreementStatus.released, AgreementStatus.cancelled, AgreementStatus.rejected].contains(updatedItem.status);
-
-    if (!isReleased) {
-      // Remove agreements that return to an open state.
-      final exists = currentList.items.any((i) => i.id == updatedItem.id);
-      if (exists) {
-        final newItems = currentList.items
-            .where((i) => i.id != updatedItem.id)
-            .toList();
-        state = AsyncData(currentList.copyWith(items: newItems));
-      }
-      return;
-    }
-
-    final exists = currentList.items.any((i) => i.id == updatedItem.id);
-    List<Agreement> newItems;
-    if (exists) {
-      newItems = currentList.items
-          .map((i) => i.id == updatedItem.id ? updatedItem : i)
-          .toList();
-    } else {
-      newItems = [updatedItem, ...currentList.items];
-    }
-
-    // Sort: Newest first
-    newItems.sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
-
-    state = AsyncData(currentList.copyWith(items: newItems));
-  }
+  Future<void> _handleUpdate(Agreement item) async { _liveRefresh?.notify(); }
 
   bool _loadingMore = false;
   Future<void> loadMore() async {
@@ -284,6 +228,7 @@ class AgreementStatusHistory extends _$AgreementStatusHistory {
 @Riverpod(retry: noRetry)
 class AgreementDetails extends _$AgreementDetails {
   StreamSubscription? _updateSub;
+  LiveRefreshController? _liveRefresh;
   final _log = AmplifyLogger('AgreementDetails');
 
   @override
@@ -309,6 +254,10 @@ class AgreementDetails extends _$AgreementDetails {
     ref.onDispose(() => _updateSub?.cancel());
 
     final result = await repository.getAgreement(agreementId);
+    if (ref.mounted) _liveRefresh = attachLiveRefresh(ref, () async {
+      final value = (await repository.getAgreement(agreementId)).getOrThrow();
+      if (ref.mounted) state = AsyncData(value);
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 
@@ -319,16 +268,7 @@ class AgreementDetails extends _$AgreementDetails {
         .observeUserAgreementsUpdates()
         .where((a) => a.id == agreementId)
         .listen(
-          (_) async {
-            // When an update is detected, re-fetch to get the full object
-            final result = await ref
-                .read(agreementRepositoryProvider)
-                .getAgreement(agreementId);
-            if (!ref.mounted) return;
-            if (result.isSuccess()) {
-              state = AsyncData(result.getOrThrow());
-            }
-          },
+          (_) => _liveRefresh?.notify(),
           onError: (e) =>
               _log.error('❌ Agreement Details Subscription Error', e),
         );

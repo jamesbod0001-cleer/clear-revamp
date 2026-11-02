@@ -1,3 +1,4 @@
+import { moveRiderShipment } from '../shared/rider-state';
 import type { LambdaFunctionURLHandler } from 'aws-lambda';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -87,15 +88,22 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
 };
 
 async function apply(s: any, op: string, arg: string | undefined, source: string): Promise<string> {
+  const { data: latest } = await client.models.Shipment.get({ id: s.id });
+  const { data: agreement } = await client.models.Agreement.get({ id: s.agreementId });
+  if (!latest || latest.riderPhone !== s.riderPhone || !agreement || agreement.activeShipmentId !== s.id || !['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(agreement.status!)) return 'Delivery updates are paused or closed. Refresh for the current status.';
+  s = latest;
+  if (op === '1' && s.status !== 'BOOKED') return 'Pickup is already recorded or this delivery has moved on.';
+  if (['2', '3'].includes(op) && !['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.status)) return 'Record pickup first, or refresh for the current delivery status.';
+  if (op === '2' && s.status === 'OUT_FOR_DELIVERY') return 'Status: already on the way.';
   const actor = `RIDER:${s.riderPhone}`;
   switch (op) {
     case '1':
-      await client.models.Shipment.update({ id: s.id, status: 'PICKED_UP' });
+      await moveRiderShipment(client, s, 'PICKED_UP');
       await appendDeliveryEvent(client, s, { type: 'PICKED_UP', source, actorId: actor });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Rider picked up your item', `${s.riderName ?? 'The rider'} is on the way.`, s.agreementId);
       return 'Pickup recorded. Thank you.';
     case '2':
-      await client.models.Shipment.update({ id: s.id, status: 'OUT_FOR_DELIVERY' });
+      await moveRiderShipment(client, s, 'OUT_FOR_DELIVERY');
       await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor });
       return 'Status: on the way.';
     case '3': {
@@ -106,7 +114,7 @@ async function apply(s: any, op: string, arg: string | undefined, source: string
         return 'Wrong code. Ask the buyer to check their Cleer SMS.';
       }
       const now = new Date().toISOString();
-      await client.models.Shipment.update({ id: s.id, status: 'DELIVERED', deliveredAt: now });
+      await moveRiderShipment(client, s, 'DELIVERED', { deliveredAt: now });
       await appendDeliveryEvent(client, s, { type: 'CODE_CONFIRMED', source, actorId: actor });
       const { data: ag } = await client.models.Agreement.get({ id: s.agreementId });
       if (ag) await startInspection(client, ag, actor, { deliveryMethod: s.method }); // v6 shared rules

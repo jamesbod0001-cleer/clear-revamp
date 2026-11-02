@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
-import 'package:cleer_api/cleer_api.dart' show secureStorageServiceProvider;
+import 'package:cleer_api/cleer_api.dart' show secureStorageServiceProvider, liveChangesServiceProvider, LiveRefreshController, LiveRefreshLifecycle, LiveChangesService;
 
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -25,6 +25,8 @@ class AdminApi {
     if (value is String) throw AdminError('INVALID_RESPONSE', 'The server returned an invalid response. Please retry.');
     return value;
   }
+  Stream<Map<String, dynamic>> watchChanges() => LiveChangesService(Amplify.API).watch();
+
   Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async {
     final request = GraphQLRequest<String>(
       document: r'query Q($view: String!, $params: AWSJSON) { adminQuery(view: $view, params: $params) }',
@@ -106,7 +108,25 @@ final sessionProvider = FutureProvider<StaffSession>((ref) async {
 
 /// Generic view loader. Key is a string so family equality is stable: ref.watch(viewProvider(vk('disputes', {'status': 'OPEN'}))).
 String vk(String view, [Map<String, dynamic> params = const {}]) => '$view|${jsonEncode(params)}';
-final viewProvider = FutureProvider.autoDispose.family<dynamic, String>((ref, key) {
+final adminLiveChangesProvider = StreamProvider.autoDispose<Map<String, dynamic>>((ref) => ref.watch(adminApiProvider).watchChanges());
+final viewProvider = StreamProvider.autoDispose.family<dynamic, String>((ref, key) {
+  final controller = StreamController<dynamic>();
   final i = key.indexOf('|');
-  return ref.watch(adminApiProvider).query(key.substring(0, i), Map<String, dynamic>.from(jsonDecode(key.substring(i + 1))));
+  final view = key.substring(0, i);
+  final params = Map<String, dynamic>.from(jsonDecode(key.substring(i + 1)));
+  final automatic = !['fileUrl', 'disputeCopilot'].contains(view) && params['reveal'] != true;
+  final refresh = LiveRefreshController(refresh: () async {
+    try {
+      final data = await ref.read(adminApiProvider).query(view, params);
+      if (!controller.isClosed) controller.add(data);
+    } catch (e, st) { if (!controller.isClosed) controller.addError(e, st); }
+  }, interval: const Duration(seconds: 10));
+  LiveRefreshLifecycle? lifecycle;
+  if (automatic) {
+    lifecycle = LiveRefreshLifecycle(refresh);
+    ref.listen(adminLiveChangesProvider, (_, __) => refresh.notify());
+  }
+  ref.onDispose(() { lifecycle?.dispose(); refresh.dispose(); controller.close(); });
+  controller.onListen = () => refresh.request();
+  return controller.stream;
 });

@@ -27,3 +27,5 @@ export 'src/services/logging/cleer_sentry_observer.dart';
 
 // Export the Amplify Model Provider (Needed for Amplify initialization in the App)
 // export 'src/models/ModelProvider.dart';
+export 'src/sync/live_refresh.dart';
+export 'src/sync/live_changes.dart';

@@ -1,3 +1,5 @@
+import { LiveChange } from './models/live-change';
+import { publishLiveChange } from '../functions/publish-live-change/resource';
 import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
 import { flutterwaveWebhook } from '../functions/flutterwave-webhook/resource';
 import { User } from "./models/user";
@@ -66,6 +68,7 @@ import { TrustedPerson, BankCheck, DataExportRequest, TrustedLinkView, Statement
 import { monthlyStatements } from "../functions/monthly-statements/resource";
 
 const schema = a.schema({
+  LiveChange,
   User, Agreement, PayoutDestination, Milestone, Transaction, Photo, StatusHistory, Activity, NotificationDelivery,
   Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
@@ -182,7 +185,7 @@ const schema = a.schema({
     .authorization(allow => [allow.groups(['ADMIN'])])
     .handler(a.handler.function(adminQuery)),
 }).authorization(allow => [
-  allow.resource(logAgreementStatus), allow.resource(logMilestoneStatus), allow.resource(logDisputeStatus),
+  allow.resource(publishLiveChange), allow.resource(logAgreementStatus), allow.resource(logMilestoneStatus), allow.resource(logDisputeStatus),
   allow.resource(flutterwaveWebhook), allow.resource(flutterwaveProxy), allow.resource(previewAgreement), allow.resource(joinAgreement),
   allow.resource(generateAgreementActivity), allow.resource(syncMilestoneToAgreement), allow.resource(processPayouts),
   allow.resource(monthlyStatements), // v6 F7

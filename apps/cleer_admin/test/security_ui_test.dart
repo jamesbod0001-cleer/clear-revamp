@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class FakeAdminApi extends AdminApi {
+  @override Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
   final calls = <Map<String, dynamic>>[];
   @override Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async {
     calls.add({'view': view, ...params});

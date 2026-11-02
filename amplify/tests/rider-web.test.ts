@@ -14,7 +14,7 @@ function seed() {
 const apply = async () => 'Recorded';
 test('rider link only exposes minimal delivery state and rejects expired/changed assignments', async () => {
   const db = seed();
-  assert.deepEqual(await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply), { ref: 'ABC123', status: 'BOOKED' });
+  assert.deepEqual(await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply), { ref: 'ABC123', status: 'BOOKED', agreementStatus: 'IN_PROGRESS', canAct: true });
   db.table('Shipment').get('s')!.riderPhone = '+2348000000000';
   await assert.rejects(riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply), /LINK_EXPIRED/);
 });
@@ -39,4 +39,13 @@ test('rider page keeps tokens out of query strings and applies a restrictive CSP
   assert.match(page.body, /location.hash/);
   assert.match(page.body, /history.replaceState/);
   assert.match(page.body, /clearWatch/);
+});
+
+test('rider sees a buyer/admin terminal update but cannot keep changing delivery', async () => {
+  const db = seed(); db.table('Shipment').get('s')!.status = 'CONFIRMED';
+  const state = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply);
+  assert.equal(state.status, 'CONFIRMED'); assert.equal(state.canAct, false);
+  await assert.rejects(riderWebAction(db.client(), { riderToken: token, action: 'pickup' }, apply), /NOT_ACTIVE/);
+  assert.match(riderWebPage().body, /setInterval/);
+  assert.match(riderWebPage().body, /document.hidden/);
 });

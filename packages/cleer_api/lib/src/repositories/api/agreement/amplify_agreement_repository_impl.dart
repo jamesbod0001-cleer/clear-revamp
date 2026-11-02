@@ -146,7 +146,7 @@ class AmplifyAgreementRepositoryImpl
     /// TODO: Come and update here when needed to add the other states that fall under on going
     return await performDataOperation<List<Agreement>>(
       operation: () async {
-        final response = await _amplifyAgreementServiceClient
+        var response = await _amplifyAgreementServiceClient
             .queryUserAgreements(
               PaginatedRequest(
                 where: amplify_model.Agreement.STATUS
@@ -182,11 +182,13 @@ class AmplifyAgreementRepositoryImpl
                     ),
               ),
             );
-        log.info(response.items.length.toString());
-        return response.items
-            .whereType<amplify_model.Agreement>()
-            .map((e) => e.toDomain())
-            .toList();
+        final rows = <amplify_model.Agreement>[];
+        while (true) {
+          rows.addAll(response.items.whereType<amplify_model.Agreement>());
+          if (!response.hasNextResult || response.requestForNextResult == null) break;
+          response = await _amplifyAgreementServiceClient.queryUserAgreements(PaginatedRequest(nextRequest: response.requestForNextResult));
+        }
+        return {for (final row in rows) row.id: row}.values.map((e) => e.toDomain()).toList();
       },
       operationName: 'GetUserOngoingAgreements',
     );

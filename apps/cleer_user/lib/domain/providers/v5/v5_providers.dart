@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
@@ -56,6 +57,9 @@ final pendingReferralCodeProvider = NotifierProvider<PendingReferralCode, String
 Future<AccountLimit> accountLimit(Ref ref) async {
   if (ref.watch(guestModeProvider)) return SampleData.accountLimit;
   ref.watch(userProfileProvider.select((u) => u.value?.id));
+  ref.listen(liveChangesProvider, (_, next) {
+    if (['RECONNECTED', 'User', 'IdentityVerification', 'BusinessVerification'].contains(next.value?['kind'])) ref.invalidateSelf();
+  });
   return (await ref.watch(kycRepositoryProvider).getAccountLimit()).getOrThrow();
 }
 
@@ -82,39 +86,32 @@ class DeliveryState {
 
 @riverpod
 class AgreementDelivery extends _$AgreementDelivery {
-  final _subs = <StreamSubscription>[];
-  final _log = AmplifyLogger('AgreementDelivery');
-
+  LiveRefreshController? _refresh;
   @override
   Future<DeliveryState> build(String agreementId) async {
     if (ref.watch(guestModeProvider)) return DeliveryState(shipment: SampleData.shipment(agreementId), events: SampleData.deliveryEvents);
     final repo = ref.watch(deliveryRepositoryProvider);
-    ref.onDispose(() { for (final s in _subs) { s.cancel(); } });
-    _subs.add(repo.observeShipment(agreementId).listen((s) {
-      final cur = state.value ?? const DeliveryState();
-      if (cur.shipment == null || cur.shipment!.id == s.id || s.isActive) state = AsyncData(cur.copyWith(shipment: s));
-    }, onError: (e) => _log.error('shipment stream', e)));
-    _subs.add(repo.observeEvents(agreementId).listen((e) {
-      final cur = state.value ?? const DeliveryState();
-      if (cur.events.any((x) => x.id == e.id)) return;
-      state = AsyncData(cur.copyWith(events: [...cur.events, e]..sort((a, b) => a.occurredAt.compareTo(b.occurredAt))));
-    }, onError: (e) => _log.error('event stream', e)));
-    return _load(agreementId);
+    final initial = await _load(agreementId);
+    if (!ref.mounted) return initial;
+    final refresh = _refresh = attachLiveRefresh(ref, () async {
+      final value = await _load(agreementId);
+      if (ref.mounted) state = AsyncData(value);
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    final subscriptions = [
+      repo.observeShipment(agreementId).listen((_) => refresh.notify(), onError: (_) => refresh.notify()),
+      repo.observeEvents(agreementId).listen((_) => refresh.notify(), onError: (_) => refresh.notify()),
+    ];
+    ref.onDispose(() { for (final subscription in subscriptions) { subscription.cancel(); } });
+    return initial;
   }
-
   Future<DeliveryState> _load(String id) async {
     final m = (await ref.read(deliveryRepositoryProvider).action(id, 'get')).getOrThrow();
-    return DeliveryState(
-      shipment: m['shipment'] == null ? null : Shipment.fromJson(Map<String, dynamic>.from(m['shipment'])),
-      events: ((m['events'] as List?) ?? []).map((e) => DeliveryEvent.fromJson(Map<String, dynamic>.from(e))).toList(),
-    );
+    return DeliveryState(shipment: m['shipment'] == null ? null : Shipment.fromJson(Map<String, dynamic>.from(m['shipment'])),
+      events: ((m['events'] as List?) ?? []).map((e) => DeliveryEvent.fromJson(Map<String, dynamic>.from(e))).toList()..sort((a, b) => a.occurredAt.compareTo(b.occurredAt)));
   }
-
-  /// Runs an action, then reloads so the screen always reflects the server. Returns the raw response.
   Future<Map<String, dynamic>> run(String action, [Map<String, dynamic> payload = const {}]) async {
-    final r = await ref.read(deliveryRepositoryProvider).action(agreementId, action, payload);
-    final out = r.getOrThrow();
-    if (ref.mounted) state = AsyncData(await _load(agreementId));
+    final out = (await ref.read(deliveryRepositoryProvider).action(agreementId, action, payload)).getOrThrow();
+    if (ref.mounted) await _refresh?.request();
     return out;
   }
 }
@@ -129,32 +126,29 @@ class DisputeView {
 
 @riverpod
 class AgreementDisputeCase extends _$AgreementDisputeCase {
-  StreamSubscription? _sub;
-
+  LiveRefreshController? _refresh;
   @override
   Future<DisputeView> build(String agreementId) async {
-    ref.onDispose(() => _sub?.cancel());
-    return _load();
+    final initial = await _load();
+    if (!ref.mounted || ref.read(guestModeProvider)) return initial;
+    _refresh = attachLiveRefresh(ref, () async {
+      final value = await _load();
+      if (ref.mounted) state = AsyncData(value);
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    return initial;
   }
-
   Future<DisputeView> _load() async {
     final repo = ref.read(disputeCaseRepositoryProvider);
     final d = (await repo.activeForAgreement(agreementId)).getOrThrow().v;
     if (d == null) return const DisputeView();
-    _sub ??= repo.observeMessages(d.id).listen((m) {
-      final v = state.value;
-      if (v == null || v.messages.any((x) => x.id == m.id)) return;
-      state = AsyncData(DisputeView(dispute: v.dispute, evidence: v.evidence, messages: [...v.messages, m]));
-    });
     final ev = (await repo.evidence(d.id)).getOrThrow();
     final msgs = (await repo.messages(d.id)).getOrThrow();
     return DisputeView(dispute: d, evidence: ev, messages: msgs);
   }
-
   Future<void> run(String action, Map<String, dynamic> payload) async {
     final id = action == 'open' ? 'new' : state.value!.dispute!.id;
     (await ref.read(disputeCaseRepositoryProvider).action(id, action, action == 'open' ? {...payload, 'agreementId': agreementId} : payload)).getOrThrow();
-    if (ref.mounted) state = AsyncData(await _load());
+    if (ref.mounted) await _refresh?.request();
   }
 }
 
@@ -175,26 +169,23 @@ Future<Storefront?> publicStorefront(Ref ref, String handle) async => (await ref
 // ---------------- Chat ----------------
 @riverpod
 class AgreementChat extends _$AgreementChat {
-  StreamSubscription? _sub;
+  LiveRefreshController? _refresh;
   @override
   Future<List<ChatMessage>> build(String agreementId) async {
     final repo = ref.watch(chatRepositoryProvider);
-    _sub = repo.observe(agreementId).listen((m) {
-      final cur = state.value ?? [];
-      if (cur.any((x) => x.id == m.id)) {
-        state = AsyncData([for (final x in cur) x.id == m.id ? m : x]);
-      } else {
-        state = AsyncData([...cur, m]);
-      }
-    });
-    ref.onDispose(() => _sub?.cancel());
-    return (await repo.messages(agreementId)).getOrThrow();
+    final initial = (await repo.messages(agreementId)).getOrThrow();
+    if (!ref.mounted || ref.read(guestModeProvider)) return initial;
+    final refresh = _refresh = attachLiveRefresh(ref, () async {
+      final messages = (await repo.messages(agreementId)).getOrThrow();
+      if (ref.mounted) state = AsyncData(messages);
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    final sub = repo.observe(agreementId).listen((_) => refresh.notify(), onError: (_) => refresh.notify());
+    ref.onDispose(sub.cancel);
+    return initial;
   }
-
   Future<void> send({required List<String> participants, String? body, String? photoKey}) async {
     final uid = ref.read(userProfileProvider).value!.id;
-    final m = (await ref.read(chatRepositoryProvider).send(agreementId: agreementId, participants: participants, senderId: uid, body: body, photoKey: photoKey)).getOrThrow();
-    final cur = state.value ?? [];
-    if (!cur.any((x) => x.id == m.id)) state = AsyncData([...cur, m]);
+    (await ref.read(chatRepositoryProvider).send(agreementId: agreementId, participants: participants, senderId: uid, body: body, photoKey: photoKey)).getOrThrow();
+    if (ref.mounted) await _refresh?.request();
   }
 }

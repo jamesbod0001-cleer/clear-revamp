@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
@@ -51,6 +52,10 @@ class UserProfile extends _$UserProfile {
 
     // Initial Fetch
     final result = await repository.getUser(userId);
+    if (ref.mounted) attachLiveRefresh(ref, () async {
+      final value = (await repository.getUser(userId)).getOrThrow();
+      if (ref.mounted) state = AsyncData(value);
+    }, interval: const Duration(seconds: 10), onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 

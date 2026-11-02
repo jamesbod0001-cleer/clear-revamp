@@ -45,7 +45,11 @@ class AdminView extends ConsumerWidget {
     return ref.watch(viewProvider(key)).when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('$e'), TextButton(onPressed: () => ref.invalidate(viewProvider(key)), child: Text(tr.retry))])),
-          data: (d) => builder(context, d, () => ref.invalidate(viewProvider(key))),
+          data: (d) {
+            final body = builder(context, d, () => ref.invalidate(viewProvider(key)));
+            if (params['reveal'] != true) return body;
+            return Column(children: [Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(tr.revealedDataRefreshNotice)), Expanded(child: body)]);
+          },
         );
   }
 }

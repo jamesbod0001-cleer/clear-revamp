@@ -1,3 +1,4 @@
+import { listAll } from '../shared/list-all';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -73,7 +74,7 @@ async function createShipment(c: Ctx, method: 'COURIER' | 'RIDER' | 'BUS' | 'MEE
 const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
   async get(c) {
     if (!c.shipment) return { shipment: null, events: [] };
-    const { data: events } = await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: c.shipment.id }, { sortDirection: 'ASC' });
+    const events = await listAll<any>(nextToken => client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: c.shipment.id }, { sortDirection: 'ASC', nextToken }));
     return { shipment: c.shipment, events };
   },
 
