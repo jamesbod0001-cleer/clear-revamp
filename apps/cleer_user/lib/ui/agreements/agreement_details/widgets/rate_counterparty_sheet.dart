@@ -28,7 +28,7 @@ class RateCounterpartySheet extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final user = ref.watch(userProfileProvider).value;
-    final other = agreement.counterparty(user);
+
     final stars = useState(0);
     final submitting = useState(false);
 
@@ -39,7 +39,7 @@ class RateCounterpartySheet extends HookConsumerWidget {
         Gap(Dimens.spacing.sp20),
         Text(l10n.fundsReleased, style: context.typo.headlineSmall),
         Gap(Dimens.spacing.sp8),
-        Text(l10n.howWasTradingWith(other?.firstName ?? ''),
+        Text(l10n.howWasTradingWith(agreement.counterpartyName(user)),
             textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
         Gap(Dimens.spacing.sp16),
         Row(

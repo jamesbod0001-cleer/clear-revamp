@@ -284,7 +284,7 @@ List<Agreement> needsActionAgreements(Ref ref) {
     final isPending =
         agreement.status == AgreementStatus.awaitingRecipient ||
         agreement.status == AgreementStatus.awaitingFunding;
-    final amINotInitiator = agreement.initiator?.id != currentUser?.id;
+    final amINotInitiator = (agreement.initiatorId ?? agreement.initiator?.id) != currentUser?.id;
     final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
     final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
 
@@ -342,7 +342,7 @@ List<Agreement> awaitingOtherPartyAgreements(Ref ref) {
     final isPending =
         agreement.status == AgreementStatus.awaitingRecipient ||
         agreement.status == AgreementStatus.awaitingFunding;
-    final amIInitiator = agreement.initiator?.id == currentUser?.id;
+    final amIInitiator = (agreement.initiatorId ?? agreement.initiator?.id) == currentUser?.id;
     final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
     final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
 

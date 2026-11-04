@@ -3479,5 +3479,23 @@
   "chatOpensAfterAcceptance": "Chat opens after both parties accept the agreement.",
   "retryActivity": "Could not load activity. Tap to retry.",
   "activityDetails": "Activity details",
-  "openRelatedAgreement": "View agreement"
+  "openRelatedAgreement": "View agreement",
+  "cancelledByYou": "Cancelled by you",
+  "declinedByYou": "Declined by you",
+  "cancelledByName": "Cancelled by {name}",
+  "declinedByName": "Declined by {name}",
+  "@cancelledByName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@declinedByName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -141,7 +141,7 @@ class AgreementCard extends ConsumerWidget {
             onTap: () {
               if ((agreement.status == AgreementStatus.awaitingRecipient ||
                       agreement.status == AgreementStatus.awaitingFunding) &&
-                  agreement.initiator?.id != user?.id) {
+                  (agreement.initiatorId ?? agreement.initiator?.id) != user?.id) {
                 AcceptAgreementRoute(
                   shortCode: agreement.shortCode,
                 ).push(context);

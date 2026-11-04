@@ -29,3 +29,9 @@ Official Flutterwave references: [v4 environments](https://developer.flutterwave
 Backend type checks and synthesis passed. Local suites passed: 127 backend tests, 58 customer tests and 16 admin tests; both web release builds succeeded. The apps have existing analyzer warnings/informational findings, with zero analyzer errors.
 
 The deployed testing integration check passed using temporary suppressed-message identities with external notification channels disabled: participant-only names, chat rejection before acceptance and acceptance afterward, duplicate-participant rejection, concurrent real DynamoDB reservations, cancellation release, and owner-only activity details/read status. All synthetic identities and records were removed. Funding deliberately stopped at redirect validation, before transaction creation or any processor request.
+
+## 4 November follow-up
+
+Chat no longer treats a funded buyer-created agreement as evidence that the seller accepted: the explicit acceptance record is required. Seller-created agreements continue to use the buyer joining as acceptance. Closed-agreement explanations use the named actor when known; system changes are not attributed to the counterparty. Agreement action prompts, ratings and name searches use the scoped name/ID projection when private nested User models are unavailable. Joined accounts with an unavailable name are not incorrectly labelled as having never joined.
+
+Backend regression tests (128 cases), the existing customer suite and new name/initiator tests passed. The customer release web build succeeded. Deployment of this follow-up requires renewing the expired AWS testing session; the original release remains deployed until then.

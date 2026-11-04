@@ -21,4 +21,26 @@ void main() {
     expect(a.counterpartyName(SampleData.guestUser), 'Ada Seller');
     expect(a.isSentBy(SampleData.guestUser), isTrue);
   });
+  test('initiator actions use scalar IDs when private nested profiles are absent', () {
+    final a = SampleData.ongoingAgreements.first.copyWith(
+      initiator: null, sender: null, recipient: null,
+      initiatorId: SampleData.guestUser.id, senderId: SampleData.guestUser.id,
+      recipientId: SampleData.chioma.id, status: AgreementStatus.awaitingFunding,
+    );
+    expect(a.needsActionFrom(SampleData.guestUser), isFalse);
+    expect(a.isAwaitingResponseFor(SampleData.guestUser), isTrue);
+    expect(a.needsActionFrom(SampleData.chioma), isTrue);
+    expect(a.counterpartyName(SampleData.guestUser), 'Seller');
+  });
+  testWidgets('closed agreement details identify the named counterparty', (tester) async {
+    final a = SampleData.ongoingAgreements.first.copyWith(
+      sender: null, recipient: null, senderId: SampleData.guestUser.id,
+      recipientId: SampleData.chioma.id, recipientName: 'Ada Seller',
+      status: AgreementStatus.cancelled, lastUpdatedBy: SampleData.chioma.id,
+    );
+    await pumpScreen(tester, Scaffold(body: Builder(builder: (context) => Text(a.getClosedReason(context, currentUser: SampleData.guestUser)!))));
+    expect(find.text('Cancelled by Ada Seller'), findsOneWidget);
+    expect(find.textContaining('other party'), findsNothing);
+  });
+
 }

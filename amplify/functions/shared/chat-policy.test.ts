@@ -12,3 +12,11 @@ test('seller publication and buyer joining open chat, missing and rejected parti
   assert.equal(chatAccepted({ ...a, acceptedAt: 'now', status: 'REJECTED' }), false);
   assert.equal(canSendChat({ ...a, acceptedAt: 'now', status: 'RELEASED' }), false);
 });
+
+test('funding does not bypass the seller acceptance requirement', () => {
+  for (const status of ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'RELEASED']) {
+    assert.equal(chatAccepted({ ...a, status }), false);
+    assert.equal(chatAccepted({ ...a, status, acceptedAt: '2026-11-04T00:00:00Z' }), true);
+    assert.equal(chatAccepted({ ...a, status, initiatorRole: 'RECIPIENT' }), true);
+  }
+});

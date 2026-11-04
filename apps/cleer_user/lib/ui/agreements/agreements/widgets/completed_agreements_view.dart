@@ -28,7 +28,7 @@ final closedAgreementSearchProvider = FutureProvider.autoDispose.family<List<Agr
       next = page.nextRequest;
     } while (true);
   }
-  return rows.where((a) => a.description.toLowerCase().contains(q) || a.shortCode.toLowerCase().contains(q) || (a.counterparty(me)?.fullName.toLowerCase().contains(q) ?? false)).toList()
+  return rows.where((a) => a.description.toLowerCase().contains(q) || a.shortCode.toLowerCase().contains(q) || a.counterpartyName(me).toLowerCase().contains(q)).toList()
     ..sort((a, b) => (b.createdAt ?? DateTime(1970)).compareTo(a.createdAt ?? DateTime(1970)));
 });
 

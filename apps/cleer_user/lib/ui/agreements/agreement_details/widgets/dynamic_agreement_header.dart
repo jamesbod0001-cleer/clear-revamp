@@ -259,7 +259,7 @@ class AgreementActionBanner extends StatelessWidget {
 
   _BannerData? _getBannerData(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final amIInitiator = agreement.initiator?.id == currentUser?.id;
+    final amIInitiator = (agreement.initiatorId ?? agreement.initiator?.id) == currentUser?.id;
     final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
     final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
 

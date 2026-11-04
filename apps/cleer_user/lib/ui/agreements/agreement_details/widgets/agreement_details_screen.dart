@@ -73,7 +73,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
 
     if ((agreement!.status == AgreementStatus.awaitingRecipient ||
             agreement.status == AgreementStatus.awaitingFunding) &&
-        agreement.initiator?.id != user?.id &&
+        (agreement.initiatorId ?? agreement.initiator?.id) != user?.id &&
         !ref.watch(guestModeProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         AcceptAgreementRoute(shortCode: agreement.shortCode).go(context);
@@ -224,7 +224,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                           AutoReleaseCountdown(agreement: agreement, onDark: false),
                         // v5 — delivery, chat, dispute entry points
                         _V5AgreementActions(agreement: agreement, userId: user?.id),
-                        if ([AgreementStatus.awaitingRecipient, AgreementStatus.awaitingFunding].contains(agreement.status) && agreement.initiator?.id == user?.id) ...[
+                        if ([AgreementStatus.awaitingRecipient, AgreementStatus.awaitingFunding].contains(agreement.status) && (agreement.initiatorId ?? agreement.initiator?.id) == user?.id) ...[
                           Gap(Dimens.spacing.sp16),
                           AwaitingResponseCard(
                             agreement: agreement,

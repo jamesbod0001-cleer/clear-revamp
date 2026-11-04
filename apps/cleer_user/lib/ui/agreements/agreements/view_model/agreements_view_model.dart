@@ -40,7 +40,7 @@ Future<List<Agreement>> agreementsScreenList(Ref ref) async {
 
   if (query.isEmpty) return base;
   return base.where((a) {
-    final other = a.counterparty(user)?.fullName.toLowerCase() ?? '';
+    final other = a.counterpartyName(user).toLowerCase();
     return a.description.toLowerCase().contains(query) ||
         a.shortCode.toLowerCase().contains(query) ||
         other.contains(query);

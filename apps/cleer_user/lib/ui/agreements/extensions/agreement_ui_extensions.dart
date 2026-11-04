@@ -94,11 +94,13 @@ extension AgreementUIExtensions on Agreement {
   String? getClosedReason(BuildContext context, {required User? currentUser}) {
     final l10n = AppLocalizations.of(context)!;
     final byMe = lastUpdatedBy != null && lastUpdatedBy == currentUser?.id;
+    final peerId = isSentBy(currentUser) ? (recipientId ?? recipient?.id) : (senderId ?? sender?.id);
+    final byPeer = peerId != null && lastUpdatedBy == peerId;
     switch (status) {
       case AgreementStatus.cancelled:
-        return byMe ? l10n.cancelledByYouNoMoneyMoved : l10n.cancelledByOtherPartyNoMoneyMoved;
+        return byMe ? l10n.cancelledByYou : byPeer ? l10n.cancelledByName(counterpartyName(currentUser)) : l10n.cancelled;
       case AgreementStatus.rejected:
-        return byMe ? l10n.declinedByYouNoMoneyMoved : l10n.declinedByOtherPartyNoMoneyMoved;
+        return byMe ? l10n.declinedByYou : byPeer ? l10n.declinedByName(counterpartyName(currentUser)) : l10n.declined;
       default:
         return null;
     }
@@ -121,7 +123,9 @@ extension AgreementUIExtensions on Agreement {
   String counterpartyName(User? user) {
     final isBuyer = user?.id == (senderId ?? sender?.id);
     final name = isBuyer ? (recipientName ?? recipient?.fullName) : (senderName ?? sender?.fullName);
-    return name?.trim().isNotEmpty == true ? name!.trim() : (isBuyer ? 'Seller not joined yet' : 'Buyer not joined yet');
+    if (name?.trim().isNotEmpty == true) return name!.trim();
+    final peerId = isBuyer ? (recipientId ?? recipient?.id) : (senderId ?? sender?.id);
+    return isBuyer ? (peerId == null ? 'Seller not joined yet' : 'Seller') : (peerId == null ? 'Buyer not joined yet' : 'Buyer');
   }
 
   User? counterparty(User? currentUser) {
@@ -135,7 +139,7 @@ extension AgreementUIExtensions on Agreement {
   /// Single source of truth for "Action required" (previously inline in getActionWidget).
   bool needsActionFrom(User? currentUser) {
     if (currentUser == null || isClosed || isDisputed) return false;
-    final amIInitiator = initiator?.id == currentUser.id;
+    final amIInitiator = (initiatorId ?? initiator?.id) == currentUser.id;
     final isSender = isSentBy(currentUser);
     final isRecipient = isReceivedBy(currentUser);
 
@@ -161,7 +165,7 @@ extension AgreementUIExtensions on Agreement {
   }
 
   bool isAwaitingResponseFor(User? currentUser) =>
-      isPending && initiator?.id == currentUser?.id;
+      isPending && (initiatorId ?? initiator?.id) == currentUser?.id;
 
   Widget getActionWidget(BuildContext context, {required User? currentUser}) {
     if (currentUser == null) return const SizedBox.shrink();
