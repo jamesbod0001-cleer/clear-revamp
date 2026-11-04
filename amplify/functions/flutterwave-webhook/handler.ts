@@ -29,7 +29,7 @@ export const handler: Handler = async (event) => {
 
     // Hosted checkout (v3) sends its own hash in verif-hash. Everything else is signed by v4.
     const v3Hash = event.headers['verif-hash'];
-    const isV3Event = !!v3Hash && safeEqual(String(v3Hash), env.FLW_V3_WEBHOOK_HASH ?? '');
+    const isV3Event = !!v3Hash && safeEqual(String(v3Hash), process.env.FLW_V3_WEBHOOK_HASH ?? '');
     const signature = event.headers['flutterwave-signature'];
     const secretHash = env.FLW_SECRET_HASH;
 

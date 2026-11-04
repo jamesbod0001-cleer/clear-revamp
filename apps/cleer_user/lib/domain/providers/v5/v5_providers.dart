@@ -52,8 +52,11 @@ class PendingReferralCode extends Notifier<String?> {
 }
 final pendingReferralCodeProvider = NotifierProvider<PendingReferralCode, String?>(PendingReferralCode.new);
 
+final paymentConfigurationProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async =>
+    Map<String, dynamic>.from(await runPublic(ref.watch(growthRepositoryProvider), 'appConfig', {})));
+
 final paymentEnvironmentProvider = FutureProvider.autoDispose<String>((ref) async {
-  final config = await runPublic(ref.watch(growthRepositoryProvider), 'appConfig', {});
+  final config = await ref.watch(paymentConfigurationProvider.future);
   final mode = config['paymentEnvironment'];
   if (mode != 'live' && mode != 'sandbox') throw StateError('Payment configuration unavailable');
   return mode as String;

@@ -1,3 +1,4 @@
+import { paymentWebhookGateway } from './functions/payment-webhook-gateway/resource';
 import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from 'aws-cdk-lib/custom-resources';
 import { Table } from 'aws-cdk-lib/aws-dynamodb';
 import { publishLiveChange } from './functions/publish-live-change/resource';
@@ -58,7 +59,7 @@ import { pinpointAppId, pushEnabled } from './config';
 import { CfnWebACL, CfnWebACLAssociation } from 'aws-cdk-lib/aws-wafv2';
 
 const backend = defineBackend({
-  auth, data, storage, publishLiveChange,
+  auth, data, storage, publishLiveChange, paymentWebhookGateway,
   logAgreementStatus, logMilestoneStatus, logDisputeStatus, flutterwaveWebhook, previewAgreement,
   generateAgreementActivity, dispatchActivityNotification, syncMilestoneToAgreement, processPayouts, processRefund,
   evaluateDeadlines, supportAiAgent,
@@ -85,12 +86,14 @@ cfnUserPool.aliasAttributes = ['phone_number', 'email'];
 
 // --- Public function URLs (webhooks) ---
 const publicUrl = (fn: any, methods = [HttpMethod.POST]) => fn.resources.lambda.addFunctionUrl({ authType: FunctionUrlAuthType.NONE, cors: { allowedOrigins: ['*'], allowedMethods: methods, allowedHeaders: ['*'] } });
-publicUrl(backend.flutterwaveWebhook);
+const flutterwaveUrl = publicUrl(backend.flutterwaveWebhook);
+const paymentGatewayUrl = publicUrl(backend.paymentWebhookGateway);
+(backend.paymentWebhookGateway.resources.lambda as LambdaFn).addEnvironment('TESTING_WEBHOOK_URL', flutterwaveUrl.url);
 const courierUrl = publicUrl(backend.courierWebhook);
 const riderUrl = publicUrl(backend.riderGateway, [HttpMethod.GET, HttpMethod.POST]);
 (backend.deliveryAction.resources.lambda as any).addEnvironment('RIDER_GATEWAY_URL', riderUrl.url);
 const bankCheckUrl = publicUrl(backend.bankCheckWebhook);
-backend.addOutput({ custom: { courierWebhookUrl: courierUrl.url, riderGatewayUrl: riderUrl.url, bankCheckWebhookUrl: bankCheckUrl.url } });
+backend.addOutput({ custom: { paymentWebhookGatewayUrl: paymentGatewayUrl.url, courierWebhookUrl: courierUrl.url, riderGatewayUrl: riderUrl.url, bankCheckWebhookUrl: bankCheckUrl.url } });
 
 // --- Streams ---
 const { cfnResources } = backend.data.resources;

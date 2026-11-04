@@ -59,11 +59,7 @@ else
 fi
 if [[ "$MODE" == live ]]; then
   put FLW_LIVE_SECRET_HASH
-  put FLW_V3_LIVE_SECRET_KEY
-  put FLW_V3_LIVE_WEBHOOK_HASH
 else
   put FLW_SECRET_HASH
-  put FLW_V3_SECRET_KEY
-  put FLW_V3_WEBHOOK_HASH
 fi
 echo "Secrets saved for testing only. This does not activate live payments or move money."

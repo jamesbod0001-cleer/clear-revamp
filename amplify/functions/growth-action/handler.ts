@@ -1,3 +1,4 @@
+import { assertPaymentsAvailable } from '../shared/payment-readiness';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -124,6 +125,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       });
     }
     case 'withdrawReferral': {
+      assertPaymentsAvailable();
       const amount = me.referralBalance ?? 0;
       if (amount < MIN_WITHDRAW) fail('BELOW_MINIMUM', `You can withdraw from ₦${MIN_WITHDRAW.toLocaleString()}.`);
       const { data: dests } = await client.models.PayoutDestination.list({ filter: { userId: { eq: sub } }, limit: 5 });

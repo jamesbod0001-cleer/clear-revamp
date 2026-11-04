@@ -9,6 +9,7 @@ export const flutterwaveProxy = defineFunction({
   timeoutSeconds: 25,
   resourceGroupName: 'data',
   environment: {
+    FLW_PAYMENTS_READY: process.env.FLW_PAYMENTS_READY ?? 'false',
     FLW_PROD_CLIENT_ID: secret('FLW_PROD_CLIENT_ID'),
     FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
     FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),

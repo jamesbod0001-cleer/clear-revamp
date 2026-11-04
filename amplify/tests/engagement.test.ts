@@ -71,3 +71,8 @@ test('sandbox customer cache is not returned as a live payment profile or vice v
   const result = JSON.parse(await write({ identity: { sub: 'buyer' }, arguments: { action: 'paymentCustomer', input: '{}' } }));
   assert.equal(result.id, 'sandbox-only');
 });
+test('unconfigured hosted cards are rejected before reserving volume or creating a transaction', async () => {
+  await assert.rejects(write({ identity: { sub: 'buyer' }, arguments: { action: 'startHostedCheckout', input: JSON.stringify({ agreementId: 'a' }) } }), /PAYMENT_METHOD_UNAVAILABLE/);
+  assert.equal(db.rows('Transaction').length, 0);
+  assert.equal(db.rows('VolumeLedger').length, 0);
+});

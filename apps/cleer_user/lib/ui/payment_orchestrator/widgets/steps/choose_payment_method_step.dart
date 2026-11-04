@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
 // import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
@@ -26,8 +27,9 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
       paymentOrchestratorViewModelProvider(agreementId).notifier,
     );
 
+    final hostedCardEnabled = ref.watch(paymentConfigurationProvider).value?['hostedCardEnabled'] == true;
     final methods = [
-      _PaymentMethod(
+      if (hostedCardEnabled) _PaymentMethod(
         icon: PhosphorIcon(
           PhosphorIcons.creditCard(.duotone),
           color: context.color.blue700,

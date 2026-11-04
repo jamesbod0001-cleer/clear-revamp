@@ -1,3 +1,4 @@
+import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { chatAccepted, canSendChat } from '../shared/chat-policy';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -162,6 +163,7 @@ export const handler = async (event: any): Promise<string> => {
       return JSON.stringify({ id: key, url });
     }
     case 'startHostedCheckout': {
+      if (!hostedCardsEnabled()) fail('PAYMENT_METHOD_UNAVAILABLE', 'Please choose bank transfer or USSD.');
       const { data: a } = await client.models.Agreement.get({ id: input.agreementId });
       await assertPayable(client, a, sub);
       const agreement = a!;

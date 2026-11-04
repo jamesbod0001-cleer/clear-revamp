@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only validation of testing live credentials. Never prints secrets or initiates payments."""
 import json
+import os
 import subprocess
 import sys
 import urllib.error
@@ -38,22 +39,23 @@ def main():
             raise RuntimeError(f'{key} needs a valid live value.')
         return value
     client_id, client_secret = secret('FLW_PROD_CLIENT_ID'), secret('FLW_PROD_CLIENT_SECRET')
-    hosted_key = secret('FLW_V3_LIVE_SECRET_KEY')
-    if 'TEST' in hosted_key.upper():
-        raise RuntimeError('Hosted checkout still has a sandbox key.')
     secret('FLW_LIVE_SECRET_HASH')
-    secret('FLW_V3_LIVE_WEBHOOK_HASH')
     token = request('https://idp.flutterwave.com/realms/flutterwave/protocol/openid-connect/token',
                     urllib.parse.urlencode({'grant_type': 'client_credentials', 'client_id': client_id, 'client_secret': client_secret}).encode(),
                     {'Content-Type': 'application/x-www-form-urlencoded'}).get('access_token')
     if not token:
         raise RuntimeError('Production authentication returned no access token.')
     request('https://f4bexperience.flutterwave.com/banks?country=NG', headers={'Authorization': 'Bearer ' + token})
-    result = request('https://api.flutterwave.com/v3/balances', headers={'Authorization': 'Bearer ' + hosted_key})
-    if result.get('status') != 'success':
-        raise RuntimeError('Hosted checkout credential validation failed.')
-    print('Testing production credentials passed read-only v4 and v3 checks. No money moved.')
-    print('Webhook hashes are present; verify that the live merchant dashboard uses the deployed webhook URL and matching hashes.')
+    if os.environ.get('FLW_HOSTED_CARDS_ENABLED') == 'true':
+        hosted_key = secret('FLW_V3_LIVE_SECRET_KEY')
+        secret('FLW_V3_LIVE_WEBHOOK_HASH')
+        if 'TEST' in hosted_key.upper():
+            raise RuntimeError('Optional legacy hosted checkout still has a sandbox key.')
+        result = request('https://api.flutterwave.com/v3/balances', headers={'Authorization': 'Bearer ' + hosted_key})
+        if result.get('status') != 'success':
+            raise RuntimeError('Optional legacy hosted checkout credential validation failed.')
+    print('Testing production v4 credentials passed read-only checks. No money moved.')
+    print('Live webhook hash is present; verify the merchant dashboard routes testing events to the deployed testing webhook.')
 
 if __name__ == '__main__':
     try:

@@ -66,6 +66,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
       paymentOrchestratorViewModelProvider(agreement.id!),
     );
     final paymentEnvironment = ref.watch(paymentEnvironmentProvider);
+    final paymentsReady = ref.watch(paymentConfigurationProvider).value?['paymentsReady'] != false;
     final currentStep =
         state.value?.currentStep ?? PaymentOrchestratorStep.choosePaymentMethod;
 
@@ -99,7 +100,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
           slivers: [
             _OrchestratorHeader(agreement: agreement),
             SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(16), child: paymentEnvironment.when(
-              data: (mode) => Text(mode == 'live' ? 'Live payments · You are using real money.' : 'Sandbox payments · No real money is moved.', textAlign: TextAlign.center),
+              data: (mode) => Text(!paymentsReady ? 'Payment setup is being completed. Please try again shortly.' : mode == 'live' ? 'Live payments · You are using real money.' : 'Sandbox payments · No real money is moved.', textAlign: TextAlign.center),
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, __) => TextButton(onPressed: () => ref.invalidate(paymentEnvironmentProvider), child: const Text('Could not check payment mode. Tap to retry.')),
             ))),
@@ -109,7 +110,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
                 bottom: Dimens.spacing.sp54,
               ),
               sliver: SliverToBoxAdapter(
-                child: !paymentEnvironment.hasValue ? const SizedBox.shrink() : _StepSwitcher(
+                child: !paymentEnvironment.hasValue || !paymentsReady ? const SizedBox.shrink() : _StepSwitcher(
                   step: currentStep,
                   agreementId: agreement.id!,
                 ),

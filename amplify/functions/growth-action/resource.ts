@@ -9,6 +9,7 @@ export const growthAction = defineFunction({
   timeoutSeconds: 30,
   resourceGroupName: 'data',
   environment: {
+    FLW_PAYMENTS_READY: process.env.FLW_PAYMENTS_READY ?? 'false',
     PINPOINT_APP_ID: pinpointAppId(),
     NOTIFICATION_FROM_EMAIL: process.env.NOTIFICATION_FROM_EMAIL || '',
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',

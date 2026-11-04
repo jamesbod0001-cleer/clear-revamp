@@ -60,18 +60,25 @@ try {
   const open = await chat(message); assert.ok(open.data?.createAgreementMessage?.id, 'Accepted chat must be writable'); ids.add(open.data.createAgreementMessage.id);
   const altered = await chat({ ...message, participants: [buyer.sub, buyer.sub] }); assert.ok(altered.errors?.length);
   console.log('PASS deployed chat locks until acceptance and rejects substituted participants');
-  // INVALID_REDIRECT stops after the atomic reservation, before creating a transaction or contacting Flutterwave.
+  const configuration = decoded((await gql(buyer, 'query C { publicLookup(kind: "appConfig") }', {})).data.publicLookup);
   const attempts = await Promise.all(agreements.map(agreement => write(buyer, 'startHostedCheckout', { agreementId: agreement.id, redirectUrl: 'https://invalid.example/' })));
   const errors = attempts.map(result => result.errors?.map(e => e.message).join(' ') ?? '');
-  assert.equal(errors.filter(e => /INVALID_REDIRECT/.test(e)).length, 1);
-  assert.equal(errors.filter(e => /LIMIT_EXCEEDED/.test(e)).length, 1);
-  const user = await get('User', buyer.sub); assert.equal(user.lifetimeVolume, 6000); assert.equal(user.reservedVolume, 3999.99);
-  assert.equal((await get('User', seller.sub)).reservedVolume, 3999.99);
-  console.log('PASS real DynamoDB transactions prevent concurrent payments exceeding the account limit');
+  if (configuration.hostedCardEnabled) {
+    // Redirect validation stops after reservation, before creating a transaction or contacting Flutterwave.
+    assert.equal(errors.filter(e => /INVALID_REDIRECT/.test(e)).length, 1);
+    assert.equal(errors.filter(e => /LIMIT_EXCEEDED/.test(e)).length, 1);
+    const user = await get('User', buyer.sub); assert.equal(user.lifetimeVolume, 6000); assert.equal(user.reservedVolume, 3999.99);
+    assert.equal((await get('User', seller.sub)).reservedVolume, 3999.99);
+    console.log('PASS real DynamoDB transactions prevent concurrent payments exceeding the account limit');
+  } else {
+    assert.equal(errors.filter(e => /PAYMENT_METHOD_UNAVAILABLE/.test(e)).length, 2);
+    assert.equal((await get('User', buyer.sub)).reservedVolume, 0);
+    console.log('PASS unconfigured cards cannot reserve headroom or initiate a payment');
+  }
   for (const agreement of agreements) await db.send(new UpdateItemCommand({ TableName: table('Agreement'), Key: marshall({ id: agreement.id }), UpdateExpression: 'SET #s = :s', ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: marshall({ ':s': 'CANCELLED' }) }));
   await until(() => get('User', buyer.sub), row => row?.reservedVolume === 0);
   assert.equal((await get('User', buyer.sub)).lifetimeVolume, 6000);
-  console.log('PASS cancellation releases unpaid reservations without resetting lifetime volume');
+  console.log('PASS unpaid cancellation leaves no reservation and preserves lifetime volume');
   const activityId = `${run}-activity`; await put('Activity', { id: activityId, userId: buyer.sub, type: 'AGREEMENT', heading: 'Synthetic activity', supportingText: 'No money moved', entityId: a.id, isRead: false });
   const details = user => gql(user, 'mutation C($action: String!, $payload: AWSJSON) { growthAction(action: $action, payload: $payload) }', { action: 'activityDetails', payload: JSON.stringify({ id: activityId }) });
   assert.ok((await details(outsider)).errors?.length);

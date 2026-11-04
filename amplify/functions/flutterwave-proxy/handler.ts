@@ -73,7 +73,7 @@ async function getAccessToken(): Promise<string> {
     businessEnv: environment,
   });
   cachedToken = token;
-  tokenExpiryTime = now + 15 * 60 * 1000 - 60 * 1000;
+  tokenExpiryTime = now + 9 * 60 * 1000; // v4 access tokens expire after ten minutes.
   return cachedToken;
 }
 

@@ -1,3 +1,4 @@
+import { paymentCapabilities } from '../shared/payment-capabilities';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -21,7 +22,7 @@ export const handler = async (event: any): Promise<string | undefined> => {
   const p = typeof event.arguments.params === 'string' ? JSON.parse(event.arguments.params) : (event.arguments.params ?? {});
   switch (event.arguments.kind) {
     case 'appConfig':
-      return JSON.stringify({ minAppBuild: Number(process.env.MIN_APP_BUILD ?? 0), paymentEnvironment: process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' ? 'live' : 'sandbox' });
+      return JSON.stringify({ minAppBuild: Number(process.env.MIN_APP_BUILD ?? 0), paymentEnvironment: process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' ? 'live' : 'sandbox', ...paymentCapabilities(), paymentsReady: process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod' || process.env.FLW_PAYMENTS_READY === 'true' });
     case 'paymentLink': {
       const { data } = await client.models.PaymentLink.paymentLinkBySlug({ handle: String(p.handle ?? '').toLowerCase(), slug: { eq: String(p.slug ?? '') } });
       const l = data[0];
