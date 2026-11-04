@@ -21,10 +21,10 @@ class LevelSpec {
 }
 
 final levelSpecs = [
-  LevelSpec(CleerLevel.bronze, tr.bronze, tr.t1CompletedTransaction, 1, [tr.buyerProtection, tr.standardSupport], AppColors.cFFF3DFCB, AppColors.cFF7A4A1E),
-  LevelSpec(CleerLevel.silver, tr.silver, tr.t25Completed0LostDisputes, 25, [tr.standard24hAutoRelease, tr.feeCashback10, tr.silverBadge], AppColors.grey100, AppColors.grey900),
-  LevelSpec(CleerLevel.gold, tr.gold, tr.t50CompletedIdVerified, 50, [tr.t12hAutoRelease, tr.feeCashback25, tr.prioritySupport, tr.featuredStorefront], AppColors.goldTint, AppColors.goldText),
-  LevelSpec(CleerLevel.platinum, tr.platinum, tr.t200CompletedBusinessVerified, 200, [tr.lowestFees, tr.accountManager, tr.sameDayDisputeDecisions], AppColors.blue100, AppColors.secondary),
+  LevelSpec(CleerLevel.bronze, tr.bronze, tr.t1CompletedTransaction, 1, [tr.buyerProtection, tr.standardSupport], AppColors.successLight, AppColors.green800),
+  LevelSpec(CleerLevel.silver, tr.silver, tr.t25Completed0LostDisputes, 25, [tr.standard24hAutoRelease, tr.feeCashback10, tr.silverBadge], AppColors.blue100, AppColors.secondary),
+  LevelSpec(CleerLevel.gold, tr.gold, tr.t50CompletedIdVerified, 50, [tr.t12hAutoRelease, tr.feeCashback25, tr.prioritySupport, tr.featuredStorefront], AppColors.primary, AppColors.secondary),
+  LevelSpec(CleerLevel.platinum, tr.platinum, tr.t200CompletedBusinessVerified, 200, [tr.lowestFees, tr.accountManager, tr.sameDayDisputeDecisions], AppColors.secondary, AppColors.primary),
 ];
 
 class LevelsScreen extends StatelessWidget {
@@ -39,13 +39,13 @@ class LevelsScreen extends StatelessWidget {
     final next = i + 1 < levelSpecs.length ? levelSpecs[i + 1] : null;
     final progress = next == null ? 1.0 : (completed / next.threshold).clamp(0.0, 1.0);
     return Scaffold(
-      backgroundColor: AppColors.surfaceMuted,
-      appBar: AppBar(title: Text(tr.cleerLevels), backgroundColor: AppColors.surfaceMuted),
+      backgroundColor: context.color.background,
+      appBar: AppBar(title: Text(tr.cleerLevels), backgroundColor: context.color.background),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [AppColors.grey800, AppColors.grey1000], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            gradient: LinearGradient(colors: [context.color.secondary, context.color.blue900], begin: Alignment.topLeft, end: Alignment.bottomRight),
             borderRadius: BorderRadius.circular(22),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -53,15 +53,15 @@ class LevelsScreen extends StatelessWidget {
               CircleAvatar(radius: 26, backgroundColor: cur.bg, child: PhosphorIcon(PhosphorIcons.medal(PhosphorIconsStyle.fill), color: cur.fg)),
               const Gap(12),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr.yourLevel, style: context.typo.bodySmall.copyWith(color: context.color.grey300)),
-                Text(cur.name, style: context.typo.headlineSmall.copyWith(color: Colors.white)),
+                Text(tr.yourLevel, style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
+                Text(cur.name, style: context.typo.headlineSmall.copyWith(color: context.color.background)),
               ]),
             ]),
             const Gap(14),
-            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 8, color: AppColors.amberBright, backgroundColor: Colors.white12)),
+            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 8, color: context.color.primary, backgroundColor: context.color.blue700)),
             const Gap(6),
             Text(next == null ? tr.topLevelReached : tr.ofCompletedMoreTo('${completed}', '${next.threshold}', '${next.threshold - completed}', '${next.name}'),
-                style: context.typo.bodySmall.copyWith(color: context.color.grey300)),
+                style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
           ]),
         ),
         const Gap(16),
@@ -81,7 +81,7 @@ class LevelsScreen extends StatelessWidget {
                 Text(j < i ? tr.unlocked : j == i ? tr.youReHere : j == i + 1 ? tr.toGo('${l.threshold - completed}') : tr.locked, style: context.typo.bodySmall),
               ]),
               const Gap(10),
-              Wrap(spacing: 6, runSpacing: 6, children: [for (final p in l.perks) Chip(label: Text(p), visualDensity: VisualDensity.compact)]),
+              Wrap(spacing: 6, runSpacing: 6, children: [for (final p in l.perks) Chip(label: Text(p, style: context.typo.bodySmall.copyWith(color: context.color.secondary)), backgroundColor: context.color.green100, side: BorderSide.none, visualDensity: VisualDensity.compact)]),
             ]),
           ),
           const Gap(10),

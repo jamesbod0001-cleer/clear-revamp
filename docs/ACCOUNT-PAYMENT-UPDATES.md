@@ -35,3 +35,9 @@ The deployed testing integration check passed using temporary suppressed-message
 Chat no longer treats a funded buyer-created agreement as evidence that the seller accepted: the explicit acceptance record is required. Seller-created agreements continue to use the buyer joining as acceptance. Closed-agreement explanations use the named actor when known; system changes are not attributed to the counterparty. Agreement action prompts, ratings and name searches use the scoped name/ID projection when private nested User models are unavailable. Joined accounts with an unavailable name are not incorrectly labelled as having never joined.
 
 Backend regression tests (128 cases), the existing customer suite and new name/initiator tests passed. The customer release web build succeeded. Deployment of this follow-up requires renewing the expired AWS testing session; the original release remains deployed until then.
+
+## Existing main-app live credentials
+
+On 4 November, the public Framer site and the Flutter app bundle were inspected without finding readable Flutterwave secret keys. The app's public AppSync endpoint identified the existing main backend. Its production v4 OAuth credentials passed both token authentication and a production read-only bank lookup. Testing had a different override. The validated main production pair was copied into testing-only SecureStrings; the existing main webhook hash was also copied into testing's separate live hash parameters. No main configuration was changed and no funds moved.
+
+The main app has no v3 hosted-card secret parameter. Live activation still requires that key and matching merchant webhook configuration. `bash scripts/set-testing-flutterwave.sh live-card` prompts only for the missing hosted-card key and preserves the validated OAuth credentials and hashes. Keep key values out of source, chat and logs.
