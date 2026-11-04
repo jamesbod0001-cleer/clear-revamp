@@ -6,6 +6,7 @@ export const flutterwaveWebhook = defineFunction({
     name: 'flutterwave-webhook',
     entry: './handler.ts',
     runtime: 24,
+    timeoutSeconds: 15,
     resourceGroupName: 'data',
     environment: {
         // This makes the secret available as an environment variable in the handler
