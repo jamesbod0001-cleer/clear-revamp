@@ -29,7 +29,8 @@ class EscrowSummaryCard extends StatelessWidget {
   });
 
   final double currentlyProtectedAmount;
-  final int trustScore;
+  /// Null while the score is unknown: the pill then reads "Trust –".
+  final int? trustScore;
   final int needsActionCount;
   final int awaitingOtherPartyCount;
   final bool isNewAccount;
@@ -108,7 +109,7 @@ class EscrowSummaryCard extends StatelessWidget {
                     Expanded(
                       child: Text(l10n.currentlyProtected, style: context.typo.bodySmall.copyWith(color: label, fontSize: 13, height: 1.3)),
                     ),
-                    _TrustPill(label: isNewAccount ? tr.newAccount : tr.trust('$trustScore'), onTap: onTrustScoreTap),
+                    _TrustPill(label: isNewAccount ? tr.newAccount : tr.trust(trustScore == null ? '–' : '$trustScore'), onTap: onTrustScoreTap),
                   ]),
                   const Gap(6),
                   if (hasError)

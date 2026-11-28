@@ -11,10 +11,8 @@ import 'package:go_router/go_router.dart';
 class FindProductBar extends StatelessWidget {
   const FindProductBar({super.key});
 
-  static String voiceLocation() => Uri(
-    path: const NearbyStorefrontsRoute().location,
-    queryParameters: const {'voice': '1'},
-  ).toString();
+  /// Passed as the route's extra by the mic, so a page reload or a shared link never starts the microphone.
+  static const voiceExtra = 'voice';
 
   @override
   Widget build(BuildContext context) => Row(
@@ -60,7 +58,7 @@ class FindProductBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: () => context.push(voiceLocation()),
+            onTap: () => context.push(const NearbyStorefrontsRoute().location, extra: voiceExtra),
             child: const SizedBox(
               width: 48,
               height: 48,

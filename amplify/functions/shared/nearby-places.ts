@@ -50,7 +50,8 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
         'X-Goog-FieldMask': 'places.id,places.displayName.text,places.formattedAddress,places.businessStatus,places.location,places.rating,places.userRatingCount,places.currentOpeningHours.openNow,places.internationalPhoneNumber',
       },
       body: JSON.stringify({
-        textQuery: `${product} shops in ${city}, Nigeria`, regionCode: 'NG', pageSize: 8,
+        // A buyer far from any named place sends a location but no city.
+        textQuery: city ? `${product} shops in ${city}, Nigeria` : `${product} shops in Nigeria`, regionCode: 'NG', pageSize: 8,
         ...(location ? { locationBias: { circle: { center: location, radius: radiusM } } } : {}),
       }),
     });

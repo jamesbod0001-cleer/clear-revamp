@@ -25,7 +25,8 @@ async function askHaiku(text: string) {
 }
 
 const words = (v: string) => v.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-const FILLER = /^(?:(?:abeg|i\s+beg|please)[,\s]+)?(?:i\s+(?:dey|de)\s+find|i\s+(?:dey|de)\s+look\s+for|i\s+want(?:\s+to)?\s+buy|i\s+need|i'?m\s+looking\s+for|i\s+am\s+looking\s+for|looking\s+for|find\s+me|where\s+i\s+fit\s+(?:buy|get))\s+/i;
+// Speech-to-text often writes the Pidgin "dey" as "day" or "they".
+const FILLER = /^(?:(?:abeg|i\s+beg|please)[,\s]+)?(?:i\s+(?:dey|de|day|they)\s+find|i\s+(?:dey|de|day|they)\s+look\s+for|i\s+want(?:\s+to)?\s+buy|i\s+need|i'?m\s+looking\s+for|i\s+am\s+looking\s+for|looking\s+for|find\s+me|where\s+i\s+fit\s+(?:buy|get))\s+/i;
 
 /** The no-AI rule, also used in the app: strip filler, then take a short trailing "in/for/near/around Place". */
 export function splitSpokenSearch(text: string): { product: string; city: string | null } {

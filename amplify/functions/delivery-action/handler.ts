@@ -271,7 +271,9 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     s = saved.data;
     const link = await issueRiderLink(s);
     const notificationSent = await bestEffortSms(riderPhone, `Cleer delivery ${s.riderRef}. Review and accept your ₦${feeAmount} fee, verify your payout details and update this delivery: ${link}`);
-    return { shipment:s, riderLink:link, notificationSent, riderPayment:{id:fee.id,amount:fee.amount,status:fee.status,payerId:fee.senderId} };
+    return { shipment:s, riderLink:link, notificationSent, // The fee is always created with the requester as payer (createRiderFee refuses anything else), so say so directly:
+      // the stored record's sender did not always come back in this reply.
+      riderPayment:{id:fee.id,amount:fee.amount ?? feeAmount,status:fee.status,payerId:c.sub} };
   },
   async shareRiderLink(c) {
     const s = needShipment(c);

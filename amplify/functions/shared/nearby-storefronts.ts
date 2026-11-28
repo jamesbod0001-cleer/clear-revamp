@@ -68,7 +68,7 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
   const product = typeof input?.product === 'string' ? input.product.trim() : '';
   if (city.length > 60 || product.length > 100) fail('INVALID_SEARCH', 'Enter a shorter city or product name.');
   const cityKey = clean(city);
-  const productKey = clean(product).replace(/^(?:i dey find|i am looking for|i m looking for|looking for|i want to buy)\s+/, '');
+  const productKey = clean(product).replace(/^(?:i (?:dey|de|day|they) find|i am looking for|i m looking for|looking for|i want to buy)\s+/, '');
   const location = approximateNearbyLocation(input?.latitude, input?.longitude);
   // A shared location is enough on its own; without one, the buyer names a city or area.
   if (!productKey) fail('INVALID_SEARCH', 'Say or type what you’re looking for.');

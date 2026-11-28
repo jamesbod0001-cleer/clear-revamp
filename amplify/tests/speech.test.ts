@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { transcribeSpeech, decodeWav, SPEECH } from '../functions/shared/speech';
+import { transcribeSpeech, decodeWav, SPEECH, SPEECH_PROMPTS } from '../functions/shared/speech';
 
-// A WAV with a loud square wave after the 44-byte header (silent when loud = false).
+// A WAV with a pulsing square wave after the 44-byte header (silent when loud = false).
 const wav = (bytes = 20000, loud = true) => {
   const pcm = Buffer.alloc(bytes);
-  if (loud) for (let i = 0; i + 1 < bytes; i += 2) pcm.writeInt16LE((i / 2) % 40 < 20 ? 9000 : -9000, i);
+  // Loud and quiet in turn every 100 ms, as speech is; one steady tone counts as noise.
+  if (loud) for (let i = 0; i + 1 < bytes; i += 2) pcm.writeInt16LE(((i / 2) % 40 < 20 ? 1 : -1) * (Math.floor(i / 3200) % 2 ? 9000 : 1500), i);
   return Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVE'), Buffer.alloc(32), pcm]).toString('base64');
 };
 const allow = async () => true;
@@ -36,4 +37,22 @@ test('silence never reaches the model, and model chatter is not treated as speec
   assert.equal(called, false);
   assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, async () => '[none]', allow), '');
   assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, async () => 'To find a generator you can:\n\n1. **Search online**', allow), '');
+});
+
+test('a transcript counts only when both wordings of the request hear the same words', async () => {
+  const replies = (a: string, b: string) => async (_wav: Buffer, prompt: string) => prompt === SPEECH_PROMPTS[0] ? a : b;
+  assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, replies('iPhone 15', 'iPhone 15.'), allow), 'iPhone 15');
+  assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, replies('I am looking for a 50 kilogram bag of rice in Ikeja.', 'I am looking for a 50kg bag of rice in Ikeja.'), allow), 'I am looking for a 50 kilogram bag of rice in Ikeja.');
+  // Background noise: each wording invents something different.
+  assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, replies('The first is the fact that the United States is a very large country.', 'The iPhone 15 is expected to be released in 2023.'), allow), '');
+  assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, replies('Laptop', '[none]'), allow), '');
+});
+
+test('one steady sound with no speech never reaches the model', async () => {
+  const hum = Buffer.alloc(40000);
+  for (let i = 0; i + 1 < hum.length; i += 2) hum.writeInt16LE(Math.round(3000 * Math.sin(i * Math.PI * 120 / 16000)), i);
+  const clip = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVE'), Buffer.alloc(32), hum]).toString('base64');
+  let called = false;
+  assert.equal(await transcribeSpeech(clip, { sub: 'u' }, async () => { called = true; return 'The first is the fact'; }, allow), '');
+  assert.equal(called, false);
 });

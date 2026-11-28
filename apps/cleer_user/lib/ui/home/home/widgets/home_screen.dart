@@ -70,7 +70,8 @@ class HomeScreen extends HookConsumerWidget {
     final level = levelSpecs.lastWhere((s) => completed >= s.threshold, orElse: () => levelSpecs.first);
     final tier = ref.watch(accountLimitProvider).value?.tier;
     final legacyGate = !guest && tier == KycTier.phone && (ref.watch(accountLimitProvider).value?.used ?? 0) >= 10000;
-    final score = eligibility?.trustScore ?? (isNewUser ? 0 : 70);
+    // The real score, or none while it loads or if it can't be read: never a stand-in number.
+    final score = eligibility?.trustScore;
     final hour = DateTime.now().hour;
     final greeting = hour < 12 ? tr.goodMorning : hour < 17 ? tr.goodAfternoon : tr.goodEvening;
     final name = (user?.firstName ?? '').isEmpty ? tr.guest : user!.firstName;
@@ -82,9 +83,8 @@ class HomeScreen extends HookConsumerWidget {
     void openTrust() => TrustScoreExplainerSheet.show(
           context,
           factors: TrustScoreFactors(
-            score: score,
+            score: score ?? -1,
             completedAgreements: completed,
-            onTimeReleaseRate: completed == 0 ? 1 : 1 - (eligibility?.lostDisputes ?? 0) / completed,
             disputesLost: eligibility?.lostDisputes ?? 0,
             isPhoneVerified: true,
             isEmailVerified: user?.isEmailVerified == true,
@@ -187,7 +187,7 @@ class HomeScreen extends HookConsumerWidget {
                       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 13, color: Color(0xFF3B935C)),
                         const Gap(6),
-                        Text('Protected by Cleer escrow ·', style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: const Color(0xFF848784))),
+                        Text('Protected by Cleer ·', style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: const Color(0xFF848784))),
                         const Gap(6),
                         GestureDetector(
                           onTap: openTrust,

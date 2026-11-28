@@ -32,8 +32,8 @@ TextStyle _t(double size, {FontWeight w = FontWeight.w400, Color c = _ink, doubl
 /// Whole naira, as the prototype shows prices.
 String naira(num v) => '₦${NumberFormat('#,##0').format(v)}';
 
-/// 2.4 km under ten, 18 km above.
-String _kmText(num d) => '${d < 10 && d != d.roundToDouble() ? d.toStringAsFixed(1) : d.round()} km';
+/// 2.4 km under ten, 18 km above. Locations are rounded to about 1 km, so anything closer reads "Under 1 km".
+String _kmText(num d) => d < 1 ? 'Under 1 km' : '${d < 10 && d != d.roundToDouble() ? d.toStringAsFixed(1) : d.round()} km';
 
 enum _Stage { idle, listening, hearing, searching, done, failed }
 
@@ -61,6 +61,17 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     final place = useState<({String label, String area})?>(null);
     final typedArea = useState('');
     final locating = useState(false);
+    // The area picker under the location chip, as in the prototype.
+    final locOpen = useState(false);
+    final locQ = useTextEditingController();
+    useListenable(locQ);
+    // A search waiting for the buyer to say where to look.
+    final pending = useRef<String?>(null);
+    // The quiet location check made on opening; a search waits for it rather than asking for an area too early.
+    final quietLocate = useRef<Future<bool>?>(null);
+    // Counters that let a newer search, or a cancelled recording, drop an older reply.
+    final searchRun = useRef(0);
+    final voiceRun = useRef(0);
     final sellers = useState<List<Map<String, dynamic>>>(const []);
     final businesses = useState<List<Map<String, dynamic>>>(const []);
     final externalUnavailable = useState(false);
@@ -98,45 +109,82 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
       }
     }
 
-    Future<void> chooseArea() async {
-      final typed = await showModalBottomSheet<String>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-        builder: (c) => _AreaSheet(initial: typedArea.value, usingLocation: location.value != null),
-      );
-      if (typed == null || !context.mounted) return;
-      if (typed == _AreaSheet.useLocation) {
-        if (!await locate(ask: true) && context.mounted) toast('We couldn’t get your location. Allow location for Cleer, or type your area.');
-        return;
-      }
-      typedArea.value = typed.trim();
-      if (typed.trim().isNotEmpty) {
-        location.value = null;
-        place.value = null;
-      }
+    void openAreaPicker() {
+      locQ.clear();
+      locOpen.value = true;
     }
 
-    Future<void> search([String? text]) async {
+    late final Future<void> Function([String? text, bool restart]) search;
+
+    /// After the area changes: run the search that was waiting for it, or refresh the results on screen.
+    void areaChanged() {
+      final waiting = pending.value;
+      pending.value = null;
+      final shown = stage.value == _Stage.done || stage.value == _Stage.failed || stage.value == _Stage.searching;
+      final q = waiting ?? (shown ? product.text.trim() : '');
+      if (q.isNotEmpty) unawaited(search(q, true));
+    }
+
+    Future<void> useGps() async {
+      locOpen.value = false;
+      FocusScope.of(context).unfocus();
+      final ok = await locate(ask: true);
+      if (!context.mounted) return;
+      if (!ok) return toast('We couldn’t get your location. Allow location for Cleer, or pick your area.');
+      toast('Using your phone’s location');
+      areaChanged();
+    }
+
+    void pickPlace(NgPlace p) {
+      location.value = (latitude: p.latitude, longitude: p.longitude);
+      place.value = (label: p.label, area: p.name);
+      typedArea.value = '';
+      locOpen.value = false;
+      FocusScope.of(context).unfocus();
+      toast('Searching near ${p.name}');
+      areaChanged();
+    }
+
+    /// An area that is not in the list: searched by name, without a radius.
+    void useTypedArea(String typed) {
+      final area = typed.trim();
+      if (area.isEmpty) return;
+      typedArea.value = area;
+      location.value = null;
+      place.value = null;
+      locOpen.value = false;
+      FocusScope.of(context).unfocus();
+      toast('Searching in $area');
+      areaChanged();
+    }
+
+    search = ([String? text, bool restart = false]) async {
       final q = (text ?? product.text).trim();
       if (q.isEmpty) return toast('Type or say what you need');
-      if (stage.value == _Stage.searching) return;
+      if (stage.value == _Stage.searching && !restart) return;
+      final run = ++searchRun.value;
+      voiceRun.value++;
       if (capture.isRecording) await capture.stop();
-      if (!context.mounted) return;
+      if (!context.mounted || run != searchRun.value) return;
       if (text != null) product.value = TextEditingValue(text: q, selection: TextSelection.collapsed(offset: q.length));
-      final area = typedArea.value.isNotEmpty ? typedArea.value : (place.value?.area ?? '');
-      if (location.value == null && area.isEmpty) {
-        // No area yet: ask once, then search.
-        await chooseArea();
-        if (!context.mounted || (location.value == null && typedArea.value.isEmpty)) return;
-        return search(q);
-      }
       FocusScope.of(context).unfocus();
       stage.value = _Stage.searching;
       step.value = 0;
       note.value = null;
       invited.value = const {};
+      if (location.value == null && typedArea.value.isEmpty && quietLocate.value != null) {
+        // Never hold a search for long on a slow location fix.
+        await quietLocate.value!.timeout(const Duration(seconds: 3), onTimeout: () => false);
+        if (!context.mounted || run != searchRun.value) return;
+      }
+      if (location.value == null && typedArea.value.isEmpty) {
+        // No area yet: ask once, then search.
+        stage.value = _Stage.idle;
+        pending.value = q;
+        openAreaPicker();
+        return toast('Choose where to look first');
+      }
+      locOpen.value = false;
       final km = location.value == null ? null : radius.value;
       try {
         final repository = ref.read(growthRepositoryProvider);
@@ -147,7 +195,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
         };
         final signedIn = ref.read(authUseCaseProvider).value?.currentUserAuthIdentity != null;
         final payload = (signedIn ? await runGrowth(repository, 'nearbySearch', query) : await runPublic(repository, 'nearbyStorefronts', query)) as Map;
-        if (!context.mounted) return;
+        if (!context.mounted || run != searchRun.value) return;
         sellers.value = [for (final r in payload['sellers'] as List? ?? const []) Map<String, dynamic>.from(r as Map)];
         businesses.value = [for (final r in payload['businesses'] as List? ?? const []) Map<String, dynamic>.from(r as Map)];
         externalUnavailable.value = const {'disabled', 'unavailable'}.contains(payload['externalStatus']);
@@ -156,25 +204,26 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
         // Walk through the steps with the real counts, as in the prototype.
         step.value = 1;
         await Future<void>.delayed(const Duration(milliseconds: 450));
-        if (!context.mounted) return;
+        if (!context.mounted || run != searchRun.value) return;
         if (sellers.value.length < 3) {
           step.value = 2;
           await Future<void>.delayed(const Duration(milliseconds: 450));
-          if (!context.mounted) return;
+          if (!context.mounted || run != searchRun.value) return;
         }
         stage.value = _Stage.done;
       } catch (e) {
-        if (!context.mounted) return;
+        if (!context.mounted || run != searchRun.value) return;
         note.value = failureText(e);
         stage.value = _Stage.failed;
       }
-    }
+    };
 
     /// Stops recording, has the clip transcribed, then fills the box (and area, if said) and searches.
     Future<void> finishVoice() async {
       if (stage.value != _Stage.listening) return;
+      final run = ++voiceRun.value;
       final audio = await capture.stop();
-      if (!context.mounted) return;
+      if (!context.mounted || run != voiceRun.value) return;
       if (audio == null) {
         stage.value = _Stage.idle;
         note.value = 'We didn’t hear anything. Tap the mic and try again, or type it.';
@@ -185,19 +234,28 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
         final repository = ref.read(growthRepositoryProvider);
         final signedIn = ref.read(authUseCaseProvider).value?.currentUserAuthIdentity != null;
         final r = (signedIn ? await runGrowth(repository, 'voiceSearch', {'audio': audio}) : await runPublic(repository, 'voiceSearch', {'audio': audio})) as Map;
-        if (!context.mounted) return;
+        if (!context.mounted || run != voiceRun.value) return;
         final what = '${r['product'] ?? ''}'.trim(), where = (r['city'] as String?)?.trim() ?? '';
         if (what.isEmpty) {
           stage.value = _Stage.idle;
           note.value = 'We couldn’t make that out. Try again, or type it.';
           return;
         }
-        // A place they said wins only when we have no location to search around.
-        if (where.isNotEmpty && location.value == null) typedArea.value = where;
+        // A place they said wins only when we have no location to search around. A known place brings its radius.
+        if (where.isNotEmpty && location.value == null) {
+          final known = placeNamed(where);
+          if (known != null) {
+            location.value = (latitude: known.latitude, longitude: known.longitude);
+            place.value = (label: known.label, area: known.name);
+            typedArea.value = '';
+          } else {
+            typedArea.value = where;
+          }
+        }
         stage.value = _Stage.idle;
         await search(what);
       } catch (e) {
-        if (!context.mounted) return;
+        if (!context.mounted || run != voiceRun.value) return;
         stage.value = _Stage.idle;
         note.value = failureText(e);
       }
@@ -207,6 +265,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
       if (stage.value == _Stage.listening) return finishVoice();
       if (stage.value == _Stage.hearing || stage.value == _Stage.searching) return;
       note.value = null;
+      locOpen.value = false;
       final ok = await capture.start(onLimit: () { if (context.mounted) unawaited(finishVoice()); });
       if (!context.mounted) return;
       if (ok) {
@@ -217,6 +276,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     }
 
     Future<void> cancelVoice() async {
+      voiceRun.value++;
       await capture.stop();
       if (context.mounted) stage.value = _Stage.idle;
     }
@@ -225,7 +285,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!context.mounted) return;
         // Use the location only if it was already allowed; never prompt just for opening the page.
-        unawaited(locate(ask: false));
+        quietLocate.value = locate(ask: false).whenComplete(() => quietLocate.value = null);
         if (startVoice) {
           unawaited(mic());
         } else if ((initialQuery ?? '').trim().isNotEmpty) {
@@ -247,10 +307,15 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                 ? (place.value?.label ?? 'Near me')
                 : 'Set your area';
     final radiusLabel = searchedRadius.value != null ? '${searchedRadius.value} km' : searchedArea.value;
+    // Counts appear once the reply is in; until then the second row only says what comes next.
     final steps = <(String, int)>[
       ('Checking Cleer sellers near you', 0),
-      ('Found ${cleer.length} on Cleer${needNear ? ' · checking shops nearby on Google' : ''}', 1),
-      if (needNear) ('Found ${near.length} shops nearby', 2),
+      if (step.value == 0)
+        ('Then shops nearby on Google', 1)
+      else ...[
+        ('Found ${cleer.length} on Cleer${needNear ? ' · checking shops nearby on Google' : ''}', 1),
+        if (needNear) ('Found ${near.length} shop${near.length == 1 ? '' : 's'} nearby', 2),
+      ],
     ];
 
     return Scaffold(
@@ -295,7 +360,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                             onSubmitted: (_) => search(),
                             style: _t(15, w: FontWeight.w500),
                             decoration: InputDecoration(
-                              isCollapsed: true, filled: false, counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
+                              isCollapsed: true, contentPadding: EdgeInsets.zero, filled: false, counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
                               hintText: 'Type it or tap the mic', hintStyle: _t(15, w: FontWeight.w500, c: const Color(0xFF9B9E9B)),
                             ),
                           ),
@@ -304,6 +369,8 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                           InkResponse(
                             radius: 18,
                             onTap: () async {
+                              searchRun.value++;
+                              pending.value = null;
                               await cancelVoice();
                               product.clear();
                               stage.value = _Stage.idle;
@@ -343,7 +410,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                 const SizedBox(height: 14),
                 Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   _Tap(
-                    onTap: chooseArea,
+                    onTap: () => locOpen.value ? locOpen.value = false : openAreaPicker(),
                     radius: 20,
                     color: const Color(0xFFEBF1FC),
                     child: Padding(
@@ -351,16 +418,25 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const PhosphorIcon(PhosphorIconsFill.mapPin, size: 12, color: _navy),
                         const SizedBox(width: 5),
-                        Text(locLabel, style: _t(12, w: FontWeight.w600, c: _navy)),
+                        Flexible(child: Text(locLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12, w: FontWeight.w600, c: _navy))),
+                        const SizedBox(width: 5),
+                        PhosphorIcon(locOpen.value ? PhosphorIconsBold.caretUp : PhosphorIconsBold.caretDown, size: 10, color: _navy),
                       ]),
                     ),
                   ),
                   for (final km in nearbyRadiiKm)
                     Opacity(
-                      // A radius only means something around a shared location.
+                      // A radius only means something around a location: a place from the list or the phone's.
                       opacity: location.value == null ? .45 : 1,
                       child: _Tap(
-                        onTap: location.value == null ? chooseArea : () => radius.value = km,
+                        onTap: location.value == null
+                            ? openAreaPicker
+                            : () {
+                                if (radius.value == km) return;
+                                radius.value = km;
+                                // Results on screen follow the new radius straight away.
+                                if (stage.value == _Stage.done || stage.value == _Stage.failed || stage.value == _Stage.searching) unawaited(search(null, true));
+                              },
                         radius: 20,
                         color: radius.value == km ? _navy : Colors.white,
                         border: radius.value == km ? _navy : const Color(0xFFE2E3E4),
@@ -368,6 +444,10 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                       ),
                     ),
                 ]),
+                if (locOpen.value) ...[
+                  const SizedBox(height: 14),
+                  _AreaPicker(query: locQ, selected: typedArea.value.isEmpty ? place.value?.label : null, onGps: useGps, onPlace: pickPlace, onTyped: useTypedArea),
+                ],
                 if (note.value != null) ...[
                   const SizedBox(height: 10),
                   Text(note.value!, style: _t(12, c: const Color(0xFF7A5320), h: 1.45)),
@@ -550,56 +630,105 @@ class _Dashed extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// "Use my phone's location" or type an area, for browsers and phones with location off.
-class _AreaSheet extends HookWidget {
-  const _AreaSheet({required this.initial, required this.usingLocation});
-  static const useLocation = '\u0000location';
-  final String initial;
-  final bool usingLocation;
+/// The panel under the location chip: use the phone's location, or search and pick a city or area in Nigeria.
+/// An area that is not in the list can still be used as typed.
+class _AreaPicker extends StatelessWidget {
+  const _AreaPicker({required this.query, required this.selected, required this.onGps, required this.onPlace, required this.onTyped});
+  final TextEditingController query;
+  final String? selected;
+  final VoidCallback onGps;
+  final ValueChanged<NgPlace> onPlace;
+  final ValueChanged<String> onTyped;
   @override
   Widget build(BuildContext context) {
-    final text = useTextEditingController(text: initial);
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Where should we look?', style: _t(17, w: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text('Cleer uses your area to find sellers close to you. Your exact position is never shared.', style: _t(12, c: _grey, h: 1.45)),
-          const SizedBox(height: 14),
-          _Tap(
-            onTap: () => Navigator.pop(context, useLocation),
-            radius: 12,
-            color: const Color(0xFFEBF1FC),
-            child: SizedBox(
-              height: 48,
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const PhosphorIcon(PhosphorIconsFill.mapPin, size: 16, color: _navy),
-                const SizedBox(width: 8),
-                Text(usingLocation ? 'Refresh my phone’s location' : 'Use my phone’s location', style: _t(14, w: FontWeight.w600, c: _navy)),
-              ]),
+    final typed = query.text.trim();
+    final places = searchPlaces(typed);
+    final exact = places.any((p) => p.name.toLowerCase() == typed.toLowerCase() || p.label.toLowerCase() == typed.toLowerCase());
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E3E4))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: onGps,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(children: [
+              const PhosphorIcon(PhosphorIconsFill.navigationArrow, size: 13, color: _navy),
+              const SizedBox(width: 8),
+              Text('Use my current location', style: _t(13, w: FontWeight.w600, c: _navy)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(color: _page, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE2E3E4))),
+          child: Row(children: [
+            const PhosphorIcon(PhosphorIconsRegular.magnifyingGlass, size: 13, color: Color(0xFF848784)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: query,
+                maxLength: 60,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (v) {
+                  if (v.trim().isEmpty) return;
+                  final match = places.where((p) => p.name.toLowerCase() == v.trim().toLowerCase()).firstOrNull ?? (places.length == 1 ? places.first : null);
+                  match != null ? onPlace(match) : onTyped(v);
+                },
+                style: _t(13),
+                decoration: InputDecoration(
+                  isCollapsed: true, contentPadding: EdgeInsets.zero, filled: false, counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
+                  hintText: 'Search a city or area in Nigeria', hintStyle: _t(13, c: const Color(0xFF9B9E9B)),
+                ),
+              ),
             ),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 180),
+          child: ListView(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            children: [
+              for (final p in places)
+                _AreaRow(title: p.name, trailing: p.state, selected: p.label == selected, onTap: () => onPlace(p)),
+              if (typed.length >= 2 && !exact) _AreaRow(title: 'Use “$typed”', trailing: 'As typed', selected: false, onTap: () => onTyped(typed)),
+            ],
           ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: text,
-            maxLength: 60,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (v) => Navigator.pop(context, v),
-            decoration: const InputDecoration(labelText: 'Or type your city or area', hintText: 'e.g. Ikeja, Wuse, Port Harcourt', counterText: ''),
-          ),
-          const SizedBox(height: 12),
-          _Tap(
-            onTap: () => Navigator.pop(context, text.text),
-            radius: 12,
-            color: _navy,
-            child: SizedBox(height: 48, child: Center(child: Text('Use this area', style: _t(15, w: FontWeight.w600, c: Colors.white)))),
-          ),
-        ]),
-      ),
+        ),
+      ]),
     );
   }
+}
+
+class _AreaRow extends StatelessWidget {
+  const _AreaRow({required this.title, required this.trailing, required this.selected, required this.onTap});
+  final String title, trailing;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+        color: selected ? const Color(0xFFEBF1FC) : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Row(children: [
+              const PhosphorIcon(PhosphorIconsRegular.mapPin, size: 13, color: _blue),
+              const SizedBox(width: 8),
+              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13))),
+              Text(trailing, style: _t(11, c: const Color(0xFF848784))),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _ListeningCard extends StatelessWidget {
@@ -768,6 +897,12 @@ class _CardAction extends StatelessWidget {
       );
 }
 
+/// Google's address without the trailing country and six-digit postcode: "12 Allen Ave, Ikeja, Lagos".
+String _shortAddress(String address) {
+  final short = address.replaceFirst(RegExp(r',?\s*Nigeria\s*$', caseSensitive: false), '').replaceAll(RegExp(r'\s+\d{6}(?=,|$)'), '').trim();
+  return short.isEmpty ? address.trim() : short;
+}
+
 class _BusinessCard extends StatelessWidget {
   const _BusinessCard({required this.business, required this.sent, required this.onSent});
   final Map<String, dynamic> business;
@@ -784,7 +919,7 @@ class _BusinessCard extends StatelessWidget {
     final rating = business['rating'];
     final openNow = business['openNow'];
     final addr = [
-      if ((business['address'] as String? ?? '').isNotEmpty) business['address'] as String,
+      if (_shortAddress(business['address'] as String? ?? '') case final a when a.isNotEmpty) a,
       if (business['distanceKm'] case final num d) _kmText(d),
     ].join(' · ');
     final meta = [

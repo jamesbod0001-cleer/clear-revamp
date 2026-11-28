@@ -9,15 +9,26 @@ import { withinRateLimit } from './rate-limit';
 const fail = (code: string, msg?: string): never => { const e = new Error(msg ? `${code}|${msg}` : code); e.name = code; throw e; };
 export const SPEECH = { model: 'mistral.voxtral-small-24b-2507', maxBytes: 600_000, perUserDay: 80, perIpHour: 12, globalPerDay: 4000 } as const;
 
-type Transcriber = (wav: Buffer) => Promise<string>;
+type Transcriber = (wav: Buffer, prompt: string) => Promise<string>;
 const bedrock = new BedrockRuntimeClient({});
 
-async function voxtral(wav: Buffer): Promise<string> {
+/**
+ * Two wordings of the same request. Tested on real clips (November 2026): offering the model a "nobody is speaking"
+ * answer made it give that answer for short product names such as "iPhone 15", and without it the model invents a
+ * sentence from background noise. Invented text differs between wordings while real speech comes back the same,
+ * so a transcript only counts when both agree.
+ */
+export const SPEECH_PROMPTS = [
+  'Transcribe the speech in this recording word for word. Output only the transcript, with no other text.',
+  'Transcribe this recording word for word, exactly as spoken. Do not translate or rephrase. Output only the transcript.',
+] as const;
+
+async function voxtral(wav: Buffer, prompt: string): Promise<string> {
   const body = {
     messages: [{ role: 'user', content: [
       { type: 'input_audio', input_audio: { data: wav.toString('base64'), format: 'wav' } },
-      // Wording tested on English and Pidgin clips: naming a language made the model rephrase into it.
-      { type: 'text', text: 'Transcribe this recording word for word, exactly as spoken. Do not translate or rephrase. Output only the transcript. If nobody is speaking, output [none].' },
+      // Naming a language made the model rephrase into it, so neither wording does.
+      { type: 'text', text: prompt },
     ] }],
     max_tokens: 200, temperature: 0,
   };
@@ -34,14 +45,25 @@ export function decodeWav(audio: unknown): Buffer {
   return wav;
 }
 
-/** True when the recording is silence or near it. The model invents text from silence, so it never sees these. */
+/** True when the recording is silence, near it, or one steady sound with no speech. The model invents text from these, so it never sees them. */
 export function isSilent(wav: Buffer): boolean {
   const pcm = wav.subarray(44);
   const n = Math.floor(pcm.length / 2);
   if (n < 4000) return true; // under a quarter of a second
   let peak = 0, sum = 0;
   for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2); const a = v < 0 ? -v : v; if (a > peak) peak = a; sum += v * v; }
-  return peak < 700 || Math.sqrt(sum / n) < 120;
+  if (peak < 700 || Math.sqrt(sum / n) < 120) return true;
+  // Speech rises and falls; a fan, generator hum or hiss stays level. Loudness is measured in 50 ms steps:
+  // on test clips speech varied by 50% or more of its average and steady noise by under 5%.
+  const step = 800, levels: number[] = [];
+  for (let from = 0; from + step <= n; from += step) {
+    let total = 0;
+    for (let i = from; i < from + step; i++) { const v = pcm.readInt16LE(i * 2); total += v * v; }
+    levels.push(Math.sqrt(total / step));
+  }
+  const mean = levels.reduce((t, v) => t + v, 0) / levels.length;
+  const spread = Math.sqrt(levels.reduce((t, v) => t + (v - mean) ** 2, 0) / levels.length);
+  return spread / mean < 0.15;
 }
 
 /**
@@ -56,15 +78,31 @@ export async function transcribeSpeech(audio: unknown, who: { sub?: string; ip?:
     : !!who.ip && await limit('speechIp', who.ip, SPEECH.perIpHour, 3600);
   if (!allowed) fail('TOO_MANY', 'You’ve used the mic a lot. Type instead, or try again later.');
   if (!(await limit('speechAll', 'all', SPEECH.globalPerDay, 86_400))) fail('VOICE_UNAVAILABLE', 'Voice is busy right now. Type instead.');
-  let text = '';
+  let heard: string[] = [];
   try {
-    text = await transcribe(wav);
+    heard = await Promise.all(SPEECH_PROMPTS.map(prompt => transcribe(wav, prompt)));
   } catch (e) {
     console.warn('SPEECH_FAILED', (e as Error)?.name);
     fail('VOICE_UNAVAILABLE', 'We couldn’t hear that. Try again or type instead.');
   }
-  // A transcript of a 15-second clip is short, single-line text. Anything else is the model talking, not the speaker.
+  const [first, second] = heard.map(tidyTranscript);
+  if (!first || !second || !sameWords(first, second)) return '';
+  return first;
+}
+
+/** The transcript as plain text, or '' when the reply is the model talking and not the speaker. */
+function tidyTranscript(text: string): string {
+  // A transcript of a 15-second clip is short, single-line text.
   if (/\[none\]/i.test(text) || text.length > 400 || /\n\s*\n|\*\*|^#|^\d+\.\s/m.test(text)) return '';
   // The model sometimes wraps the words in quotes.
   return text.replace(/\s+/g, ' ').trim().replace(/^["“'‘]+|["”'’]+$/g, '').slice(0, 400);
+}
+
+/** True when two transcripts are of the same speech: at least half of all their words are shared. */
+export function sameWords(a: string, b: string): boolean {
+  const words = (v: string) => new Set(v.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+  const x = words(a), y = words(b);
+  if (!x.size || !y.size) return false;
+  const shared = [...x].filter(w => y.has(w)).length;
+  return shared / (x.size + y.size - shared) >= 0.5;
 }

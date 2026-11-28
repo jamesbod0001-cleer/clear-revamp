@@ -3,6 +3,8 @@ import 'dart:math' as math;
 /// Well-known Nigerian areas and cities with approximate centres, for naming where a buyer is
 /// ("Ikeja, Lagos") without sending their location anywhere. Coordinates are approximate on purpose.
 const _places = <(String, String, double, double)>[
+  // The two biggest cities by name, for someone who just types "Lagos" or "Abuja"; their areas follow and win when closer.
+  ('Lagos', 'Lagos', 6.5244, 3.3792), ('Abuja', 'FCT Abuja', 9.0579, 7.4951),
   // Lagos areas
   ('Ikeja', 'Lagos', 6.6018, 3.3515), ('Yaba', 'Lagos', 6.5095, 3.3711), ('Surulere', 'Lagos', 6.5000, 3.3500),
   ('Lekki', 'Lagos', 6.4478, 3.4723), ('Ajah', 'Lagos', 6.4670, 3.6010), ('Victoria Island', 'Lagos', 6.4281, 3.4219),
@@ -13,8 +15,8 @@ const _places = <(String, String, double, double)>[
   ('Festac', 'Lagos', 6.4664, 3.2835), ('Ikorodu', 'Lagos', 6.6194, 3.5105), ('Badagry', 'Lagos', 6.4316, 2.8876),
   ('Epe', 'Lagos', 6.5841, 3.9836),
   // Abuja areas
-  ('Wuse', 'Abuja', 9.0764, 7.4698), ('Garki', 'Abuja', 9.0347, 7.4878), ('Maitama', 'Abuja', 9.0882, 7.4934),
-  ('Gwarinpa', 'Abuja', 9.1099, 7.4042), ('Kubwa', 'Abuja', 9.1550, 7.3220), ('Lugbe', 'Abuja', 8.9740, 7.3670),
+  ('Wuse', 'FCT Abuja', 9.0764, 7.4698), ('Garki', 'FCT Abuja', 9.0347, 7.4878), ('Maitama', 'FCT Abuja', 9.0882, 7.4934),
+  ('Gwarinpa', 'FCT Abuja', 9.1099, 7.4042), ('Kubwa', 'FCT Abuja', 9.1550, 7.3220), ('Lugbe', 'FCT Abuja', 8.9740, 7.3670),
   // Cities
   ('Port Harcourt', 'Rivers', 4.8156, 7.0498), ('Ibadan', 'Oyo', 7.3775, 3.9470), ('Kano', 'Kano', 12.0022, 8.5920),
   ('Kaduna', 'Kaduna', 10.5105, 7.4165), ('Benin City', 'Edo', 6.3350, 5.6037), ('Enugu', 'Enugu', 6.4584, 7.5464),
@@ -50,4 +52,31 @@ double _km(double lat1, double lng1, double lat2, double lng2) {
   }
   if (best == null) return null;
   return (label: best.$1 == best.$2 ? best.$1 : '${best.$1}, ${best.$2}', area: best.$1);
+}
+
+/// A place a buyer can pick to search around.
+typedef NgPlace = ({String name, String state, String label, double latitude, double longitude});
+
+NgPlace _asPlace((String, String, double, double) p) =>
+    (name: p.$1, state: p.$2, label: p.$1 == p.$2 ? p.$1 : '${p.$1}, ${p.$2}', latitude: p.$3, longitude: p.$4);
+
+/// Shown first when nothing is typed, in the prototype's order.
+const _featured = ['Ikeja', 'Lekki', 'Yaba', 'Surulere', 'Wuse', 'Garki', 'Port Harcourt', 'Ibadan', 'Kano', 'Enugu', 'Benin City', 'Kaduna'];
+
+/// Up to twelve places whose name or state contains [query]; names that start with it come first.
+List<NgPlace> searchPlaces(String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return [for (final n in _featured) _asPlace(_places.firstWhere((p) => p.$1 == n))];
+  final hits = _places.where((p) => '${p.$1} ${p.$2}'.toLowerCase().contains(q)).toList()
+    ..sort((a, b) => (a.$1.toLowerCase().startsWith(q) ? 0 : 1) - (b.$1.toLowerCase().startsWith(q) ? 0 : 1));
+  return [for (final p in hits.take(12)) _asPlace(p)];
+}
+
+/// The place with exactly this name ("ikeja", "Port Harcourt"), for an area someone said out loud.
+NgPlace? placeNamed(String name) {
+  final q = name.trim().toLowerCase();
+  for (final p in _places) {
+    if (p.$1.toLowerCase() == q) return _asPlace(p);
+  }
+  return null;
 }

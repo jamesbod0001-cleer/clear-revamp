@@ -11,14 +11,15 @@ class TrustScoreFactors {
   const TrustScoreFactors({
     required this.score,
     required this.completedAgreements,
-    required this.onTimeReleaseRate,
+    this.onTimeReleaseRate,
     required this.disputesLost,
     required this.isPhoneVerified,
     required this.isEmailVerified,
   });
   final int score;
   final int completedAgreements;
-  final double onTimeReleaseRate; // 0..1
+  /// 0..1, or null where it isn't measured: the row is then left out instead of showing a made-up figure.
+  final double? onTimeReleaseRate;
   final int disputesLost;
   final bool isPhoneVerified;
   final bool isEmailVerified;
@@ -64,7 +65,7 @@ class TrustScoreExplainerSheet extends StatelessWidget {
               color: context.color.successLight,
               border: Border.all(color: context.color.green200, width: 2),
             ),
-            child: Text('${factors.score}', style: context.typo.headlineSmall.copyWith(color: context.color.success)),
+            child: Text(factors.score < 0 ? '–' : '${factors.score}', style: context.typo.headlineSmall.copyWith(color: context.color.success)),
           ),
           Gap(Dimens.spacing.sp16),
           Expanded(child: Text(l10n.yourTrustScore, style: context.typo.titleLarge)),
@@ -75,8 +76,10 @@ class TrustScoreExplainerSheet extends StatelessWidget {
         Gap(Dimens.spacing.sp8),
         row(PhosphorIconsDuotone.handshake, l10n.successfulAgreements, '${factors.completedAgreements}'),
         Divider(height: 1, color: context.color.outline),
-        row(PhosphorIconsDuotone.timer, l10n.releasedOnTime, '${(factors.onTimeReleaseRate * 100).round()}%'),
-        Divider(height: 1, color: context.color.outline),
+        if (factors.onTimeReleaseRate case final rate?) ...[
+          row(PhosphorIconsDuotone.timer, l10n.releasedOnTime, '${(rate * 100).round()}%'),
+          Divider(height: 1, color: context.color.outline),
+        ],
         row(PhosphorIconsDuotone.flag, l10n.disputesLost, '${factors.disputesLost}'),
         Divider(height: 1, color: context.color.outline),
         row(PhosphorIconsDuotone.identificationCard, l10n.emailVerified,
