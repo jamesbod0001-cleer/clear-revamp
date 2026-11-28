@@ -1,3 +1,4 @@
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
@@ -22,8 +23,9 @@ class UserProfile extends _$UserProfile {
   @override
   FutureOr<User?> build() async {
     if (ref.watch(guestModeProvider)) return SampleData.guestUser;
-    final authState = ref.watch(authUseCaseProvider).value;
-    final userId = authState?.currentUserAuthIdentity?.userId;
+    final userId = ref.watch(authUseCaseProvider.select(
+      (auth) => auth.value?.currentUserAuthIdentity?.userId,
+    ));
 
     if (userId == null) return null;
 
@@ -55,7 +57,7 @@ class UserProfile extends _$UserProfile {
     if (ref.mounted) attachLiveRefresh(ref, () async {
       final value = (await repository.getUser(userId)).getOrThrow();
       if (ref.mounted) state = AsyncData(value);
-    }, interval: const Duration(seconds: 10), onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 

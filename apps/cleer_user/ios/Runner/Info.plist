@@ -5,11 +5,13 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Cleer uses the camera for your NIN selfie and delivery proof photos.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Cleer adds your location to delivery and meetup proof.</string>
+	<string>Cleer uses location for delivery and meetup proof, or to find nearby shops when you ask.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock Cleer quickly with Face ID.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Record a packing video as proof for bus shipments.</string>
+	<string>Say what you want to find in Cleer Nearby or record packing proof for a bus shipment.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turn your spoken Cleer Nearby search into text so you can review it before searching.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

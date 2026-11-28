@@ -19,7 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AccountSecurityScreen extends HookConsumerWidget {
   const AccountSecurityScreen({super.key});
@@ -217,7 +217,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                                       ),
                                     ),
                                     PhosphorIcon(
-                                      PhosphorIcons.caretRight(),
+                                      PhosphorIconsRegular.caretRight,
                                       size: Dimens.size.s20,
                                       color: context.color.blue700,
                                     ),
@@ -259,7 +259,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                                         ),
                                       ),
                                       PhosphorIcon(
-                                        PhosphorIcons.caretRight(),
+                                        PhosphorIconsRegular.caretRight,
                                         size: Dimens.size.s20,
                                         color: context.color.blue700,
                                       ),
@@ -281,7 +281,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                         child: Row(
                           children: [
                             PhosphorIcon(
-                              PhosphorIcons.info(),
+                              PhosphorIconsRegular.info,
                               color: context.color.grey800,
                             ),
                             Gap(Dimens.spacing.sp12),
@@ -306,7 +306,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                           child: Row(
                             children: [
                               PhosphorIcon(
-                                PhosphorIcons.password(.duotone),
+                                PhosphorIconsDuotone.password,
                                 color: context.color.blue700,
                               ),
                               Gap(Dimens.spacing.sp12),
@@ -320,7 +320,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                               ),
                               Gap(Dimens.spacing.sp8),
                               PhosphorIcon(
-                                PhosphorIcons.caretRight(),
+                                PhosphorIconsRegular.caretRight,
                                 size: Dimens.size.s20,
                                 color: context.color.blue700,
                               ),
@@ -390,7 +390,7 @@ class ProfilePicture extends ConsumerWidget {
                   if (user?.profilePicture == null) {
                     return Center(
                       child: PhosphorIcon(
-                        PhosphorIcons.user(),
+                        PhosphorIconsRegular.user,
                         size: Dimens.size.s32,
                         color: context.color.grey400,
                       ),
@@ -412,7 +412,7 @@ class ProfilePicture extends ConsumerWidget {
                       hash: user.profilePicture!.blurHash ?? '',
                     ),
                     error: (_, _) => Center(
-                      child: PhosphorIcon(PhosphorIcons.imageBroken()),
+                      child: PhosphorIcon(PhosphorIconsRegular.imageBroken),
                     ),
                   );
                 },

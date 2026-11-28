@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_core/cleer_core.dart';
@@ -7,9 +8,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
-/// Gap 06 — gives the initiator something to do while waiting.
+/// Lets the waiting participant remind the party whose action is outstanding.
 /// [onSendReminder] should call the new sendAgreementReminder mutation (see HANDOFF.md).
 class AwaitingResponseCard extends HookWidget {
   const AwaitingResponseCard({
@@ -69,17 +70,23 @@ class AwaitingResponseCard extends HookWidget {
                           sending.value = true;
                           try {
                             await onSendReminder();
-                            sentAt.value = DateTime.now();
                             if (context.mounted) {
+                              sentAt.value = DateTime.now();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text(l10n.reminderSentTo(counterpartyName))),
                               );
                             }
+                          } catch (error) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(failureText(error))),
+                              );
+                            }
                           } finally {
-                            sending.value = false;
+                            if (context.mounted) sending.value = false;
                           }
                         },
-                  icon: PhosphorIcon(PhosphorIcons.bellRinging(PhosphorIconsStyle.bold), size: Dimens.size.s18),
+                  icon: PhosphorIcon(PhosphorIconsBold.bellRinging, size: Dimens.size.s18),
                   label: Text(canRemind ? l10n.sendReminder : l10n.reminderSent),
                 ),
               ),
@@ -92,7 +99,7 @@ class AwaitingResponseCard extends HookWidget {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.linkCopied)));
                     }
                   },
-                  icon: PhosphorIcon(PhosphorIcons.link(PhosphorIconsStyle.bold), size: Dimens.size.s18),
+                  icon: PhosphorIcon(PhosphorIconsBold.link, size: Dimens.size.s18),
                   label: Text(l10n.copyLink),
                 ),
               ),

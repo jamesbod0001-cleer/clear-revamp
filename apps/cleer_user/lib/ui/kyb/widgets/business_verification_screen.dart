@@ -13,7 +13,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Route: BusinessVerificationRoute (/profile/verify_business). Requires NIN tier.
 /// 1 type → 2 number + CAC lookup → 3 role + certificate → 4 status. Approval raises the limit to ₦20m.
@@ -25,6 +25,8 @@ class BusinessVerificationScreen extends HookConsumerWidget {
     final step = useState(1);
     final type = useState('BN');
     final number = useTextEditingController();
+    final businessName = useTextEditingController();
+    useListenable(businessName);
     final role = useState<String?>(null);
     final lookup = useState<BusinessLookup?>(null);
     final docs = useState<List<XFile>>([]);
@@ -57,7 +59,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
       try {
         final keys = <String>[];
         for (final d in docs.value) { keys.add(await ref.uploadProof(d, folder: 'kyb', scope: 'cac')); }
-        final r = (await ref.read(kycRepositoryProvider).submitBusiness(type: type.value, number: number.text, role: role.value!, documentKeys: keys)).getOrThrow();
+        final r = (await ref.read(kycRepositoryProvider).submitBusiness(type: type.value, number: number.text, role: role.value!, businessName: businessName.text.trim(), documentKeys: keys)).getOrThrow();
         submitted.value = r;
         step.value = 4;
       } catch (e) {
@@ -111,6 +113,9 @@ class BusinessVerificationScreen extends HookConsumerWidget {
               ]),
             ),
             const Gap(16),
+            TextField(controller: businessName, enabled: !busy.value,
+                decoration: InputDecoration(labelText: tr.registeredName)),
+            const Gap(16),
             Text(tr.yourRole, style: context.typo.titleSmall),
             const Gap(8),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -121,10 +126,10 @@ class BusinessVerificationScreen extends HookConsumerWidget {
             Text(tr.cacCertificate, style: context.typo.titleSmall),
             const Gap(8),
             for (final d in docs.value) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.description_outlined), title: Text(d.name), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => docs.value = [...docs.value]..remove(d))),
-            OutlinedButton.icon(onPressed: pickDoc, icon: PhosphorIcon(PhosphorIcons.upload(PhosphorIconsStyle.bold)), label: Text(tr.uploadPdfOrPhoto)),
+            OutlinedButton.icon(onPressed: pickDoc, icon: PhosphorIcon(PhosphorIconsBold.upload), label: Text(tr.uploadPdfOrPhoto)),
             if (error.value != null) ...[const Gap(10), Text(error.value!, style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))],
             const Gap(16),
-            FilledButton(onPressed: role.value != null && docs.value.isNotEmpty && !busy.value ? submit : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr.submitForReview)),
+            FilledButton(onPressed: role.value != null && businessName.text.trim().length >= 2 && docs.value.isNotEmpty && !busy.value ? submit : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr.submitForReview)),
           ]),
         _ => _Status(info: submitted.value, approved: false),
       };
@@ -148,7 +153,7 @@ class _Hero extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(20)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          PhosphorIcon(PhosphorIcons.buildings(PhosphorIconsStyle.duotone), size: 34, color: context.color.white),
+          PhosphorIcon(PhosphorIconsDuotone.buildings, size: 34, color: context.color.white),
           const Gap(10),
           Text(tr.sellAsARegisteredBusiness, style: context.typo.titleLarge.copyWith(color: context.color.white)),
           const Gap(6),
@@ -167,7 +172,7 @@ class _Status extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: Column(children: [
           const Spacer(),
-          PhosphorIcon(approved ? PhosphorIcons.buildings(PhosphorIconsStyle.fill) : PhosphorIcons.hourglass(PhosphorIconsStyle.duotone), size: 72, color: approved ? context.color.primary : context.color.secondary),
+          PhosphorIcon(approved ? PhosphorIconsFill.buildings : PhosphorIconsDuotone.hourglass, size: 72, color: approved ? context.color.primary : context.color.secondary),
           const Gap(16),
           Text(approved ? tr.businessVerified : tr.underReview, style: context.typo.headlineSmall),
           const Gap(8),
@@ -187,7 +192,7 @@ class _Blocker extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.all(24),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          PhosphorIcon(PhosphorIcons.identificationCard(PhosphorIconsStyle.duotone), size: 56, color: context.color.secondary),
+          PhosphorIcon(PhosphorIconsDuotone.identificationCard, size: 56, color: context.color.secondary),
           const Gap(12),
           Text(tr.verifyYourNinFirst, style: context.typo.titleLarge),
           const Gap(6),

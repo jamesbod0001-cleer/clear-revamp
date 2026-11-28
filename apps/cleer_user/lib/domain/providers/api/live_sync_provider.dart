@@ -9,7 +9,9 @@ final liveChangesProvider = StreamProvider<Map<String, dynamic>>((ref) {
   return ref.watch(liveChangesServiceProvider).watch();
 });
 
-LiveRefreshController attachLiveRefresh(Ref ref, Future<void> Function() refresh, {String? agreementId, Duration interval = const Duration(seconds: 5), void Function(Object, StackTrace)? onError}) {
+/// Live change events (and every reconnect) trigger an immediate re-read. The timer is only a safety net for a
+/// missed event, so it runs once a minute: polling every few seconds costs customers mobile data for nothing.
+LiveRefreshController attachLiveRefresh(Ref ref, Future<void> Function() refresh, {String? agreementId, Duration interval = const Duration(seconds: 60), void Function(Object, StackTrace)? onError}) {
   final controller = LiveRefreshController(refresh: refresh, interval: interval, onError: onError);
   final lifecycle = LiveRefreshLifecycle(controller);
   ref.onDispose(lifecycle.dispose); ref.onCancel(lifecycle.pause); ref.onResume(lifecycle.resume);

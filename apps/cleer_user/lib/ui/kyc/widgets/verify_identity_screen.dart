@@ -1,13 +1,17 @@
+import 'package:cleer/ui/auth/auth_state.dart';
 import 'dart:ui' as ui;
 
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
-import 'package:cleer/domain/providers/v6/v6_providers.dart' show abroadSignupProvider;
+import 'package:cleer/domain/providers/v6/v6_providers.dart'
+    show abroadSignupProvider;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
+import 'package:cleer/ui/kyc/widgets/pick_selfie.dart'
+    if (dart.library.js_interop) 'package:cleer/ui/kyc/widgets/pick_selfie_web.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -22,7 +26,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 enum _Step { intro, enter, selfie, submitting, found, blocked }
 
@@ -31,7 +35,12 @@ enum _Block { dup, noMatch, notMe, review, other }
 /// NIN or BVN + selfie → tier NIN. Used as sign-up step 4 (/signup/verify_id)
 /// and from Profile (/profile/verify_id).
 class VerifyIdentityScreen extends HookConsumerWidget {
-  const VerifyIdentityScreen({super.key, this.redirectTo, this.signup = false, this.initialResult});
+  const VerifyIdentityScreen({
+    super.key,
+    this.redirectTo,
+    this.signup = false,
+    this.initialResult,
+  });
 
   final String? redirectTo;
   final bool signup;
@@ -42,24 +51,33 @@ class VerifyIdentityScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final result = useState<IdentityResult?>(initialResult);
-    final step = useState(initialResult != null
-        ? (initialResult!.status == IdentityStatus.verified ? _Step.found : _Step.blocked)
-        : signup
-            ? _Step.enter
-            : _Step.intro);
-    final block = useState(initialResult == null ? null : _blockFor(initialResult!));
+    final step = useState(
+      initialResult != null
+          ? (initialResult!.status == IdentityStatus.verified
+                ? _Step.found
+                : _Step.blocked)
+          : signup
+          ? _Step.enter
+          : _Step.intro,
+    );
+    final block = useState(
+      initialResult == null ? null : _blockFor(initialResult!),
+    );
     final nin = useTextEditingController();
     final consent = useState(false);
     final idType = useState('NIN');
     final isBvn = idType.value == 'BVN';
     final idName = isBvn ? tr.idTypeBvn : tr.idTypeNin;
     final source = isBvn ? 'NIBSS' : 'NIMC';
-    final selfie = useState<XFile?>(null);
+    final selfie = useState<Uint8List?>(null);
+    final preparing = useState(false);
+    final uploadedSelfieKey = useState<String?>(null);
     final error = useState<String?>(null);
     useListenable(nin);
     final limit = ref.watch(accountLimitProvider);
     final user = ref.watch(userProfileProvider).value;
-    final verified = limit.value?.tier != null && limit.value!.tier != KycTier.phone;
+    final verified =
+        limit.value?.tier != null && limit.value!.tier != KycTier.phone;
 
     void done() {
       if (signup) {
@@ -67,7 +85,10 @@ class VerifyIdentityScreen extends HookConsumerWidget {
         if (abroad != null) {
           BankCheckRoute(redirectTo: redirectTo).go(context);
         } else {
-          CreatePasswordRoute(phoneNumber: user?.phoneNumber ?? '', redirectTo: redirectTo).go(context);
+          CreatePasswordRoute(
+            phoneNumber: user?.phoneNumber ?? '',
+            redirectTo: redirectTo,
+          ).go(context);
         }
       } else if (redirectTo != null) {
         context.go(redirectTo!);
@@ -77,23 +98,55 @@ class VerifyIdentityScreen extends HookConsumerWidget {
     }
 
     Future<void> takeSelfie({bool upload = false}) async {
-      // Browsers without a camera (desktops) can upload a photo; phones use the front camera.
-      final f = await ImagePicker().pickImage(
-          source: upload ? ImageSource.gallery : ImageSource.camera,
-          preferredCameraDevice: CameraDevice.front, maxWidth: 1080, imageQuality: 85);
-      if (f != null) selfie.value = f;
+      if (preparing.value || step.value == _Step.submitting) return;
+      preparing.value = true;
+      error.value = null;
+      try {
+        final prepared = await pickSelfie(upload: upload);
+        if (prepared == null) return;
+        if (context.mounted) {
+          uploadedSelfieKey.value = null;
+          selfie.value = prepared;
+        }
+      } catch (_) {
+        if (context.mounted) {
+          selfie.value = null;
+          uploadedSelfieKey.value = null;
+          error.value = tr.selfieReadFailed;
+        }
+      } finally {
+        if (context.mounted) preparing.value = false;
+      }
     }
 
     Future<void> submit() async {
-      if (selfie.value == null) return;
+      final jpeg = selfie.value;
+      if (jpeg == null || preparing.value || step.value == _Step.submitting)
+        return;
       step.value = _Step.submitting;
       error.value = null;
+      var uploaded = false;
       try {
-        final key = await ref.uploadProof(selfie.value!, folder: 'kyc', scope: 'selfie');
-        final r = (await ref
-                .read(kycRepositoryProvider)
-                .verifyIdentity(nin: nin.text, selfieKey: key, idType: idType.value))
-            .getOrThrow();
+        final key =
+            uploadedSelfieKey.value ??
+            await ref.uploadProof(
+              XFile.fromData(jpeg, name: 'selfie.jpg', mimeType: 'image/jpeg'),
+              folder: 'kyc',
+              scope: 'selfie',
+            );
+        if (!context.mounted) return;
+        uploadedSelfieKey.value = key;
+        uploaded = true;
+        final r =
+            (await ref
+                    .read(kycRepositoryProvider)
+                    .verifyIdentity(
+                      nin: nin.text,
+                      selfieKey: key,
+                      idType: idType.value,
+                    ))
+                .getOrThrow();
+        if (!context.mounted) return;
         result.value = r;
         ref.invalidate(accountLimitProvider);
         ref.invalidate(userProfileProvider);
@@ -104,7 +157,8 @@ class VerifyIdentityScreen extends HookConsumerWidget {
           step.value = _Step.blocked;
         }
       } catch (e) {
-        error.value = failureText(e);
+        if (!context.mounted) return;
+        error.value = uploaded ? failureText(e) : tr.selfieUploadFailed;
         step.value = _Step.selfie;
       }
     }
@@ -113,74 +167,110 @@ class VerifyIdentityScreen extends HookConsumerWidget {
       nin.clear();
       consent.value = false;
       selfie.value = null;
+      uploadedSelfieKey.value = null;
       step.value = _Step.enter;
     }
 
     final header = signup
-        ? SignupStepHeader(step: 3, onBack: step.value == _Step.enter ? null : reEnter)
-        : Row(children: [
-            AppBackButton(onPressed: step.value == _Step.enter || step.value == _Step.intro ? null : reEnter),
-          ]);
+        ? SignupStepHeader(
+            step: 3,
+            onBack: step.value == _Step.enter || step.value == _Step.intro
+                ? () {
+                    final phone =
+                        ref
+                            .read(authUseCaseProvider)
+                            .value
+                            ?.currentUserAuthIdentity
+                            ?.phoneNumber ??
+                        '';
+                    CreatePasswordRoute(
+                      phoneNumber: phone,
+                      redirectTo: redirectTo,
+                    ).go(context);
+                  }
+                : reEnter,
+          )
+        : Row(
+            children: [
+              AppBackButton(
+                onPressed:
+                    step.value == _Step.enter || step.value == _Step.intro
+                    ? null
+                    : reEnter,
+              ),
+            ],
+          );
 
     final body = switch (step.value) {
       _Step.intro => _Intro(
-          limit: limit.value,
-          verified: verified,
-          user: user,
-          onStart: () => step.value = _Step.enter,
-        ),
+        limit: limit.value,
+        verified: verified,
+        user: user,
+        onStart: () => step.value = _Step.enter,
+      ),
       _Step.enter => _Enter(
-          idName: idName,
-          source: source,
-          isBvn: isBvn,
-          nin: nin,
-          consent: consent.value,
-          phone: user?.phoneNumber,
-          onIdType: (v) {
-            idType.value = v;
-            nin.clear();
-            consent.value = false;
-          },
-          onConsent: (v) => consent.value = v,
-          onContinue: nin.text.length == 11 && consent.value ? () => step.value = _Step.selfie : null,
-        ),
+        idName: idName,
+        source: source,
+        isBvn: isBvn,
+        nin: nin,
+        consent: consent.value,
+        phone:
+            ref
+                    .watch(authUseCaseProvider)
+                    .value
+                    ?.currentUserAuthIdentity
+                    ?.isPhoneVerified ==
+                true
+            ? user?.phoneNumber
+            : null,
+        onIdType: (v) {
+          idType.value = v;
+          nin.clear();
+          consent.value = false;
+        },
+        onConsent: (v) => consent.value = v,
+        onContinue: nin.text.length == 11 && consent.value
+            ? () => step.value = _Step.selfie
+            : null,
+      ),
       _Step.selfie || _Step.submitting => _Selfie(
-          idName: idName,
-          selfie: selfie.value,
-          busy: step.value == _Step.submitting,
-          error: error.value,
-          onTake: takeSelfie,
-          onUpload: kIsWeb ? () => takeSelfie(upload: true) : null,
-          onSubmit: selfie.value == null ? null : submit,
-        ),
+        idName: idName,
+        selfie: selfie.value,
+        busy: preparing.value || step.value == _Step.submitting,
+        error: error.value,
+        onTake: takeSelfie,
+        onUpload: kIsWeb ? () => takeSelfie(upload: true) : null,
+        onSubmit: selfie.value == null ? null : submit,
+      ),
       _Step.found => _Found(
-          r: result.value!,
-          idName: idName,
-          source: source,
-          nin: nin.text,
-          phone: user?.phoneNumber,
-          onYes: done,
-          onNotMe: () {
-            block.value = _Block.notMe;
-            step.value = _Step.blocked;
-          },
-        ),
+        r: result.value!,
+        idName: idName,
+        source: source,
+        nin: nin.text,
+        phone: user?.phoneNumber,
+        onYes: done,
+        onNotMe: () {
+          block.value = _Block.notMe;
+          step.value = _Step.blocked;
+        },
+      ),
       _Step.blocked => _Blocked(
-          kind: block.value ?? _Block.other,
-          r: result.value,
-          idName: idName,
-          onReEnter: reEnter,
-          onRetrySelfie: () {
-            selfie.value = null;
-            step.value = _Step.selfie;
-          },
-          onContinue: done,
-          onLogin: () async {
-            await ref.read(authUseCaseProvider.notifier).signOut();
-            if (context.mounted) LoginRoute().go(context);
-          },
-          onSupport: () => HelpSupportRoute().push(context),
-        ),
+        kind: block.value ?? _Block.other,
+        r: result.value,
+        idName: idName,
+        onReEnter: reEnter,
+        onRetrySelfie: () {
+          selfie.value = null;
+          uploadedSelfieKey.value = null;
+          step.value = _Step.selfie;
+        },
+        onContinue: done,
+        onLogin: () async {
+          await ref.read(authUseCaseProvider.notifier).signOut();
+          if (context.mounted) LoginRoute().go(context);
+        },
+        onSupport: () => HelpSupportRoute().push(context),
+      ),
     };
 
     return Scaffold(
@@ -194,8 +284,19 @@ class VerifyIdentityScreen extends HookConsumerWidget {
               header,
               const Gap(20),
               Expanded(child: body),
-              if (signup && !verified && ref.read(abroadSignupProvider) == null && step.value != _Step.submitting)
-                TextButton(onPressed: () => CreatePasswordRoute(phoneNumber: user?.phoneNumber ?? '', redirectTo: redirectTo).go(context), child: const Text('Verify later · transact below ₦10,000 in total')),
+              if (signup &&
+                  !verified &&
+                  ref.read(abroadSignupProvider) == null &&
+                  step.value != _Step.submitting)
+                TextButton(
+                  onPressed: () => CreatePasswordRoute(
+                    phoneNumber: user?.phoneNumber ?? '',
+                    redirectTo: redirectTo,
+                  ).go(context),
+                  child: const Text(
+                    'Verify later · transact below ₦10,000 in total',
+                  ),
+                ),
               if (signup) const Gap(12),
             ],
           ),
@@ -206,14 +307,17 @@ class VerifyIdentityScreen extends HookConsumerWidget {
 }
 
 _Block _blockFor(IdentityResult r) => switch (r.status) {
-      IdentityStatus.manualReview => _Block.review,
-      _ => switch (r.reason) {
-          'NIN_IN_USE' || 'BVN_IN_USE' || 'IDENTITY_IN_USE' => _Block.dup,
-          'FACE_MISMATCH' || 'LIVENESS_FAILED' => _Block.noMatch,
-          'NIN_NOT_FOUND' || 'BVN_NOT_FOUND' => _Block.notMe,
-          _ => _Block.other,
-        },
-    };
+  IdentityStatus.manualReview => _Block.review,
+  _ => switch (r.reason) {
+    'NIN_IN_USE' || 'BVN_IN_USE' || 'IDENTITY_IN_USE' => _Block.dup,
+    'FACE_MISMATCH' ||
+    'LIVENESS_FAILED' ||
+    'FACE_NOT_DETECTED' ||
+    'MULTIPLE_FACES' => _Block.noMatch,
+    'NIN_NOT_FOUND' || 'BVN_NOT_FOUND' => _Block.notMe,
+    _ => _Block.other,
+  },
+};
 
 String _fmtPhone(String? e164) {
   if (e164 == null) return '';
@@ -228,11 +332,20 @@ class _Title extends StatelessWidget {
   const _Title(this.title, this.sub);
   final String title, sub;
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: context.typo.headlineSmall),
-        const Gap(8),
-        Text(sub, style: context.typo.bodyMedium.copyWith(color: context.color.grey600, fontWeight: FontWeight.w400)),
-      ]);
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: context.typo.headlineSmall),
+      const Gap(8),
+      Text(
+        sub,
+        style: context.typo.bodyMedium.copyWith(
+          color: context.color.grey600,
+          fontWeight: FontWeight.w400,
+        ),
+      ),
+    ],
+  );
 }
 
 class _Enter extends StatelessWidget {
@@ -258,9 +371,21 @@ class _Enter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final why = [
-      (PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill), tr.oneRealPersonPerAccount, tr.stopsFakeNamesBurnerAccounts),
-      (PhosphorIcons.bank(PhosphorIconsStyle.fill), tr.payoutsAlwaysReachYou, tr.yourBankNameMustMatchYourIdName(idName)),
-      (PhosphorIcons.scales(PhosphorIconsStyle.fill), tr.requiredByCbn, tr.nigerianFintechsMustVerifyEveryAccount),
+      (
+        PhosphorIconsFill.shieldCheck,
+        tr.oneRealPersonPerAccount,
+        tr.stopsFakeNamesBurnerAccounts,
+      ),
+      (
+        PhosphorIconsFill.bank,
+        tr.payoutsAlwaysReachYou,
+        tr.yourBankNameMustMatchYourIdName(idName),
+      ),
+      (
+        PhosphorIconsFill.scales,
+        tr.requiredByCbn,
+        tr.nigerianFintechsMustVerifyEveryAccount,
+      ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,27 +394,54 @@ class _Enter extends StatelessWidget {
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
-              _Title(tr.verifyYourIdentity, tr.enterYour11DigitNinOrBvn(source)),
+              _Title(
+                tr.verifyYourIdentity,
+                tr.enterYour11DigitNinOrBvn(source),
+              ),
               const Gap(16),
               if (phone != null)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: context.color.successLight, borderRadius: BorderRadius.circular(20)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      PhosphorIcon(PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), size: 14, color: context.color.success),
-                      const Gap(6),
-                      Text(tr.phoneVerifiedPill(_fmtPhone(phone)),
-                          style: context.typo.labelSmall.copyWith(color: context.color.success, fontWeight: FontWeight.w600)),
-                    ]),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: context.color.successLight,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PhosphorIcon(
+                          PhosphorIconsFill.checkCircle,
+                          size: 14,
+                          color: context.color.success,
+                        ),
+                        const Gap(6),
+                        Text(
+                          tr.phoneVerifiedPill(_fmtPhone(phone)),
+                          style: context.typo.labelSmall.copyWith(
+                            color: context.color.success,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               const Gap(16),
               _IdTypeSwitch(isBvn: isBvn, onChanged: onIdType),
               const Gap(16),
-              Text(isBvn ? tr.bankVerificationNumberBvn : tr.nationalIdentificationNumberNin,
-                  style: context.typo.labelMedium.copyWith(color: context.color.grey800)),
+              Text(
+                isBvn
+                    ? tr.bankVerificationNumberBvn
+                    : tr.nationalIdentificationNumberNin,
+                style: context.typo.labelMedium.copyWith(
+                  color: context.color.grey800,
+                ),
+              ),
               const Gap(6),
               TextField(
                 controller: nin,
@@ -297,31 +449,59 @@ class _Enter extends StatelessWidget {
                 keyboardType: TextInputType.number,
                 maxLength: 11,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(hintText: '000 0000 0000', counterText: ''),
+                decoration: InputDecoration(
+                  hintText: '000 0000 0000',
+                  counterText: '',
+                ),
                 style: context.typo.titleMedium.copyWith(letterSpacing: 2),
               ),
               const Gap(6),
-              Text(isBvn ? tr.donTKnowItDial565 : tr.donTKnowItDial346,
-                  style: context.typo.bodySmall.copyWith(color: context.color.grey500)),
+              Text(
+                isBvn ? tr.donTKnowItDial565 : tr.donTKnowItDial346,
+                style: context.typo.bodySmall.copyWith(
+                  color: context.color.grey500,
+                ),
+              ),
               const Gap(12),
               InkWell(
                 onTap: () => onConsent(!consent),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  PhosphorIcon(
-                      consent ? PhosphorIcons.checkSquare(PhosphorIconsStyle.fill) : PhosphorIcons.square(),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    PhosphorIcon(
+                      consent
+                          ? PhosphorIconsFill.checkSquare
+                          : PhosphorIconsRegular.square,
                       size: 20,
-                      color: consent ? context.color.secondary : context.color.grey500),
-                  const Gap(10),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(children: [
-                        TextSpan(text: '${tr.iAgreeThatCleerCanCheck(idName, source)} '),
-                        TextSpan(text: tr.privacy, style: TextStyle(color: context.color.blue700, fontWeight: FontWeight.w600)),
-                      ]),
-                      style: context.typo.bodySmall.copyWith(color: context.color.grey800),
+                      color: consent
+                          ? context.color.secondary
+                          : context.color.grey500,
                     ),
-                  ),
-                ]),
+                    const Gap(10),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text:
+                                  '${tr.iAgreeThatCleerCanCheck(idName, source)} ',
+                            ),
+                            TextSpan(
+                              text: tr.privacy,
+                              style: TextStyle(
+                                color: context.color.blue700,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        style: context.typo.bodySmall.copyWith(
+                          color: context.color.grey800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const Gap(16),
               DecoratedBox(
@@ -330,24 +510,50 @@ class _Enter extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: context.color.outline),
                 ),
-                child: Column(children: [
-                  for (final (i, w) in why.indexed)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                          border: i == 0 ? null : Border(top: BorderSide(color: context.color.grayComponent))),
-                      child: Row(children: [
-                        PhosphorIcon(w.$1, size: 20, color: context.color.green700),
-                        const Gap(10),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(w.$2, style: context.typo.labelMedium),
-                            Text(w.$3, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
-                          ]),
+                child: Column(
+                  children: [
+                    for (final (i, w) in why.indexed)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
                         ),
-                      ]),
-                    ),
-                ]),
+                        decoration: BoxDecoration(
+                          border: i == 0
+                              ? null
+                              : Border(
+                                  top: BorderSide(
+                                    color: context.color.grayComponent,
+                                  ),
+                                ),
+                        ),
+                        child: Row(
+                          children: [
+                            PhosphorIcon(
+                              w.$1,
+                              size: 20,
+                              color: context.color.green700,
+                            ),
+                            const Gap(10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(w.$2, style: context.typo.labelMedium),
+                                  Text(
+                                    w.$3,
+                                    style: context.typo.bodySmall.copyWith(
+                                      color: context.color.grey600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
               const Gap(16),
             ],
@@ -356,7 +562,14 @@ class _Enter extends StatelessWidget {
         PrimaryButton(onPressed: onContinue, child: Text(tr.verifyId(idName))),
         if (onContinue == null) ...[
           const Gap(6),
-          Center(child: Text(tr.enterYour11DigitsAndTick, style: context.typo.bodySmall.copyWith(color: context.color.grey500))),
+          Center(
+            child: Text(
+              tr.enterYour11DigitsAndTick,
+              style: context.typo.bodySmall.copyWith(
+                color: context.color.grey500,
+              ),
+            ),
+          ),
         ],
         const Gap(14),
       ],
@@ -380,12 +593,34 @@ class _IdTypeSwitch extends StatelessWidget {
             decoration: BoxDecoration(
               color: on ? context.color.white : Colors.transparent,
               borderRadius: BorderRadius.circular(9),
-              boxShadow: on ? [BoxShadow(color: Colors.black.withValues(alpha: .08), blurRadius: 2, offset: const Offset(0, 1))] : null,
+              boxShadow: on
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: .08),
+                        blurRadius: 2,
+                        offset: const Offset(0, 1),
+                      ),
+                    ]
+                  : null,
             ),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(title, style: context.typo.labelMedium.copyWith(color: on ? context.color.secondary : context.color.grey600)),
-              Text(sub, style: context.typo.labelSmall.copyWith(fontSize: 10, color: context.color.grey600)),
-            ]),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  title,
+                  style: context.typo.labelMedium.copyWith(
+                    color: on ? context.color.secondary : context.color.grey600,
+                  ),
+                ),
+                Text(
+                  sub,
+                  style: context.typo.labelSmall.copyWith(
+                    fontSize: 10,
+                    color: context.color.grey600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -393,8 +628,17 @@ class _IdTypeSwitch extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: context.color.grayComponent, borderRadius: BorderRadius.circular(12)),
-      child: Row(children: [opt('NIN', tr.idTypeNin, tr.fromNimc), const Gap(4), opt('BVN', tr.idTypeBvn, tr.fromYourBank)]),
+      decoration: BoxDecoration(
+        color: context.color.grayComponent,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          opt('NIN', tr.idTypeNin, tr.fromNimc),
+          const Gap(4),
+          opt('BVN', tr.idTypeBvn, tr.fromYourBank),
+        ],
+      ),
     );
   }
 }
@@ -410,7 +654,7 @@ class _Selfie extends StatelessWidget {
     required this.onSubmit,
   });
   final String idName;
-  final XFile? selfie;
+  final Uint8List? selfie;
   final bool busy;
   final String? error;
   final VoidCallback onTake;
@@ -419,58 +663,133 @@ class _Selfie extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ring = busy ? context.color.primaryBlue : selfie != null ? context.color.green700 : context.color.grey800;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _Title(tr.quickSelfie, tr.weCompareItWithYourIdPhoto(idName)),
-        const Gap(28),
-        Center(
-          child: InkWell(
-            onTap: busy ? null : onTake,
-            borderRadius: BorderRadius.circular(140),
-            child: Container(
-              width: 220,
-              height: 260,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: context.color.grey1000,
-                border: Border.all(color: ring, width: 4),
+    final ring = busy
+        ? context.color.primaryBlue
+        : selfie != null
+        ? context.color.green700
+        : context.color.grey800;
+    return CustomScrollView(
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Title(tr.quickSelfie, tr.weCompareItWithYourIdPhoto(idName)),
+              const Gap(16),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.color.infoLight,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.light_mode_outlined,
+                        color: context.color.primaryBlue,
+                      ),
+                      const Gap(10),
+                      Expanded(
+                        child: Text(
+                          selfie == null
+                              ? tr.selfieCaptureGuide
+                              : tr.selfieReviewGuide,
+                          style: context.typo.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              child: selfie == null
-                  ? Center(child: PhosphorIcon(PhosphorIcons.userFocus(PhosphorIconsStyle.duotone), size: 64, color: context.color.blue300))
-                  : Image(image: XFileImage(selfie!), fit: BoxFit.cover),
-            ),
+              const Gap(20),
+              Center(
+                child: InkWell(
+                  onTap: busy ? null : onTake,
+                  borderRadius: BorderRadius.circular(24),
+                  child: Container(
+                    width: 190,
+                    height: 210,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      color: context.color.infoLight,
+                      border: Border.all(color: ring, width: 4),
+                    ),
+                    child: selfie == null
+                        ? Center(
+                            child: PhosphorIcon(
+                              PhosphorIconsDuotone.userFocus,
+                              size: 64,
+                              color: context.color.blue300,
+                            ),
+                          )
+                        : Image.memory(selfie!, fit: BoxFit.contain),
+                  ),
+                ),
+              ),
+              const Gap(14),
+              Center(
+                child: Text(
+                  error ??
+                      (busy
+                          ? tr.holdStillCheckingItsReallyYou
+                          : selfie != null
+                          ? tr.selfieReadyToCheck
+                          : tr.selfieCameraHint),
+                  textAlign: TextAlign.center,
+                  style: context.typo.labelMedium.copyWith(
+                    color: error != null
+                        ? context.color.error
+                        : context.color.grey800,
+                  ),
+                ),
+              ),
+              const Gap(16),
+              const Spacer(),
+              if (selfie == null)
+                PrimaryButton(
+                  onPressed: busy ? null : onTake,
+                  child: Text(tr.takeSelfie),
+                )
+              else
+                PrimaryButton(
+                  onPressed: busy ? null : onSubmit,
+                  child: busy
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(error == null ? tr.checkItsReallyMe : tr.tryAgain),
+                ),
+              if (selfie != null && !busy)
+                Center(
+                  child: TextButton(onPressed: onTake, child: Text(tr.retake)),
+                ),
+              if (onUpload != null && !busy) ...[
+                Center(
+                  child: TextButton(
+                    onPressed: onUpload,
+                    child: Text(tr.uploadAPhotoInstead),
+                  ),
+                ),
+                Center(
+                  child: Text(
+                    tr.selfieUploadHint,
+                    textAlign: TextAlign.center,
+                    style: context.typo.bodySmall.copyWith(
+                      color: context.color.grey500,
+                    ),
+                  ),
+                ),
+              ],
+              const Gap(20),
+            ],
           ),
         ),
-        const Gap(14),
-        Center(
-          child: Text(
-            error ?? (busy ? tr.holdStillCheckingItsReallyYou : tr.centreYourFaceAndBlinkWhenAsked),
-            textAlign: TextAlign.center,
-            style: context.typo.labelMedium.copyWith(color: error != null ? context.color.error : context.color.grey800),
-          ),
-        ),
-        const Spacer(),
-        if (selfie == null)
-          PrimaryButton(onPressed: onTake, child: Text(tr.takeSelfie))
-        else
-          PrimaryButton(
-            onPressed: busy ? null : onSubmit,
-            child: busy
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(tr.checkItsReallyMe),
-          ),
-        if (selfie != null && !busy) Center(child: TextButton(onPressed: onTake, child: Text(tr.retake))),
-        if (onUpload != null && !busy) ...[
-          Center(child: TextButton(onPressed: onUpload, child: Text(tr.uploadAPhotoInstead))),
-          Center(
-            child: Text(tr.onAComputerYouCanUploadAClearPhoto,
-                textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: context.color.grey500)),
-          ),
-        ],
-        const Gap(20),
       ],
     );
   }
@@ -493,8 +812,15 @@ class _Found extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = '${r.legalFirstName ?? ''} ${r.legalLastName ?? ''}'.trim().toUpperCase();
-    final initials = name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0]).join();
+    final name = '${r.legalFirstName ?? ''} ${r.legalLastName ?? ''}'
+        .trim()
+        .toUpperCase();
+    final initials = name
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0])
+        .join();
     final last3 = nin.length >= 3 ? nin.substring(nin.length - 3) : nin;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -503,34 +829,70 @@ class _Found extends StatelessWidget {
         const Gap(16),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(18)),
-          child: Row(children: [
-            Container(
-              width: 64,
-              height: 76,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: context.color.primaryBlueLight, borderRadius: BorderRadius.circular(10)),
-              child: Text(initials, style: context.typo.titleLarge.copyWith(color: context.color.secondary)),
-            ),
-            const Gap(14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr.legalNameLabel,
-                    style: context.typo.labelSmall.copyWith(color: context.color.blue300, letterSpacing: .6)),
-                const Gap(3),
-                Text(name, style: context.typo.titleMedium.copyWith(color: context.color.white)),
-                const Gap(3),
-                Row(children: [
-                  PhosphorIcon(PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), size: 12, color: context.color.primary),
-                  const Gap(4),
-                  Expanded(
-                    child: Text(tr.idMatchedTo(idName, last3, _fmtPhone(phone)),
-                        style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
+          decoration: BoxDecoration(
+            color: context.color.secondary,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 64,
+                height: 76,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: context.color.primaryBlueLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  initials,
+                  style: context.typo.titleLarge.copyWith(
+                    color: context.color.secondary,
                   ),
-                ]),
-              ]),
-            ),
-          ]),
+                ),
+              ),
+              const Gap(14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr.legalNameLabel,
+                      style: context.typo.labelSmall.copyWith(
+                        color: context.color.blue300,
+                        letterSpacing: .6,
+                      ),
+                    ),
+                    const Gap(3),
+                    Text(
+                      name,
+                      style: context.typo.titleMedium.copyWith(
+                        color: context.color.white,
+                      ),
+                    ),
+                    const Gap(3),
+                    Row(
+                      children: [
+                        PhosphorIcon(
+                          PhosphorIconsFill.sealCheck,
+                          size: 12,
+                          color: context.color.primary,
+                        ),
+                        const Gap(4),
+                        Expanded(
+                          child: Text(
+                            tr.idMatchedTo(idName, last3, _fmtPhone(phone)),
+                            style: context.typo.bodySmall.copyWith(
+                              color: context.color.blue200,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         const Gap(12),
         Container(
@@ -540,20 +902,37 @@ class _Found extends StatelessWidget {
             border: Border.all(color: AppColors.warningLight),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            PhosphorIcon(PhosphorIcons.lockKey(PhosphorIconsStyle.fill), size: 16, color: context.color.warning),
-            const Gap(10),
-            Expanded(
-              child: Text(tr.thisBecomesYourNameOnCleer, style: context.typo.bodySmall.copyWith(color: context.color.warning)),
-            ),
-          ]),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PhosphorIcon(
+                PhosphorIconsFill.lockKey,
+                size: 16,
+                color: context.color.warning,
+              ),
+              const Gap(10),
+              Expanded(
+                child: Text(
+                  tr.thisBecomesYourNameOnCleer,
+                  style: context.typo.bodySmall.copyWith(
+                    color: context.color.warning,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         const Spacer(),
         PrimaryButton(onPressed: onYes, child: Text(tr.yesThatsMe)),
         Center(
           child: TextButton(
             onPressed: onNotMe,
-            child: Text(tr.thisIsntMe, style: context.typo.titleSmall.copyWith(color: context.color.blue700)),
+            child: Text(
+              tr.thisIsntMe,
+              style: context.typo.titleSmall.copyWith(
+                color: context.color.blue700,
+              ),
+            ),
           ),
         ),
         const Gap(12),
@@ -581,27 +960,82 @@ class _Blocked extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.color;
-    final (icon, bg, fg, title, body, primary, onPrimary, secondary, onSecondary) = switch (kind) {
+    final (
+      icon,
+      bg,
+      fg,
+      title,
+      body,
+      primary,
+      onPrimary,
+      secondary,
+      onSecondary,
+    ) = switch (kind) {
       _Block.dup => (
-          PhosphorIcons.userSwitch(PhosphorIconsStyle.fill), c.infoLight, c.secondary,
-          tr.thisIdAlreadyHasAnAccount(idName), tr.onePersonOneCleerAccount,
-          tr.logInInstead, onLogin, tr.iChangedMyNumber, onSupport),
+        PhosphorIconsFill.userSwitch,
+        c.infoLight,
+        c.secondary,
+        tr.thisIdAlreadyHasAnAccount(idName),
+        tr.onePersonOneCleerAccount,
+        tr.logInInstead,
+        onLogin,
+        tr.iChangedMyNumber,
+        onSupport,
+      ),
       _Block.noMatch => (
-          PhosphorIcons.xCircle(PhosphorIconsStyle.fill), c.errorLight, c.error,
-          tr.weCouldntVerifyYou, tr.theSelfieDidntMatchYourIdPhoto(idName),
-          tr.tryAgain, onRetrySelfie, tr.chatWithSupport, onSupport),
+        PhosphorIconsFill.xCircle,
+        c.errorLight,
+        c.error,
+        tr.weCouldntVerifyYou,
+        switch (r?.reason) {
+          'MULTIPLE_FACES' =>
+            'Retake the selfie with only your face in the photo.',
+          'FACE_NOT_DETECTED' =>
+            'We couldn’t see your face clearly. Retake the selfie in good light.',
+          'LIVENESS_FAILED' =>
+            'Take a new selfie with your camera so we can confirm it’s you.',
+          _ => tr.theSelfieDidntMatchYourIdPhoto(idName),
+        },
+        tr.tryAgain,
+        onRetrySelfie,
+        tr.chatWithSupport,
+        onSupport,
+      ),
       _Block.notMe => (
-          PhosphorIcons.warningOctagon(PhosphorIconsStyle.fill), c.errorLight, c.error,
-          tr.letsCheckThatId(idName), tr.ifThisIsntYourRecord(idName),
-          tr.reEnterId(idName), onReEnter, tr.reportAProblem, onSupport),
+        PhosphorIconsFill.warningOctagon,
+        c.errorLight,
+        c.error,
+        tr.letsCheckThatId(idName),
+        r?.reason == 'NIN_NOT_FOUND'
+            ? 'We couldn’t find that NIN. Check the number and try again.'
+            : tr.ifThisIsntYourRecord(idName),
+        tr.reEnterId(idName),
+        onReEnter,
+        tr.reportAProblem,
+        onSupport,
+      ),
       _Block.review => (
-          PhosphorIcons.hourglass(PhosphorIconsStyle.duotone), c.infoLight, c.secondary,
-          tr.weReReviewingIt, tr.aCleerAgentWillCheckYour,
-          tr.continueText, onContinue, tr.chatWithSupport, onSupport),
+        PhosphorIconsDuotone.hourglass,
+        c.infoLight,
+        c.secondary,
+        tr.weReReviewingIt,
+        tr.aCleerAgentWillCheckYour,
+        tr.continueText,
+        onContinue,
+        tr.chatWithSupport,
+        onSupport,
+      ),
       _Block.other => (
-          PhosphorIcons.warningCircle(PhosphorIconsStyle.fill), c.errorLight, c.error,
-          tr.verificationDidntGoThrough, r?.reasonText ?? '',
-          tr.tryAgain, onReEnter, tr.chatWithSupport, onSupport),
+        PhosphorIconsFill.warningCircle,
+        c.errorLight,
+        c.error,
+        tr.verificationDidntGoThrough,
+        r?.reasonText ?? '',
+        tr.tryAgain,
+        onReEnter,
+        tr.chatWithSupport,
+        onSupport,
+      ),
     };
     final left = r?.attemptsLeft;
     return Column(
@@ -614,15 +1048,26 @@ class _Blocked extends StatelessWidget {
           child: Center(child: PhosphorIcon(icon, size: 42, color: fg)),
         ),
         const Gap(14),
-        Text(title, textAlign: TextAlign.center, style: context.typo.headlineSmall.copyWith(fontSize: 24)),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: context.typo.headlineSmall.copyWith(fontSize: 24),
+        ),
         const Gap(8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Text(body, textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(color: c.grey600)),
+          child: Text(
+            body,
+            textAlign: TextAlign.center,
+            style: context.typo.bodyMedium.copyWith(color: c.grey600),
+          ),
         ),
         if (left != null && kind != _Block.review && kind != _Block.dup) ...[
           const Gap(8),
-          Text(tr.attemptsLeftToday('$left'), style: context.typo.bodySmall.copyWith(color: c.grey500)),
+          Text(
+            tr.attemptsLeftToday('$left'),
+            style: context.typo.bodySmall.copyWith(color: c.grey500),
+          ),
         ],
         const Spacer(),
         SizedBox(
@@ -630,14 +1075,23 @@ class _Blocked extends StatelessWidget {
           height: 52,
           child: FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: c.secondary,
-                foregroundColor: c.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              backgroundColor: c.secondary,
+              foregroundColor: c.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
             onPressed: onPrimary,
             child: Text(primary),
           ),
         ),
-        TextButton(onPressed: onSecondary, child: Text(secondary, style: TextStyle(color: c.blue700, fontWeight: FontWeight.w600))),
+        TextButton(
+          onPressed: onSecondary,
+          child: Text(
+            secondary,
+            style: TextStyle(color: c.blue700, fontWeight: FontWeight.w600),
+          ),
+        ),
         const Gap(12),
       ],
     );
@@ -645,34 +1099,52 @@ class _Blocked extends StatelessWidget {
 }
 
 class _Intro extends StatelessWidget {
-  const _Intro({required this.limit, required this.verified, required this.user, required this.onStart});
+  const _Intro({
+    required this.limit,
+    required this.verified,
+    required this.user,
+    required this.onStart,
+  });
   final AccountLimit? limit;
   final bool verified;
   final dynamic user;
   final VoidCallback onStart;
 
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.only(bottom: 32), children: [
-        Text(tr.verifyYourId, style: context.typo.headlineSmall),
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.only(bottom: 32),
+    children: [
+      Text(tr.verifyYourId, style: context.typo.headlineSmall),
+      const Gap(16),
+      _Tiers(current: limit?.tier ?? KycTier.phone, used: limit?.used),
+      const Gap(16),
+      if (verified)
+        _Info(
+          icon: PhosphorIconsFill.sealCheck,
+          title: tr.idVerified,
+          body: tr.yourLegalNameIsLockedTo(
+            '${user?.firstName ?? ''}',
+            '${user?.lastName ?? ''}',
+          ),
+        )
+      else ...[
+        _Info(
+          icon: PhosphorIconsDuotone.lockKey,
+          title: tr.whyWeAsk,
+          body: tr.nigerianLawRequiresUsToVerify,
+        ),
         const Gap(16),
-        _Tiers(current: limit?.tier ?? KycTier.phone, used: limit?.used),
-        const Gap(16),
-        if (verified)
-          _Info(
-              icon: PhosphorIcons.sealCheck(PhosphorIconsStyle.fill),
-              title: tr.idVerified,
-              body: tr.yourLegalNameIsLockedTo('${user?.firstName ?? ''}', '${user?.lastName ?? ''}'))
-        else ...[
-          _Info(icon: PhosphorIcons.lockKey(PhosphorIconsStyle.duotone), title: tr.whyWeAsk, body: tr.nigerianLawRequiresUsToVerify),
-          const Gap(16),
-          PrimaryButton(onPressed: onStart, child: Text(tr.startAbout2Minutes)),
-        ],
-        if (limit?.tier == KycTier.nin) ...[
-          const Gap(12),
-          OutlinedButton(
-              onPressed: () => BusinessVerificationRoute().push(context), child: Text(tr.addYourBusinessCac20mLimit)),
-        ],
-      ]);
+        PrimaryButton(onPressed: onStart, child: Text(tr.startAbout2Minutes)),
+      ],
+      if (limit?.tier == KycTier.nin) ...[
+        const Gap(12),
+        OutlinedButton(
+          onPressed: () => BusinessVerificationRoute().push(context),
+          child: Text(tr.addYourBusinessCac20mLimit),
+        ),
+      ],
+    ],
+  );
 }
 
 class _Tiers extends StatelessWidget {
@@ -681,30 +1153,44 @@ class _Tiers extends StatelessWidget {
   final double? used;
   @override
   Widget build(BuildContext context) => Material(
-        color: context.color.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: context.color.outline)),
-        child: Column(children: [
-          for (final t in TierSpec.all)
-            ListTile(
-              onTap: t.tier == KycTier.business && current != KycTier.business
-                  ? () => BusinessVerificationRoute().push(context)
-                  : null,
-              leading: PhosphorIcon(
-                  switch (t.tier) {
-                    KycTier.phone => PhosphorIcons.phone(PhosphorIconsStyle.fill),
-                    KycTier.nin => PhosphorIcons.identificationCard(PhosphorIconsStyle.fill),
-                    KycTier.business => PhosphorIcons.buildings(PhosphorIconsStyle.fill),
-                  },
-                  color: t.tier.index <= current.index ? context.color.primary : context.color.secondary),
-              title: Text(t.title, style: context.typo.titleSmall),
-              subtitle: Text(t.tier == current
-                  ? tr.yourCurrentLevel('${used != null ? tr.used('${naira(used!)}') : ''}')
-                  : t.requirement),
-              trailing: Text('${naira(t.limit).replaceAll(',000,000', 'm').replaceAll(',000', 'k')} limit',
-                  style: context.typo.labelLarge),
+    color: context.color.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+      side: BorderSide(color: context.color.outline),
+    ),
+    child: Column(
+      children: [
+        for (final t in TierSpec.all)
+          ListTile(
+            onTap: t.tier == KycTier.business && current != KycTier.business
+                ? () => BusinessVerificationRoute().push(context)
+                : null,
+            leading: PhosphorIcon(
+              switch (t.tier) {
+                KycTier.phone => PhosphorIconsFill.phone,
+                KycTier.nin => PhosphorIconsFill.identificationCard,
+                KycTier.business => PhosphorIconsFill.buildings,
+              },
+              color: t.tier.index <= current.index
+                  ? context.color.primary
+                  : context.color.secondary,
             ),
-        ]),
-      );
+            title: Text(t.title, style: context.typo.titleSmall),
+            subtitle: Text(
+              t.tier == current
+                  ? tr.yourCurrentLevel(
+                      '${used != null ? tr.used('${naira(used!)}') : ''}',
+                    )
+                  : t.requirement,
+            ),
+            trailing: Text(
+              '${naira(t.limit).replaceAll(',000,000', 'm').replaceAll(',000', 'k')} limit',
+              style: context.typo.labelLarge,
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _Info extends StatelessWidget {
@@ -713,23 +1199,35 @@ class _Info extends StatelessWidget {
   final String title, body;
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-            color: context.color.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: context.color.outline)),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          PhosphorIcon(icon, color: context.color.secondary),
-          const Gap(12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: context.color.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: context.color.outline),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PhosphorIcon(icon, color: context.color.secondary),
+        const Gap(12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(title, style: context.typo.titleSmall),
               const Gap(4),
-              Text(body, style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
-            ]),
+              Text(
+                body,
+                style: context.typo.bodyMedium.copyWith(
+                  color: context.color.grey800,
+                ),
+              ),
+            ],
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 }
 
 class XFileImage extends ImageProvider<XFileImage> {
@@ -738,6 +1236,12 @@ class XFileImage extends ImageProvider<XFileImage> {
   @override
   Future<XFileImage> obtainKey(ImageConfiguration configuration) async => this;
   @override
-  ImageStreamCompleter loadImage(XFileImage key, ImageDecoderCallback decode) => MultiFrameImageStreamCompleter(
-      codec: file.readAsBytes().then((b) => ui.ImmutableBuffer.fromUint8List(b)).then(decode), scale: 1);
+  ImageStreamCompleter loadImage(XFileImage key, ImageDecoderCallback decode) =>
+      MultiFrameImageStreamCompleter(
+        codec: file
+            .readAsBytes()
+            .then((b) => ui.ImmutableBuffer.fromUint8List(b))
+            .then(decode),
+        scale: 1,
+      );
 }

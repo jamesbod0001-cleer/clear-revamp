@@ -7,7 +7,7 @@ import 'package:dotted_line/dotted_line.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class IssueStatusTimeline extends StatelessWidget {
   const IssueStatusTimeline({
@@ -148,8 +148,8 @@ class _DisputeStepperItem extends StatelessWidget {
               ),
               PhosphorIcon(
                 step.isCompleted
-                    ? PhosphorIcons.checkCircle(PhosphorIconsStyle.fill)
-                    : PhosphorIcons.circle(),
+                    ? PhosphorIconsFill.checkCircle
+                    : PhosphorIconsRegular.circle,
                 size: Dimens.size.s20,
                 color: step.isCompleted
                     ? context.color.green800

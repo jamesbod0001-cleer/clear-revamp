@@ -10,9 +10,9 @@ class _RequestCodeStep extends HookConsumerWidget {
     final viewModel = ref.read(forgotPasswordViewModelProvider.notifier);
     final state = ref.watch(forgotPasswordViewModelProvider);
 
-    final isEmailMode = state.value!.isEmailMode;
+    final isEmailMode = viewModel.formState.isEmailMode;
 
-    final formData = state.value!.forgotPasswordFormData;
+    final formData = viewModel.formState.forgotPasswordFormData;
 
     final usernameController = useTextEditingController();
 
@@ -24,16 +24,26 @@ class _RequestCodeStep extends HookConsumerWidget {
     }, [isEmailMode]);
 
     useListenable(usernameController);
+    final country = useState('NG');
+    final dial = country.value == 'NG'
+        ? '+234'
+        : countryByIso(country.value).dial;
 
     bool isFormValid = isEmailMode
         ? formData.email.isValidEmailRequired
-        : formData.phoneNumber.isValidPhone;
+        : normalizeLoginIdentifier(formData.phoneNumber) != null;
 
     return Form(
       onChanged: () {
         viewModel.onFormChanged(
           ForgotPasswordFormData(
-            phoneNumber: isEmailMode ? '' : usernameController.text,
+            phoneNumber: isEmailMode
+                ? ''
+                : (loginPhoneWithCountry(
+                        usernameController.text,
+                        country.value,
+                      ) ??
+                      ''),
             email: isEmailMode ? usernameController.text : '',
           ),
         );
@@ -51,8 +61,16 @@ class _RequestCodeStep extends HookConsumerWidget {
           Gap(Dimens.spacing.sp32),
           FormError(
             hasError: state.hasError,
-            errorMessage: state.error != null
-                ? getAuthErrorMessage(state.error as AuthFailure, context)
+            errorMessage: state.error is TimeoutException
+                ? l10n.recoveryRequestTimedOut
+                : state.error != null
+                ? (state.error is AuthFailure
+                      ? getAuthErrorMessage(
+                          state.error as AuthFailure,
+                          context,
+                          requestingRecoveryCode: true,
+                        )
+                      : userErrorText(state.error!))
                 : null,
           ),
           AnimatedSwitcher(
@@ -62,33 +80,101 @@ class _RequestCodeStep extends HookConsumerWidget {
                     key: const ValueKey('email_field'),
                     labelText: l10n.email,
                     controller: usernameController,
+                    readOnly: state.isLoading,
                     textInputType: .emailAddress,
                     validator: context.emailValidator(),
                   )
-                : PhoneNumberTextFormField(
-                    key: const ValueKey('phone_field'),
-                    controller: usernameController,
+                : Row(
+                    children: [
+                      SizedBox(
+                        height: 48,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          onPressed: state.isLoading
+                              ? null
+                              : () async {
+                                  final picked = await showCountryPicker(
+                                    context,
+                                    includeNigeria: true,
+                                  );
+                                  if (picked == null || !context.mounted) {
+                                  return;
+                                }
+                                  country.value = picked.iso;
+                                  viewModel.onFormChanged(
+                                    formData.copyWith(
+                                      phoneNumber:
+                                          loginPhoneWithCountry(
+                                            usernameController.text,
+                                            picked.iso,
+                                          ) ??
+                                          '',
+                                    ),
+                                  );
+                                },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('${country.value} $dial'),
+                              const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 18,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Gap(8),
+                      Expanded(
+                        child: CustomTextFormField(
+                          key: const ValueKey('phone_field'),
+                          controller: usernameController,
+                          readOnly: state.isLoading,
+                          textInputType: TextInputType.phone,
+                        ),
+                      ),
+                    ],
                   ),
           ),
           Gap(Dimens.spacing.sp12),
           Align(
             alignment: Alignment.centerLeft,
             child: GestureDetector(
-              onTap: () {
-                usernameController.clear();
-                viewModel.toggleIsEmailMode();
-              },
+              onTap: state.isLoading
+                  ? null
+                  : () {
+                      usernameController.clear();
+                      viewModel.toggleIsEmailMode();
+                    },
               child: Text(
                 isEmailMode ? l10n.usePhoneInstead : l10n.useEmailInstead,
                 style: context.typo.bodyLink,
               ),
             ),
           ),
+          if (state.error is TimeoutException)
+            TextButton(
+              onPressed: viewModel.enterExistingCode,
+              child: Text(l10n.recoveryHaveCode),
+            ),
           const Spacer(),
           Gap(Dimens.spacing.sp35),
           PrimaryButton(
-            onPressed: isFormValid ? () => viewModel.requestCode() : null,
-            child: Text(l10n.requestCode),
+            onPressed: isFormValid && !state.isLoading
+                ? () async {
+                    if (isEmailMode) {
+                      await viewModel.requestCode();
+                    } else {
+                      await withSmsConsent(context, viewModel.requestCode);
+                    }
+                  }
+                : null,
+            child: Text(
+              state.isLoading ? l10n.recoveryRequestingCode : l10n.requestCode,
+            ),
           ),
           Gap(context.isMobile ? Dimens.spacing.sp20 : Dimens.spacing.sp32),
         ],

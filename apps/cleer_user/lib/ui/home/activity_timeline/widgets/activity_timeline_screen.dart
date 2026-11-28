@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -25,8 +26,15 @@ class ActivityTimelineScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    // v1/v5: opening the timeline clears the bell badge.
-    useEffect(() { markActivitiesRead(ref.read(growthRepositoryProvider)).then((_) => ref.invalidate(userActivitiesProvider)).catchError((_) {}); return null; }, const []);
+    final guest = ref.watch(guestModeProvider);
+    // Opening a preview must not attempt authenticated read-status mutations.
+    useEffect(() {
+      if (guest) return null;
+      markActivitiesRead(
+        ref.read(growthRepositoryProvider),
+      ).then((_) => ref.invalidate(userActivitiesProvider)).catchError((_) {});
+      return null;
+    }, [guest]);
 
     final user = ref.watch(userProfileProvider).value;
     final activitiesState = ref.watch(userActivitiesProvider);
@@ -44,16 +52,39 @@ class ActivityTimelineScreen extends HookConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Gap(Dimens.spacing.sp12),
-                    Row(children: [
-                      const AppBackButton(),
-                      Expanded(child: Center(child: Text(tr.activityTitle, style: context.typo.titleMedium))),
-                      GestureDetector(
-                        onTap: () => markActivitiesRead(ref.read(growthRepositoryProvider))
-                            .then((_) => ref.invalidate(userActivitiesProvider))
-                            .catchError((_) => null),
-                        child: Text(tr.markAllRead, style: context.typo.labelMedium.copyWith(color: context.color.blue700)),
-                      ),
-                    ]),
+                    Row(
+                      children: [
+                        const AppBackButton(),
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              tr.activityTitle,
+                              style: context.typo.titleMedium,
+                            ),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: guest
+                              ? null
+                              : () =>
+                                    markActivitiesRead(
+                                          ref.read(growthRepositoryProvider),
+                                        )
+                                        .then(
+                                          (_) => ref.invalidate(
+                                            userActivitiesProvider,
+                                          ),
+                                        )
+                                        .catchError((_) => null),
+                          child: Text(
+                            tr.markAllRead,
+                            style: context.typo.labelMedium.copyWith(
+                              color: context.color.blue700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 )
               : Container(
@@ -240,7 +271,12 @@ class ActivityTimelineScreen extends HookConsumerWidget {
           delegate: SliverChildBuilderDelegate((context, index) {
             return Padding(
               padding: EdgeInsets.only(bottom: Dimens.padding.p20),
-              child: ActivityCard(activity: groupItems[index], onTap: () => ActivityDetailRoute(id: groupItems[index].id!).push(context)),
+              child: ActivityCard(
+                activity: groupItems[index],
+                onTap: () => ActivityDetailRoute(
+                  id: groupItems[index].id!,
+                ).push(context),
+              ),
             );
           }, childCount: groupItems.length),
         ),

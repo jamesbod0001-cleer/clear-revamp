@@ -1,3 +1,4 @@
+import 'package:cleer_core/utils/validators/validators.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -28,6 +29,7 @@ class ChangeEmailAddressBottomSheet extends HookConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
 
     final newEmailAddressController = useTextEditingController();
+    useListenable(newEmailAddressController);
 
     return Column(
       mainAxisSize: .min,
@@ -37,11 +39,14 @@ class ChangeEmailAddressBottomSheet extends HookConsumerWidget {
         Gap(Dimens.spacing.sp24),
         CustomTextFormField(
           controller: newEmailAddressController,
+          textInputType: TextInputType.emailAddress,
           labelText: l10n.enterNewEmailAddress,
         ),
         Gap(Dimens.spacing.sp24),
         PrimaryButton(
-          onPressed: () => saveChanges(newEmailAddressController.text),
+          onPressed: newEmailAddressController.text.trim().isValidEmailRequired
+              ? () => saveChanges(newEmailAddressController.text.trim())
+              : null,
           child: Text(l10n.saveChanges),
         ),
         Gap(Dimens.spacing.sp20),

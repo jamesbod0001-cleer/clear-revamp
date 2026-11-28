@@ -9,6 +9,7 @@ part 'verify_phone_number_view_model.g.dart';
 
 @riverpod
 class VerifyPhoneNumberViewModel extends _$VerifyPhoneNumberViewModel {
+  bool _resending = false;
   final _log = AmplifyLogger(tr.verifyphonenumberviewmodel);
 
   @override
@@ -16,47 +17,60 @@ class VerifyPhoneNumberViewModel extends _$VerifyPhoneNumberViewModel {
     return null;
   }
 
-  Future<void> verifyPhoneNumber(String phoneNumber, String code) async {
-    _log.info('Attempting to verify phone number');
+  Future<void> verifyPhoneNumber(
+    String phoneNumber,
+    String code, {
+    String? emailHandle,
+  }) async {
+    if (state.isLoading || _resending) return;
+    code = code.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) return;
+    _log.info('Attempting to verify contact code');
+    final keepAlive = ref.keepAlive();
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
-      final result = await ref
-          .read(authUseCaseProvider.notifier)
-          .confirmSignUp(
-            ConfirmSignUpParams(
-              identifier: phoneNumber,
-              confirmationCode: code,
-            ),
-          );
-      return result.fold(
-        (result) {
-          _log.info(
-            'Successfully verified phone number',
-          );
-          return result;
-        },
-        (failure) {
-          _log.error(
-            'Error verifying phone number',
-            failure,
-          );
-          throw failure;
-        },
-      );
-    });
-  }
-
-  Future<void> resendCode(String phoneNumber) async {
-    _log.info('Attempting to resend code to user: $phoneNumber');
-    (await ref.read(authUseCaseProvider.notifier).resendSignUpCode(phoneNumber))
-        .fold(
+    try {
+      final next = await AsyncValue.guard<SignUpDomainResult?>(() async {
+        final auth = ref.read(authUseCaseProvider.notifier);
+        final result = emailHandle == null
+            ? await auth.confirmSignUp(
+                ConfirmSignUpParams(
+                  identifier: phoneNumber,
+                  confirmationCode: code,
+                ),
+              )
+            : await auth.confirmEmailSignupChallenge(
+                phoneNumber,
+                code,
+                emailHandle,
+              );
+        return result.fold(
           (result) {
-            _log.info('Successfully resent code to user: $phoneNumber');
+            _log.info('Contact code verified');
+            return result;
           },
           (failure) {
-            _log.error('Error resending code to user: $phoneNumber', failure);
+            _log.error('Error verifying contact code', failure);
             throw failure;
           },
         );
+      });
+      if (ref.mounted) state = next;
+    } finally {
+      keepAlive.close();
+    }
+  }
+
+  Future<void> resendCode(String phoneNumber) async {
+    if (_resending || state.isLoading) return;
+    _resending = true;
+    try {
+      final result = await ref
+          .read(authUseCaseProvider.notifier)
+          .resendSignUpCode(phoneNumber);
+      if (result.isError()) throw result.exceptionOrNull()!;
+      if (ref.mounted) state = const AsyncData(null);
+    } finally {
+      _resending = false;
+    }
   }
 }

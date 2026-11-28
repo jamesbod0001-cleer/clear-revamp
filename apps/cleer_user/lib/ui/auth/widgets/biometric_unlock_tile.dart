@@ -4,7 +4,7 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Opt-in shown on the Create Password step and in Profile → Security.
 class BiometricUnlockTile extends ConsumerWidget {
@@ -24,7 +24,7 @@ class BiometricUnlockTile extends ConsumerWidget {
         value: enabled && !kIsWeb,
         activeTrackColor: context.color.green700,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-        secondary: PhosphorIcon(PhosphorIcons.fingerprint(PhosphorIconsStyle.duotone), color: context.color.secondary, size: 24),
+        secondary: PhosphorIcon(PhosphorIconsDuotone.fingerprint, color: context.color.secondary, size: 24),
         title: Text(tr.unlockWithBiometrics, style: context.typo.titleSmall),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 2),

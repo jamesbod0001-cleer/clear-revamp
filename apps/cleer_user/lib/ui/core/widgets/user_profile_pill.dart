@@ -6,7 +6,7 @@ import 'package:cleer_ui/widgets/images/app_image.dart';
 import 'package:cleer_ui/widgets/images/blur_hash_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 class UserProfilePill extends ConsumerWidget {
@@ -94,7 +94,7 @@ class UserProfilePill extends ConsumerWidget {
       ),
       error: (_, _) => Center(
         child: PhosphorIcon(
-          PhosphorIcons.imageBroken(),
+          PhosphorIconsRegular.imageBroken,
         ),
       ),
     );

@@ -39,19 +39,19 @@ class UserPayoutDestinations extends _$UserPayoutDestinations {
       },
     );
 
-    final user = await ref.watch(userProfileProvider.future);
-    if (user == null) {
+    final userId = await ref.watch(userProfileProvider.selectAsync((user) => user?.id));
+    if (userId == null) {
       return [];
     }
 
-    _setupSubscriptions(user.id);
+    _setupSubscriptions(userId);
 
     ref.onDispose(() {
       _createSub?.cancel();
       _deleteSub?.cancel();
     });
 
-    final result = await repository.getPayoutDestinationsByUser(user.id);
+    final result = await repository.getPayoutDestinationsByUser(userId);
     return result.getOrThrow();
   }
 
@@ -74,7 +74,7 @@ class UserPayoutDestinations extends _$UserPayoutDestinations {
       final current = state.value ?? [];
       state = AsyncData(
         current
-            .where((item) => item.accountNumber != deletedItem.accountNumber)
+            .where((item) => item.accountNumber != deletedItem.accountNumber || item.bankCode != deletedItem.bankCode)
             .toList(),
       );
     }, onError: (e) => _log.error('❌ Payout Delete Subscription Error', e));

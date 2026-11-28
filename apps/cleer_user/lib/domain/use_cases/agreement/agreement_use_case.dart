@@ -252,79 +252,23 @@ class AgreementUseCase extends _$AgreementUseCase {
       ],
       lastUpdatedBy: initiator.id,
     );
-    _log.info('Attempting to create agreement');
-    final result = await _agreementRepository.createAgreement(agreement);
-
-    return await result.fold(
-      (createdAgreement) async {
-        _log.info('Successfully created agreement');
-        // Options the generated model doesn't carry. Server-side, and only allowed while still a draft.
-        final invited = formData.invitedPhone.replaceAll(' ', '');
-        await runGrowth(ref.read(growthRepositoryProvider), 'setAgreementOptions', {
-          'agreementId': createdAgreement.id,
-          'isPerishable': formData.isPerishable,
-          'feeBearer': formData.feeBearer,
-          if (invited.isNotEmpty) 'invitedPhone': invited.startsWith('+') ? invited : '+234${invited.replaceFirst(RegExp(r'^0'), '')}',
-        });
-        // createdAgreement = createdAgreement.copyWith(status: .awaitingFunding);
-        if (createdAgreement.initiatorRole == .recipient) {
-          _log.info(createdAgreement.createdAt.toString());
-          await _agreementRepository.updateAgreement(
-            createdAgreement.copyWith(status: .awaitingFunding),
-            currentUserId: initiator.id,
-          );
-        } else {
-          // v7: buyer-created → wait for the seller to accept before any payment (server sets acceptBy/payBy).
-          await _agreementRepository.updateAgreement(
-            createdAgreement.copyWith(status: .awaitingRecipient),
-            currentUserId: initiator.id,
-          );
-        }
-        if (createdAgreement.disbursementType == .milestones) {
-          List<Milestone> milestones = formData.milestones!
-              .asMap()
-              .map((index, milestone) {
-                return MapEntry(
-                  index,
-                  Milestone(
-                    id: null,
-                    order: index,
-                    name: milestone.name,
-                    amount: milestone.amount,
-                    status: .pending,
-                    expectedReleaseDate: milestone.releaseDate!,
-                    agreement: createdAgreement,
-                    participants: createdAgreement.participants,
-                    lastUpdatedBy: initiator.id,
-                  ),
-                );
-              })
-              .values
-              .toList();
-          final createMilestoneTasks = milestones.map((milestone) async {
-            final result = await _milestoneRepository.createMilestone(
-              milestone,
-            );
-            return result.fold(
-              (milestone) {
-                _log.info('Successfully created milestone: ${milestone.order}');
-                return Success(milestone);
-              },
-              (failure) {
-                _log.error('Error creating milestone', failure);
-                return Failure(failure);
-              },
-            );
-          });
-          await Future.wait(createMilestoneTasks);
-        }
-        return Success(createdAgreement);
+    _log.info('Creating and publishing agreement');
+    // One server call creates the draft, saves options and milestones, and publishes it with the same rules as
+    // the separate calls. It replaced ~6 sequential round trips (about 6.5 s on mobile data).
+    final invited = formData.invitedPhone.replaceAll(' ', '');
+    final result = await _agreementRepository.createAndPublishAgreement(
+      agreement,
+      options: {
+        'isPerishable': formData.isPerishable,
+        'feeBearer': formData.feeBearer,
+        if (invited.isNotEmpty) 'invitedPhone': invited.startsWith('+') ? invited : '+234${invited.replaceFirst(RegExp(r'^0'), '')}',
       },
-      (failure) {
-        _log.error('Error creating agreement', failure);
-        return Failure(failure);
-      },
+      milestones: formData.disbursementType == .milestones
+          ? [for (final m in formData.milestones!) (name: m.name, amount: m.amount, releaseDate: m.releaseDate!)]
+          : const [],
     );
+    if (result.isError()) _log.error('Error creating agreement', result.exceptionOrNull());
+    return result;
   }
 
   Future<ResultDart<Agreement, DataFailure>> getAgreement(String id) async {
@@ -478,10 +422,11 @@ class AgreementUseCase extends _$AgreementUseCase {
   }
 
   Future<ResultDart<AgreementPreview, DataFailure>> getAgreementPreview(
-    String shortCode,
-  ) async {
+    String shortCode, {
+    String? unlockCode,
+  }) async {
     _log.info('Attempting to get agreement preview');
-    final result = await _agreementRepository.getAgreementPreview(shortCode);
+    final result = await _agreementRepository.getAgreementPreview(shortCode, unlockCode: unlockCode);
     result.fold(
       (agreementPreview) {
         _log.info('Successfully retrieved agreement preview');

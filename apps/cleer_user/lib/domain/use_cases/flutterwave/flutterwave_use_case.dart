@@ -47,18 +47,19 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
       ),
       userId: user.id,
     );
-    return createCustomerResult.fold(
-      (customer) async {
-        _log.info('Successfully created customer with ID: ${customer.id}');
-        final updatedUser = user.copyWith(flutterwaveCustomerId: customer.id);
-        await _userRepository.updateUserProfile(updatedUser);
-        return Success(customer.id);
-      },
-      (failure) {
-        _log.error('Failed to create customer for user: ${user.id}', failure);
-        return Failure(failure);
-      },
-    );
+    // The proxy has already recorded the provider ID in the correct environment.
+    // A second profile write is unnecessary and can overwrite unrelated fields.
+    if (createCustomerResult.isSuccess()) {
+      return Success(createCustomerResult.getOrThrow().id);
+    }
+    // A response can fail after the server saved the ID. Re-read it instead of
+    // creating another provider profile or asking the customer to pay again.
+    try {
+      final customer = await sendClientWriteForResult(Amplify.API, 'paymentCustomer', {});
+      final id = customer['id'] as String?;
+      if (id != null && id.isNotEmpty) return Success(id);
+    } catch (_) {}
+    return Failure(createCustomerResult.exceptionOrNull()!);
   }
 
   Future<ResultDart<PaymentMethod, DataFailure>> createPaymentMethod(

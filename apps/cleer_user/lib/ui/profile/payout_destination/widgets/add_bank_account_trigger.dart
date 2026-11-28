@@ -6,7 +6,7 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 enum _AddAccountType { button, card }
 
@@ -92,7 +92,7 @@ class _AddBankAccountButton extends StatelessWidget {
         mainAxisSize: .min,
         children: [
           PhosphorIcon(
-            PhosphorIcons.plus(),
+            PhosphorIconsRegular.plus,
             size: Dimens.size.s16,
             color: context.color.blue700,
           ),

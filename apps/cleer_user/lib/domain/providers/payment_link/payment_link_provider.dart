@@ -16,7 +16,7 @@ class LinkSeller {
 }
 
 class PaymentLink {
-  const PaymentLink({required this.id, required this.title, required this.slug, required this.handle, this.amount, this.views = 0, this.paidCount = 0, this.active = true, this.seller});
+  const PaymentLink({required this.id, required this.title, required this.slug, required this.handle, this.amount, this.views = 0, this.paidCount = 0, this.active = true, this.seller, this.monthlyRetainer = false, this.retainerMonth});
   final String id;
   final String title;
   final String slug;
@@ -24,13 +24,15 @@ class PaymentLink {
   final double? amount; // null = buyer enters amount
   final int views;
   final int paidCount;
-  final bool active;
+  final bool active, monthlyRetainer;
+  final String? retainerMonth;
   final LinkSeller? seller; // public lookup only
   String get url => '${AppConfig.publicBaseUrl}/p/$handle/$slug';
 
   factory PaymentLink.fromJson(Map j) => PaymentLink(
         id: j['id'], title: j['title'], slug: j['slug'], handle: j['handle'], amount: (j['amount'] as num?)?.toDouble(),
-        views: j['views'] ?? 0, paidCount: j['paidCount'] ?? 0, active: j['active'] != false,
+        views: j['views'] ?? 0, paidCount: j['paidCount'] ?? 0, active: j['active'] != false, monthlyRetainer: j['monthlyRetainer'] == true,
+        retainerMonth: j['retainerMonth'] as String?,
         seller: j['seller'] == null ? null : LinkSeller(name: j['seller']['name'], verified: j['seller']['verified'] == true, business: j['seller']['business'], trust: j['seller']['trust'], completed: j['seller']['completed'] ?? 0),
       );
 }
@@ -42,8 +44,11 @@ class UserPaymentLinks extends _$UserPaymentLinks {
   Future<List<PaymentLink>> build() async =>
       [for (final j in (await runGrowth(ref.watch(growthRepositoryProvider), 'myPaymentLinks') as List? ?? [])) PaymentLink.fromJson(j)];
 
-  Future<PaymentLink> create({required String title, double? amount}) async {
-    final l = PaymentLink.fromJson(await runGrowth(ref.read(growthRepositoryProvider), 'createPaymentLink', {'title': title, 'amount': amount}));
+  Future<PaymentLink> create({required String title, double? amount, bool monthlyRetainer = false}) async {
+    final l = PaymentLink.fromJson(await runGrowth(
+      ref.read(growthRepositoryProvider), 'createPaymentLink',
+      {'title': title, 'amount': amount, if (monthlyRetainer) 'monthlyRetainer': true},
+    ));
     state = AsyncData([l, ...?state.value]);
     return l;
   }
@@ -61,6 +66,19 @@ Future<PaymentLink?> publicPaymentLink(Ref ref, String handle, String slug) asyn
   return j == null ? null : PaymentLink.fromJson(j);
 }
 
-/// Creates an AWAITING_FUNDING agreement (buyer = caller). Price is read server-side for fixed-price links.
-Future<String> createAgreementFromLink(GrowthRepository repo, String linkId, double amount) async =>
-    (Map<String, dynamic>.from(await runGrowth(repo, 'createAgreementFromLink', {'linkId': linkId, 'amount': amount})))['id'] as String;
+/// Creates a seller confirmation request for open amounts or starts fixed-price checkout.
+Future<String> createAgreementFromLink(
+  GrowthRepository repo,
+  String linkId,
+  double amount, {
+  String? purpose,
+  String? retainerMonth,
+}) async {
+  final result = await runGrowth(repo, 'createAgreementFromLink', {
+    'linkId': linkId,
+    'amount': amount,
+    'purpose': ?purpose,
+    'retainerMonth': ?retainerMonth,
+  });
+  return (result as Map)['id'] as String;
+}

@@ -17,7 +17,7 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 // ============================================================================
@@ -100,7 +100,7 @@ class DynamicAgreementHeader extends ConsumerWidget {
   Widget? _getActionCard(bool isSender, bool isRecipient) {
     if (agreement.category == AgreementCategory.physicalGoods) {
       return _getPhysicalGoodsAction(isSender, isRecipient);
-    } else if (agreement.category == AgreementCategory.servicesWork) {
+    } else if (agreement.category.isService) {
       return _getServicesAction(isSender, isRecipient);
     }
     return null;
@@ -269,7 +269,7 @@ class AgreementActionBanner extends StatelessWidget {
       case AgreementStatus.awaitingRecipient:
         if (amIInitiator) {
           return _BannerData(
-            PhosphorIcons.handshake(PhosphorIconsStyle.duotone),
+            PhosphorIconsDuotone.handshake,
             agreement.recipient != null
                 ? l10n.waitingOnUser(agreement.recipient!.firstName)
                 : l10n.waitingForAcceptance,
@@ -282,9 +282,9 @@ class AgreementActionBanner extends StatelessWidget {
         break;
 
       case AgreementStatus.awaitingFunding:
-        if (amIInitiator) {
+        if ((agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id) {
           return _BannerData(
-            PhosphorIcons.handshake(PhosphorIconsStyle.duotone),
+            PhosphorIconsDuotone.handshake,
             agreement.sender != null
                 ? l10n.waitingOnUser(agreement.sender!.firstName)
                 : l10n.waitingForPayment,
@@ -303,7 +303,7 @@ class AgreementActionBanner extends StatelessWidget {
             if (agreement.physicalDeliveryContext?.status ==
                 PhysicalDeliveryContextStatus.awaitingPackaging) {
               return _BannerData(
-                PhosphorIcons.images(PhosphorIconsStyle.duotone),
+                PhosphorIconsDuotone.images,
                 l10n.waitingForPackageImages,
                 l10n.noActionNeededFromYouRightNow,
                 l10n.theVendorIsPreparingYourItemAndUploadingPackagePhotosBeforeShipment,
@@ -312,7 +312,7 @@ class AgreementActionBanner extends StatelessWidget {
                     PhysicalDeliveryContextStatus.awaitingDispatch &&
                 agreement.physicalDeliveryContext?.packagingPhotos == null) {
               return _BannerData(
-                PhosphorIcons.truck(PhosphorIconsStyle.duotone),
+                PhosphorIconsDuotone.truck,
                 l10n.waitingForDeliveryInformation,
                 l10n.noActionNeededFromYouRightNow,
                 l10n.theVendorIsSharingDeliveryDetailsSoYouKnowWhoWillBeDeliveringYourItem,
@@ -322,26 +322,26 @@ class AgreementActionBanner extends StatelessWidget {
             if (agreement.physicalDeliveryContext?.status ==
                 PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement) {
               return _BannerData(
-                PhosphorIcons.truck(PhosphorIconsStyle.duotone),
+                PhosphorIconsDuotone.truck,
                 l10n.waitingForBuyerConfirmation,
                 l10n.noActionNeededFromYouRightNow,
                 l10n.theBuyerIsReviewingTheDeliveryDetailsYouShared,
               );
             }
           }
-        } else if (agreement.category == AgreementCategory.servicesWork) {
+        } else if (agreement.category.isService) {
           if (agreement.disbursementType == DisbursementType.milestones &&
               activeStatus == 'PROCESSING_RELEASE') {
             if (isRecipient) {
               return _BannerData(
-                PhosphorIcons.hourglass(PhosphorIconsStyle.duotone),
+                PhosphorIconsDuotone.hourglass,
                 l10n.releaseProcessing,
                 l10n.fundsAreOnTheWay,
                 l10n.theClientHasApprovedTheReleaseTheFundsWillArriveInYourRegisteredPayoutDestinationWithin2Hours,
               );
             } else if (isSender) {
               return _BannerData(
-                PhosphorIcons.checkCircle(PhosphorIconsStyle.duotone),
+                PhosphorIconsDuotone.checkCircle,
                 l10n.releaseProcessing,
                 l10n.paymentReleased,
                 l10n.youHaveSuccessfullyApprovedThisPaymentTheFundsAreCurrentlyBeingRoutedToTheProvider,
@@ -351,7 +351,7 @@ class AgreementActionBanner extends StatelessWidget {
 
           if (isSender) {
             return _BannerData(
-              PhosphorIcons.gear(PhosphorIconsStyle.duotone),
+              PhosphorIconsDuotone.gear,
               agreement.disbursementType == DisbursementType.milestones
                   ? l10n.milestoneInProgress
                   : l10n.serviceInProgress,
@@ -362,7 +362,7 @@ class AgreementActionBanner extends StatelessWidget {
             );
           } else if (isRecipient && activeStatus == 'READY_FOR_RELEASE') {
             return _BannerData(
-              PhosphorIcons.hourglass(PhosphorIconsStyle.duotone),
+              PhosphorIconsDuotone.hourglass,
               l10n.waitingForMilestonePayment,
               l10n.noActionNeededFromYouRightNow,
               l10n.yourClientHasBeenNotifiedThatThisMilestoneIsCompleteAndCanNowReleasePayment,
@@ -370,7 +370,7 @@ class AgreementActionBanner extends StatelessWidget {
           } else if (isRecipient &&
               agreement.status == AgreementStatus.funded) {
             return _BannerData(
-              PhosphorIcons.gear(PhosphorIconsStyle.duotone),
+              PhosphorIconsDuotone.gear,
               l10n.completeAgreedService,
               l10n.noActionNeededFromYouRightNow,
               l10n.onceYouHaveCompletedTheAgreedWorkNotifyYourClientSoTheyCanReleasePayment,
@@ -384,16 +384,16 @@ class AgreementActionBanner extends StatelessWidget {
           if (agreement.physicalDeliveryContext?.status ==
               PhysicalDeliveryContextStatus.inTransit) {
             return _BannerData(
-              PhosphorIcons.truck(PhosphorIconsStyle.duotone),
+              PhosphorIconsDuotone.truck,
               l10n.waitingForBuyerVerification,
               l10n.noActionNeededFromYouRightNow,
               l10n.theBuyerHasNotYetVerifiedPickup,
             );
           }
-        } else if (agreement.category == AgreementCategory.servicesWork &&
+        } else if (agreement.category.isService &&
             isRecipient) {
           return _BannerData(
-            PhosphorIcons.hourglass(PhosphorIconsStyle.duotone),
+            PhosphorIconsDuotone.hourglass,
             l10n.waitingForPayment,
             l10n.noActionNeededFromYouRightNow,
             l10n.yourClientHasBeenNotifiedThatTheServiceIsCompleteAndCanNowReleasePayment,
@@ -404,14 +404,14 @@ class AgreementActionBanner extends StatelessWidget {
       case AgreementStatus.processingRelease:
         if (isRecipient) {
           return _BannerData(
-            PhosphorIcons.hourglass(PhosphorIconsStyle.duotone),
+            PhosphorIconsDuotone.hourglass,
             l10n.releaseProcessing,
             l10n.fundsAreOnTheWay,
             l10n.theClientHasApprovedTheReleaseTheFundsWillArriveInYourRegisteredPayoutDestinationWithin2Hours,
           );
         } else if (isSender) {
           return _BannerData(
-            PhosphorIcons.checkCircle(PhosphorIconsStyle.duotone),
+            PhosphorIconsDuotone.checkCircle,
             l10n.releaseProcessing,
             l10n.paymentReleased,
             l10n.youHaveSuccessfullyApprovedThisPaymentTheFundsAreCurrentlyBeingRoutedToTheProvider,
@@ -422,7 +422,7 @@ class AgreementActionBanner extends StatelessWidget {
       case AgreementStatus.cancelled:
       case AgreementStatus.rejected:
         return _BannerData(
-          PhosphorIcons.xCircle(PhosphorIconsStyle.duotone),
+          PhosphorIconsDuotone.xCircle,
           tr.closedLabel,
           agreement.status == AgreementStatus.cancelled ? tr.agreementCancelled : tr.agreementDeclined,
           tr.thisAgreementIsClosed,

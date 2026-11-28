@@ -45,11 +45,26 @@ class CreateAccountScreen extends HookConsumerWidget {
 
         result.when(
           success: () async {
-            final form = ref.read(createAccountViewModelProvider).value!.createAccountFormData;
-            final started = await ref.read(authUseCaseProvider.notifier).beginVerifiedRegistration('+234${form.phoneNumber.replaceAll(' ', '')}');
+            final form = ref
+                .read(createAccountViewModelProvider)
+                .value!
+                .createAccountFormData;
+            final started = await ref
+                .read(authUseCaseProvider.notifier)
+                .beginVerifiedRegistration(
+                  '+234${form.phoneNumber.replaceAll(' ', '')}',
+                );
             if (!context.mounted) return;
-            if (started.isError()) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.signupSessionRecovery))); return; }
-            SignupVerifyIdentityRoute(redirectTo: redirectTo).go(context);
+            if (started.isError()) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(tr.signupSessionRecovery)));
+              return;
+            }
+            CreatePasswordRoute(
+              phoneNumber: '+234${form.phoneNumber.replaceAll(' ', '')}',
+              redirectTo: redirectTo,
+            ).go(context);
           },
           confirmationRequired: (String destination, String deliveryMedium) {
             final formData = ref
@@ -107,8 +122,15 @@ class CreateAccountScreen extends HookConsumerWidget {
                 child: Column(
                   crossAxisAlignment: .start,
                   children: [
-                    Gap(context.isMobile ? Dimens.spacing.sp16 : Dimens.spacing.sp56),
-                    SignupStepHeader(step: 1, onBack: step.value == 0 ? null : () => step.value = 0),
+                    Gap(
+                      context.isMobile
+                          ? Dimens.spacing.sp16
+                          : Dimens.spacing.sp56,
+                    ),
+                    SignupStepHeader(
+                      step: 1,
+                      onBack: step.value == 0 ? null : () => step.value = 0,
+                    ),
                     Gap(Dimens.spacing.sp20),
                     OfflineWarningBanner(isDisconnected: isDisconnected),
                     if (preview != null) ...[

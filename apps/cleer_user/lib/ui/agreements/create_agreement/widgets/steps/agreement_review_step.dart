@@ -15,7 +15,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AgreementReviewStep extends HookConsumerWidget {
   const AgreementReviewStep({super.key, required this.type});
@@ -80,8 +80,8 @@ class AgreementReviewStep extends HookConsumerWidget {
                         onExpansionChanged: (value) => isExpanded.value = value,
                         trailing: PhosphorIcon(
                           isExpanded.value
-                              ? PhosphorIcons.caretUp()
-                              : PhosphorIcons.caretDown(),
+                              ? PhosphorIconsRegular.caretUp
+                              : PhosphorIconsRegular.caretDown,
                           size: Dimens.size.s16,
                           color: context.color.blue700,
                         ),
@@ -196,195 +196,32 @@ class AgreementReviewStep extends HookConsumerWidget {
                         ),
                       ),
                     ),
-                  Container(
-                    padding: .all(Dimens.padding.p12),
-                    decoration: BoxDecoration(
-                      color: context.color.blue100,
-                      borderRadius: .circular(Dimens.radius.r8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: .stretch,
-                      spacing: Dimens.spacing.sp24,
-                      children: [
-                        Row(
-                          mainAxisAlignment: .spaceBetween,
-                          children: [
-                            Text(
-                              '${l10n.amountToBeHeld}:',
-                              style: context.typo.bodyMedium.copyWith(
-                                fontWeight: AppFontWeights.regular,
-                                color: context.color.grey600,
-                              ),
-                            ),
-                            Gap(Dimens.spacing.sp28),
-                            Expanded(
-                              child: Text(
-                                "${l10n.nairaSign}${NumberFormat('#,###.##').format(double.parse(formData!.amount))}",
-                                style: context.typo.labelMedium,
-                                textAlign: .end,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisAlignment: .spaceBetween,
-                          children: [
-                            Text(
-                              byPhone ? tr.payingPhone : l10n.accountName,
-                              style: context.typo.bodyMedium.copyWith(
-                                fontWeight: AppFontWeights.regular,
-                                color: context.color.grey600,
-                              ),
-                            ),
-                            Gap(Dimens.spacing.sp28),
-                            Expanded(
-                              child: Text(
-                                accountName ?? '',
-                                style: context.typo.bodyMedium.copyWith(
-                                  fontWeight: AppFontWeights.regular,
-                                ),
-                                textAlign: .end,
-                                overflow: .ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisAlignment: .spaceBetween,
-                          children: [
-                            Text(
-                              byPhone ? tr.payoutBank : l10n.bankName,
-                              style: context.typo.bodyMedium.copyWith(
-                                fontWeight: AppFontWeights.regular,
-                                color: context.color.grey600,
-                              ),
-                            ),
-                            Gap(Dimens.spacing.sp28),
-                            Expanded(
-                              child: Text(
-                                bankName ?? '',
-                                style: context.typo.bodyMedium.copyWith(
-                                  fontWeight: AppFontWeights.regular,
-                                ),
-                                textAlign: .end,
-                                overflow: .ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisAlignment: .spaceBetween,
-                          children: [
-                            Text(
-                              l10n.accountNumber,
-                              style: context.typo.bodyMedium.copyWith(
-                                fontWeight: AppFontWeights.regular,
-                                color: context.color.grey600,
-                              ),
-                            ),
-                            Gap(Dimens.spacing.sp28),
-                            Expanded(
-                              child: Text(
-                                accountNumber ?? '',
-                                style: context.typo.bodyMedium.copyWith(
-                                  fontWeight: AppFontWeights.regular,
-                                ),
-                                textAlign: .end,
-                                overflow: .ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisAlignment: .spaceBetween,
-                          children: [
-                            Text(
-                              l10n.category,
-                              style: context.typo.bodyMedium.copyWith(
-                                fontWeight: AppFontWeights.regular,
-                                color: context.color.grey600,
-                              ),
-                            ),
-                            Gap(Dimens.spacing.sp28),
-                            Expanded(
-                              child: Text(
-                                formData.category!.label,
-                                style: context.typo.bodyMedium.copyWith(
-                                  fontWeight: AppFontWeights.regular,
-                                ),
-                                textAlign: .end,
-                                overflow: .ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (formData.disbursementType == .oneTime)
-                          Row(
-                            mainAxisAlignment: .spaceBetween,
-                            children: [
-                              Text(
-                                l10n.expectedReleaseDate,
-                                style: context.typo.bodyMedium.copyWith(
-                                  fontWeight: AppFontWeights.regular,
-                                  color: context.color.grey600,
-                                ),
-                              ),
-                              Gap(Dimens.spacing.sp28),
-                              Expanded(
-                                child: Text(
-                                  DateFormat(
-                                    'dd/MM/yyyy',
-                                  ).format(formData.releaseDate!),
-                                  style: context.typo.bodyMedium.copyWith(
-                                    fontWeight: AppFontWeights.regular,
-                                  ),
-                                  textAlign: .end,
-                                  overflow: .ellipsis,
-                                ),
-                              ),
-                            ],
+                  // Prototype summary: white card, one row per fact.
+                  if (formData != null)
+                    Container(
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E3E4))),
+                      child: Column(children: [
+                        for (final (i, r) in <(String, String)>[
+                          (type == .send ? tr.reviewSendingTo : tr.reviewRequestingFrom, accountName ?? ''),
+                          if (!byPhone) (tr.reviewBank, [bankName, accountNumber].where((x) => x != null && x.isNotEmpty).join(' · ')),
+                          (l10n.category, formData.category == null ? '' : formData.category!.label[0] + formData.category!.label.substring(1).toLowerCase()),
+                          (tr.reviewFor, formData.description),
+                          (tr.reviewRelease, formData.disbursementType == .milestones ? tr.reviewInStages : tr.reviewOneTime),
+                          if (formData.disbursementType == .oneTime && formData.releaseDate != null) (tr.reviewExpected, DateFormat('EEE, d MMM yyyy').format(formData.releaseDate!)),
+                        ].indexed)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: Color(0xFFF0F1F3)))),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(r.$1, style: const TextStyle(fontSize: 13, height: 1.3, color: Color(0xFF6D716D))),
+                              const Gap(12),
+                              Expanded(child: Text(r.$2, textAlign: TextAlign.end, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.3, color: Color(0xFF1C211C)))),
+                            ]),
                           ),
-                        Divider(
-                          color: context.color.background,
-                          height: Dimens.size.s1,
-                          thickness: Dimens.size.s1,
-                        ),
-                        Column(
-                          crossAxisAlignment: .start,
-                          children: [
-                            Text(
-                              l10n.description,
-                              style: context.typo.bodyMedium.copyWith(
-                                fontWeight: AppFontWeights.regular,
-                                color: context.color.grey600,
-                              ),
-                            ),
-                            Gap(Dimens.spacing.sp4),
-                            Text(
-                              formData.description,
-                              style: context.typo.bodyMedium.copyWith(
-                                fontWeight: AppFontWeights.regular,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                      ]),
                     ),
-                  ),
-                ]),
-              ),
-            ),
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(
-                padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(
-                  bottom: MediaQuery.of(context).padding.bottom,
-                ),
-                child: Column(
-                  mainAxisAlignment: .end,
-                  children: [
                     if (formData != null && (double.tryParse(formData.amount) ?? 0) > 0) ...[
-                      Gap(Dimens.spacing.sp20),
+                      const Gap(16),
                       FeeBreakdownCard(
                         amount: double.parse(formData.amount),
                         counterpartyName: formData.recipientResolution?.accountName ?? (type == AgreementType.request ? 'Buyer' : 'Seller'),
@@ -405,7 +242,19 @@ class AgreementReviewStep extends HookConsumerWidget {
                         onChanged: (v) => viewModel.onFormChanged(formData.copyWith(invitedPhone: v)),
                       ),
                     ],
-                    Gap(Dimens.spacing.sp30),
+                ]),
+              ),
+            ),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(
+                  bottom: MediaQuery.of(context).padding.bottom,
+                ),
+                child: Column(
+                  mainAxisAlignment: .end,
+                  children: [
+                    const Gap(16),
                     PrimaryButton(
                       onPressed: () async {
                         // v5 — account limit (₦10k / ₦1m / ₦20m lifetime). Server re-checks.
@@ -416,7 +265,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
                         }
                       },
-                      child: Text(type == .send ? tr.createAgreementButton : tr.sendRequest),
+                      child: Text(type == .send ? l10n.continueToPayment : tr.sendRequest),
                     ),
                     Gap(Dimens.spacing.sp20),
                   ],

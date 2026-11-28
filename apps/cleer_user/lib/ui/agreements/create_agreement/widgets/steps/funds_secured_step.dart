@@ -1,5 +1,5 @@
-import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -14,7 +14,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
 class FundsSecuredStep extends ConsumerWidget {
@@ -26,9 +26,8 @@ class FundsSecuredStep extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
 
     final state = ref.watch(createAgreementViewModelProvider(type));
-    // final viewModel = ref.read(createAgreementViewModelProvider(type).notifier);
-
     final agreement = state.value!.agreement!;
+    final amount = NumberFormat('#,##0.00').format(agreement.amount);
 
     return CustomScrollView(
       slivers: [
@@ -49,17 +48,23 @@ class FundsSecuredStep extends ConsumerWidget {
                     context.pop();
                   },
                   icon: PhosphorIcon(
-                    PhosphorIcons.x(.bold),
+                    PhosphorIconsBold.x,
                     color: context.color.grey800,
                   ),
                 ),
               ),
-              Gap(Dimens.spacing.sp84),
+              Gap(Dimens.spacing.sp24),
               StatusCircleIcon(type: .secured),
-              Gap(Dimens.spacing.sp48),
+              Gap(Dimens.spacing.sp24),
               Text(
                 l10n.fundsSecured,
                 style: context.typo.headlineSmall,
+                textAlign: .center,
+              ),
+              Gap(Dimens.spacing.sp12),
+              Text(
+                '${l10n.nairaSign}$amount',
+                style: context.typo.headlineMedium,
                 textAlign: .center,
               ),
               Gap(Dimens.spacing.sp12),
@@ -70,9 +75,9 @@ class FundsSecuredStep extends ConsumerWidget {
                 ),
                 textAlign: .center,
               ),
-              Gap(Dimens.spacing.sp80),
+              Gap(Dimens.spacing.sp30),
               Text(
-                l10n.copy,
+                l10n.shareLink,
                 style: context.typo.bodyMedium.copyWith(
                   fontWeight: AppFontWeights.regular,
                   color: context.color.grey600,
@@ -95,7 +100,7 @@ class FundsSecuredStep extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        state.value!.agreement!.shareLink,
+                        agreement.shareLink,
                         style: context.typo.labelMedium.copyWith(
                           color: context.color.grey800,
                         ),
@@ -117,16 +122,19 @@ class FundsSecuredStep extends ConsumerWidget {
                       ),
                       onPressed: () async {
                         await Clipboard.setData(
-                          ClipboardData(
-                            text: state.value!.agreement!.shareLink,
-                          ),
+                          ClipboardData(text: agreement.shareLink),
                         );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.linkCopied)),
+                          );
+                        }
                       },
                       child: Row(
                         mainAxisSize: .min,
                         children: [
                           PhosphorIcon(
-                            PhosphorIcons.copySimple(.fill),
+                            PhosphorIconsFill.copySimple,
                             color: context.color.green900,
                             size: Dimens.size.s16,
                           ),
@@ -161,11 +169,23 @@ class FundsSecuredStep extends ConsumerWidget {
                     await SharePlus.instance.share(
                       ShareParams(
                         text:
-                            tr.heyIVeSecuredOurAgreement('${l10n.nairaSign}', '${NumberFormat('#,###.##').format(agreement.amount)}', '${state.value!.agreement!.shareLink}'),
+                            tr.heyIVeSecuredOurAgreement(l10n.nairaSign, amount, agreement.shareLink),
                       ),
                     );
                   },
                   child: Text(l10n.shareLink),
+                ),
+                if (agreement.id case final id?)
+                  OutlinedButton(
+                    onPressed: () => AgreementDetailsRoute(
+                      id: id,
+                      $extra: agreement,
+                    ).go(context),
+                    child: Text(l10n.viewAgreement),
+                  ),
+                TextButton(
+                  onPressed: () => HomeRoute().go(context),
+                  child: Text(l10n.home),
                 ),
                 Gap(Dimens.spacing.sp20),
               ],

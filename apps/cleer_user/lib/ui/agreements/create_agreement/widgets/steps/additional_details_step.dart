@@ -1,18 +1,19 @@
+import 'package:cleer/ui/ava/widgets/ava_draft_sheet.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
+import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/generated/assets.gen.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
-import 'package:cleer_ui/widgets/menu_section_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AdditionalDetailsStep extends HookConsumerWidget {
   const AdditionalDetailsStep({super.key, required this.type});
@@ -103,7 +104,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                             selectedReleaseDate,
                           ),
                           icon: PhosphorIcon(
-                            PhosphorIcons.calendarDot(.duotone),
+                            PhosphorIconsDuotone.calendarDot,
                             color: context.color.blue700,
                           ),
                         ),
@@ -128,6 +129,11 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                       ),
                       Gap(Dimens.spacing.sp20),
                     ],
+                    AvaDraftButton(agent: 'AGREEMENT', promptBuilder: () => descriptionController.text, factsBuilder: () => _dealFacts(ref.read(createAgreementViewModelProvider(type)).value?.formData, type), onUse: (draft) {
+                      descriptionController.text = draft;
+                      final current = ref.read(createAgreementViewModelProvider(type)).value;
+                      if (current != null) viewModel.onFormChanged(current.formData.copyWith(description: draft));
+                    }),
                     CustomTextFormField(
                       controller: descriptionController,
                       label: Column(
@@ -239,7 +245,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         mainAxisSize: .min,
                         children: [
                           PhosphorIcon(
-                            PhosphorIcons.arrowLeft(),
+                            PhosphorIconsRegular.arrowLeft,
                             color: context.color.blue700,
                             size: Dimens.size.s20,
                           ),
@@ -272,7 +278,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                             selectedReleaseDate,
                           ),
                           icon: PhosphorIcon(
-                            PhosphorIcons.calendarDot(.duotone),
+                            PhosphorIconsDuotone.calendarDot,
                             color: context.color.blue700,
                           ),
                         ),
@@ -298,6 +304,11 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                       Gap(Dimens.spacing.sp20),
                     ],
 
+                    AvaDraftButton(agent: 'AGREEMENT', promptBuilder: () => descriptionController.text, factsBuilder: () => _dealFacts(ref.read(createAgreementViewModelProvider(type)).value?.formData, type), onUse: (draft) {
+                      descriptionController.text = draft;
+                      final current = ref.read(createAgreementViewModelProvider(type)).value;
+                      if (current != null) viewModel.onFormChanged(current.formData.copyWith(description: draft));
+                    }),
                     CustomTextFormField(
                       controller: descriptionController,
                       label: Column(
@@ -412,4 +423,17 @@ class AdditionalDetailsStep extends HookConsumerWidget {
           selectedDate.value = value;
         }
       });
+}
+
+/// The deal details already entered, so Ava's draft uses the real amount instead of "[TO BE AGREED]".
+String _dealFacts(CreateAgreementFormData? f, AgreementType type) {
+  if (f == null) return '';
+  final amount = double.tryParse(f.amount);
+  return [
+    type.isSend ? 'The customer is the buyer.' : 'The customer is the seller.',
+    if (amount != null && amount > 0) 'Amount: NGN ${amount.toStringAsFixed(amount % 1 == 0 ? 0 : 2)}.',
+    if (f.category != null) 'Category: ${f.category!.label}.',
+    if (f.releaseDate != null) 'Expected release date: ${f.releaseDate!.toIso8601String().substring(0, 10)}.',
+    if (f.milestones?.isNotEmpty == true) 'Milestones: ${f.milestones!.map((m) => '${m.name} NGN ${m.amount.toStringAsFixed(0)}').join(', ')}.',
+  ].join(' ');
 }

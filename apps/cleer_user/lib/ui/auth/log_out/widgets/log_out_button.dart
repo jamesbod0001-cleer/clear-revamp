@@ -5,7 +5,7 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class LogOutButton extends ConsumerWidget {
   const LogOutButton({super.key});
@@ -29,7 +29,7 @@ class LogOutButton extends ConsumerWidget {
           mainAxisAlignment: .center,
           children: [
             PhosphorIcon(
-              PhosphorIcons.signOut(.duotone),
+              PhosphorIconsDuotone.signOut,
               size: Dimens.size.s24,
             ),
             Gap(Dimens.spacing.sp10),
@@ -56,7 +56,7 @@ class LogOutButton extends ConsumerWidget {
             children: [
               // Icon
               PhosphorIcon(
-                PhosphorIcons.signOut(.duotone),
+                PhosphorIconsDuotone.signOut,
                 color: context.color.error,
                 size: Dimens.size.s20,
               ),

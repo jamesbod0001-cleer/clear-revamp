@@ -3,7 +3,7 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Shown to accounts opened before NIN became mandatory.
 class LegacyNinBanner extends StatelessWidget {
@@ -24,7 +24,7 @@ class LegacyNinBanner extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(color: context.color.primary, borderRadius: BorderRadius.circular(12)),
                 child: Center(
-                  child: PhosphorIcon(PhosphorIcons.identificationCard(PhosphorIconsStyle.fill),
+                  child: PhosphorIcon(PhosphorIconsFill.identificationCard,
                       size: 20, color: context.color.secondary),
                 ),
               ),
@@ -38,7 +38,7 @@ class LegacyNinBanner extends StatelessWidget {
                 ]),
               ),
               const Gap(8),
-              PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), size: 14, color: context.color.blue300),
+              PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: context.color.blue300),
             ]),
           ),
         ),

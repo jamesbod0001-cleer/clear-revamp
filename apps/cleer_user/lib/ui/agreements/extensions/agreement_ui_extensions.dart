@@ -5,7 +5,7 @@ import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 extension AgreementUIExtensions on Agreement {
   bool get isDisputed =>
@@ -153,7 +153,7 @@ extension AgreementUIExtensions on Agreement {
                 d == PhysicalDeliveryContextStatus.awaitingDispatch) &&
             isRecipient) return true;
         if (d == PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement && isSender) return true;
-      } else if (category == AgreementCategory.servicesWork) {
+      } else if (category.isService) {
         if (disbursementType == DisbursementType.oneTime && isRecipient) return true;
         if (disbursementType == DisbursementType.milestones) {
           if (isRecipient && activeMilestoneStatus == 'IN_PROGRESS') return true;
@@ -172,26 +172,18 @@ extension AgreementUIExtensions on Agreement {
     final l10n = AppLocalizations.of(context)!;
 
     if (needsActionFrom(currentUser)) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            l10n.actionRequired,
-            style: context.typo.bodyLink.copyWith(
-              color: context.color.blue700,
-              decorationColor: context.color.blue700,
-            ),
-          ),
-          Gap(Dimens.spacing.sp4),
-          PhosphorIcon(PhosphorIcons.arrowRight(PhosphorIconsStyle.bold),
-              size: Dimens.size.s16, color: context.color.blue700),
-        ],
-      );
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(
+          l10n.actionRequired,
+          style: const TextStyle(fontSize: 13, height: 1.3, color: Color(0xFF365287), decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted, decorationColor: Color(0xFF365287)),
+        ),
+        const Gap(4),
+        const PhosphorIcon(PhosphorIconsBold.arrowRight, size: 13, color: Color(0xFF365287)),
+      ]);
     }
 
     if (isAwaitingResponseFor(currentUser)) {
-      return Text(l10n.awaitingResponse,
-          style: context.typo.labelSmall.copyWith(color: context.color.warning));
+      return Text(l10n.awaitingResponse, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF563105)));
     }
 
     final closedReason = getClosedReason(context, currentUser: currentUser);
@@ -219,7 +211,7 @@ extension AgreementUIExtensions on Agreement {
 extension AgreementDisputeCategoryExtension on Agreement {
   DisputeReasonCategory get reportIssueCategory {
     if (category == AgreementCategory.physicalGoods) return DisputeReasonCategory.products;
-    if (category == AgreementCategory.servicesWork &&
+    if (category.isService &&
         disbursementType == DisbursementType.milestones) {
       return DisputeReasonCategory.milestones;
     }

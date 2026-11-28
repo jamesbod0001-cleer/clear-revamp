@@ -31,7 +31,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AgreementSetupStep extends HookConsumerWidget {
   const AgreementSetupStep({super.key, required this.type});
@@ -227,7 +227,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                   children: [
                     Row(children: [
                       _CategoryCard(
-                        icon: PhosphorIcons.package(PhosphorIconsStyle.duotone),
+                        icon: PhosphorIconsDuotone.package,
                         label: tr.physicalGoodsLabel,
                         example: tr.electronicsFashion,
                         selected: selectedCategory.value == AgreementCategory.physicalGoods,
@@ -235,7 +235,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                       ),
                       const Gap(8),
                       _CategoryCard(
-                        icon: PhosphorIcons.briefcase(PhosphorIconsStyle.duotone),
+                        icon: PhosphorIconsDuotone.briefcase,
                         label: tr.servicesWorkLabel,
                         example: tr.freelanceRepairs,
                         selected: selectedCategory.value == AgreementCategory.servicesWork,
@@ -324,7 +324,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                         mainAxisSize: .min,
                         children: [
                           PhosphorIcon(
-                            PhosphorIcons.arrowLeft(),
+                            PhosphorIconsRegular.arrowLeft,
                             color: context.color.blue700,
                             size: Dimens.size.s20,
                           ),
@@ -430,7 +430,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                                   selectedCategory,
                                 ),
                                 icon: PhosphorIcon(
-                                  PhosphorIcons.caretDown(),
+                                  PhosphorIconsRegular.caretDown,
                                   color: context.color.blue700,
                                 ),
                               ),
@@ -751,7 +751,7 @@ class _PaymentDestinationSection extends ConsumerWidget {
                   onPressed: () =>
                       _showBankPickerBottomSheet(context, selectedBank),
                   icon: PhosphorIcon(
-                    PhosphorIcons.caretDown(),
+                    PhosphorIconsRegular.caretDown,
                     color: context.color.blue700,
                   ),
                 ),
@@ -878,7 +878,7 @@ class _CategoryCard extends StatelessWidget {
               Row(children: [
                 PhosphorIcon(icon, size: 20, color: selected ? context.color.secondary : context.color.grey600),
                 const Spacer(),
-                if (selected) PhosphorIcon(PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), size: 18, color: context.color.secondary),
+                if (selected) PhosphorIcon(PhosphorIconsFill.checkCircle, size: 18, color: context.color.secondary),
               ]),
               const Gap(6),
               Text(label, style: context.typo.labelMedium),
@@ -957,7 +957,7 @@ class _PhoneRecipient extends HookConsumerWidget {
           ),
           child: Row(children: [
             PhosphorIcon(
-              r['found'] == true ? PhosphorIcons.sealCheck(PhosphorIconsStyle.fill) : PhosphorIcons.paperPlaneTilt(PhosphorIconsStyle.duotone),
+              r['found'] == true ? PhosphorIconsFill.sealCheck : PhosphorIconsDuotone.paperPlaneTilt,
               size: 20,
               color: r['found'] == true ? c.success : c.secondary,
             ),

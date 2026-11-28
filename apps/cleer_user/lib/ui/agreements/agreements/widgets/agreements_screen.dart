@@ -6,7 +6,11 @@ import 'package:cleer/ui/agreements/agreements/widgets/ongoing_agreements_view.d
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
 import 'package:cleer/ui/core/widgets/user_profile_pill.dart';
+import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/agreements/agreements/widgets/agreement_search_field.dart';
+import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -63,10 +67,20 @@ class AgreementsScreen extends HookConsumerWidget {
             : Dimens.size.s0,
         titleTextStyle: context.typo.headlineSmall,
         title: context.isMobile
-            ? Container(
+            ? SizedBox(
                 height: Dimens.size.s54,
-                alignment: .bottomLeft,
-                child: Text(l10n.agreements),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: Text(l10n.agreements, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -.56, height: 1.3, color: Color(0xFF1C211C)))),
+                  Material(
+                    color: const Color(0xFF030551),
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => CreateAgreementRoute(type: AgreementType.send).go(context),
+                      child: const SizedBox(width: 40, height: 40, child: Center(child: PhosphorIcon(PhosphorIconsBold.plus, size: 20, color: Color(0xFF60E491)))),
+                    ),
+                  ),
+                ]),
               )
             : Container(
                 width: double.infinity,
@@ -103,7 +117,10 @@ class AgreementsScreen extends HookConsumerWidget {
                       : Dimens.padding.p32,
                   bottom: Dimens.padding.p4,
                 ),
-                child: _TabBar(controller: tabController, l10n: l10n),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (context.isMobile) ...[const AgreementSearchField(), const SizedBox(height: 16)],
+                  _TabBar(controller: tabController, l10n: l10n),
+                ]),
               ),
             ),
             SliverFillRemaining(
@@ -141,31 +158,33 @@ class _TabBar extends ConsumerWidget {
 
     final ongoingAgreements = userOngoingAgreementsState.value;
     final completedAgreements = userCompletedAgreementsState.value?.items;
+    final hasMoreCompleted = userCompletedAgreementsState.value?.hasNextPage == true;
 
+    Widget count(String n) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(color: const Color(0xFF030551), borderRadius: BorderRadius.circular(10)),
+          child: Text(n, style: const TextStyle(fontSize: 11, height: 18 / 11, color: Colors.white)),
+        );
     return Container(
-      height: Dimens.size.s44,
+      height: 44,
       width: context.isDesktop ? 357 : double.infinity,
-      decoration: BoxDecoration(
-        color: context.color.outline,
-        borderRadius: BorderRadius.circular(Dimens.radius.r80),
-      ),
+      decoration: BoxDecoration(color: const Color(0xFFF2F3F2), borderRadius: BorderRadius.circular(10)),
       child: TabBar(
         controller: controller,
         dividerColor: Colors.transparent,
         indicator: BoxDecoration(
-          borderRadius: BorderRadius.circular(Dimens.radius.r48),
-          color: context.color.background,
+          borderRadius: BorderRadius.circular(7),
+          color: Colors.white,
+          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 2, offset: Offset(0, 1))],
         ),
-        splashBorderRadius: BorderRadius.circular(Dimens.radius.r48),
+        splashBorderRadius: BorderRadius.circular(7),
         indicatorSize: TabBarIndicatorSize.tab,
         indicatorWeight: Dimens.size.s0,
-        indicatorPadding: EdgeInsets.all(Dimens.padding.p4),
+        indicatorPadding: const EdgeInsets.all(4),
         padding: EdgeInsets.zero,
         labelPadding: EdgeInsets.zero,
-        labelStyle: context.typo.bodyMedium,
-        unselectedLabelStyle: context.typo.bodyMedium.copyWith(
-          color: context.color.grey800,
-        ),
+        labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF030551)),
+        unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF6D716D)),
         tabs: [
           Tab(
             child: Row(
@@ -175,19 +194,7 @@ class _TabBar extends ConsumerWidget {
                 if (ongoingAgreements != null &&
                     ongoingAgreements.isNotEmpty) ...[
                   Gap(Dimens.spacing.sp6),
-                  Container(
-                    padding: .symmetric(horizontal: Dimens.padding.p5),
-                    decoration: BoxDecoration(
-                      shape: .circle,
-                      color: context.color.blue100,
-                    ),
-                    child: Text(
-                      ongoingAgreements.length.toString(),
-                      style: context.typo.bodySmall.copyWith(
-                        color: context.color.grey600,
-                      ),
-                    ),
-                  ),
+                  count(ongoingAgreements.length.toString()),
                 ],
               ],
             ),
@@ -199,19 +206,7 @@ class _TabBar extends ConsumerWidget {
                 if (completedAgreements != null &&
                     completedAgreements.isNotEmpty) ...[
                   Gap(Dimens.spacing.sp6),
-                  Container(
-                    padding: .symmetric(horizontal: Dimens.padding.p5),
-                    decoration: BoxDecoration(
-                      shape: .circle,
-                      color: context.color.blue100,
-                    ),
-                    child: Text(
-                      completedAgreements.length.toString(),
-                      style: context.typo.bodySmall.copyWith(
-                        color: context.color.grey600,
-                      ),
-                    ),
-                  ),
+                  count('${completedAgreements.length}${hasMoreCompleted ? '+' : ''}'),
                 ],
               ],
             ),

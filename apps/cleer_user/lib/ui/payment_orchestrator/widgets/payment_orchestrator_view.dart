@@ -1,7 +1,10 @@
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer_ui/generated/assets.gen.dart' as ui_assets;
 import 'package:cleer_core/models/agreement/agreement.dart';
+import 'package:cleer_core/models/agreement/agreement_enums.dart';
 import 'package:cleer_core/models/charge/charge.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/accept_agreement/view_model/accept_agreement_view_model.dart';
@@ -12,6 +15,7 @@ import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
+import 'package:cleer_ui/widgets/status_circle_icon.dart';
 import 'package:cleer/ui/payment_orchestrator/state/payment_orchestrator_state.dart';
 import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_view_model.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/buttons.dart';
@@ -65,8 +69,88 @@ class PaymentOrchestratorView extends ConsumerWidget {
     final state = ref.watch(
       paymentOrchestratorViewModelProvider(agreement.id!),
     );
+    if (state.isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (state.hasError) {
+      return Scaffold(
+        body: SafeArea(
+          child: RequestFailureView(
+            error: state.error!,
+            note: tr.paymentUnconfirmedAdvice,
+            onRetry: () => ref.invalidate(
+              paymentOrchestratorViewModelProvider(agreement.id!),
+            ),
+          ),
+        ),
+      );
+    }
+    final confirmed = state.value!.agreement;
+    if (const {
+      AgreementStatus.funded,
+      AgreementStatus.inProgress,
+      AgreementStatus.readyForRelease,
+      AgreementStatus.processingRelease,
+      AgreementStatus.released,
+      AgreementStatus.disputed,
+    }.contains(confirmed.status)) {
+      final l10n = AppLocalizations.of(context)!;
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const StatusCircleIcon(type: .secured),
+                    const SizedBox(height: 24),
+                    Text(
+                      tr.paymentConfirmedTitle,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(l10n.agreementAmount, textAlign: TextAlign.center),
+                    Text(
+                      NumberFormat.simpleCurrency(
+                        name: confirmed.currency,
+                        locale: Localizations.localeOf(context).toString(),
+                      ).format(confirmed.amount),
+                      style: context.typo.headlineMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      tr.paymentConfirmedDetails,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: () => AgreementDetailsRoute(
+                        id: confirmed.id!,
+                        $extra: confirmed,
+                      ).go(context),
+                      child: Text(tr.viewAgreement),
+                    ),
+                    TextButton(
+                      onPressed: () => HomeRoute().go(context),
+                      child: Text(l10n.home),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final paymentEnvironment = ref.watch(paymentEnvironmentProvider);
-    final paymentsReady = ref.watch(paymentConfigurationProvider).value?['paymentsReady'] != false;
+    final paymentsReady =
+        ref.watch(paymentConfigurationProvider).value?['paymentsReady'] !=
+        false;
     final currentStep =
         state.value?.currentStep ?? PaymentOrchestratorStep.choosePaymentMethod;
 
@@ -98,22 +182,42 @@ class PaymentOrchestratorView extends ConsumerWidget {
         bottom: false,
         child: CustomScrollView(
           slivers: [
-            _OrchestratorHeader(agreement: agreement),
-            SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(16), child: paymentEnvironment.when(
-              data: (mode) => Text(!paymentsReady ? 'Payment setup is being completed. Please try again shortly.' : mode == 'live' ? 'Live payments · You are using real money.' : 'Sandbox payments · No real money is moved.', textAlign: TextAlign.center),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, __) => TextButton(onPressed: () => ref.invalidate(paymentEnvironmentProvider), child: const Text('Could not check payment mode. Tap to retry.')),
-            ))),
+            _OrchestratorHeader(agreement: confirmed),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: paymentEnvironment.when(
+                  data: (mode) => Text(
+                    !paymentsReady
+                        ? 'Payment setup is being completed. Please try again shortly.'
+                        : mode == 'live'
+                        ? 'Live payments · You are using real money.'
+                        : 'Sandbox payments · No real money is moved.',
+                    textAlign: TextAlign.center,
+                  ),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (_, _) => TextButton(
+                    onPressed: () => ref.invalidate(paymentEnvironmentProvider),
+                    child: const Text(
+                      'Could not check payment mode. Tap to retry.',
+                    ),
+                  ),
+                ),
+              ),
+            ),
 
             SliverPadding(
               padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(
                 bottom: Dimens.spacing.sp54,
               ),
               sliver: SliverToBoxAdapter(
-                child: !paymentEnvironment.hasValue || !paymentsReady ? const SizedBox.shrink() : _StepSwitcher(
-                  step: currentStep,
-                  agreementId: agreement.id!,
-                ),
+                child: !paymentEnvironment.hasValue || !paymentsReady
+                    ? const SizedBox.shrink()
+                    : _StepSwitcher(
+                        step: currentStep,
+                        agreementId: agreement.id!,
+                      ),
               ),
             ),
 
@@ -144,7 +248,10 @@ class _OrchestratorHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final amount = NumberFormat.simpleCurrency(
+      name: agreement.currency,
+      locale: Localizations.localeOf(context).toString(),
+    ).format(agreement.amount);
 
     return SliverToBoxAdapter(
       child: Padding(
@@ -168,36 +275,28 @@ class _OrchestratorHeader extends StatelessWidget {
                     child: Assets.icons.cleerIcon.svg(fit: BoxFit.fill),
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          l10n.ngn,
-                          style: context.typo.labelSmall.copyWith(
-                            color: context.color.grey600,
-                          ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        amount,
+                        textAlign: TextAlign.end,
+                        style: context.typo.titleLarge.copyWith(
+                          color: context.color.grey800,
                         ),
-                        Gap(Dimens.spacing.sp4),
-                        Text(
-                          NumberFormat('#,###.##').format(agreement.amount),
-                          style: context.typo.titleLarge.copyWith(
-                            color: context.color.grey800,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      agreement.sender?.email?.maskEmail ??
-                          agreement.sender?.phoneNumber ??
-                          '',
-                      style: context.typo.bodyMedium.copyWith(
-                        fontWeight: AppFontWeights.regular,
-                        color: context.color.grey800,
                       ),
-                    ),
-                  ],
+                      Text(
+                        agreement.sender?.email?.maskEmail ??
+                            agreement.sender?.phoneNumber ??
+                            '',
+                        style: context.typo.bodyMedium.copyWith(
+                          fontWeight: AppFontWeights.regular,
+                          color: context.color.grey800,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -285,13 +384,17 @@ class _OrchestratorFooter extends ConsumerWidget {
       children: [
         if (step == PaymentOrchestratorStep.paymentNotSecured) ...[
           Text(
-            l10n.ifAnyAmountWasDebitedItWillBeAutomaticallyReversedByYourBank,
+            tr.paymentUnconfirmedAdvice,
             textAlign: .center,
             style: context.typo.bodyMedium.copyWith(
               color: context.color.grey600,
             ),
           ),
           Gap(Dimens.spacing.sp32),
+          TextButton(
+            onPressed: () => AgreementDetailsRoute(id: agreementId).go(context),
+            child: Text(tr.viewAgreement),
+          ),
           PrimaryButton(
             onPressed: () => viewModel.retryPayment(),
             child: Text(l10n.retryPayment),

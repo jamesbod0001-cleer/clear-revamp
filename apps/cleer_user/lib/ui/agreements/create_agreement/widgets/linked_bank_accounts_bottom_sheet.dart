@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class LinkedBankAccountsBottomSheet extends HookConsumerWidget {
   const LinkedBankAccountsBottomSheet({super.key});
@@ -82,7 +82,7 @@ class LinkedBankAccountsBottomSheet extends HookConsumerWidget {
                     Padding(
                       padding: EdgeInsets.only(top: 3),
                       child: PhosphorIcon(
-                        PhosphorIcons.info(),
+                        PhosphorIconsRegular.info,
                         color: context.color.grey800,
                       ),
                     ),

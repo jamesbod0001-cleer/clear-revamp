@@ -13,7 +13,7 @@ import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ReviewDeliveryInformationCard extends ConsumerWidget {
@@ -66,7 +66,7 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
                 Row(
                   children: [
                     PhosphorIcon(
-                      PhosphorIcons.info(.duotone),
+                      PhosphorIconsDuotone.info,
                       color: context.color.blue300,
                       size: Dimens.size.s16,
                     ),
@@ -160,7 +160,7 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
                                 child: Row(
                                   children: [
                                     PhosphorIcon(
-                                      PhosphorIcons.phone(.duotone),
+                                      PhosphorIconsDuotone.phone,
                                       color: context.color.blue100,
                                       size: Dimens.size.s16,
                                     ),
@@ -247,7 +247,7 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
                   mainAxisAlignment: .center,
                   children: [
                     PhosphorIcon(
-                      PhosphorIcons.sealCheck(.duotone),
+                      PhosphorIconsDuotone.sealCheck,
                       color: context.color.blue200,
                       size: Dimens.size.s14,
                     ),

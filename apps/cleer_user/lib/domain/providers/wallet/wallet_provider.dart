@@ -31,7 +31,11 @@ class Wallet extends _$Wallet {
   Future<void> setKeepReleased(bool v) async => kWalletEnabled ? throw UnimplementedError('Enable with the partner wallet integration') : _off();
   Future<void> payAgreement(String agreementId) async => kWalletEnabled ? throw UnimplementedError('Enable with the partner wallet integration') : _off();
 
-  /// "Notify me" on the coming-soon screen.
-  Future<String> joinWaitlist() async =>
-      (Map<String, dynamic>.from(await runGrowth(ref.read(growthRepositoryProvider), 'walletWaitlist')))['message'] as String? ?? 'You’re on the list';
+  Future<bool> waitlistStatus() async =>
+      (await runGrowth(ref.read(growthRepositoryProvider), 'walletWaitlistStatus'))['joined'] == true;
+
+  Future<void> joinWaitlist() async {
+    final result = await runGrowth(ref.read(growthRepositoryProvider), 'walletWaitlist');
+    if (result['joined'] != true) throw StateError('Could not join the wallet waitlist');
+  }
 }

@@ -3,7 +3,7 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Cleer Levels. Route: LevelsRoute (/profile/levels).
 /// Level is computed server-side (User.level, User.completedCount) — see HANDOFF v4.
@@ -50,7 +50,7 @@ class LevelsScreen extends StatelessWidget {
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              CircleAvatar(radius: 26, backgroundColor: cur.bg, child: PhosphorIcon(PhosphorIcons.medal(PhosphorIconsStyle.fill), color: cur.fg)),
+              CircleAvatar(radius: 26, backgroundColor: cur.bg, child: PhosphorIcon(PhosphorIconsFill.medal, color: cur.fg)),
               const Gap(12),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(tr.yourLevel, style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
@@ -75,7 +75,7 @@ class LevelsScreen extends StatelessWidget {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                CircleAvatar(radius: 18, backgroundColor: l.bg, child: PhosphorIcon(PhosphorIcons.medal(PhosphorIconsStyle.fill), size: 18, color: l.fg)),
+                CircleAvatar(radius: 18, backgroundColor: l.bg, child: PhosphorIcon(PhosphorIconsFill.medal, size: 18, color: l.fg)),
                 const Gap(10),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(l.name, style: context.typo.titleSmall), Text(l.requirement, style: context.typo.bodySmall)])),
                 Text(j < i ? tr.unlocked : j == i ? tr.youReHere : j == i + 1 ? tr.toGo('${l.threshold - completed}') : tr.locked, style: context.typo.bodySmall),

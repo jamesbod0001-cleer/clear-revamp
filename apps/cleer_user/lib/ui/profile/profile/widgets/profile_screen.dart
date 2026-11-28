@@ -1,3 +1,6 @@
+import 'package:cleer/ui/trust/trust_more_screens.dart';
+import 'package:cleer/ui/auth/auth_state.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
@@ -8,6 +11,10 @@ import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/log_out/view_model/log_out_view_model.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/levels/widgets/levels_screen.dart';
+import 'package:cleer/domain/providers/referral/referral_provider.dart';
+import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
 import 'package:cleer/ui/home/home/widgets/trust_score_explainer_sheet.dart';
@@ -21,10 +28,11 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:cleer/ui/core/localization/app_language.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Profile, laid out like the prototype: identity card with trust ring and
 /// badges, stats, payout account, then grouped settings.
@@ -36,121 +44,359 @@ class ProfileScreen extends ConsumerWidget {
     final guest = ref.watch(guestModeProvider);
     final userState = ref.watch(userProfileProvider);
     final user = userState.value;
-    final stats = ref.watch(userPerformanceStatsProvider).value ?? (0, 0.0, 0.0);
+    final stats =
+        ref.watch(userPerformanceStatsProvider).value ?? (0, 0.0, 0.0);
     final eligibility = ref.watch(storefrontEligibilityProvider).value;
     final tier = ref.watch(accountLimitProvider).value?.tier;
     final idVerified = tier != null && tier != KycTier.phone;
-    final banks = ref.watch(userPayoutDestinationsProvider).value ?? const <PayoutDestination>[];
+    final banks =
+        ref.watch(userPayoutDestinationsProvider).value ??
+        const <PayoutDestination>[];
     final bank = banks.isEmpty ? null : banks.first;
     final bioOn = ref.watch(biometricEnabledProvider).value ?? false;
     final emailOk = user?.isEmailVerified == true;
-    final isNew = stats.$1 == 0 && (ref.watch(userOngoingAgreementsProvider).value?.isEmpty ?? true);
+    final phoneOk =
+        ref
+            .watch(authUseCaseProvider)
+            .value
+            ?.currentUserAuthIdentity
+            ?.isPhoneVerified ==
+        true;
+    final isNew =
+        stats.$1 == 0 &&
+        (ref.watch(userOngoingAgreementsProvider).value?.isEmpty ?? true);
     final legacyGate = !guest && tier == KycTier.phone && !isNew;
     final score = eligibility?.trustScore;
+    final referral = guest ? null : ref.watch(referralSummaryProvider).value;
+    final links = guest ? null : ref.watch(userPaymentLinksProvider).value;
+    final completedDeals = eligibility?.completedCount ?? stats.$1;
+    final levelIndex = levelSpecs.lastIndexWhere((l) => completedDeals >= l.threshold);
+    final levelNow = levelSpecs[levelIndex < 0 ? 0 : levelIndex];
+    final levelNext = levelIndex + 1 < levelSpecs.length ? levelSpecs[levelIndex + 1] : null;
+    final hasStore = guest ? false : ref.watch(myStorefrontProvider).value != null;
     final c = context.color;
 
     if (userState.isLoading || ref.watch(logOutViewModelProvider).isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final name = guest ? tr.guest : '${user?.firstName ?? ''} ${user?.lastName ?? ''}'.trim();
-    final initials = name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
+    final name = guest
+        ? tr.guest
+        : '${user?.firstName ?? ''} ${user?.lastName ?? ''}'.trim();
+    final initials = name
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0].toUpperCase())
+        .join();
     final since = guest
         ? tr.sampleDataLabel
         : user?.createdAt == null
-            ? tr.joinedToday
-            : tr.memberSinceDate(DateFormat('MMMM y').format(user!.createdAt!));
+        ? tr.joinedToday
+        : tr.memberSinceDate(DateFormat('MMMM y').format(user!.createdAt!));
     final phone = guest ? tr.previewAccount : _fmtPhone(user?.phoneNumber);
 
     void openTrust() => TrustScoreExplainerSheet.show(
-          context,
-          factors: TrustScoreFactors(
-            score: score ?? 0,
-            completedAgreements: stats.$1,
-            onTimeReleaseRate: stats.$1 == 0 ? 1 : 1 - (eligibility?.lostDisputes ?? 0) / stats.$1,
-            disputesLost: eligibility?.lostDisputes ?? 0,
-            isPhoneVerified: true,
-            isEmailVerified: emailOk,
-          ),
-        );
-    void verifyEmail() => guestGuard(context, ref, () => (user?.email == null ? AddEmailRoute() : VerifyEmailRoute()).push(context));
+      context,
+      factors: TrustScoreFactors(
+        score: score ?? 0,
+        completedAgreements: stats.$1,
+        onTimeReleaseRate: stats.$1 == 0
+            ? 1
+            : 1 - (eligibility?.lostDisputes ?? 0) / stats.$1,
+        disputesLost: eligibility?.lostDisputes ?? 0,
+        isPhoneVerified: phoneOk,
+        isEmailVerified: emailOk,
+      ),
+    );
+    void verifyEmail() => guestGuard(
+      context,
+      ref,
+      () => (user?.email == null ? AddEmailRoute() : VerifyEmailRoute()).push(
+        context,
+      ),
+    );
 
     final badges = <(PhosphorIconData, String, _BadgeTone, VoidCallback?)>[
       if (guest)
-        (PhosphorIcons.eye(PhosphorIconsStyle.bold), tr.previewMode, _BadgeTone.neutral, null)
+        (
+          PhosphorIconsBold.eye,
+          tr.previewMode,
+          _BadgeTone.neutral,
+          null,
+        )
+      else if (phoneOk)
+        (
+          PhosphorIconsFill.checkCircle,
+          tr.phoneVerified,
+          _BadgeTone.ok,
+          null,
+        )
       else
-        (PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), tr.phoneVerified, _BadgeTone.ok, null),
+        (
+          PhosphorIconsBold.warningCircle,
+          tr.phoneNotVerified,
+          _BadgeTone.warn,
+          null,
+        ),
       if (emailOk)
-        (PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), tr.emailVerified, _BadgeTone.ok, null)
+        (
+          PhosphorIconsFill.checkCircle,
+          tr.emailVerified,
+          _BadgeTone.ok,
+          null,
+        )
       else
-        (PhosphorIcons.warningCircle(PhosphorIconsStyle.bold), tr.emailNotVerified, _BadgeTone.warn, verifyEmail),
+        (
+          PhosphorIconsBold.warningCircle,
+          tr.emailNotVerified,
+          _BadgeTone.warn,
+          verifyEmail,
+        ),
       if (idVerified)
-        (PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), tr.idVerifiedLabel, _BadgeTone.ok, null)
+        (
+          PhosphorIconsFill.sealCheck,
+          tr.idVerifiedLabel,
+          _BadgeTone.ok,
+          null,
+        )
       else
-        (PhosphorIcons.identificationCard(PhosphorIconsStyle.bold), tr.verifyIdLabel, _BadgeTone.info,
-            () => guestGuard(context, ref, () => VerifyIdentityRoute().push(context))),
-      (PhosphorIcons.bank(PhosphorIconsStyle.fill), bank == null ? tr.noPayoutBank : tr.bankLinked, _BadgeTone.neutral, null),
+        (
+          PhosphorIconsBold.identificationCard,
+          tr.verifyIdLabel,
+          _BadgeTone.info,
+          () => guestGuard(
+            context,
+            ref,
+            () => VerifyIdentityRoute().push(context),
+          ),
+        ),
+      (
+        PhosphorIconsFill.bank,
+        bank == null ? tr.noPayoutBank : tr.bankLinked,
+        _BadgeTone.neutral,
+        null,
+      ),
     ];
 
     final groups = <(String, List<_Item>)>[
-      (tr.growWithCleer, [
-        _Item(PhosphorIcons.gift(PhosphorIconsStyle.duotone), tr.referEarn, tr.getPaidWhenFriendsTradeSafely, c.successLight, c.success,
-            () => guestGuard(context, ref, () => ReferralsRoute().push(context))),
-        _Item(PhosphorIcons.medal(PhosphorIconsStyle.duotone), tr.cleerLevels, tr.theMoreYouTradeSafely, AppColors.amberTint, c.warning,
-            () => LevelsRoute().push(context)),
-        _Item(PhosphorIcons.storefront(PhosphorIconsStyle.duotone), tr.storefront, tr.yourShopOnCleer, c.infoLight, c.secondary,
-            () => guestGuard(context, ref, () => StorefrontRoute().push(context))),
-        _Item(PhosphorIcons.sealCheck(PhosphorIconsStyle.duotone), tr.sellerBadge, tr.stickersStoryForInstagram, c.infoLight, c.secondary,
-            () => guestGuard(context, ref, () => SellerBadgeRoute().push(context))),
-        _Item(PhosphorIcons.linkSimple(PhosphorIconsStyle.duotone), tr.paymentLinks, tr.forYourWebsiteAds, c.infoLight, c.secondary,
-            () => guestGuard(context, ref, () => PaymentLinksRoute().push(context))),
-      ]),
-      (tr.securitySection, [
-        _Item(PhosphorIcons.fingerprint(PhosphorIconsStyle.duotone), tr.biometricUnlock, bioOn ? tr.onForThisPhone : tr.offLabel,
-            c.successLight, c.success, null, toggle: bioOn, onToggle: (v) => _setBiometrics(context, ref, v)),
-        _Item(
-            PhosphorIcons.identificationCard(PhosphorIconsStyle.duotone),
+      (
+        tr.growWithCleer,
+        [
+          _Item(
+            PhosphorIconsDuotone.gift,
+            tr.referEarn,
+            referral == null || referral.referrals.isEmpty ? tr.profileReferSub : tr.profileReferEarned(naira(referral.earned), referral.referrals.length),
+            c.successLight,
+            c.success,
+            () =>
+                guestGuard(context, ref, () => ReferralsRoute().push(context)),
+          ),
+          _Item(
+            PhosphorIconsDuotone.medal,
+            tr.cleerLevels,
+            levelIndex < 0 ? tr.theMoreYouTradeSafely : levelNext == null ? levelNow.name : tr.profileLevelProgress(levelNow.name, levelNext.threshold - completedDeals, levelNext.name),
+            AppColors.amberTint,
+            c.warning,
+            () => LevelsRoute().push(context),
+          ),
+          _Item(
+            PhosphorIconsDuotone.wallet,
+            tr.cleerWallet,
+            tr.comingSoon,
+            c.infoLight,
+            c.secondary,
+            () => WalletRoute().push(context),
+          ),
+          _Item(
+            PhosphorIconsDuotone.sealCheck,
+            tr.sellerBadge,
+            tr.stickersStoryForInstagram,
+            c.infoLight,
+            c.secondary,
+            () => guestGuard(
+              context,
+              ref,
+              () => SellerBadgeRoute().push(context),
+            ),
+          ),
+          _Item(
+            PhosphorIconsDuotone.linkSimple,
+            tr.paymentLinks,
+            links == null || links.isEmpty ? tr.forYourWebsiteAds : tr.profileLinksActive(links.where((l) => l.active).length),
+            c.infoLight,
+            c.secondary,
+            () => guestGuard(
+              context,
+              ref,
+              () => PaymentLinksRoute().push(context),
+            ),
+          ),
+        ],
+      ),
+      (
+        tr.securitySection,
+        [
+          _Item(
+            PhosphorIconsDuotone.fingerprint,
+            tr.biometricUnlock,
+            bioOn ? tr.onForThisPhone : tr.offLabel,
+            c.successLight,
+            c.success,
+            null,
+            toggle: bioOn,
+            onToggle: (v) => _setBiometrics(context, ref, v),
+          ),
+          _Item(
+            PhosphorIconsDuotone.identificationCard,
             tr.verifyIdLabel,
             tier == KycTier.business
                 ? tr.personalAndBusinessVerified
                 : idVerified
-                    ? tr.personalVerifiedAddBusiness
-                    : tr.personalIdBusinessCac,
+                ? tr.personalVerifiedAddBusiness
+                : tr.personalIdBusinessCac,
             idVerified ? c.successLight : AppColors.amberTint,
             idVerified ? c.success : c.warning,
-            () => guestGuard(context, ref, () => VerifyIdentityRoute().push(context))),
-        _Item(PhosphorIcons.shieldWarning(PhosphorIconsStyle.duotone), tr.verifyALink, tr.checkAnyLinkBeforeYouPay, c.errorLight, c.error,
-            () => const VerifyLinkRoute().push(context)),
-        _Item(PhosphorIcons.password(PhosphorIconsStyle.duotone), tr.changePasswordLabel, '', c.infoLight, c.secondary,
-            () => guestGuard(context, ref, () => ChangePasswordRoute().push(context))),
-        _Item(PhosphorIcons.deviceMobile(PhosphorIconsStyle.duotone), tr.signedInDevices, tr.manageYourDevices, c.infoLight, c.secondary,
-            () => guestGuard(context, ref, () => const SignedInDevicesRoute().push(context))),
-      ]),
-      (tr.preferencesSection, [
-        _Item(PhosphorIcons.bellRinging(PhosphorIconsStyle.duotone), tr.notificationsLabel, tr.pushSmsAndEmail, AppColors.amberTint, c.warning,
-            () => guestGuard(context, ref, () => ManageNotificationsRoute().push(context))),
-        _Item(PhosphorIcons.receipt(PhosphorIconsStyle.duotone), tr.statementsReceipts, '', c.grayComponent, c.grey800,
-            () => guestGuard(context, ref, () => StatementsRoute().push(context))),
-        _Item(PhosphorIcons.lockKey(PhosphorIconsStyle.duotone), tr.dataPrivacyLabel, '', c.grayComponent, c.grey800,
-            () => guestGuard(context, ref, () => DataPrivacyRoute().push(context))),
-      ]),
-      (tr.supportSection, [
-        _Item(PhosphorIcons.chatsCircle(PhosphorIconsStyle.duotone), tr.helpSupportLabel, tr.chatWithAvaOrOurTeam, c.infoLight, c.secondary,
-            () => HelpSupportRoute().push(context)),
-        _Item(PhosphorIcons.scroll(PhosphorIconsStyle.duotone), tr.termsPoliciesLabel, '', c.grayComponent, c.grey800,
-            () => TermsAndPoliciesRoute().push(context)),
-        _Item(PhosphorIcons.userMinus(PhosphorIconsStyle.duotone), tr.closeAccount, '', c.errorLight, c.error, () {
-          if (guest) return;
-          CustomBottomSheet.show(
-            context: context,
-            child: ExitSurveySheet(
-              onClaimOffer: (reason) => _account(context, ref, 'claimOffer', reason),
-              onPause: () => _account(context, ref, 'pause', null, signOut: true),
-              onCloseAnyway: (reason) => _account(context, ref, 'close', reason, signOut: true),
+            () => guestGuard(
+              context,
+              ref,
+              () => VerifyIdentityRoute().push(context),
             ),
-          );
-        }),
-      ]),
+          ),
+          _Item(
+            PhosphorIconsDuotone.shieldWarning,
+            tr.profileVerifyALink,
+            tr.checkAnyLinkBeforeYouPay,
+            c.errorLight,
+            c.error,
+            () => const VerifyLinkRoute().push(context),
+          ),
+          _Item(
+            PhosphorIconsDuotone.password,
+            tr.changePasswordLabel,
+            '',
+            c.infoLight,
+            c.secondary,
+            () => guestGuard(
+              context,
+              ref,
+              () => ChangePasswordRoute().push(context),
+            ),
+          ),
+          _Item(
+            PhosphorIconsDuotone.deviceMobile,
+            tr.signedInDevices,
+            tr.manageYourDevices,
+            c.infoLight,
+            c.secondary,
+            () => guestGuard(
+              context,
+              ref,
+              () => const SignedInDevicesRoute().push(context),
+            ),
+          ),
+        ],
+      ),
+      (
+        tr.profileTrustSafety,
+        [
+          _Item(PhosphorIconsDuotone.bank, tr.trustWhereMoneyIs, tr.profileMoneySub, c.successLight, c.success, () => const WhereMoneyIsRoute().push(context)),
+          _Item(PhosphorIconsDuotone.shieldCheck, tr.trustGuarantee, tr.profileGuaranteeSub, c.successLight, c.success, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GuaranteeScreen()))),
+          _Item(PhosphorIconsDuotone.receipt, tr.trustFeesDeadlines, tr.profileFeesSub, c.infoLight, c.secondary, () => const FeesDeadlinesRoute().push(context)),
+          _Item(PhosphorIconsDuotone.chartBar, tr.trustNumbers, tr.profileNumbersSub, c.infoLight, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CleerNumbersScreen()))),
+          _Item(PhosphorIconsDuotone.shieldStar, tr.trustBigDeal, tr.profileBigDealSub, c.infoLight, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BigDealScreen()))),
+          _Item(PhosphorIconsDuotone.shieldWarning, tr.scamShieldTitle, tr.profileScamShieldSub, c.errorLight, c.error, () => const ScamShieldRoute().push(context)),
+          _Item(PhosphorIconsDuotone.megaphone, tr.trustMakeComplaint, tr.profileComplaintSub, c.grayComponent, c.grey800, () => const ComplaintRoute().push(context)),
+        ],
+      ),
+      (
+        tr.preferencesSection,
+        [
+          _Item(
+            PhosphorIconsDuotone.bellRinging,
+            tr.notificationsLabel,
+            tr.pushSmsAndEmail,
+            AppColors.amberTint,
+            c.warning,
+            () => guestGuard(
+              context,
+              ref,
+              () => ManageNotificationsRoute().push(context),
+            ),
+          ),
+          _Item(
+            PhosphorIconsDuotone.translate,
+            tr.languageLabel,
+            appLanguages.firstWhere((l) => l.$1 == ref.watch(appLanguageProvider)?.languageCode, orElse: () => ('', tr.languagePhone)).$2,
+            c.infoLight,
+            c.secondary,
+            () => showLanguagePicker(context, ref),
+          ),
+          _Item(
+            PhosphorIconsDuotone.receipt,
+            tr.statementsReceipts,
+            '',
+            c.grayComponent,
+            c.grey800,
+            () =>
+                guestGuard(context, ref, () => StatementsRoute().push(context)),
+          ),
+          _Item(
+            PhosphorIconsDuotone.lockKey,
+            tr.dataPrivacyLabel,
+            '',
+            c.grayComponent,
+            c.grey800,
+            () => guestGuard(
+              context,
+              ref,
+              () => DataPrivacyRoute().push(context),
+            ),
+          ),
+        ],
+      ),
+      (
+        tr.supportSection,
+        [
+          _Item(
+            PhosphorIconsDuotone.chatsCircle,
+            tr.helpSupportLabel,
+            tr.chatWithAvaOrOurTeam,
+            c.infoLight,
+            c.secondary,
+            () => HelpSupportRoute().push(context),
+          ),
+          _Item(
+            PhosphorIconsDuotone.scroll,
+            tr.termsPoliciesLabel,
+            '',
+            c.grayComponent,
+            c.grey800,
+            () => TermsAndPoliciesRoute().push(context),
+          ),
+          _Item(
+            PhosphorIconsDuotone.userMinus,
+            tr.closeAccount,
+            '',
+            c.errorLight,
+            c.error,
+            () {
+              if (guest) return;
+              CustomBottomSheet.show(
+                context: context,
+                child: ExitSurveySheet(
+                  onClaimOffer: (reason) =>
+                      _account(context, ref, 'claimOffer', reason),
+                  onPause: () =>
+                      _account(context, ref, 'pause', null, signOut: true),
+                  onCloseAnyway: (reason) =>
+                      _account(context, ref, 'close', reason, signOut: true),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     ];
 
     return AppOfflineBannerWrapper(
@@ -164,92 +410,204 @@ class ProfileScreen extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
-                  Row(children: [
-                    Expanded(child: Text(tr.profile, style: context.typo.headlineSmall)),
-                    _Pill(
-                      icon: PhosphorIcons.storefront(),
-                      label: tr.myStorefront,
-                      onTap: () => guestGuard(context, ref, () => StorefrontRoute().push(context)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr.profile,
+                          style: context.typo.headlineSmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Gap(14),
+                  Material(
+                    color: AppColors.secondary,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => const BusinessToolsRoute().push(context),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(color: const Color(0x2660E491), borderRadius: BorderRadius.circular(12)),
+                            child: const Center(child: PhosphorIcon(PhosphorIconsFill.briefcase, size: 20, color: AppColors.primary)),
+                          ),
+                          const Gap(12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(tr.profileBusinessTools, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFFFAFAFA))),
+                              const Gap(2),
+                              Text(tr.profileBusinessToolsSub, style: const TextStyle(fontSize: 12, height: 1.4, color: Color(0xFFC2CBDE))),
+                            ]),
+                          ),
+                          const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: AppColors.primary),
+                        ]),
+                      ),
                     ),
-                  ]),
-                  const Gap(22),
+                  ),
+                  const Gap(16),
                   if (legacyGate) ...[const LegacyNinBanner(), const Gap(16)],
                   Material(
                     color: c.secondary,
                     borderRadius: BorderRadius.circular(20),
                     clipBehavior: Clip.antiAlias,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Row(children: [
-                          Stack(clipBehavior: Clip.none, children: [
-                            CircleAvatar(
-                              radius: 34,
-                              backgroundColor: c.primaryBlueLight,
-                              child: Text(initials.isEmpty ? '·' : initials,
-                                  style: context.typo.headlineSmall.copyWith(color: c.secondary)),
-                            ),
-                            if (idVerified)
-                              Positioned(
-                                right: -2,
-                                bottom: -2,
-                                child: Container(
-                                  width: 24,
-                                  height: 24,
-                                  decoration: BoxDecoration(
-                                      shape: BoxShape.circle, color: c.primary, border: Border.all(color: c.secondary, width: 3)),
-                                  child: Center(
-                                      child: PhosphorIcon(PhosphorIcons.check(PhosphorIconsStyle.bold), size: 11, color: c.secondary)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Row(
+                            children: [
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  CircleAvatar(
+                                    radius: 34,
+                                    backgroundColor: c.primaryBlueLight,
+                                    child: Text(
+                                      initials.isEmpty ? '·' : initials,
+                                      style: context.typo.headlineSmall
+                                          .copyWith(color: c.secondary),
+                                    ),
+                                  ),
+                                  if (idVerified)
+                                    Positioned(
+                                      right: -2,
+                                      bottom: -2,
+                                      child: Container(
+                                        width: 24,
+                                        height: 24,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: c.primary,
+                                          border: Border.all(
+                                            color: c.secondary,
+                                            width: 3,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: PhosphorIcon(
+                                            PhosphorIconsBold.check,
+                                            size: 11,
+                                            color: c.secondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const Gap(14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      name,
+                                      style: context.typo.titleLarge.copyWith(
+                                        color: c.background,
+                                      ),
+                                    ),
+                                    if (idVerified) ...[
+                                      const Gap(4),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.amberTint,
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            PhosphorIcon(
+                                              PhosphorIconsFill.lockKey,
+                                              size: 10,
+                                              color: AppColors.amberText,
+                                            ),
+                                            const Gap(4),
+                                            Text(
+                                              tr.legalNameFromNin,
+                                              style: context.typo.labelSmall
+                                                  .copyWith(
+                                                    fontSize: 10,
+                                                    color: AppColors.amberText,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                    const Gap(4),
+                                    Text(
+                                      phone,
+                                      style: context.typo.bodySmall.copyWith(
+                                        color: c.blue200,
+                                      ),
+                                    ),
+                                    Text(
+                                      since,
+                                      style: context.typo.bodySmall.copyWith(
+                                        color: c.blue300,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                          ]),
-                          const Gap(14),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(name, style: context.typo.titleLarge.copyWith(color: c.background)),
-                              if (idVerified) ...[
-                                const Gap(4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(10)),
-                                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                    PhosphorIcon(PhosphorIcons.lockKey(PhosphorIconsStyle.fill), size: 10, color: AppColors.amberText),
-                                    const Gap(4),
-                                    Text(tr.legalNameFromNin,
-                                        style: context.typo.labelSmall
-                                            .copyWith(fontSize: 10, color: AppColors.amberText, fontWeight: FontWeight.w600)),
-                                  ]),
-                                ),
-                              ],
-                              const Gap(4),
-                              Text(phone, style: context.typo.bodySmall.copyWith(color: c.blue200)),
-                              Text(since, style: context.typo.bodySmall.copyWith(color: c.blue300)),
-                            ]),
+                              const Gap(10),
+                              _TrustRing(score: score, onTap: openTrust),
+                            ],
                           ),
-                          const Gap(10),
-                          _TrustRing(score: score, onTap: openTrust),
-                        ]),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-                        child: Wrap(spacing: 6, runSpacing: 6, children: [
-                          for (final b in badges) _Badge(icon: b.$1, label: b.$2, tone: b.$3, onTap: b.$4),
-                        ]),
-                      ),
-                    ]),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final b in badges)
+                                _Badge(
+                                  icon: b.$1,
+                                  label: b.$2,
+                                  tone: b.$3,
+                                  onTap: b.$4,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const Gap(16),
-                  _Card(children: [
-                    IntrinsicHeight(
-                      child: Row(children: [
-                        _Stat(value: '${stats.$1}', label: tr.completedStat),
-                        VerticalDivider(width: 1, color: c.grayComponent),
-                        _Stat(value: _short(stats.$2), label: tr.totalSent),
-                        VerticalDivider(width: 1, color: c.grayComponent),
-                        _Stat(value: _short(stats.$3), label: tr.totalReceived),
-                      ]),
-                    ),
-                  ]),
+                  _Card(
+                    children: [
+                      IntrinsicHeight(
+                        child: Row(
+                          children: [
+                            _Stat(
+                              value: '${stats.$1}',
+                              label: tr.completedStat,
+                            ),
+                            VerticalDivider(width: 1, color: c.grayComponent),
+                            _Stat(value: _short(stats.$2), label: tr.totalSent),
+                            VerticalDivider(width: 1, color: c.grayComponent),
+                            _Stat(
+                              value: _short(stats.$3),
+                              label: tr.totalReceived,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                   if (!emailOk && !guest) ...[
                     const Gap(16),
                     Container(
@@ -259,38 +617,85 @@ class ProfileScreen extends ConsumerWidget {
                         border: Border.all(color: c.blue200),
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: Row(children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(color: c.white, borderRadius: BorderRadius.circular(12)),
-                          child: Center(
-                              child: PhosphorIcon(PhosphorIcons.envelopeSimple(PhosphorIconsStyle.duotone), size: 20, color: c.secondary)),
-                        ),
-                        const Gap(12),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(tr.verifyYourEmail, style: context.typo.titleSmall.copyWith(color: c.secondary)),
-                            Text(tr.getReceiptsAndAdd5, style: context.typo.bodySmall.copyWith(color: c.blue700)),
-                          ]),
-                        ),
-                        const Gap(8),
-                        _Pill(label: tr.verifyAction, dark: true, onTap: verifyEmail),
-                      ]),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: c.white,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Center(
+                              child: PhosphorIcon(
+                                PhosphorIconsDuotone.envelopeSimple,
+                                size: 20,
+                                color: c.secondary,
+                              ),
+                            ),
+                          ),
+                          const Gap(12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr.verifyYourEmail,
+                                  style: context.typo.titleSmall.copyWith(
+                                    color: c.secondary,
+                                  ),
+                                ),
+                                Text(
+                                  tr.getReceiptsAndAdd5,
+                                  style: context.typo.bodySmall.copyWith(
+                                    color: c.blue700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Gap(8),
+                          _Pill(
+                            label: tr.verifyAction,
+                            dark: true,
+                            onTap: verifyEmail,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                   const Gap(22),
-                  Row(children: [
-                    Expanded(child: Text(tr.payoutAccount, style: context.typo.titleSmall)),
-                    GestureDetector(
-                      onTap: () => guestGuard(context, ref, () => PayoutDestinationRoute().push(context)),
-                      child: Text(tr.manage, style: context.typo.labelMedium.copyWith(color: c.blue700)),
-                    ),
-                  ]),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr.payoutAccount,
+                          style: context.typo.titleSmall,
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => guestGuard(
+                          context,
+                          ref,
+                          () => PayoutDestinationRoute().push(context),
+                        ),
+                        child: Text(
+                          tr.manage,
+                          style: context.typo.labelMedium.copyWith(
+                            color: c.blue700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const Gap(12),
                   if (bank == null)
                     InkWell(
-                      onTap: () => guestGuard(context, ref, () => PayoutDestinationRoute().push(context)),
+                      onTap: () => guestGuard(
+                        context,
+                        ref,
+                        () => PayoutDestinationRoute().push(context),
+                      ),
                       borderRadius: BorderRadius.circular(18),
                       child: Container(
                         padding: const EdgeInsets.all(14),
@@ -299,60 +704,128 @@ class ProfileScreen extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(color: c.blue300, width: 1.5),
                         ),
-                        child: Row(children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(color: c.infoLight, borderRadius: BorderRadius.circular(12)),
-                            child: Center(child: PhosphorIcon(PhosphorIcons.plus(PhosphorIconsStyle.bold), size: 20, color: c.secondary)),
-                          ),
-                          const Gap(12),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(tr.addAPayoutBank, style: context.typo.titleSmall),
-                              Text(tr.neededBeforeAnyoneCanPayYou, style: context.typo.bodySmall.copyWith(color: c.grey600)),
-                            ]),
-                          ),
-                          PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), size: 14, color: c.grey500),
-                        ]),
-                      ),
-                    )
-                  else
-                    _Card(children: [
-                      InkWell(
-                        onTap: () => guestGuard(context, ref, () => PayoutDestinationRoute().push(context)),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Row(children: [
+                        child: Row(
+                          children: [
                             Container(
                               width: 44,
                               height: 44,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(color: AppColors.bankOrange, borderRadius: BorderRadius.circular(12)),
-                              child: Text(_bankInitials(bank.bankName),
-                                  style: context.typo.labelMedium.copyWith(color: c.white, fontWeight: FontWeight.w700)),
+                              decoration: BoxDecoration(
+                                color: c.infoLight,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Center(
+                                child: PhosphorIcon(
+                                  PhosphorIconsBold.plus,
+                                  size: 20,
+                                  color: c.secondary,
+                                ),
+                              ),
                             ),
                             const Gap(12),
                             Expanded(
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text('${bank.bankName} ••••${_last4(bank.accountNumber)}', style: context.typo.titleSmall),
-                                Text(
-                                    guest
-                                        ? tr.previewSuffix(bank.accountName.toUpperCase())
-                                        : tr.nameVerifiedSuffix(bank.accountName.toUpperCase()),
-                                    style: context.typo.bodySmall.copyWith(color: c.grey600)),
-                              ]),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    tr.addAPayoutBank,
+                                    style: context.typo.titleSmall,
+                                  ),
+                                  Text(
+                                    tr.neededBeforeAnyoneCanPayYou,
+                                    style: context.typo.bodySmall.copyWith(
+                                      color: c.grey600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                              decoration: BoxDecoration(color: c.successLight, borderRadius: BorderRadius.circular(20)),
-                              child: Text(guest ? tr.sampleTag : tr.defaultTag,
-                                  style: context.typo.labelSmall.copyWith(color: c.success, fontSize: 11, fontWeight: FontWeight.w600)),
+                            PhosphorIcon(
+                              PhosphorIconsBold.caretRight,
+                              size: 14,
+                              color: c.grey500,
                             ),
-                          ]),
+                          ],
                         ),
                       ),
-                    ]),
+                    )
+                  else
+                    _Card(
+                      children: [
+                        InkWell(
+                          onTap: () => guestGuard(
+                            context,
+                            ref,
+                            () => PayoutDestinationRoute().push(context),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.bankOrange,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    _bankInitials(bank.bankName),
+                                    style: context.typo.labelMedium.copyWith(
+                                      color: c.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const Gap(12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${bank.bankName} ••••${_last4(bank.accountNumber)}',
+                                        style: context.typo.titleSmall,
+                                      ),
+                                      Text(
+                                        guest
+                                            ? tr.previewSuffix(
+                                                bank.accountName.toUpperCase(),
+                                              )
+                                            : tr.nameVerifiedSuffix(
+                                                bank.accountName.toUpperCase(),
+                                              ),
+                                        style: context.typo.bodySmall.copyWith(
+                                          color: c.grey600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: c.successLight,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    guest ? tr.sampleTag : tr.defaultTag,
+                                    style: context.typo.labelSmall.copyWith(
+                                      color: c.success,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   for (final g in groups) ...[
                     const Gap(22),
                     Text(g.$1, style: context.typo.titleSmall),
@@ -367,7 +840,9 @@ class ProfileScreen extends ConsumerWidget {
                         backgroundColor: c.white,
                         foregroundColor: c.error,
                         side: const BorderSide(color: AppColors.redBorder),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                       onPressed: () async {
                         if (guest) {
@@ -375,14 +850,24 @@ class ProfileScreen extends ConsumerWidget {
                           const OnboardingRoute().go(context);
                           return;
                         }
-                        await ref.read(logOutViewModelProvider.notifier).logOut();
+                        await ref
+                            .read(logOutViewModelProvider.notifier)
+                            .logOut();
                       },
-                      icon: PhosphorIcon(PhosphorIcons.signOut(PhosphorIconsStyle.bold), size: 18),
+                      icon: PhosphorIcon(
+                        PhosphorIconsBold.signOut,
+                        size: 18,
+                      ),
                       label: Text(guest ? tr.exitPreview : tr.logOut),
                     ),
                   ),
                   const Gap(12),
-                  Center(child: Text(tr.madeInLagos, style: context.typo.bodySmall.copyWith(color: c.grey500))),
+                  Center(
+                    child: Text(
+                      tr.madeInLagos,
+                      style: context.typo.bodySmall.copyWith(color: c.grey500),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -396,7 +881,10 @@ class ProfileScreen extends ConsumerWidget {
 Future<void> _setBiometrics(BuildContext context, WidgetRef ref, bool v) async {
   final svc = ref.read(biometricServiceProvider);
   if (v && !await svc.isAvailable()) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.biometricsArenTSetUpOn)));
+    if (context.mounted)
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr.biometricsArenTSetUpOn)));
     return;
   }
   if (v && !await svc.unlock(reason: tr.confirmToTurnOnBiometricUnlock)) return;
@@ -407,7 +895,8 @@ Future<void> _setBiometrics(BuildContext context, WidgetRef ref, bool v) async {
 String _fmtPhone(String? e164) {
   if (e164 == null) return '';
   final d = e164.replaceAll(RegExp(r'\D'), '');
-  if (d.startsWith('234') && d.length == 13) return '+234 ${d.substring(3, 6)} ${d.substring(6, 9)} ${d.substring(9)}';
+  if (d.startsWith('234') && d.length == 13)
+    return '+234 ${d.substring(3, 6)} ${d.substring(6, 9)} ${d.substring(9)}';
   return e164;
 }
 
@@ -418,12 +907,22 @@ String _short(double v) {
 }
 
 String _last4(String n) => n.length > 4 ? n.substring(n.length - 4) : n;
-String _bankInitials(String n) => n.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
+String _bankInitials(String n) => n
+    .split(' ')
+    .where((w) => w.isNotEmpty)
+    .take(2)
+    .map((w) => w[0].toUpperCase())
+    .join();
 
 enum _BadgeTone { ok, warn, info, neutral }
 
 class _Badge extends StatelessWidget {
-  const _Badge({required this.icon, required this.label, required this.tone, this.onTap});
+  const _Badge({
+    required this.icon,
+    required this.label,
+    required this.tone,
+    this.onTap,
+  });
   final PhosphorIconData icon;
   final String label;
   final _BadgeTone tone;
@@ -434,8 +933,14 @@ class _Badge extends StatelessWidget {
     final c = context.color;
     final (bg, fg) = switch (tone) {
       _BadgeTone.ok => (c.primary.withValues(alpha: .12), c.green400),
-      _BadgeTone.warn => (AppColors.warningLight.withValues(alpha: .12), AppColors.warningLight),
-      _BadgeTone.info => (c.primaryBlue.withValues(alpha: .12), c.primaryBlueLight),
+      _BadgeTone.warn => (
+        AppColors.warningLight.withValues(alpha: .12),
+        AppColors.warningLight,
+      ),
+      _BadgeTone.info => (
+        c.primaryBlue.withValues(alpha: .12),
+        c.primaryBlueLight,
+      ),
       _BadgeTone.neutral => (c.background.withValues(alpha: .08), c.blue200),
     };
     return InkWell(
@@ -448,11 +953,20 @@ class _Badge extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: fg.withValues(alpha: .3)),
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          PhosphorIcon(icon, size: 12, color: fg),
-          const Gap(5),
-          Text(label, style: context.typo.bodySmall.copyWith(color: fg, fontWeight: FontWeight.w500)),
-        ]),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PhosphorIcon(icon, size: 12, color: fg),
+            const Gap(5),
+            Text(
+              label,
+              style: context.typo.bodySmall.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -465,29 +979,45 @@ class _TrustRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: 68,
-          height: 68,
-          child: Stack(fit: StackFit.expand, children: [
-            CircularProgressIndicator(
-              value: (score ?? 8) / 100,
-              strokeWidth: 6,
-              color: context.color.primary,
-              backgroundColor: context.color.background.withValues(alpha: .12),
+    onTap: onTap,
+    customBorder: const CircleBorder(),
+    child: SizedBox(
+      width: 68,
+      height: 68,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CircularProgressIndicator(
+            value: (score ?? 8) / 100,
+            strokeWidth: 6,
+            color: context.color.primary,
+            backgroundColor: context.color.background.withValues(alpha: .12),
+          ),
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  score == null ? tr.newLabel : '$score',
+                  style: context.typo.titleMedium.copyWith(
+                    color: context.color.background,
+                  ),
+                ),
+                Text(
+                  tr.trustLabel,
+                  style: context.typo.labelSmall.copyWith(
+                    fontSize: 9,
+                    color: context.color.blue300,
+                    letterSpacing: .5,
+                  ),
+                ),
+              ],
             ),
-            Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(score == null ? tr.newLabel : '$score',
-                    style: context.typo.titleMedium.copyWith(color: context.color.background)),
-                Text(tr.trustLabel,
-                    style: context.typo.labelSmall.copyWith(fontSize: 9, color: context.color.blue300, letterSpacing: .5)),
-              ]),
-            ),
-          ]),
-        ),
-      );
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Stat extends StatelessWidget {
@@ -495,19 +1025,32 @@ class _Stat extends StatelessWidget {
   final String value, label;
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(value, style: context.typo.titleMedium),
-            const Gap(3),
-            Text(label, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
-          ]),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value, style: context.typo.titleMedium),
+          const Gap(3),
+          Text(
+            label,
+            style: context.typo.bodySmall.copyWith(
+              color: context.color.grey600,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.label, this.icon, this.dark = false, required this.onTap});
+  const _Pill({
+    required this.label,
+    this.icon,
+    this.dark = false,
+    required this.onTap,
+  });
   final String label;
   final PhosphorIconData? icon;
   final bool dark;
@@ -517,16 +1060,33 @@ class _Pill extends StatelessWidget {
     final c = context.color;
     return Material(
       color: dark ? c.secondary : c.white,
-      shape: StadiumBorder(side: BorderSide(color: dark ? c.secondary : c.outline)),
+      shape: StadiumBorder(
+        side: BorderSide(color: dark ? c.secondary : c.outline),
+      ),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[PhosphorIcon(icon!, size: 16, color: dark ? c.white : c.blue700), const Gap(6)],
-            Text(label, style: context.typo.labelMedium.copyWith(color: dark ? c.white : c.blue700)),
-          ]),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                PhosphorIcon(
+                  icon!,
+                  size: 16,
+                  color: dark ? c.white : c.blue700,
+                ),
+                const Gap(6),
+              ],
+              Text(
+                label,
+                style: context.typo.labelMedium.copyWith(
+                  color: dark ? c.white : c.blue700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -538,25 +1098,36 @@ class _Card extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: context.color.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.color.outline),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: Column(children: [
-            for (final (i, w) in children.indexed) ...[
-              if (i > 0) Divider(height: 1, color: context.color.grayComponent),
-              w,
-            ],
-          ]),
-        ),
-      );
+    decoration: BoxDecoration(
+      color: context.color.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: context.color.outline),
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Column(
+        children: [
+          for (final (i, w) in children.indexed) ...[
+            if (i > 0) Divider(height: 1, color: context.color.grayComponent),
+            w,
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
 class _Item {
-  const _Item(this.icon, this.label, this.sub, this.bg, this.fg, this.onTap, {this.toggle, this.onToggle});
+  const _Item(
+    this.icon,
+    this.label,
+    this.sub,
+    this.bg,
+    this.fg,
+    this.onTap, {
+    this.toggle,
+    this.onToggle,
+  });
   final PhosphorIconData icon;
   final String label, sub;
   final Color bg, fg;
@@ -570,38 +1141,109 @@ class _MenuRow extends StatelessWidget {
   final _Item item;
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: item.onTap ?? (item.onToggle == null ? null : () => item.onToggle!(!(item.toggle ?? false))),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: item.bg, borderRadius: BorderRadius.circular(10)),
-              child: Center(child: PhosphorIcon(item.icon, size: 18, color: item.fg)),
+    onTap:
+        item.onTap ??
+        (item.onToggle == null
+            ? null
+            : () => item.onToggle!(!(item.toggle ?? false))),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: item.bg,
+              borderRadius: BorderRadius.circular(10),
             ),
-            const Gap(12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(item.label, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w500)),
-                if (item.sub.isNotEmpty) Text(item.sub, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
-              ]),
+            child: Center(
+              child: PhosphorIcon(item.icon, size: 18, color: item.fg),
             ),
-            if (item.toggle != null)
-              Switch.adaptive(value: item.toggle!, onChanged: item.onToggle, activeTrackColor: context.color.green700)
-            else
-              PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), size: 14, color: context.color.grey500),
-          ]),
-        ),
-      );
+          ),
+          const Gap(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.label,
+                  style: context.typo.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (item.sub.isNotEmpty)
+                  Text(
+                    item.sub,
+                    style: context.typo.bodySmall.copyWith(
+                      color: context.color.grey600,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (item.toggle != null)
+            Switch.adaptive(
+              value: item.toggle!,
+              onChanged: item.onToggle,
+              activeTrackColor: context.color.green700,
+            )
+          else
+            PhosphorIcon(
+              PhosphorIconsBold.caretRight,
+              size: 14,
+              color: context.color.grey500,
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// v5 — exit survey actions (account-action function). Pause/close sign the user out afterwards.
-Future<void> _account(BuildContext context, WidgetRef ref, String action, Object? reason, {bool signOut = false}) async {
-  final r = await ref.read(kycRepositoryProvider).accountAction(action, {if (reason != null) 'reason': reason.toString().split('.').last.replaceAllMapped(RegExp(r'[A-Z]'), (m) => '_${m[0]}').toUpperCase()});
+Future<void> _account(
+  BuildContext context,
+  WidgetRef ref,
+  String action,
+  Object? reason, {
+  bool signOut = false,
+}) async {
+  final r = await ref.read(kycRepositoryProvider).accountAction(action, {
+    if (reason != null)
+      'reason': reason
+          .toString()
+          .split('.')
+          .last
+          .replaceAllMapped(RegExp(r'[A-Z]'), (m) => '_${m[0]}')
+          .toUpperCase(),
+  });
   if (!context.mounted) return;
-  r.fold((m) async {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m['message']?.toString() ?? tr.done)));
-    if (signOut) await ref.read(logOutViewModelProvider.notifier).logOut();
-  }, (f) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(f)))));
+  r.fold(
+    (m) async {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(m['message']?.toString() ?? tr.done)),
+      );
+      if (signOut) await ref.read(logOutViewModelProvider.notifier).logOut();
+    },
+    (f) => ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(failureText(f)))),
+  );
 }
+
+
+/// Language choice. Partial drafts fall back to English for anything not yet translated.
+Future<void> showLanguagePicker(BuildContext context, WidgetRef ref) => showModalBottomSheet<void>(
+      context: context,
+      builder: (c) {
+        final current = ref.read(appLanguageProvider)?.languageCode;
+        return SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(title: Text(tr.languagePhone), trailing: current == null ? const Icon(Icons.check) : null, onTap: () { Navigator.pop(c); ref.read(appLanguageProvider.notifier).choose(null); }),
+            for (final (code, name) in appLanguages)
+              ListTile(title: Text(name), trailing: current == code ? const Icon(Icons.check) : null, onTap: () { Navigator.pop(c); ref.read(appLanguageProvider.notifier).choose(code); }),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), child: Text(tr.languageBetaNote, style: const TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF6D716D)))),
+          ]),
+        );
+      },
+    );

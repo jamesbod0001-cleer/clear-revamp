@@ -8,8 +8,15 @@ String getAuthErrorMessage(
   AuthFailure failure,
   BuildContext context, {
   bool inChangePassword = false,
+  bool requestingRecoveryCode = false,
 }) {
   final AppLocalizations localizations = AppLocalizations.of(context)!;
+  if (requestingRecoveryCode &&
+      (failure is InvalidParameterException ||
+          failure is UserNotFoundException ||
+          failure is NotAuthorizedServiceException)) {
+    return localizations.recoveryCodeUnavailable;
+  }
   return switch (failure) {
     InvalidPasswordException() => localizations.invalidPasswordExceptionMessage,
     InvalidParameterException() =>
@@ -25,7 +32,26 @@ String getAuthErrorMessage(
           : localizations.notAuthorizedServiceExceptionMessage,
     NetworkException() => localizations.networkExceptionMessage,
     UserNotFoundException() => localizations.userNotFoundExceptionMessage,
-    UnknownAuthFailure(:final code) =>
-      code == 'PASSWORD_ALREADY_SET' ? tr.yourPasswordMayAlreadyBeSet : userErrorText(failure),
+    UnknownAuthFailure(:final code) => switch (code) {
+      'AUTH_RATE_LIMITED' => localizations.authTryAgainLater,
+      'AUTH_CODE_DELIVERY_UNAVAILABLE' =>
+        requestingRecoveryCode
+            ? localizations.recoveryCodeUnavailable
+            : localizations.authCodeDeliveryUnavailable,
+      'PASSWORD_ALREADY_SET' => tr.yourPasswordMayAlreadyBeSet,
+      'SIGNUP_SESSION_EXPIRED' => tr.signupSessionExpired,
+      'SIGNUP_SESSION_ERROR' => tr.signupSessionRecovery,
+      'SMS_DESTINATION_NOT_READY' => tr.signupUsSmsPending,
+      'SIGNUP_EMAIL_UNAVAILABLE' => tr.signupEmailUnavailable,
+      'SIGNUP_RATE_LIMITED' => tr.signupEmailRateLimit,
+      'SIGNUP_REQUEST_IN_PROGRESS' => tr.signupCodeInProgress,
+      'SIGNUP_ATTEMPTS_EXCEEDED' => tr.signupCodeAttemptsExceeded,
+      'SIGNUP_RESEND_COOLDOWN' => tr.signupCodeCooldown,
+      'SIGNUP_CONTACT_CHANGED' => tr.signupContactChanged,
+      'EMAIL_ALREADY_REGISTERED' => tr.signupContactRegistered,
+      'SMS_CONSENT_REQUIRED' =>
+        'Please request a new code and confirm SMS consent before sending.',
+      _ => userErrorText(failure),
+    },
   };
 }

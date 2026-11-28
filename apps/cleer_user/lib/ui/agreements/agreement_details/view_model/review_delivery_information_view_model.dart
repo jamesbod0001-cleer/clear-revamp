@@ -14,6 +14,7 @@ class ReviewDeliveryInformationViewModel
   FutureOr<void> build(String agreementId) {}
 
   Future<void> confirm() async {
+    if (state.isLoading) return;
     _log.info(
       'Attempting to confirm shared delivery details for agreement: $agreementId',
     );
@@ -51,6 +52,7 @@ class ReviewDeliveryInformationViewModel
 
       updateAgreementResult.fold(
         (updatedAgreement) {
+          state = const AsyncData(null);
           _log.info(
             'Successfully confirmed shared delivery details for agreement $agreementId',
           );

@@ -1,3 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'package:cleer/ui/auth/login/utils/login_identifier.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
@@ -11,77 +17,158 @@ part 'forgot_password_view_model.g.dart';
 class ForgotPasswordViewModel extends _$ForgotPasswordViewModel {
   final _log = AmplifyLogger(tr.forgotpasswordviewmodel);
 
+  static const _storage = FlutterSecureStorage();
+  static const _resumeKey = 'password_recovery_draft';
+  static const _storageTimeout = Duration(seconds: 1);
+  static const _requestTimeout = Duration(seconds: 20);
+
+  ForgotPasswordState? _lastForm;
+  ForgotPasswordState get formState =>
+      state.value ??
+      _lastForm ??
+      ForgotPasswordState(
+        forgotPasswordFormData: ForgotPasswordFormData.empty(),
+      );
+
   @override
-  FutureOr<ForgotPasswordState> build() {
-    return ForgotPasswordState(
+  Future<ForgotPasswordState> build() async {
+    final empty = ForgotPasswordState(
       forgotPasswordFormData: ForgotPasswordFormData.empty(),
     );
+    if (kIsWeb) return empty;
+    try {
+      final raw = await _storage.read(key: _resumeKey).timeout(_storageTimeout);
+      if (raw == null) return empty;
+      final draft = jsonDecode(raw) as Map<String, dynamic>;
+      final expiry = DateTime.tryParse(draft['expires'] as String);
+      final identifier = normalizeLoginIdentifier(
+        draft['identifier'] as String,
+      );
+      if (expiry == null ||
+          !expiry.isAfter(DateTime.now()) ||
+          identifier == null) {
+        unawaited(clearResumeDraft());
+        return empty;
+      }
+      final emailMode = identifier.contains('@');
+      return ForgotPasswordState(
+        isEmailMode: emailMode,
+        forgotPasswordStep: ForgotPasswordStep.resetPassword,
+        forgotPasswordFormData: ForgotPasswordFormData(
+          email: emailMode ? identifier : '',
+          phoneNumber: emailMode ? '' : identifier,
+        ),
+      );
+    } catch (_) {
+      return empty;
+    }
+  }
+
+  Future<void> _saveResumeDraft(String identifier) async {
+    if (kIsWeb) return;
+    try {
+      await _storage
+          .write(
+            key: _resumeKey,
+            value: jsonEncode({
+              'identifier': identifier,
+              'expires': DateTime.now()
+                  .add(const Duration(hours: 1))
+                  .toIso8601String(),
+            }),
+          )
+          .timeout(_storageTimeout);
+    } catch (_) {}
+  }
+
+  Future<void> clearResumeDraft() async {
+    if (kIsWeb) return;
+    try {
+      await _storage.delete(key: _resumeKey).timeout(_storageTimeout);
+    } catch (_) {}
   }
 
   Future<void> requestCode() async {
     _log.info('Attempting to request code');
-    final formData = state.value!.forgotPasswordFormData;
-    final isEmailMode = state.value!.isEmailMode;
-    final cleanDigits = formData.phoneNumber.replaceAll(' ', '');
-    final fullE164Number = '+234$cleanDigits';
+    final formData = formState.forgotPasswordFormData;
+    final isEmailMode = formState.isEmailMode;
+    final previous = formState;
+    final identifier = normalizeLoginIdentifier(
+      isEmailMode ? formData.email : formData.phoneNumber,
+    );
+    if (identifier == null || state.isLoading) return;
 
+    _lastForm = previous;
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
-      final result = await ref
-          .read(authUseCaseProvider.notifier)
-          .resetPassword(isEmailMode ? formData.email : fullE164Number);
+    final next = await AsyncValue.guard<ForgotPasswordState>(() async {
+      final auth = ref.read(authUseCaseProvider.notifier);
+      await _saveResumeDraft(identifier);
+      final result = await auth
+          .resetPassword(identifier)
+          .timeout(_requestTimeout);
       return result.fold(
-        (result) {
-          _log.info('Reset password result: $result');
-          return state.value!.copyWith(
+        (result) async {
+          return previous.copyWith(
             resetPasswordDomainResult: result,
             forgotPasswordStep: ForgotPasswordStep.resetPassword,
           );
         },
-        (failure) {
-          _log.error('Reset password failure: $failure');
+        (failure) async {
+          await clearResumeDraft();
           throw failure;
         },
       );
     });
+    if (ref.mounted) state = next;
   }
 
   Future<void> resetPassword() async {
     _log.info('Attempting to reset password');
-    final formData = state.value!.forgotPasswordFormData;
-    final isEmailMode = state.value!.isEmailMode;
+    final formData = formState.forgotPasswordFormData;
+    final isEmailMode = formState.isEmailMode;
 
-    final cleanDigits = formData.phoneNumber.replaceAll(' ', '');
-    final fullE164Number = '+234$cleanDigits';
+    final previous = formState;
+    final identifier = normalizeLoginIdentifier(
+      isEmailMode ? formData.email : formData.phoneNumber,
+    );
+    if (identifier == null || state.isLoading) return;
 
-    final String identifier = isEmailMode ? formData.email : fullE164Number;
-
+    _lastForm = previous;
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
+    final next = await AsyncValue.guard<ForgotPasswordState>(() async {
       final result = await ref
           .read(authUseCaseProvider.notifier)
           .confirmResetPassword(
             ConfirmResetPasswordParams(
               identifier: identifier,
-              newPassword: state.value!.forgotPasswordFormData.newPassword,
-              confirmationCode: state.value!.forgotPasswordFormData.code,
+              newPassword: formData.newPassword,
+              confirmationCode: formData.code,
             ),
-          );
+          )
+          .timeout(_requestTimeout);
       return result.fold(
         (result) {
-          _log.info('Confirm reset password result: $result');
-          return state.value!.copyWith(resetPasswordDomainResult: result);
+          unawaited(clearResumeDraft());
+          return previous.copyWith(resetPasswordDomainResult: result);
         },
         (failure) {
-          _log.error('Confirm reset password failure: $failure');
           throw failure;
         },
       );
     });
+    if (ref.mounted) state = next;
+  }
+
+  void enterExistingCode() {
+    if (state.isLoading) return;
+    state = AsyncData(
+      formState.copyWith(forgotPasswordStep: ForgotPasswordStep.resetPassword),
+    );
   }
 
   void toggleIsEmailMode() {
-    final currentState = state.value!;
+    if (state.isLoading) return;
+    final currentState = formState;
     state = AsyncData(
       currentState.copyWith(
         isEmailMode: !currentState.isEmailMode,
@@ -94,18 +181,19 @@ class ForgotPasswordViewModel extends _$ForgotPasswordViewModel {
   }
 
   void moveStepBack() {
-    final forgotPasswordState = state.value;
-    if (forgotPasswordState == null) return;
+    if (state.isLoading) return;
+    final forgotPasswordState = formState;
 
     final currentStep = forgotPasswordState.forgotPasswordStep;
 
     if (currentStep != ForgotPasswordStep.requestCode) {
+      unawaited(clearResumeDraft());
       final previousStep = ForgotPasswordStep.values[currentStep.index - 1];
       state = AsyncValue.data(
         forgotPasswordState.copyWith(
           forgotPasswordStep: previousStep,
           resetPasswordDomainResult: null,
-          forgotPasswordFormData: state.value!.forgotPasswordFormData.copyWith(
+          forgotPasswordFormData: formState.forgotPasswordFormData.copyWith(
             code: '',
             newPassword: '',
           ),
@@ -115,10 +203,10 @@ class ForgotPasswordViewModel extends _$ForgotPasswordViewModel {
   }
 
   void onFormChanged(ForgotPasswordFormData formData) {
-    if (state.hasValue) {
-      _log.debug('Forgot password form changed: $formData');
+    if (!state.isLoading) {
+      _log.debug('Forgot password form changed');
       state = AsyncValue.data(
-        state.value!.copyWith(forgotPasswordFormData: formData),
+        formState.copyWith(forgotPasswordFormData: formData),
       );
     }
   }

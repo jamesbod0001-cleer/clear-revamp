@@ -1,14 +1,13 @@
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
-import 'package:cleer/domain/use_cases/push/push_notification_use_case.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/home/home/view_model/notification_permission_view_model.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// New-user setup (gap 14). Used on RegistrationSuccessScreen and on Home
 /// until all three are done. Notification state: wire [notificationsOn] to your
@@ -23,77 +22,67 @@ class SetupChecklistCard extends ConsumerWidget {
     final hasBank = (ref.watch(userPayoutDestinationsProvider).value ?? const []).isNotEmpty;
     final emailOk = user?.isEmailVerified == true;
     final items = [
-      (PhosphorIcons.bank(), tr.addAPayoutBank, tr.neededBeforeAnyoneCanPayYou, hasBank, () => PayoutDestinationRoute().push(context)),
-      (PhosphorIcons.bellRinging(), tr.turnOnNotifications, tr.knowTheMomentFundsLandOr, notificationsOn,
+      (PhosphorIconsRegular.bank, tr.addAPayoutBank, tr.neededBeforeAnyoneCanPayYou, hasBank, () => PayoutDestinationRoute().push(context)),
+      (PhosphorIconsRegular.bellRinging, tr.turnOnNotifications, tr.knowTheMomentFundsLandOr, notificationsOn,
           () => ref.read(notificationPermissionViewModelProvider.notifier).requestPermissions()),
-      (PhosphorIcons.envelopeSimple(), tr.verifyYourEmail, tr.adds5ToYourTrustScore, emailOk,
+      (PhosphorIconsRegular.envelopeSimple, tr.verifyYourEmail, tr.adds5ToYourTrustScore, emailOk,
           () => (user?.email == null ? AddEmailRoute() : VerifyEmailRoute()).push(context)),
     ];
     final done = items.where((i) => i.$4).length;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.color.white,
-        border: Border.all(color: context.color.outline),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          child: Column(children: [
-            Row(children: [
-              Expanded(child: Text(tr.finishSettingUp, style: context.typo.titleSmall)),
-              Text(tr.of3('${done}'), style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
-            ]),
-            const Gap(8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: done / 3,
-                minHeight: 4,
-                backgroundColor: context.color.grayComponent,
-                color: context.color.green700,
+    TextStyle t(double size, FontWeight w, Color c) => context.typo.bodyMedium.copyWith(fontSize: size, fontWeight: w, color: c, height: 1.3);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: Text(tr.finishSettingUp, style: t(15, FontWeight.w600, const Color(0xFF1C211C)))),
+        Text(tr.of3('$done'), style: t(13, FontWeight.w400, const Color(0xFF6D716D))),
+      ]),
+      const Gap(12),
+      Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE6E8EB))),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          for (final (n, i) in items.indexed) ...[
+            if (n > 0) const Divider(height: 1, thickness: 1, color: Color(0xFFF0F1F3)),
+            InkWell(
+              onTap: i.$4 ? null : i.$5,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      color: i.$4 ? const Color(0xFFEEFDF3) : const Color(0xFFEBF1FC),
+                    ),
+                    child: Center(
+                      child: PhosphorIcon(i.$4 ? PhosphorIconsBold.check : i.$1,
+                          size: 20, color: i.$4 ? const Color(0xFF005833) : const Color(0xFF030551)),
+                    ),
+                  ),
+                  const Gap(12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(i.$2,
+                          style: t(14, FontWeight.w600, const Color(0xFF1C211C))
+                              .copyWith(decoration: i.$4 ? TextDecoration.lineThrough : null)),
+                      const Gap(2),
+                      Text(i.$4 ? tr.done : i.$3, style: t(12, FontWeight.w400, const Color(0xFF6D716D))),
+                    ]),
+                  ),
+                  const Gap(12),
+                  PhosphorIcon(
+                    i.$4 ? PhosphorIconsFill.checkCircle : PhosphorIconsBold.caretRight,
+                    size: 16,
+                    color: i.$4 ? const Color(0xFF3B935C) : const Color(0xFFB3B5B3),
+                  ),
+                ]),
               ),
             ),
-          ]),
-        ),
-        for (final i in items)
-          InkWell(
-            onTap: i.$4 ? null : i.$5,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: context.color.grayComponent))),
-              child: Row(children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i.$4 ? context.color.successLight : context.color.infoLight,
-                  ),
-                  child: Center(
-                    child: PhosphorIcon(i.$4 ? PhosphorIcons.check(PhosphorIconsStyle.bold) : i.$1,
-                        size: 18, color: i.$4 ? context.color.success : context.color.secondary),
-                  ),
-                ),
-                const Gap(12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(i.$2,
-                        style: context.typo.titleSmall.copyWith(decoration: i.$4 ? TextDecoration.lineThrough : null)),
-                    const Gap(2),
-                    Text(i.$4 ? tr.done : i.$3, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
-                  ]),
-                ),
-                PhosphorIcon(
-                  i.$4 ? PhosphorIcons.checkCircle(PhosphorIconsStyle.fill) : PhosphorIcons.caretRight(PhosphorIconsStyle.bold),
-                  size: 16,
-                  color: i.$4 ? context.color.green700 : context.color.grey300,
-                ),
-              ]),
-            ),
-          ),
-      ]),
-    );
+          ],
+        ]),
+      ),
+    ]);
   }
 }

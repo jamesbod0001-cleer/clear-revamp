@@ -1,6 +1,8 @@
+import 'package:cleer_api/cleer_api.dart' show secureStorageServiceProvider;
 import 'package:cleer/ui/auth/verify_phone_number/widgets/otp_help_row.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/sign_up_result/sign_up_result.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
@@ -12,6 +14,8 @@ import 'package:cleer_ui/widgets/code_pinput.dart';
 import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/gestures.dart';
+import 'package:cleer/ui/core/localization/error_messages.dart';
+import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -28,24 +32,88 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final emailSession = useFuture(
+      useMemoized(
+        () async =>
+            details.deliveryMedium == 'EMAIL' && !details.isLoginConfirmation
+            ? await ref
+                  .read(secureStorageServiceProvider)
+                  .getEmailSignupSession(details.username)
+            : null,
+        [details.username, details.deliveryMedium, details.isLoginConfirmation],
+      ),
+    );
+    final emailHandle = emailSession.data?['handle'] as String?;
+    final advancing = useState(false);
+    // Once Cognito accepts the code it can't be used again, so a failure after that point must
+    // offer to retry the next step, never ask for the code again (a reused code reads "expired").
+    final codeAccepted = useState(false);
     final codeController = useTextEditingController();
     useListenable(codeController);
     final state = ref.watch(verifyPhoneNumberViewModelProvider);
     final viewmodel = ref.read(verifyPhoneNumberViewModelProvider.notifier);
 
+    Future<bool> continueSignup({bool quiet = false}) async {
+      if (advancing.value) return false;
+      advancing.value = true;
+      final started = await ref
+          .read(authUseCaseProvider.notifier)
+          .beginVerifiedRegistration(details.username);
+      if (!context.mounted) return false;
+      if (started.isError()) {
+        advancing.value = false;
+        final failure = started.exceptionOrNull();
+        final notConfirmed =
+            failure is UnknownAuthFailure &&
+            failure.code == 'SIGNUP_NOT_CONFIRMED';
+        if (notConfirmed) {
+          // The code really was never accepted; Cognito has just sent a fresh one.
+          codeController.clear();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'A new code has been sent. Use the latest code you receive.',
+              ),
+            ),
+          );
+        } else if (!quiet) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(tr.signupCodeAcceptedRetry)));
+        }
+        return false;
+      }
+      codeAccepted.value = true;
+      final auth = ref.read(authUseCaseProvider).value;
+      if (auth is SignedIn && auth.isRegistrationComplete) {
+        HomeRoute().go(context);
+      } else {
+        CreatePasswordRoute(
+          phoneNumber: details.username,
+          redirectTo: redirectTo,
+        ).go(context);
+      }
+      return true;
+    }
+
     ref.listen(verifyPhoneNumberViewModelProvider, (prev, next) {
+      // The code may already have been accepted (e.g. the next step failed earlier, or the page was
+      // reloaded). Cognito then reports the code as expired/used; if the account signs in, carry on.
+      final error = next.error;
+      if (next.hasError &&
+          !next.isLoading &&
+          (error is ExpiredCodeException ||
+              error is NotAuthorizedServiceException)) {
+        continueSignup(quiet: true);
+        return;
+      }
       next.whenData((signUpDomainResult) {
         if (signUpDomainResult == null) return;
 
         signUpDomainResult.when(
           success: () async {
-            final started = await ref.read(authUseCaseProvider.notifier).beginVerifiedRegistration(details.username);
-            if (!context.mounted) return;
-            if (started.isError()) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.signupSessionRecovery)));
-              return;
-            }
-            SignupVerifyIdentityRoute(redirectTo: redirectTo).go(context);
+            codeAccepted.value = true;
+            await continueSignup();
           },
           confirmationRequired: (String destination, String deliveryMedium) {
             VerifyPhoneRoute(
@@ -68,7 +136,11 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
           loading: () => true,
           orElse: () => false,
         );
-    bool isLoading = viewModelsLoading || isRedirectingOrSyncing;
+    bool isLoading =
+        viewModelsLoading ||
+        advancing.value ||
+        isRedirectingOrSyncing ||
+        emailSession.connectionState == ConnectionState.waiting;
 
     final isDisconnected = ref
         .watch(connectionStatusProvider)
@@ -77,75 +149,153 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
           orElse: () => false,
         );
 
-    if (isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator()));
-    }
-
     return AuthResponsiveLayout(
-      child: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(
-                padding: Dimens.of(context).edgeInsetsScreenHorizontal,
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    Gap(
-                      context.isMobile
-                          ? Dimens.spacing.sp16
-                          : Dimens.spacing.sp56,
-                    ),
-                    const SignupStepHeader(step: 2),
-                    Gap(
-                      context.isMobile
-                          ? Dimens.spacing.sp24
-                          : Dimens.spacing.sp52,
-                    ),
-                    OfflineWarningBanner(isDisconnected: isDisconnected),
-                    Text(
-                      tr.enterTheCode,
-                      style: context.typo.headlineSmall,
-                    ),
-                    Gap(Dimens.spacing.sp8),
-                    Text.rich(
-                      TextSpan(children: [
-                        TextSpan(text: tr.sentTo(details.destination)),
-                        TextSpan(
-                          text: tr.editNumber,
-                          style: context.typo.bodyLink.copyWith(color: context.color.blue700),
-                          recognizer: TapGestureRecognizer()..onTap = () => Navigator.of(context).maybePop(),
-                        ),
-                      ]),
-                      style: context.typo.bodyMedium.copyWith(
-                        fontWeight: AppFontWeights.regular,
-                        color: context.color.grey600,
+      child: Stack(
+        children: [
+          AbsorbPointer(
+            absorbing: isLoading,
+            child: SafeArea(
+              child: CustomScrollView(
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Padding(
+                      padding: Dimens.of(context).edgeInsetsScreenHorizontal,
+                      child: Column(
+                        crossAxisAlignment: .start,
+                        children: [
+                          Gap(
+                            context.isMobile
+                                ? Dimens.spacing.sp16
+                                : Dimens.spacing.sp56,
+                          ),
+                          SignupStepHeader(
+                            step: 2,
+                            onBack: () {
+                              if (Navigator.of(context).canPop()) {
+                                Navigator.of(context).pop();
+                              } else {
+                                LoginRoute().go(context);
+                              }
+                            },
+                          ),
+                          Gap(
+                            context.isMobile
+                                ? Dimens.spacing.sp24
+                                : Dimens.spacing.sp52,
+                          ),
+                          OfflineWarningBanner(isDisconnected: isDisconnected),
+                          Text(
+                            tr.enterTheCode,
+                            style: context.typo.headlineSmall,
+                          ),
+                          Gap(Dimens.spacing.sp8),
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: tr.sentTo(details.destination)),
+                                TextSpan(
+                                  text: details.deliveryMedium == 'EMAIL'
+                                      ? tr.signupEditDetails
+                                      : tr.editNumber,
+                                  style: context.typo.bodyLink.copyWith(
+                                    color: context.color.blue700,
+                                  ),
+                                  recognizer: TapGestureRecognizer()
+                                    ..onTap = () =>
+                                        Navigator.of(context).maybePop(),
+                                ),
+                              ],
+                            ),
+                            style: context.typo.bodyMedium.copyWith(
+                              fontWeight: AppFontWeights.regular,
+                              color: context.color.grey600,
+                            ),
+                          ),
+                          Gap(Dimens.spacing.sp28),
+                          if (codeAccepted.value) ...[
+                            Text(
+                              tr.signupCodeAccepted,
+                              style: context.typo.bodyMedium,
+                            ),
+                            Gap(Dimens.spacing.sp20),
+                            FilledButton(
+                              onPressed: isLoading
+                                  ? null
+                                  : () => continueSignup(),
+                              child: Text(tr.continueText),
+                            ),
+                          ] else ...[
+                            CodePinput(
+                              controller: codeController,
+                              hasError: state.hasError,
+                              errorText: state.error is AuthFailure
+                                  ? getAuthErrorMessage(
+                                      state.error as AuthFailure,
+                                      context,
+                                    )
+                                  : state.error != null
+                                  ? userErrorText(state.error!)
+                                  : null,
+                              onCompleted: (code) {
+                                if (code != null) {
+                                  viewmodel.verifyPhoneNumber(
+                                    details.username,
+                                    code,
+                                    emailHandle: emailHandle,
+                                  );
+                                }
+                              },
+                            ),
+                            Gap(Dimens.spacing.sp20),
+                            Center(
+                              child: OtpHelpRow(
+                                requiresSmsConsent:
+                                    details.deliveryMedium == 'SMS',
+                                onResendSms: () async {
+                                  await viewmodel.resendCode(details.username);
+                                  if (!context.mounted) return;
+                                  codeController.clear();
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'A new code has been sent. Use the latest code you receive.',
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            Gap(Dimens.spacing.sp20),
+                            FilledButton(
+                              onPressed:
+                                  !isLoading && codeController.text.length == 6
+                                  ? () => viewmodel.verifyPhoneNumber(
+                                      details.username,
+                                      codeController.text,
+                                      emailHandle: emailHandle,
+                                    )
+                                  : null,
+                              child: Text(tr.verify),
+                            ),
+                          ],
+                          const Spacer(),
+                        ],
                       ),
                     ),
-                    Gap(Dimens.spacing.sp28),
-                    CodePinput(
-                      controller: codeController,
-                      hasError: state.hasError,
-                      onCompleted: (code) {
-                        if (code != null) {
-                          viewmodel.verifyPhoneNumber(details.username, code);
-                        }
-                      },
-                    ),
-                    Gap(Dimens.spacing.sp20),
-                    Center(
-                      child: OtpHelpRow(
-                        onResendSms: () async => viewmodel.resendCode(details.username),
-                      ),
-                    ),
-                    const Spacer(),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          if (isLoading)
+            const Positioned.fill(
+              child: ColoredBox(
+                color: Color(0x88FFFFFF),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -13,23 +13,36 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
-/// Gap 10 — post-release rating. Persists via the proposed Rating model
-/// (amplify/data/models/rating.ts). Wire [submitRating] to your repository.
+final completedDealRatingProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async {
+  final user = ref.watch(userProfileProvider).value;
+  if (user == null) return const {};
+  final result = await runGrowth(ref.watch(growthRepositoryProvider), 'completedDealRatingStatus', {'agreementId': id});
+  return Map<String, dynamic>.from(result as Map);
+});
 class RateCounterpartySheet extends HookConsumerWidget {
-  const RateCounterpartySheet({super.key, required this.agreement});
+  const RateCounterpartySheet({super.key, required this.agreement, this.initialStars = 0, this.initialTags = const []});
   final Agreement agreement;
+  final int initialStars;
+  final List<String> initialTags;
 
-  static Future<void> show(BuildContext context, {required Agreement agreement}) =>
-      CustomBottomSheet.show(context: context, child: RateCounterpartySheet(agreement: agreement));
+  static Future<void> show(BuildContext context, {required Agreement agreement, int initialStars = 0, List<String> initialTags = const []}) =>
+      CustomBottomSheet.show(context: context, child: RateCounterpartySheet(agreement: agreement, initialStars: initialStars, initialTags: initialTags));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final user = ref.watch(userProfileProvider).value;
 
-    final stars = useState(0);
+    final stars = useState(initialStars);
+    final tags = useState(initialTags.toSet());
+    final labels = {
+      'ON_TIME': l10n.dealRatingOnTime,
+      'AS_DESCRIBED': l10n.dealRatingAsDescribed,
+      'GOOD_COMMUNICATION': l10n.dealRatingCommunication,
+      'PAID_PROMPTLY': l10n.dealRatingPaidPromptly,
+    };
     final submitting = useState(false);
 
     return Column(
@@ -49,14 +62,30 @@ class RateCounterpartySheet extends HookConsumerWidget {
               IconButton(
                 onPressed: () => stars.value = i,
                 icon: PhosphorIcon(
-                  PhosphorIcons.star(i <= stars.value ? PhosphorIconsStyle.fill : PhosphorIconsStyle.regular),
+                  (i <= stars.value ? PhosphorIconsFill.star : PhosphorIconsRegular.star),
                   color: i <= stars.value ? AppColors.amberBright : context.color.grey300,
                   size: 32,
                 ),
               ),
           ],
         ),
-        Text(l10n.ratingsFeedTrustScores, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+        Wrap(spacing: 6, children: [
+          for (final entry in labels.entries)
+            FilterChip(
+              label: Text(entry.value),
+              selected: tags.value.contains(entry.key),
+              onSelected: submitting.value ? null : (selected) {
+                final next = {...tags.value};
+                if (selected) {
+                  next.add(entry.key);
+                } else {
+                  next.remove(entry.key);
+                }
+                tags.value = next;
+              },
+            ),
+        ]),
+        Text(l10n.ratingsHeldUntilBoth, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
         Gap(Dimens.spacing.sp24),
         PrimaryButton(
           onPressed: stars.value == 0 || submitting.value
@@ -64,14 +93,21 @@ class RateCounterpartySheet extends HookConsumerWidget {
               : () async {
                   submitting.value = true;
                   try {
-                    await runGrowth(ref.read(growthRepositoryProvider), 'submitRating', {'agreementId': agreement.id, 'stars': stars.value});
+                    await runGrowth(ref.read(growthRepositoryProvider), 'submitRating', {
+                      'agreementId': agreement.id,
+                      'stars': stars.value,
+                      'tags': tags.value.toList(),
+                      if (initialStars > 0) 'edit': true,
+                    });
                   } catch (e) {
                     submitting.value = false;
                     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
                     return;
                   }
-                  submitting.value = false;
-                  if (context.mounted) context.pop();
+                  if (context.mounted) {
+                    ref.invalidate(completedDealRatingProvider(agreement.id!));
+                    context.pop();
+                  }
                 },
           child: Text(l10n.submit),
         ),

@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class UploadPackagePhotosCard extends HookConsumerWidget {
   const UploadPackagePhotosCard({super.key, required this.agreement});
@@ -109,7 +109,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                                 top: -6,
                                 right: -6,
                                 child: PhosphorIcon(
-                                  PhosphorIcons.circle(.fill),
+                                  PhosphorIconsFill.circle,
                                   color: context.color.background,
                                   size: Dimens.size.s24,
                                 ),
@@ -120,7 +120,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                                 child: GestureDetector(
                                   onTap: () => viewModel.removeImage(index),
                                   child: PhosphorIcon(
-                                    PhosphorIcons.xCircle(.fill),
+                                    PhosphorIconsFill.xCircle,
                                     color: context.color.error,
                                     size: Dimens.size.s24,
                                   ),
@@ -146,7 +146,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                     Padding(
                       padding: EdgeInsets.only(bottom: Dimens.padding.p2),
                       child: PhosphorIcon(
-                        PhosphorIcons.info(.duotone),
+                        PhosphorIconsDuotone.info,
                         color: context.color.blue200,
                         size: Dimens.size.s14,
                       ),
@@ -272,7 +272,7 @@ class AddPhotoPlaceHolder extends StatelessWidget {
                 mainAxisAlignment: .center,
                 children: [
                   PhosphorIcon(
-                    PhosphorIcons.plus(),
+                    PhosphorIconsRegular.plus,
                     color: context.color.white.withValues(alpha: .70),
                     size: Dimens.size.s22,
                   ),

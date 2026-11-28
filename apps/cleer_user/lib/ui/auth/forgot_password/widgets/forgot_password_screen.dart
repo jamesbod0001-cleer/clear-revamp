@@ -1,3 +1,10 @@
+import 'dart:async';
+
+import 'package:cleer/ui/auth/widgets/sms_consent_dialog.dart';
+import 'package:cleer/ui/core/localization/user_error.dart';
+import 'package:cleer/ui/auth/login/utils/login_identifier.dart';
+import 'package:cleer/ui/common/pickers.dart';
+import 'package:cleer_core/data/countries.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer_core/models/reset_password_result/reset_password_result.dart';
@@ -44,14 +51,14 @@ class ForgotPasswordScreen extends HookConsumerWidget {
     });
 
     final viewModel = ref.read(forgotPasswordViewModelProvider.notifier);
-    final state = ref.watch(forgotPasswordViewModelProvider);
+    ref.watch(forgotPasswordViewModelProvider);
 
-    final currentStep =
-        state.value?.forgotPasswordStep ?? ForgotPasswordStep.requestCode;
+    final currentStep = viewModel.formState.forgotPasswordStep;
     final bool isFirstStep = currentStep == ForgotPasswordStep.requestCode;
 
     Widget getCurrentStepWidget() {
-      final ForgotPasswordStep currentStep = state.value!.forgotPasswordStep;
+      final ForgotPasswordStep currentStep =
+          viewModel.formState.forgotPasswordStep;
       return switch (currentStep) {
         ForgotPasswordStep.requestCode => _RequestCodeStep(
           key: ValueKey(currentStep),
@@ -63,7 +70,9 @@ class ForgotPasswordScreen extends HookConsumerWidget {
     }
 
     void handleBack() {
+      if (ref.read(forgotPasswordViewModelProvider).isLoading) return;
       if (isFirstStep) {
+        unawaited(viewModel.clearResumeDraft());
         context.pop();
       } else {
         viewModel.moveStepBack();
@@ -80,10 +89,13 @@ class ForgotPasswordScreen extends HookConsumerWidget {
         );
 
     return PopScope(
-      canPop: isFirstStep,
+      canPop: isFirstStep && !isLoading,
       onPopInvokedWithResult: (didPop, result) {
         // If didPop is true, the screen is already closing.
-        if (didPop) return;
+        if (didPop) {
+          unawaited(viewModel.clearResumeDraft());
+          return;
+        }
 
         // If didPop is false, we are on Step 2 or 3.
         // Just move the internal state back.
@@ -91,52 +103,42 @@ class ForgotPasswordScreen extends HookConsumerWidget {
       },
       child: AuthResponsiveLayout(
         child: SafeArea(
-          child: Stack(
-            children: [
-              CustomScrollView(
-                slivers: [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Padding(
-                      padding: Dimens.of(context).edgeInsetsScreenHorizontal,
-                      child: Column(
-                        crossAxisAlignment: .start,
-                        children: [
-                          Gap(
-                            context.isMobile
-                                ? Dimens.spacing.sp16
-                                : Dimens.spacing.sp56,
-                          ),
-                          AppBackButton(onPressed: () => handleBack()),
-                          Gap(
-                            context.isMobile
-                                ? Dimens.spacing.sp24
-                                : Dimens.spacing.sp52,
-                          ),
-                          OfflineWarningBanner(isDisconnected: isDisconnected),
-                          Text(
-                            l10n.forgotPassword,
-                            style: context.typo.headlineSmall,
-                          ),
-                          Gap(Dimens.spacing.sp8),
-                          Expanded(
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 150),
-                              child: getCurrentStepWidget(),
-                            ),
-                          ),
-                        ],
+          child: CustomScrollView(
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: Dimens.of(context).edgeInsetsScreenHorizontal,
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    children: [
+                      Gap(
+                        context.isMobile
+                            ? Dimens.spacing.sp16
+                            : Dimens.spacing.sp56,
                       ),
-                    ),
-                  ),
-                ],
-              ),
-              if (isLoading)
-                Positioned.fill(
-                  child: Material(
-                    child: Center(child: CircularProgressIndicator()),
+                      AppBackButton(onPressed: () => handleBack()),
+                      Gap(
+                        context.isMobile
+                            ? Dimens.spacing.sp24
+                            : Dimens.spacing.sp52,
+                      ),
+                      OfflineWarningBanner(isDisconnected: isDisconnected),
+                      Text(
+                        l10n.forgotPassword,
+                        style: context.typo.headlineSmall,
+                      ),
+                      Gap(Dimens.spacing.sp8),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 150),
+                          child: getCurrentStepWidget(),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+              ),
             ],
           ),
         ),

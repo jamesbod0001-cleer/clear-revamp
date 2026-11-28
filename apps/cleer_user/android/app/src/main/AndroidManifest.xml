@@ -42,7 +42,7 @@
                 <!-- Your Hostinger Domain -->
                 <data android:scheme="https" />
                 <data android:host="app.cleerpayments.com" />
-                <data android:host="cleer.ng" />
+                <data android:host="cleerpayments.com" />
                 <data android:pathPrefix="/a/" />
                 <data android:pathPrefix="/s/"/>
                 <data android:pathPrefix="/p/"/>
@@ -64,6 +64,9 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

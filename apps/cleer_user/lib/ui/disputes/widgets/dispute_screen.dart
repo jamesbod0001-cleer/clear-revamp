@@ -12,7 +12,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 final disputeReasons = {
   'item_not_received': tr.issueReasonItemNotReceived,
@@ -20,6 +20,7 @@ final disputeReasons = {
   'damaged': tr.arrivedDamaged,
   'work_not_done': tr.workNotCompleted,
   'seller_unresponsive': tr.otherSideNotResponding,
+  'booking_no_show': tr.businessBookingNoShowReason,
   'buyer_unresponsive': tr.buyerWonTConfirm,
   'other': tr.somethingElse,
 };
@@ -53,7 +54,7 @@ class DisputeScreen extends HookConsumerWidget {
         error: (e, _) => Center(child: Text(failureText(e))),
         data: (v) {
           final d = v.dispute;
-          if (d == null || !d.isOpen && d.status != 'RESOLVED') return _OpenForm(isBuyer: (agreement?.senderId ?? agreement?.sender?.id) == me?.id, onSubmit: (reason, text) => run('open', {'reason': reason, 'description': text}, tr.disputeOpenedFundsAreFrozenIn));
+          if (d == null || !d.isOpen && d.status != 'RESOLVED') return _OpenForm(isService: agreement?.category.id == 'service_work', isBuyer: (agreement?.senderId ?? agreement?.sender?.id) == me?.id, onSubmit: (reason, text) => run('open', {'reason': reason, 'description': text}, tr.disputeOpenedFundsAreFrozenIn));
           final iAmRespondent = d.respondentId == me?.id;
           final awaitingMe = iAmRespondent && d.stage == 'AWAITING_RESPONSE';
           return Column(children: [
@@ -62,8 +63,10 @@ class DisputeScreen extends HookConsumerWidget {
               if (awaitingMe) ...[
                 const Gap(12),
                 Row(children: [
-                  Expanded(child: OutlinedButton(onPressed: () => _respond(context, accept: true, onSend: (b) => run('respond', {'accept': true, 'body': b}, tr.thanksResolved)), child: Text((agreement?.recipientId ?? agreement?.recipient?.id) == me?.id ? tr.acceptRefund : tr.accept))),
-                  const Gap(8),
+                  if (d.reason != 'booking_no_show') ...[
+                    Expanded(child: OutlinedButton(onPressed: () => _respond(context, accept: true, onSend: (b) => run('respond', {'accept': true, 'body': b}, tr.thanksResolved)), child: Text((agreement?.recipientId ?? agreement?.recipient?.id) == me?.id ? tr.acceptRefund : tr.accept))),
+                    const Gap(8),
+                  ],
                   Expanded(child: FilledButton(onPressed: () => _respond(context, accept: false, onSend: (b) => run('respond', {'accept': false, 'body': b}, tr.sentCleerWillReviewBothSides)), child: Text(tr.giveMySide))),
                 ]),
               ],
@@ -78,7 +81,7 @@ class DisputeScreen extends HookConsumerWidget {
               for (final e in v.evidence)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: PhosphorIcon(switch (e.kind) { 'VIDEO' => PhosphorIcons.videoCamera(), 'DOCUMENT' => PhosphorIcons.fileText(), 'DELIVERY_PROOF' => PhosphorIcons.truck(), _ => PhosphorIcons.image() }),
+                  leading: PhosphorIcon(switch (e.kind) { 'VIDEO' => PhosphorIconsRegular.videoCamera, 'DOCUMENT' => PhosphorIconsRegular.fileText, 'DELIVERY_PROOF' => PhosphorIconsRegular.truck, _ => PhosphorIconsRegular.image }),
                   title: Text(e.note ?? e.kind.toLowerCase()),
                   subtitle: Text('${e.side == 'SYSTEM' ? tr.cleerDeliveryRecord : e.side.toLowerCase()} · ${DateFormat('d MMM, h:mm a').format(e.createdAt)}'),
                   trailing: e.key != null ? SizedBox(width: 64, child: ProofThumbs(keys: [e.key!])) : null,
@@ -103,7 +106,7 @@ class DisputeScreen extends HookConsumerWidget {
     if (kind == null || !context.mounted) return;
     final note = await _ask(context, tr.whatDoesThisShow);
     if (kind == 'PHOTO') {
-      final keys = await pickAndUploadPhotos(context, ref, scope: 'evidence');
+      final keys = await pickAndUploadPhotos(context, ref, folder: 'disputes', scope: agreementId);
       for (final k in keys ?? const <String>[]) { await run('evidence', {'kind': 'PHOTO', 'key': k, 'note': note}); }
     } else {
       final res = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
@@ -156,8 +159,9 @@ class _StatusCard extends StatelessWidget {
 }
 
 class _OpenForm extends HookWidget {
-  const _OpenForm({required this.isBuyer, required this.onSubmit});
+  const _OpenForm({required this.isBuyer, required this.isService, required this.onSubmit});
   final bool isBuyer;
+  final bool isService;
   final Future<void> Function(String reason, String text) onSubmit;
   @override
   Widget build(BuildContext context) {
@@ -165,7 +169,10 @@ class _OpenForm extends HookWidget {
     final text = useTextEditingController();
     final busy = useState(false);
     useListenable(text);
-    final options = disputeReasons.entries.where((e) => isBuyer ? e.key != 'buyer_unresponsive' : !{'item_not_received', 'not_as_described', 'damaged'}.contains(e.key));
+    final options = disputeReasons.entries.where((e) {
+      if (e.key == 'booking_no_show') return isService && !isBuyer;
+      return isBuyer ? e.key != 'buyer_unresponsive' : !{'item_not_received', 'not_as_described', 'damaged'}.contains(e.key);
+    });
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text(tr.whatWentWrong, style: context.typo.headlineSmall),
       const Gap(6),

@@ -10,7 +10,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class PayWithBankTransferStep extends HookConsumerWidget {
   const PayWithBankTransferStep({super.key, required this.agreementId});
@@ -161,7 +161,7 @@ class PayWithBankTransferStep extends HookConsumerWidget {
                                         mainAxisSize: .min,
                                         children: [
                                           PhosphorIcon(
-                                            PhosphorIcons.copySimple(.fill),
+                                            PhosphorIconsFill.copySimple,
                                             // color: context.color.blue700,
                                             size: Dimens.size.s16,
                                           ),

@@ -17,7 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class PayWithUSSDStep extends HookConsumerWidget {
   const PayWithUSSDStep({super.key, required this.agreementId});
@@ -71,7 +71,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
             suffixIcon: IconButton(
               onPressed: () => _showBankPickerBottomSheet(context, viewModel),
               icon: PhosphorIcon(
-                PhosphorIcons.caretDown(),
+                PhosphorIconsRegular.caretDown,
                 color: context.color.blue700,
               ),
             ),
@@ -170,7 +170,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                                       mainAxisSize: .min,
                                       children: [
                                         PhosphorIcon(
-                                          PhosphorIcons.copySimple(.fill),
+                                          PhosphorIconsFill.copySimple,
                                           size: Dimens.size.s16,
                                         ),
                                         Gap(Dimens.spacing.sp4),

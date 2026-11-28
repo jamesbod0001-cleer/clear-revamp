@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 final _n = NumberFormat('#,##0');
 String naira(num v) => '₦${_n.format(v)}';
@@ -38,7 +38,7 @@ class LimitReachedSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final next = limit.nextTier;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      PhosphorIcon(PhosphorIcons.identificationCard(PhosphorIconsStyle.duotone), size: 36, color: context.color.secondary),
+      PhosphorIcon(PhosphorIconsDuotone.identificationCard, size: 36, color: context.color.secondary),
       const Gap(12),
       Text(next == KycTier.nin ? tr.verifyYourNinToContinue : next == KycTier.business ? tr.verifyYourBusinessToContinue : tr.accountLimitReached, style: context.typo.titleLarge),
       const Gap(8),

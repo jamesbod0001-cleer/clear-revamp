@@ -13,8 +13,9 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AgreementCreatedStep extends ConsumerWidget {
   const AgreementCreatedStep({super.key, required this.type});
@@ -48,7 +49,7 @@ class AgreementCreatedStep extends ConsumerWidget {
                     context.pop();
                   },
                   icon: PhosphorIcon(
-                    PhosphorIcons.x(.bold),
+                    PhosphorIconsBold.x,
                     color: context.color.blue200,
                   ),
                 ),
@@ -65,7 +66,10 @@ class AgreementCreatedStep extends ConsumerWidget {
               ),
               Gap(Dimens.spacing.sp12),
               Text(
-                l10n.shareThisLinkWithThePersonPayingToAcceptTheAgreement,
+                // A buyer's offer goes to the seller to accept; a seller's request goes to the buyer to pay.
+                type.isSend
+                    ? tr.shareLinkWithSellerToAccept
+                    : l10n.shareThisLinkWithThePersonPayingToAcceptTheAgreement,
                 style: context.typo.bodyMedium.copyWith(
                   color: context.color.green050,
                 ),
@@ -124,7 +128,7 @@ class AgreementCreatedStep extends ConsumerWidget {
                         mainAxisSize: .min,
                         children: [
                           PhosphorIcon(
-                            PhosphorIcons.copySimple(.fill),
+                            PhosphorIconsFill.copySimple,
                             color: context.color.blue700,
                             size: Dimens.size.s16,
                           ),
@@ -165,6 +169,25 @@ class AgreementCreatedStep extends ConsumerWidget {
                   },
                   child: Text(l10n.shareLink),
                 ),
+                if (type == AgreementType.send)
+                  OutlinedButton(
+                    onPressed: () async {
+                      final message = 'Please open this Cleer link to review and accept our agreement. ${agreement.shareLink}';
+                      final url = Uri.https('wa.me', '/', {'text': message});
+                      try {
+                        if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
+                      } catch (_) {
+                        // Copy the message if this device cannot open WhatsApp.
+                      }
+                      await Clipboard.setData(ClipboardData(text: message));
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Message copied. Paste it into WhatsApp to share.')),
+                        );
+                      }
+                    },
+                    child: const Text('Share on WhatsApp'),
+                  ),
                 Gap(Dimens.spacing.sp20),
               ],
             ),

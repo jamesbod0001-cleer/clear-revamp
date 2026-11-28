@@ -17,6 +17,9 @@ part 'upload_package_photos_view_model.g.dart';
 class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
   final _log = AmplifyLogger(tr.uploadpackagephotosviewmodel);
 
+  UploadPackagePhotosState? _lastState;
+  UploadPackagePhotosState get _current => state.value ?? _lastState ?? const UploadPackagePhotosState();
+
   @override
   FutureOr<UploadPackagePhotosState> build(String agreementId) {
     pickAndProcessImages = Command.createAsyncNoResult(
@@ -77,9 +80,9 @@ class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
     }
 
     state = AsyncData(
-      state.requireValue.copyWith(
+      _current.copyWith(
         selectedImages: [
-          ...state.requireValue.selectedImages,
+          ..._current.selectedImages,
           ...processedImages,
         ],
       ),
@@ -88,11 +91,11 @@ class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
 
   void removeImage(int index) {
     List<ProcessImageDomainResult> selectedImages = [
-      ...state.requireValue.selectedImages,
+      ..._current.selectedImages,
     ];
     selectedImages.removeAt(index);
     state = AsyncValue.data(
-      state.requireValue.copyWith(selectedImages: selectedImages),
+      _current.copyWith(selectedImages: selectedImages),
     );
   }
 
@@ -181,6 +184,8 @@ class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
 
     final keepAliveLink = ref.keepAlive();
 
+    if (state.isLoading) return;
+    _lastState = _current;
     state = const AsyncValue.loading();
 
     try {
@@ -196,7 +201,7 @@ class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
       final agreement = agreementResult.getOrNull()!;
       _log.info('Successfully retrieved agreement $agreementId');
 
-      final uploadTasks = state.requireValue.selectedImages
+      final uploadTasks = _current.selectedImages
           .asMap()
           .entries
           .map<Future<UploadImageResult>>((entry) async {
@@ -244,6 +249,7 @@ class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
 
       updateAgreementResult.fold(
         (updatedAgreement) {
+          state = AsyncData(_current);
           _log.info(
             'Successfully updated agreement $agreementId with packaging photos',
           );
@@ -267,6 +273,8 @@ class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
 
     // Prevent premature disposal when the parent widget unmounts this card
     final keepAliveLink = ref.keepAlive();
+    if (state.isLoading) return;
+    _lastState = _current;
     state = const AsyncValue.loading();
 
     try {
@@ -297,6 +305,7 @@ class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
 
       updateAgreementResult.fold(
         (updatedAgreement) {
+          state = AsyncData(_current);
           _log.info(
             'Successfully skipped packaging photos for agreement $agreementId',
           );

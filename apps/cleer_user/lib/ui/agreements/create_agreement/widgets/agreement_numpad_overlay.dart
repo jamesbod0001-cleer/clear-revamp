@@ -11,7 +11,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AgreementNumpadOverlay extends HookWidget {
   const AgreementNumpadOverlay({
@@ -101,7 +101,7 @@ class AgreementNumpadOverlay extends HookWidget {
                         }
                       },
                       icon: PhosphorIcon(
-                        PhosphorIcons.x(.bold),
+                        PhosphorIconsBold.x,
                         color: context.color.blue200,
                       ),
                     ),
@@ -364,7 +364,7 @@ class AgreementNumpad extends HookWidget {
                         mainAxisSize: .min,
                         children: [
                           PhosphorIcon(
-                            PhosphorIcons.numpad(.duotone),
+                            PhosphorIconsDuotone.numpad,
                             color: context.color.green900,
                             size: Dimens.size.s16,
                           ),

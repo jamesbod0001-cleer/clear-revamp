@@ -6,7 +6,7 @@ import 'package:cleer_core/data/nigerian_banks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// v6 · F4/F5 searchable pickers (design: country field + list; bank field + list; popular chips).
 const _ink = AppColors.grey1000, _muted = AppColors.grey600, _navy = AppColors.secondary, _line = AppColors.outline, _div = AppColors.surfaceSoft;
@@ -33,7 +33,7 @@ class PickerField extends StatelessWidget {
               Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink)),
               if (subtitle != null) Text(subtitle!, style: const TextStyle(fontSize: 11, color: _muted)),
             ])),
-            PhosphorIcon(PhosphorIcons.caretDown(PhosphorIconsStyle.bold), size: 16, color: AppColors.blue700),
+            PhosphorIcon(PhosphorIconsBold.caretDown, size: 16, color: AppColors.blue700),
           ]),
         ),
       );
@@ -86,7 +86,7 @@ class _SearchSheet<T> extends HookWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Row(children: [
-              PhosphorIcon(PhosphorIcons.magnifyingGlass(), color: AppColors.grey400),
+              PhosphorIcon(PhosphorIconsRegular.magnifyingGlass, color: AppColors.grey400),
               const SizedBox(width: 8),
               Expanded(child: TextField(controller: q, autofocus: true, decoration: InputDecoration(hintText: hint, border: InputBorder.none))),
               Text('${hits.length} found', style: const TextStyle(fontSize: 11, color: AppColors.grey400)),
@@ -104,8 +104,15 @@ class _SearchSheet<T> extends HookWidget {
   }
 }
 
-Future<Country?> showCountryPicker(BuildContext context) => _searchSheet<Country>(
-      context, hint: tr.searchCountryOrCodeEG, search: searchCountries, total: countries.length,
+Future<Country?> showCountryPicker(BuildContext context, {bool includeNigeria = false}) => _searchSheet<Country>(
+      context, hint: tr.searchCountryOrCodeEG, search: (q) {
+        const nigeria = Country('NG', 'Nigeria', '+234', 'Lagos', 1);
+        final query = q.trim().toLowerCase();
+        return [
+          if (includeNigeria && (query.isEmpty || 'nigeria'.contains(query) || query == 'ng' || '+234'.startsWith(query) || '234'.startsWith(query))) nigeria,
+          ...searchCountries(q),
+        ];
+      }, total: countries.length + (includeNigeria ? 1 : 0),
       row: (c) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [
         Text(c.flag, style: const TextStyle(fontSize: 20)), const SizedBox(width: 10),
         Expanded(child: Text(c.name, style: const TextStyle(fontSize: 14, color: _ink))),
@@ -160,7 +167,7 @@ class BankField extends ConsumerWidget {
     final popular = [for (final s in popularBankShorts) ...all.where((b) => b.short == s).take(1)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PickerField(
-        leading: PhosphorIcon(PhosphorIcons.bank(PhosphorIconsStyle.duotone), color: _navy, size: 22),
+        leading: PhosphorIcon(PhosphorIconsDuotone.bank, color: _navy, size: 22),
         title: bank?.name ?? tr.chooseYourBank, subtitle: bank?.type ?? tr.nigerianBanks('${all.length}'),
         onTap: () async { final b = await showBankPicker(context, ref); if (b != null) onChanged(b); },
       ),

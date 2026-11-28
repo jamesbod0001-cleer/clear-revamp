@@ -1,3 +1,4 @@
+import 'package:cleer/ui/auth/login/utils/login_identifier.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
@@ -11,32 +12,40 @@ part 'login_view_model.g.dart';
 class LoginViewModel extends _$LoginViewModel {
   final _log = AmplifyLogger(tr.loginviewmodel);
 
+  LoginState? _lastForm;
+  LoginState get formState =>
+      state.value ??
+      _lastForm ??
+      LoginState(loginFormData: LoginFormData.empty());
+
   @override
   FutureOr<LoginState> build() {
     return LoginState(loginFormData: LoginFormData.empty());
   }
 
   Future<void> login() async {
+    if (state.isLoading || !formState.isFormValid) return;
     _log.info('Attempting to login');
-    final formData = state.value!.loginFormData;
-    final isEmailMode = state.value!.isEmailMode;
+    final formData = formState.loginFormData;
+    final isEmailMode = formState.isEmailMode;
 
-    final cleanDigits = formData.phoneNumber.replaceAll(' ', '');
-    final fullE164Number = '+234$cleanDigits';
+    final previous = formState;
+    final identifier = normalizeLoginIdentifier(
+      isEmailMode ? formData.email : formData.phoneNumber,
+    );
+    if (identifier == null) return;
+    _lastForm = previous;
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
+    state = await AsyncValue.guard<LoginState>(() async {
       final result = await ref
           .read(authUseCaseProvider.notifier)
           .signIn(
-            SignInParams(
-              identifier: isEmailMode ? formData.email : fullE164Number,
-              password: formData.password,
-            ),
+            SignInParams(identifier: identifier, password: formData.password),
           );
       return result.fold(
         (result) {
           _log.info('Successfully logged in');
-          return state.value!.copyWith(signInDomainResult: result);
+          return previous.copyWith(signInDomainResult: result);
         },
         (failure) {
           _log.error('Error logging in', failure);
@@ -47,14 +56,14 @@ class LoginViewModel extends _$LoginViewModel {
   }
 
   void onFormChanged(LoginFormData formData) {
-    if (state.hasValue) {
-      _log.debug('Login form changed: $formData');
-      state = AsyncValue.data(state.value!.copyWith(loginFormData: formData));
+    if (!state.isLoading) {
+      _log.debug('Login form changed');
+      state = AsyncValue.data(formState.copyWith(loginFormData: formData));
     }
   }
 
   void toggleLoginMode() {
-    final currentState = state.value!;
+    final currentState = formState;
     state = AsyncData(
       currentState.copyWith(
         isEmailMode: !currentState.isEmailMode,
@@ -67,15 +76,15 @@ class LoginViewModel extends _$LoginViewModel {
   }
 
   void resetResult() {
-    state = AsyncValue.data(state.value!.copyWith(signInDomainResult: null));
+    state = AsyncValue.data(formState.copyWith(signInDomainResult: null));
   }
 }
 
 extension LoginFormDataExtension on LoginState {
   bool get isFormValid =>
-      (isEmailMode
-          ? loginFormData.email.isValidEmailRequired
-          : loginFormData.phoneNumber.isValidPhone) &&
+      normalizeLoginIdentifier(
+            isEmailMode ? loginFormData.email : loginFormData.phoneNumber,
+          ) !=
+          null &&
       loginFormData.password.isNotEmpty;
-  // && loginFormData.password.isValidPassword;
 }

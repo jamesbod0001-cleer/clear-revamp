@@ -10,7 +10,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Help & support → chat with AVA (AI) with one-tap handoff to a human admin.
 /// Route: replace HelpSupportRoute's screen with this (keep FAQs as a link in the app bar if needed).
@@ -70,7 +70,7 @@ class SupportChatScreen extends HookConsumerWidget {
           CircleAvatar(
             radius: 19,
             backgroundColor: s.isHuman ? context.color.primaryBlueLight : context.color.secondary,
-            child: PhosphorIcon(s.isHuman ? PhosphorIcons.headset(PhosphorIconsStyle.bold) : PhosphorIcons.sparkle(PhosphorIconsStyle.fill),
+            child: PhosphorIcon(s.isHuman ? PhosphorIconsBold.headset : PhosphorIconsFill.sparkle,
                 size: 18, color: s.isHuman ? context.color.secondary : context.color.primary),
           ),
           const Gap(10),
@@ -87,7 +87,7 @@ class SupportChatScreen extends HookConsumerWidget {
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 10)),
                 onPressed: vm.requestHuman,
-                icon: PhosphorIcon(PhosphorIcons.headset(PhosphorIconsStyle.bold), size: 16),
+                icon: PhosphorIcon(PhosphorIconsBold.headset, size: 16),
                 label: Text(tr.human),
               ),
             ),
@@ -142,7 +142,7 @@ class SupportChatScreen extends HookConsumerWidget {
                 if (f == null) return;
                 final key = await ref.uploadProof(f, folder: 'deliveries', scope: 'support');
                 await ref.read(supportChatViewModelProvider.notifier).sendMessage('', attachmentKey: key);
-              }, icon: PhosphorIcon(PhosphorIcons.paperclip())),
+              }, icon: PhosphorIcon(PhosphorIconsRegular.paperclip)),
               Expanded(
                 child: TextField(
                   controller: input,
@@ -155,7 +155,7 @@ class SupportChatScreen extends HookConsumerWidget {
               IconButton.filled(
                 style: IconButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: context.color.primary),
                 onPressed: send,
-                icon: PhosphorIcon(PhosphorIcons.paperPlaneTilt(PhosphorIconsStyle.fill)),
+                icon: PhosphorIcon(PhosphorIconsFill.paperPlaneTilt),
               ),
             ]),
           ),

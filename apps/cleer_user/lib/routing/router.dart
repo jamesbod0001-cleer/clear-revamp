@@ -24,6 +24,7 @@ GoRouter router(Ref ref) {
   final authNotifier = ref.watch(goRouterRefreshProvider);
 
   return GoRouter(
+    restorationScopeId: 'cleer-router',
     navigatorKey: cleerNavigatorKey,
     observers: [SentryNavigatorObserver()],
     initialLocation: const SplashRoute().location,
@@ -38,7 +39,10 @@ GoRouter router(Ref ref) {
       final authStateValue = ref.read(authUseCaseProvider);
       final authState = authStateValue.value;
       final path = state.uri.path;
-      final intentPath = safeInternalPath(state.uri.queryParameters['redirect-to'] ?? state.uri.queryParameters['redirectTo']);
+      final intentPath = safeInternalPath(
+        state.uri.queryParameters['redirect-to'] ??
+            state.uri.queryParameters['redirectTo'],
+      );
       final pendingRoute = ref.read(pendingRouteProvider);
       final guest = ref.read(guestModeProvider);
 
@@ -47,18 +51,44 @@ GoRouter router(Ref ref) {
       const successPath = '/registration_success';
 
       // v6: /policy/:key and /t/:token (trusted person) are public in every auth state.
-      bool isDeepLink(String p) => p.startsWith('/a/') || p.startsWith('/p/') || p.startsWith('/s/') || p.startsWith('/r/') || p == '/verify_link' || p.startsWith('/policy/') || p.startsWith('/t/');
+      bool isDeepLink(String p) =>
+          p.startsWith('/a/') ||
+          p.startsWith('/p/') ||
+          p.startsWith('/s/') ||
+          p.startsWith('/r/') ||
+          p == '/verify_link' ||
+          p == '/nearby' ||
+          p == '/check' ||
+          p.startsWith('/policy/') ||
+          p.startsWith('/t/');
       // v6: abroad sign-up. /signup/abroad is public; its bank + secure steps run after sign-in (need a verified ID).
       bool isAbroadSetup(String p) => p.startsWith('/signup/abroad/');
       bool isPublicPath(String p) =>
-          p == onboardingPath || p == '/preview' || p == '/unlock' ||
-          p.startsWith('/login') || p.startsWith('/create_account') || p.startsWith('/verify_phone') || p.startsWith(createPasswordPath) || p == '/signup/abroad' || isDeepLink(p);
-      bool isShellPath(String p) => p.startsWith('/home') || p.startsWith('/agreements') || p.startsWith('/profile') || p.startsWith('/activity');
+          p == onboardingPath ||
+          p == '/preview' ||
+          p == '/unlock' ||
+          p.startsWith('/login') ||
+          p.startsWith('/create_account') ||
+          p.startsWith('/verify_phone') ||
+          p.startsWith(createPasswordPath) ||
+          p == '/signup/abroad' ||
+          isDeepLink(p);
+      bool isShellPath(String p) =>
+          p.startsWith('/home') ||
+          p.startsWith('/agreements') ||
+          p.startsWith('/profile') ||
+          p.startsWith('/activity');
 
       // --- initialising ---
-      if (authStateValue.isLoading || authState == null || authState is Unknown) {
-        if (isDeepLink(path)) return null;
-        return path == const SplashRoute().location ? null : const SplashRoute().location;
+      if (authStateValue.isLoading ||
+          authState == null ||
+          authState is Unknown) {
+        // Preserve public URLs across the initial authentication check.
+        if (isDeepLink(path) || (isPublicPath(path) && path != '/unlock'))
+          return null;
+        return path == const SplashRoute().location
+            ? null
+            : const SplashRoute().location;
       }
 
       final isAuthenticated = authState.isAuthenticated;
@@ -67,7 +97,12 @@ GoRouter router(Ref ref) {
       // --- signed out ---
       if (!isAuthenticated) {
         if (isPublicPath(path)) return null;
-        if (guest && isShellPath(path)) return null; // look-around mode with sample data
+        if (guest && (path == const BusinessToolsRoute().location ||
+            path == const BusinessBooksRoute().location)) {
+          return ProfileRoute().location;
+        }
+        if (guest && isShellPath(path))
+          return null; // look-around mode with sample data
         return onboardingPath;
       }
 
@@ -78,17 +113,28 @@ GoRouter router(Ref ref) {
         // Identity verification may be deferred for accounts below the cumulative PHONE limit.
         final tier = ref.read(accountLimitProvider).value?.tier;
         final idDone = tier != null && tier != KycTier.phone;
-        if (authState is SignedIn && authState.requiresPasswordSetup && (idDone || path == createPasswordPath)) {
+        if (authState is SignedIn &&
+            authState.requiresPasswordSetup &&
+            path != verifyIdPath) {
           if (path == createPasswordPath) return null;
-          if (ref.read(abroadSignupProvider) != null) return BankCheckRoute(redirectTo: intentPath).location;
+          if (ref.read(abroadSignupProvider) != null)
+            return BankCheckRoute(redirectTo: intentPath).location;
           final phone = authState.identity?.phoneNumber ?? '';
-          return CreatePasswordRoute(phoneNumber: phone, redirectTo: intentPath).location;
+          return CreatePasswordRoute(
+            phoneNumber: phone,
+            redirectTo: intentPath,
+          ).location;
         }
-        if (authState is SignedIn && !authState.requiresPasswordSetup && path == successPath) return null;
+        if (authState is SignedIn &&
+            !authState.requiresPasswordSetup &&
+            path == successPath)
+          return null;
         // Abroad sign-up continues with the ₦50 bank check and device lock after the ID step.
-        final passwordDone = authState is SignedIn && !authState.requiresPasswordSetup;
+        final passwordDone =
+            authState is SignedIn && !authState.requiresPasswordSetup;
         final next = idDone || passwordDone ? successPath : verifyIdPath;
-        if (intentPath != null && intentPath.isNotEmpty) return '$next?redirectTo=${Uri.encodeComponent(intentPath)}';
+        if (intentPath != null && intentPath.isNotEmpty)
+          return '$next?redirectTo=${Uri.encodeComponent(intentPath)}';
         return next;
       }
 
@@ -97,18 +143,31 @@ GoRouter router(Ref ref) {
       final bioSetting = ref.read(biometricEnabledProvider);
       final bioOn = bioSetting.hasError || (bioSetting.value ?? false);
       if (bioOn && !ref.read(sessionUnlockedProvider) && path != '/unlock') {
-        return QuickUnlockRoute(redirectTo: path == const SplashRoute().location ? null : state.uri.toString()).location;
+        return QuickUnlockRoute(
+          redirectTo: path == const SplashRoute().location
+              ? null
+              : state.uri.toString(),
+        ).location;
       }
 
       if (pendingRoute != null) {
-        Future.microtask(() => ref.read(pendingRouteProvider.notifier).consume());
+        Future.microtask(
+          () => ref.read(pendingRouteProvider.notifier).consume(),
+        );
         return pendingRoute;
       }
       if (isDeepLink(path) || isAbroadSetup(path)) return null;
-      if (guest) Future.microtask(() => ref.read(guestModeProvider.notifier).exit());
+      if (guest)
+        Future.microtask(() => ref.read(guestModeProvider.notifier).exit());
 
-      final onGuestPage = path == const SplashRoute().location || (isPublicPath(path) && path != '/unlock') || path == successPath;
-      if (onGuestPage) return (intentPath != null && intentPath.isNotEmpty) ? intentPath : HomeRoute().location;
+      final onGuestPage =
+          path == const SplashRoute().location ||
+          (isPublicPath(path) && path != '/unlock') ||
+          path == successPath;
+      if (onGuestPage)
+        return (intentPath != null && intentPath.isNotEmpty)
+            ? intentPath
+            : HomeRoute().location;
       return null;
     },
   );

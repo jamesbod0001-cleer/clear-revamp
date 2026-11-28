@@ -5,7 +5,7 @@ import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class TrustScoreFactors {
   const TrustScoreFactors({
@@ -73,13 +73,13 @@ class TrustScoreExplainerSheet extends StatelessWidget {
         Text(l10n.trustScoreExplainer,
             style: context.typo.bodyMedium.copyWith(color: context.color.grey800, fontWeight: AppFontWeights.regular)),
         Gap(Dimens.spacing.sp8),
-        row(PhosphorIcons.handshake(PhosphorIconsStyle.duotone), l10n.successfulAgreements, '${factors.completedAgreements}'),
+        row(PhosphorIconsDuotone.handshake, l10n.successfulAgreements, '${factors.completedAgreements}'),
         Divider(height: 1, color: context.color.outline),
-        row(PhosphorIcons.timer(PhosphorIconsStyle.duotone), l10n.releasedOnTime, '${(factors.onTimeReleaseRate * 100).round()}%'),
+        row(PhosphorIconsDuotone.timer, l10n.releasedOnTime, '${(factors.onTimeReleaseRate * 100).round()}%'),
         Divider(height: 1, color: context.color.outline),
-        row(PhosphorIcons.flag(PhosphorIconsStyle.duotone), l10n.disputesLost, '${factors.disputesLost}'),
+        row(PhosphorIconsDuotone.flag, l10n.disputesLost, '${factors.disputesLost}'),
         Divider(height: 1, color: context.color.outline),
-        row(PhosphorIcons.identificationCard(PhosphorIconsStyle.duotone), l10n.emailVerified,
+        row(PhosphorIconsDuotone.identificationCard, l10n.emailVerified,
             factors.isEmailVerified ? l10n.yes : l10n.no),
         Gap(Dimens.spacing.sp16),
         if (!factors.isEmailVerified && onVerifyEmail != null) ...[

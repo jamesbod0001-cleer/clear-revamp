@@ -10,7 +10,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// v6 · F6 trusted person on the ground.
 final _ink = AppColors.grey1000, _muted = AppColors.grey600, _navy = AppColors.secondary, _mint = AppColors.primary, _red = AppColors.error;
@@ -31,13 +31,13 @@ class TrustedPersonCard extends ConsumerWidget {
       data: (t) {
         if (t == null) {
           return _Box(onTap: onSetup, child: Row(children: [
-            _Ico(PhosphorIcons.userFocus(PhosphorIconsStyle.fill), AppColors.infoLight, _navy),
+            _Ico(PhosphorIconsFill.userFocus, AppColors.infoLight, _navy),
             SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr.notInNigeriaRightNow, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               Text(tr.letSomeoneYouTrustReceiveAnd, style: TextStyle(fontSize: 12, color: _muted)),
             ])),
-            PhosphorIcon(PhosphorIcons.caretRight(PhosphorIconsStyle.bold), color: AppColors.grey400),
+            PhosphorIcon(PhosphorIconsBold.caretRight, color: AppColors.grey400),
           ]));
         }
         final status = switch (t.status) {
@@ -144,7 +144,7 @@ class TrustedPersonSetupScreen extends HookConsumerWidget {
         Container(
           padding: EdgeInsets.all(12), decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            PhosphorIcon(PhosphorIcons.eyeSlash(PhosphorIconsStyle.fill), size: 18, color: AppColors.blue800), SizedBox(width: 10),
+            PhosphorIcon(PhosphorIconsFill.eyeSlash, size: 18, color: AppColors.blue800), SizedBox(width: 10),
             Expanded(child: Text(tr.noAppNeededWeSendThem, style: TextStyle(fontSize: 12, height: 1.45, color: AppColors.blue800))),
           ]),
         ),
@@ -209,14 +209,14 @@ class TrustedLinkScreen extends HookWidget {
       body: SafeArea(child: v == null
           ? Center(child: error.value != null ? Padding(padding: const EdgeInsets.all(24), child: Text(error.value!, textAlign: TextAlign.center)) : const CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 28), children: [
-              Row(children: [PhosphorIcon(PhosphorIcons.sealCheck(PhosphorIconsStyle.fill), size: 14, color: AppColors.success), const SizedBox(width: 6), Text(tr.cleerProtectedDelivery, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.success))]),
+              Row(children: [PhosphorIcon(PhosphorIconsFill.sealCheck, size: 14, color: AppColors.success), const SizedBox(width: 6), Text(tr.cleerProtectedDelivery, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.success))]),
               const SizedBox(height: 6),
               Text(tr.hi('${v['firstName']}'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               Text(tr.askedYouToReceiveTheFrom('${owner}', '${v['item']}', '${v['sellerFirstName'] ?? tr.theSeller}', '${amount}'), style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.grey800)),
               const SizedBox(height: 14),
               if (done) _Box(child: Column(children: [
-                PhosphorIcon(status == 'REPORTED' ? PhosphorIcons.warningCircle(PhosphorIconsStyle.fill) : PhosphorIcons.checkCircle(PhosphorIconsStyle.fill), size: 40, color: status == 'REPORTED' ? _red : AppColors.green700),
+                PhosphorIcon(status == 'REPORTED' ? PhosphorIconsFill.warningCircle : PhosphorIconsFill.checkCircle, size: 40, color: status == 'REPORTED' ? _red : AppColors.green700),
                 const SizedBox(height: 8),
                 Text(status == 'REPORTED' ? tr.reportSentTo('${owner}') : v['canRelease'] == true ? tr.doneReleased('${amount}') : tr.thanks('${v['firstName']}'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
@@ -261,7 +261,7 @@ class TrustedLinkScreen extends HookWidget {
                     ChoiceChip(label: Text(r), selected: reason.value == r, onSelected: (_) => reason.value = r, showCheckmark: false, selectedColor: _red, labelStyle: TextStyle(color: reason.value == r ? Colors.white : _ink)),
                 ]),
                 const SizedBox(height: 10),
-                OutlinedButton.icon(onPressed: busy.value || photos.value.length >= 5 ? null : addPhoto, icon: PhosphorIcon(PhosphorIcons.camera(PhosphorIconsStyle.bold)), label: Text(photos.value.isEmpty ? tr.addPhotos : tr.photoAdded('${photos.value.length}', '${photos.value.length == 1 ? '' : 's'}'))),
+                OutlinedButton.icon(onPressed: busy.value || photos.value.length >= 5 ? null : addPhoto, icon: PhosphorIcon(PhosphorIconsBold.camera), label: Text(photos.value.isEmpty ? tr.addPhotos : tr.photoAdded('${photos.value.length}', '${photos.value.length == 1 ? '' : 's'}'))),
                 const SizedBox(height: 8),
                 Text(tr.donTGiveTheCodeKeep, style: TextStyle(fontSize: 12, color: _muted)),
                 const SizedBox(height: 10),

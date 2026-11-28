@@ -8,7 +8,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Route: BusShipmentRoute (/agreements/details/:id/delivery/bus). Seller only.
 /// Required: bus company, destination park, waybill number + photo, ≥1 sealed-package photo.
@@ -57,7 +57,7 @@ class BusShipmentScreen extends HookConsumerWidget {
           margin: const EdgeInsets.only(bottom: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: done ? context.color.primary : context.color.outline)),
           child: ListTile(
-            leading: PhosphorIcon(done ? PhosphorIcons.checkCircle(PhosphorIconsStyle.fill) : icon, color: done ? context.color.primary : context.color.secondary),
+            leading: PhosphorIcon(done ? PhosphorIconsFill.checkCircle : icon, color: done ? context.color.primary : context.color.secondary),
             title: Row(children: [Flexible(child: Text(title)), if (tag != null) ...[const Gap(6), Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: context.color.grayComponent, borderRadius: BorderRadius.circular(6)), child: Text(tag, style: context.typo.labelSmall))]]),
             subtitle: Text(sub),
             trailing: uploading.value == title ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.chevron_right),
@@ -79,11 +79,11 @@ class BusShipmentScreen extends HookConsumerWidget {
         const Gap(16),
         Text(tr.proof, style: context.typo.titleMedium),
         const Gap(8),
-        proofTile(icon: PhosphorIcons.package(PhosphorIconsStyle.duotone), title: tr.sealedPackagePhotos, sub: packKeys.value.isEmpty ? tr.requiredShowTheItemThenThe : '${packKeys.value.length} added', done: packKeys.value.isNotEmpty,
+        proofTile(icon: PhosphorIconsDuotone.package, title: tr.sealedPackagePhotos, sub: packKeys.value.isEmpty ? tr.requiredShowTheItemThenThe : '${packKeys.value.length} added', done: packKeys.value.isNotEmpty,
             onTap: () => withUpload(tr.sealedPackagePhotos, () async { final k = await pickAndUploadPhotos(context, ref, scope: 'packing'); if (k != null) packKeys.value = [...packKeys.value, ...k]; })),
-        proofTile(icon: PhosphorIcons.receipt(PhosphorIconsStyle.duotone), title: tr.waybillPhoto, sub: tr.requiredTheTicketTheParkGave, done: waybillKey.value != null,
+        proofTile(icon: PhosphorIconsDuotone.receipt, title: tr.waybillPhoto, sub: tr.requiredTheTicketTheParkGave, done: waybillKey.value != null,
             onTap: () => withUpload(tr.waybillPhoto, () async { final k = await pickAndUploadPhotos(context, ref, scope: 'waybill', max: 1); if (k != null && k.isNotEmpty) waybillKey.value = k.first; })),
-        proofTile(icon: PhosphorIcons.videoCamera(PhosphorIconsStyle.duotone), title: tr.packingVideo, tag: 'RECOMMENDED', sub: tr.oneTakeShowTheItemWorking, done: videoKey.value != null,
+        proofTile(icon: PhosphorIconsDuotone.videoCamera, title: tr.packingVideo, tag: 'RECOMMENDED', sub: tr.oneTakeShowTheItemWorking, done: videoKey.value != null,
             onTap: () => withUpload(tr.packingVideo, () async {
               final v = await ImagePicker().pickVideo(source: ImageSource.camera, maxDuration: const Duration(minutes: 2));
               if (v != null) videoKey.value = await ref.uploadProof(v, folder: 'deliveries', scope: 'packing-video');

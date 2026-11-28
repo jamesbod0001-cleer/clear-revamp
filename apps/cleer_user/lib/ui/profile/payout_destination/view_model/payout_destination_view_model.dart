@@ -5,7 +5,6 @@ import 'package:cleer/domain/use_cases/payout_destination/payout_destination_use
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:command_it/command_it.dart';
-import 'package:result_dart/result_dart.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'payout_destination_view_model.g.dart';
@@ -111,8 +110,8 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
               "Name Mismatch: App ($fullName) vs Bank ($resolveAccountName)",
             );
             throw DataFailure.unknown(
-              message:
-                  tr.theResolvedAccountNameDoesNot('${resolveAccountName}'),
+              // Never show the holder's name: it may be a stranger's account.
+              message: tr.theResolvedAccountNameDoesNot,
             );
           }
 
@@ -171,21 +170,9 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
     final user = ref.read(userProfileProvider).value;
     if (user == null) throw DataFailure.notFound();
     _log.info("Creating payout destination");
-    late ResultDart<PayoutDestination, DataFailure> result;
-    if (AppConfig.isLive) {
-      result = await ref
-          .read(payoutDestinationUseCaseProvider.notifier)
-          .createPayoutDestination(payoutDestination.copyWith(user: user));
-    } else {
-      result = await ref
-          .read(payoutDestinationUseCaseProvider.notifier)
-          .createPayoutDestination(
-            payoutDestination.copyWith(
-              user: user,
-              accountName: '${user.firstName} ${user.lastName}',
-            ),
-          );
-    }
+    final result = await ref
+        .read(payoutDestinationUseCaseProvider.notifier)
+        .createPayoutDestination(payoutDestination.copyWith(user: user));
 
     return result.fold(
       (payoutDestination) {

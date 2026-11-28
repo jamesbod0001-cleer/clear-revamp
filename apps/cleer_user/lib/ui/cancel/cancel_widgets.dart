@@ -40,6 +40,25 @@ class AgreementCancelSection extends ConsumerWidget {
     final id = agreement.id!;
     final o = ref.watch(cancelOptionsProvider(id)).value;
     if (o == null) return const SizedBox.shrink();
+    // These options are fetched once, but the deal updates live (for example when the payment webhook funds it).
+    // If the live deal has moved past the before-payment stage, the fetched options are stale: refresh them and
+    // show nothing meanwhile, so a paid deal never shows "pay to lock it in".
+    const beforePayment = {'AWAITING_RECIPIENT', 'AWAITING_FUNDING'};
+    final live = agreement.status;
+    if (beforePayment.contains(o.status) &&
+        live != AgreementStatus.awaitingRecipient && live != AgreementStatus.awaitingFunding) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) ref.invalidate(cancelOptionsProvider(id));
+      });
+      return const SizedBox.shrink();
+    }
+    if (o.lateBookingCancelled) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _Card(tone: _Tone.info, icon: Icons.event_busy_outlined, title: tr.businessBookingCancelled,
+          body: tr.businessBookingLateCancelResult),
+        if (o.isBuyer) RefundStatusTile(agreementId: id),
+      ]);
+    }
     final req = o.request;
     final cards = <Widget>[
       // ---- before payment ----
@@ -49,7 +68,7 @@ class AgreementCancelSection extends ConsumerWidget {
       if (o.status == 'AWAITING_FUNDING' && o.isBuyer && o.acceptedAt != null)
         _Card(tone: _Tone.good, icon: Icons.check_circle, title: tr.sellerAcceptedPayToLockIt,
           body: tr.payWithin48HoursYourMoney('${_left(o.payBy)}'),
-          primary: (tr.pay('${_naira(agreement.amount ?? 0)}'), () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true,
+          primary: (tr.pay('${_naira(agreement.amount)}'), () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true,
             builder: (_) => Scaffold(appBar: AppBar(title: Text(tr.payIntoEscrow)), body: SafeArea(child: PaymentOrchestratorView(agreement: agreement))))))),
       if (o.status == 'AWAITING_FUNDING' && !o.isBuyer && o.acceptedAt != null)
         _Card(tone: _Tone.info, icon: Icons.hourglass_top, title: tr.waitingForTheBuyerToPay,
@@ -121,8 +140,10 @@ class AgreementCancelSection extends ConsumerWidget {
       onYes: () => _run(context, () => respondCancel(ref, agreement.id!, accept), accept ? tr.done : tr.requestDeclined));
 
   Future<void> _confirmCancelNow(BuildContext context, WidgetRef ref, CancelOptions o) {
-    final p = o.previews[o.canDecline ? 'SELLER_DECLINED' : 'BUYER_BEFORE_ACCEPT'];
-    final body = o.canDecline
+    final sellerCancelsBooking = o.cancelNowReason == 'SELLER_CANCEL';
+    final buyerCancelsLate = o.cancelNowReason == 'BUYER_LATE_BOOKING_CANCEL';
+    final p = o.previews[sellerCancelsBooking ? 'SELLER_CANCEL' : o.canDecline ? 'SELLER_DECLINED' : 'BUYER_BEFORE_ACCEPT'];
+    final body = buyerCancelsLate ? tr.businessBookingLateCancelConfirm : o.canDecline || sellerCancelsBooking
         ? tr.theBuyerGetsBackIncludingThe('${_naira(p?.refund ?? o.paid)}')
         : o.paid > 0 && p != null
             ? tr.youGetBackThePaymentFee('${_naira(p.refund)}', '${_naira(p.feeKept)}')

@@ -17,7 +17,7 @@ class ManageNotificationsScreen extends HookConsumerWidget {
       if (busy.value) return;
       busy.value = true;
       try {
-        await runGrowth(ref.read(growthRepositoryProvider), 'notificationSet', {'channel': channel, 'enabled': enabled});
+        await runGrowth(ref.read(growthRepositoryProvider), channel == 'shops' ? 'shopRemindersSet' : 'notificationSet', {if (channel != 'shops') 'channel': channel, 'enabled': enabled});
         await ref.refresh(notificationSettingsProvider.future);
       } catch (e) {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
@@ -38,6 +38,14 @@ class ManageNotificationsScreen extends HookConsumerWidget {
             subtitle: s.available[channel] == true ? null : Text(tr.notificationChannelUnavailable),
             value: s.preferences[channel] ?? false,
             onChanged: busy.value || s.available[channel] != true ? null : (value) => guestGuard(context, ref, () => save(channel, value)),
+          ),
+          const Divider(height: 32),
+          SwitchListTile(
+            key: const ValueKey('notification-shops'), contentPadding: EdgeInsets.zero,
+            title: Text(tr.shopRemindersTitle),
+            subtitle: Text(tr.shopRemindersHelp),
+            value: s.shopReminders,
+            onChanged: busy.value ? null : (value) => guestGuard(context, ref, () => save('shops', value)),
           ),
           if (busy.value) const LinearProgressIndicator(),
         ]),

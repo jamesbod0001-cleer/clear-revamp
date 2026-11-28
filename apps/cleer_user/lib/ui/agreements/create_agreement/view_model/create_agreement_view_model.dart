@@ -163,7 +163,7 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
     final currentState = state.value;
     if (currentState == null) return null;
     String? error;
-    final formData = state.value!.formData;
+    final formData = currentState.formData;
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       final result = await ref
@@ -173,7 +173,7 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
       return await result.fold(
         (agreement) {
           _log.info('Agreement initiated successfully');
-          return state.value!.copyWith(
+          return currentState.copyWith(
             agreement: agreement,
             // v7: nobody pays until both sides agree. Buyer-created agreements go to the seller first;
             // the buyer pays from Agreement details once the seller accepts (48h window).
@@ -187,6 +187,10 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
         },
       );
     });
+    if (state.hasError) {
+      error = failureText(state.error!);
+      state = AsyncData(currentState);
+    }
     return error;
   }
 

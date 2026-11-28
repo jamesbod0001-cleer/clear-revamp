@@ -18,6 +18,9 @@ class ShareDeliveryInformationViewModel
     extends _$ShareDeliveryInformationViewModel {
   final _log = AmplifyLogger(tr.sharedeliveryinformationviewmodel);
 
+  ShareDeliveryInformationState? _lastState;
+  ShareDeliveryInformationState get _current => state.value ?? _lastState ?? ShareDeliveryInformationState(formData: ShareDeliveryInformationFormData.empty());
+
   @override
   FutureOr<ShareDeliveryInformationState> build(String agreementId) {
     pickAndProcessEvidenceImages = Command.createAsyncNoResult(
@@ -81,10 +84,10 @@ class ShareDeliveryInformationViewModel
     }
 
     state = AsyncData(
-      state.requireValue.copyWith(
-        formData: state.requireValue.formData.copyWith(
+      _current.copyWith(
+        formData: _current.formData.copyWith(
           evidenceImages: [
-            ...state.requireValue.formData.evidenceImages,
+            ..._current.formData.evidenceImages,
             ...processedImages,
           ],
         ),
@@ -94,12 +97,12 @@ class ShareDeliveryInformationViewModel
 
   void removeImage(int index) {
     List<ProcessImageDomainResult> selectedImages = [
-      ...state.requireValue.formData.evidenceImages,
+      ..._current.formData.evidenceImages,
     ];
     selectedImages.removeAt(index);
     state = AsyncValue.data(
-      state.requireValue.copyWith(
-        formData: state.requireValue.formData.copyWith(
+      _current.copyWith(
+        formData: _current.formData.copyWith(
           evidenceImages: selectedImages,
         ),
       ),
@@ -111,10 +114,12 @@ class ShareDeliveryInformationViewModel
       'Attempting to save sharing delivery details for agreement: $agreementId',
     );
 
-    final formData = state.requireValue.formData;
+    final formData = _current.formData;
 
     final keepAliveLink = ref.keepAlive();
 
+    if (state.isLoading) return;
+    _lastState = _current;
     state = const AsyncValue.loading();
 
     try {
@@ -187,6 +192,7 @@ class ShareDeliveryInformationViewModel
 
       updateAgreementResult.fold(
         (updatedAgreement) {
+          state = AsyncData(_current);
           _log.info(
             'Successfully updated agreement $agreementId with sharing delivery details',
           );
@@ -210,6 +216,8 @@ class ShareDeliveryInformationViewModel
 
     // Prevent premature disposal when the parent widget unmounts this card
     final keepAliveLink = ref.keepAlive();
+    if (state.isLoading) return;
+    _lastState = _current;
     state = const AsyncValue.loading();
 
     try {
@@ -241,6 +249,7 @@ class ShareDeliveryInformationViewModel
 
       updateAgreementResult.fold(
         (updatedAgreement) {
+          state = AsyncData(_current);
           _log.info(
             'Successfully skipped sharing delivery details for agreement $agreementId',
           );
@@ -263,9 +272,9 @@ class ShareDeliveryInformationViewModel
   }
 
   void onFormChanged(ShareDeliveryInformationFormData formData) {
-    if (state.hasValue) {
+    if (!state.isLoading) {
       _log.info('ShareDeliveryInformation form changed: $formData');
-      state = AsyncValue.data(state.value!.copyWith(formData: formData));
+      state = AsyncValue.data(_current.copyWith(formData: formData));
     }
   }
 }

@@ -44,7 +44,7 @@ Future<String> sendAgreementReminder(GrowthRepository repo, String agreementId) 
 /// v1 — call from ActivityTimelineScreen on open so the bell badge clears.
 Future<void> markActivitiesRead(GrowthRepository repo) => runGrowth(repo, 'markActivitiesRead');
 
-/// Referral code captured from cleer.ng/r/:code, used once on the registration success screen.
+/// Referral code captured from cleerpayments.com/r/:code, used once on the registration success screen.
 class PendingReferralCode extends Notifier<String?> {
   @override
   String? build() => null;
@@ -87,11 +87,29 @@ extension ProofUpload on WidgetRef {
 }
 
 // ---------------- Delivery ----------------
+/// The separate escrow for a rider's fee. Only the person who ordered the rider receives it.
+class RiderPayment {
+  const RiderPayment({required this.id, required this.amount, required this.status});
+  final String id;
+  final double amount;
+  final String status;
+  bool get awaitingRider => status == 'AWAITING_RECIPIENT';
+  bool get awaitingFunding => status == 'AWAITING_FUNDING';
+  static RiderPayment? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'], amount = json['amount'], status = json['status'];
+    if (id is! String || amount is! num || status is! String) return null;
+    return RiderPayment(id: id, amount: amount.toDouble(), status: status);
+  }
+}
+
 class DeliveryState {
-  const DeliveryState({this.shipment, this.events = const []});
+  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false});
   final Shipment? shipment;
   final List<DeliveryEvent> events;
-  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events);
+  final RiderPayment? riderPayment;
+  final bool canExtendInspection;
+  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection);
 }
 
 @riverpod
@@ -117,7 +135,9 @@ class AgreementDelivery extends _$AgreementDelivery {
   Future<DeliveryState> _load(String id) async {
     final m = (await ref.read(deliveryRepositoryProvider).action(id, 'get')).getOrThrow();
     return DeliveryState(shipment: m['shipment'] == null ? null : Shipment.fromJson(Map<String, dynamic>.from(m['shipment'])),
-      events: ((m['events'] as List?) ?? []).map((e) => DeliveryEvent.fromJson(Map<String, dynamic>.from(e))).toList()..sort((a, b) => a.occurredAt.compareTo(b.occurredAt)));
+      events: ((m['events'] as List?) ?? []).map((e) => DeliveryEvent.fromJson(Map<String, dynamic>.from(e))).toList()..sort((a, b) => a.occurredAt.compareTo(b.occurredAt)),
+      riderPayment: RiderPayment.fromJson(m['riderPayment']),
+      canExtendInspection: m['canExtendInspection'] == true);
   }
   Future<Map<String, dynamic>> run(String action, [Map<String, dynamic> payload = const {}]) async {
     final out = (await ref.read(deliveryRepositoryProvider).action(agreementId, action, payload)).getOrThrow();

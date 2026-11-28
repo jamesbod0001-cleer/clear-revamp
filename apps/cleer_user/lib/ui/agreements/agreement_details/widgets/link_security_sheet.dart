@@ -4,7 +4,7 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Initiator-only controls for a pending agreement link: lock, single-use, expiry,
 /// activity log and revoke / regenerate. Wire callbacks to the new mutations.
@@ -42,9 +42,9 @@ class LinkSecuritySheet extends StatelessWidget {
       const Gap(4),
       Text(tr.onlyTheRightPersonCanOpen, style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
       const Gap(12),
-      row(PhosphorIcons.lockKey(PhosphorIconsStyle.fill), tr.lockedToTheirNumber, tr.onlyCanAccept('${lockedToMasked}'), tr.one0049),
-      row(PhosphorIcons.numberCircleOne(), tr.singleUse, tr.stopsWorkingOnceAccepted, tr.one0049),
-      row(PhosphorIcons.eyeSlash(), tr.detailsHiddenUntilVerified, tr.previewShowsFirstNameAmountRange, tr.always),
+      row(PhosphorIconsFill.lockKey, tr.lockedToTheirNumber, tr.onlyCanAccept('${lockedToMasked}'), tr.one0049),
+      row(PhosphorIconsRegular.numberCircleOne, tr.singleUse, tr.stopsWorkingOnceAccepted, tr.one0049),
+      row(PhosphorIconsRegular.eyeSlash, tr.detailsHiddenUntilVerified, tr.previewShowsFirstNameAmountRange, tr.always),
       const Gap(8),
       Text(tr.linkActivity, style: context.typo.bodySmall.copyWith(color: context.color.grey500, letterSpacing: 1)),
       const Gap(6),
@@ -57,7 +57,7 @@ class LinkSecuritySheet extends StatelessWidget {
       OutlinedButton.icon(
         style: OutlinedButton.styleFrom(foregroundColor: context.color.error, side: BorderSide(color: context.color.errorLight)),
         onPressed: isRevoked ? onRegenerate : onRevoke,
-        icon: PhosphorIcon(PhosphorIcons.linkBreak(PhosphorIconsStyle.bold)),
+        icon: PhosphorIcon(PhosphorIconsBold.linkBreak),
         label: Text(isRevoked ? tr.createANewLink : tr.revokeThisLink),
       ),
       const Gap(16),

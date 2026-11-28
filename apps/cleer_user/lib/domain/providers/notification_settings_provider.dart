@@ -4,10 +4,12 @@ import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class NotificationSettings {
-  const NotificationSettings(this.preferences, this.available);
+  const NotificationSettings(this.preferences, this.available, {this.shopReminders = true});
   final Map<String, bool> preferences, available;
+  /// Warm-lead reminders from shops the person showed interest in.
+  final bool shopReminders;
   factory NotificationSettings.fromJson(Map<String, dynamic> json) => NotificationSettings(
-    Map<String, bool>.from(json['preferences'] as Map), Map<String, bool>.from(json['available'] as Map));
+    Map<String, bool>.from(json['preferences'] as Map), Map<String, bool>.from(json['available'] as Map), shopReminders: json['shopReminders'] != false);
 }
 
 final notificationSettingsProvider = FutureProvider<NotificationSettings>((ref) async {

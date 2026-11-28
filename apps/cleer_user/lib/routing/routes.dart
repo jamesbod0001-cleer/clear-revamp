@@ -1,13 +1,19 @@
+import 'package:cleer/ui/badge/widgets/badge_proto_screen.dart';
+import 'package:cleer/ui/storefront/proto/store_proto_screen.dart';
+import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
+import 'package:cleer/ui/trust/trust_screens.dart';
+import 'package:cleer/ui/business/widgets/business_books_screen.dart';
+import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
 import 'package:cleer/ui/home/activity_timeline/widgets/activity_details_screen.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
+import 'package:cleer/ui/abroad/abroad_buying_screen.dart';
 import 'package:cleer/ui/auth/abroad/abroad_signup_screens.dart';
 import 'package:cleer/ui/profile/account_security/widgets/signed_in_devices_screen.dart';
 import 'package:cleer/ui/policies/policy_screens.dart';
 import 'package:cleer/ui/statements/statement_screens.dart';
 import 'package:cleer/ui/trusted/trusted_person_screens.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
-import 'package:cleer/domain/providers/wallet/wallet_provider.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
 import 'package:cleer/ui/badge/widgets/seller_badge_screen.dart';
 import 'package:cleer/ui/chat/widgets/agreement_chat_screen.dart';
@@ -25,6 +31,8 @@ import 'package:cleer/ui/preview/preview_intro_screen.dart';
 import 'package:cleer/ui/referrals/widgets/referrals_screen.dart';
 import 'package:cleer/ui/security/verify_link/verify_link_screen.dart';
 import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart';
+import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart';
+import 'package:cleer/ui/security/scam_shield/scam_shield_screen.dart';
 import 'package:cleer/ui/storefront/widgets/public_storefront_screen.dart';
 import 'package:cleer/ui/support/widgets/support_chat_screen.dart';
 import 'package:cleer/ui/wallet/widgets/wallet_screen.dart';
@@ -163,7 +171,11 @@ class LoginRoute extends GoRouteData with $LoginRoute {
 class ForgotPasswordRoute extends GoRouteData with $ForgotPasswordRoute {
   ForgotPasswordRoute();
   @override
-  Widget build(BuildContext context, GoRouterState state) => ForgotPasswordScreen();
+  Page<void> buildPage(BuildContext context, GoRouterState state) => MaterialPage<void>(
+    key: state.pageKey,
+    restorationId: state.pageKey.value,
+    child: const ForgotPasswordScreen(),
+  );
 }
 
 @TypedGoRoute<CreateAccountRoute>(path: '/create_account')
@@ -241,10 +253,25 @@ class PublicStorefrontRoute extends GoRouteData with $PublicStorefrontRoute {
   final String handle;
   const PublicStorefrontRoute({required this.handle});
   @override
-  Widget build(BuildContext context, GoRouterState state) => PublicStorefrontScreen(handle: handle);
+  Widget build(BuildContext context, GoRouterState state) => PublicStorefrontScreen(
+        handle: handle,
+        fromBadge: state.uri.queryParameters['from'] == 'badge',
+        listingId: state.uri.queryParameters['listing'],
+      );
 }
 
-/// cleer.ng/r/:code — remember the referral code, then sign up (or go home if already signed in).
+@TypedGoRoute<NearbyStorefrontsRoute>(path: '/nearby')
+class NearbyStorefrontsRoute extends GoRouteData with $NearbyStorefrontsRoute {
+  const NearbyStorefrontsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => NearbyStorefrontsScreen(
+        initialQuery: state.uri.queryParameters['q'],
+        startVoice: state.uri.queryParameters['voice'] == '1',
+      );
+}
+
+/// cleerpayments.com/r/:code — remember the referral code, then sign up (or go home if already signed in).
 @TypedGoRoute<ReferralLinkRoute>(path: '/r/:code')
 class ReferralLinkRoute extends GoRouteData with $ReferralLinkRoute {
   final String code;
@@ -256,6 +283,29 @@ class ReferralLinkRoute extends GoRouteData with $ReferralLinkRoute {
   }
   @override
   Widget build(BuildContext context, GoRouterState state) => const SizedBox.shrink();
+}
+
+/// Scam shield: check a person, payment alerts, always-on protection.
+@TypedGoRoute<ScamShieldRoute>(path: '/shield')
+class ScamShieldRoute extends GoRouteData with $ScamShieldRoute {
+  const ScamShieldRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ScamShieldScreen();
+}
+
+@TypedGoRoute<AbroadBuyingRoute>(path: '/abroad')
+class AbroadBuyingRoute extends GoRouteData with $AbroadBuyingRoute {
+  const AbroadBuyingRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const AbroadBuyingScreen();
+}
+
+/// The free checker anyone can open without an account (shared as cleer.ng/check).
+@TypedGoRoute<ScamCheckRoute>(path: '/check')
+class ScamCheckRoute extends GoRouteData with $ScamCheckRoute {
+  const ScamCheckRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ScamShieldScreen(publicChecker: true);
 }
 
 @TypedGoRoute<VerifyLinkRoute>(path: '/verify_link')
@@ -298,10 +348,17 @@ class VerifyLinkRoute extends GoRouteData with $VerifyLinkRoute {
         TypedGoRoute<PaymentLinksRoute>(path: 'payment_links', routes: [TypedGoRoute<PaymentLinkDetailRoute>(path: ':linkId')]),
         TypedGoRoute<WalletRoute>(path: 'wallet'),
         TypedGoRoute<LevelsRoute>(path: 'levels'),
+        TypedGoRoute<WhereMoneyIsRoute>(path: 'money_safety'),
+        TypedGoRoute<FeesDeadlinesRoute>(path: 'fees'),
+        TypedGoRoute<ComplaintRoute>(path: 'complaint'),
         TypedGoRoute<SellerBadgeRoute>(path: 'badge'),
         TypedGoRoute<VerifyIdentityRoute>(path: 'verify_id'),
         TypedGoRoute<BusinessVerificationRoute>(path: 'verify_business'),
         TypedGoRoute<StorefrontRoute>(path: 'storefront'),
+        TypedGoRoute<BusinessToolsRoute>(
+          path: 'business',
+          routes: [TypedGoRoute<BusinessBooksRoute>(path: 'books')],
+        ),
         TypedGoRoute<StatementsRoute>(path: 'statements', routes: [TypedGoRoute<StatementRoute>(path: ':month')]), // v6 F7
       ]),
     ]),
@@ -497,10 +554,25 @@ class WalletRoute extends GoRouteData with $WalletRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => kWalletEnabled
       ? const WalletScreen()
-      : Consumer(builder: (context, ref, _) => WalletComingSoonScreen(onNotifyMe: () async {
-          final msg = await ref.read(walletProvider.notifier).joinWaitlist().catchError((_) => 'Couldn’t save — try again');
-          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-        }));
+      : const WalletComingSoonScreen();
+}
+
+class WhereMoneyIsRoute extends GoRouteData with $WhereMoneyIsRoute {
+  const WhereMoneyIsRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const WhereMoneyIsScreen();
+}
+
+class FeesDeadlinesRoute extends GoRouteData with $FeesDeadlinesRoute {
+  const FeesDeadlinesRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const FeesDeadlinesScreen();
+}
+
+class ComplaintRoute extends GoRouteData with $ComplaintRoute {
+  const ComplaintRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ComplaintScreen();
 }
 
 class LevelsRoute extends GoRouteData with $LevelsRoute {
@@ -515,10 +587,12 @@ class LevelsRoute extends GoRouteData with $LevelsRoute {
 class SellerBadgeRoute extends GoRouteData with $SellerBadgeRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => Consumer(builder: (context, ref, _) {
+        // A seller with a real shop sees their own name and link; everyone else sees the prototype's sample shop.
         final s = ref.watch(myStorefrontProvider).value;
-        if (s == null) return const MyStorefrontScreen(); // badge needs a storefront
+        if (s == null) return const BadgeProtoScreen();
         final initials = s.name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
-        return SellerBadgeScreen(storeName: s.name, initials: initials, storeUrl: s.url);
+        final profile = ref.watch(sellerProfileProvider(s.handle)).value;
+        return BadgeProtoScreen(storeName: s.name, initials: initials, link: s.url.replaceFirst(RegExp(r'^https?://'), ''), trust: profile?.trust ?? 0, completed: profile?.completed ?? 0, stats: ['–', '${s.views}', '${profile?.completed ?? 0}']);
       });
 }
 
@@ -534,9 +608,25 @@ class BusinessVerificationRoute extends GoRouteData with $BusinessVerificationRo
   Widget build(BuildContext context, GoRouterState state) => const BusinessVerificationScreen();
 }
 
+class BusinessBooksRoute extends GoRouteData with $BusinessBooksRoute {
+  const BusinessBooksRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BusinessBooksScreen();
+}
+
+class BusinessToolsRoute extends GoRouteData with $BusinessToolsRoute {
+  const BusinessToolsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BusinessToolsScreen();
+}
+
 class StorefrontRoute extends GoRouteData with $StorefrontRoute {
   @override
-  Widget build(BuildContext context, GoRouterState state) => const MyStorefrontScreen();
+  Widget build(BuildContext context, GoRouterState state) => const StoreProtoScreen();
 }
 
 class ActivityDetailRoute extends GoRouteData with $ActivityDetailRoute {

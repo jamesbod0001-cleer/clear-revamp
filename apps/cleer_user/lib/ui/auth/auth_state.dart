@@ -32,7 +32,8 @@ extension AuthStateExtension on AuthState {
   };
 
   bool get isFullyAuthenticated => switch (this) {
-    SignedIn(isRegistrationComplete: true) => true,
+    SignedIn(isRegistrationComplete: true, requiresPasswordSetup: false) =>
+      true,
     _ => false,
   };
 

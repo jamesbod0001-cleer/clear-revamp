@@ -1,5 +1,6 @@
 import 'package:cleer/config/app_version_gate.dart';
 import 'package:cleer/app.dart';
+import 'package:cleer/ui/core/localization/app_language.dart';
 import 'package:cleer/config/amplify_setup.dart';
 import 'package:cleer/config/push_notifications_config.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
@@ -21,6 +22,7 @@ Future<void> main() async {
     return;
   }
   registerBackgroundNotificationHandler();
+  await loadSavedLanguage();
   await SentryFlutter.init((options) {
     options.dsn = const String.fromEnvironment('SENTRY_DSN'); // Empty turns reporting off.
     // Payment app: no user data, screenshots or session replay leave the device.

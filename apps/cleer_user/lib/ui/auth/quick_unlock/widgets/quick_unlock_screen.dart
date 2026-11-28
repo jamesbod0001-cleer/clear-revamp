@@ -10,7 +10,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Gap 16 — shown on cold start when a session exists and biometrics are enabled.
 /// Route: QuickUnlockRoute (/unlock). Router redirect: signed-in + biometricEnabled + !unlockedThisSession → /unlock.
@@ -76,7 +76,7 @@ class QuickUnlockScreen extends HookConsumerWidget {
                         ? [BoxShadow(color: context.color.primary.withValues(alpha: .12), spreadRadius: 14)]
                         : null,
                   ),
-                  child: Center(child: PhosphorIcon(PhosphorIcons.fingerprint(PhosphorIconsStyle.duotone), size: 44, color: context.color.primary)),
+                  child: Center(child: PhosphorIcon(PhosphorIconsDuotone.fingerprint, size: 44, color: context.color.primary)),
                 ),
               ),
               const Gap(16),

@@ -1,0 +1,315 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
+import 'package:cleer/ui/business/tools/real_tools.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/payment_links/widgets/create_payment_link_sheet.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/business/tools/biz_mode.dart';
+import 'package:cleer/ui/business/tools/proto_kit.dart';
+import 'package:cleer/ui/business/tools/tool_screens_a.dart';
+import 'package:cleer/ui/business/tools/tool_screens_b.dart';
+import 'package:cleer/ui/business/tools/tools_data.dart';
+import 'package:cleer/config/assets.gen.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:flutter/material.dart';
+import 'package:cleer/ui/business/tools/staff_tools.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+export 'package:cleer/ui/business/tools/biz_mode.dart';
+
+/// Opens a Business tools screen by its prototype key. The storefront lives here too.
+void openBusinessTool(BuildContext context, String key) {
+  if (key == 'store') {
+    StorefrontRoute().push(context);
+    return;
+  }
+  // Signed-in sellers get the real tools; the prototype demos are for preview mode only.
+  if (!ProviderScope.containerOf(context, listen: false).read(guestModeProvider)) {
+    _openRealTool(context, key);
+    return;
+  }
+  final Widget screen = switch (key) {
+    'auto' => const AutopilotToolScreen(),
+    'today' => const TodayToolScreen(open: openBusinessTool),
+    'customers' => const CustomersToolScreen(),
+    'promote' => const PromoteToolScreen(),
+    'supplier' => const SupplierToolScreen(),
+    'pre' => const PreOrderToolScreen(),
+    'voice' => const VoiceListingToolScreen(),
+    'warn' => const BuyerWarningsToolScreen(),
+    'stock' => const StockToolScreen(),
+    'books' => const BooksToolScreen(),
+    'statement' => const StatementToolScreen(),
+    'staff' => const StaffToolScreen(),
+    'booking' => const BookingToolScreen(),
+    'quote' => const QuoteToolScreen(),
+    'job' => const JobToolScreen(),
+    'deliver' => const DeliverToolScreen(),
+    'crypto' => const CryptoToolScreen(),
+    'split' => const SplitToolScreen(),
+    'plans' => const PlansToolScreen(),
+    'delivery' => const DeliveryPricesToolScreen(),
+    'track' => const TrackToolScreen(),
+    _ => const SizedBox.shrink(),
+  };
+  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+}
+
+/// Tools that run on real data for signed-in sellers, in the hub's order. USDT isn't built yet,
+/// so signed-in sellers don't see it.
+const realToolKeys = {'store', 'today', 'customers', 'staff', 'voice', 'promote', 'supplier', 'pre', 'warn', 'stock', 'delivery', 'track', 'split', 'books', 'statement', 'booking', 'plans', 'quote', 'job', 'deliver'};
+
+void _openRealTool(BuildContext context, String key) {
+  void hint(String text, VoidCallback go) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    go();
+  }
+
+  Widget? screen;
+  switch (key) {
+    case 'auto':
+      screen = const RealAutopilotScreen();
+    case 'today':
+      screen = const RealTodayScreen();
+    case 'customers':
+      screen = const RealCustomersScreen();
+    case 'staff':
+      screen = const RealStaffScreen();
+    case 'warn':
+      screen = const RealCheckBuyerScreen();
+    case 'promote':
+      SellerBadgeRoute().push(context);
+    case 'supplier':
+      hint('Send funds to your supplier and choose “In stages” to pay as each stage is done.', () => CreateAgreementRoute(type: AgreementType.send).push(context));
+    case 'voice':
+      hint('Tap Add product, then Describe it out loud.', () => StorefrontRoute().push(context));
+    case 'pre' || 'stock' || 'booking':
+      hint(key == 'pre' ? 'Add or edit a product and set a delivery date to take pre-orders.' : (key == 'booking' ? 'Add a service with a date and time to take bookings.' : 'Edit a product to change its stock.'), () => StorefrontRoute().push(context));
+    case 'delivery':
+      hint('Open a paid order and tap Mark as shipped to compare courier prices.', () => AgreementsRoute().push(context));
+    case 'track':
+      hint('Open a deal that is on the way to see and share its tracking.', () => AgreementsRoute().push(context));
+    case 'split':
+      hint('Open a funded deal and choose Split payout.', () => AgreementsRoute().push(context));
+    case 'job' || 'deliver':
+      hint('Open the deal to mark work done or see what is still locked.', () => AgreementsRoute().push(context));
+    case 'books':
+      const BusinessBooksRoute().push(context);
+    case 'statement':
+      const StatementsRoute().push(context);
+    case 'plans':
+      CreatePaymentLinkSheet.show(context, startAsMonthlyRetainer: true);
+    case 'quote':
+      CreateAgreementRoute(type: AgreementType.request).push(context);
+  }
+  if (screen != null) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen!));
+}
+
+/// Profile → Business tools. Laid out like the prototype's hub: greeting, business type, Autopilot, tool grid.
+class BusinessToolsScreen extends ConsumerWidget {
+  const BusinessToolsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(bizModeProvider);
+    final def = modeDefs[mode]!;
+    final flow = autoFlows[mode]!;
+    final user = ref.watch(userProfileProvider).value;
+    final first = (user?.firstName ?? '').trim(),
+        last = (user?.lastName ?? '').trim();
+    final initials = [
+      first,
+      last,
+    ].where((s) => s.isNotEmpty).map((s) => s[0].toUpperCase()).join();
+    final hour = DateTime.now().hour;
+    final part = hour < 12 ? 'morning' : (hour < 17 ? 'afternoon' : 'evening');
+    final guest = ref.watch(guestModeProvider);
+    final keys = def.$2.split(' ').where((k) => guest || realToolKeys.contains(k)).toList();
+    final rules = [
+      if (!guest)
+        for (final rule in realRules()) ref.watch(realRuleProvider(rule.$1)),
+    ];
+    final rulesOn = guest ? 3 : rules.where((rule) => rule.value == true).length;
+    final checkingRules = !guest && rules.any((rule) => !rule.hasValue || rule.hasError);
+    final autoOn = rulesOn > 0;
+    final autoHead = guest ? flow.head : realAutoHeadline(mode);
+    final autoSub = guest ? flow.sub : checkingRules ? 'Open Autopilot to check your rules.' : tr.bizAutoRulesOn(rulesOn);
+
+    return Scaffold(
+      backgroundColor: PC.page,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 34),
+              children: [
+                Row(
+                  children: [
+                    InkResponse(
+                      onTap: () => Navigator.of(context).maybePop(),
+                      radius: 22,
+                      child: const PhosphorIcon(
+                        PhosphorIconsRegular.arrowLeft,
+                        size: 22,
+                        color: PC.ink,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Assets.icons.cleerPrimaryLogo.svg(height: 22),
+                    const Spacer(),
+                    PAvatar(
+                      initials.isEmpty ? def.$4 : initials,
+                      bg: PC.sky,
+                      size: 36,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Good $part, ${first.isEmpty ? def.$3 : first}',
+                  style: pt(14, c: PC.slate),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Business tools',
+                  style: pt(26, w: w6, c: PC.navy, ls: -.02),
+                ),
+                const SizedBox(height: 16),
+                if (!guest) const StaffShopsCard(),
+                PPills(
+                  labels: [for (final m in BizMode.values) modeDefs[m]!.$1],
+                  index: mode.index,
+                  onPick: (i) => ref
+                      .read(bizModeProvider.notifier)
+                      .choose(BizMode.values[i]),
+                ),
+                const SizedBox(height: 16),
+                Material(
+                  color: PC.navy,
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => openBusinessTool(context, 'auto'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: autoOn ? PC.mint : PC.navySub,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                autoOn ? 'Autopilot is on' : checkingRules ? 'Check Autopilot' : 'Autopilot is off',
+                                style: pt(13, w: w6, c: autoOn ? PC.mint : PC.navySub),
+                              ),
+                              const Spacer(),
+                              const PhosphorIcon(
+                                PhosphorIconsBold.caretRight,
+                                size: 16,
+                                color: PC.navySub,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            autoHead,
+                            style: pt(20, w: w6, c: PC.page, ls: -.01, h: 1.25),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            autoSub,
+                            style: pt(13, c: PC.navyText, h: 1.45),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                for (var i = 0; i < keys.length; i += 2)
+                  Padding(
+                    padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: _ToolCard(toolKey: keys[i])),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: i + 1 < keys.length
+                                ? _ToolCard(toolKey: keys[i + 1])
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolCard extends StatelessWidget {
+  const _ToolCard({required this.toolKey});
+  final String toolKey;
+  @override
+  Widget build(BuildContext context) {
+    final t = toolDefs[toolKey]!;
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: PC.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openBusinessTool(context, toolKey),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 118),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: PC.blueBg,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Center(
+                    child: PhosphorIcon(t.$3, size: 21, color: PC.navy),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  t.$1,
+                  style: pt(14, w: w6, c: PC.navy, h: 1.25),
+                ),
+                const SizedBox(height: 10),
+                Text(t.$2, style: pt(12, c: PC.slate, h: 1.35)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

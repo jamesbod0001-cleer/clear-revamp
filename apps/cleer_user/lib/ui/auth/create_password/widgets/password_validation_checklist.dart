@@ -6,7 +6,7 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Gap 13 — rules start neutral (not ✕), turn green when met, plus a strength meter.
 class PasswordValidationChecklist extends HookWidget {
@@ -86,7 +86,7 @@ class _Rule extends StatelessWidget {
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 150),
           child: PhosphorIcon(
-            isMet ? PhosphorIcons.checkCircle(PhosphorIconsStyle.fill) : PhosphorIcons.circle(),
+            isMet ? PhosphorIconsFill.checkCircle : PhosphorIconsRegular.circle,
             key: ValueKey(isMet),
             size: Dimens.size.s16,
             color: isMet ? context.color.green850 : context.color.grey300,

@@ -13,7 +13,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/inspection_checks.dart';
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 
 /// v6 · Delivered-item card with buyer urgency (design: "Delivered · inspect").
 /// Green > ½ window, amber ½→⅙, red < ⅙. Shows deadline (Lagos + device time when different),
@@ -71,21 +75,60 @@ class DeliveredItemCard extends HookConsumerWidget {
     final reminders = CleerRules.remindersFor(window);
     String remLabel(Duration d) => d.inHours >= 1 ? '${d.inHours}h' : '${d.inMinutes}m';
 
+    final perishable = window <= CleerRules.inspectionPerishable;
+    final (items, tip) = inspectionChecks(inspectionKind(category: agreement.category, itemName: agreement.description.split(',').first, perishable: perishable));
     final body = switch (phase) {
       UrgencyPhase.paused => tr.cleerIsCheckingTheDeliveryNothing,
       UrgencyPhase.urgent => tr.littleTimeLeftIfSomethingS('${amount}', '${seller}'),
-      UrgencyPhase.soon => tr.openItAndRunTheQuick,
+      UrgencyPhase.soon => tip ?? tr.openItAndRunTheQuick,
       UrgencyPhase.closed => tr.noProblemWasReportedInTime,
-      UrgencyPhase.calm => window <= CleerRules.inspectionPerishable
+      UrgencyPhase.calm => perishable
           ? tr.perishablesHave2HoursFromDelivery
           : tr.youHaveHoursFromDeliveryChecking('${window.inHours}'),
     };
 
-    final items = [tr.matchesTheListingModelColourSize, tr.powersOnAndWorksAsDescribed, tr.noDamageMissingPartsOrSwaps];
     final allChecked = checks.value.length == items.length;
 
     TextStyle ts(double size, {FontWeight w = FontWeight.w400, Color c = AppColors.grey1000, double? h}) =>
         TextStyle(fontSize: size, fontWeight: w, color: c, height: h);
+    final itemName = agreement.description.split(',').first.trim();
+    final namedItem = itemName.isNotEmpty && itemName.length <= 28;
+    final title = switch (phase) {
+      UrgencyPhase.soon when namedItem => tr.checkYourNamedItemSoon(itemName),
+      UrgencyPhase.calm when namedItem => tr.checkYourNamedItemToday(itemName),
+      _ => p.title,
+    };
+    final delivery = ref.watch(agreementDeliveryProvider(agreement.id!)).value;
+    final canExtend = delivery?.canExtendInspection == true;
+    Future<void> moreTime() async {
+      if (!canExtend) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.detailsMoreTimeUsed)));
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(tr.detailsMoreTimeTitle),
+          content: Text(tr.detailsMoreTimeBody),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr.detailsMoreTimeConfirm)),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+      try {
+        await ref.read(agreementDeliveryProvider(agreement.id!).notifier).run('extendInspection');
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      }
+    }
+
+    final later = <(IconData, String, String, VoidCallback, bool)>[
+      (PhosphorIconsBold.clockClockwise, tr.detailsMoreTime, tr.detailsMoreTimeSub(seller), moreTime, canExtend || ref.watch(guestModeProvider)),
+      (PhosphorIconsBold.userCirclePlus, tr.detailsAskSomeone, tr.detailsAskSomeoneSub, () => TrustedPersonRoute(id: agreement.id!, $extra: agreement).push(context), true),
+      (PhosphorIconsBold.package, tr.detailsNotArrived, tr.detailsNotArrivedSub(seller), () => DisputeRoute(id: agreement.id!).push(context), true),
+    ];
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -101,7 +144,7 @@ class DeliveredItemCard extends HookConsumerWidget {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(p.eyebrow.toUpperCase(), style: ts(11, w: FontWeight.w700, c: p.accent).copyWith(letterSpacing: .9)),
             const SizedBox(height: 2),
-            Text(p.title, style: ts(16, w: FontWeight.w600, c: p.fg)),
+            Text(title, style: ts(16, w: FontWeight.w600, c: p.fg)),
             const SizedBox(height: 2),
             Text(body, style: ts(13, c: p.sub, h: 1.45)),
           ])),
@@ -111,11 +154,11 @@ class DeliveredItemCard extends HookConsumerWidget {
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr.reportAProblemBy, style: ts(12, c: AppColors.grey600)),
-              Text(paused || lagos == null ? tr.noDeadlineWhilePaused : '${fmt(lagos, lagosNow)} (Lagos)', style: ts(17, w: FontWeight.w600)),
+              Text(paused || lagos == null ? tr.noDeadlineWhilePaused : (showLocal ? '${fmt(lagos, lagosNow)} (Lagos)' : fmt(lagos, lagosNow)), style: ts(17, w: FontWeight.w600)),
               if (showLocal && !paused)
                 Text(tr.thatSWhereYouAre('${fmt(local!, now.value)}'), style: ts(12, c: AppColors.grey600)),
             ])),
-            Text(clock, style: ts(15, w: FontWeight.w600, c: p.accent).copyWith(fontFamily: tr.jetbrainsMono, fontFeatures: const [FontFeature.tabularFigures()])),
+            Text(clock, style: ts(15, w: FontWeight.w600, c: p.accent).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
           const SizedBox(height: 8),
           ClipRRect(
@@ -127,6 +170,7 @@ class DeliveredItemCard extends HookConsumerWidget {
           ),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const PhosphorIcon(PhosphorIconsBold.bellRinging, size: 13, color: AppColors.grey600),
             Text(tr.reminders, style: ts(11, c: AppColors.grey600)),
             for (final r in reminders)
               _chip(remLabel(r), sent: !paused && left <= r),
@@ -134,25 +178,59 @@ class DeliveredItemCard extends HookConsumerWidget {
         ])),
         const SizedBox(height: 12),
         _white(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text(tr.quickCheckBeforeYouRelease, style: ts(13, w: FontWeight.w600))),
-            Text(allChecked ? tr.allGood : '${checks.value.length} of ${items.length}',
-                style: ts(12, w: FontWeight.w600, c: allChecked ? AppColors.success : AppColors.grey600)),
-          ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+            child: Row(children: [
+              Expanded(child: Text(tr.quickCheckBeforeYouRelease, style: ts(13, w: FontWeight.w600))),
+              Text(allChecked ? tr.allGood : '${checks.value.length} of ${items.length}',
+                  style: ts(12, w: FontWeight.w600, c: allChecked ? AppColors.success : AppColors.grey600)),
+            ]),
+          ),
           for (var i = 0; i < items.length; i++)
             InkWell(
               onTap: () => checks.value = {...checks.value}..toggle(i),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF0F1F3)))),
                 child: Row(children: [
-                  PhosphorIcon(checks.value.contains(i) ? PhosphorIcons.checkSquare(PhosphorIconsStyle.fill) : PhosphorIcons.square(),
+                  PhosphorIcon(checks.value.contains(i) ? PhosphorIconsFill.checkSquare : PhosphorIconsRegular.square,
                       size: 20, color: checks.value.contains(i) ? AppColors.green700 : AppColors.grey300),
                   const SizedBox(width: 10),
                   Expanded(child: Text(items[i], style: ts(13, c: AppColors.grey800))),
                 ]),
               ),
             ),
-        ]), padding: const EdgeInsets.fromLTRB(12, 10, 12, 2)),
+        ]), padding: EdgeInsets.zero),
+        if (phase != UrgencyPhase.closed && !paused) ...[
+          const SizedBox(height: 12),
+          _white(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 6), child: Text(tr.detailsCantCheck, style: ts(13, w: FontWeight.w600))),
+            for (final lt in later)
+              InkWell(
+                onTap: () => guestGuard(context, ref, lt.$4),
+                child: Opacity(
+                  opacity: lt.$5 ? 1 : .5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF0F1F3)))),
+                    child: Row(children: [
+                      PhosphorIcon(lt.$1, size: 18, color: const Color(0xFF365287)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(lt.$2, style: ts(13, w: FontWeight.w600)),
+                          const SizedBox(height: 1),
+                          Text(lt.$3, style: ts(11, c: AppColors.grey600, h: 1.4)),
+                        ]),
+                      ),
+                      const SizedBox(width: 10),
+                      const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: Color(0xFFB3B5B3)),
+                    ]),
+                  ),
+                ),
+              ),
+          ]), padding: EdgeInsets.zero),
+        ],
         const SizedBox(height: 12),
         if (releasing)
           const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: CircularProgressIndicator()))
@@ -166,10 +244,9 @@ class DeliveredItemCard extends HookConsumerWidget {
                     backgroundColor: urgent ? Colors.white : AppColors.primary,
                     foregroundColor: AppColors.green1000,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    textStyle: ts(15, w: FontWeight.w600),
                   ),
                   onPressed: phase == UrgencyPhase.closed ? null : () => ReleaseFundsBottomSheet.show(context, agreement: agreement),
-                  child: Text(tr.releaseFundsaa89e),
+                  child: Text(tr.releaseFundsaa89e, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 ),
               ),
             ),
@@ -184,10 +261,9 @@ class DeliveredItemCard extends HookConsumerWidget {
                   minimumSize: const Size(0, 46),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  textStyle: ts(15, w: FontWeight.w600),
                 ),
                 onPressed: phase == UrgencyPhase.closed ? null : () => ReportIssueRoute(id: agreement.id!, $extra: agreement).push(context),
-                child: Text(tr.reportIssue),
+                child: Text(tr.reportIssue, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               ),
             ),
           ]),
@@ -202,11 +278,11 @@ class DeliveredItemCard extends HookConsumerWidget {
   }
 
   static PhosphorIconData _icon(UrgencyPhase ph) => switch (ph) {
-        UrgencyPhase.calm => PhosphorIcons.package(PhosphorIconsStyle.fill),
-        UrgencyPhase.soon => PhosphorIcons.hourglassMedium(PhosphorIconsStyle.fill),
-        UrgencyPhase.urgent => PhosphorIcons.warning(PhosphorIconsStyle.fill),
-        UrgencyPhase.paused => PhosphorIcons.pauseCircle(PhosphorIconsStyle.fill),
-        UrgencyPhase.closed => PhosphorIcons.lockSimpleOpen(PhosphorIconsStyle.fill),
+        UrgencyPhase.calm => PhosphorIconsFill.package,
+        UrgencyPhase.soon => PhosphorIconsFill.hourglassMedium,
+        UrgencyPhase.urgent => PhosphorIconsFill.warning,
+        UrgencyPhase.paused => PhosphorIconsFill.pauseCircle,
+        UrgencyPhase.closed => PhosphorIconsFill.lockSimpleOpen,
       };
 
   static Widget _white(Widget child, {EdgeInsets padding = const EdgeInsets.all(12)}) => Container(
@@ -220,7 +296,7 @@ class DeliveredItemCard extends HookConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 7),
         decoration: BoxDecoration(color: sent ? AppColors.grayComponent : AppColors.infoLight, borderRadius: BorderRadius.circular(10)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          PhosphorIcon(sent ? PhosphorIcons.check(PhosphorIconsStyle.bold) : PhosphorIcons.clock(PhosphorIconsStyle.bold),
+          PhosphorIcon(sent ? PhosphorIconsBold.check : PhosphorIconsBold.clock,
               size: 11, color: sent ? AppColors.grey600 : AppColors.blue800),
           const SizedBox(width: 3),
           Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: sent ? AppColors.grey600 : AppColors.blue800)),

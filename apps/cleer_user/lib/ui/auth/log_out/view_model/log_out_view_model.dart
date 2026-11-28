@@ -13,18 +13,24 @@ class LogOutViewModel extends _$LogOutViewModel {
   Future<void> build() async {}
 
   Future<void> logOut() async {
+    if (state.isLoading) return;
+    final pending = ref.keepAlive();
     _log.info("logging out...");
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      (await ref.read(authUseCaseProvider.notifier).signOut()).fold(
-        (onSuccess) {
-          _log.info("Log out successful");
-        },
-        (onFailure) {
-          _log.warn("Log out failed");
-          throw onFailure;
-        },
-      );
-    });
+    try {
+      state = const AsyncLoading();
+      state = await AsyncValue.guard(() async {
+        (await ref.read(authUseCaseProvider.notifier).signOut()).fold(
+          (onSuccess) {
+            _log.info("Log out successful");
+          },
+          (onFailure) {
+            _log.warn("Log out failed");
+            throw onFailure;
+          },
+        );
+      });
+    } finally {
+      pending.close();
+    }
   }
 }

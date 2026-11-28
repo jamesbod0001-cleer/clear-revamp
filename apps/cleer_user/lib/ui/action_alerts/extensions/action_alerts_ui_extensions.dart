@@ -8,7 +8,7 @@ import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// A simple configuration class to hold the painted properties
 class AlertUIProperties {
@@ -63,7 +63,7 @@ extension ActionAlertUIExtension on ActionAlert {
         title: l10n.verifyYourNIN,
         subtitle: l10n.unlockHigherTransactionLimits,
         leading: PhosphorIcon(
-          PhosphorIcons.identificationCard(.duotone),
+          PhosphorIconsDuotone.identificationCard,
           size: Dimens.size.s28,
           color: context.color.warning,
         ),
@@ -76,7 +76,7 @@ extension ActionAlertUIExtension on ActionAlert {
         title: l10n.addYourEmail,
         subtitle: l10n.requiredToFullySecureYourAccount,
         leading: PhosphorIcon(
-          PhosphorIcons.mailbox(.duotone),
+          PhosphorIconsDuotone.mailbox,
           size: Dimens.size.s28,
           color: context.color.warning,
         ),
@@ -89,7 +89,7 @@ extension ActionAlertUIExtension on ActionAlert {
         title: l10n.verifyYourEmail,
         subtitle: l10n.verifyToKeepYourAccountActive,
         leading: PhosphorIcon(
-          PhosphorIcons.mailbox(.duotone),
+          PhosphorIconsDuotone.mailbox,
           size: Dimens.size.s28,
           color: context.color.warning,
         ),

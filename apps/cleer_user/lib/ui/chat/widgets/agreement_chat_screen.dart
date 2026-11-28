@@ -13,7 +13,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Route: AgreementChatRoute (/agreements/details/:id/chat). Saved as dispute evidence.
 /// Off-platform payment attempts are flagged server-side (scan-chat-message) and a warning appears for both sides.
@@ -62,7 +62,7 @@ class AgreementChatScreen extends HookConsumerWidget {
         Container(
           width: double.infinity, margin: const EdgeInsets.fromLTRB(16, 0, 16, 8), padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.color.outline)),
-          child: Row(children: [PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill), size: 16, color: context.color.primary), const Gap(8),
+          child: Row(children: [PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 16, color: context.color.primary), const Gap(8),
             Expanded(child: Text(tr.keepPaymentsInCleerThisChat, style: context.typo.bodySmall))]),
         ),
         Expanded(child: async.when(
@@ -103,7 +103,7 @@ class _Msg extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 8), padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: m.kind == ChatKind.warning ? AppColors.errorLight : context.color.grayComponent, borderRadius: BorderRadius.circular(12)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          PhosphorIcon(m.kind == ChatKind.warning ? PhosphorIcons.warning(PhosphorIconsStyle.fill) : PhosphorIcons.info(), size: 18, color: m.kind == ChatKind.warning ? AppColors.error : null),
+          PhosphorIcon(m.kind == ChatKind.warning ? PhosphorIconsFill.warning : PhosphorIconsRegular.info, size: 18, color: m.kind == ChatKind.warning ? AppColors.error : null),
           const Gap(8), Expanded(child: Text(m.body ?? '', style: context.typo.bodySmall)),
         ]),
       );

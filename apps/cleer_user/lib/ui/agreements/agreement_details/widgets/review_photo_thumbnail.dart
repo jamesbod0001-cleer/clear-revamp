@@ -5,7 +5,7 @@ import 'package:cleer_ui/widgets/images/app_image.dart';
 import 'package:cleer_ui/widgets/images/blur_hash_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Standalone element to isolate Riverpod provider watching
 class ReviewPhotoThumbnail extends ConsumerWidget {
@@ -41,7 +41,7 @@ class ReviewPhotoThumbnail extends ConsumerWidget {
           ),
           loading: () => BlurHashWidget(hash: photo.blurHash ?? ''),
           error: (_, _) =>
-              Center(child: PhosphorIcon(PhosphorIcons.imageBroken())),
+              Center(child: PhosphorIcon(PhosphorIconsRegular.imageBroken)),
         ),
       ),
     );

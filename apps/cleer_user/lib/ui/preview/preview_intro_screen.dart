@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Shown after the last onboarding slide, or from "Look around without an account".
 /// Route: PreviewRoute (/preview), public.
@@ -17,9 +17,9 @@ class PreviewIntroScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final points = [
-      (PhosphorIcons.house(PhosphorIconsStyle.duotone), tr.yourHomeScreen, tr.seeWhatNeedsYourActionAt, context.color.primaryBlueLight, context.color.secondary),
-      (PhosphorIcons.handshake(PhosphorIconsStyle.duotone), tr.sampleTransactions, tr.openOneToSeeHowEscrow, context.color.primary, context.color.green1000),
-      (PhosphorIcons.clockCounterClockwise(PhosphorIconsStyle.duotone), tr.liveActivity, tr.deliveriesPaymentsAndReleases, Colors.white.withValues(alpha: .12), context.color.background),
+      (PhosphorIconsDuotone.house, tr.yourHomeScreen, tr.seeWhatNeedsYourActionAt, context.color.primaryBlueLight, context.color.secondary),
+      (PhosphorIconsDuotone.handshake, tr.sampleTransactions, tr.openOneToSeeHowEscrow, context.color.primary, context.color.green1000),
+      (PhosphorIconsDuotone.clockCounterClockwise, tr.liveActivity, tr.deliveriesPaymentsAndReleases, Colors.white.withValues(alpha: .12), context.color.background),
     ];
     return Scaffold(
       body: DecoratedBox(
@@ -29,7 +29,7 @@ class PreviewIntroScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                IconButton(onPressed: () => context.pop(), icon: PhosphorIcon(PhosphorIcons.arrowLeft(), color: Colors.white)),
+                IconButton(onPressed: () => context.pop(), icon: PhosphorIcon(PhosphorIconsRegular.arrowLeft, color: Colors.white)),
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -85,7 +85,7 @@ class PreviewIntroScreen extends ConsumerWidget {
                   ref.read(guestModeProvider.notifier).enter();
                   HomeRoute().go(context);
                 },
-                icon: PhosphorIcon(PhosphorIcons.eye(PhosphorIconsStyle.bold)),
+                icon: PhosphorIcon(PhosphorIconsBold.eye),
                 label: Text(tr.exploreTheApp),
               ),
               const Gap(10),

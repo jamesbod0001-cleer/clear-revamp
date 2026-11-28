@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -14,7 +15,7 @@ import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
 import 'package:cleer/ui/core/widgets/user_profile_pill.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/payment_orchestrator_view.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
@@ -36,6 +37,10 @@ class CreateAgreementScreen extends ConsumerWidget {
     final state = ref.watch(createAgreementViewModelProvider(type));
     final viewModel = ref.read(createAgreementViewModelProvider(type).notifier);
 
+    if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (state.hasError) return Scaffold(body: SafeArea(child: RequestFailureView(
+      error: state.error!, onRetry: () => ref.invalidate(createAgreementViewModelProvider(type)),
+    )));
     final currentStep = state.value?.currentStep ?? CreateAgreementStep.setup;
     final bool isFirstStep = currentStep == CreateAgreementStep.setup;
 
@@ -108,7 +113,7 @@ class CreateAgreementScreen extends ConsumerWidget {
                                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                 onPressed: handleBack,
                                 icon: PhosphorIcon(
-                                    isFirstStep ? PhosphorIcons.x() : PhosphorIcons.arrowLeft(), size: 22),
+                                    isFirstStep ? PhosphorIconsRegular.x : PhosphorIconsRegular.arrowLeft, size: 22),
                               ),
                               Expanded(
                                 child: Center(

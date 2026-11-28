@@ -9,7 +9,7 @@ import 'package:cleer_core/data/policies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// v6 · F8 Terms & policies list, plain-English reader, Data & privacy.
 const _muted = AppColors.grey600, _div = AppColors.surfaceSoft, _link = AppColors.blue700;
@@ -47,9 +47,9 @@ class PoliciesListScreen extends StatelessWidget {
             _group(head, [
               for (final k in keys)
                 if (policies[k] case final PolicyDoc d)
-                  _row(PhosphorIcons.scroll(PhosphorIconsStyle.bold), d.title, d.summary, onTap: () => onOpen(k), trailing: Text(tr.read, style: TextStyle(color: _link, fontWeight: FontWeight.w600))),
+                  _row(PhosphorIconsBold.scroll, d.title, d.summary, onTap: () => onOpen(k), trailing: Text(tr.read, style: TextStyle(color: _link, fontWeight: FontWeight.w600))),
             ]),
-          if (onEmailCopy != null) OutlinedButton.icon(onPressed: onEmailCopy, icon: PhosphorIcon(PhosphorIcons.envelopeSimple(PhosphorIconsStyle.bold)), label: Text(tr.emailMeACopy)),
+          if (onEmailCopy != null) OutlinedButton.icon(onPressed: onEmailCopy, icon: PhosphorIcon(PhosphorIconsBold.envelopeSimple), label: Text(tr.emailMeACopy)),
         ]),
       );
 }
@@ -86,7 +86,7 @@ class PolicyReaderScreen extends StatelessWidget {
             ],
           ]),
         ),
-        if (onAskAva != null) ...[const SizedBox(height: 12), OutlinedButton.icon(onPressed: onAskAva, icon: PhosphorIcon(PhosphorIcons.chatsCircle(PhosphorIconsStyle.bold)), label: Text(tr.askAvaAboutThis))],
+        if (onAskAva != null) ...[const SizedBox(height: 12), OutlinedButton.icon(onPressed: onAskAva, icon: PhosphorIcon(PhosphorIconsBold.chatsCircle), label: Text(tr.askAvaAboutThis))],
       ]),
     );
   }
@@ -118,17 +118,17 @@ class PrivacyScreen extends HookConsumerWidget {
           padding: const EdgeInsets.all(12), margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(14)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            PhosphorIcon(PhosphorIcons.eyeSlash(PhosphorIconsStyle.fill), size: 18, color: AppColors.blue800), const SizedBox(width: 10),
+            PhosphorIcon(PhosphorIconsFill.eyeSlash, size: 18, color: AppColors.blue800), const SizedBox(width: 10),
             Expanded(child: Text(tr.othersOnlySeeYourFirstName, style: TextStyle(fontSize: 12, height: 1.45, color: AppColors.blue800))),
           ]),
         ),
         _group(tr.whatOthersSee, [
-          _row(PhosphorIcons.user(PhosphorIconsStyle.bold), tr.yourName, tr.firstNameAndLastInitial('${publicName}'), trailing: tag(tr.shown)),
-          _row(PhosphorIcons.sealCheck(PhosphorIconsStyle.bold), tr.trustScoreBadge, trustLine, trailing: tag(tr.shown)),
-          _row(PhosphorIcons.eyeSlash(PhosphorIconsStyle.bold), tr.phoneIdBank, tr.neverShownCallsAndChatsGo, trailing: tag(tr.hidden, okFg), bg: ok, fg: okFg),
+          _row(PhosphorIconsBold.user, tr.yourName, tr.firstNameAndLastInitial('${publicName}'), trailing: tag(tr.shown)),
+          _row(PhosphorIconsBold.sealCheck, tr.trustScoreBadge, trustLine, trailing: tag(tr.shown)),
+          _row(PhosphorIconsBold.eyeSlash, tr.phoneIdBank, tr.neverShownCallsAndChatsGo, trailing: tag(tr.hidden, okFg), bg: ok, fg: okFg),
         ]),
         _group(tr.yourData, [
-          _row(PhosphorIcons.downloadSimple(PhosphorIconsStyle.bold), tr.downloadMyData, exportState.value == null ? tr.transactionsChatsAndIdRecordsNdpa : tr.requestedWeLlEmailYouWithin,
+          _row(PhosphorIconsBold.downloadSimple, tr.downloadMyData, exportState.value == null ? tr.transactionsChatsAndIdRecordsNdpa : tr.requestedWeLlEmailYouWithin,
               trailing: busy.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : tag(exportState.value == null ? tr.request : tr.requested, exportState.value == null ? _link : okFg),
               onTap: exportState.value != null || busy.value ? null : () async {
                 busy.value = true;
@@ -136,24 +136,24 @@ class PrivacyScreen extends HookConsumerWidget {
                 catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))); }
                 finally { busy.value = false; }
               }),
-          _row(PhosphorIcons.identificationCard(PhosphorIconsStyle.bold), tr.ninBvnSelfie, tr.encryptedUsedOnlyToVerifyYou, trailing: tag(tr.kept)),
-          _row(PhosphorIcons.receipt(PhosphorIconsStyle.bold), tr.transactionsChats, tr.keptAsEvidenceForDisputesAnd, trailing: tag(tr.kept)),
-          _row(PhosphorIcons.mapPin(PhosphorIconsStyle.bold), tr.locationDuringDeliveries, tr.onlyWhileADeliveryOrMeetup, trailing: toggle('deliveryLocation', true)),
+          _row(PhosphorIconsBold.identificationCard, tr.ninBvnSelfie, tr.encryptedUsedOnlyToVerifyYou, trailing: tag(tr.kept)),
+          _row(PhosphorIconsBold.receipt, tr.transactionsChats, tr.keptAsEvidenceForDisputesAnd, trailing: tag(tr.kept)),
+          _row(PhosphorIconsBold.mapPin, tr.locationDuringDeliveries, tr.onlyWhileADeliveryOrMeetup, trailing: toggle('deliveryLocation', true)),
         ]),
         _group(tr.whoWeShareWith, [
-          _row(PhosphorIcons.creditCard(PhosphorIconsStyle.bold), tr.flutterwave, tr.processesPaymentsRefundsAndPayouts, trailing: tag(tr.needed), bg: grey, fg: greyFg),
-          _row(PhosphorIcons.identificationBadge(PhosphorIconsStyle.bold), tr.identityChecks, tr.ninAndBvnChecksAgainstNimc, trailing: tag(tr.needed), bg: grey, fg: greyFg),
-          _row(PhosphorIcons.truck(PhosphorIconsStyle.bold), tr.deliveryPartners, tr.namePhoneAndAddressOnlyFor, trailing: tag(tr.needed), bg: grey, fg: greyFg),
-          _row(PhosphorIcons.prohibit(PhosphorIconsStyle.bold), tr.advertisersDataBrokers, tr.weNeverSellOrShareYour, trailing: tag(tr.never, okFg), bg: ok, fg: okFg),
+          _row(PhosphorIconsBold.creditCard, tr.flutterwave, tr.processesPaymentsRefundsAndPayouts, trailing: tag(tr.needed), bg: grey, fg: greyFg),
+          _row(PhosphorIconsBold.identificationBadge, tr.identityChecks, tr.ninAndBvnChecksAgainstNimc, trailing: tag(tr.needed), bg: grey, fg: greyFg),
+          _row(PhosphorIconsBold.truck, tr.deliveryPartners, tr.namePhoneAndAddressOnlyFor, trailing: tag(tr.needed), bg: grey, fg: greyFg),
+          _row(PhosphorIconsBold.prohibit, tr.advertisersDataBrokers, tr.weNeverSellOrShareYour, trailing: tag(tr.never, okFg), bg: ok, fg: okFg),
         ]),
         _group(tr.yourChoices, [
-          _row(PhosphorIcons.chartLine(PhosphorIconsStyle.bold), tr.helpImproveCleer, tr.anonymousUsageAnalytics, trailing: toggle('analytics', true)),
-          _row(PhosphorIcons.storefront(PhosphorIconsStyle.bold), tr.showMyStorefrontInSearch, tr.buyersCanFindYourCleerNg, trailing: toggle('storefrontSearch', true)),
-          _row(PhosphorIcons.gift(PhosphorIconsStyle.bold), tr.offersReferralNews, tr.feeFreePromosByPushSms, trailing: toggle('offers', false)),
+          _row(PhosphorIconsBold.chartLine, tr.helpImproveCleer, tr.anonymousUsageAnalytics, trailing: toggle('analytics', true)),
+          _row(PhosphorIconsBold.storefront, tr.showMyStorefrontInSearch, tr.buyersCanFindYourCleerNg, trailing: toggle('storefrontSearch', true)),
+          _row(PhosphorIconsBold.gift, tr.offersReferralNews, tr.feeFreePromosByPushSms, trailing: toggle('offers', false)),
         ]),
         _group(tr.policyDeletion, [
-          _row(PhosphorIcons.scroll(PhosphorIconsStyle.bold), tr.readThePrivacyPolicy, tr.ndpaCompliantUpdated('${policies['privacy']!.updated}'), onTap: onReadPolicy, trailing: tag(tr.read, _link)),
-          _row(PhosphorIcons.userMinus(PhosphorIconsStyle.bold), tr.closeAccountDeleteData, tr.personalDataIsDeletedLegallyRequired, onTap: onCloseAccount, trailing: tag(tr.start, AppColors.error), bg: AppColors.errorLight, fg: AppColors.error),
+          _row(PhosphorIconsBold.scroll, tr.readThePrivacyPolicy, tr.ndpaCompliantUpdated('${policies['privacy']!.updated}'), onTap: onReadPolicy, trailing: tag(tr.read, _link)),
+          _row(PhosphorIconsBold.userMinus, tr.closeAccountDeleteData, tr.personalDataIsDeletedLegallyRequired, onTap: onCloseAccount, trailing: tag(tr.start, AppColors.error), bg: AppColors.errorLight, fg: AppColors.error),
         ]),
       ]),
     );

@@ -4,7 +4,7 @@ import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class CancelPaymentButton extends StatelessWidget {
   const CancelPaymentButton({super.key, required this.onPressed});
@@ -35,7 +35,7 @@ class CancelPaymentButton extends StatelessWidget {
       child: Row(
         mainAxisSize: .min,
         children: [
-          PhosphorIcon(PhosphorIcons.x(.bold), size: Dimens.size.s16),
+          PhosphorIcon(PhosphorIconsBold.x, size: Dimens.size.s16),
           Gap(Dimens.spacing.sp8),
           Text(AppLocalizations.of(context)!.cancelPayment),
         ],
@@ -71,7 +71,7 @@ class ChangePaymentMethodButton extends StatelessWidget {
         mainAxisSize: .min,
         children: [
           PhosphorIcon(
-            PhosphorIcons.arrowsDownUp(.duotone),
+            PhosphorIconsDuotone.arrowsDownUp,
             size: Dimens.size.s16,
           ),
           Gap(Dimens.spacing.sp8),

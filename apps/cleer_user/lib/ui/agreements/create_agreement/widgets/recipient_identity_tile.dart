@@ -14,7 +14,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class RecipientIdentityTile extends HookConsumerWidget {
   const RecipientIdentityTile({super.key, required this.type});
@@ -91,7 +91,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                           Padding(
                             padding: EdgeInsets.only(top: Dimens.padding.p2),
                             child: PhosphorIcon(
-                              PhosphorIcons.checkCircle(.fill),
+                              PhosphorIconsFill.checkCircle,
                               size: Dimens.size.s16,
                               color: context.color.green850,
                             ),
@@ -157,9 +157,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             PhosphorIcon(
-                                              PhosphorIcons.shootingStar(
-                                                PhosphorIconsStyle.duotone,
-                                              ),
+                                              PhosphorIconsDuotone.shootingStar,
                                               color: lowTrustScore
                                                   ? context.color.error
                                                   : context.color.success,
@@ -200,7 +198,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                           child: Row(
                             children: [
                               PhosphorIcon(
-                                PhosphorIcons.warning(.duotone),
+                                PhosphorIconsDuotone.warning,
                                 size: Dimens.size.s28,
                                 color: context.color.warning,
                               ),
@@ -286,7 +284,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                                       top: Dimens.padding.p2,
                                     ),
                                     child: PhosphorIcon(
-                                      PhosphorIcons.checkCircle(.fill),
+                                      PhosphorIconsFill.checkCircle,
                                       size: Dimens.size.s16,
                                       color: context.color.green850,
                                     ),
@@ -320,7 +318,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                                 child: Row(
                                   children: [
                                     PhosphorIcon(
-                                      PhosphorIcons.xCircle(.duotone),
+                                      PhosphorIconsDuotone.xCircle,
                                       size: Dimens.size.s28,
                                       color: context.color.error,
                                     ),

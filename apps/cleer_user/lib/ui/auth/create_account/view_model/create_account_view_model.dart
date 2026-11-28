@@ -11,6 +11,12 @@ part 'create_account_view_model.g.dart';
 class CreateAccountViewModel extends _$CreateAccountViewModel {
   final _log = AmplifyLogger(tr.createaccountviewmodel);
 
+  CreateAccountState? _lastForm;
+  CreateAccountState get formState =>
+      state.value ??
+      _lastForm ??
+      CreateAccountState(createAccountFormData: CreateAccountFormData.empty());
+
   @override
   FutureOr<CreateAccountState> build() {
     return CreateAccountState(
@@ -19,19 +25,22 @@ class CreateAccountViewModel extends _$CreateAccountViewModel {
   }
 
   Future<void> signUp() async {
+    if (state.isLoading) return;
     _log.info('Attempting to create account');
-    final formData = state.value!.createAccountFormData;
-    final previous = state.value!;
+    final formData = formState.createAccountFormData;
+    final previous = formState;
 
     final cleanDigits = formData.phoneNumber.replaceAll(' ', '');
     final fullE164Number = '+234$cleanDigits';
+    _lastForm = previous;
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
+    state = await AsyncValue.guard<CreateAccountState>(() async {
       final result = await ref
           .read(authUseCaseProvider.notifier)
           .signUp(
             SignUpParams(
-              firstName: 'Pending', // Cognito requires names; authoritative names come from ID verification.
+              firstName:
+                  'Pending', // Cognito requires names; authoritative names come from ID verification.
               lastName: 'Verification',
               phoneNumber: fullE164Number,
               email: formData.email,
@@ -51,21 +60,19 @@ class CreateAccountViewModel extends _$CreateAccountViewModel {
   }
 
   void onFormChanged(CreateAccountFormData formData) {
-    if (state.hasValue) {
+    if (!state.isLoading) {
       _log.debug('Create account form changed: $formData');
       state = AsyncValue.data(
-        state.value!.copyWith(createAccountFormData: formData),
+        formState.copyWith(createAccountFormData: formData),
       );
     }
   }
 
   void resetResult() {
-    state = AsyncValue.data(state.value!.copyWith(signUpDomainResult: null));
+    state = AsyncValue.data(formState.copyWith(signUpDomainResult: null));
   }
 }
 
 extension CreateAccountFormDataExtension on CreateAccountFormData {
-  bool get isValid =>
-      email.isValidEmailOptional &&
-      phoneNumber.isValidPhone;
+  bool get isValid => email.isValidEmailOptional && phoneNumber.isValidPhone;
 }

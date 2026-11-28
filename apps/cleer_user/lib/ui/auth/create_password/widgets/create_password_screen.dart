@@ -83,7 +83,16 @@ class CreatePasswordScreen extends HookConsumerWidget {
                           ? Dimens.spacing.sp16
                           : Dimens.spacing.sp56,
                     ),
-                    const SignupStepHeader(step: 4),
+                    SignupStepHeader(
+                      step: 4,
+                      onBack: () async {
+                        final result = await ref
+                            .read(authUseCaseProvider.notifier)
+                            .signOut();
+                        if (context.mounted && result.isSuccess())
+                          LoginRoute().go(context);
+                      },
+                    ),
                     Gap(
                       context.isMobile
                           ? Dimens.spacing.sp24

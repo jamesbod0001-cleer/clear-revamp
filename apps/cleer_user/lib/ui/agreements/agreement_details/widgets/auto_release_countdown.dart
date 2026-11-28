@@ -7,7 +7,8 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:intl/intl.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Gap 03 — surfaces Agreement.releaseEligibleAt (already driven by the
 /// evaluate-deadlines function) as a live countdown.
@@ -35,7 +36,12 @@ class AutoReleaseCountdown extends HookWidget {
     final urgent = left.inHours < 6;
 
     final fg = onDark ? context.color.white : context.color.grey800;
-    final accent = urgent ? context.color.warningLight : context.color.primary;
+    final accent = onDark
+        ? (urgent ? context.color.warningLight : context.color.primary)
+        : (urgent ? context.color.warning : context.color.success);
+    final deadline = agreement.releaseEligibleAt!.toLocal();
+    final locale = Localizations.localeOf(context).toString();
+    final deadlineText = DateFormat.MMMd(locale).add_jm().format(deadline);
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: Dimens.padding.p12, vertical: Dimens.padding.p8),
@@ -45,9 +51,17 @@ class AutoReleaseCountdown extends HookWidget {
       ),
       child: Row(
         children: [
-          PhosphorIcon(PhosphorIcons.timer(PhosphorIconsStyle.duotone), color: accent, size: Dimens.size.s20),
+          PhosphorIcon(PhosphorIconsDuotone.timer, color: accent, size: Dimens.size.s20),
           Gap(Dimens.spacing.sp8),
-          Expanded(child: Text(l10n.autoReleaseIn, style: context.typo.bodySmall.copyWith(color: fg))),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.autoReleaseIn, style: context.typo.bodySmall.copyWith(color: fg)),
+                Text(deadlineText, style: context.typo.bodySmall.copyWith(color: fg)),
+              ],
+            ),
+          ),
           Text(
             '${h}h ${m}m ${s}s',
             style: context.typo.titleSmall.copyWith(

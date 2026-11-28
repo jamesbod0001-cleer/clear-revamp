@@ -40,7 +40,7 @@ void main() {
     await snap(tester, 'sc_storefront');
   });
   testWidgets('badge', (tester) async {
-    await pumpScreen(tester, SellerBadgeScreen(storeName: 'Tunde’s Gadgets', initials: 'TB', storeUrl: 'cleer.ng/tunde'), overrides: guestOverrides);
+    await pumpScreen(tester, SellerBadgeScreen(storeName: 'Tunde’s Gadgets', initials: 'TB', storeUrl: 'cleerpayments.com/tunde'), overrides: guestOverrides);
     await snap(tester, 'sc_badge');
   });
   testWidgets('levels', (tester) async {
@@ -48,7 +48,7 @@ void main() {
     await snap(tester, 'sc_levels');
   });
   testWidgets('wallet', (tester) async {
-    await pumpScreen(tester, WalletComingSoonScreen(onNotifyMe: () async {}), overrides: guestOverrides);
+    await pumpScreen(tester, const WalletComingSoonScreen(), overrides: guestOverrides);
     await snap(tester, 'sc_wallet');
   });
   testWidgets('support', (tester) async {

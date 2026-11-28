@@ -1,7 +1,7 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// v6 · goods step on Send / Request: marks the item perishable (2h inspection window).
 class PerishableToggleTile extends StatelessWidget {
@@ -21,7 +21,7 @@ class PerishableToggleTile extends StatelessWidget {
           Container(
             width: 36, height: 36,
             decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(10)),
-            child: PhosphorIcon(PhosphorIcons.orangeSlice(PhosphorIconsStyle.bold), size: 18, color: AppColors.warning),
+            child: PhosphorIcon(PhosphorIconsBold.orangeSlice, size: 18, color: AppColors.warning),
           ),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

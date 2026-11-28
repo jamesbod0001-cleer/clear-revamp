@@ -27,12 +27,12 @@ void main() {
     expect(buyer.read(key).value!.shipment!.status, ShipmentStatus.booked);
     repo.status = 'DELIVERED';
     for (var i = 0; i < 20; i++) { changes.add({'kind': 'Shipment', 'agreementId': 'a'}); }
-    await tester.pump(); await tester.pump(const Duration(milliseconds: 200)); await tester.pump();
+    await tester.pump(); await tester.pump(const Duration(milliseconds: 1100)); await tester.pump();
     expect(buyer.read(key).value!.shipment!.status, ShipmentStatus.delivered);
     expect(seller.read(key).value!.shipment!.status, ShipmentStatus.delivered);
     expect(repo.reads, 4);
     repo.removed = true; changes.add({'kind': 'Agreement', 'entityId': 'a'});
-    await tester.pump(); await tester.pump(const Duration(milliseconds: 200)); await tester.pump();
+    await tester.pump(); await tester.pump(const Duration(milliseconds: 1100)); await tester.pump();
     expect(buyer.read(key).value!.shipment, isNull); expect(seller.read(key).value!.shipment, isNull);
     b.close(); s.close(); buyer.dispose(); seller.dispose(); await changes.close();
   });

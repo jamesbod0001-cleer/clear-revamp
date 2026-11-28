@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_core/utils/fee_calculator.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -43,10 +44,10 @@ class FeeBreakdownCard extends StatelessWidget {
     final recipientGets = amount - (gatewayFee - senderShare);
 
     Widget row(String k, String v, {Color? vColor}) => Padding(
-          padding: EdgeInsets.symmetric(vertical: Dimens.padding.p4),
+          padding: const EdgeInsets.only(bottom: 8),
           child: Row(children: [
-            Expanded(child: Text(k, style: context.typo.bodySmall.copyWith(color: context.color.blue200))),
-            Text(v, style: context.typo.bodyMedium.copyWith(color: vColor ?? context.color.white)),
+            Expanded(child: Text(k, style: const TextStyle(fontSize: 13, height: 1.3, color: Color(0xFFC2CBDE)))),
+            Text(v, style: TextStyle(fontSize: 13, height: 1.3, color: vColor ?? const Color(0xFFC2CBDE))),
           ]),
         );
 
@@ -54,11 +55,11 @@ class FeeBreakdownCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (onBearerChanged != null) ...[
-          Text(l10n.whoCoversTheGatewayFee, style: context.typo.titleSmall),
+          Text(l10n.whoCoversTheGatewayFee, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF424742))),
           Gap(Dimens.spacing.sp8),
           Container(
             padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: context.color.grayComponent, borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: const Color(0xFFF2F3F2), borderRadius: BorderRadius.circular(10)),
             child: Row(children: [
               for (final (b, label) in [
                 (FeeBearer.sender, isRequest ? l10n.them : l10n.me),
@@ -76,9 +77,7 @@ class FeeBreakdownCard extends StatelessWidget {
                         color: bearer == b ? context.color.white : Colors.transparent,
                         borderRadius: BorderRadius.circular(7),
                       ),
-                      child: Text(label,
-                          style: context.typo.labelMedium.copyWith(
-                              color: bearer == b ? context.color.secondary : context.color.grey600)),
+                      child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: bearer == b ? const Color(0xFF030551) : const Color(0xFF6D716D))),
                     ),
                   ),
                 ),
@@ -87,29 +86,22 @@ class FeeBreakdownCard extends StatelessWidget {
           Gap(Dimens.spacing.sp16),
         ],
         Container(
-          padding: EdgeInsets.all(Dimens.padding.p16),
-          decoration: BoxDecoration(
-            color: context.color.secondary,
-            borderRadius: BorderRadius.circular(Dimens.radius.r12),
-          ),
-          child: Column(children: [
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: const Color(0xFF030551), borderRadius: BorderRadius.circular(14)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             row(l10n.agreementAmount, naira(amount)),
-            row(l10n.gatewayFeePercent(2), naira(senderShare)),
-            row(l10n.cleerServiceFee, cleerFee == 0 ? l10n.free : naira(cleerFee),
-                vColor: cleerFee == 0 ? context.color.primary : null),
-            Divider(color: context.color.white.withValues(alpha: .15), height: Dimens.spacing.sp20),
-            Row(children: [
-              Expanded(child: Text(isRequest ? l10n.theyPay : l10n.youPay,
-                  style: context.typo.bodyMedium.copyWith(color: context.color.white))),
-              Text(naira(senderPays), style: context.typo.headlineSmall.copyWith(color: context.color.white)),
+            row(isRequest ? tr.reviewTheirShareOfFee : tr.reviewYourShareOfFee, naira(senderShare)),
+            row(l10n.cleerServiceFee, cleerFee == 0 ? l10n.free : naira(cleerFee), vColor: cleerFee == 0 ? const Color(0xFF60E491) : null),
+            Container(height: 1, color: const Color(0x33C2CBDE)),
+            const Gap(8),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: Text(isRequest ? l10n.theyPay : l10n.youPay, style: const TextStyle(fontSize: 14, height: 1.3, color: Color(0xFFFAFAFA)))),
+              Text(naira(senderPays), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.2, color: Color(0xFFFAFAFA))),
             ]),
-            Gap(Dimens.spacing.sp4),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                l10n.counterpartyReceivesOnRelease(isRequest ? l10n.you : counterpartyName, naira(recipientGets)),
-                style: context.typo.bodySmall.copyWith(color: context.color.blue300),
-              ),
+            const Gap(8),
+            Text(
+              l10n.counterpartyReceivesOnRelease(isRequest ? l10n.you : counterpartyName, naira(recipientGets)),
+              style: const TextStyle(fontSize: 12, height: 1.3, color: Color(0xFFA3B1CC)),
             ),
           ]),
         ),

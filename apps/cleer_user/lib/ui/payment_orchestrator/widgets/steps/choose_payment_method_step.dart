@@ -13,7 +13,7 @@ import 'package:cleer_core/cleer_core.dart' show FeeCalculator;
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class ChoosePaymentMethodStep extends ConsumerWidget {
   const ChoosePaymentMethodStep({super.key, required this.agreementId});
@@ -27,19 +27,23 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
       paymentOrchestratorViewModelProvider(agreementId).notifier,
     );
 
-    final hostedCardEnabled = ref.watch(paymentConfigurationProvider).value?['hostedCardEnabled'] == true;
+    final capabilities = ref.watch(paymentConfigurationProvider).value;
+    final hostedCardEnabled = capabilities?['hostedCardEnabled'] == true;
+    final internationalCard = capabilities?['internationalCardEnabled'] == true &&
+        state.value?.agreement.currency == 'NGN';
     final methods = [
       if (hostedCardEnabled) _PaymentMethod(
         icon: PhosphorIcon(
-          PhosphorIcons.creditCard(.duotone),
+          PhosphorIconsDuotone.creditCard,
           color: context.color.blue700,
         ),
-        label: l10n.payWithCard,
+        label: internationalCard ? l10n.payWithLocalOrInternationalCard : l10n.payWithCard,
+        description: internationalCard ? l10n.internationalCardCheckoutNote : null,
         onTap: viewModel.payWithCard,
       ),
       _PaymentMethod(
         icon: PhosphorIcon(
-          PhosphorIcons.hash(.duotone),
+          PhosphorIconsDuotone.hash,
           color: context.color.blue700,
         ),
         label: l10n.payWithUSSD,
@@ -47,7 +51,7 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
       ),
       _PaymentMethod(
         icon: PhosphorIcon(
-          PhosphorIcons.bank(.duotone),
+          PhosphorIconsDuotone.bank,
           color: context.color.blue700,
         ),
         label: l10n.payWithBankTransfer,
@@ -107,11 +111,13 @@ class _PaymentMethod {
   final Widget icon;
   final String label;
   final VoidCallback onTap;
+  final String? description;
 
   const _PaymentMethod({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.description,
   });
 }
 
@@ -134,16 +140,24 @@ class _PaymentMethodTile extends StatelessWidget {
             children: [
               method.icon,
               Gap(Dimens.spacing.sp8),
-              Text(
-                method.label,
-                style: context.typo.bodyMedium.copyWith(
-                  color: context.color.grey800,
-                  fontWeight: AppFontWeights.regular,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      method.label,
+                      style: context.typo.bodyMedium.copyWith(
+                        color: context.color.grey800,
+                        fontWeight: AppFontWeights.regular,
+                      ),
+                    ),
+                    if (method.description != null)
+                      Text(method.description!, style: context.typo.bodySmall),
+                  ],
                 ),
               ),
-              const Spacer(),
               PhosphorIcon(
-                PhosphorIcons.caretRight(),
+                PhosphorIconsRegular.caretRight,
                 color: context.color.blue700,
                 size: Dimens.size.s20,
               ),

@@ -30,33 +30,33 @@ class UserActivities extends _$UserActivities {
         // We rely on Riverpod's reactivity to the UserProfile recovery.
       },
       onReconnectRequired: () {
-        final user = ref.read(userProfileProvider).value;
-        if (user == null) return;
+        final userId = ref.read(userProfileProvider).value?.id;
+        if (userId == null) return;
         _log.info('📡 Activities Recovery: Restarting Stream');
-        _setupSubscription(user.id);
+        _setupSubscription(userId);
       },
     );
 
-    final user = await ref.watch(userProfileProvider.future);
-    if (user == null) {
+    final userId = await ref.watch(userProfileProvider.selectAsync((user) => user?.id));
+    if (userId == null) {
       return PaginatedList(items: [], hasNextPage: false);
     }
 
     // Initial setup for Real-time Creation
-    _setupSubscription(user.id);
+    _setupSubscription(userId);
 
     ref.onDispose(() => _createSub?.cancel());
 
     // Initial Fetch (Page 1)
-    final result = await repository.getUserActivities(userId: user.id);
+    final result = await repository.getUserActivities(userId: userId);
     if (ref.mounted) attachLiveRefresh(ref, () async {
-      final fresh = (await repository.getUserActivities(userId: user.id)).getOrThrow();
+      final fresh = (await repository.getUserActivities(userId: userId)).getOrThrow();
       if (!ref.mounted) return;
       final current = state.value;
       final rows = {for (final a in [...?current?.items, ...fresh.items]) a.id: a}.values.toList()
         ..sort((a, b) => (b.createdAt ?? DateTime(1970)).compareTo(a.createdAt ?? DateTime(1970)));
       state = AsyncData(fresh.copyWith(items: rows, hasNextPage: current?.hasNextPage == true || fresh.hasNextPage, nextRequest: current?.nextRequest ?? fresh.nextRequest));
-    }, interval: const Duration(seconds: 10), onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 

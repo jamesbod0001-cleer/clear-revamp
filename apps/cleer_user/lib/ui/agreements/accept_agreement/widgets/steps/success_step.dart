@@ -1,4 +1,5 @@
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/ui/agreements/accept_agreement/view_model/accept_agreement_view_model.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
@@ -46,7 +47,9 @@ class SuccessStep extends ConsumerWidget {
                   StatusCircleIcon(type: .successSecondary),
                   Gap(Dimens.spacing.sp48),
                   Text(
-                    agreement.initiatorRole == .sender
+                    agreement.status == AgreementStatus.awaitingFunding
+                        ? 'Agreement accepted'
+                        : agreement.initiatorRole == .sender
                         ? l10n.paymentSecuredSuccessfully
                         : l10n.agreementWithAccountIsActive(
                             agreement.recipient?.firstName ?? '',
@@ -56,7 +59,9 @@ class SuccessStep extends ConsumerWidget {
                   ),
                   Gap(Dimens.spacing.sp12),
                   Text(
-                    agreement.initiatorRole == .sender
+                    agreement.status == AgreementStatus.awaitingFunding
+                        ? 'The buyer has been notified to pay. We’ll let you know when payment is confirmed.'
+                        : agreement.initiatorRole == .sender
                         ? l10n.thePaymentIsNowHeldSecurelyYouWillReceiveFundsOnceTheAgreedConditionsAreMet
                         : l10n.yourFundsAreSecurelyHeldYouRemainInControlMoneyIsOnlyReleasedWhenYouApprove,
                     style: context.typo.bodyMedium.copyWith(

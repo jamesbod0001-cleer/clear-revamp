@@ -1,3 +1,5 @@
+import 'package:cleer/ui/auth/login/utils/login_identifier.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/models/sign_in_result/sign_in_result.dart';
@@ -63,12 +65,16 @@ class LoginScreen extends ConsumerWidget {
                 .value!
                 .loginFormData;
 
-            final cleanDigits = formData.phoneNumber.replaceAll(' ', '');
-            final fullE164Number = '+234$cleanDigits';
+            final loginState = next.value!;
+            final identifier = normalizeLoginIdentifier(
+              loginState.isEmailMode ? formData.email : formData.phoneNumber,
+            );
+            if (identifier == null) return;
             final details = VerificationDetails(
-              username: fullE164Number,
+              username: identifier,
               destination: destination,
               deliveryMedium: deliveryMedium,
+              isLoginConfirmation: true,
             );
             ref.read(loginViewModelProvider.notifier).resetResult();
             VerifyPhoneRoute(
@@ -76,8 +82,21 @@ class LoginScreen extends ConsumerWidget {
               redirectTo: redirectTo,
             ).push(context);
           },
+          // Cognito can require a reset (e.g. compromised credentials): send the user to the reset flow, not a dead end.
+          resetPassword: () {
+            ref.read(loginViewModelProvider.notifier).resetResult();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(tr.loginResetPasswordRequired)),
+            );
+            ForgotPasswordRoute().push(context);
+          },
+          success: () {},
+          // Steps the customer app doesn't offer (MFA codes, forced new password) must not leave a silent spinner.
           orElse: () {
-            debugPrint(result.runtimeType.toString());
+            ref.read(loginViewModelProvider.notifier).resetResult();
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(tr.loginStepUnsupported)));
           },
         );
       });
@@ -101,59 +120,85 @@ class LoginScreen extends ConsumerWidget {
           orElse: () => false,
         );
 
-    if (isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator()));
-    }
-
-    return AuthResponsiveLayout(
-      child: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(
-                padding: Dimens.mobile.edgeInsetsScreenHorizontal,
-                child: Column(
-                  crossAxisAlignment: .start,
+    return Stack(
+      children: [
+        AuthResponsiveLayout(
+          child: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 24,
+                  ),
                   children: [
-                    Gap(
-                      context.isMobile
-                          ? Dimens.spacing.sp16
-                          : Dimens.spacing.sp56,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AppBackButton(
+                        onPressed: context.isAtLeastTablet
+                            ? () => CreateAccountRoute(
+                                redirectTo: redirectTo,
+                              ).pushReplacement(context)
+                            : null,
+                      ),
                     ),
-                    AppBackButton(
-                      onPressed: context.isAtLeastTablet
-                          ? () => CreateAccountRoute(
-                              redirectTo: redirectTo,
-                            ).pushReplacement(context)
-                          : null,
+                    const Gap(20),
+                    Align(
+                      alignment: Alignment.center,
+                      child: Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: AppColors.successLight,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: AppColors.green200),
+                        ),
+                        child: const Icon(
+                          Icons.lock_outline_rounded,
+                          color: AppColors.success,
+                          size: 28,
+                        ),
+                      ),
                     ),
-                    Gap(
-                      context.isMobile
-                          ? Dimens.spacing.sp24
-                          : Dimens.spacing.sp52,
-                    ),
+                    const Gap(20),
                     OfflineWarningBanner(isDisconnected: isDisconnected),
-                    Text(title, style: context.typo.headlineSmall),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: context.typo.headlineSmall.copyWith(
+                        color: AppColors.secondary,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.6,
+                      ),
+                    ),
                     if (subtitle != null) ...[
-                      Gap(Dimens.spacing.sp8),
+                      const Gap(8),
                       Text(
                         subtitle,
+                        textAlign: TextAlign.center,
                         style: context.typo.bodyMedium.copyWith(
-                          fontWeight: AppFontWeights.regular,
-                          color: context.color.grey600,
+                          color: AppColors.grey600,
+                          fontWeight: FontWeight.w400,
+                          height: 1.5,
                         ),
                       ),
                     ],
-                    Gap(Dimens.spacing.sp32),
-                    Expanded(child: LoginForm(redirectTo: redirectTo)),
+                    const Gap(32),
+                    LoginForm(redirectTo: redirectTo),
                   ],
                 ),
               ),
             ),
-          ],
+          ),
         ),
-      ),
+        if (isLoading)
+          const Positioned.fill(
+            child: Material(
+              color: Color(0xCCFFFFFF),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ),
+      ],
     );
   }
 }

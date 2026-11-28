@@ -8,17 +8,17 @@ import 'package:cleer/ui/statements/pdf_view_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// v6 · F7 receipts + monthly statements, each with View PDF (in-app viewer) and Download (share sheet / browser download).
-final _ngn = NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 0);
+final _ngn = NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 2);
 String naira(num? n) => _ngn.format(n ?? 0);
 final _muted = AppColors.grey600, _div = AppColors.surfaceSoft;
 
 final _statusText = {
   'FUNDED': (tr.heldInEscrow, AppColors.infoLight, AppColors.info), 'IN_PROGRESS': (tr.heldInEscrow, AppColors.infoLight, AppColors.info),
   'READY_FOR_RELEASE': (tr.deliveredAwaitingRelease, AppColors.infoLight, AppColors.info), 'PROCESSING_RELEASE': (tr.releasing, AppColors.successLight, AppColors.success),
-  'RELEASED': (tr.released, AppColors.successLight, AppColors.success), 'DISPUTED': (tr.inDispute9b98a, AppColors.errorLight, AppColors.error), 'CANCELLED': (tr.refunded, AppColors.grayComponent, AppColors.grey800),
+  'RELEASED': (tr.released, AppColors.successLight, AppColors.success), 'DISPUTED': (tr.inDispute9b98a, AppColors.errorLight, AppColors.error), 'CANCELLED': (tr.cancelled, AppColors.grayComponent, AppColors.grey800),
 };
 final _feeBearer = {'SENDER': tr.paidByBuyer, 'RECIPIENT': tr.paidBySeller, 'SPLIT': tr.split5050044ec, 'WAIVED': tr.coveredByCleer};
 final _delivery = {'COURIER': tr.courier, 'RIDER': tr.ownRider, 'BUS': tr.busPark, 'MEETUP': tr.inPerson, 'DIGITAL': tr.digital};
@@ -26,6 +26,9 @@ final _delivery = {'COURIER': tr.courier, 'RIDER': tr.ownRider, 'BUS': tr.busPar
 /// Route: ReceiptRoute (/agreements/:id/receipt)
 final _cancelLabel = {
   'UNPAID': tr.beforePayment, 'PAY_EXPIRED': tr.notPaidInTime, 'NOT_ACCEPTED': tr.sellerDidnTAccept, 'BUYER_BEFORE_ACCEPT': tr.byYouBeforeTheSellerAccepted,
+  'RETAINER_EXPIRED': tr.businessRetainerMonthEnded,
+  'BOOKING_EXPIRED': tr.businessBookingClosed,
+  'STOCK_UNAVAILABLE': tr.businessItemSoldOut,
   'SELLER_DECLINED': tr.sellerDeclined, 'MUTUAL': tr.byAgreement, 'SELLER_CANCEL': tr.sellerCancelled, 'SELLER_NO_DELIVERY': tr.sellerDidnTDeliver, 'DISPUTE_BUYER': tr.disputeDecidedForTheBuyer,
   'PROHIBITED': tr.prohibitedItem, 'ADMIN': tr.byCleer,
 };
@@ -56,7 +59,7 @@ class ReceiptScreen extends ConsumerWidget {
             (tr.amount, naira(m['amount'] as num?)),
             if (m['milestones'] == true) (tr.payment, tr.inMilestones),
             (tr.gatewayFee2, '${naira(m['gatewayFee'] as num?)} · ${_feeBearer[m['feeBearer']] ?? ''}'),
-            (tr.cleerServiceFee, tr.t0FreeForNow),
+            (tr.cleerServiceFee, naira(m['cleerFee'] as num?)),
             if (m['paidWith'] != null && out) (tr.paidWith, '${m['paidWith']}'),
             if (!out) (tr.paidOutTo, tr.yourPayoutBank),
             if (m['deliveryMethod'] != null) (tr.delivery, _delivery[m['deliveryMethod']] ?? '${m['deliveryMethod']}'),
@@ -96,7 +99,7 @@ class ReceiptScreen extends ConsumerWidget {
                   Text(naira(m['total'] as num?), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 ])),
                 Container(color: AppColors.surfaceMuted, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), child: Row(children: [
-                  PhosphorIcon(PhosphorIcons.shieldCheck(PhosphorIconsStyle.bold), size: 16, color: AppColors.green700), const SizedBox(width: 8),
+                  PhosphorIcon(PhosphorIconsBold.shieldCheck, size: 16, color: AppColors.green700), const SizedBox(width: 8),
                   Expanded(child: Text(tr.cleerEscrowReference, style: TextStyle(fontSize: 12, color: _muted))),
                   Text('#${m['code']}', style: TextStyle(fontFamily: tr.jetbrainsMono, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.blue700)),
                 ])),
@@ -138,7 +141,7 @@ class StatementsScreen extends ConsumerWidget {
             onChanged: em.hasValue && email != null ? (v) async {
               try { await setStatementEmail(ref, v); } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))); }
             } : null,
-            secondary: PhosphorIcon(PhosphorIcons.envelopeSimple(PhosphorIconsStyle.bold), color: AppColors.secondary),
+            secondary: PhosphorIcon(PhosphorIconsBold.envelopeSimple, color: AppColors.secondary),
             title: Text(tr.emailMeAMonthlyStatement, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             subtitle: Text(email == null ? tr.addAnEmailInProfileTo : tr.pdfToOnThe1stSkipped('${email}'), style: TextStyle(fontSize: 12, color: _muted)),
           ),
@@ -152,7 +155,7 @@ class StatementsScreen extends ConsumerWidget {
             for (var i = 0; i < months.length; i++)
               ListTile(
                 shape: i == 0 ? null : Border(top: BorderSide(color: _div)),
-                leading: PhosphorIcon(PhosphorIcons.fileText(PhosphorIconsStyle.bold), color: AppColors.secondary),
+                leading: PhosphorIcon(PhosphorIconsBold.fileText, color: AppColors.secondary),
                 title: Text(DateFormat('MMMM yyyy').format(months[i]), style: const TextStyle(fontWeight: FontWeight.w600)),
                 trailing: Text(tr.view, style: TextStyle(color: AppColors.blue700, fontWeight: FontWeight.w600)),
                 onTap: () => onOpenMonth(DateFormat('yyyy-MM').format(months[i])),
@@ -192,7 +195,7 @@ class StatementScreen extends ConsumerWidget {
                   if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.sentToArrivesInAMinute('${to}'))));
                 } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))); }
               },
-              icon: PhosphorIcon(PhosphorIcons.paperPlaneTilt(PhosphorIconsStyle.bold), size: 16),
+              icon: PhosphorIcon(PhosphorIconsBold.paperPlaneTilt, size: 16),
               label: Text(tr.emailMeThisStatement),
             )),
             const SizedBox(height: 4),

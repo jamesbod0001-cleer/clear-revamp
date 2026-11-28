@@ -2,7 +2,7 @@ import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class DisputeNoticeCard extends StatelessWidget {
   const DisputeNoticeCard({super.key});
@@ -21,7 +21,7 @@ class DisputeNoticeCard extends StatelessWidget {
         crossAxisAlignment: .center,
         children: [
           PhosphorIcon(
-            PhosphorIcons.info(),
+            PhosphorIconsRegular.info,
             color: context.color.info,
             size: Dimens.size.s24,
           ),

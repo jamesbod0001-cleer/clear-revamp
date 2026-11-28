@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Wrap any money-moving or sharing action:
 ///   onPressed: () => guestGuard(context, ref, () => ReleaseFundsBottomSheet.show(...))
@@ -61,7 +61,7 @@ class GuestBanner extends ConsumerWidget {
           CircleAvatar(
             radius: 15,
             backgroundColor: context.color.primary.withValues(alpha: .14),
-            child: PhosphorIcon(PhosphorIcons.eye(PhosphorIconsStyle.bold), size: 16, color: context.color.primary),
+            child: PhosphorIcon(PhosphorIconsBold.eye, size: 16, color: context.color.primary),
           ),
           const Gap(10),
           Expanded(

@@ -6,7 +6,7 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class ActionAlertsCarousel extends ConsumerWidget {
   const ActionAlertsCarousel({super.key, required this.topSpacing});
@@ -111,7 +111,7 @@ class _ActionAlertCard extends StatelessWidget {
                 ),
               ),
               PhosphorIcon(
-                PhosphorIcons.caretRight(),
+                PhosphorIconsRegular.caretRight,
                 color: ui.contentColor,
                 size: Dimens.size.s20,
               ),

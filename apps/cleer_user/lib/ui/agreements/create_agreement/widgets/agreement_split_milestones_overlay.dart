@@ -14,7 +14,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
   const AgreementSplitMilestonesOverlay({super.key, required this.type});
@@ -96,7 +96,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                 context.pop();
               },
               icon: PhosphorIcon(
-                PhosphorIcons.x(.bold),
+                PhosphorIconsBold.x,
                 color: context.color.grey600,
               ),
             ),
@@ -206,7 +206,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                       mainAxisSize: .min,
                       children: [
                         PhosphorIcon(
-                          PhosphorIcons.plus(),
+                          PhosphorIconsRegular.plus,
                           color: context.color.blue700,
                           size: Dimens.size.s20,
                         ),
@@ -240,7 +240,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                       child: Row(
                         children: [
                           PhosphorIcon(
-                            PhosphorIcons.warning(.duotone),
+                            PhosphorIconsDuotone.warning,
                             color: context.color.error,
                             size: Dimens.size.s16,
                           ),
@@ -397,7 +397,7 @@ class MilestoneItemCard extends HookWidget {
                           dateFieldKey,
                         ),
                         icon: PhosphorIcon(
-                          PhosphorIcons.calendarDot(.duotone),
+                          PhosphorIconsDuotone.calendarDot,
                           color: context.color.blue700,
                         ),
                       ),
@@ -452,7 +452,7 @@ class MilestoneItemCard extends HookWidget {
               mainAxisSize: .min,
               children: [
                 PhosphorIcon(
-                  PhosphorIcons.trash(.duotone),
+                  PhosphorIconsDuotone.trash,
                   size: Dimens.size.s16,
                 ),
                 Gap(Dimens.spacing.sp5),

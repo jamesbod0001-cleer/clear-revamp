@@ -7,7 +7,7 @@ import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class OnboardingScreen extends HookWidget {
   const OnboardingScreen({super.key});
@@ -50,7 +50,7 @@ class OnboardingScreen extends HookWidget {
               TextButton.icon(
                 onPressed: () => const PreviewRoute().push(context),
                 style: TextButton.styleFrom(foregroundColor: context.color.primaryBlueLight, textStyle: context.typo.titleSmall),
-                icon: PhosphorIcon(PhosphorIcons.eye(), size: 18),
+                icon: PhosphorIcon(PhosphorIconsRegular.eye, size: 18),
                 label: Text(l10n.lookAroundWithoutAnAccount),
               ),
             ],

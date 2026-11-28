@@ -6,6 +6,8 @@ import 'package:cleer_ui/l10n/generated/ui_localizations.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/utils/keys.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cleer/ui/core/localization/app_language.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class MainApp extends ConsumerWidget {
@@ -20,19 +22,28 @@ class MainApp extends ConsumerWidget {
     // Initialise the push notification use case
     ref.watch(pushNotificationUseCaseProvider);
 
+    final locale = ref.watch(appLanguageProvider);
     return MaterialApp.router(
+      restorationScopeId: 'cleer-app',
       scaffoldMessengerKey: scaffoldMessengerKey,
-      localizationsDelegates: [
-        ...AppLocalizations.localizationsDelegates,
-        ...UiLocalizations.localizationsDelegates,
+      locale: locale,
+      // System widgets (date pickers, text selection) fall back to English where Flutter has no translation.
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        FallbackLocalizationsDelegate(GlobalMaterialLocalizations.delegate),
+        FallbackLocalizationsDelegate(GlobalCupertinoLocalizations.delegate),
+        FallbackLocalizationsDelegate(GlobalWidgetsLocalizations.delegate),
+        FallbackLocalizationsDelegate(UiLocalizations.delegate),
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       themeMode: ThemeMode.system,
       theme: AppTheme.lightTheme,
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) {
-        return GlobalNotificationListener(
-          child: child!,
+        // Screens read text through `tr`, so rebuild them all when the language changes.
+        return KeyedSubtree(
+          key: ValueKey(locale?.languageCode ?? 'device'),
+          child: GlobalNotificationListener(child: child!),
         );
       },
     );

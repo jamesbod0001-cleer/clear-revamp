@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
@@ -9,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Route: PaymentLinksRoute (/profile/payment_links)
 class PaymentLinksScreen extends ConsumerWidget {
@@ -17,54 +18,129 @@ class PaymentLinksScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final links = ref.watch(userPaymentLinksProvider).value ?? const [];
+    final result = ref.watch(userPaymentLinksProvider);
+    if (result.hasError || (result.isLoading && !result.hasValue)) {
+      return Scaffold(
+        appBar: AppBar(title: Text(tr.paymentLinks)),
+        body: result.hasError
+            ? RequestFailureView(
+                error: result.error!,
+                onRetry: () => ref.invalidate(userPaymentLinksProvider),
+              )
+            : const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final links = result.value ?? const [];
     final n = NumberFormat.compact();
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
-      appBar: AppBar(title: Text(tr.paymentLinks), backgroundColor: AppColors.surfaceMuted),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(22)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              _Stat('${links.length}', tr.activeLinks),
-              _Stat(n.format(links.fold<int>(0, (t, l) => t + l.views)), tr.views),
-              _Stat('${links.fold<int>(0, (t, l) => t + l.paidCount)}', tr.paid),
-            ]),
-            const Gap(14),
-            Text(tr.buyersPayThroughYourLinkThe,
-                style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
-            const Gap(14),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => guestGuard(context, ref, () => CreatePaymentLinkSheet.show(context)),
-                icon: PhosphorIcon(PhosphorIcons.plus(PhosphorIconsStyle.bold)),
-                label: Text(tr.createPaymentLink),
-              ),
+      appBar: AppBar(
+        title: Text(tr.paymentLinks),
+        backgroundColor: AppColors.surfaceMuted,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: context.color.secondary,
+              borderRadius: BorderRadius.circular(22),
             ),
-          ]),
-        ),
-        const Gap(20),
-        Text(tr.yourLinks, style: context.typo.titleMedium),
-        const Gap(12),
-        for (final l in links) ...[
-          Material(
-            color: context.color.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: context.color.outline)),
-            child: ListTile(
-              onTap: () => PaymentLinkDetailRoute(linkId: l.id, $extra: l).push(context),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              leading: CircleAvatar(backgroundColor: context.color.infoLight, child: PhosphorIcon(PhosphorIcons.linkSimple(PhosphorIconsStyle.duotone), color: context.color.secondary)),
-              title: Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.titleSmall),
-              subtitle: Text(tr.viewsPaid('${l.views}', '${l.paidCount}'), style: context.typo.bodySmall),
-              trailing: Text(l.amount == null ? tr.open : '₦${NumberFormat('#,##0').format(l.amount)}', style: context.typo.titleSmall),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    _Stat(
+                      '${links.where((link) => link.active).length}',
+                      tr.activeLinks,
+                    ),
+                    _Stat(
+                      n.format(links.fold<int>(0, (t, l) => t + l.views)),
+                      tr.views,
+                    ),
+                    _Stat(
+                      '${links.fold<int>(0, (t, l) => t + l.paidCount)}',
+                      tr.paid,
+                    ),
+                  ],
+                ),
+                const Gap(14),
+                Text(
+                  tr.buyersPayThroughYourLinkThe,
+                  style: context.typo.bodySmall.copyWith(
+                    color: context.color.blue200,
+                  ),
+                ),
+                const Gap(14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => guestGuard(
+                      context,
+                      ref,
+                      () => CreatePaymentLinkSheet.show(context),
+                    ),
+                    icon: PhosphorIcon(
+                      PhosphorIconsBold.plus,
+                    ),
+                    label: Text(tr.createPaymentLink),
+                  ),
+                ),
+              ],
             ),
           ),
-          const Gap(10),
+          const Gap(20),
+          Text(tr.yourLinks, style: context.typo.titleMedium),
+          const Gap(12),
+          for (final l in links) ...[
+            Material(
+              color: context.color.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(color: context.color.outline),
+              ),
+              child: ListTile(
+                onTap: () => PaymentLinkDetailRoute(
+                  linkId: l.id,
+                  $extra: l,
+                ).push(context),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: context.color.infoLight,
+                  child: PhosphorIcon(
+                    PhosphorIconsDuotone.linkSimple,
+                    color: context.color.secondary,
+                  ),
+                ),
+                title: Text(
+                  l.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.typo.titleSmall,
+                ),
+                subtitle: Text(
+                  l.monthlyRetainer
+                      ? '${tr.businessMonthlyRetainer} · ${tr.viewsPaid('${l.views}', '${l.paidCount}')}'
+                      : tr.viewsPaid('${l.views}', '${l.paidCount}'),
+                  style: context.typo.bodySmall,
+                ),
+                trailing: Text(
+                  l.amount == null
+                      ? tr.open
+                      : '₦${NumberFormat('#,##0').format(l.amount)}',
+                  style: context.typo.titleSmall,
+                ),
+              ),
+            ),
+            const Gap(10),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -75,9 +151,20 @@ class _Stat extends StatelessWidget {
   final String k;
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(v, style: context.typo.titleLarge.copyWith(color: context.color.background)),
-          Text(k, style: context.typo.bodySmall.copyWith(color: context.color.blue300)),
-        ]),
-      );
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          v,
+          style: context.typo.titleLarge.copyWith(
+            color: context.color.background,
+          ),
+        ),
+        Text(
+          k,
+          style: context.typo.bodySmall.copyWith(color: context.color.blue300),
+        ),
+      ],
+    ),
+  );
 }

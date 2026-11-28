@@ -1,7 +1,5 @@
 import 'package:cleer/domain/providers/milestone/milestone_provider.dart';
 import 'release_auth_dialog.dart';
-import 'package:cleer/ui/agreements/agreement_details/view_model/release_funds_view_model.dart';
-import 'package:cleer/ui/agreements/agreement_details/widgets/rate_counterparty_sheet.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -13,7 +11,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class ReleaseFundsBottomSheet extends ConsumerWidget {
   const ReleaseFundsBottomSheet({super.key, required this.agreement});
@@ -80,7 +78,7 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: context.color.grayComponent),
-                child: Center(child: PhosphorIcon(PhosphorIcons.bank(), color: context.color.blue700, size: Dimens.size.s20)),
+                child: Center(child: PhosphorIcon(PhosphorIconsRegular.bank, color: context.color.blue700, size: Dimens.size.s20)),
               ),
               Gap(Dimens.spacing.sp12),
               Expanded(
@@ -99,15 +97,7 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
         PrimaryButton(
           onPressed: () async {
             if (!await confirmReleaseAuthentication(context, ref, agreement.id!) || !context.mounted) return;
-            // Capture everything we need before the sheet is popped.
-            final container = ProviderScope.containerOf(context);
-            final rootContext = Navigator.of(context, rootNavigator: true).context;
             context.pop();
-            // NEW (gap 10): only rate after a successful release.
-            final result = container.read(releaseFundsViewModelProvider(agreement.id!));
-            if (!result.hasError && rootContext.mounted) {
-              RateCounterpartySheet.show(rootContext, agreement: agreement);
-            }
           },
           child: Text(actionText),
         ),

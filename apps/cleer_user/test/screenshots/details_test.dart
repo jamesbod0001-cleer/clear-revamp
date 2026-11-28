@@ -1,3 +1,4 @@
+import 'dart:ui' show Size;
 import 'dart:async';
 
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
@@ -31,7 +32,7 @@ void main() {
   for (final id in ['a1', 'a3', 'a5']) {
     testWidgets('details $id', (tester) async {
       final a = SampleData.ongoingAgreements.firstWhere((x) => x.id == id);
-      await pumpScreen(tester, AgreementDetailsScreen(agreementId: id, initialAgreement: a), overrides: guestOverrides);
+      await pumpScreen(tester, AgreementDetailsScreen(agreementId: id, initialAgreement: a), size: const Size(390, 2200), overrides: guestOverrides);
       await tester.pump(const Duration(seconds: 1));
       await snap(tester, 'det_$id');
     });
