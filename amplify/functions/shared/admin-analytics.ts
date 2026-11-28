@@ -4,17 +4,20 @@ const lagosDay = (value: string | number) => new Date(new Date(value).getTime() 
 
 /** Real rows only: principal agreement value and processor fees are not Cleer revenue. */
 export function adminAnalytics(agreements: any[], transactions: any[], users: any[], histories: any[], days: number, now = new Date()) {
-  if (![1, 7, 30, 90].includes(days)) throw new Error('INVALID_PERIOD');
+  if (![0, 1, 7, 30, 90].includes(days)) throw new Error('INVALID_PERIOD');
+  const allTime = days === 0;
+  const trendDays = allTime ? 90 : days;
   const end = now.getTime();
   const today = Date.parse(`${lagosDay(end)}T00:00:00+01:00`);
-  const start = today - (days - 1) * DAY;
-  const within = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value)) && Date.parse(value) >= start && Date.parse(value) <= end;
+  const start = today - (trendDays - 1) * DAY;
+  const within = (value: unknown) => allTime || (typeof value === 'string' && Number.isFinite(Date.parse(value)) && Date.parse(value) >= start && Date.parse(value) <= end);
   const cohort = agreements.filter(a => within(a.createdAt));
   const paid = transactions.filter(t => t.status === 'SUCCESSFUL' && (t.type ?? 'CHARGE') === 'CHARGE' && within(t.createdAt));
-  const daily = Array.from({ length: days }, (_, i) => ({ day: lagosDay(start + i * DAY), value: 0, count: 0 }));
+  const daily = Array.from({ length: trendDays }, (_, i) => ({ day: lagosDay(start + i * DAY), value: 0, count: 0 }));
   const categories: Record<string, { count: number; value: number }> = {};
   for (const a of cohort) {
-    const row = daily.find(d => d.day === lagosDay(a.createdAt));
+    const created = Date.parse(a.createdAt ?? '');
+    const row = Number.isFinite(created) ? daily.find(d => d.day === lagosDay(created)) : undefined;
     if (row) { row.value = money(row.value + Number(a.amount ?? 0)); row.count++; }
     const key = a.category ?? 'OTHER';
     const category = categories[key] ??= { count: 0, value: 0 }; category.count++; category.value = money(category.value + Number(a.amount ?? 0));
@@ -35,7 +38,7 @@ export function adminAnalytics(agreements: any[], transactions: any[], users: an
     { stage: 'ready', count: cohort.filter(a => reached(a, ['READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'RELEASED'])).length },
     { stage: 'released', count: cohort.filter(a => reached(a, ['RELEASED'])).length },
   ];
-  return { days, from: new Date(start).toISOString(), to: now.toISOString(), daily, categories, paymentMethods, funnel,
+  return { days, trendDays, from: allTime ? null : new Date(start).toISOString(), to: now.toISOString(), daily, categories, paymentMethods, funnel,
     agreementValue: money(cohort.reduce((sum, a) => sum + Number(a.amount ?? 0), 0)), agreementCount: cohort.length,
     paymentCount: paid.length, paidVolume: money(paid.reduce((sum, t) => sum + Number(t.amount ?? 0), 0)),
     cleerRevenue: money(paid.reduce((sum, t) => sum + Number(t.cleerFee ?? 0), 0)),

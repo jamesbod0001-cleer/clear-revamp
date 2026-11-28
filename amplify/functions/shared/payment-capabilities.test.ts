@@ -10,3 +10,9 @@ test('legacy hosted cards require an explicit opt-in', () => {
   assert.equal(paymentCapabilities({ FLW_HOSTED_CARDS_ENABLED: 'true' }).hostedCardEnabled, true);
   assert.equal(paymentCapabilities({ FLW_HOSTED_CARDS_ENABLED: 'false' }).hostedCardEnabled, false);
 });
+
+test('international cards are advertised only when hosted cards and merchant capability are enabled', () => {
+  assert.equal(paymentCapabilities({ FLW_INTERNATIONAL_CARDS_ENABLED: 'true' }).internationalCardEnabled, false);
+  assert.equal(paymentCapabilities({ FLW_HOSTED_CARDS_ENABLED: 'true' }).internationalCardEnabled, false);
+  assert.equal(paymentCapabilities({ FLW_HOSTED_CARDS_ENABLED: 'true', FLW_INTERNATIONAL_CARDS_ENABLED: 'true' }).internationalCardEnabled, true);
+});

@@ -7,6 +7,8 @@ const db = new FakeDb();
 (globalThis as any).__fakeClient = db.client();
 
 const { handler: payouts } = await import('../functions/process-payouts/handler');
+const { settlePayout } = await import('../functions/shared/payment-settlement');
+const { sellerSplitPayout } = await import('../functions/shared/collaborator-payouts');
 const { handler: refunds } = await import('../functions/process-refund/handler');
 
 const AGREEMENT_ID = 'abcd1234-ffff';
@@ -24,11 +26,11 @@ function seed(agreement: Record<string, unknown> = {}, tx: Record<string, unknow
   db.seed('Transaction', { id: 't1', agreementId: AGREEMENT_ID, reference: REF, flutterwaveId: 'chg_1', status: 'SUCCESSFUL', amount: 1020, owner: 'buyer', ...tx });
   db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE' });
   db.seed('User', { id: 'buyer', firstName: 'Buyer', lastName: 'Person', phoneNumber: '+234' });
-  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', accountName: 'Seller Person', userId: 'seller' });
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', accountName: 'Seller Person', userId: 'seller', currency: 'NGN' });
   return a;
 }
 
-const stream = (o: Record<string, unknown>, n: Record<string, unknown>) => ({ Records: [{ eventName: 'MODIFY', dynamodb: { OldImage: marshall(o, { removeUndefinedValues: true }), NewImage: marshall(n, { removeUndefinedValues: true }) } }] }) as any;
+const stream = (o: Record<string, unknown>, n: Record<string, unknown>) => { db.seed('Agreement', n); return ({ Records: [{ eventName: 'MODIFY', dynamodb: { SequenceNumber: '1', OldImage: marshall(o, { removeUndefinedValues: true }), NewImage: marshall(n, { removeUndefinedValues: true }) } }] }) as any; };
 
 beforeEach(() => { db.tables.clear(); });
 
@@ -155,6 +157,17 @@ test('a buyer-wins refund returns the charge once', async () => {
   assert.equal(flw.refunds[0].amount, 1020);
 });
 
+test('a paid order that sold out gets a full refund once', async () => {
+  const a = seed({ status: 'AWAITING_FUNDING' });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  const cancelled = { ...a, status: 'CANCELLED', cancelReason: 'STOCK_UNAVAILABLE' };
+  db.seed('Agreement', cancelled);
+  await refunds(stream(a, cancelled), {} as any, () => {});
+  await refunds(stream(a, cancelled), {} as any, () => {});
+  assert.equal(flw.refunds.length, 1);
+  assert.equal(flw.refunds[0].amount, 1020);
+});
+
 test('a client cancel with no server reason is reverted, not refunded', async () => {
   const a = seed({ status: 'IN_PROGRESS' });
   const flw = installFlutterwave({ charges: { chg_1: realCharge } });
@@ -174,7 +187,8 @@ test('no refund once the seller has been paid', async () => {
 test('a forged payment gets no refund', async () => {
   const a = seed({ status: 'DISPUTED' }, { flutterwaveId: 'chg_fake' });
   const flw = installFlutterwave({ charges: {} });
-  await refunds(stream(a, { ...a, status: 'CANCELLED', cancelReason: 'DISPUTE_BUYER' }), {} as any, () => {});
+  const out: any = await refunds(stream(a, { ...a, status: 'CANCELLED', cancelReason: 'DISPUTE_BUYER' }), {} as any, () => {});
+  assert.deepEqual(out.batchItemFailures, [{ itemIdentifier: '1' }], 'only this record is retried');
   assert.equal(flw.refunds.length, 0);
 });
 
@@ -191,4 +205,109 @@ test('a refund timeout stays pending and is not resent', async () => {
   await refunds(stream(a, cancelled), {} as any, () => {});
   assert.equal(flw.refunds.length, 1);
   assert.equal(db.rows('Refund')[0].status, 'PENDING');
+});
+
+test('simultaneous payout sweeps make one provider request and never hold an already claimed payout', async () => {
+  seed(); const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  await Promise.all([payouts({}), payouts({})]);
+  await payouts({});
+  assert.equal(flw.transfers.length, 1);
+  assert.notEqual(db.rows('Agreement')[0].payoutHold, true);
+});
+
+test('finance can request a late-payment refund on an already cancelled agreement', async () => {
+  const a = seed({ status: 'CANCELLED', cancelReason: 'PAY_EXPIRED' });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  const requested = { ...a, cancelReason: 'ADMIN', adminFeeToBuyer: true, refundRequestedAt: new Date().toISOString() };
+  await refunds(stream(a, requested), {} as any, () => {});
+  await refunds(stream(a, requested), {} as any, () => {});
+  assert.equal(flw.refunds.length, 1); assert.equal(flw.refunds[0].amount, 1020);
+});
+
+function seedCollaborator(id: string, name: string, number: string) {
+  const phoneNumber = '+23480' + number.slice(-8);
+  db.seed('User', { id, phoneNumber, isPhoneVerified: true, kycTier: 'NIN', firstName: name, lastName: 'Person',
+    legalFirstName: name, legalLastName: 'Person', accountStatus: 'ACTIVE' });
+  db.seed('PayoutDestination', { accountNumber: number, bankCode: '058', accountName: `${name} Person`, userId: id, currency: 'NGN' });
+  return phoneNumber;
+}
+
+test('only a reauthenticated seller can save or remove a verified collaborator and their share', async () => {
+  seed({ status: 'IN_PROGRESS', feeBearer: 'RECIPIENT' });
+  const phone = seedCollaborator('partner', 'Amaka', '1111111111');
+  const client = db.client();
+  const input = { agreementId: AGREEMENT_ID, phone, expectedName: 'Amaka P.', percent: 25, password: 'valid' };
+  const authenticate = async (sub: string, password: unknown) => {
+    assert.equal(sub, 'seller');
+    if (password !== 'valid') throw new Error('bad password');
+  };
+  await assert.rejects(sellerSplitPayout(client, 'buyer', input, 'saveSplitPayee', authenticate), /Only the seller/);
+  await assert.rejects(sellerSplitPayout(client, 'seller', { ...input, password: '' }, 'saveSplitPayee', authenticate), /bad password/);
+  await assert.rejects(sellerSplitPayout(client, 'seller', { ...input, expectedName: 'Ngozi P.' }, 'saveSplitPayee', authenticate), /PAYEE_CHANGED/);
+  await assert.rejects(sellerSplitPayout(client, 'seller', { ...input, percent: 1 }, 'saveSplitPayee', authenticate), /SHARE_TOO_SMALL/);
+  assert.equal(db.rows('Agreement')[0].collaboratorPayoutPlan, undefined);
+  const result = await sellerSplitPayout(client, 'seller', input, 'saveSplitPayee', authenticate);
+  assert.deepEqual(result.amounts.map(p => p.amount), [735, 245]);
+  await sellerSplitPayout(client, 'seller', { ...input, payeeId: 'partner' }, 'removeSplitPayee', authenticate);
+  assert.equal(db.rows('Agreement')[0].collaboratorPayoutPlan, null);
+
+  db.seed('Agreement', { ...db.rows('Agreement')[0], status: 'PROCESSING_RELEASE' });
+  await assert.rejects(sellerSplitPayout(client, 'seller', input, 'saveSplitPayee', authenticate), /SPLIT_LOCKED/);
+});
+
+test('split payout retries one bank transfer at a time and settles only when every share is paid', async () => {
+  const partner = { id: 'partner', name: 'Amaka P.', percent: 25 };
+  const second = { id: 'backup', name: 'Ngozi P.', percent: 20 };
+  seed({ feeBearer: 'RECIPIENT', collaboratorPayoutPlan: JSON.stringify([partner, second]) });
+  seedCollaborator('partner', 'Amaka', '1111111111');
+  seedCollaborator('backup', 'Ngozi', '2222222222');
+  const flw = installFlutterwave({ charges: { chg_1: realCharge }, transferResponse: () =>
+    flw.transfers.length === 2
+      ? new Response(JSON.stringify({ status: 'failed' }), { status: 400 })
+      : new Response(JSON.stringify({ status: 'success', data: { id: `trf_${flw.transfers.length}` } })) });
+  const provider = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    if (!String(url).includes('/banks/account-resolve')) return provider(url, init);
+    const no = JSON.parse(String(init?.body)).account.number;
+    const name = ({ '1111111111': 'Amaka Person', '2222222222': 'Ngozi Person' } as Record<string, string>)[no] ?? 'Seller Person';
+    return new Response(JSON.stringify({ data: { account_name: name } }));
+  }) as typeof fetch;
+  await Promise.all([payouts({}), payouts({})]);
+  assert.equal(flw.transfers.length, 1);
+  const confirm = async (id: string) => settlePayout(db.client(), db.rows('Payout').find(p => p.payeeId === id && p.status === 'PENDING')!.id);
+  await confirm('seller');
+  assert.equal(db.rows('Agreement')[0].status, 'PROCESSING_RELEASE');
+  await payouts({});
+  await payouts({});
+  await payouts({}); // An unconfirmed retry never sends twice.
+  assert.equal(flw.transfers.length, 3);
+  await confirm('partner');
+  await payouts({});
+  assert.equal(db.rows('Agreement')[0].status, 'PROCESSING_RELEASE');
+  await confirm('backup');
+  await payouts({});
+  assert.equal(db.rows('Agreement')[0].status, 'RELEASED');
+  assert.deepEqual(flw.transfers.map(t => t.payment_instruction.amount.value), [539, 245, 245, 196]);
+  assert.equal(new Set(flw.transfers.map(t => t.reference)).size, 4);
+  assert.deepEqual(db.rows('Payout').filter(p => p.payeeId === 'partner').at(-1)?.participants, ['partner']);
+});
+
+test('a buyer-seller dispute split continues to pay and refund under its own rules', async () => {
+  seed({ statusReason: 'SPLIT:50', collaboratorPayoutPlan: JSON.stringify([{ id: 'partner', name: 'Amaka P.', percent: 25 }]) });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  await payouts({});
+  assert.equal(flw.transfers[0].payment_instruction.amount.value, 500);
+  assert.equal(flw.refunds[0].amount, 500);
+  assert.equal(db.rows('Payout')[0].payeeId, undefined);
+});
+
+test('reviewed 30 percent booking deposit sends a 70 percent refund and pays the seller once', async () => {
+  seed({ statusReason: 'SPLIT:30', bookingStartsAt: past, bookingNoShowPercent: 30 });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  await payouts({});
+  await payouts({});
+  assert.deepEqual(flw.refunds.map(r => r.amount), [700]);
+  assert.deepEqual(flw.transfers.map(t => t.payment_instruction.amount.value), [300]);
+  await settlePayout(db.client(), db.rows('Payout')[0].id);
+  assert.equal(db.rows('Agreement')[0].status, 'RELEASED');
 });

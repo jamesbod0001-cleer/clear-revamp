@@ -1,0 +1,208 @@
+import { assessRiskCase } from './risk-learning';
+import { createHash, randomUUID } from 'node:crypto';
+import { fail } from './auth.utils';
+import { hmac } from './limits';
+import { listAll } from './list-all';
+import { identityNamesMatch, nameMatchScore } from './name-match';
+import { canonicalNin, claimIdentity, identityEvidenceRejection } from './identity-policy';
+import { promoteToNin } from './kyc.utils';
+import type { IdentityProvider } from './providers/identity-provider';
+import { DojahError } from './providers/dojah';
+import { attemptDecision, lockIdentity, openAttemptReview } from './identity-attempts';
+
+const MAX_ATTEMPTS = 3;
+const LEASE_MS = 60_000;
+const isVerified = (user: any) => user.kycTier === 'NIN' || user.kycTier === 'BUSINESS';
+const timestamp = () => new Date().toISOString();
+const titleCase = (s: string) => s.trim().toLowerCase().replace(/\b\p{L}/gu, c => c.toUpperCase());
+
+type Dependencies = {
+  pepper: string;
+  previousPepper?: string;
+  readSelfie: (key: string) => Promise<Buffer>;
+  readOutcome?: (id: string) => Promise<any>;
+  provider: () => Promise<IdentityProvider> | IdentityProvider;
+  alert: (code: string, status?: number) => void;
+};
+
+async function get(client: any, model: string, id: string) {
+  const r = await client.models[model].get({ id });
+  if (r.errors?.length) throw new Error(`${model} lookup failed`);
+  return r.data;
+}
+
+async function changeLease(client: any, id: string, input: any, condition: any) {
+  const r = await client.graphql({
+    query: 'mutation ChangeLease($input: UpdateIdentityVerificationLeaseInput!, $condition: ModelIdentityVerificationLeaseConditionInput) { updateIdentityVerificationLease(input: $input, condition: $condition) { id } }',
+    variables: { input: { id, ...input }, condition },
+  });
+  return !r.errors?.length && !!r.data?.updateIdentityVerificationLease?.id;
+}
+
+async function lease(client: any, id: string) {
+  const token = randomUUID();
+  const now = timestamp();
+  const expiresAt = new Date(Date.now() + LEASE_MS).toISOString();
+  const current = await get(client, 'IdentityVerificationLease', id);
+  if (!current) {
+    const created = await client.models.IdentityVerificationLease.create({ id, token, expiresAt });
+    if (!created.errors?.length && created.data?.id) return token;
+  } else if (current.expiresAt <= now && await changeLease(client, id, { token, expiresAt }, { expiresAt: { le: now } })) {
+    return token;
+  }
+  fail('VERIFICATION_IN_PROGRESS', 'We’re still checking your identity. Wait a moment before trying again.');
+}
+
+export function identityProviderFailure(error: unknown, alert: Dependencies['alert']): never {
+  const status = error instanceof DojahError ? error.status : undefined;
+  if (status === 400) fail('IDENTITY_BAD_INPUT', 'Check your ID number and take a clear photo in good light.');
+  if (status === 401 || status === 403) alert('DOJAH_CONFIGURATION_ERROR', status);
+  else if (status === 402) alert('DOJAH_WALLET_LOW', status);
+  else alert('IDENTITY_PROVIDER_UNAVAILABLE', status);
+  fail('IDENTITY_SERVICE_BUSY', 'The ID service is busy. Please try again later.');
+}
+
+export async function verifyIdentityRequest(client: any, sub: string, input: { nin: string; selfieKey: string; idType?: string | null }, deps: Dependencies) {
+  const idType = input.idType === 'BVN' ? 'BVN' : 'NIN';
+  const identifier = input.nin.trim();
+  if (!/^\d{11}$/.test(identifier)) fail(idType === 'BVN' ? 'INVALID_BVN' : 'INVALID_NIN', `${idType} must be 11 digits.`);
+  if (!deps.pepper) throw new Error('Identity hash configuration is unavailable');
+  const user = await get(client, 'User', sub);
+  if (!user) fail('USER_NOT_FOUND');
+  if (['FROZEN', 'CLOSED'].includes(user.accountStatus)) fail('ACCOUNT_RESTRICTED', 'Contact Cleer Support to verify this account.');
+  const verified = (u: any) => ({ status: 'VERIFIED', legalFirstName: u.legalFirstName, legalLastName: u.legalLastName, attemptsLeft: 0 });
+  if (isVerified(user)) return verified(user);
+  if (!user.identityId || !input.selfieKey.startsWith(`kyc/${user.identityId}/`)) fail('INVALID_SELFIE_KEY');
+
+  const token = await lease(client, sub);
+  try {
+    const latest = await get(client, 'User', sub);
+    if (latest && isVerified(latest)) return verified(latest);
+    const now = Date.now();
+    const since = new Date(now - 86_400_000).toISOString();
+    const weekAgo = new Date(now - 7 * 86_400_000).toISOString();
+    const week = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByUser(
+      { userId: sub, createdAt: { ge: weekAgo } }, { nextToken },
+    ));
+    const recent = week.filter(r => r.createdAt >= since);
+    const lockRow = await get(client, 'IdentityLock', sub);
+    const decision = attemptDecision(week, lockRow, now);
+    const left = decision.action === 'ALLOW' ? decision.attemptsLeft : 0;
+    const selfie = await deps.readSelfie(input.selfieKey);
+    if (!selfie.length || selfie.length > 5 * 1024 * 1024) fail('IDENTITY_BAD_INPUT', 'Take a smaller, clear selfie and try again.');
+    const presented = idType === 'BVN' ? `BVN:${identifier}` : identifier;
+    const ninHash = hmac(presented, deps.pepper);
+    const id = `IV-${hmac(JSON.stringify([sub, ninHash, createHash('sha256').update(selfie).digest('hex')]), deps.pepper)}`;
+    const saved = deps.readOutcome ? await deps.readOutcome(id) : await get(client, 'IdentityVerification', id);
+    const recordLivenessRisk = async () => {
+      const caseId = `identity-liveness-${createHash('sha256').update(id).digest('hex')}`;
+      try {
+        if (!(await get(client, 'ExceptionCase', caseId))) {
+          const result = await client.models.ExceptionCase.create({
+            id: caseId, userId: sub, kind: 'IDENTITY_LIVENESS_FAILED', severity: 'MEDIUM',
+            status: 'OPEN', summary: 'A selfie failed the liveness check.',
+            suggestedAction: 'Review repeat attempts and check for other risk signals.',
+            createdAt: timestamp(),
+          });
+          if (result.errors?.length || !result.data) throw new Error('Risk case could not be saved');
+        }
+        await assessRiskCase(client, caseId);
+      } catch {
+        deps.alert('IDENTITY_LIVENESS_RISK_WRITE_FAILED');
+      }
+    };
+    const finishVerified = async (row: any, attemptsLeft: number) => {
+      await promoteToNin(client, sub, row.legalFirstName, row.legalLastName, idType);
+      return { status: 'VERIFIED', legalFirstName: row.legalFirstName, legalLastName: row.legalLastName, attemptsLeft };
+    };
+    if (saved?.status === 'VERIFIED') return finishVerified(saved, left);
+    if (saved) {
+      if (saved.failureReason === 'LIVENESS_FAILED') await recordLivenessRisk();
+      return { status: saved.status, reason: saved.failureReason, attemptsLeft: left };
+    }
+    if (recent.some(r => r.status === 'MANUAL_REVIEW')) return { status: 'MANUAL_REVIEW', reason: 'ALREADY_IN_REVIEW', attemptsLeft: left };
+    if (decision.action === 'LOCKED') fail('IDENTITY_LOCKED', 'Verification is locked after repeated failed attempts. Our team will review it and contact you.');
+    if (decision.action === 'LOCK') {
+      await lockIdentity(client, sub);
+      fail('IDENTITY_LOCKED', 'Verification is locked after repeated failed attempts. Our team will review it and contact you.');
+    }
+    if (decision.action === 'REVIEW') {
+      await openAttemptReview(client, sub);
+      return { status: 'MANUAL_REVIEW', reason: 'ATTEMPT_LIMIT', attemptsLeft: 0 };
+    }
+
+    const base = { id, userId: sub, idType, ninHash, selfieKey: input.selfieKey, participants: [sub], createdAt: timestamp() };
+    const record = async (status: 'VERIFIED' | 'FAILED' | 'MANUAL_REVIEW', extra: any) => {
+      const r = await client.models.IdentityVerification.create({ ...base, ...extra, status });
+      if (r.errors?.length || !r.data?.id) throw new Error('Identity verification could not be saved');
+      if (status === 'FAILED' && extra.failureReason !== 'PROVIDER_ERROR' &&
+          attemptDecision([...week, { createdAt: timestamp(), status, failureReason: extra.failureReason }], lockRow).action === 'LOCK') {
+        await lockIdentity(client, sub);
+      }
+      return { status, reason: extra.failureReason, attemptsLeft: status === 'MANUAL_REVIEW' ? left : left - 1 };
+    };
+    const matchesAnotherAccount = async (value: string) => {
+      const hashes = [hmac(value, deps.pepper), ...(deps.previousPepper ? [hmac(value, deps.previousPepper)] : [])];
+      for (const hash of hashes) {
+        const owner = await get(client, 'IdentityClaim', hash);
+        if (owner && owner.userId !== sub) return true;
+        const history = await listAll<any>(nextToken =>
+          client.models.IdentityVerification.identityVerificationsByNinHash({ ninHash: hash }, { nextToken }));
+        if (history.some(v => v.userId !== sub && v.status === 'VERIFIED')) return true;
+      }
+      return false;
+    };
+    if (await matchesAnotherAccount(presented)) return record('FAILED', { failureReason: `${idType}_IN_USE` });
+    let provider: IdentityProvider;
+    let evidence;
+    try {
+      provider = await deps.provider();
+      evidence = idType === 'BVN' ? await provider.verifyBvnWithSelfie(identifier, selfie)
+        : await provider.verifyNinWithSelfie(identifier, selfie);
+    } catch (error) {
+      identityProviderFailure(error, deps.alert);
+    }
+    const providerFields = { provider: provider.name, providerRef: evidence.ref,
+      faceMatchScore: evidence.faceMatchScore, livenessScore: evidence.livenessScore, livenessPassed: evidence.livenessPassed };
+    if (evidence.captureRejection) {
+      const result = await record('FAILED', { ...providerFields, failureReason: evidence.captureRejection });
+      if (evidence.captureRejection === 'LIVENESS_FAILED') {
+        deps.alert('IDENTITY_LIVENESS_REJECTED');
+        await recordLivenessRisk();
+      }
+      return result;
+    }
+    if (!evidence.found) return record('FAILED', { ...providerFields, failureReason: `${idType}_NOT_FOUND` });
+    const rejection = identityEvidenceRejection(evidence);
+    if (rejection === 'PROVIDER_INCOMPLETE') identityProviderFailure(new DojahError(502), deps.alert);
+    if (rejection) return record('FAILED', { ...providerFields, failureReason: rejection });
+
+    const face = evidence.faceMatchScore ?? 0;
+    if (face < 0.8 || (evidence.faceMatch === false && face >= 0.9)) {
+      return record('FAILED', { ...providerFields, failureReason: 'FACE_MISMATCH' });
+    }
+    const canonical = canonicalNin(idType, identifier, evidence);
+    if (!canonical) return record('FAILED', { ...providerFields, failureReason: 'IDENTITY_LINK_REQUIRED' });
+    if (canonical !== presented && await matchesAnotherAccount(canonical)) {
+      return record('FAILED', { ...providerFields, failureReason: 'IDENTITY_IN_USE' });
+    }
+    const first = evidence.firstName!, last = evidence.lastName!;
+    const profileName = `${latest?.firstName ?? ''} ${latest?.lastName ?? ''}`;
+    const common = { ...providerFields, adultVerified: true, canonicalHash: hmac(canonical, deps.pepper),
+      legalFirstName: titleCase(first), legalLastName: titleCase(last),
+      nameMatchScore: nameMatchScore(profileName, `${first} ${evidence.middleName ?? ''} ${last}`) };
+    const match = identityNamesMatch(profileName, first, last);
+    if (!match || face < 0.9) {
+      return record('MANUAL_REVIEW', { ...common, failureReason: !match ? 'NAME_MISMATCH' : 'FACE_MATCH_REVIEW' });
+    }
+    if (!await claimIdentity(client, common.canonicalHash, sub)) return record('FAILED', { ...common, failureReason: `${idType}_IN_USE` });
+    await record('VERIFIED', common);
+    return finishVerified(common, left - 1);
+  } finally {
+    try {
+      if (!await changeLease(client, sub, { expiresAt: timestamp() }, { token: { eq: token } })) deps.alert('IDENTITY_LEASE_RELEASE_FAILED');
+    } catch {
+      deps.alert('IDENTITY_LEASE_RELEASE_FAILED');
+    }
+  }
+}

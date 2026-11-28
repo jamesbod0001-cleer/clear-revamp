@@ -74,6 +74,21 @@ export async function enforceLinkedAccount(client: any, staff: any, action: stri
   let agreementId = p.agreementId;
   if (p.disputeId) { const row = await client.models.Dispute.get({ id: p.disputeId }); if (row.errors?.length) fail('SECURITY_UNAVAILABLE'); agreementId = row.data?.agreementId; }
   if (p.shipmentId) { const row = await client.models.Shipment.get({ id: p.shipmentId }); if (row.errors?.length) fail('SECURITY_UNAVAILABLE'); agreementId = row.data?.agreementId; }
+  if (action.startsWith('risk.')) {
+    let exceptionId = p.exceptionId;
+    if (p.assessmentId || p.labelId) {
+      const model = p.labelId ? 'RiskLabel' : 'RiskAssessment';
+      const found = await client.models[model].get({ id: p.labelId ?? p.assessmentId });
+      if (found.errors?.length || !found.data) fail('SECURITY_UNAVAILABLE');
+      exceptionId = found.data.sourceExceptionId;
+    }
+    if (exceptionId) {
+      const found = await client.models.ExceptionCase.get({ id: exceptionId });
+      if (found.errors?.length || !found.data) fail('SECURITY_UNAVAILABLE');
+      if (found.data.userId) targets.add(found.data.userId);
+      agreementId = found.data.agreementId;
+    }
+  }
   if (/^ky[cb]\./.test(action) && p.id) {
     const row = await client.models[action.startsWith('kyc.') ? 'IdentityVerification' : 'BusinessVerification'].get({ id: p.id });
     if (row.errors?.length) fail('SECURITY_UNAVAILABLE');

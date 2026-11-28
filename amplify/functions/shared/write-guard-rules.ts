@@ -26,6 +26,7 @@ const LOCKED_AGREEMENT_FIELDS = [
     'amount', 'currency', 'disbursementType', 'initiatorId', 'initiatorRole', 'senderId', 'recipientId',
     'participants', 'recipientAccountNumber', 'recipientBankCode', 'feeBearer', 'category', 'expectedReleaseDate',
     'inspectionWindowSec', 'isPerishable', 'deliveryMethod', 'invitedPhone', 'promoId',
+    'storefrontListingId', 'storefrontQuantity', 'bookingStartsAt', 'retainerMonth',
 ];
 
 // "Shipped" decides who can cancel, so delivery progress can only move forward.
@@ -57,6 +58,9 @@ function transitionRefusal(table: Record<string, string[]>, from: string, to: un
 
 export function checkAgreementUpdate(input: Row, stored: Row | null, callerId: string): string | null {
     if (!stored) return 'NOT_FOUND';
+    if (Object.keys(input).some(field => field === 'collaboratorPayoutPlan' || field === 'bookingReminderStage' || field === 'bookingNoShowPercent' || field === 'bookingLateCancelAccepted' || field === 'storefrontStockReserved' || field === 'storefrontStockRestoredAt' || field === 'storefrontReservedItems')) return 'SERVER_FIELDS_ONLY';
+    if (stored.serviceKind === 'RIDER_DELIVERY' && input.status && input.status !== stored.status) return 'USE_RIDER_PAYMENT_FLOW';
+    if ((stored.storefrontQuantity != null || stored.retainerMonth) && input.status === 'FUNDED' && stored.status !== 'FUNDED') return 'WAIT_FOR_PAYMENT_CONFIRMATION';
     // Locked from the moment a counterparty can see or pay the agreement.
     if (stored.status !== 'DRAFT') {
         const changed = changedField(input, stored, LOCKED_AGREEMENT_FIELDS);
@@ -88,6 +92,9 @@ export function checkMilestoneUpdate(input: Row, milestone: Row | null, agreemen
 export function checkStatic(field: string, args: Row, callerId: string): string | null {
     const input = args.input ?? {};
     if (field === 'createAgreement') {
+        if (Object.keys(input).some(field => field === 'collaboratorPayoutPlan' || field === 'bookingReminderStage' || field === 'bookingNoShowPercent' || field === 'bookingLateCancelAccepted' || field === 'storefrontStockReserved' || field === 'storefrontStockRestoredAt' || field === 'storefrontReservedItems')) return 'SERVER_FIELDS_ONLY';
+        if (input.storefrontListingId != null || input.storefrontQuantity != null || input.bookingStartsAt != null || input.retainerMonth != null) return 'SERVER_FIELDS_ONLY';
+        if (input.serviceKind || input.deliveryParentAgreementId || input.deliveryShipmentId || input.activeDisputeId || input.pendingDispute) return 'SERVER_FIELDS_ONLY';
         if (input.status !== 'DRAFT') return 'MUST_START_AS_DRAFT';
         return input.initiatorId === callerId ? null : 'INITIATOR_MUST_BE_CALLER';
     }
@@ -98,7 +105,7 @@ export function checkStatic(field: string, args: Row, callerId: string): string 
         if (input.raisedById !== callerId) return 'RAISER_MUST_BE_CALLER';
         return (input.status ?? 'OPEN') === 'OPEN' ? null : 'MUST_START_OPEN';
     }
-    if (field === 'createRating') return input.raterId === callerId ? null : 'RATER_MUST_BE_CALLER';
+    if (field === 'createRating') return input.raterId === callerId ? 'SERVER_FIELDS_ONLY' : 'RATER_MUST_BE_CALLER';
     if (field === 'createAgreementMessage') return input.senderId === callerId ? null : 'SENDER_MUST_BE_CALLER';
     if (field === 'createPayoutDestination') return (input.userId ?? callerId) === callerId ? null : 'OWNER_MUST_BE_CALLER';
     return `CLIENT_WRITE_DENIED_${field}`;
@@ -107,12 +114,16 @@ export function checkStatic(field: string, args: Row, callerId: string): string 
 /** Fields the app may never change once set. Verified names lock on KYC. */
 export function checkUserUpdate(input: Row, stored: Row | null): string | null {
     if (!stored) return 'NOT_FOUND';
-    const fields = ['identityId', 'referredByCode', 'flutterwaveCustomerId', 'referralCode'].filter((f) => (stored[f] ?? null) !== null);
+    const fields = ['identityId', 'phoneNumber', 'referredByCode', 'flutterwaveCustomerId', 'referralCode'].filter((f) => (stored[f] ?? null) !== null);
     const changed = changedField(input, stored, fields);
     if (changed) return `LOCKED_FIELD_${changed}`;
     if (stored.nameLocked) {
         const name = changedField(input, stored, ['firstName', 'lastName']);
         if (name) return `LOCKED_FIELD_${name}`;
     }
+    // Email ownership is proven to Cognito; only syncProfile copies it. The app may clear the flag, never set it,
+    // and may not move a verified flag onto a different address (notifications and trust rely on it).
+    if (input.isEmailVerified === true && stored.isEmailVerified !== true) return 'SERVER_VERIFIES_EMAIL';
+    if (input.email != null && input.email !== (stored.email ?? null) && (input.isEmailVerified ?? stored.isEmailVerified) === true) return 'SERVER_VERIFIES_EMAIL';
     return null;
 }

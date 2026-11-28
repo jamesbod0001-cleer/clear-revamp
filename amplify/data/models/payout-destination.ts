@@ -13,6 +13,6 @@ export const PayoutDestination = a.model({
     payouts: a.hasMany('Payout', ['recipientAccountNumber', 'recipientBankCode']),
 }).identifier(['accountNumber', 'bankCode'])
     .authorization(allow => [
-        allow.authenticated().to(['create', 'read']),
-        allow.ownerDefinedIn('userId').identityClaim('sub').to(['delete']),
+        // Only the account owner reads their bank details. Payout functions use IAM.
+        allow.ownerDefinedIn('userId').identityClaim('sub').to(['create', 'read', 'delete']),
     ]);

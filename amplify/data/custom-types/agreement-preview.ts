@@ -21,4 +21,12 @@ export const AgreementPreview = a.customType({
     recipientAccountNumber: a.string(),
 
     milestones: a.ref('MilestonePreview').array(),
+
+    // Shown before the invited person is verified: enough to recognise the deal, nothing sensitive.
+    amountRange: a.string(),
+    lockedToMasked: a.string(),
+    isInvitee: a.boolean(),
+    initiatorTrust: a.integer(),
+    initiatorCompleted: a.integer(),
+    fundsSecured: a.boolean(),
 });

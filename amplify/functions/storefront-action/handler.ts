@@ -1,9 +1,27 @@
+import { approximateNearbyLocation, geoCellOf } from '../shared/nearby-storefronts';
+import { publicSeller } from '../shared/public-seller';
+import { storefrontCustomers, storefrontSalesFunnel } from '../shared/storefront-customers';
+import { restockDemand, restockWatchAction } from '../shared/restock-watch';
+import { bookingNoShowPercent, bookingNoShowTerms, bookingLateCancelTerms } from '../shared/booking-no-show';
+import { createHash } from 'node:crypto';
+import { moneyUpdate } from '../shared/payment-settlement';
+import { preAccepted, sellerPayoutDestination } from '../shared/seller-checkout';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/storefront-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
+import { askQuestion, answerQuestion, hideQuestion, sellerQuestions } from '../shared/listing-questions';
+import { upsertBundle, assertBundleAvailable } from '../shared/storefront-bundles';
+import { bundlePartsOf } from '../shared/storefront-stock';
+import { assertListingMedia } from '../shared/upload-ownership';
+import { checkListingVideo } from '../shared/listing-video';
+import { warmLeads, nudgeLead } from '../shared/warm-leads';
+import { boostInfo, boostListing } from '../shared/listing-boost';
+import { draftListingFromVoice } from '../shared/voice-listing';
+import { transcribeSpeech } from '../shared/speech';
+import { STAFF_STORE_ACTIONS, activeStaff, staffList, staffInvite, staffRemove, myStaffShops, staffRespond, staffOrders } from '../shared/store-staff';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -11,6 +29,12 @@ const client = generateClient<Schema>();
 
 export const STORE_RULES = { minCompleted: 5, minTrust: 60, maxLostDisputes: 0 };
 const HANDLE = /^[a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9])$/;
+const lagosDay = (value: string) => new Date(Date.parse(value) + 3_600_000).toISOString().slice(0, 10);
+const unchanged = (field: string, value: string | number | null | undefined) => value == null
+  ? { or: [{ [field]: { attributeExists: false } }, { [field]: { attributeType: '_null' } }] }
+  : { [field]: { eq: value } };
+const DAY_MS = 86_400_000;
+const dropIsLive = (listing: { priceDropEndsAt?: string | null }, now: string) => !!listing.priceDropEndsAt && listing.priceDropEndsAt > now;
 const RESERVED = new Set(['admin', 'cleer', 'support', 'help', 'api', 'app', 'www', 'pay', 'store', 'login']);
 
 async function eligibility(sub: string) {
@@ -27,6 +51,18 @@ async function eligibility(sub: string) {
   return { user: u, r: { eligible: missing.length === 0, ninVerified, completedCount, trustScore, lostDisputes, missing } };
 }
 
+const promoCodeOf = (value: unknown) => String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+/** The live promo for a shop if the buyer typed its code; null otherwise. Never reveals the code. */
+async function livePromo(storefrontId: string, typed: unknown, now: string) {
+  const code = promoCodeOf(typed);
+  if (!code) return null;
+  const { data: promo } = await client.models.StorePromo.get({ storefrontId });
+  if (!promo || promo.code !== code || (promo.endsAt && promo.endsAt <= now)) return null;
+  if (!Number.isInteger(promo.percent) || promo.percent < 5 || promo.percent > 50) return null;
+  return promo;
+}
+const promoPrice = (unitPrice: number, percent: number) => Math.max(100, Math.round(unitPrice * (100 - percent)) / 100);
+
 /** getStorefrontEligibility (query) + storefrontAction(action, payload) (mutation). */
 export const handler = async (event: any) => {
   const { sub } = caller(event);
@@ -34,11 +70,61 @@ export const handler = async (event: any) => {
   if (event.fieldName === 'getStorefrontEligibility') return r;
 
   const p = typeof event.arguments.payload === 'string' ? JSON.parse(event.arguments.payload) : (event.arguments.payload ?? {});
-  const { data: [store] } = await client.models.Storefront.storefrontByOwner({ ownerId: sub });
+  let { data: [store] } = await client.models.Storefront.storefrontByOwner({ ownerId: sub });
   const now = new Date().toISOString();
-  const mustOwnListing = async (id: string) => { const { data: l } = await client.models.Listing.get({ id }); if (!l || l.ownerId !== sub) fail('NOT_FOUND'); return l; };
+  const action = event.arguments.action as string;
+  // Staff act on someone else's shop with asStoreId, limited by role. `owner` is whose shop it is.
+  let owner = sub;
+  if (p.asStoreId) {
+    const staff = await activeStaff(client, sub, String(p.asStoreId));
+    if (!staff) fail('FORBIDDEN', 'You’re not on this shop’s team.');
+    if (!STAFF_STORE_ACTIONS[staff.role as 'LISTINGS' | 'SHIPPING']?.has(action)) fail('FORBIDDEN', 'Your role on this shop can’t do this.');
+    const { data: shop } = await client.models.Storefront.get({ id: staff.storefrontId });
+    if (!shop || shop.status === 'SUSPENDED') fail('UNAVAILABLE');
+    store = shop as any;
+    owner = shop.ownerId;
+  }
+  const mustOwnListing = async (id: string) => { const { data: l } = await client.models.Listing.get({ id }); if (!l || l.ownerId !== owner) fail('NOT_FOUND'); return l; };
 
-  switch (event.arguments.action) {
+  switch (action) {
+    case 'staffList': return JSON.stringify(await staffList(client, store));
+    case 'staffInvite': return JSON.stringify(await staffInvite(client, sub, store, p, now));
+    case 'staffRemove': return JSON.stringify(await staffRemove(client, sub, p));
+    case 'myStaffShops': return JSON.stringify(await myStaffShops(client, sub));
+    case 'staffRespond': return JSON.stringify(await staffRespond(client, sub, p, now));
+    case 'staffOrders': if (owner === sub) fail('FORBIDDEN'); return JSON.stringify(await staffOrders(client, owner));
+    case 'staffShop': if (owner === sub || !store) fail('FORBIDDEN'); return JSON.stringify({ store, listings: (await client.models.Listing.listingsByStorefront({ storefrontId: store.id }, { limit: 200 })).data });
+    case 'draftListingFromVoice': {
+      // A recording is turned into words first; older app versions send the words themselves.
+      const text = p.audio ? await transcribeSpeech(p.audio, { sub }) : p.text;
+      if (p.audio && String(text).length < 3) return JSON.stringify({ heard: '', title: null, price: null, stock: null, tag: null, description: null, category: null });
+      return JSON.stringify({ heard: text, ...(await draftListingFromVoice(sub, { text })) });
+    }
+    case 'boostInfo': return JSON.stringify(await boostInfo(client, sub));
+    case 'boostListing': return JSON.stringify(await boostListing(client, sub, store, p.listingId));
+    case 'warmLeads': return JSON.stringify(await warmLeads(client, sub));
+    case 'nudgeLead': return JSON.stringify(await nudgeLead(client, sub, p.id));
+    case 'upsertBundle': return JSON.stringify(await upsertBundle(client, owner, store, p, now, sub));
+    case 'askQuestion': return JSON.stringify(await askQuestion(client, sub, p, now));
+    case 'answerQuestion': return JSON.stringify(await answerQuestion(client, owner, p, now));
+    case 'hideQuestion': return JSON.stringify(await hideQuestion(client, owner, p));
+    case 'myListingQuestions': return JSON.stringify({ questions: await sellerQuestions(client, owner) });
+    case 'restockWatchStatus':
+    case 'startRestockWatch':
+    case 'stopRestockWatch':
+      if (user.accountStatus === 'FROZEN' || user.accountStatus === 'CLOSED') fail('ACCOUNT_RESTRICTED');
+      return JSON.stringify(await restockWatchAction(client, sub, event.arguments.action, p.listingId));
+    case 'storefrontCustomers':
+      if (!store || store.ownerId !== sub) fail('NOT_FOUND');
+      return JSON.stringify(await storefrontCustomers(client, sub));
+    case 'storefrontSalesFunnel':
+      if (!store || store.ownerId !== sub) fail('NOT_FOUND');
+      return JSON.stringify(await storefrontSalesFunnel(client, sub));
+    case 'badgeAnalytics':
+      if (!store || store.ownerId !== sub) fail('NOT_FOUND');
+      return JSON.stringify({ visits: store.badgeVisits ?? 0 });
+    case 'restockDemand':
+      return JSON.stringify(await restockDemand(client, sub, p.listingId));
     case 'create': {
       if (!r.eligible) fail('NOT_ELIGIBLE', r.missing.join(' · '));
       if (store) fail('EXISTS');
@@ -51,10 +137,31 @@ export const handler = async (event: any) => {
     }
     case 'update': {
       if (!store) fail('NOT_FOUND');
-      const allowed = ['name', 'bio', 'city', 'whatsapp', 'instagram', 'logo'];
-      const patch = Object.fromEntries(Object.entries(p).filter(([k]) => allowed.includes(k)));
+      const allowed = ['name', 'bio', 'city', 'whatsapp', 'instagram', 'logo', 'deliveryInfo', 'returnsInfo', 'hours'];
+      const patch: Record<string, any> = Object.fromEntries(Object.entries(p).filter(([k]) => allowed.includes(k)));
+      for (const k of ['deliveryInfo', 'returnsInfo', 'hours', 'bio']) {
+        if (typeof patch[k] === 'string') patch[k] = patch[k].trim().slice(0, k === 'bio' ? 500 : 140) || null;
+      }
+      if (Object.hasOwn(patch, 'whatsapp')) {
+        // Buyers open a WhatsApp chat with this number, so it must be a real international number or nothing.
+        const digits = String(patch.whatsapp ?? '').replace(/\D/g, '').replace(/^0/, '234');
+        if (digits && !/^[1-9]\d{9,14}$/.test(digits)) fail('INVALID_WHATSAPP', 'Enter your WhatsApp number with the country code.');
+        patch.whatsapp = digits ? `+${digits}` : null;
+      }
       const { data } = await client.models.Storefront.update({ id: store.id, ...patch });
       return JSON.stringify(data);
+    }
+    case 'setNearbyLocation': {
+      if (!store || store.ownerId !== sub) fail('NOT_FOUND');
+      if (typeof p.enabled !== 'boolean') fail('INVALID_LOCATION', 'Choose whether to share your shop’s area.');
+      const location = p.enabled === true ? approximateNearbyLocation(p.latitude, p.longitude) : null;
+      if (p.enabled === true && !location) fail('INVALID_LOCATION', 'We could not use that location.');
+      const result = await client.models.Storefront.update({
+        id: store.id, nearbyLatitude: location?.latitude ?? null, nearbyLongitude: location?.longitude ?? null,
+        geoCell: location ? geoCellOf(location.latitude, location.longitude) : null,
+      });
+      if (result.errors?.length || !result.data) fail('STORE_UPDATE_FAILED');
+      return JSON.stringify({ enabled: !!location });
     }
     case 'setStatus': {
       if (!store) fail('NOT_FOUND');
@@ -65,11 +172,175 @@ export const handler = async (event: any) => {
     }
     case 'upsertListing': {
       if (!store) fail('NOT_FOUND');
-      if (!p.title || !(p.price >= 100)) fail('INVALID_LISTING', 'Add a title and a price of at least ₦100.');
-      const fields = { title: p.title, description: p.description, price: p.price, category: p.category ?? 'physical_goods', photos: p.photos, stock: p.stock, deliveryMethods: p.deliveryMethods ?? ['COURIER', 'MEETUP'], active: p.active ?? true };
-      if (p.id) { await mustOwnListing(p.id); const { data } = await client.models.Listing.update({ id: p.id, ...fields }); return JSON.stringify(data); }
-      const { data } = await client.models.Listing.create({ storefrontId: store.id, ownerId: sub, ...fields, soldCount: 0, createdAt: now });
+      if (!p.title || !Number.isFinite(p.price) || p.price < 100) fail('INVALID_LISTING', 'Add a title and a price of at least ₦100.');
+      const listing = p.id ? await mustOwnListing(p.id) : null;
+      if (listing && bundlePartsOf(listing)) fail('USE_BUNDLE_EDITOR', 'Edit this bundle from Bundles.');
+      const date = Object.hasOwn(p, 'preOrderDeliveryDate') ? p.preOrderDeliveryDate : listing?.preOrderDeliveryDate;
+      const stock = Object.hasOwn(p, 'stock') ? p.stock : listing?.stock;
+      const startsAt = Object.hasOwn(p, 'bookingStartsAt') ? p.bookingStartsAt : listing?.bookingStartsAt;
+      if (listing && (startsAt ?? null) !== (listing.bookingStartsAt ?? null)) {
+        fail('BOOKING_TIME_LOCKED', 'The appointment time is fixed. Add a new appointment for a different time.');
+      }
+      if (startsAt != null) {
+        const parsed = typeof startsAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\.000Z$/.test(startsAt)
+          ? Date.parse(startsAt) : NaN;
+        if (!Number.isFinite(parsed) || new Date(parsed).toISOString() !== startsAt ||
+            (!listing && parsed <= Date.parse(now))) {
+          fail('INVALID_BOOKING_TIME', 'Choose a future date and time for the appointment.');
+        }
+        if (date != null || p.category !== 'service_work' || stock !== (listing?.stock ?? 1)) {
+          fail('INVALID_BOOKING', 'Each appointment is one service slot.');
+        }
+      }
+      if (stock != null && (!Number.isInteger(stock) || stock < 0 || stock > 2147483647)) {
+        fail('INVALID_STOCK', 'Enter a whole number of items in stock.');
+      }
+      if (date != null) {
+        const parsed = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : NaN;
+        if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 10) !== date ||
+          (date !== listing?.preOrderDeliveryDate && date <= lagosDay(now))) {
+          fail('INVALID_PREORDER_DATE', 'Choose a delivery date after today.');
+        }
+        if ((p.category ?? 'physical_goods') !== 'physical_goods' || stock == null || (!listing && stock === 0)) {
+          fail('INVALID_PREORDER', 'Choose Product and enter how many items are available for pre-order.');
+        }
+      }
+
+      const label = (v: unknown) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 24) : null;
+      // Only newly added photos are checked against the uploader; photos already on the listing stay as they are.
+      const kept = new Set((listing?.photos ?? []).map((x: any) => x?.key));
+      await assertListingMedia(client, sub, Array.isArray(p.photos) ? p.photos.map((x: any) => x?.key).filter((k: unknown) => !kept.has(k)) : p.photos);
+      const video = Object.hasOwn(p, 'videoKey') ? { videoKey: await checkListingVideo(client, sub, p.videoKey) } : {};
+      const fields = { title: p.title, description: p.description, price: p.price, category: p.category ?? 'physical_goods', photos: p.photos, deliveryMethods: p.deliveryMethods ?? ['COURIER', 'MEETUP'],
+        ...(Object.hasOwn(p, 'collection') ? { collection: label(p.collection) } : {}), ...(Object.hasOwn(p, 'tag') ? { tag: label(p.tag) } : {}), ...video };
+      if (listing) {
+        const priceChanged = p.price !== listing.price;
+        const categoryChanged = fields.category !== listing.category;
+        if ((priceChanged || categoryChanged) && dropIsLive(listing, now)) {
+          fail('PRICE_DROP_ACTIVE', 'End the price drop before changing the regular price or type of item.');
+        }
+        if (priceChanged && Object.hasOwn(p, 'expectedPrice') && p.expectedPrice !== listing.price) {
+          fail('LISTING_CHANGED', 'The price changed while you were editing. Reopen the item and try again.');
+        }
+        const { price, ...details } = fields;
+        const stockChanged = (stock ?? null) !== (listing.stock ?? null);
+        const dateChanged = (date ?? null) !== (listing.preOrderDeliveryDate ?? null);
+        if (stockChanged && (!Object.hasOwn(p, 'expectedStock') || (p.expectedStock ?? null) !== (listing.stock ?? null))) {
+          fail('STOCK_CHANGED', 'Stock changed while you were editing. Reopen the item and check the number left.');
+        }
+        if (dateChanged && (!Object.hasOwn(p, 'expectedPreOrderDate') ||
+          (p.expectedPreOrderDate ?? null) !== (listing.preOrderDeliveryDate ?? null))) {
+          fail('LISTING_CHANGED', 'The delivery date changed while you were editing. Reopen the item and try again.');
+        }
+        if (stockChanged || dateChanged || priceChanged || categoryChanged) {
+          const condition = {
+            and: [
+              unchanged('stock', listing.stock),
+              unchanged('preOrderDeliveryDate', listing.preOrderDeliveryDate),
+              unchanged('price', listing.price),
+              unchanged('category', listing.category),
+              unchanged('priceDropEndsAt', listing.priceDropEndsAt),
+            ],
+          };
+          try {
+            await moneyUpdate(client, 'Listing', {
+              id: listing.id, ...details,
+              ...(priceChanged ? { price, ...(price > listing.price ? { lastPriceIncreaseAt: now } : {}) } : {}),
+              ...(stockChanged ? { stock } : {}),
+              ...(dateChanged ? { preOrderDeliveryDate: date } : {}),
+            }, condition);
+          } catch {
+            fail('STOCK_CHANGED', 'The item changed while you were editing. Reopen it and try again.');
+          }
+          return JSON.stringify({ ok: true });
+        }
+        const result = await client.models.Listing.update({ id: listing.id, ...details });
+        if (result.errors?.length || !result.data) fail('SAVE_FAILED', 'We could not save this item. Please try again.');
+        return JSON.stringify(result.data);
+      }
+      const { data, errors } = await client.models.Listing.create({
+        ...(startsAt ? { id: `BOOKING-${createHash('sha256').update(`${sub}:${startsAt}`).digest('hex')}`, bookingStartsAt: startsAt } : {}),
+        storefrontId: store.id, ownerId: owner, ...fields, stock, preOrderDeliveryDate: date,
+        active: p.active ?? true, soldCount: 0, createdAt: now,
+      });
+      if (errors?.length || !data) {
+        if (startsAt && errors?.some(e => e.errorType?.includes('ConditionalCheckFailed'))) {
+          fail('BOOKING_ALREADY_LISTED', 'You already listed an appointment for this time.');
+        }
+        fail('SAVE_FAILED', 'We could not save this item. Please try again.');
+      }
       return JSON.stringify(data);
+    }
+    case 'startPriceDrop':
+    case 'endPriceDrop': {
+      const listing = await mustOwnListing(p.id);
+      const start = event.arguments.action === 'startPriceDrop';
+      const active = dropIsLive(listing, now);
+      if (start) {
+        if (!store || store.status !== 'LIVE' || !listing.active || listing.category !== 'physical_goods' || (listing.stock ?? 0) <= 0) {
+          fail('PRICE_DROP_UNAVAILABLE', 'Choose a live product with stock available.');
+        }
+        if (active || (listing.lastPriceDropAt && Date.parse(now) - Date.parse(listing.lastPriceDropAt) < 14 * DAY_MS)) {
+          fail('PRICE_DROP_TOO_SOON', 'This product can have one price drop every 14 days.');
+        }
+        if (listing.lastPriceIncreaseAt && Date.parse(now) - Date.parse(listing.lastPriceIncreaseAt) < 30 * DAY_MS) {
+          fail('PRICE_RECENTLY_RAISED', 'Wait 30 days after raising the regular price before starting a price drop.');
+        }
+        if (![5, 10, 15, 20].includes(p.percent) || ![24, 48, 72].includes(p.hours)) {
+          fail('INVALID_PRICE_DROP', 'Choose a discount and how long it should last.');
+        }
+      } else if (!active) {
+        return JSON.stringify({ ok: true });
+      }
+      const priceDropAmount = start ? Math.round(listing.price * (100 - p.percent)) / 100 : null;
+      if (priceDropAmount != null && priceDropAmount < 100) fail('INVALID_PRICE_DROP', 'The offer price must be at least ₦100.');
+      const priceDropEndsAt = start ? new Date(Date.parse(now) + p.hours * 3_600_000).toISOString() : null;
+      try {
+        await moneyUpdate(client, 'Listing', {
+          id: listing.id, priceDropAmount, priceDropEndsAt, ...(start ? { lastPriceDropAt: now } : {}),
+        }, { and: [
+          ...(start ? [{ active: { eq: true } }] : []),
+          unchanged('price', listing.price),
+          unchanged('stock', listing.stock),
+          unchanged('lastPriceDropAt', listing.lastPriceDropAt),
+          unchanged('lastPriceIncreaseAt', listing.lastPriceIncreaseAt),
+          unchanged('category', listing.category),
+          unchanged('priceDropEndsAt', listing.priceDropEndsAt),
+        ] });
+      } catch {
+        fail('LISTING_CHANGED', 'The product changed. Refresh your shop and try again.');
+      }
+      return JSON.stringify({ ok: true });
+    }
+    case 'promoGet': {
+      if (!store) fail('NOT_FOUND');
+      const { data: promo } = await client.models.StorePromo.get({ storefrontId: store.id });
+      return JSON.stringify({ promo: promo ? { code: promo.code, percent: promo.percent, endsAt: promo.endsAt ?? null, uses: promo.uses ?? 0, live: !promo.endsAt || promo.endsAt > now } : null });
+    }
+    case 'promoSet': {
+      if (!store) fail('NOT_FOUND');
+      const code = promoCodeOf(p.code);
+      const percent = Number(p.percent), days = Number(p.days);
+      if (code.length < 4 || code.length > 12) fail('INVALID_CODE', 'Use 4 to 12 letters or numbers.');
+      if (!Number.isInteger(percent) || percent < 5 || percent > 50) fail('INVALID_PERCENT', 'Choose a discount from 5% to 50%.');
+      if (!Number.isInteger(days) || days < 1 || days > 30) fail('INVALID_DAYS', 'A code can run for 1 to 30 days.');
+      const row = { storefrontId: store.id, ownerId: sub, code, percent, endsAt: new Date(Date.parse(now) + days * 86_400_000).toISOString(), uses: 0, createdAt: now };
+      const existing = await client.models.StorePromo.get({ storefrontId: store.id });
+      const saved = existing.data ? await client.models.StorePromo.update(row) : await client.models.StorePromo.create(row);
+      if (saved.errors?.length) fail('SAVE_FAILED', 'We could not save the code. Try again.');
+      return JSON.stringify({ promo: { code, percent, endsAt: row.endsAt, uses: 0, live: true } });
+    }
+    case 'promoEnd': {
+      if (!store) fail('NOT_FOUND');
+      await client.models.StorePromo.delete({ storefrontId: store.id });
+      return JSON.stringify({ ok: true });
+    }
+    case 'promoCheck': {
+      const { data: l } = await client.models.Listing.get({ id: p.listingId });
+      if (!l || !l.active) fail('UNAVAILABLE');
+      if (dropIsLive(l, now)) return JSON.stringify({ valid: false, reason: 'ON_SALE' });
+      const promo = await livePromo(l.storefrontId, p.code, now);
+      return JSON.stringify(promo ? { valid: true, percent: promo.percent, unitPrice: promoPrice(l.price, promo.percent) } : { valid: false });
     }
     case 'deleteListing': {
       await mustOwnListing(p.id);
@@ -81,18 +352,67 @@ export const handler = async (event: any) => {
       const { data: l } = await client.models.Listing.get({ id: p.listingId });
       if (!l || !l.active) fail('UNAVAILABLE');
       if (l.ownerId === sub) fail('OWN_LISTING');
+      const deliveryDate = l.preOrderDeliveryDate;
+      const startsAt = l.bookingStartsAt;
+      if (startsAt && startsAt <= now) fail('BOOKING_CLOSED', 'This appointment is no longer available.');
+      if ((p.expectedBookingStartsAt ?? null) !== (startsAt ?? null)) {
+        fail('LISTING_CHANGED', 'The appointment changed. Refresh the shop before you continue.');
+      }
+      if (deliveryDate && deliveryDate <= lagosDay(now)) {
+        fail('PREORDER_CLOSED', 'Pre-orders for this batch have closed.');
+      }
+      if ((p.expectedPreOrderDate ?? null) !== (deliveryDate ?? null)) {
+        fail('LISTING_CHANGED', 'The delivery date changed. Refresh the shop before you continue.');
+      }
       const { data: s } = await client.models.Storefront.get({ id: l.storefrontId });
       if (!s || s.status !== 'LIVE') fail('UNAVAILABLE');
-      const { data: dest } = await client.models.PayoutDestination.list({ filter: { userId: { eq: l.ownerId } }, limit: 1 });
-      if (!dest.length) fail('SELLER_NO_PAYOUT');
+      const seller = await client.models.User.get({ id: l.ownerId });
+      if (seller.errors?.length || !publicSeller(seller.data)?.verified) fail('UNAVAILABLE', 'This shop cannot take orders right now.');
+
+      const quantity = p.quantity == null ? 1 : Number(p.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) fail('INVALID_QUANTITY');
+      if (startsAt && (quantity !== 1 || l.stock !== 1)) {
+        fail('BOOKING_CLOSED', 'This appointment is no longer available.');
+      }
+      if (l.stock != null && quantity > l.stock) fail('OUT_OF_STOCK', 'This item is sold out or there are not enough left.');
+      await assertBundleAvailable(client, l, quantity);
+      if (!(Number.isFinite(l.price) && l.price > 0)) fail('UNAVAILABLE');
+      const dest = await sellerPayoutDestination(client, l.ownerId);
+      if (!dest) fail('SELLER_NO_PAYOUT');
+      const onSale = dropIsLive(l, now) && Number.isFinite(l.priceDropAmount) && l.priceDropAmount! >= 100;
+      const unitPrice = onSale ? l.priceDropAmount! : l.price;
+      if (p.expectedUnitPrice != null && p.expectedUnitPrice !== unitPrice) {
+        fail('LISTING_CHANGED', 'The price changed. Refresh the shop to check the new price.');
+      }
+      // A promo code never stacks on a price drop, and a wrong code stops checkout so nobody pays more than they expected.
+      const promo = p.promoCode && !onSale ? await livePromo(l.storefrontId, p.promoCode, now) : null;
+      if (p.promoCode && !promo) fail('PROMO_INVALID', onSale ? 'This item is already on offer, so the code does not apply.' : 'That code is not valid for this shop.');
+      const payPrice = promo ? promoPrice(unitPrice, promo.percent) : unitPrice;
+      const noShowPercent = startsAt && p.acceptBookingNoShowTerms === true ? bookingNoShowPercent : undefined;
+      const lateCancelAccepted = noShowPercent != null && p.acceptBookingLateCancelTerms === true;
+      const accepted = preAccepted();
+      if (onSale) accepted.payBy = new Date(Date.parse(now) + 30 * 60_000).toISOString();
+      if (startsAt && startsAt < accepted.payBy) accepted.payBy = startsAt;
+      if (deliveryDate) {
+        const batchDeadline = new Date(`${deliveryDate}T00:00:00+01:00`).toISOString();
+        if (batchDeadline < accepted.payBy) accepted.payBy = batchDeadline;
+      }
       const code = crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase();
-      const { data: a } = await client.models.Agreement.create({
-        shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: l.price * (p.quantity ?? 1), currency: 'NGN', disbursementType: 'ONE_TIME',
-        category: l.category, description: l.title, participants: [sub, l.ownerId], initiatorId: sub, initiatorRole: 'SENDER',
-        senderId: sub, recipientId: l.ownerId, recipientAccountNumber: dest[0].accountNumber, recipientBankCode: dest[0].bankCode,
-        status: 'AWAITING_FUNDING', storefrontListingId: l.id, lastUpdatedBy: sub, createdAt: now,
+      const { data: a, errors } = await client.models.Agreement.create({
+        shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: Math.round(payPrice * quantity * 100) / 100, currency: 'NGN', disbursementType: 'ONE_TIME',
+        category: l.category,
+        description: startsAt
+          ? [`${l.title.slice(0, 120)} · ${new Date(startsAt).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' })} WAT`,
+            l.description?.trim().slice(0, 320), noShowPercent ? bookingNoShowTerms : null, lateCancelAccepted ? bookingLateCancelTerms : null].filter(Boolean).join('\n')
+          : promo ? `${l.title} · ${promo.percent}% off with code ${promo.code}` : l.title,
+        participants: [sub, l.ownerId], initiatorId: sub, initiatorRole: 'SENDER',
+        senderId: sub, recipientId: l.ownerId, recipientAccountNumber: dest!.accountNumber, recipientBankCode: dest!.bankCode,
+        status: 'AWAITING_FUNDING', ...accepted, expectedReleaseDate: deliveryDate, bookingStartsAt: startsAt, bookingNoShowPercent: noShowPercent, ...(lateCancelAccepted ? { bookingLateCancelAccepted: true } : {}), storefrontListingId: l.id, storefrontQuantity: quantity, lastUpdatedBy: sub, createdAt: now,
       });
-      return JSON.stringify(a);
+      if (errors?.length || !a) fail('CHECKOUT_UNAVAILABLE', 'We could not open checkout. Try again.');
+      if (promo) await client.models.StorePromo.update({ storefrontId: promo.storefrontId, uses: (promo.uses ?? 0) + 1 });
+      // Only the id: the buyer reads the deal through AppSync, where field rules hide the seller's bank details.
+      return JSON.stringify({ id: a.id });
     }
     default: fail('UNKNOWN_ACTION');
   }

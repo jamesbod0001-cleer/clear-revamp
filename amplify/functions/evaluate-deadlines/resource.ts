@@ -1,4 +1,4 @@
-import { defineFunction } from '@aws-amplify/backend';
+import { defineFunction, secret } from '@aws-amplify/backend';
 import { resolveBusinessEnv } from '../shared/business-env';
 
 export const evaluateDeadlines = defineFunction({
@@ -8,6 +8,16 @@ export const evaluateDeadlines = defineFunction({
     resourceGroupName: 'data',
     timeoutSeconds: 300, // 5 minutes max
     environment: {
-        AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv()
+        AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
+        ...(process.env.COURIER_PROVIDERS?.split(',').some(name => name.trim() === 'shipbubble') ? {
+            SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),
+            SHIPBUBBLE_BASE_URL: process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com',
+        } : {}),
+        // Fez is polled for status; its secrets are only required once fez is switched on.
+        ...(process.env.COURIER_PROVIDERS?.split(',').some(name => name.trim() === 'fez') ? {
+            FEZ_USER_ID: secret('FEZ_USER_ID'),
+            FEZ_PASSWORD: secret('FEZ_PASSWORD'),
+            FEZ_BASE_URL: process.env.FEZ_BASE_URL || 'https://apisandbox.fezdelivery.co/v1',
+        } : {})
     }
 });

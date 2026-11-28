@@ -134,9 +134,10 @@ test('refund ceiling follows the charge and what the seller was paid', async () 
 
 test('conditional update reports a lost race instead of throwing', async () => {
     const { updateAgreementIfStatus } = await import('./conditional-update');
-    assert.equal(await updateAgreementIfStatus({ graphql: async () => ({ data: {} }) }, { id: 'a' }, 'FUNDED'), true);
+    assert.equal(await updateAgreementIfStatus({ graphql: async () => ({ data: { updateAgreement: { id: 'a' } } }) }, { id: 'a' }, 'FUNDED'), true);
     assert.equal(await updateAgreementIfStatus({ graphql: async () => ({ errors: [{}] }) }, { id: 'a' }, 'FUNDED'), false);
     assert.equal(await updateAgreementIfStatus({ graphql: async () => { throw { errors: [{}] }; } }, { id: 'a' }, 'FUNDED'), false);
+    assert.equal(await updateAgreementIfStatus({ graphql: async () => ({ data: {} }) }, { id: 'a' }, 'FUNDED'), false);
     let sent: any;
     await updateAgreementIfStatus({ graphql: async (q: any) => { sent = q; return {}; } }, { id: 'a' }, 'FUNDED');
     assert.deepEqual(sent.variables.condition, { status: { eq: 'FUNDED' } });
@@ -232,6 +233,9 @@ test('level perks, fee sharing and deadlines', async () => {
     assert.deepEqual(feeShares(1000, null), { buyer: 20, seller: 0 });
     assert.deepEqual(feeShares(1000, 'RECIPIENT'), { buyer: 0, seller: 20 });
     assert.deepEqual(feeShares(1000, 'SPLIT'), { buyer: 10, seller: 10 });
+    assert.deepEqual(feeShares(1000, 'SENDER', true), { buyer: 0, seller: 0 });
+    assert.deepEqual(feeShares(1000, 'RECIPIENT', true), { buyer: 0, seller: 0 });
+    assert.deepEqual(feeShares(1000, 'SENDER', false), { buyer: 20, seller: 0 });
     assert.equal(cashbackFor('SILVER', 20), 2);
     assert.equal(cashbackFor('GOLD', 20), 5);
     assert.equal(cashbackFor('PLATINUM', 20), 5);
@@ -277,4 +281,39 @@ test('proof file rules read the key safely', async () => {
     assert.equal(isProofKey('kyc/abc/1.jpg'), false);
     assert.equal(isProofKey('agreements/../kyc/1.jpg'), false);
     assert.equal(isProofKey('disputes/abc/1.jpg'), true);
+});
+
+test('charge list filters cannot be duplicated or combined to bypass ownership checks', () => {
+    denied('GET', '/charges?reference=mine&reference=someone-else');
+    denied('GET', '/charges?reference=mine&virtual_account_id=van_someone');
+});
+
+test('win-back offer: only for quiet customers with a completed deal, once a quarter', async () => {
+    const { winbackOffer } = await import('./rules');
+    const now = '2026-11-26T10:00:00.000Z';
+    assert.equal(winbackOffer({ id: 'u1', completedCount: 0, lastDealAt: '2026-01-01T00:00:00.000Z' }, now), null);
+    assert.equal(winbackOffer({ id: 'u1', completedCount: 3, lastDealAt: '2026-11-10T00:00:00.000Z' }, now), null);
+    const offer = winbackOffer({ id: 'u1', completedCount: 3, lastDealAt: '2026-09-01T00:00:00.000Z' }, now);
+    assert.equal(offer?.id, 'WINBACK-u1-2026Q4');
+    assert.equal(offer?.maxAmount, 50_000);
+    assert.equal(offer?.expiresAt, '2026-12-10T10:00:00.000Z');
+});
+
+test('fee-free deals refund whatever the buyer paid above the deal amount, capped', async () => {
+    const { waivedFeeRefund } = await import('./rules');
+    assert.equal(waivedFeeRefund({ feeWaived: false, amount: 100000 }, 102000), 0);
+    assert.equal(waivedFeeRefund({ feeWaived: true, amount: 100000 }, 100000), 0);
+    assert.equal(waivedFeeRefund({ feeWaived: true, amount: 100000 }, 102000), 2000);
+    assert.equal(waivedFeeRefund({ feeWaived: true, amount: 100000 }, 150000), 3000);
+    assert.equal(waivedFeeRefund({ feeWaived: true, amount: 100000 }, 'x'), 0);
+});
+
+test('meetup check-ins count within 50 m; no location never blocks', async () => {
+    const { checkAtDoor, MEETUP_RADIUS_M } = await import('./door-check');
+    const place = { lat: 6.6018, lng: 3.3515 };
+    const now = Date.now(), at = new Date(now).toISOString();
+    assert.equal(checkAtDoor(place, { lat: 6.6020, lng: 3.3515, accuracyM: 5, at }, now, MEETUP_RADIUS_M), 'AT_DOOR');   // ~22 m
+    assert.equal(checkAtDoor(place, { lat: 6.6030, lng: 3.3515, accuracyM: 5, at }, now, MEETUP_RADIUS_M), 'TOO_FAR');   // ~133 m
+    assert.equal(checkAtDoor(place, { at }, now, MEETUP_RADIUS_M), 'UNKNOWN');
+    assert.equal(checkAtDoor({ lat: null, lng: null }, { lat: 6.6, lng: 3.3, at }, now, MEETUP_RADIUS_M), 'UNKNOWN');
 });

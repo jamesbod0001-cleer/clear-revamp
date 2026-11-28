@@ -1,4 +1,6 @@
-import { createHash } from 'node:crypto';
+import { requireBookingNoShowClaim, bookingNoShowReason } from '../shared/booking-no-show';
+import { assertOwnUploads } from '../shared/upload-ownership';
+import { randomUUID, createHash } from 'node:crypto';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -9,6 +11,8 @@ import { caller, fail, isBuyer, isSeller, isParticipant } from '../shared/auth.u
 import { createActivityRecord } from '../shared/activity.utils';
 import { isLateClaim } from '../evaluate-deadlines/auto-release';
 import { moveAgreement } from '../shared/agreement-state';
+import { updateAgreementIf } from '../shared/conditional-update';
+import { moveAfterDispute, restoredDisputeHold } from '../shared/dispute-holds';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -38,20 +42,58 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
   if (action === 'open') {
     const { data: a } = await client.models.Agreement.get({ id: p.agreementId });
     if (!a || !isParticipant(a, sub)) fail('NOT_FOUND');
-    if (!['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status!)) fail('NOT_DISPUTABLE', 'This agreement can no longer be disputed.');
-    const { data: open } = await client.models.Dispute.disputesByAgreementId({ agreementId: a.id });
-    if (open.some(d => d.status === 'OPEN' || d.status === 'UNDER_REVIEW')) fail('ALREADY_OPEN');
+    let pending: any = a.pendingDispute;
+    if (typeof pending === 'string') pending = JSON.parse(pending);
+    if (a.status === 'DISPUTED') {
+      if (a.activeDisputeId) {
+        const existing = await client.models.Dispute.get({ id: a.activeDisputeId });
+        if (existing.errors?.length) fail('LOOKUP_FAILED');
+        if (existing.data) {
+          if (existing.data.raisedById !== sub) fail('ALREADY_OPEN');
+          return JSON.stringify(existing.data);
+        }
+      }
+      if (!pending || pending.raisedById !== sub) fail('ALREADY_OPEN');
+    } else {
+      if (!['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status!)) fail('NOT_DISPUTABLE');
+      if (typeof p.reason !== 'string' || !p.reason.trim() || typeof p.description !== 'string' || !p.description.trim() || p.description.length > 10000) fail('INVALID_CLAIM');
+      if (p.reason === bookingNoShowReason) {
+        if (!['FUNDED', 'IN_PROGRESS'].includes(a.status!)) {
+          fail('BOOKING_ALREADY_COMPLETED', 'You can only report a missed appointment before marking the service done.');
+        }
+        requireBookingNoShowClaim(a, sub);
+      }
+      const previous = await client.models.Dispute.disputesByAgreementId({ agreementId: a.id });
+      if (previous.errors?.length) fail('LOOKUP_FAILED');
+      if (previous.data.some(d => d.status === 'OPEN' || d.status === 'UNDER_REVIEW')) fail('ALREADY_OPEN');
+      const sh = a.activeShipmentId ? (await client.models.Shipment.get({ id: a.activeShipmentId })).data : null;
+      pending = { id: randomUUID(), agreementId: a.id, milestoneId: p.milestoneId, raisedById: sub,
+        respondentId: isBuyer(a, sub) ? a.recipientId : a.senderId, reason: p.reason, description: p.description,
+        priorReleaseBlocked: a.autoReleaseBlocked === true, priorReleaseBlockReason: a.autoReleaseBlockReason ?? null,
+        priorAgreementStatus: a.status, isLateClaim: isLateClaim(a, sh), participants: a.participants };
+      // Persist the recoverable case intent together with the release hold. A failed case write can be retried safely.
+      const condition: any = { status: { eq: a.status },
+        ...(a.autoReleaseBlocked == null
+          // Older rows may store an explicit NULL, which still "exists" for DynamoDB; accept missing or not-true.
+          ? { or: [{ autoReleaseBlocked: { attributeExists: false } }, { autoReleaseBlocked: { ne: true } }] }
+          : { autoReleaseBlocked: { eq: a.autoReleaseBlocked } }) };
+      if (a.autoReleaseBlockReason != null) condition.autoReleaseBlockReason = { eq: a.autoReleaseBlockReason };
+      const moved = await updateAgreementIf(client, { id: a.id, status: 'DISPUTED', preDisputeStatus: a.status,
+        activeDisputeId: pending.id, pendingDispute: JSON.stringify(pending), autoReleaseBlocked: true,
+        autoReleaseBlockReason: `DISPUTE:${pending.id}`, lastUpdatedBy: sub }, condition);
+      if (!moved) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+    }
+    const late = pending.isLateClaim, respondentId = pending.respondentId;
     const shipment = a.activeShipmentId ? (await client.models.Shipment.get({ id: a.activeShipmentId })).data : null;
-    const late = isLateClaim(a, shipment);
-    const respondentId = isBuyer(a, sub) ? a.recipientId : a.senderId;
-    // Taken first and conditionally, so a dispute can't lose a race against a release. Remembers where to return on withdrawal.
-    const moved = await moveAgreement(client, a, 'DISPUTED', { preDisputeStatus: a.status, autoReleaseBlocked: true, autoReleaseBlockReason: late ? 'LATE_CLAIM' : 'DISPUTE' }, sub);
-    if (!moved) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
-    const { data: d } = await client.models.Dispute.create({
-      agreementId: a.id, milestoneId: p.milestoneId, raisedById: sub, respondentId, reason: p.reason, description: p.description,
-      status: 'OPEN', stage: 'AWAITING_RESPONSE', respondBy: new Date(Date.now() + RESPOND_HOURS * 3_600_000).toISOString(),
-      isLateClaim: late, priority: late || a.amount >= 500_000 ? 'HIGH' : 'NORMAL', participants: a.participants, lastUpdatedBy: sub,
-    });
+    const created = await client.models.Dispute.create({ ...pending, status: 'OPEN', stage: 'AWAITING_RESPONSE',
+      respondBy: new Date(Date.now() + RESPOND_HOURS * 3_600_000).toISOString(),
+      priority: late || a.amount >= 500_000 ? 'HIGH' : 'NORMAL', lastUpdatedBy: sub });
+    let d = created.data;
+    if (created.errors?.length || !d) {
+      const existing = await client.models.Dispute.get({ id: pending.id });
+      if (existing.errors?.length || !existing.data) fail('CASE_RETRY_REQUIRED', 'Funds are held. Retry opening this case to finish saving it.');
+      return JSON.stringify(existing.data);
+    }
     if (shipment) await client.models.DisputeEvidence.create({ disputeId: d!.id, agreementId: a.id, submittedById: 'SYSTEM', side: 'SYSTEM', kind: 'DELIVERY_PROOF', note: `Shipment ${shipment.id} · ${shipment.method} · ${shipment.status}${shipment.packingVideoKey ? ' · packing video on file' : ''}`, participants: a.participants, createdAt: new Date().toISOString() });
     if (late) await client.models.ExceptionCase.create({ kind: 'LATE_CLAIM', severity: 'HIGH', status: 'OPEN', agreementId: a.id, userId: sub, summary: 'Dispute raised after delivery confirmation / release window', suggestedAction: shipment?.packingVideoKey ? 'Seller has a packing video — compare with buyer evidence' : 'No packing video. Weigh photos, GPS and waybill; ask seller for more proof', createdAt: new Date().toISOString() });
     if (respondentId) await createActivityRecord(client, respondentId, 'DISPUTE', 'A problem was reported', `Respond within ${RESPOND_HOURS} hours with your side and any proof. Funds stay in escrow.`, a.id);
@@ -67,7 +109,7 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
 
   switch (action) {
     case 'evidence': {
-      if (p.key && !String(p.key).startsWith('disputes/')) fail('INVALID_KEY');
+      await assertOwnUploads(client, sub, 'disputes', p.key ? [p.key] : []);
       const { data: ev } = await client.models.DisputeEvidence.list({ filter: { disputeId: { eq: d.id }, submittedById: { eq: sub } } });
       if (ev.length >= 20) fail('TOO_MANY_FILES');
       const { data } = await client.models.DisputeEvidence.create({ disputeId: d.id, agreementId: d.agreementId, submittedById: sub, side, kind: p.kind ?? 'PHOTO', key: p.key, note: p.note, sha256: p.key ? await contentHash(p.key) : null, participants: d.participants, createdAt: now });
@@ -81,10 +123,10 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
     case 'respond': {
       if (sub !== d.respondentId) fail('FORBIDDEN');
       if (p.body) await client.models.DisputeMessage.create({ disputeId: d.id, senderId: sub, senderRole: side, body: p.body, participants: d.participants, createdAt: now });
-      if (p.accept) {
+      if (p.accept && d.reason !== bookingNoShowReason) {
         // Respondent agrees with the claim. Seller accepting = refund buyer; buyer accepting seller's counter-claim = release.
         const decision = side === 'SELLER' ? 'REFUND_BUYER' : 'RELEASE_TO_SELLER';
-        if (!(await moveAgreement(client, a!, decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE', { statusReason: `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason: 'DISPUTE_BUYER', cancelledAt: now } : {}), autoReleaseBlocked: false, releaseEligibleAt: now }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+        if (!(await moveAfterDispute(client, a!, decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE', { ...restoredDisputeHold(a, d), activeDisputeId: null, pendingDispute: null, statusReason: `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason: 'DISPUTE_BUYER', cancelledAt: now } : {}), releaseEligibleAt: now }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
         await client.models.Dispute.update({ id: d.id, status: 'RESOLVED', stage: 'DECIDED', decision, decidedById: sub, decidedAt: now, decisionNote: 'Accepted by respondent', lastUpdatedBy: sub });
       } else {
         await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', lastUpdatedBy: sub });
@@ -95,7 +137,7 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
       if (sub !== d.raisedById) fail('FORBIDDEN');
       // Back to where it was, with the same release time: withdrawing must never speed up a payout.
       const back = (a as any)?.preDisputeStatus ?? 'IN_PROGRESS';
-      if (!(await moveAgreement(client, a!, back, { autoReleaseBlocked: false, autoReleaseBlockReason: null, preDisputeStatus: null }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+      if (!(await moveAfterDispute(client, a!, back, { ...restoredDisputeHold(a, d), preDisputeStatus: null, pendingDispute: null, activeDisputeId: null }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
       await client.models.Dispute.update({ id: d.id, status: 'DISMISSED', stage: 'DECIDED', decisionNote: 'Withdrawn by raiser', decidedAt: now, lastUpdatedBy: sub });
       return JSON.stringify({ ok: true });
     }

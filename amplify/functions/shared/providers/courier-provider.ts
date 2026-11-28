@@ -3,23 +3,55 @@
  * Each adapter maps the vendor's API to these 4 calls + webhook parsing. 'mock' simulates a courier for sandbox.
  */
 export type ShipStatus = 'BOOKED' | 'PICKED_UP' | 'IN_TRANSIT' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'FAILED' | 'CANCELLED';
-export interface Addr { name: string; address?: string; lat?: number; lng?: number; phone?: string; contactName?: string }
+export interface Addr { name: string; address?: string; state?: string; lat?: number; lng?: number; phone?: string; contactName?: string }
 export interface Quote { provider: string; serviceName: string; price: number; etaHours?: number; quoteId: string; expiresAt?: string }
+export interface ParcelDimensions { length: number; width: number; height: number }
 export interface Booking { providerRef: string; trackingUrl?: string; eta?: string }
 export interface CourierUpdate { providerRef: string; status: ShipStatus; lat?: number; lng?: number; note?: string; occurredAt: string; podPhotoUrl?: string }
 
+/**
+ * What a courier can promise. Unknown values stay undefined and the router treats them cautiously:
+ * an unknown liability cap is never assumed to be high, and unconfirmed handover-code support is never assumed.
+ */
+export interface CourierCapabilities {
+  sameDay?: boolean;
+  coldBox?: boolean;
+  international?: boolean;
+  /** Accepts the buyer's one-time code at the door. Unconfirmed couriers fall back to courier proof plus buyer confirmation. */
+  handoverCode?: boolean;
+  podPhoto?: boolean;
+  maxDistanceKm?: number;
+  /** Cover included in the courier's price: the most it pays for a lost or damaged parcel, in naira. */
+  liabilityCapNgn?: number;
+  /**
+   * Extra cover the courier sells, cheapest first wins. Declare this ONLY when the adapter's book() buys it from
+   * meta.coverNgn; otherwise Cleer would charge buyers for cover that was never bought.
+   */
+  coverOptions?: Array<{ maxNgn: number; flatNgn?: number; rate?: number }>;
+  /** What the courier returns as proof of delivery; it decides how quickly escrow can release. */
+  podType?: 'PHOTO' | 'PHOTO_AND_OTP' | 'SIGNATURE' | 'VARIES';
+}
+const positive = (v: string | undefined) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : undefined; };
+/** Operators record a partner's written liability cap in <NAME>_LIABILITY_CAP_NGN; absent means unknown. */
+export const envLiabilityCap = (name: string, source: NodeJS.ProcessEnv = process.env) =>
+  positive(source[`${name.toUpperCase()}_LIABILITY_CAP_NGN`]);
+
 export interface CourierProvider {
   name: string;
-  quote(pickup: Addr, dropoff: Addr, weightKg: number, valueNgn: number): Promise<Quote[]>;
-  book(quoteId: string, pickup: Addr, dropoff: Addr, meta: { agreementId: string; description: string }): Promise<Booking>;
+  capabilities?: CourierCapabilities;
+  quote(pickup: Addr, dropoff: Addr, weightKg: number, valueNgn: number, dimensions?: ParcelDimensions): Promise<Quote[]>;
+  book(quoteId: string, pickup: Addr, dropoff: Addr, meta: { agreementId: string; description: string; coverNgn?: number }): Promise<Booking>;
   cancel(providerRef: string): Promise<void>;
   track(providerRef: string): Promise<CourierUpdate | null>;
+  /** Optional: pass the buyer's one-time code to couriers that can accept it. Providers without it are treated as NOT_SUPPORTED. */
+  submitHandoverCode?(providerRef: string, code: string): Promise<{ accepted: boolean }>;
   /** Verify signature and normalise. Return [] if the payload is not for us. Throw on bad signature. */
   parseWebhook(headers: Record<string, string | undefined>, rawBody: string): CourierUpdate[];
 }
 
 class MockCourier implements CourierProvider {
   name = 'mock';
+  capabilities: CourierCapabilities = { sameDay: true, handoverCode: true, podPhoto: true, liabilityCapNgn: 500_000, podType: 'PHOTO' };
   async quote(_p: Addr, _d: Addr, w: number): Promise<Quote[]> {
     return [{ provider: this.name, serviceName: 'Same-day bike', price: 2500 + Math.round(w * 300), etaHours: 4, quoteId: `mq_${Date.now()}` },
             { provider: this.name, serviceName: 'Next-day van', price: 1800 + Math.round(w * 200), etaHours: 24, quoteId: `mq_${Date.now() + 1}` }];
@@ -28,7 +60,7 @@ class MockCourier implements CourierProvider {
   async cancel() {}
   async track() { return null; }
   parseWebhook(h: Record<string, string | undefined>, raw: string): CourierUpdate[] {
-    if (h['x-mock-signature'] !== process.env.COURIER_MOCK_SECRET) throw new Error('BAD_SIGNATURE');
+    if (!process.env.COURIER_MOCK_SECRET || h['x-mock-signature'] !== process.env.COURIER_MOCK_SECRET) throw new Error('BAD_SIGNATURE');
     const b = JSON.parse(raw); return [{ providerRef: b.ref, status: b.status, lat: b.lat, lng: b.lng, occurredAt: b.at ?? new Date().toISOString() }];
   }
 }
@@ -57,21 +89,26 @@ export abstract class HttpCourier implements CourierProvider {
 }
 
 import { ShipbubbleCourier } from './shipbubble';
+import { FezCourier } from './fez';
 
 const registry: Record<string, () => CourierProvider> = {
   mock: () => new MockCourier(),
   shipbubble: () => new ShipbubbleCourier(process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com', process.env.SHIPBUBBLE_API_KEY!),
+  fez: () => new FezCourier(process.env.FEZ_BASE_URL || 'https://apisandbox.fezdelivery.co/v1', process.env.FEZ_USER_ID ?? '', process.env.FEZ_PASSWORD ?? '', process.env.FEZ_SECRET_KEY ?? ''),
   // gig: () => new GigCourier(process.env.GIG_BASE_URL!, process.env.GIG_API_KEY!, process.env.GIG_WEBHOOK_SECRET!),
   // kwik: () => new KwikCourier(...), sendbox: () => new SendboxCourier(...), shipbubble: () => new ShipbubbleCourier(...),
 };
 
 export function enabledCouriers(): CourierProvider[] {
   const names = (process.env.COURIER_PROVIDERS ?? 'mock').split(',').map(s => s.trim()).filter(Boolean);
-  return names.filter(n => registry[n] && !(n === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod')).map(n => registry[n]());
+  return names.filter(n => Object.hasOwn(registry, n) && !(n === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod')).map(n => registry[n]());
 }
 export const courierByName = (n: string) => {
-  const f = registry[n];
-  if (!f) throw new Error(`Unknown courier ${n}`);
+  if (!Object.hasOwn(registry, n)) throw new Error(`Unknown courier ${n}`);
   if (n === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod') throw new Error('Mock courier is not allowed in prod');
-  return f();
+  return registry[n]();
 };
+
+/** Whether a courier can take the buyer's code; false means courier proof of delivery plus buyer confirmation applies. */
+export const supportsHandoverCode = (p: CourierProvider) => p.capabilities?.handoverCode === true && typeof p.submitHandoverCode === 'function';
+export const NOT_SUPPORTED = 'NOT_SUPPORTED' as const;

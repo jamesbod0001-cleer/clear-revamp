@@ -1,9 +1,13 @@
+import { claimInvitation, invitationAssignmentError } from '../shared/invitation-claim';
+import { callerContact } from '../shared/caller-contact';
+import { verifiedPhone } from '../shared/contact-verification';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/join-agreement';
 import type { Schema } from '../../data/resource';
 import { assertWithinLimit } from '../shared/limits';
+import { PENDING_PAYOUT } from '../shared/cancel';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -19,7 +23,7 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
   const { shortCode } = event.arguments;
   const identity = event.identity as any;
   const callerId: string | undefined = identity?.sub;
-  const callerPhone: string | undefined = identity?.claims?.phone_number; // Cognito-verified E.164
+  let callerPhone: string | undefined;
   if (!callerId) err('UNAUTHORIZED', 'Please sign in again.');
 
   const { data: rows } = await client.models.Agreement.listAgreementByShortCode({ shortCode });
@@ -30,11 +34,23 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
   const isCallerSender = item!.initiatorRole === 'RECIPIENT';
   const isCallerRecipient = item!.initiatorRole === 'SENDER';
 
+  /**
+   * A buyer paying to a bank account creates a placeholder destination they own; the seller claims it on joining.
+   * Only that placeholder moves. A destination owned by anyone else is never reassigned: the agreement instead asks
+   * the seller to choose a payout bank in their own name when accepting.
+   */
   const ensurePayoutDestinationUser = async () => {
-    if (!isCallerRecipient || !item!.recipientAccountNumber || !item!.recipientBankCode) return;
+    if (!isCallerRecipient || !item!.recipientAccountNumber || !item!.recipientBankCode || item!.recipientAccountNumber === PENDING_PAYOUT) return;
     try {
       const { data: d } = await client.models.PayoutDestination.get({ accountNumber: item!.recipientAccountNumber, bankCode: item!.recipientBankCode });
-      if (d && d.userId !== callerId) await client.models.PayoutDestination.update({ accountNumber: item!.recipientAccountNumber, bankCode: item!.recipientBankCode, userId: callerId });
+      if (d?.userId === callerId) return;
+      if (d && d.userId === item!.initiatorId) {
+        await client.models.PayoutDestination.update({ accountNumber: item!.recipientAccountNumber, bankCode: item!.recipientBankCode, userId: callerId });
+        return;
+      }
+      if (['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(item!.status ?? '') && !item!.acceptedAt) {
+        await client.models.Agreement.update({ id: item!.id, recipientAccountNumber: PENDING_PAYOUT, recipientBankCode: PENDING_PAYOUT, lastUpdatedBy: callerId });
+      }
     } catch (e) { console.error('PayoutDestination link failed', e); }
   };
 
@@ -46,18 +62,15 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
   if (item!.linkRevokedAt || (item!.linkExpiresAt && new Date(item!.linkExpiresAt) < new Date())) { await log('EXPIRED_ATTEMPT'); err('LINK_EXPIRED', 'This link has expired. Ask for a new one.'); }
   if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(item!.status ?? '')) err('LINK_UNAVAILABLE', 'This agreement is no longer open.');
   if (item!.initiatorId === callerId) err('CANNOT_JOIN_OWN_AGREEMENT', 'You created this agreement.');
+  if (item!.linkLocked && item!.invitedPhone) callerPhone = verifiedPhone(await callerContact(event, callerId!));
   if (item!.linkLocked && item!.invitedPhone && (!callerPhone || callerPhone !== item!.invitedPhone)) { await log('BLOCKED_WRONG_NUMBER'); err('LINK_LOCKED_TO_OTHER_NUMBER', 'This link was sent to a different phone number.'); }
-  if (item!.linkSingleUse && participants.length >= 2) err('LINK_ALREADY_USED', 'Someone already accepted this link.');
+  const assignmentError = invitationAssignmentError(item!, callerId!);
+  if (assignmentError) err(assignmentError, 'This invitation is assigned to another Cleer account. Sign in with the assigned account or ask the sender for a corrected agreement.');
 
   // v5 — account limit (₦10k / ₦1m / ₦20m lifetime). Throws LIMIT_EXCEEDED|… for the app's limit sheet.
   await assertWithinLimit(client, callerId!, item!.amount);
 
-  const { errors } = await client.models.Agreement.update(
-    { id: item!.id, participants: [...participants, callerId!], lastUpdatedBy: callerId, ...(isCallerSender ? { senderId: callerId } : {}), ...(isCallerRecipient ? { recipientId: callerId } : {}) },
-    // Optimistic concurrency: fail if someone joined in between.
-    { condition: { participants: { size: { eq: participants.length } } } } as any,
-  );
-  if (errors?.length) err('LINK_ALREADY_USED', 'Someone already accepted this link.');
+  await claimInvitation(client, item!, callerId!);
   await log('ACCEPTED');
   await ensurePayoutDestinationUser();
 

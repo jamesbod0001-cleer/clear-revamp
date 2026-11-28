@@ -1,6 +1,14 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 type Event = { headers?: Record<string, string | undefined>; body?: string | null; isBase64Encoded?: boolean; requestContext?: { http?: { method?: string } } };
 type Config = { secret?: string; mainUrl?: string; testingUrl?: string };
+/** A copied or previously saved main URL must never opt testing into main delivery. */
+export function paymentWebhookConfig(source: Record<string, string | undefined> = process.env): Config {
+  return {
+    secret: source.FLW_SECRET_HASH,
+    testingUrl: source.TESTING_WEBHOOK_URL,
+    mainUrl: source.FLW_SHARED_WEBHOOK_ENABLED === 'true' ? source.MAIN_WEBHOOK_URL : undefined,
+  };
+}
 const validTarget = (url: string) => {
   try { const u = new URL(url); return u.protocol === 'https:' && u.hostname.endsWith('.lambda-url.eu-west-1.on.aws') && !u.username && !u.password && !u.search && u.pathname === '/'; }
   catch { return false; }

@@ -1,7 +1,9 @@
 import { RULES, gatewayFeeFor } from './rules';
 
 /** What the 2% gateway fee costs each side, by who agreed to carry it. */
-export function feeShares(amount: number, feeBearer?: string | null): { buyer: number; seller: number } {
+export function feeShares(amount: number, feeBearer?: string | null, feeWaived?: boolean | null): { buyer: number; seller: number } {
+    // A fee-free promo means neither side pays: Cleer absorbs the gateway fee.
+    if (feeWaived) return { buyer: 0, seller: 0 };
     const fee = gatewayFeeFor(amount);
     if (feeBearer === 'RECIPIENT') return { buyer: 0, seller: fee };
     if (feeBearer === 'SPLIT') {

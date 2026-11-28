@@ -76,3 +76,18 @@ export async function bindReferral(client: any, row: any): Promise<void> {
     ] }));
   } catch (e) { if (!conditional(e)) throw e; const current = await read('REFERRAL', row.id); if (!current || current.code !== row.code || current.referrerId !== row.referrerId) throw e; }
 }
+
+/** Pay for a boost from the rewards balance. The purchase, debit and listing boost date commit together or not at all. */
+export async function spendRewardsOnBoost(client: any, boost: { id: string; listingId: string; ownerId: string; amount: number; startsAt: string; endsAt: string; storefrontId: string; createdAt: string }): Promise<boolean> {
+  if (client.referralMoney?.boost) return client.referralMoney.boost(boost);
+  try {
+    await ddb.send(new TransactWriteCommand({ TransactItems: [
+      { Put: { TableName: table('BOOST'), Item: { ...boost, __typename: 'ListingBoost', updatedAt: boost.createdAt }, ConditionExpression: 'attribute_not_exists(id)' } },
+      { Update: { TableName: table('USER'), Key: { id: boost.ownerId }, ConditionExpression: 'attribute_exists(id) AND referralBalance >= :price',
+        UpdateExpression: 'SET referralBalance = referralBalance - :price', ExpressionAttributeValues: { ':price': boost.amount } } },
+      { Update: { TableName: table('LISTING'), Key: { id: boost.listingId }, ConditionExpression: 'ownerId = :owner AND (attribute_not_exists(boostedUntil) OR attribute_type(boostedUntil, :null) OR boostedUntil < :now)',
+        UpdateExpression: 'SET boostedUntil = :until, updatedAt = :now', ExpressionAttributeValues: { ':owner': boost.ownerId, ':null': 'NULL', ':now': boost.startsAt, ':until': boost.endsAt } } },
+    ] }));
+    return true;
+  } catch (e) { if (conditional(e)) return false; throw e; }
+}

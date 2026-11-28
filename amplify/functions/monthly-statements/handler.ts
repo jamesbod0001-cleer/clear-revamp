@@ -1,3 +1,4 @@
+import { cleerFromAddress } from '../shared/message-branding';
 import { readFile, writeFile } from 'node:fs/promises';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -14,7 +15,7 @@ const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env)
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 const ses = new SESv2Client({});
-/** Rethink Sans static TTFs (contain ₦) from FONT_REGULAR_URL / FONT_BOLD_URL, cached in /tmp per container. */
+/** Rethink Sans static TTFs from FONT_REGULAR_URL / FONT_BOLD_URL, cached in /tmp per container. */
 let fonts: { regular: Buffer; bold: Buffer } | null = null;
 async function loadFont(url: string, file: string) {
   if (!url) throw new Error('FONT_URL_MISSING|Set FONT_REGULAR_URL and FONT_BOLD_URL to hosted Rethink Sans TTFs');
@@ -117,8 +118,8 @@ ${[['Money in', s.moneyIn, '#005833'], ['Money out', s.moneyOut, '#1C211C'], ['F
 
   const boundary = `cleer-${Date.now().toString(36)}`;
   const raw = [
-    `From: ${env.STATEMENT_FROM_EMAIL}`, `To: ${u.email}`, `Subject: ${subject}`, 'MIME-Version: 1.0',
-    `List-Unsubscribe: <mailto:${env.STATEMENT_FROM_EMAIL}?subject=unsubscribe-statements>`,
+    `From: ${cleerFromAddress(env.STATEMENT_FROM_EMAIL)}`, `To: ${u.email}`, `Subject: ${subject}`, 'MIME-Version: 1.0',
+    `List-Unsubscribe: <mailto:${cleerFromAddress(env.STATEMENT_FROM_EMAIL)}?subject=unsubscribe-statements>`,
     `Content-Type: multipart/mixed; boundary="${boundary}"`, '',
     `--${boundary}`, `Content-Type: multipart/alternative; boundary="${boundary}-alt"`, '',
     `--${boundary}-alt`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit', '', text, '',
@@ -131,7 +132,7 @@ ${[['Money in', s.moneyIn, '#005833'], ['Money out', s.moneyOut, '#1C211C'], ['F
   ].join('\r\n');
 
   const r = await ses.send(new SendEmailCommand({
-    FromEmailAddress: env.STATEMENT_FROM_EMAIL,
+    FromEmailAddress: cleerFromAddress(env.STATEMENT_FROM_EMAIL),
     Destination: { ToAddresses: [u.email] },
     Content: { Raw: { Data: Buffer.from(raw) } },
     ConfigurationSetName: env.SES_CONFIGURATION_SET || undefined,

@@ -11,6 +11,7 @@ export const PaymentLink = a.model({
   title: a.string().required(),
   amount: a.float(),                 // null = buyer enters amount (min ₦100)
   category: a.string(),
+  monthlyRetainer: a.boolean(),
   active: a.boolean().default(true),
   views: a.integer().default(0),
   paidCount: a.integer().default(0),
@@ -20,9 +21,8 @@ export const PaymentLink = a.model({
   index("ownerId").sortKeys(["createdAt"]).queryField("paymentLinksByOwner"),
   index("handle").sortKeys(["slug"]).queryField("paymentLinkBySlug"),
 ]).authorization(allow => [
+  // Public visitors use publicLookup('paymentLink'), which returns only the fields a buyer needs.
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
-  allow.publicApiKey().to(['read']),
-  allow.guest().to(['read']),
 ]).disableOperations(['subscriptions']);
 
 export const ReferralWithdrawal = a.model({
@@ -41,3 +41,15 @@ export const WalletWaitlist = a.model({
   id: a.id().required(),             // userId
   createdAt: a.datetime(),
 }).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+
+export const RetainerReminder = a.model({
+  buyerId: a.id().required(),
+  linkId: a.id().required(),
+  state: a.string().required(),
+  nextMonth: a.string().required(),
+  generation: a.string().required(),
+}).secondaryIndexes(index => [
+  index('state').sortKeys(['nextMonth']).queryField('retainerRemindersByMonth'),
+]).authorization(allow => [
+  allow.ownerDefinedIn('buyerId').identityClaim('sub').to(['read']),
+]).disableOperations(['subscriptions']);

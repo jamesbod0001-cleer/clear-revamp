@@ -7,9 +7,11 @@ function matches(row: Row, filter?: Row): boolean {
   return Object.entries(filter).every(([field, rule]: [string, any]) => {
     if (field === 'or') return rule.some((f: Row) => matches(row, f));
     if (field === 'and') return rule.every((f: Row) => matches(row, f));
+    if (rule?.attributeType === '_null') return row[field] === null;
     if (rule?.attributeExists !== undefined) return (row[field] !== undefined && row[field] !== null) === rule.attributeExists;
     if (rule?.eq !== undefined) return row[field] === rule.eq;
     if (rule?.ne !== undefined) return row[field] !== rule.ne;
+    if (rule?.le !== undefined) return row[field] !== undefined && row[field] <= rule.le;
     if (rule?.ge !== undefined) return (row[field] ?? '') >= rule.ge;
     return true;
   });
@@ -30,11 +32,18 @@ export class FakeDb {
     const list = async (args: Row = {}) => ({ data: this.rows(name).filter((r) => matches(r, args.filter)), nextToken: null });
     return new Proxy({
       get: async (id: Row) => ({ data: this.table(name).get(key(id)) ?? null }),
+      delete: async (input: Row) => {
+        const id = key(input);
+        const data = this.table(name).get(id) ?? null;
+        this.table(name).delete(id);
+        return { data };
+      },
       list,
       create: async (input: Row) => {
-        const id = input.id ?? `${name}-${++this.counter}`;
+        // Composite-key models (PayoutDestination) are stored under their natural key, as DynamoDB would.
+        const id = key(input) ?? `${name}-${++this.counter}`;
         if (this.table(name).has(id)) return { data: null, errors: [{ errorType: 'ConditionalCheckFailedException' }] };
-        const row = { createdAt: new Date().toISOString(), ...input, id };
+        const row = { createdAt: new Date().toISOString(), ...input, ...(input.id || !input.accountNumber ? { id } : {}) };
         this.table(name).set(id, row);
         return { data: row };
       },
@@ -56,6 +65,16 @@ export class FakeDb {
   client() {
     const db = this;
     return {
+      outflowStore: {
+        snapshot: async (id: string) => ({ agreement: { ...db.table('Agreement').get(id) }, payouts: db.rows('Payout').filter(r => r.agreementId === id).map(r => ({ ...r })), refunds: db.rows('Refund').filter(r => r.agreementId === id).map(r => ({ ...r })) }),
+        commit: async (model: string, record: Row, snapshot: any) => {
+          const a = db.table('Agreement').get(record.agreementId);
+          if (!a || a.status !== snapshot.agreement.status || a.settlementRevision !== snapshot.agreement.settlementRevision || db.table(model).has(record.id) || (model === 'Payout' && (a.payoutHold || a.autoReleaseBlocked))) return false;
+          if (model === 'Payout' && a.recipientId) { const u = db.table('User').get(a.recipientId); if (!u || ['FROZEN', 'CLOSED'].includes(u.accountStatus) || u.firstPayoutHoldUntil > record.createdAt) return false; }
+          if (record.milestoneId) { const m = db.table('Milestone').get(record.milestoneId); if (!m || m.status !== 'PROCESSING_RELEASE' || m.agreementId !== a.id || m.releaseEligibleAt > record.createdAt) return false; }
+          db.seed(model, record); db.seed('Agreement', { ...a, settlementRevision: (a.settlementRevision ?? 0) + 1 }); return true;
+        },
+      },
       referralMoney: {
         award: async (r: Row, a: Row) => {
           const current = db.table('Referral').get(r.id), referee = db.table('User').get(r.refereeId), referrer = db.table('User').get(r.referrerId);
@@ -116,6 +135,8 @@ export class FakeDb {
 
 export interface FakeFlutterwave {
   charges: Record<string, Row>;
+  transferRecords: Record<string, Row>;
+  refundRecords: Record<string, Row>;
   transfers: Row[];
   refunds: Row[];
   transferResponse: () => Response | Promise<Response>;
@@ -126,7 +147,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 export function installFlutterwave(overrides: Partial<FakeFlutterwave> = {}): FakeFlutterwave {
   const flw: FakeFlutterwave = {
-    charges: {}, transfers: [], refunds: [], accountName: 'Seller Person',
+    charges: {}, transferRecords: {}, refundRecords: {}, transfers: [], refunds: [], accountName: 'Seller Person',
     transferResponse: () => json({ status: 'success', data: { id: 'trf_1' } }),
     ...overrides,
   };
@@ -142,6 +163,11 @@ export function installFlutterwave(overrides: Partial<FakeFlutterwave> = {}): Fa
       flw.refunds.push(JSON.parse(String(init?.body)));
       return json({ status: 'success', data: { id: 'rfd_1', status: 'succeeded' } });
     }
+    const transferId = /\/transfers\/([^/?]+)/.exec(path)?.[1];
+    if (transferId) return flw.transferRecords[transferId] ? json({ data: flw.transferRecords[transferId] }) : json({}, 404);
+    const refundId = /\/refunds\/([^/?]+)/.exec(path)?.[1];
+    if (refundId) return flw.refundRecords[refundId] ? json({ data: flw.refundRecords[refundId] }) : json({}, 404);
+    if (path.includes('/charges?reference=')) { const ref = new URL(path).searchParams.get('reference'); return json({ data: Object.values(flw.charges).filter(c => c.reference === ref) }); }
     const charge = /\/charges\/([^/?]+)/.exec(path)?.[1];
     if (charge) return flw.charges[charge] ? json({ status: 'success', data: flw.charges[charge] }) : json({ status: 'failed' }, 404);
     return json({ status: 'success', data: [] });

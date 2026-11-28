@@ -1,3 +1,6 @@
+import { storefrontStockStore } from '../shared/storefront-stock';
+import { moneyRecord, moneyUpdate } from '../shared/payment-settlement';
+import { reserveOutflow } from '../shared/outflow-reservations';
 import { DynamoDBStreamHandler } from 'aws-lambda';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Amplify } from 'aws-amplify';
@@ -44,12 +47,18 @@ export const handler: DynamoDBStreamHandler = async (event) => {
     businessEnv,
   });
 
+  const batchItemFailures: { itemIdentifier: string }[] = [];
   for (const record of event.Records) {
     try {
       if (record.eventName !== 'INSERT' && record.eventName !== 'MODIFY') continue;
       const n = unmarshall(record.dynamodb?.NewImage as any);
+      if (n.transactionId && n.chargeId && n.agreementId) {
+        const stock = (client as any).storefrontStock ?? storefrontStockStore();
+        await stock.restoreAfterRefund(n);
+        continue;
+      }
       const o = record.dynamodb?.OldImage ? unmarshall(record.dynamodb.OldImage as any) : null;
-      if (!['CANCELLED', 'REJECTED'].includes(n.status) || n.status === o?.status) continue;
+      if (!['CANCELLED', 'REJECTED'].includes(n.status) || (n.status === o?.status && (!n.refundRequestedAt || n.refundRequestedAt === o?.refundRequestedAt))) continue;
       const tx: any = await successfulCharge(client, n.id);
       if (!tx) { logger.info(`Agreement ${n.id} ${n.status} with no payment — nothing to refund`); continue; }
 
@@ -67,7 +76,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       // Amounts and charge ids come from Flutterwave: the Transaction row is client-written.
       const token = await ensureToken();
       const funding = await verifyAgreementFunding(n as FundingAgreement, createFundingDeps(client, token, businessEnv));
-      if (!funding.ok) { logger.error('REFUND_BLOCKED', { reason: funding.reason, agreementId: n.id }); continue; }
+      if (!funding.ok) { logger.error('REFUND_BLOCKED', { reason: funding.reason, agreementId: n.id }); throw new Error(`Refund funding could not be verified: ${funding.reason}`); }
       const chargeId = funding.charge.id, charged = funding.charge.amount as number;
       if (!chargeId) { logger.error('REFUND_BLOCKED', { reason: 'CHARGE_ID_MISSING', agreementId: n.id }); continue; }
 
@@ -83,9 +92,9 @@ export const handler: DynamoDBStreamHandler = async (event) => {
 
       // A fixed id makes create fail if the row exists, so a redelivered stream record can't refund twice.
       const attempt = existing.filter(r => r.status === 'FAILED').length;
-      const { data: claim, errors: claimErrors } = await client.models.Refund.create({ id: `REF-${n.id}-${attempt}`, agreementId: n.id, transactionId: tx.id, chargeId, amount, currency: n.currency,
+      const { data: claim, errors: claimErrors } = await reserveOutflow(client, 'Refund', { id: `REF-${n.id}-${attempt}`, agreementId: n.id, transactionId: tx.id, chargeId, amount, currency: n.currency,
         reason: `${FEE_POLICY[reason].label} (${n.status})`, status: 'PENDING', participants: n.participants,
-        cancelReason: reason, paidAmount: charged, feeKept: b.feeKept, feeRefunded: b.feeToBuyer, createdAt: new Date().toISOString() });
+        cancelReason: reason, paidAmount: charged, feeKept: b.feeKept, feeRefunded: b.feeToBuyer, createdAt: new Date().toISOString() }, charged);
       if (claimErrors || !claim) { logger.error('REFUND_BLOCKED', { reason: 'CLAIM_FAILED', agreementId: n.id, errors: claimErrors }); continue; }
 
       // Seller at fault → Cleer returns the fee now and takes it from the seller's next payout (process-payouts).
@@ -96,7 +105,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
 
       let initialStatus: 'PENDING' | 'SUCCESSFUL' | 'FAILED' = 'PENDING', refundId: string | undefined;
       try {
-        const r = await createRefund({ chargeId, amount, reason: 'requested_by_customer', accessToken: token, businessEnv });
+        const r = await createRefund({ chargeId, amount, reason: 'requested_by_customer', accessToken: token, businessEnv, idempotencyKey: claim.id });
         const st = r.data?.status?.toLowerCase();
         initialStatus = st === 'succeeded' || st === 'completed' ? 'SUCCESSFUL' : 'PENDING';
         refundId = r.data?.id;
@@ -109,16 +118,23 @@ export const handler: DynamoDBStreamHandler = async (event) => {
         await client.models.ExceptionCase.create({ kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId: n.id, userId: n.senderId, summary: definite ? `Refund refused by Flutterwave (HTTP ${http})` : 'Refund outcome unknown',
           suggestedAction: definite ? 'Check the charge, then retry the refund' : 'Check Flutterwave for this charge before doing anything: the refund may have gone through', createdAt: new Date().toISOString() });
       }
-      await client.models.Refund.update({ id: claim.id, flutterwaveRefundId: refundId, status: initialStatus, failureReason: initialStatus === 'FAILED' ? 'Refused by Flutterwave' : undefined });
+      const currentRefund = await moneyRecord(client, 'Refund', claim.id);
+      if (currentRefund.status === 'PENDING') await moneyUpdate(client, 'Refund', { id: claim.id, ...(refundId ? { flutterwaveRefundId: refundId } : {}), status: initialStatus, ...(initialStatus === 'FAILED' ? { failureReason: 'Refused by Flutterwave' } : {}) }, { status: { eq: 'PENDING' } });
 
       const buyer = n.senderId || n.initiatorId;
       if (buyer && initialStatus !== 'FAILED') await createActivityRecord(client, buyer, 'PAYMENT', initialStatus === 'SUCCESSFUL' ? 'Refund completed' : 'Refund started',
-        (initialStatus === 'SUCCESSFUL' ? 'Your refund has been sent back to your account.' : 'Your refund is on its way: within 24h for transfer/USSD/OPay, 3–7 working days for cards.')
+        (initialStatus === 'SUCCESSFUL' ? 'Your refund has been sent back to your account.' : 'Your refund has been submitted to the original payment method. Completion time depends on the payment method and bank; track its status in this agreement.')
           + (b.feeKept > 0 ? ` The ${formatCurrency(b.feeKept, n.currency)} payment fee isn’t refundable.` : b.feeToBuyer ? ' This includes the payment fee.' : ''), n.id, formatCurrency(amount, n.currency), n.description);
     } catch (error) {
       logger.error('Refund stream record failed', { error });
+      // Retry only this record (reportBatchItemFailures is on): records that succeeded are not replayed.
+      // Without a sequence number the whole batch must retry; deterministic claims prevent duplicate provider requests.
+      const seq = record.dynamodb?.SequenceNumber;
+      if (!seq) throw error instanceof Error ? error : new Error('Refund records require retry');
+      batchItemFailures.push({ itemIdentifier: seq });
     }
   }
+  return { batchItemFailures };
 };
 
 /** Older app builds and pre-v7 server paths didn't set cancelReason. Infer only the safe, unambiguous cases. */

@@ -8,6 +8,8 @@ import { getAccessToken } from '../shared/flutterwave.client';
 import { verifyAgreementFunding } from '../shared/funding-check';
 import { createFundingDeps } from '../shared/funding-deps';
 import { ledgerMismatch, stuckItems } from '../shared/ledger';
+import { refreshOutflow } from '../shared/outflow-refresh';
+import { refreshCollection } from '../shared/collection-refresh';
 import { listAll } from '../shared/list-all';
 
 const logger = new Logger({ serviceName: 'reconcile-ledger' });
@@ -35,10 +37,23 @@ export const handler = async () => {
     businessEnv,
   });
   const deps = createFundingDeps(client, token, businessEnv);
-  const recent = { createdAt: { ge: since } };
+  const recent = { or: [{ createdAt: { ge: since } }, { status: { eq: 'PENDING' } }] };
+  const collections = await listAll<any>(nextToken => client.models.Transaction.list({ filter: recent, nextToken }));
+  let collectionFailures = 0;
+  for (const tx of collections) {
+    if (!['PENDING', 'SUCCESSFUL'].includes(tx.status)) continue;
+    try { await refreshCollection(client, tx.id, token, businessEnv); }
+    catch (error) { collectionFailures++; logger.error('RECONCILE_CHECK_FAILED', { transactionId: tx.id, error }); }
+  }
   const payouts = await listAll<any>((nextToken) => client.models.Payout.list({ filter: recent, nextToken }));
   const refunds = await listAll<any>((nextToken) => client.models.Refund.list({ filter: recent, nextToken }));
 
+  for (const [kind, rows] of [['Payout', payouts], ['Refund', refunds]] as const) {
+    for (const row of rows) if (['PENDING', 'SUCCESSFUL'].includes(row.status)) {
+      try { await refreshOutflow(client, kind, row.id, token, businessEnv); }
+      catch (error) { logger.error('RECONCILE_CHECK_FAILED', { agreementId: row.agreementId, id: row.id, error }); }
+    }
+  }
   let mismatches = 0;
   for (const id of new Set([...payouts, ...refunds].map((r) => r.agreementId as string))) {
     try {
@@ -52,6 +67,8 @@ export const handler = async () => {
       if (problem) {
         mismatches++;
         logger.error('RECONCILE_MISMATCH', { agreementId: id, reason: problem });
+        const held = await client.models.Agreement.update({ id, payoutHold: true, payoutHoldReason: 'LEDGER_MISMATCH', lastUpdatedBy: 'RECONCILE_LEDGER' });
+        if (held.errors?.length) throw new Error('Reconciliation hold failed');
         await raise(id, `Ledger mismatch: ${problem}`, 'Check Flutterwave for this agreement and stop further payouts until explained');
       }
     } catch (error) {
@@ -59,11 +76,13 @@ export const handler = async () => {
     }
   }
 
-  const stuck = [...stuckItems(payouts, now, STUCK_AFTER_MS), ...stuckItems(refunds, now, STUCK_AFTER_MS)];
+  const pendingPayouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { status: { eq: 'PENDING' } }, nextToken }));
+  const pendingRefunds = await listAll<any>(nextToken => client.models.Refund.list({ filter: { status: { eq: 'PENDING' } }, nextToken }));
+  const stuck = [...stuckItems(pendingPayouts, now, STUCK_AFTER_MS), ...stuckItems(pendingRefunds, now, STUCK_AFTER_MS)];
   for (const item of stuck) {
     logger.error('RECONCILE_STUCK', { agreementId: item.agreementId, id: item.id });
     await raise(item.agreementId, `Stuck for over 6 hours: ${item.reference ?? item.id}`, 'Check the outcome in Flutterwave, then set the record to match');
   }
   logger.info('Reconciliation finished', { payouts: payouts.length, refunds: refunds.length, mismatches, stuck: stuck.length });
-  return { mismatches, stuck: stuck.length };
+  return { mismatches, stuck: stuck.length, collectionFailures };
 };

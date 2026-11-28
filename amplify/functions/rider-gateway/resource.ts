@@ -1,11 +1,11 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, identitySandbox } from '../shared/business-env';
 
 export const riderGateway = defineFunction({
   name: 'rider-gateway',
   entry: './handler.ts',
   runtime: 24,
-  timeoutSeconds: 15,
+  timeoutSeconds: 45, // identity + bank checks
   resourceGroupName: 'data',
   environment: {
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
@@ -19,5 +19,19 @@ export const riderGateway = defineFunction({
     USSD_CODE: process.env.USSD_CODE || '*347*123#',
     MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
     MESSAGING_INBOUND_SECRET: secret('MESSAGING_INBOUND_SECRET'),
+    // Rider payee verification (identity + bank account name) on the rider link page.
+    IDENTITY_PROVIDER: process.env.IDENTITY_PROVIDER || 'mock',
+    IDENTITY_SANDBOX: identitySandbox(),
+    IDENTITY_BASE_URL: process.env.IDENTITY_BASE_URL || '',
+    DOJAH_BASE_URL: process.env.DOJAH_BASE_URL || '',
+    DOJAH_APP_ID: process.env.DOJAH_APP_ID || '',
+    ...(process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID
+      ? { DOJAH_SECRET_ID: process.env.DOJAH_SECRET_ID }
+      : { IDENTITY_API_KEY: secret('IDENTITY_API_KEY'), IDENTITY_APP_ID: secret('IDENTITY_APP_ID') }),
+    NIN_PEPPER: secret('NIN_PEPPER'),
+    FLW_PROD_CLIENT_ID: secret('FLW_PROD_CLIENT_ID'),
+    FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
+    FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
+    FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
   },
 });

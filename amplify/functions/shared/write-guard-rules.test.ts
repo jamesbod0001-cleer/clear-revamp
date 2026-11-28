@@ -101,7 +101,7 @@ test('server status changes follow the state machine', async () => {
     assert.equal(canTransition('CANCELLED', 'FUNDED'), false);
     assert.equal(canTransition('READY_FOR_RELEASE', 'READY_FOR_RELEASE'), true);
     let calls = 0;
-    const client = { graphql: async () => { calls++; return {}; } };
+    const client = { graphql: async () => { calls++; return { data: { updateAgreement: { id: 'a' } } }; } };
     assert.equal(await moveAgreement(client, { id: 'a', status: 'RELEASED' }, 'CANCELLED', {}, 'x'), false);
     assert.equal(calls, 0);
     assert.equal(await moveAgreement(client, { id: 'a', status: 'IN_PROGRESS' }, 'DISPUTED', {}, 'x'), true);
@@ -144,16 +144,27 @@ test('forged authors and locked user fields are refused', async () => {
 
 test('handover code locks after five wrong tries', async () => {
     const { setHandoverCode, checkHandoverCode } = await import('./handover-code');
-    const rows = new Map<string, any>();
-    const HandoverCode = {
-        get: async ({ id }: any) => ({ data: rows.get(id) ?? null }),
-        create: async (r: any) => { rows.set(r.id, r); return {}; },
-        update: async (r: any) => { rows.set(r.id, { ...rows.get(r.id), ...r }); return {}; },
-    };
-    const client = { models: { HandoverCode } };
+    const { FakeDb } = await import('../../test-support/fake-backend');
+    const client = new FakeDb().client();
     await setHandoverCode(client, 's', '123456', 'k');
     for (let i = 0; i < 5; i++) assert.equal(await checkHandoverCode(client, { id: 's' }, '000000', 'k'), 'WRONG');
     assert.equal(await checkHandoverCode(client, { id: 's' }, '123456', 'k'), 'LOCKED');
-    await setHandoverCode(client, 's', '654321', 'k');
-    assert.equal(await checkHandoverCode(client, { id: 's' }, '654321', 'k'), 'OK');
+    await assert.rejects(setHandoverCode(client, 's', '654321', 'k'), /CODE_LOCKED/);
+    assert.equal(await checkHandoverCode(client, { id: 's' }, '123456', 'k', Date.now() + 30 * 60_000), 'OK');
+});
+
+test('the app cannot verify its own email or move a verified flag to another address', async () => {
+  const { checkUserUpdate } = await import('./write-guard-rules');
+  assert.equal(checkUserUpdate({ isEmailVerified: true }, { isEmailVerified: false }), 'SERVER_VERIFIES_EMAIL');
+  assert.equal(checkUserUpdate({ email: 'victim@example.com' }, { email: 'me@example.com', isEmailVerified: true }), 'SERVER_VERIFIES_EMAIL');
+  assert.equal(checkUserUpdate({ email: 'new@example.com', isEmailVerified: false }, { email: 'me@example.com', isEmailVerified: true }), null);
+  assert.equal(checkUserUpdate({ email: 'me@example.com', isEmailVerified: true, firstName: 'A' }, { email: 'me@example.com', isEmailVerified: true }), null, 'unchanged values in a full-object update pass');
+});
+
+test('profile contact details follow Cognito after signup', async () => {
+  const { contactRefresh } = await import('./contact-verification');
+  const stored = { phoneNumber: '+2348000000001', isPhoneVerified: false, email: 'a@example.com', isEmailVerified: true };
+  assert.deepEqual(contactRefresh(stored, { phone_number: '+2348000000001', phone_number_verified: 'true', email: 'a@example.com', email_verified: 'true' }), { isPhoneVerified: true });
+  assert.deepEqual(contactRefresh(stored, { phone_number: '+2348000000001', phone_number_verified: 'false', email: 'a@example.com', email_verified: 'true' }), {});
+  assert.deepEqual(contactRefresh(stored, { phone_number: '+2348000000001', email: 'b@example.com', email_verified: 'false' }), { email: 'b@example.com', isEmailVerified: false });
 });

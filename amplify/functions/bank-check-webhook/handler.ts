@@ -28,20 +28,36 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
   if (!verify(req.headers['verif-hash'] ?? req.headers['x-signature'] ?? '', raw)) return { statusCode: 401, body: 'bad signature' };
   let c: ReturnType<typeof parseCredit>;
   try { c = parseCredit(JSON.parse(raw)); } catch { return { statusCode: 400, body: 'bad payload' }; }
+  if (!c.id || !Number.isFinite(c.amount) || c.amount <= 0) {
+    return { statusCode: 400, body: 'invalid credit' };
+  }
   const ref = (c.narration.match(/CLR-[A-Z0-9]{4}/i)?.[0] ?? '').toUpperCase();
-  if (!ref) { logger.warn('credit without reference', { id: c.id }); await refund(c, 'NO_REFERENCE'); return { statusCode: 200, body: 'refunded' }; }
+  const refundReference = `CLRV-REF-${c.id}`.slice(0, 50);
+  const refundOnly = async (reason: string) => {
+    const refundRef = await refund(c, reason, refundReference);
+    return refundRef
+      ? { statusCode: 200, body: 'refund submitted' }
+      : { statusCode: 502, body: 'refund unavailable' };
+  };
+  if (!ref) {
+    logger.warn('credit without reference', { id: c.id });
+    return refundOnly('NO_REFERENCE');
+  }
 
   const { data } = await client.models.BankCheck.bankCheckByReference({ reference: ref });
   const bc = data[0];
-  if (!bc || bc.status !== 'PENDING') { await refund(c, 'UNKNOWN_REFERENCE'); return { statusCode: 200, body: 'refunded' }; }
-  if (c.amount < RULES.diaspora.bankCheckAmount) { await refund(c, 'UNDERPAID'); return { statusCode: 200, body: 'refunded' }; }
+  if (bc?.refundRef === refundReference) return { statusCode: 200, body: 'already processed' };
+  if (!bc || bc.status !== 'PENDING') return refundOnly('UNKNOWN_REFERENCE');
+  if (Date.parse(bc.expiresAt) <= Date.now()) return refundOnly('EXPIRED_REFERENCE');
+  if (c.amount !== RULES.diaspora.bankCheckAmount) return refundOnly('WRONG_AMOUNT');
 
   const { data: user } = await client.models.User.get({ id: bc.userId });
-  if (!user?.nameLocked) { await refund(c, 'ID_NOT_VERIFIED'); return { statusCode: 200, body: 'refunded' }; }
+  if (!user?.nameLocked) return refundOnly('ID_NOT_VERIFIED');
   const legal = `${user.legalFirstName ?? ''} ${user.legalLastName ?? ''}`.trim();
   const score = nameMatchScore(legal, c.senderName);
   const last4 = c.senderAccount.slice(-4);
-  const refundRef = await refund(c, score >= RULES.payouts.nameMatchMin ? 'BANK_CHECK_OK' : 'NAME_MISMATCH');
+  const refundRef = await refund(c, score >= RULES.payouts.nameMatchMin ? 'BANK_CHECK_OK' : 'NAME_MISMATCH', refundReference);
+  if (!refundRef) return { statusCode: 502, body: 'refund unavailable' };
 
   if (score >= RULES.payouts.nameMatchMin) {
     const { data: dest, errors: destErrors } = await client.models.PayoutDestination.create({
@@ -54,7 +70,7 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
     await createActivityRecord(client, user.id, 'PAYMENT', 'Bank confirmed', `${c.senderBankName} ••${last4} is now your payout bank. Your ₦50 is on its way back.`);
   } else {
     await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef });
-    await createActivityRecord(client, user.id, 'PAYMENT', 'That account isn’t in your name', 'We’ve refunded the ₦50. Send it from a Nigerian account in your own name.');
+    await createActivityRecord(client, user.id, 'PAYMENT', 'That account isn’t in your name', 'We’ve started the ₦50 refund. Send it from a Nigerian account in your own name.');
   }
   return { statusCode: 200, body: 'ok' };
 };
@@ -82,9 +98,8 @@ function verify(sig: string, raw: string) {
 }
 
 /** Sends the money back to the sender's account. Idempotent on the inbound credit id. */
-async function refund(c: ReturnType<typeof parseCredit>, reason: string): Promise<string | null> {
+async function refund(c: ReturnType<typeof parseCredit>, reason: string, reference: string): Promise<string | null> {
   if (!c.senderAccount || !c.senderBankCode || !(c.amount > 0)) return null;
-  const reference = `CLRV-REF-${c.id}`.slice(0, 50);
   try {
     const res = await fetch(`${getBaseUrl(env.AMPLIFY_DATA_BUSINESS_ENV!)}/direct-transfers`, {
       method: 'POST',
@@ -94,7 +109,13 @@ async function refund(c: ReturnType<typeof parseCredit>, reason: string): Promis
         recipient: { bank: { account_number: c.senderAccount, code: c.senderBankCode } },
       } }),
     });
-    if (!res.ok) logger.error('refund failed', { status: res.status, reason, id: c.id });
-  } catch (e: any) { logger.error('refund error', { e: e.message }); }
-  return reference;
+    if (!res.ok) {
+      logger.error('refund failed', { status: res.status, reason, id: c.id });
+      return null;
+    }
+    return reference;
+  } catch (e: any) {
+    logger.error('refund error', { e: e.message });
+    return null;
+  }
 }

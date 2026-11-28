@@ -1,22 +1,28 @@
 import { a } from "@aws-amplify/backend"
 
+/** What a service agreement pays for. Absent on ordinary buyer/seller agreements. */
+export const ServiceKind = a.enum(['RIDER_DELIVERY']);
+
 /** v5 replacement. Adds v2–v4 snippet fields plus delivery + limit-guard fields. */
 export const Agreement = a.model({
-  shortCode: a.string().required(),
-  amount: a.float().required(),
-  currency: a.string().required(),
+  // Required fields repeat the model's rule: Amplify needs this once any field (recipientAccountNumber) is more restricted.
+  shortCode: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub'), allow.ownerDefinedIn('recipientId').identityClaim('sub').to(['read'])]),
+  amount: a.float().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub'), allow.ownerDefinedIn('recipientId').identityClaim('sub').to(['read'])]),
+  currency: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub'), allow.ownerDefinedIn('recipientId').identityClaim('sub').to(['read'])]),
   disbursementType: a.enum(['ONE_TIME', 'MILESTONES']),
-  category: a.string().required(),
+  category: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub'), allow.ownerDefinedIn('recipientId').identityClaim('sub').to(['read'])]),
   expectedReleaseDate: a.date(),
-  description: a.string().required(),
+  description: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub'), allow.ownerDefinedIn('recipientId').identityClaim('sub').to(['read'])]),
   participants: a.string().array(),
   lastUpdatedBy: a.string(),
-  initiatorId: a.id().required(),
+  initiatorId: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub'), allow.ownerDefinedIn('recipientId').identityClaim('sub').to(['read'])]),
   initiatorRole: a.enum(['SENDER', 'RECIPIENT']),
   senderId: a.id(),
   recipientId: a.id(),
-  recipientAccountNumber: a.string().required(),
-  recipientBankCode: a.string().required(),
+  // Only the seller being paid can read the full number; buyers see the masked preview. Optional because a field
+  // that some readers cannot see must be nullable. Server functions always set it.
+  recipientAccountNumber: a.string().authorization((allow) => [allow.ownerDefinedIn('recipientId').identityClaim('sub').to(['read'])]),
+  recipientBankCode: a.string(), // optional only because recipientAccountNumber is (relationship keys must match); servers always set it
   status: a.enum(['DRAFT', 'AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'CANCELLED', 'REJECTED', 'RELEASED', 'DISPUTED']),
   statusReason: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]), // v5 — e.g. LIMIT_EXCEEDED, set by track-account-volume
   physicalDeliveryContext: a.ref('PhysicalDeliveryContext'),
@@ -27,6 +33,8 @@ export const Agreement = a.model({
   activeMilestoneAmount: a.float(),
   activeMilestoneExpectedReleaseDate: a.date(),
   releaseEligibleAt: a.datetime(),
+  refundRequestedAt: a.datetime().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  settlementRevision: a.integer().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
 
   // v1 — fees + reminders
   feeBearer: a.enum(['SENDER', 'SPLIT', 'RECIPIENT']),
@@ -48,18 +56,37 @@ export const Agreement = a.model({
   // v6 — inspection windows + urgency
   isPerishable: a.boolean().default(false),
   inspectionWindowSec: a.integer(),
+  inspectionExtendedAt: a.datetime(),
   remindersSent: a.string().array(),
   trustedPersonId: a.id().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   autoReleaseBlockReason: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   storefrontListingId: a.id(),
+  storefrontQuantity: a.integer(),
+  bookingStartsAt: a.datetime(),
+  bookingLateCancelAccepted: a.boolean().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  bookingNoShowPercent: a.integer().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  bookingReminderStage: a.string().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  storefrontStockReserved: a.boolean().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  storefrontReservedItems: a.string().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]), // JSON [{listingId, quantity}] a bundle took on payment
+  storefrontStockRestoredAt: a.datetime().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  storefrontSaleCountedAt: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   paymentLinkId: a.id(),
+  retainerMonth: a.string(),
   // v5 — payouts: held after 3 failures or a name mismatch until finance retries (admin-action payout.retry)
   payoutHold: a.boolean().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   payoutHoldReason: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  collaboratorPayoutPlan: a.string().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   payoutAttemptsBase: a.integer().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   preDisputeStatus: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  releasedAt: a.datetime().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   completionCountedAt: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   splitRefundDone: a.boolean().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  deliveryBookingState: a.string().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  activeDisputeId: a.id().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  pendingDispute: a.json().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  serviceKind: a.ref('ServiceKind').authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  deliveryParentAgreementId: a.id().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  deliveryShipmentId: a.id().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   // v7 — acceptance before payment, deadlines, cancellation. Participants can read these fields but only functions can write them.
   acceptBy: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   acceptedAt: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
@@ -92,8 +119,12 @@ export const Agreement = a.model({
   createdAt: a.datetime(),
 }).secondaryIndexes((index) => [
   index("shortCode"),
+  index("recipientId").sortKeys(["createdAt"]).queryField("agreementsBySellerAndDate"),
+  index("status").sortKeys(["bookingStartsAt"]).queryField("bookingsByStatusAndStart"),
   index("status").sortKeys(["createdAt"]).queryField("agreementsByStatus"),
   index("cancelRequestStatus").sortKeys(["createdAt"]).queryField("agreementsByCancelRequestStatus"),
+  // Rider-fee sweeps query only service agreements instead of every agreement in a status.
+  index("serviceKind").sortKeys(["status"]).queryField("agreementsByServiceKind"),
 ]).authorization(allow => [
   allow.ownersDefinedIn('participants').identityClaim('sub'),
 ]);

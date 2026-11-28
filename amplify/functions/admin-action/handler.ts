@@ -1,3 +1,9 @@
+import { bookingNoShowReason, bookingNoShowAward } from '../shared/booking-no-show';
+import { moveAfterDispute, restoredDisputeHold } from '../shared/dispute-holds';
+import { createCustomerCase } from '../shared/customer-journey';
+import { updateAgreementIfStatus } from '../shared/conditional-update';
+import { WhatsAppSupportStore } from '../shared/whatsapp-support-store';
+import { assessRiskCase, labelRiskOutcome, reviewRiskLabel } from '../shared/risk-learning';
 import { listAll } from '../shared/list-all';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
@@ -121,6 +127,18 @@ async function requireTotp(sub: string) {
 const notSelf = (c: Ctx, id: string) => { if (id === c.sub) fail('SELF_CHANGE', 'Ask another admin to change your own access.'); };
 
 const ACTIONS: Record<string, Def> = {
+  'risk.assess': { perm: 'risk.manage', sensitive: true, run: async c => {
+    const data = await assessRiskCase(client, c.p.exceptionId);
+    return { message: 'Shadow assessment recorded. No account or payment action was taken.', data, target: ['RiskAssessment', data.id] };
+  } },
+  'risk.label': { perm: 'risk.manage', sensitive: true, run: async c => {
+    const data = await labelRiskOutcome(client, c.sub, c.p, c.staff.customerUserId);
+    return { message: 'Outcome recorded. Independent review is required before dataset use.', data, target: ['RiskLabel', data.id] };
+  } },
+  'risk.reviewLabel': { perm: 'risk.manage', sensitive: true, run: async c => {
+    const data = await reviewRiskLabel(client, c.sub, c.p, c.staff.customerUserId);
+    return { message: 'Independent label review recorded. No model was trained.', data, target: ['RiskLabelReview', data.id] };
+  } },
   'session.elevate': { perm: 'access.request', run: async c => {
     await requireReleaseAuthentication(c.sub, c.p.password, c.p.totp, cognito, true);
     const input = { id: staffSessionKey(c.event), staffId: c.sub, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString() };
@@ -196,7 +214,7 @@ const ACTIONS: Record<string, Def> = {
   'kyc.approve': { perm: 'kyc.review', sensitive: true, run: async (c) => {
     const v = await get(client.models.IdentityVerification, c.p.id);
     if (v.status !== 'MANUAL_REVIEW') fail('NOT_IN_REVIEW');
-    if (!v.adultVerified || !v.canonicalHash || !v.legalFirstName || !v.legalLastName || !Number.isFinite(v.livenessScore) || v.livenessScore < 0.8) fail('REVERIFY_REQUIRED', 'The customer must repeat verification with age, identity-link and liveness evidence.');
+    if (!v.adultVerified || !v.canonicalHash || !v.legalFirstName || !v.legalLastName || (v.livenessPassed !== true && (!Number.isFinite(v.livenessScore) || v.livenessScore < 0.8))) fail('REVERIFY_REQUIRED', 'The customer must repeat verification with age, identity-link and liveness evidence.');
     if (!(await claimIdentity(client, v.canonicalHash, v.userId))) fail('IDENTITY_IN_USE');
     await client.models.IdentityVerification.update({ id: v.id, status: 'VERIFIED', reviewedById: c.sub, reviewNote: c.reason });
     await promoteToNin(client, v.userId, v.legalFirstName, v.legalLastName);
@@ -210,6 +228,7 @@ const ACTIONS: Record<string, Def> = {
   } },
   'kyb.approve': { perm: 'kyc.review', sensitive: true, run: async (c) => {
     const b = await get(client.models.BusinessVerification, c.p.id);
+    if (!b.registeredName || String(b.registryStatus ?? '').trim().toUpperCase() !== 'ACTIVE') fail('INACTIVE', 'The CAC record must be active before approval.');
     await client.models.BusinessVerification.update({ id: b.id, status: 'APPROVED', reviewedById: c.sub, reviewNote: c.reason });
     await refreshTrust(client, b.userId, { kycTier: 'BUSINESS', businessName: b.registeredName });
     const { data: [s] } = await client.models.Storefront.storefrontByOwner({ ownerId: b.userId });
@@ -238,6 +257,20 @@ const ACTIONS: Record<string, Def> = {
     await client.models.User.update({ id: c.p.userId, accountStatus: 'ACTIVE' });
     return { message: 'Unfrozen', target: ['User', c.p.userId] };
   } },
+  'store.suspend': { perm: 'account.actions', sensitive: true, run: async (c) => {
+    const { data: [st] } = await client.models.Storefront.storefrontByOwner({ ownerId: c.p.userId });
+    if (!st) fail('NOT_FOUND');
+    await client.models.Storefront.update({ id: st.id, status: 'SUSPENDED' });
+    return { message: 'Storefront suspended. Buyers can no longer open it or order.', target: ['Storefront', st.id], before: { status: st.status }, after: { status: 'SUSPENDED' } };
+  } },
+  'store.restore': { perm: 'account.actions', sensitive: true, run: async (c) => {
+    const { data: [st] } = await client.models.Storefront.storefrontByOwner({ ownerId: c.p.userId });
+    if (!st) fail('NOT_FOUND');
+    if (st.status !== 'SUSPENDED') fail('NOT_SUSPENDED');
+    // Back to paused, so the seller decides when to go live again and the eligibility check runs then.
+    await client.models.Storefront.update({ id: st.id, status: 'PAUSED' });
+    return { message: 'Storefront restored as paused. The seller can go live again.', target: ['Storefront', st.id], before: { status: 'SUSPENDED' }, after: { status: 'PAUSED' } };
+  } },
   'user.signOutAll': { perm: 'account.actions', sensitive: true, run: async (c) => {
     await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: POOL(), Username: await uname(c.p.userId) }));
     return { message: 'All sessions ended', target: ['User', c.p.userId] };
@@ -251,21 +284,39 @@ const ACTIONS: Record<string, Def> = {
   } },
   'dispute.requestInfo': { perm: 'support.reply', run: async (c) => {
     const d = await get(client.models.Dispute, c.p.disputeId);
+    if (['RESOLVED', 'DISMISSED'].includes(d.status)) fail('DISPUTE_CLOSED', 'This dispute is closed.');
+    const body = typeof c.p.body === 'string' ? c.p.body.trim() : '';
+    if (!body || body.length > 1000) fail('INVALID_REQUEST', 'Enter a message of up to 1,000 characters.');
+    const parties: string[] = d.participants ?? [];
+    const recipients = c.p.to === 'BOTH' ? parties : parties.filter(uid => uid === c.p.to);
+    if (!recipients.length) fail('INVALID_REQUEST', 'Choose a party to this dispute.');
+    const message = await client.models.DisputeMessage.create({
+      disputeId: d.id, senderId: c.sub, senderRole: 'ADMIN', senderName: 'Cleer resolution team',
+      body, participants: recipients, createdAt: new Date().toISOString(),
+    });
+    if (!message.data || message.errors?.length) fail('REQUEST_NOT_SENT', 'Cleer could not save the request. Try again.');
     await client.models.Dispute.update({ id: d.id, stage: 'AWAITING_INFO', lastUpdatedBy: c.sub });
-    await client.models.DisputeMessage.create({ disputeId: d.id, senderId: c.sub, senderRole: 'ADMIN', senderName: 'Cleer resolution team', body: c.p.body, participants: d.participants, createdAt: new Date().toISOString() });
-    for (const uid of c.p.to === 'BOTH' ? d.participants : [c.p.to]) await createActivityRecord(client, uid, 'DISPUTE', 'Cleer needs more information', c.p.body, d.agreementId);
+    for (const uid of recipients) await createActivityRecord(client, uid, 'DISPUTE', 'Cleer needs more information', body, d.agreementId);
     return { message: 'Request sent', target: ['Dispute', d.id] };
   } },
   'dispute.decide': { perm: 'dispute.decide', sensitive: true, run: async (c) => {
     const d = await get(client.models.Dispute, c.p.disputeId);
     if (d.status === 'RESOLVED') fail('ALREADY_DECIDED');
+    const bookingClaim = d.reason === bookingNoShowReason;
     const { decision } = c.p;
-    const splitPercentToSeller = decision === 'SPLIT' ? Math.min(90, Math.max(10, Math.round(Number(c.p.splitPercentToSeller ?? 50)))) : undefined;
+    let splitPercentToSeller = decision === 'SPLIT' ? Math.min(90, Math.max(10, Math.round(Number(c.p.splitPercentToSeller ?? 50)))) : undefined;
     if (!['RELEASE_TO_SELLER', 'REFUND_BUYER', 'SPLIT'].includes(decision)) fail('INVALID_DECISION');
     const now = new Date().toISOString();
     const status = decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE';
     const current = await get(client.models.Agreement, d.agreementId);
-    if (!(await moveAgreement(client, current, status, { statusReason: decision === 'SPLIT' ? `SPLIT:${splitPercentToSeller}` : `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason: c.p.prohibited ? 'PROHIBITED' : 'DISPUTE_BUYER', cancelledAt: now } : {}), autoReleaseBlocked: false, releaseEligibleAt: now }, c.sub))) fail('CHANGED', 'This agreement changed. Refresh and check it again.');
+    if (bookingClaim) splitPercentToSeller = bookingNoShowAward(current, d.raisedById, decision);
+    if (decision !== 'RELEASE_TO_SELLER' && current.collaboratorPayoutPlan && current.settlementRevision) {
+      const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: current.id } }, nextToken }));
+      if (payouts.some(p => p.payeeId && ['PENDING', 'SUCCESSFUL'].includes(p.status))) {
+        fail('PAYOUT_REVIEW_REQUIRED', 'A split payout has started. Ask finance to reconcile the transfers before deciding the refund.');
+      }
+    }
+    if (!(await moveAfterDispute(client, current, status, { statusReason: decision === 'SPLIT' ? `SPLIT:${splitPercentToSeller}` : `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason: c.p.prohibited ? 'PROHIBITED' : 'DISPUTE_BUYER', cancelledAt: now } : {}), ...restoredDisputeHold(current, d), activeDisputeId: null, pendingDispute: null, releaseEligibleAt: now }, c.sub))) fail('CHANGED', 'This agreement changed. Refresh and check it again.');
     await client.models.Dispute.update({ id: d.id, status: 'RESOLVED', stage: 'DECIDED', decision, splitPercentToSeller, decisionNote: c.reason, decidedById: c.sub, decidedAt: now, lastUpdatedBy: c.sub });
     // RELEASE → process-payouts; REFUND → process-refund (CANCELLED). SPLIT: see HANDOFF (partial refund + partial payout).
     if (decision !== 'REFUND_BUYER') {
@@ -285,10 +336,12 @@ const ACTIONS: Record<string, Def> = {
   /** v7: reason decides fee handling. p.reason: 'PROHIBITED' | 'SELLER_NO_DELIVERY' | 'ADMIN' (+ feeToBuyer, recoverFromSeller). */
   'refund.issue': { perm: 'refund.issue', sensitive: true, run: async (c) => {
     const a = await get(client.models.Agreement, c.p.agreementId);
-    if (!['AWAITING_RECIPIENT', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED'].includes(a.status!)) fail('NOT_REFUNDABLE', `Agreement is ${a.status}`);
+    if (!['AWAITING_RECIPIENT', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'CANCELLED', 'REJECTED'].includes(a.status!)) fail('NOT_REFUNDABLE', `Agreement is ${a.status}`);
     const reason = ['PROHIBITED', 'SELLER_NO_DELIVERY'].includes(c.p.reason) ? c.p.reason : 'ADMIN';
-    await client.models.Agreement.update({ id: a.id, status: 'CANCELLED', statusReason: `CANCEL:${reason}`, cancelReason: reason, cancelledAt: new Date().toISOString(),
-      adminFeeToBuyer: reason === 'ADMIN' ? !!c.p.feeToBuyer : null, adminRecoverFee: reason === 'ADMIN' ? !!c.p.recoverFromSeller : null, autoReleaseBlocked: false, lastUpdatedBy: c.sub } as any);
+    const requestedAt = new Date().toISOString();
+    const moved = await updateAgreementIfStatus(client, { id: a.id, status: a.status === 'REJECTED' ? 'REJECTED' : 'CANCELLED', statusReason: `CANCEL:${reason}`, cancelReason: reason, cancelledAt: a.cancelledAt ?? requestedAt, refundRequestedAt: requestedAt,
+      adminFeeToBuyer: reason === 'ADMIN' ? !!c.p.feeToBuyer : null, adminRecoverFee: reason === 'ADMIN' ? !!c.p.recoverFromSeller : null, autoReleaseBlocked: false, lastUpdatedBy: c.sub }, a.status!);
+    if (!moved) fail('CHANGED', 'This agreement changed. Refresh before requesting a refund.');
     return { message: 'Refund started', target: ['Agreement', a.id], after: { reason, feeToBuyer: c.p.feeToBuyer, recoverFromSeller: c.p.recoverFromSeller } };
   } },
   /** v7 · review queue for agreed cancellations above ₦50,000. */
@@ -303,7 +356,9 @@ const ACTIONS: Record<string, Def> = {
   'cancel.reject': { perm: 'refund.issue', sensitive: true, run: async (c) => {
     const a = await get(client.models.Agreement, c.p.agreementId);
     if (a.cancelRequestStatus !== 'REVIEW') fail('NOT_IN_REVIEW');
-    await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'REVIEW_REJECTED', autoReleaseBlocked: false, autoReleaseBlockReason: null, lastUpdatedBy: c.sub } as any);
+    // Lift only the hold this review placed; a risk/admin hold stays.
+    const lift = a.autoReleaseBlockReason === 'CANCEL_REVIEW' ? { autoReleaseBlocked: false, autoReleaseBlockReason: null } : {};
+    await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'REVIEW_REJECTED', ...lift, lastUpdatedBy: c.sub } as any);
     for (const u of [a.senderId, a.recipientId]) if (u) await createActivityRecord(client, u, 'AGREEMENT', 'Cancellation not approved', `Cleer couldn’t approve this cancellation: ${c.reason}. The agreement continues. Open a dispute if there’s a problem.`, a.id);
     await closeCancelException(a.id, `Rejected: ${c.reason}`);
     return { message: 'Cancellation rejected; agreement continues', target: ['Agreement', a.id] };
@@ -370,6 +425,13 @@ const ACTIONS: Record<string, Def> = {
   } },
 
   // ----- exceptions -----
+  /** Lifts an identity-verification lock (5 failures in 7 days). Earlier attempts stop counting from this moment. */
+  'identity.unlock': { perm: 'risk.manage', sensitive: true, run: async (c) => {
+    const lock = (await client.models.IdentityLock.get({ id: c.p.userId })).data;
+    if (!lock?.lockedAt || (lock.unlockedAt && lock.unlockedAt >= lock.lockedAt)) fail('NOT_LOCKED', 'This account is not locked.');
+    await client.models.IdentityLock.update({ id: lock.id, unlockedAt: new Date().toISOString(), unlockedBy: c.sub });
+    return { message: 'Identity verification unlocked', target: ['User', lock.id] };
+  } },
   'exception.update': { perm: 'risk.manage', run: async (c) => {
     await client.models.ExceptionCase.update({ id: c.p.id, status: c.p.status, assigneeId: c.p.assigneeId ?? c.sub, resolution: c.p.resolution });
     return { message: 'Case updated', target: ['ExceptionCase', c.p.id] };
@@ -442,12 +504,43 @@ const ACTIONS: Record<string, Def> = {
     for (const d of open.filter(x => x.status !== 'RESOLVED')) await client.models.Dispute.update({ id: d.id, assigneeId: null, assigneeName: null });
     return { message: `Deactivated · ${open.length} disputes returned to queue`, target: ['StaffMember', c.p.staffId] };
   } },
+  'support.createCase': { perm: 'support.reply', run: async (c) => {
+    if (!can(c.role, 'customers.read', c.overrides)) fail('FORBIDDEN');
+    const id = await createCustomerCase(client, c.sub, c.name, c.p);
+    return { message: 'Support case created', data: { id }, target: ['SupportThread', id] };
+  } },
+  'scamReport.remove': { perm: 'support.reply', run: async (c) => {
+    const { data: r } = await client.models.ScamReport.get({ id: c.p.id });
+    if (!r) fail('NOT_FOUND');
+    const removed = c.p.removed !== false;
+    await client.models.ScamReport.update({ id: r.id, removedAt: removed ? new Date().toISOString() : null });
+    return { message: removed ? 'Report removed. It no longer counts.' : 'Report restored.', target: ['ScamReport', r.id], before: { removed: !!r.removedAt }, after: { removed } };
+  } },
+  'question.hide': { perm: 'support.reply', run: async (c) => {
+    const { data: q } = await client.models.ListingQuestion.get({ id: c.p.id });
+    if (!q) fail('NOT_FOUND');
+    const hidden = c.p.hidden !== false;
+    await client.models.ListingQuestion.update({ id: q.id, hidden });
+    return { message: hidden ? 'Question hidden from the shop page.' : 'Question shown again.', target: ['ListingQuestion', q.id], before: { hidden: !!q.hidden }, after: { hidden } };
+  } },
   'support.reply': { perm: 'support.reply', run: async (c) => {
+    if (typeof c.p.threadId === 'string' && c.p.threadId.startsWith('wa_')) {
+      return new WhatsAppSupportStore().reply({ threadId: c.p.threadId, requestId: c.p.requestId ?? '',
+        text: c.p.text ?? '', actor: c.sub, name: c.name.split(' ')[0], resolve: c.p.resolve === true });
+    }
     const { data: t } = await client.models.SupportThread.get({ id: c.p.threadId });
     if (!t) fail('NOT_FOUND');
-    await client.models.SupportMessage.create({ threadId: t.id, sender: 'ADMIN', senderName: c.name.split(' ')[0], text: c.p.text, participants: t.participants, createdAt: new Date().toISOString() });
-    await client.models.SupportThread.update({ id: t.id, status: c.p.resolve ? 'RESOLVED' : 'HUMAN', assignedAdminId: c.sub, assignedAdminName: c.name });
+    if (t.channel === 'WHATSAPP') fail('INVALID_REQUEST', 'Use the WhatsApp conversation reply flow.');
+    const repliedAt = new Date().toISOString();
+    await client.models.SupportMessage.create({ threadId: t.id, sender: 'ADMIN', senderName: c.name.split(' ')[0], text: c.p.text, participants: t.participants, createdAt: repliedAt });
+    // lastHumanReplyAt gives staff the conversation while they are active; Ava covers it once they go quiet.
+    await client.models.SupportThread.update({ id: t.id, status: c.p.resolve ? 'RESOLVED' : 'HUMAN', assignedAdminId: c.sub, assignedAdminName: c.name, lastHumanReplyAt: repliedAt } as any);
     return { message: c.p.resolve ? 'Replied and resolved' : 'Replied', target: ['SupportThread', t.id] };
+  } },
+  'support.resolve': { perm: 'support.reply', run: async (c) => {
+    if (typeof c.p.threadId !== 'string' || !/^wa_[a-f0-9]{64}$/.test(c.p.threadId)) fail('INVALID_REQUEST');
+    await new WhatsAppSupportStore().resolve(c.p.threadId, c.sub, c.name.split(' ')[0]);
+    return { message: 'Conversation resolved. No WhatsApp message was sent.', target: ['SupportThread', c.p.threadId] };
   } },
 };
 

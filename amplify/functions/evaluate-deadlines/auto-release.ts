@@ -1,7 +1,8 @@
 import { createActivityRecord } from '../shared/activity.utils';
-import { moveAgreement } from '../shared/agreement-state';
+import { updateAgreementIf } from '../shared/conditional-update';
 import { milestoneSilenceOver } from '../shared/level-perks';
 import { listAll } from '../shared/list-all';
+import { holdRelease } from '../shared/dispute-holds';
 
 /**
  * v5 — call from evaluate-deadlines handler (add `await runAutoRelease(client)` before the final log line)
@@ -22,7 +23,10 @@ export async function runMilestoneSilence(client: any) {
     if (!milestoneSilenceOver(m, nowMs)) continue;
     const { data: a } = await client.models.Agreement.get({ id: m.agreementId });
     if (!a || a.status !== 'IN_PROGRESS' || a.autoReleaseBlocked || a.payoutHold) continue;
-    await client.models.Milestone.update({ id: m.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now, lastUpdatedBy: 'AUTO_RELEASE' });
+    // Conditional: a dispute or release that landed meanwhile must not be overwritten.
+    const moved = await client.graphql({ query: `mutation SilentMilestone($input: UpdateMilestoneInput!, $condition: ModelMilestoneConditionInput) { updateMilestone(input: $input, condition: $condition) { id } }`,
+      variables: { input: { id: m.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now, lastUpdatedBy: 'AUTO_RELEASE' }, condition: { status: { eq: 'READY_FOR_RELEASE' } } } }).catch(() => null);
+    if (!moved || moved.errors?.length || !moved.data?.updateMilestone) continue;
     if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Milestone released', `“${m.name}” was released: no response in 72 hours.`, a.id);
     if (a.recipientId) await createActivityRecord(client, a.recipientId, 'PAYMENT', 'Milestone released', `The buyer didn’t respond in 72 hours, so “${m.name}” is on its way to you.`, a.id);
   }
@@ -32,20 +36,29 @@ export async function runAutoRelease(client: any) {
   const now = new Date().toISOString();
   const due = await listAll<any>((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'READY_FOR_RELEASE' }, { limit: 500, nextToken }));
   for (const a of due) {
-    if (!a.releaseEligibleAt || a.releaseEligibleAt > now || a.autoReleaseBlocked) continue;
+    if (!a.releaseEligibleAt || a.releaseEligibleAt > now || a.autoReleaseBlocked || a.payoutHold) continue;
+    const release = () => updateAgreementIf(client, {
+      id: a.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now, lastUpdatedBy: 'AUTO_RELEASE',
+    }, { and: [
+      { status: { eq: 'READY_FOR_RELEASE' } },
+      { releaseEligibleAt: { eq: a.releaseEligibleAt } },
+      { or: [{ autoReleaseBlocked: { attributeExists: false } }, { autoReleaseBlocked: { ne: true } }] },
+      { or: [{ payoutHold: { attributeExists: false } }, { payoutHold: { ne: true } }] },
+    ] });
     if (!a.activeShipmentId) {
       // Services / digital: existing behaviour.
-      await moveAgreement(client, a, 'PROCESSING_RELEASE', { releaseEligibleAt: now }, 'AUTO_RELEASE');
+      await release();
       continue;
     }
-    const { data: events } = await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: a.activeShipmentId });
+    // All pages: frequent rider GPS updates can push the buyer's confirmation past the first page.
+    const events = await listAll<any>(nextToken => client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: a.activeShipmentId }, { nextToken }));
     const strong = events.some((e: any) => e.type === 'BUYER_CONFIRMED' || e.type === 'CODE_CONFIRMED');
     if (strong) {
-      const moved = await moveAgreement(client, a, 'PROCESSING_RELEASE', { releaseEligibleAt: now }, 'AUTO_RELEASE');
+      const moved = await release();
       if (moved && a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Funds released', 'The release window ended with no problem reported.', a.id);
     } else {
-      await client.models.Agreement.update({ id: a.id, autoReleaseBlocked: true, autoReleaseBlockReason: 'SILENT_BUYER_WEAK_PROOF', lastUpdatedBy: 'AUTO_RELEASE' });
-      await client.models.ExceptionCase.create({ kind: 'SILENT_BUYER', severity: 'MEDIUM', status: 'OPEN', agreementId: a.id, userId: a.senderId,
+      await holdRelease(client, a, 'SILENT_BUYER_WEAK_PROOF', 'AUTO_RELEASE');
+      await client.models.ExceptionCase.create({ id: `SILENT-BUYER-${a.id}-${a.activeShipmentId}`, kind: 'SILENT_BUYER', severity: 'MEDIUM', status: 'OPEN', agreementId: a.id, userId: a.senderId,
         summary: 'Release window ended; buyer silent and no handover code / confirmation on file',
         suggestedAction: 'Review proof chain (photos, GPS, waybill, courier POD). Call buyer. Release if proof is consistent.', createdAt: now });
     }

@@ -1,0 +1,129 @@
+import test, { beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { FakeDb, installFlutterwave } from '../test-support/fake-backend';
+const db = new FakeDb();
+const client = db.client();
+(globalThis as any).__fakeClient = client;
+const { handler } = await import('../functions/flutterwave-webhook/handler');
+const send = async (type: string, data: any) => {
+  const body = JSON.stringify({ type, data });
+  return handler({ body, headers: { 'Flutterwave-Signature': createHmac('sha256', 'hash').update(body).digest('base64') } }, {} as any, () => {}) as any;
+};
+const id = 'abcd1234-ffff', reference = 'abcd1234-ref';
+const charge = { id: 'chg_1', amount: 1020, currency: 'NGN', reference, status: 'succeeded', meta: { cleer_agreement_id: id } };
+function seed() {
+  db.seed('Agreement', { id, status: 'AWAITING_FUNDING', amount: 1000, currency: 'NGN', senderId: 'buyer', recipientId: 'seller', initiatorRole: 'SENDER', acceptedAt: '2026-01-01T00:00:00Z', disbursementType: 'ONE_TIME' });
+  db.seed('Transaction', { id: 'tx', agreementId: id, reference, amount: 1000, status: 'PENDING', flutterwaveId: 'chg_1' });
+  installFlutterwave({ charges: { chg_1: charge }, transferRecords: { trf_1: { id: 'trf_1', reference: 'p-ref', amount: 1000, destination_currency: 'NGN', status: 'SUCCESSFUL' } }, refundRecords: { 'flw-r2': { id: 'flw-r2', charge_id: 'chg_1', amount_refunded: 600, status: 'succeeded' } } });
+}
+beforeEach(() => { db.tables.clear(); seed(); });
+
+test('a webhook retries incomplete funding even after the transaction committed success', async () => {
+  const real = client.graphql; let once = true;
+  client.graphql = async (args: any) => {
+    if (once && args.query.includes('updateAgreement(')) { once = false; return { errors: [{ errorType: 'Unavailable' }] } as any; }
+    return real(args);
+  };
+  try {
+    assert.equal((await send('charge.completed', charge)).statusCode, 500);
+    assert.equal(db.table('Transaction').get('tx')!.status, 'SUCCESSFUL');
+    assert.equal(db.table('Agreement').get(id)!.status, 'AWAITING_FUNDING');
+    assert.equal((await send('charge.completed', charge)).statusCode, 200);
+    const a = db.table('Agreement').get(id)!;
+    assert.equal(a.status, 'IN_PROGRESS'); assert.ok(a.fundedAt); assert.ok(a.deliverBy);
+    await send('charge.completed', charge);
+    assert.equal(db.table('Agreement').get(id)!.fundedAt, a.fundedAt);
+  } finally { client.graphql = real; }
+});
+
+test('a cancelled phone transaction can settle late without reopening a cancelled agreement', async () => {
+  db.seed('Agreement', { ...db.table('Agreement').get(id), status: 'CANCELLED' });
+  db.seed('Transaction', { ...db.table('Transaction').get('tx'), status: 'CANCELLED' });
+  await send('charge.completed', charge); await send('charge.completed', charge);
+  assert.equal(db.table('Transaction').get('tx')!.status, 'SUCCESSFUL');
+  assert.equal(db.table('Agreement').get(id)!.status, 'CANCELLED');
+  assert.equal(db.rows('ExceptionCase').length, 1);
+});
+
+test('duplicate successful charges hold the agreement instead of silently consuming excess funds', async () => {
+  await send('charge.completed', charge);
+  const second = { ...charge, id: 'chg_2', reference: 'abcd1234-second' };
+  db.seed('Transaction', { id: 'tx2', agreementId: id, reference: second.reference, amount: 1000, status: 'PENDING', flutterwaveId: 'chg_2' });
+  installFlutterwave({ charges: { chg_2: second } });
+  await send('charge.completed', second);
+  assert.equal(db.table('Agreement').get(id)!.payoutHoldReason, 'DUPLICATE_COLLECTION');
+  assert.equal(db.rows('ExceptionCase').length, 1);
+});
+
+test('payout projection resumes after a partial failure, and late failure cannot erase success', async () => {
+  db.seed('Agreement', { ...db.table('Agreement').get(id), status: 'PROCESSING_RELEASE' });
+  db.seed('Payout', { id: 'p', reference: 'p-ref', agreementId: id, amount: 1000, currency: 'NGN', status: 'PENDING', flutterwaveId: 'trf_1' });
+  const data = { id: 'trf_1', reference: 'p-ref', amount: 1000, destination_currency: 'NGN', status: 'SUCCESSFUL' };
+  const real = client.graphql; let once = true;
+  client.graphql = async (args: any) => {
+    if (once && args.query.includes('updateAgreement(')) { once = false; return { errors: [{ errorType: 'Unavailable' }] } as any; }
+    return real(args);
+  };
+  try {
+    assert.equal((await send('transfer.disburse', data)).statusCode, 500);
+    assert.equal(db.table('Payout').get('p')!.status, 'SUCCESSFUL');
+    assert.equal((await send('transfer.disburse', data)).statusCode, 200);
+    assert.equal(db.table('Agreement').get(id)!.status, 'RELEASED');
+    await send('transfer.disburse', { ...data, status: 'FAILED' });
+    assert.equal(db.table('Payout').get('p')!.status, 'SUCCESSFUL');
+    assert.equal((await send('transfer.disburse', { ...data, reference: 'wrong-reference' })).statusCode, 500);
+  } finally { client.graphql = real; }
+});
+
+test('partial refund callbacks match provider IDs rather than the first refund on a charge', async () => {
+  for (const [id, amount] of [['r1', 400], ['r2', 600]] as const) db.seed('Refund', { id, agreementId: 'abcd1234-ffff', transactionId: 'tx', chargeId: 'chg_1', flutterwaveRefundId: `flw-${id}`, amount, currency: 'NGN', status: 'PENDING' });
+  await send('refund.completed', { id: 'flw-r2', charge_id: 'chg_1', amount_refunded: 600, status: 'succeeded' });
+  assert.equal(db.table('Refund').get('r1')!.status, 'PENDING');
+  assert.equal(db.table('Refund').get('r2')!.status, 'SUCCESSFUL');
+  await send('refund.completed', { id: 'unknown', charge_id: 'chg_1', amount_refunded: 600, status: 'succeeded' });
+  assert.equal(db.table('Refund').get('r1')!.status, 'PENDING');
+});
+
+test('a valid delayed callback never resets a disputed agreement', async () => {
+  db.seed('Agreement', { ...db.table('Agreement').get(id), status: 'DISPUTED' });
+  await send('charge.completed', charge);
+  assert.equal(db.table('Agreement').get(id)!.status, 'DISPUTED');
+});
+
+test('a transfer already accepted by the provider preserves a new dispute and raises a review', async () => {
+  db.seed('Agreement', { ...db.rows('Agreement')[0], status: 'DISPUTED' });
+  db.seed('Payout', { id: 'p', reference: 'p-ref', agreementId: id, amount: 1000, currency: 'NGN', status: 'PENDING', flutterwaveId: 'trf_1' });
+  const data = { id: 'trf_1', reference: 'p-ref', amount: 1000, destination_currency: 'NGN', status: 'SUCCESSFUL' };
+  await send('transfer.disburse', data); await send('transfer.disburse', data);
+  assert.equal(db.rows('Agreement')[0].status, 'DISPUTED');
+  assert.equal(db.rows('Payout')[0].status, 'SUCCESSFUL');
+  assert.equal(db.rows('ExceptionCase').length, 1);
+});
+
+test('an underpaid charge is never funded, raises one refund review and tells the buyer', async () => {
+  const short = { ...charge, amount: 400 };
+  installFlutterwave({ charges: { chg_1: short } });
+  assert.equal((await send('charge.completed', short)).statusCode, 200);
+  assert.equal(db.table('Agreement').get(id)!.status, 'AWAITING_FUNDING');
+  await send('charge.completed', short);
+  const cases = db.rows('ExceptionCase').filter(c => c.id === 'FUNDING-REJECTED-chg_1');
+  assert.equal(cases.length, 1);
+  assert.match(cases[0].summary, /UNDERPAID/);
+  assert.equal(db.rows('Activity').filter(r => r.userId === 'buyer').length, 1, 'buyer told once');
+});
+
+test('a late payment on a closed agreement tells the buyer it will be refunded', async () => {
+  db.seed('Agreement', { ...db.table('Agreement').get(id)!, status: 'CANCELLED', cancelReason: 'PAY_EXPIRED' });
+  await send('charge.completed', charge);
+  assert.equal(db.table('Agreement').get(id)!.status, 'CANCELLED');
+  assert.ok(db.table('ExceptionCase').get('LATE-PAYMENT-tx'));
+  assert.equal(db.rows('Activity').filter(r => r.userId === 'buyer').length, 1);
+});
+
+test('a failed transfer is recorded whatever the status casing', async () => {
+  db.seed('Payout', { id: 'p', reference: 'p-ref', agreementId: id, amount: 1000, currency: 'NGN', status: 'PENDING', flutterwaveId: 'trf_1' });
+  installFlutterwave({ transferRecords: { trf_1: { id: 'trf_1', reference: 'p-ref', amount: 1000, destination_currency: 'NGN', status: 'failed' } } });
+  await send('transfer.disburse', { id: 'trf_1', reference: 'p-ref' });
+  assert.equal(db.table('Payout').get('p')!.status, 'FAILED');
+});

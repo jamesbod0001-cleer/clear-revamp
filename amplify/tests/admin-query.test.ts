@@ -1,5 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { CostStore } from '../test-support/cost-store';
+import { projectOverview } from '../functions/shared/overview-rollup';
 import { FakeDb } from '../test-support/fake-backend';
 import { canViewAdmin } from '../functions/shared/admin-view-permissions';
 
@@ -55,4 +57,97 @@ test('view policy denies unknown views and recognizes risk delivery access', () 
   assert.equal(canViewAdmin(null, 'overview'), false);
   assert.equal(canViewAdmin('RISK_ANALYST', 'deliveries'), true);
   assert.equal(canViewAdmin('FINANCE_OPS', 'shipment'), false);
+});
+
+test('Ava staff agents enforce permission boundaries on direct API requests', async () => {
+  await assert.rejects(query('avaOperations', 'SUPPORT_AGENT'), /FORBIDDEN/);
+  await assert.rejects(query('avaRisk', 'FINANCE_OPS'), /FORBIDDEN/);
+  assert.equal(canViewAdmin('FINANCE_OPS', 'avaOperations'), true);
+  assert.equal(canViewAdmin('RISK_ANALYST', 'avaRisk'), true);
+  db.seed('StaffMember', { id: 'staff', status: 'ACTIVE', permissionOverrides: { 'risk.manage': false } });
+  await assert.rejects(query('avaRisk', 'RISK_ANALYST'), /FORBIDDEN/);
+});
+
+ test('shadow risk data requires explicit risk permission', async () => {
+  for (const view of ['riskAssessments', 'riskAssessment']) {
+    await assert.rejects(query(view, 'SUPPORT_AGENT', { id: 'a' }), /FORBIDDEN/);
+    await assert.rejects(query(view, 'FINANCE_OPS', { id: 'a' }), /FORBIDDEN/);
+  }
+  assert.equal(canViewAdmin('RISK_ANALYST', 'riskAssessments'), true);
+  db.seed('StaffMember', { id: 'staff', status: 'ACTIVE', permissionOverrides: { 'risk.manage': false } });
+  await assert.rejects(query('riskAssessments', 'RISK_ANALYST'), /FORBIDDEN/);
+});
+
+test('support inbox separates external WhatsApp conversations and blocks unconfigured outbound replies', async () => {
+  db.seed('SupportThread', { id: 'native', userId: 'customer', status: 'WAITING_HUMAN', createdAt: '2026-11-13T10:00:00Z' });
+  db.seed('SupportThread', { id: 'wa_external', userId: 'external-whatsapp', channel: 'WHATSAPP', status: 'WAITING_HUMAN', createdAt: '2026-11-13T11:00:00Z' });
+  const native = JSON.parse(await query('support', 'SUPPORT_AGENT'));
+  const external = JSON.parse(await query('support', 'SUPPORT_AGENT', { channel: 'WHATSAPP' }));
+  assert.deepEqual(native.map((r: any) => r.id), ['native']);
+  assert.deepEqual(external.map((r: any) => r.id), ['wa_external']);
+  const thread = JSON.parse(await query('supportThread', 'SUPPORT_AGENT', { id: 'wa_external' }));
+  assert.match(thread.replyBlocked, /not enabled/);
+  await assert.rejects(query('support', 'FINANCE_OPS', { channel: 'WHATSAPP' }), /FORBIDDEN/);
+});
+
+test('transactions include agreements beyond empty scan pages and search handles older incomplete rows', async () => {
+  const original = db.model;
+  const tokens: unknown[] = [];
+  db.model = function(name: string) {
+    const model = original.call(this, name);
+    if (name === 'Agreement') model.list = async (args: any) => {
+      tokens.push(args.nextToken);
+      return args.nextToken ? { data: [{ id: 'a', shortCode: 'CL123', description: null, amount: 500, status: 'DRAFT', createdAt: '2026-11-13T10:00:00Z' }], nextToken: null }
+        : { data: [], nextToken: 'second-page' };
+    };
+    return model;
+  };
+  try {
+    const rows = JSON.parse(await query('transactions', 'SUPPORT_AGENT', { q: ' cl123 ' }));
+    assert.deepEqual(rows.map((r: any) => r.id), ['a']);
+    assert.deepEqual(tokens, [undefined, 'second-page']);
+  } finally { db.model = original; }
+});
+
+test('transactions surface read failures instead of showing a false empty list', async () => {
+  const original = db.model;
+  db.model = function(name: string) {
+    const model = original.call(this, name);
+    if (name === 'Agreement') model.list = async () => ({ data: [], errors: [{ message: 'Read failed' }] });
+    return model;
+  };
+  try { await assert.rejects(query('transactions', 'SUPPORT_AGENT'), /List failed/); }
+  finally { db.model = original; }
+});
+
+test('overview defaults to all time so older customer agreements are not presented as no activity', async () => {
+  db.seed('Agreement', { id: 'old', shortCode: 'OLDER', amount: 500, status: 'CANCELLED', createdAt: '2020-01-01T00:00:00Z' });
+  db.seed('StatusHistory', { id: 'history', entityType: 'AGREEMENT', entityId: 'old', oldStatus: 'FUNDED', newStatus: 'CANCELLED', createdAt: '2020-01-02T00:00:00Z' });
+  const store=new CostStore(),tables={projection:'projection',aggregate:'aggregate'};
+  store.rows.set(store.key('projection',{id:'META'}),{id:'META',ready:true,version:0});
+  Object.assign((globalThis as any).__fakeClient,{overviewStore:store,overviewTables:tables});
+  await projectOverview('Agreement',db.rows('Agreement')[0],{},undefined,'',store,tables,['FUNDED','CANCELLED']);
+  const result = JSON.parse(await query('overview', 'SUPPORT_AGENT'));
+  assert.equal(result.analytics.days, 0); assert.equal(result.analytics.agreementCount, 1);
+  assert.equal(result.analytics.funnel.find((s: any) => s.stage === 'funded').count, 1);
+  const recent = JSON.parse(await query('overview', 'SUPPORT_AGENT', { days: 7 }));
+  assert.equal(recent.analytics.agreementCount, 0);
+});
+
+test('customer registration views respect a revoked customer-read permission before native access', async () => {
+  db.seed('StaffMember', { id: 'staff', status: 'ACTIVE', permissionOverrides: { 'customers.read': false } });
+  await assert.rejects(query('customers', 'SUPER_ADMIN'), /FORBIDDEN/);
+  await assert.rejects(query('customerJourney', 'SUPPORT_AGENT', { id: 'customer' }), /FORBIDDEN/);
+});
+
+test('the user view leaves out legal names, identity hashes and selfie keys unless revealed', async () => {
+  db.seed('User', { id: 'customer', firstName: 'Ada', phoneNumber: '+2348035551234' });
+  db.seed('IdentityVerification', { id: 'iv', userId: 'customer', ninLast4: '1234', status: 'VERIFIED', legalFirstName: 'Adaeze', legalLastName: 'Okonkwo',
+    ninHash: 'hash-1', canonicalHash: 'hash-2', selfieKey: 'kyc/customer/selfie.jpg', createdAt: '2026-11-01T00:00:00Z' });
+  db.seed('Storefront', { id: 'st', ownerId: 'customer', handle: 'ada-shop', name: 'Ada Shop', status: 'LIVE', nearbyLatitude: 6.5 });
+  const raw = await query('user', 'SUPER_ADMIN', { id: 'customer' });
+  assert.doesNotMatch(raw, /Adaeze|Okonkwo|hash-1|hash-2|selfie/);
+  const result = JSON.parse(raw);
+  assert.equal(result.verifications[0].ninLast4, '1234');
+  assert.deepEqual(result.storefront, { id: 'st', handle: 'ada-shop', name: 'Ada Shop', status: 'LIVE' });
 });

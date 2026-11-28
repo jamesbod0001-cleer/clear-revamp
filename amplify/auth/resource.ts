@@ -3,7 +3,7 @@ import { cognitoCustomSms } from '../functions/cognito-custom-sms/resource';
 
 // Login codes only go through our sender once a real provider is set: on the mock they would never arrive.
 const realMessaging = !!process.env.MESSAGING_PROVIDER && process.env.MESSAGING_PROVIDER !== 'mock';
-// OTP_DELIVERY=aws sends codes with our sender using only AWS: SNS for SMS, SES for email.
+// OTP_DELIVERY=aws uses our SNS sender for phone ownership verification.
 const awsDelivery = process.env.OTP_DELIVERY === 'aws';
 
 /**
@@ -12,6 +12,7 @@ const awsDelivery = process.env.OTP_DELIVERY === 'aws';
  */
 export const auth = defineAuth({
   loginWith: { phone: true, email: true },
+  accountRecovery: 'EMAIL_AND_PHONE_WITHOUT_MFA',
   userAttributes: {
     phoneNumber: { required: true, mutable: true },
     email: { required: false, mutable: true },

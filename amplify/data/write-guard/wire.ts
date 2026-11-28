@@ -20,9 +20,9 @@ function bundle(file: string): string {
     return outputFiles[0].text;
 }
 
-// Set once installed apps have updated to clientWrite: the app can no longer write these records directly.
+// Money-state changes always go through the checked clientWrite gateway; legacy direct writes fail closed.
 const LOCKABLE_FIELDS = ['Mutation.updateAgreement', 'Mutation.updateMilestone', 'Mutation.createMilestone', 'Mutation.createTransaction', 'Mutation.updateTransaction'];
-const clientWritesLocked = process.env.LOCK_CLIENT_ACCESS === 'true';
+const clientWritesLocked = true;
 
 const STATIC_FIELDS = [
     'Mutation.createAgreement', 'Mutation.deleteAgreement',

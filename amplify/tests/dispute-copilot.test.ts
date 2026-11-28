@@ -22,3 +22,15 @@ test('Copilot labels a rules fallback when the model is unavailable', async () =
   assert.equal(result.mode, 'RULES'); assert.equal(result.suggestedDecision, 'HUMAN_REVIEW');
   assert.equal(result.missingEvidence.length, 1);
 });
+test('a partial dispute snapshot cannot produce an executable settlement recommendation', async () => {
+  const db = seed();
+  db.seed('DisputeEvidence', { id:'e', disputeId:'d', side:'BUYER', kind:'PHOTO' });
+  const client: any = db.client(), models = client.models;
+  client.models = new Proxy(models, { get: (target, key) => key === 'DisputeEvidence' ? {
+    ...target[key], evidenceByDispute: async () => ({ data: db.rows('DisputeEvidence'), nextToken: 'more' }),
+  } : target[key] });
+  const result = await disputeCopilot(client, 'd', 'Summarize', async () => JSON.stringify({ summary:'Review the photo.', suggestedDecision:'REFUND_BUYER', sourceIds:['e'], missingEvidence:[] }));
+  assert.equal(result.suggestedDecision, 'HUMAN_REVIEW');
+  assert.equal(result.chainOk, false);
+  assert.ok(result.missingEvidence.some((s: string) => s.includes('Partial snapshot')));
+});

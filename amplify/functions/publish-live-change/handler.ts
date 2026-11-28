@@ -1,3 +1,4 @@
+import { projectOverview } from '../shared/overview-rollup';
 import type { DynamoDBStreamHandler } from 'aws-lambda';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Amplify } from 'aws-amplify';
@@ -16,6 +17,7 @@ export const handler: DynamoDBStreamHandler = async event => {
     if (!kind || !record.dynamodb) continue;
     const current = record.dynamodb.NewImage ? unmarshall(record.dynamodb.NewImage as any) : {};
     const previous = record.dynamodb.OldImage ? unmarshall(record.dynamodb.OldImage as any) : {};
+    await projectOverview(kind, current, previous, record.dynamodb.SequenceNumber, record.eventSourceARN);
     await publishChange(client, await liveChange(client, kind, current, previous, record.eventID!));
   }
 };

@@ -1,3 +1,7 @@
+import { retainerAlertTarget } from '../shared/retainer-reminders';
+import { completionFollowupId } from '../shared/completed-deal-followup';
+import { restockStorefrontHandle } from '../shared/restock-watch';
+import { businessBooks, saveBusinessExpense } from '../shared/business-books';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { createActivityRecord } from '../shared/activity.utils';
 import { fail, isParticipant } from '../shared/auth.utils';
@@ -20,7 +24,7 @@ import { notificationPreferences, notificationAvailability } from '../shared/not
 export async function v6Action(client: any, me: any, sub: string, action: string, p: any): Promise<unknown> {
   const now = new Date();
   // v7 · cancellation & refunds (shared/cancel.ts)
-  if (['acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
+  if (['acceptBuyerInvitation', 'acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
   switch (action) {
     case 'activityDetails': {
       const r = await client.models.Activity.get({ id: p.id });
@@ -31,11 +35,25 @@ export async function v6Action(client: any, me: any, sub: string, action: string
         const update = await client.models.Activity.update({ id: activity.id, isRead: true });
         if (update.errors?.length) fail('UPDATE_FAILED');
       }
+      const retainer = retainerAlertTarget(activity.entityId);
+      if (retainer) return { activity: { ...activity, isRead: true }, retainer };
+      const storefrontHandle = restockStorefrontHandle(activity.entityId);
+      if (storefrontHandle) return { activity: { ...activity, isRead: true }, storefrontHandle };
       let agreementId: string | null = null;
       if (activity.entityId) {
         const a = await client.models.Agreement.get({ id: activity.entityId });
         if (a.errors?.length) fail('LOOKUP_FAILED');
-        if (a.data && isParticipant(a.data, sub)) agreementId = a.data.id;
+        if (a.data && isParticipant(a.data, sub)) {
+          agreementId = a.data.id;
+          if (a.data.senderId === sub && activity.id === completionFollowupId(a.data.id, sub)) {
+            const seller = await client.models.User.get({ id: a.data.recipientId });
+            if (seller.errors?.length) fail('LOOKUP_FAILED');
+            const name = [seller.data?.legalFirstName ?? seller.data?.firstName,
+              seller.data?.legalLastName ?? seller.data?.lastName].filter(Boolean).join(' ');
+            return { activity: { ...activity, isRead: true }, agreementId, completionFollowup: true,
+              counterpartyName: name === 'Pending Verification' ? null : name || null };
+          }
+        }
       }
       return { activity: { ...activity, isRead: true }, agreementId };
     }
@@ -45,7 +63,13 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (result.errors?.length) fail('DEVICE_REGISTRATION_FAILED');
       return { ok: true };
     }
-    case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability() };
+    case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability(), shopReminders: me.shopRemindersOff !== true };
+    case 'shopRemindersSet': {
+      if (typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
+      const r = await client.models.User.update({ id: sub, shopRemindersOff: !p.enabled });
+      if (r.errors?.length) fail('UPDATE_FAILED');
+      return { shopReminders: p.enabled };
+    }
     case 'notificationSet': {
       const channels = ['push', 'email', 'sms'];
       if (!channels.includes(p.channel) || typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
@@ -91,7 +115,7 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       for (const t of existing.filter((t: any) => t.status !== 'REVOKED')) await client.models.TrustedPerson.update({ id: t.id, status: 'REVOKED' });
       const { data: tp } = await client.models.TrustedPerson.create({ ownerId: sub, agreementId: ag.id, participants: [sub], ...fields });
       await client.models.Agreement.update({ id: ag.id, trustedPersonId: tp.id, lastUpdatedBy: sub });
-      const link = `${process.env.PUBLIC_WEB_BASE ?? 'https://cleer.ng'}/t/${token}`;
+      const link = `${process.env.PUBLIC_WEB_BASE ?? 'https://cleerpayments.com'}/t/${token}`;
       const { getMessaging } = await import('../shared/providers/messaging-provider');
       await getMessaging().sendSms(phone, `Cleer: ${me.firstName} asked you to receive and check a delivery for them. Open ${link} . Only give the rider the code after you have checked the item.`);
       return { trustedPerson: publicTp(tp) };
@@ -155,6 +179,19 @@ export async function v6Action(client: any, me: any, sub: string, action: string
     case 'statement': {
       if (!/^\d{4}-\d{2}$/.test(String(p.month ?? ''))) fail('INVALID_MONTH', 'Use YYYY-MM.');
       return buildStatement(client, sub, String(p.month)); // shared with the monthly email job
+    }
+    case 'businessBooks':
+      return businessBooks(client, sub, p.month);
+    case 'saveBusinessExpense':
+      return saveBusinessExpense(client, sub, p, now);
+    case 'removeBusinessExpense': {
+      const result = await client.models.BusinessExpense.get({ id: String(p.id ?? '') });
+      if (result.errors?.length) fail('EXPENSE_UNAVAILABLE', 'We could not check this expense. Try again.');
+      if (!result.data) return { ok: true };
+      if (result.data.ownerId !== sub) fail('NOT_FOUND');
+      const removed = await client.models.BusinessExpense.delete({ id: result.data.id });
+      if (removed.errors?.length) fail('EXPENSE_UNAVAILABLE', 'We could not remove this expense. Try again.');
+      return { ok: true };
     }
     case 'statementEmailGet':
       return { enabled: me.statementEmail ?? true, email: me.email ?? null, verified: !!me.isEmailVerified };

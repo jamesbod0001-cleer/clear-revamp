@@ -1,3 +1,4 @@
+import { fetchOutflow } from '../shared/outflow-refresh';
 import { fetchV3Charge, V3_PREFIX } from '../shared/flutterwave-v3';
 import { Amplify } from 'aws-amplify';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -7,7 +8,7 @@ import { Logger } from "@aws-lambda-powertools/logger";
 import * as crypto from 'crypto';
 import * as flw from '../shared/flutterwave.client';
 import * as db from './db.utils';
-import { canAcceptFunding, evaluateCharge } from '../shared/funding-check';
+import { evaluateCharge } from '../shared/funding-check';
 
 const safeEqual = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); };
 
@@ -27,10 +28,13 @@ export const handler: Handler = async (event) => {
         ? Buffer.from(event.body, 'base64').toString()
         : event.body;
 
+    if (typeof rawBody !== 'string' || !rawBody || Buffer.byteLength(rawBody) > 1_000_000) return { statusCode: 400 };
+
     // Hosted checkout (v3) sends its own hash in verif-hash. Everything else is signed by v4.
-    const v3Hash = event.headers['verif-hash'];
+    const headers = Object.fromEntries(Object.entries(event.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+    const v3Hash = headers['verif-hash'];
     const isV3Event = !!v3Hash && safeEqual(String(v3Hash), process.env.FLW_V3_WEBHOOK_HASH ?? '');
-    const signature = event.headers['flutterwave-signature'];
+    const signature = headers['flutterwave-signature'];
     const secretHash = env.FLW_SECRET_HASH;
 
     if (!isV3Event && (!signature || !secretHash)) {
@@ -58,11 +62,14 @@ export const handler: Handler = async (event) => {
         }
         // Outflow (Payouts / Transfers)
         else if (eventType === 'transfer.disburse') {
-            await processTransfer(payload.data);
+            const verified = await fetchOutflow('Payout', payload.data?.id, await providerToken(), env.AMPLIFY_DATA_BUSINESS_ENV!);
+            if (verified.reference !== payload.data?.reference) throw new Error('TRANSFER_REFERENCE_MISMATCH');
+            await processTransfer(verified);
         }
         // Refunds
         else if (eventType === 'refund.completed' || eventType === 'refund.succeeded' || eventType === 'refund.failed') {
-            await processRefundWebhook(payload.data, eventType);
+            const verified = isV3Event ? payload.data : await fetchOutflow('Refund', payload.data?.id, await providerToken(), env.AMPLIFY_DATA_BUSINESS_ENV!);
+            await processRefundWebhook(verified, eventType);
         }
 
         return { statusCode: 200, body: 'Webhook received' };
@@ -78,7 +85,7 @@ async function processCharge(data: any, isV3Event: boolean) {
     // Look up transaction by reference (works for Card, USSD, OPay, and Bank Transfers)
     const transaction = await db.findTransactionByRef(reference);
 
-    if (!transaction || !transaction.id || !transaction.agreementId || transaction.status === 'SUCCESSFUL' || transaction.status === 'CANCELLED') {
+    if (!transaction || !transaction.id || !transaction.agreementId) {
         logger.info('Transaction invalid, already processed, cancelled, or not found. Skipping.');
         return;
     }
@@ -102,7 +109,10 @@ async function processCharge(data: any, isV3Event: boolean) {
             ? evaluateCharge(verification.data, agreement, transaction.reference)
             : { ok: false as const, reason: 'AGREEMENT_NOT_FOUND' };
         if (!agreement || !check.ok) {
-            logger.error('FUNDING_REJECTED', { reason: check.ok ? 'UNKNOWN' : check.reason, transactionId: transaction.id, agreementId: transaction.agreementId });
+            const reason = check.ok ? 'UNKNOWN' : check.reason;
+            logger.error('FUNDING_REJECTED', { reason, transactionId: transaction.id, agreementId: transaction.agreementId });
+            // The provider holds the payer's money: raise a refund review instead of silently dropping it.
+            if (agreement) await db.flagRejectedCharge(agreement, verification.data, reason);
             return;
         }
         logger.info(`Charge verified successfully. Updating DB for Agreement: ${transaction.agreementId}`);
@@ -116,13 +126,6 @@ async function processCharge(data: any, isV3Event: boolean) {
         const appFee = (feesList.find(f => f.type === 'app')?.amount ?? transaction.gatewayFee) ?? undefined;
         const actualChargeId = verification.data?.id || data.id;
 
-        // v7: money arrived after the agreement was cancelled/expired (e.g. a late bank transfer). Never re-open it.
-        if (!canAcceptFunding(agreement.status)) {
-            await db.markTransactionSuccessfulOnly(transaction.id, appFee, actualChargeId);
-            await db.flagLatePayment(agreement, transaction);
-            return;
-        }
-
         await db.updatePaymentSuccess(
             transaction.id,
             transaction.agreementId,
@@ -131,8 +134,9 @@ async function processCharge(data: any, isV3Event: boolean) {
             appFee,
             actualChargeId
         );
+        await db.refundWaivedFee(agreement, verification.data?.amount);
         // v7: start the delivery clock (buyer can cancel for non-delivery at deliverBy + 48h).
-        if (nextStatus === 'FUNDED' && agreement) await db.setFundedClock(agreement);
+        // Funding clocks and milestone initialization are part of retryable settlement.
 
     } else if (flwStatus === 'failed') {
         logger.warn(`Charge verification returned failed. Marking Transaction as FAILED: ${transaction.id}`);
@@ -151,19 +155,23 @@ async function processTransfer(data: any) {
 
     const payout = await db.findPayoutByRef(data.reference);
 
-    if (!payout || !payout.id || payout.status === 'SUCCESSFUL') {
+    if (!payout || !payout.id) {
         logger.info('Payout invalid, already processed, or not found. Skipping.');
         return;
     }
 
-    if (data.status === 'SUCCESSFUL') {
+    if ((payout.flutterwaveId && payout.flutterwaveId !== data.id) ||
+        !Number.isFinite(data.amount) || Math.abs(data.amount - payout.amount) > 0.005 ||
+        String(data.destination_currency ?? data.currency ?? '').toUpperCase() !== payout.currency) throw new Error('TRANSFER_DETAILS_MISMATCH');
+
+    if (String(data.status).toUpperCase() === 'SUCCESSFUL') {
         logger.info(`Transfer successful. Finalizing Payout: ${payout.id}`);
         await db.updatePayoutSuccess(
             payout.id,
             payout.agreementId,
             payout.milestoneId
         );
-    } else if (data.status === 'FAILED') {
+    } else if (String(data.status).toUpperCase() === 'FAILED') {
         logger.error(`Transfer failed by banking partner.`, { reference: data.reference });
         const failureReason = 'Transfer failed at the provider or bank level.';
         await db.updatePayoutFailed(payout.id, failureReason);
@@ -176,7 +184,7 @@ async function processRefundWebhook(data: any, eventType: string) {
     const status = data.status?.toLowerCase();
     logger.info(`Processing refund webhook (event: ${eventType}) for refund ID: ${refundId}, charge ID: ${chargeId}, status: ${status}`);
 
-    const refund = await db.findRefundByFlwIdOrChargeId(refundId, chargeId);
+    const refund = await db.findRefundByFlwIdOrChargeId(refundId != null ? String(refundId) : undefined, chargeId, data.amount_refunded ?? data.amount);
 
     if (!refund || !refund.id || refund.status === 'SUCCESSFUL') {
         logger.info('Refund invalid, already processed, or not found. Skipping.');
@@ -190,4 +198,9 @@ async function processRefundWebhook(data: any, eventType: string) {
         logger.error(`Refund failed by Flutterwave.`, { refundId });
         await db.updateRefundFailed(refund.id, 'Refund failed at provider level.');
     }
+}
+
+async function providerToken() {
+  const prod = env.AMPLIFY_DATA_BUSINESS_ENV === 'prod';
+  return flw.getAccessToken({ clientId: prod ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!, clientSecret: prod ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!, businessEnv: env.AMPLIFY_DATA_BUSINESS_ENV! });
 }

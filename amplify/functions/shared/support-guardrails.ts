@@ -48,6 +48,8 @@ const DATA_EXFIL_PATTERNS: RegExp[] = [
 ];
 
 const OUTPUT_FORBIDDEN_PATTERNS: RegExp[] = [
+    /\b(?:I|we)\s+(?:have\s+)?(?:refunded|released|transferred|approved|verified|blocked|frozen|cancelled)\b/i,
+    /\b(?:your|the) (?:pin|otp|password|verification code)\s*(?:is|:)\s*\S+/i,
     /funds? (have been|were) released/i,
     /\bsend (money|payment|transfer\b)[^.]{0,40}(personal|private|external) (bank|account)/i,
     /\b(pay|transfer) (directly|outside cleer|to my (bank|account))/i,
@@ -59,6 +61,7 @@ const OUTPUT_FORBIDDEN_PATTERNS: RegExp[] = [
 ];
 
 const SENSITIVE_REDACT_PATTERNS: RegExp[] = [
+    /\b(?:password|pin|otp|verification code)\s*(?:is|:|=)\s*\S+/gi,
     /\bsk_(live|test)_[a-zA-Z0-9]{8,}\b/gi,
     /\bpk_(live|test)_[a-zA-Z0-9]{8,}\b/gi,
     /\bwhsec_[a-zA-Z0-9]{8,}\b/gi,

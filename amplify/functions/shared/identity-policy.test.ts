@@ -37,14 +37,23 @@ test('canonical identity claim is exclusive and idempotent for the same account'
   assert.equal(results.filter(Boolean).length, 1);
   assert.equal(await claimIdentity(client, 'same-nin', owner!), true);
 });
-test('Dojah maps documented NIN names and birthdate and fails closed without liveness', async () => {
+test('Dojah checks liveness before mapping documented NIN names and match fields', async t => {
   const original = globalThis.fetch;
-  const path = process.env.IDENTITY_LIVENESS_PATH;
-  delete process.env.IDENTITY_LIVENESS_PATH;
-  globalThis.fetch = (async () => new Response(JSON.stringify({ entity: { firstname: 'TUNDE', surname: 'BAKARE', birthdate: '15-04-1990', selfie_verification: { confidence_value: 99.81, match: true } } }))) as typeof fetch;
-  try {
-    const r = await new DojahIdentityProvider('https://example.invalid', 'key', 'app').verifyNinWithSelfie('12345678901', Buffer.from('selfie'));
-    assert.equal(r.firstName, 'TUNDE'); assert.equal(r.lastName, 'BAKARE'); assert.equal(r.dob, '15-04-1990');
-    assert.equal(r.livenessScore, 0); assert.equal(identityEvidenceRejection(r, now), 'LIVENESS_FAILED');
-  } finally { globalThis.fetch = original; if (path === undefined) delete process.env.IDENTITY_LIVENESS_PATH; else process.env.IDENTITY_LIVENESS_PATH = path; }
+  t.after(() => { globalThis.fetch = original; });
+  const calls: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    calls.push(new URL(url).pathname);
+    return Response.json({ entity: url.endsWith('liveness')
+      ? { liveness: { liveness_check: true, liveness_probability: 0.6 }, face: { face_detected: true, multiface_detected: false } }
+      : { firstname: 'TUNDE', surname: 'BAKARE', birthdate: '15-04-1990', selfie_verification: { confidence_value: 99.81, match: true } },
+    });
+  }) as typeof fetch;
+  const r = await new DojahIdentityProvider('https://example.invalid', 'key', 'app').verifyNinWithSelfie('70123456789', Buffer.from('selfie'));
+  assert.deepEqual(calls, ['/api/v1/ml/liveness', '/api/v1/kyc/nin/verify']);
+  assert.equal(r.firstName, 'TUNDE');
+  assert.equal(r.lastName, 'BAKARE');
+  assert.equal(r.dob, '15-04-1990');
+  assert.equal(r.faceMatch, true);
+  assert.equal(r.livenessPassed, true);
+  assert.equal(identityEvidenceRejection(r, now), null);
 });

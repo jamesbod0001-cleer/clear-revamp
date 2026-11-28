@@ -1,3 +1,4 @@
+import { cleerSmsBody } from '../message-branding';
 import { timingSafeEqual } from 'node:crypto';
 
 const safeEqual = (a: string | undefined, b: string) => { const x = Buffer.from(String(a ?? '')), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
@@ -31,6 +32,7 @@ const toE164 = (p: string) => p.startsWith('+') ? p : p.startsWith('0') ? `+234$
 class FormMessaging implements MessagingProvider {
   constructor(public name: string, private apiKey: string, private username: string, private senderId: string) {}
   async sendSms(to: string, body: string) {
+    body = cleerSmsBody(body);
     if (this.name === 'mock') { console.log('[SMS mock]', to, body); return; }
     // TODO(vendor): POST to the SMS endpoint with this.apiKey / this.username / this.senderId.
     const res = await fetch(process.env.MESSAGING_SMS_URL!, {

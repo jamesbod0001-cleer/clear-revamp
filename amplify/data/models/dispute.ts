@@ -8,6 +8,9 @@ export const Dispute = a.model({
   respondentId: a.id(),
   reason: a.string().required(),
   description: a.string().required(),
+  priorReleaseBlocked: a.boolean(),
+  priorReleaseBlockReason: a.string(),
+  priorAgreementStatus: a.string(),
   evidenceKeys: a.string().array(),   // legacy; new uploads go to DisputeEvidence
   decisionOverdueAt: a.datetime(),
   status: a.enum(['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED']),

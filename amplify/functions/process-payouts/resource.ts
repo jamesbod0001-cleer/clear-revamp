@@ -9,6 +9,7 @@ export const processPayouts = defineFunction({
     resourceGroupName: 'data',
     timeoutSeconds: 240,
     environment: {
+        PAYOUT_REVIEW_THRESHOLD_NGN: process.env.PAYOUT_REVIEW_THRESHOLD_NGN || '',
         FLW_PROD_CLIENT_ID: secret('FLW_PROD_CLIENT_ID'),
         FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET'),
         FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),

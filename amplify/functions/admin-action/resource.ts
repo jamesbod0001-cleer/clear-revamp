@@ -9,6 +9,11 @@ export const adminAction = defineFunction({
   resourceGroupName: 'data',
   environment: {
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
+    WHATSAPP_SUPPORT_ENABLED: process.env.WHATSAPP_SUPPORT_ENABLED ?? 'false',
+    WHATSAPP_BUSINESS_ACCOUNT_ID: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '',
+    WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+    WHATSAPP_OTP_URL: process.env.WHATSAPP_OTP_URL ?? '',
+    WHATSAPP_API_KEY: process.env.WHATSAPP_SUPPORT_ENABLED === 'true' ? secret('WHATSAPP_API_KEY') : '',
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
     MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
     MESSAGING_VOICE_URL: process.env.MESSAGING_VOICE_URL || '',

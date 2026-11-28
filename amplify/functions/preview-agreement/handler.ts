@@ -3,6 +3,7 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/preview-agreement';
 import type { Schema } from '../../data/resource';
+import { checkLinkOtp, linkOtpEligible } from '../shared/link-otp';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -35,6 +36,7 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   // Same message for "not found" and "unavailable" so codes can't be probed.
   const unavailable = () => { throw new Error('This link is no longer available.'); };
   if (!item) return unavailable();
+  if (item.paymentLinkId && item.acceptBy && !(callerId && item.participants?.includes(callerId))) return unavailable();
   if (item.linkRevokedAt) return unavailable();
   if (item.linkExpiresAt && new Date(item.linkExpiresAt) < new Date()) return unavailable();
   if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(item.status ?? '')) {
@@ -47,7 +49,14 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
     callerPhone = me?.phoneNumber ?? null;
   }
   // Locked means locked to a number: a link with no invited number is open to whoever has it.
-  const isInvitee = !item.linkLocked || !item.invitedPhone || (!!callerPhone && callerPhone === item.invitedPhone) || !!item.participants?.includes(callerId ?? '');
+  const forwardableBuyerInvite = item.initiatorRole === 'SENDER' && item.status === 'AWAITING_RECIPIENT' && !item.acceptedAt;
+  let isInvitee = (forwardableBuyerInvite && !!callerId) || !item.linkLocked || !item.invitedPhone || (!!callerPhone && callerPhone === item.invitedPhone) || !!item.participants?.includes(callerId ?? '');
+  // A code texted to the invited number unlocks the invitee's view in the page, signed in or not.
+  const unlockCode = (event.arguments as any).unlockCode;
+  if (!isInvitee && unlockCode != null) {
+    if (!linkOtpEligible(item) || !(await checkLinkOtp(item.id, unlockCode))) throw new Error('WRONG_CODE|That code is wrong or has expired. Send a new one.');
+    isInvitee = true;
+  }
 
   await client.models.Agreement.update({ id: item.id, linkOpenCount: (item.linkOpenCount ?? 0) + 1 });
   await client.models.LinkEvent.create({
@@ -58,6 +67,9 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   const { data: initiator } = await client.models.User.get({ id: item.initiatorId });
   const initiatorPreview = initiator ? { id: initiator.id, firstName: initiator.firstName, lastName: (initiator.lastName ?? '').slice(0, 1) + '.' } : null;
 
+  const active = initiator && !['FROZEN', 'CLOSED', 'PAUSED', 'SUSPENDED'].includes(initiator.accountStatus ?? '');
+  const trustFacts = { initiatorTrust: active ? initiator.trustScore ?? null : null, initiatorCompleted: active ? initiator.completedCount ?? 0 : null,
+    fundsSecured: ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(item.status ?? '') || (item.initiatorRole === 'SENDER' && item.status === 'AWAITING_RECIPIENT' && !!item.fundedAt) };
   if (!isInvitee) {
     // A signed-in wrong number is told so; someone signed out must log in before seeing any details.
     if (callerId) throw new Error('LINK_LOCKED_TO_OTHER_NUMBER|This agreement is for a different phone number.');
@@ -65,7 +77,7 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
       shortCode: item.shortCode, status: item.status, category: item.category, currency: item.currency,
       amount: 0, description: '', disbursementType: item.disbursementType,
       initiatorRole: item.initiatorRole, initiator: initiatorPreview,
-      amountRange: range(item.amount), lockedToMasked: mask(item.invitedPhone), isInvitee: false,
+      amountRange: range(item.amount), lockedToMasked: mask(item.invitedPhone), isInvitee: false, ...trustFacts,
     } as any;
   }
 
@@ -87,6 +99,6 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
     recipientBankName: bank.bankName ?? null, recipientAccountName: bank.accountName ?? null,
     recipientAccountNumber: item.recipientAccountNumber === 'PENDING' ? 'PENDING' : bank.last4 ? '••••' + bank.last4 : null, // never the full number
     milestones,
-    lockedToMasked: mask(item.invitedPhone), isInvitee: true,
+    lockedToMasked: mask(item.invitedPhone), isInvitee: true, ...trustFacts,
   } as any;
 };

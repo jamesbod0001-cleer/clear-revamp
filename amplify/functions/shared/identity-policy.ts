@@ -32,7 +32,8 @@ export function identityEvidenceRejection(result: NinResult, now = new Date()): 
   if (!result.firstName?.trim() || !result.lastName?.trim()) return 'PROVIDER_INCOMPLETE';
   const age = ageRejection(result.dob, now);
   if (age) return age;
-  if (!Number.isFinite(result.livenessScore) || result.livenessScore! < 0.8 || result.livenessScore! > 1) return 'LIVENESS_FAILED';
+  if (result.livenessPassed === false || (result.livenessPassed == null &&
+      (!Number.isFinite(result.livenessScore) || result.livenessScore! < 0.8 || result.livenessScore! > 1))) return 'LIVENESS_FAILED';
   if (!Number.isFinite(result.faceMatchScore) || result.faceMatchScore! < 0 || result.faceMatchScore! > 1) return 'FACE_MISMATCH';
   return null;
 }

@@ -12,7 +12,8 @@ export async function logStatusChange(
     context: 'CORE_STATUS' | 'DELIVERY_STATUS',
     oldStatus: string | null,
     newStatus: string,
-    changedBy: string
+    changedBy: string,
+    participants: string[] = [],
 ) {
     logger.info(`Creating status history for ${entityType} [${context}]`, { entityId, oldStatus, newStatus });
 
@@ -23,6 +24,7 @@ export async function logStatusChange(
         oldStatus,
         newStatus,
         changedBy,
+        participants: participants.filter(Boolean),
     });
 
     if (errors) {

@@ -76,3 +76,51 @@ test('unconfigured hosted cards are rejected before reserving volume or creating
   assert.equal(db.rows('Transaction').length, 0);
   assert.equal(db.rows('VolumeLedger').length, 0);
 });
+test('an invited account is told when the agreement is published, not while it is a draft', async () => {
+  db.seed('User', { id: 'invitee', firstName: 'Ada', phoneNumber: '+2348030000000', isPhoneVerified: true });
+  db.seed('Agreement', { id: 'draft', shortCode: 'DRFT-0000-0001', description: 'Phone', amount: 5000, currency: 'NGN', status: 'DRAFT', initiatorRole: 'SENDER', initiatorId: 'buyer', senderId: 'buyer', participants: ['buyer'], disbursementType: 'ONE_TIME', category: 'physical_goods' });
+  await call('setAgreementOptions', { agreementId: 'draft', feeBearer: 'SENDER', invitedPhone: '+2348030000000' });
+  const told = () => db.rows('Activity').filter((r: any) => r.userId === 'invitee');
+  assert.equal(told().length, 0);
+  await write({ identity: { sub: 'buyer' }, arguments: { action: 'updateAgreement', input: JSON.stringify({ id: 'draft', status: 'AWAITING_RECIPIENT' }) } });
+  assert.equal(db.table('Agreement').get('draft')!.status, 'AWAITING_RECIPIENT');
+  assert.equal(told().length, 1);
+  assert.match(told()[0].body ?? told()[0].message ?? JSON.stringify(told()[0]), /DRFT-0000-0001/);
+});
+
+test('the rating endpoint prevents premature ratings and concurrent duplicate reviews', async () => {
+  const agreement = db.seed('Agreement', { id: 'rating-deal', senderId: 'buyer', recipientId: 'seller',
+    participants: ['buyer', 'seller'], status: 'PROCESSING_RELEASE' });
+  const payload = { agreementId: agreement.id, stars: 5 };
+  await assert.rejects(call('submitRating', payload), /NOT_ALLOWED/);
+  db.seed('Agreement', { ...agreement, status: 'RELEASED', releasedAt: new Date().toISOString() });
+  await assert.rejects(call('submitRating', payload, 'stranger'), /NOT_ALLOWED/);
+  const results = await Promise.allSettled([call('submitRating', payload), call('submitRating', payload)]);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(db.rows('Rating').length, 1);
+  assert.equal(JSON.parse(await call('completedDealRatingStatus', payload) as string).available, false);
+});
+
+test('ratings stay hidden until both parties submit or the seven-day window ends', async () => {
+  const now = Date.now();
+  const a = db.seed('Agreement', { id: 'blind-deal', senderId: 'buyer', recipientId: 'seller',
+    participants: ['buyer', 'seller'], status: 'RELEASED', releasedAt: new Date(now - 60_000).toISOString() });
+  const payload = { agreementId: a.id };
+  const view = async (sub: string) => JSON.parse(await call('completedDealRatingStatus', payload, sub) as string);
+  await call('submitRating', { ...payload, stars: 4, tags: ['AS_DESCRIBED'] }, 'buyer');
+  assert.equal((await view('seller')).receivedStars, null);
+  await assert.rejects(call('submitRating', { ...payload, stars: 3, comment: 'call me' }, 'seller'), /INVALID_RATING/);
+  await call('submitRating', { ...payload, stars: 5, tags: ['PAID_PROMPTLY'] }, 'seller');
+  assert.equal((await view('seller')).receivedStars, 4);
+  assert.equal((await view('buyer')).receivedStars, 5);
+  await call('submitRating', { ...payload, stars: 3, edit: true }, 'buyer');
+  assert.equal((await view('seller')).receivedStars, 3);
+  const mine = db.rows('Rating').find(r => r.raterId === 'buyer')!;
+  db.seed('Rating', { ...mine, createdAt: new Date(now - 25 * 3_600_000).toISOString() });
+  await assert.rejects(call('submitRating', { ...payload, stars: 5, edit: true }, 'buyer'), /RATING_EDIT_CLOSED/);
+  db.table('Rating').delete(db.rows('Rating').find(r => r.raterId === 'seller')!.id);
+  db.seed('Agreement', { ...a, releasedAt: new Date(now - 8 * 86_400_000).toISOString() });
+  assert.equal((await view('seller')).receivedStars, 3);
+  await assert.rejects(call('submitRating', { ...payload, stars: 5 }, 'seller'), /RATING_CLOSED/);
+  assert.equal((await view('stranger')).receivedStars, undefined);
+});

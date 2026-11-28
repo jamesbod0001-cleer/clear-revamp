@@ -1,3 +1,6 @@
+import { wasFundedBeforeCancellation } from '../shared/cancel';
+import { sendCompletionFollowup } from '../shared/completed-deal-followup';
+import { isLateBookingSettlement } from '../shared/booking-no-show';
 import {DynamoDBStreamHandler} from 'aws-lambda';
 import {unmarshall} from '@aws-sdk/util-dynamodb';
 import {Amplify} from 'aws-amplify';
@@ -44,7 +47,10 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                 const isMilestoneStatusChanged = newMilestoneStatus && (newMilestoneStatus !== oldMilestoneStatus);
 
                 // Exit early if NOTHING changed
-                if (!isStatusChanged && !isSenderJoined && !isDeliveryStatusChanged && !isMilestoneStatusChanged && !isMilestoneIdChanged) {
+                const expiredPayment = newStatus === 'CANCELLED' &&
+                    ['BOOKING_EXPIRED', 'RETAINER_EXPIRED'].includes(newItem.cancelReason);
+                const expiredRefundStarted = expiredPayment && oldItem?.cancelReason !== newItem.cancelReason;
+                if (!expiredRefundStarted && !isStatusChanged && !isSenderJoined && !isDeliveryStatusChanged && !isMilestoneStatusChanged && !isMilestoneIdChanged) {
                     continue;
                 }
 
@@ -81,8 +87,14 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                     }
                 };
 
-                // Determine if the agreement was funded prior to status change
-                const wasFunded = oldStatus && oldStatus !== 'DRAFT' && oldStatus !== 'AWAITING_FUNDING';
+                if (expiredRefundStarted) {
+                    const retainer = newItem.cancelReason === 'RETAINER_EXPIRED';
+                    await notify(senderId, retainer ? 'Retainer month ended' : 'Appointment already started',
+                        retainer
+                            ? 'Your payment was confirmed after the retainer month ended. Cleer will return your full payment.'
+                            : 'Your payment was confirmed too late for the appointment. Cleer will return your full payment.',
+                        'PAYMENT');
+                }
 
                 // ==========================================
                 // FLOW 1: INITIATOR IS THE SENDER (Send Funds)
@@ -90,16 +102,26 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                 if (initiatorRole === 'SENDER' && isStatusChanged) {
                     switch (newStatus) {
                         case 'AWAITING_RECIPIENT':
+                            if (newItem.paymentLinkId) {
+                                await notify(recipientId, 'Confirm a buyer’s amount', 'Check the price and what it is for. The buyer can pay after you accept.');
+                                break;
+                            }
                             await notify(initiatorId, 'Agreement Created', 'You have successfully created a send funds agreement.');
-                            await notify(initiatorId, 'Funds Secured', 'Your funds have been securely locked in escrow.', 'PAYMENT');
                             await notify(recipientId, 'Agreement Received', 'You have received an agreement to review.');
                             break;
+                        case 'AWAITING_FUNDING':
+                            if (oldStatus === 'AWAITING_RECIPIENT' && newItem.acceptedAt && recipientId) {
+                                await createActivityRecord(client, recipientId, 'AGREEMENT',
+                                    'Agreement accepted', 'You accepted the agreement. Wait for Cleer to confirm payment before you deliver.',
+                                    newItem.id, formattedAmount, description, `seller-accepted-${newItem.id}`);
+                            }
+                            break;
                         case 'FUNDED':
-                            await notify(initiatorId, 'Agreement Accepted', 'The recipient has accepted your agreement.');
-                            await notify(recipientId, 'Agreement Accepted', 'You have accepted the agreement.');
+                            await notify(initiatorId, 'Funds Secured', 'Your payment has been confirmed for this agreement.', 'PAYMENT');
+                            await notify(recipientId, 'Check your payment in Cleer', 'Open the agreement in Cleer. Do not ship until Cleer shows Funded.', 'PAYMENT');
                             break;
                         case 'REJECTED':
-                            if (wasFunded) {
+                            if (await wasFundedBeforeCancellation(client, oldItem)) {
                                 await notify(initiatorId, 'Agreement Declined', 'This agreement has been declined. Your refund is being processed.');
                             } else {
                                 await notify(initiatorId, 'Agreement Declined', 'This agreement has been declined.');
@@ -107,7 +129,10 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                             await notify(recipientId, 'Agreement Declined', 'You have declined this agreement.');
                             break;
                         case 'CANCELLED':
-                            if (wasFunded) {
+                            if (expiredPayment) break;
+                            if (newItem.cancelReason === 'STOCK_UNAVAILABLE') {
+                                await notify(senderId, 'Item sold out', 'We received your payment, but the item sold out. Cleer will return your full payment.', 'PAYMENT');
+                            } else if (await wasFundedBeforeCancellation(client, oldItem)) {
                                 await notify(initiatorId, 'Agreement Cancelled', 'You cancelled this agreement. Your refund is being processed.');
                             } else {
                                 await notify(initiatorId, 'Agreement Cancelled', 'You cancelled this agreement.');
@@ -130,7 +155,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                     if (isStatusChanged) {
                         switch (newStatus) {
                             case 'FUNDED':
-                                await notify(initiatorId, 'Funds Secured', 'The sender has successfully secured the funds in escrow.', 'PAYMENT');
+                                await notify(initiatorId, 'Check your payment in Cleer', 'Open the agreement in Cleer. Do not ship until Cleer shows Funded.', 'PAYMENT');
                                 await notify(senderId, 'Funds Secured', 'Your funds have been securely locked in escrow.', 'PAYMENT');
                                 break;
                             case 'REJECTED':
@@ -199,6 +224,10 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                             break;
 
                         case 'PROCESSING_RELEASE':
+                            if (isLateBookingSettlement(newItem)) {
+                                await notify(senderId, 'Booking cancelled', 'Cleer is processing your refund of 70% of the booking price.', 'PAYMENT');
+                                break;
+                            }
                             if (newItem.category === 'physical_goods') {
                                 await notify(senderId, 'Release Initiated', 'You confirmed receipt of the item. Funds will be released in 2 hours.', 'PAYMENT');
                                 await notify(recipientId, 'Item Received', 'The buyer confirmed receipt! Funds will be released to your payout destination in 2 hours.', 'PAYMENT');
@@ -209,7 +238,10 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                             break;
 
                         case 'RELEASED':
-                            await notify(senderId, 'Agreement Completed', 'The agreement has been successfully completed.', 'AGREEMENT');
+                            if (isLateBookingSettlement(newItem)) break;
+                            if (!await sendCompletionFollowup(client, newItem)) {
+                                await notify(senderId, 'Agreement Completed', 'The agreement has been successfully completed.', 'AGREEMENT');
+                            }
                             await notify(recipientId, 'Funds Released', 'The funds have been successfully released to your payout destination.', 'PAYMENT');
                             break;
 

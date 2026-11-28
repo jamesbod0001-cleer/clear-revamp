@@ -30,5 +30,5 @@ export const Refund = a.model({
     agreement: a.belongsTo('Agreement', 'agreementId'),
     transaction: a.belongsTo('Transaction', 'transactionId'),
 }).authorization(allow => [
-    allow.ownersDefinedIn('participants').identityClaim('sub'),
+    allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
 ]);

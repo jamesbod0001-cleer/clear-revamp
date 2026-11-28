@@ -6,8 +6,11 @@ import { a } from "@aws-amplify/backend"
  */
 export const User = a.model({
   id: a.id().required(),
+  accountType: a.string().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]), // EXTERNAL_RIDER has no Cognito login
   identityId: a.string().required(),
   phoneNumber: a.string().required(),
+  // Only the profile gateway derives this from authoritative Cognito attributes.
+  isPhoneVerified: a.boolean().default(false).authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   firstName: a.string().required(),
   lastName: a.string().required(),
   email: a.string(),
@@ -18,6 +21,7 @@ export const User = a.model({
   flutterwavePaymentMethodIds: a.string().array(),
   deviceToken: a.string(),
   notificationPreferencesVersion: a.integer().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  shopRemindersOff: a.boolean().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]), // no warm-lead reminders from shops
   notificationPreferences: a.json().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   deviceInstallationHash: a.string().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
 
@@ -44,6 +48,9 @@ export const User = a.model({
   privacyStorefrontSearch: a.boolean().default(true),
   privacyDeliveryLocation: a.boolean().default(true),
   privacyOffers: a.boolean().default(false),
+  completionFollowups: a.boolean().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  bookingReminders: a.boolean().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  paymentLinkReminders: a.boolean().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   statementEmail: a.boolean().default(true),   // v6 F7 monthly statement email (opt-out)
   lastStatementSendAt: a.datetime().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   firstPayoutHoldUntil: a.datetime().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
@@ -51,11 +58,14 @@ export const User = a.model({
   // v4 — levels + trust (recomputed by log-agreement-status)
   trustScore: a.integer().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   completedCount: a.integer().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  // When this person last completed a deal. Drives the win-back offer for people who have gone quiet.
+  lastDealAt: a.datetime().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   lostDisputes: a.integer().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   level: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]), // BRONZE | SILVER | GOLD | PLATINUM
 
   // v2 — referrals
   referralCode: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  referralCodeLegacy: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]), // old long code, still honoured
   referredByCode: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   referralRewardedId: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   referralBalance: a.float().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),

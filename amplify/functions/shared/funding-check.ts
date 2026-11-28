@@ -53,7 +53,7 @@ export function evaluateCharge(
     if (!isChargeSuccessful(charge)) return { ok: false, reason: 'CHARGE_NOT_SUCCESSFUL' };
     if (!isChargeBoundToAgreement(charge, agreement.id, txReference)) return { ok: false, reason: 'CHARGE_NOT_BOUND_TO_AGREEMENT' };
     if (String(charge.currency ?? '').toUpperCase() !== String(agreement.currency ?? '').toUpperCase()) return { ok: false, reason: 'CURRENCY_MISMATCH' };
-    if (typeof charge.amount !== 'number' || !(agreement.amount > 0) || charge.amount < agreement.amount) return { ok: false, reason: 'UNDERPAID' };
+    if (!Number.isFinite(charge.amount) || !Number.isFinite(agreement.amount) || !(agreement.amount > 0) || (charge.amount as number) < agreement.amount) return { ok: false, reason: 'UNDERPAID' };
     return { ok: true, charge };
 }
 
@@ -77,13 +77,13 @@ export async function verifyAgreementFunding(agreement: FundingAgreement, deps: 
 
     let reason = 'CHARGE_NOT_FOUND';
     for (const tx of transactions) {
-        const charges = tx.flutterwaveId.startsWith('van_')
+        const charges = String(tx.flutterwaveId).startsWith('van_')
             ? await deps.listVirtualAccountCharges(tx.flutterwaveId)
             : [await deps.fetchCharge(tx.flutterwaveId)];
         for (const charge of charges) {
             const result = evaluateCharge(charge, agreement, tx.reference);
             if (!result.ok) { reason = result.reason; continue; }
-            const claims = await deps.listTransactionsByChargeId(tx.flutterwaveId);
+            const claims = [...await deps.listTransactionsByChargeId(tx.flutterwaveId), ...(charge?.id && charge.id !== tx.flutterwaveId ? await deps.listTransactionsByChargeId(charge.id) : [])];
             if (claims.some((claim) => claim.agreementId !== agreement.id)) { reason = 'CHARGE_REUSED'; continue; }
             return result;
         }

@@ -30,3 +30,21 @@ test('delete and ownership-change notices invalidate previous participants witho
   const change = await liveChange(db.client(), 'Agreement', {}, { id: 'a', participants: ['buyer', 'seller'], amount: 100 }, 'delete');
   assert.deepEqual(change.participants, ['buyer', 'seller']); assert.equal(change.entityId, 'a');
 });
+
+test('risk learning records never publish customer participants or evidence', async () => {
+  const db = new FakeDb();
+  for (const kind of ['RiskAssessment', 'RiskLabel', 'RiskLabelReview']) {
+    const result = await liveChange(db.client(), kind, { id: 'r', userId: 'buyer', participants: ['buyer'], notes: 'private evidence' }, {}, kind);
+    assert.deepEqual(result.participants, []);
+    assert.doesNotMatch(JSON.stringify(result), /private evidence/);
+  }
+});
+
+test('external WhatsApp inbox changes are staff-only even if contact data resembles a customer identity', async () => {
+  const db = new FakeDb();
+  for (const kind of ['SupportThread', 'SupportMessage']) {
+    const change = await liveChange(db.client(), kind, { id: 'external', channel: 'WHATSAPP', userId: 'buyer', participants: ['buyer'], text: 'private' }, {}, kind);
+    assert.deepEqual(change.participants, []);
+    assert.doesNotMatch(JSON.stringify(change), /private/);
+  }
+});

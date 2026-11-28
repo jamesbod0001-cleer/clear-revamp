@@ -31,7 +31,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                     'CORE_STATUS',
                     oldItem ? oldItem.status : null,
                     newItem.status,
-                    newItem.lastUpdatedBy || 'SYSTEM'
+                    newItem.lastUpdatedBy || 'SYSTEM',
+                    newItem.participants ?? [],
                 );
             }
 

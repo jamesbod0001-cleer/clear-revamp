@@ -4,7 +4,7 @@
 const ID = '[A-Za-z0-9_-]+';
 const ALLOWED_HEADERS = new Set(['x-idempotency-key', 'x-cleer-agreement-id']);
 const CHARGE_LIST_FILTERS = ['virtual_account_id', 'reference'];
-const CHARGE_LIST_KEYS = new Set([...CHARGE_LIST_FILTERS, 'status', 'to', 'from', 'customer_id', 'payment_method_id', 'order_id', 'page', 'size']);
+const CHARGE_LIST_KEYS = new Set([...CHARGE_LIST_FILTERS, 'status', 'to', 'from', 'page', 'size']);
 
 const ROUTES: Array<{ method: string; path: RegExp }> = [
     { method: 'GET', path: /^\/banks\?country=[A-Za-z]{2}$/ },
@@ -35,9 +35,10 @@ function isAllowedChargeList(method: string, endpoint: string): boolean {
     const query = endpoint.slice('/charges?'.length);
     if (!/^[A-Za-z0-9_=&%.:+-]+$/.test(query)) return false;
     const params = new URLSearchParams(query);
+    if (new Set(params.keys()).size !== [...params.keys()].length) return false;
     if ([...params.keys()].some((key) => !CHARGE_LIST_KEYS.has(key))) return false;
     // An unfiltered list would expose every customer's charges.
-    return CHARGE_LIST_FILTERS.some((key) => !!params.get(key));
+    return CHARGE_LIST_FILTERS.filter((key) => !!params.get(key)).length === 1;
 }
 
 function parsePayload(payload?: string | null): any {

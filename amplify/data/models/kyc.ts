@@ -25,6 +25,8 @@ export const IdentityVerification = a.model({
   status: a.enum(['PENDING', 'VERIFIED', 'FAILED', 'MANUAL_REVIEW']),
   nameMatchScore: a.float(),
   livenessScore: a.float(),
+  livenessPassed: a.boolean(),
+  faceMatchScore: a.float(),
   selfieKey: a.string(),
   failureReason: a.string(),    // NIN_NOT_FOUND | NAME_MISMATCH | LIVENESS_FAILED | NIN_IN_USE | PROVIDER_ERROR
   reviewedById: a.id(),
@@ -94,3 +96,18 @@ export const BusinessLookup = a.customType({
   number: a.string(),
   nameOnRecord: a.boolean(),        // caller's legal name appears among proprietors/directors
 });
+
+/** Short server-side mutex. No identifiers, provider data or media are held here. */
+export const IdentityVerificationLease = a.model({
+  id: a.id().required(),
+  token: a.string().required(),
+  expiresAt: a.datetime().required(),
+}).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+
+/** Verification lock after repeated failures. Only functions write it; staff unlock through admin-action. */
+export const IdentityLock = a.model({
+  id: a.id().required(), // the user's sub
+  lockedAt: a.datetime(),
+  unlockedAt: a.datetime(),
+  unlockedBy: a.string(),
+}).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);

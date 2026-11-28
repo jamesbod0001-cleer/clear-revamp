@@ -7,7 +7,7 @@ const UPDATE_IF = /* GraphQL */ `mutation UpdateAgreementIf($input: UpdateAgreem
 export async function updateAgreementIfStatus(client: any, input: Record<string, unknown>, expectedStatus: string): Promise<boolean> {
     try {
         const result = await client.graphql({ query: UPDATE_IF, variables: { input, condition: { status: { eq: expectedStatus } } } });
-        return !result.errors?.length;
+        return !result.errors?.length && !!result.data?.updateAgreement;
     } catch {
         return false;
     }
@@ -21,7 +21,7 @@ const UPDATE_USER_IF = /* GraphQL */ `mutation UpdateUserIf($input: UpdateUserIn
 export async function debitReferralBalance(client: any, userId: string, amount: number): Promise<boolean> {
     try {
         const result = await client.graphql({ query: UPDATE_USER_IF, variables: { input: { id: userId, referralBalance: 0 }, condition: { referralBalance: { eq: amount } } } });
-        return !result.errors?.length;
+        return !result.errors?.length && !!result.data?.updateUser;
     } catch {
         return false;
     }
@@ -31,7 +31,7 @@ export async function debitReferralBalance(client: any, userId: string, amount: 
 export async function updateAgreementIf(client: any, input: Record<string, unknown>, condition: Record<string, unknown>): Promise<boolean> {
     try {
         const result = await client.graphql({ query: UPDATE_IF, variables: { input, condition } });
-        return !result.errors?.length;
+        return !result.errors?.length && !!result.data?.updateAgreement;
     } catch {
         return false;
     }
@@ -45,7 +45,7 @@ const UPDATE_REFERRAL_IF = /* GraphQL */ `mutation UpdateReferralIf($input: Upda
 export async function updateReferralIfStatus(client: any, input: Record<string, unknown>, expectedStatus: string): Promise<boolean> {
     try {
         const result = await client.graphql({ query: UPDATE_REFERRAL_IF, variables: { input, condition: { status: { eq: expectedStatus } } } });
-        return !result.errors?.length;
+        return !result.errors?.length && !!result.data?.updateReferral;
     } catch {
         return false;
     }
@@ -60,7 +60,7 @@ export async function creditReferralBalance(client: any, userId: string, amount:
         const condition = balance === null ? { referralBalance: { attributeExists: false } } : { referralBalance: { eq: balance } };
         try {
             const result = await client.graphql({ query: UPDATE_USER_IF, variables: { input: { id: userId, referralBalance: (balance ?? 0) + amount }, condition } });
-            if (!result.errors?.length) return true;
+            if (!result.errors?.length && result.data?.updateUser) return true;
         } catch { /* lost the race: read again */ }
     }
     return false;

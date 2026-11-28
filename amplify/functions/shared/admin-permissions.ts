@@ -1,15 +1,15 @@
 /** Server-side source of truth for admin roles. The admin console mirrors this for UI only. */
 export type Role = 'SUPER_ADMIN' | 'SUPERVISOR' | 'SUPPORT_AGENT' | 'RISK_ANALYST' | 'FINANCE_OPS';
 export type Permission =
-  | 'support.reply' | 'account.actions' | 'kyc.review' | 'dispute.decide' | 'refund.issue' | 'payout.retry'
+  | 'customers.read' | 'support.reply' | 'account.actions' | 'kyc.review' | 'dispute.decide' | 'refund.issue' | 'payout.retry'
   | 'risk.manage' | 'delivery.manage' | 'team.manage' | 'role.change' | 'data.export' | 'pii.reveal' | 'audit.read' | 'access.request';
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  SUPER_ADMIN: ['support.reply', 'account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'payout.retry', 'risk.manage', 'delivery.manage', 'team.manage', 'role.change', 'data.export', 'pii.reveal', 'audit.read'],
-  SUPERVISOR: ['support.reply', 'account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'delivery.manage', 'team.manage', 'pii.reveal', 'audit.read'],
-  SUPPORT_AGENT: ['support.reply', 'delivery.manage'],
-  RISK_ANALYST: ['account.actions', 'kyc.review', 'risk.manage', 'pii.reveal'],
-  FINANCE_OPS: ['refund.issue', 'payout.retry', 'data.export'],
+  SUPER_ADMIN: ['customers.read', 'support.reply', 'account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'payout.retry', 'risk.manage', 'delivery.manage', 'team.manage', 'role.change', 'data.export', 'pii.reveal', 'audit.read'],
+  SUPERVISOR: ['customers.read', 'support.reply', 'account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'delivery.manage', 'team.manage', 'pii.reveal', 'audit.read'],
+  SUPPORT_AGENT: ['customers.read', 'support.reply', 'delivery.manage'],
+  RISK_ANALYST: ['customers.read', 'account.actions', 'kyc.review', 'risk.manage', 'pii.reveal'],
+  FINANCE_OPS: ['customers.read', 'refund.issue', 'payout.retry', 'data.export'],
 };
 
 /** Actions that always require a second admin's approval (four-eyes), regardless of role. */

@@ -8,11 +8,13 @@ export const Rating = a.model({
   rateeId: a.id().required(),
   stars: a.integer().required(), // 1..5, validate in a custom mutation/resolver
   comment: a.string(),
+  tags: a.string().array(),
   participants: a.string().array(),
   createdAt: a.datetime(),
   agreement: a.belongsTo('Agreement', 'agreementId'),
 }).secondaryIndexes((index) => [
+  index("agreementId").queryField("ratingsByAgreement"),
   index("rateeId").sortKeys(["createdAt"]).queryField("ratingsByRatee"),
 ]).authorization(allow => [
-  allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']),
+  allow.ownerDefinedIn('raterId').identityClaim('sub').to(['read']),
 ]);

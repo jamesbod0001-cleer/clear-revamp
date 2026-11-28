@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { approximateNearbyLocation, searchNearbyStorefronts } from './nearby-storefronts';
+
+test('Nearby returns ranked storefronts and strips private seller fields', async () => {
+  const shops = ['personal', 'business', 'hidden', 'frozen', 'flagged', 'sold-out'].map(id =>
+    ({ id, ownerId: id, name: id, handle: id, status: 'LIVE', city: 'Lagos', whatsapp: 'private' }));
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async ({ city }: { city: string }) => ({ data: city === 'Lagos' ? shops : [] }) },
+    User: { get: async ({ id }: { id: string }) => ({ data: {
+      kycTier: id === 'business' ? 'BUSINESS' : 'NIN',
+      accountStatus: id === 'frozen' ? 'FROZEN' : 'ACTIVE',
+      lostDisputes: id === 'flagged' ? 1 : 0,
+      privacyStorefrontSearch: id !== 'hidden',
+      phoneNumber: 'private',
+    } }) },
+    Listing: { listingsByStorefront: async ({ storefrontId }: { storefrontId: string }) =>
+      ({ data: [{
+        active: true, stock: storefrontId === 'sold-out' ? 0 : 1, title: 'iPhone 13 128GB',
+        price: 200000, priceDropAmount: 175000,
+        priceDropEndsAt: storefrontId === 'business' ? '2099-01-01T00:00:00Z' : '2000-01-01T00:00:00Z',
+      }] }) },
+  } };
+  const result = await searchNearbyStorefronts(client, { city: 'lagos', product: 'I dey find iPhone 13' });
+  assert.equal(result.searchTerm, 'iphone 13');
+  assert.deepEqual(result.sellers.map(seller => seller.handle), ['business', 'personal']);
+  assert.deepEqual(result.sellers.map(({ price, salePrice, stock }) => [price, salePrice, stock]), [
+    [200000, 175000, 1], [200000, null, 1],
+  ]);
+  assert.ok(!JSON.stringify(result).includes('private'));
+  await assert.rejects(searchNearbyStorefronts(client, { city: 'lagos', product: '' }), /INVALID_SEARCH/);
+});
+
+
+test('distance breaks trust ties and does not expose coordinates', async () => {
+  assert.deepEqual(approximateNearbyLocation(6.5125, 3.3721), { latitude: 6.51, longitude: 3.37 });
+  assert.equal(approximateNearbyLocation(200, 3.37), null);
+  const result = await searchNearbyStorefronts({ models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: [
+      { id: 'farther', ownerId: 'far', name: 'Far shop', handle: 'far-shop', status: 'LIVE', nearbyLatitude: 6.6, nearbyLongitude: 3.37 },
+      { id: 'nearer', ownerId: 'near', name: 'Near shop', handle: 'near-shop', status: 'LIVE', nearbyLatitude: 6.52, nearbyLongitude: 3.37 },
+    ] }) },
+    User: { get: async () => ({ data: { kycTier: 'NIN', trustScore: 60 } }) },
+    Listing: { listingsByStorefront: async () => ({ data: [{ active: true, title: 'Phone' }] }) },
+  } }, { city: 'Lagos', product: 'phone', latitude: 6.51, longitude: 3.37 });
+  assert.deepEqual(result.sellers.map(seller => [seller.handle, seller.distanceKm]), [['near-shop', 1], ['far-shop', 10]]);
+  assert.ok(!JSON.stringify(result).includes('Latitude'));
+  assert.ok(!JSON.stringify(result).includes('latitude'));
+});
+
+test('a radius hides shops that shared an area beyond it and keeps shops without one', async () => {
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: [
+      { id: 'farther', ownerId: 'far', name: 'Far shop', handle: 'far-shop', status: 'LIVE', nearbyLatitude: 6.6, nearbyLongitude: 3.37 },
+      { id: 'nearer', ownerId: 'near', name: 'Near shop', handle: 'near-shop', status: 'LIVE', nearbyLatitude: 6.52, nearbyLongitude: 3.37 },
+      { id: 'unknown', ownerId: 'unknown', name: 'City shop', handle: 'city-shop', status: 'LIVE' },
+    ] }) },
+    User: { get: async () => ({ data: { kycTier: 'NIN', trustScore: 60 } }) },
+    Listing: { listingsByStorefront: async () => ({ data: [{ id: 'listing-1', active: true, title: 'Phone' }] }) },
+  } };
+  const within = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'phone', latitude: 6.51, longitude: 3.37, radiusKm: 5 });
+  assert.deepEqual(within.sellers.map(seller => seller.handle).sort(), ['city-shop', 'near-shop']);
+  assert.equal(within.radiusKm, 5);
+  assert.equal(within.sellers[0].listingId, 'listing-1');
+  // An unknown radius, or a radius without a location, is ignored rather than refused.
+  const noLocation = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'phone', radiusKm: 5 });
+  assert.equal(noLocation.sellers.length, 3);
+  assert.equal(noLocation.radiusKm, null);
+  const odd = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'phone', latitude: 6.51, longitude: 3.37, radiusKm: 7 });
+  assert.equal(odd.sellers.length, 3);
+});
+
+
+test('Nearby follows a listing page and distinguishes similar model numbers', async () => {
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: [
+      { id: 'shop', ownerId: 'owner', name: 'Phone shop', handle: 'phone-shop', status: 'LIVE', city: 'Lagos' },
+    ] }) },
+    User: { get: async () => ({ data: { kycTier: 'NIN', trustScore: 60 } }) },
+    Listing: { listingsByStorefront: async (_key: unknown, options: { nextToken?: string }) =>
+      options.nextToken ? { data: [
+        { active: true, title: 'UK used iPhone 13' },
+        { active: true, title: 'iPhone13' },
+      ] } : { data: [{ active: true, title: 'iPhone 130' }], nextToken: 'next-page' },
+    },
+  } };
+  const result = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'iPhone 13' });
+  assert.deepEqual(result.sellers.map(seller => seller.product), ['iPhone13']);
+  const missing = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'iPhone 129' });
+  assert.equal(missing.sellers.length, 0);
+});
+
+test('a shared location alone finds shops in the map cells around the buyer, with their rating', async () => {
+  const { geoCellOf, geoCellsAround } = await import('./nearby-storefronts');
+  const shopCell = geoCellOf(6.6, 3.35);
+  assert.ok(geoCellsAround(6.52, 3.37).includes(shopCell), 'a shop a few km away is in a neighbouring cell at most');
+  const asked: string[] = [];
+  const client = { models: {
+    Storefront: {
+      storefrontsByCity: async () => ({ data: [] }),
+      storefrontsByGeoCell: async ({ geoCell }: { geoCell: string }) => { asked.push(geoCell);
+        return { data: geoCell === shopCell ? [{ id: 's', ownerId: 'o', name: 'Kemi Phones', handle: 'kemi', status: 'LIVE', city: 'Ikeja', nearbyLatitude: 6.6, nearbyLongitude: 3.35 }] : [] }; },
+    },
+    User: { get: async () => ({ data: { kycTier: 'NIN', accountStatus: 'ACTIVE', lostDisputes: 0 } }) },
+    Listing: { listingsByStorefront: async () => ({ data: [{ id: 'l', active: true, stock: 2, title: 'iPhone 13', price: 450000 }] }) },
+    Rating: { ratingsByRatee: async () => ({ data: [{ stars: 5 }, { stars: 4 }] }) },
+  } };
+  const r = await searchNearbyStorefronts(client, { product: 'iphone 13', latitude: 6.52, longitude: 3.37, radiusKm: 25 });
+  assert.equal(r.sellers.length, 1);
+  assert.equal(r.sellers[0].rating, 4.5);
+  assert.equal(asked.length, new Set(asked).size);
+  await assert.rejects(searchNearbyStorefronts(client, { product: 'iphone 13' }), /INVALID_SEARCH/, 'no city and no location');
+});

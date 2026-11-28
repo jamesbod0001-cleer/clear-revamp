@@ -20,6 +20,9 @@ export const RULES = {
     reviewAbove: 50_000,         // agreed cancellations above this go to the admin review queue
   },
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
+  guarantee: { capPerDeal: 2_000_000 },
+  // Win-back: someone with a completed deal who has been quiet for a month gets one fee-free deal, at most once a quarter.
+  winback: { quietDays: 30, maxAmount: 50_000, validDays: 14 },
   diaspora: { bankCheckAmount: 50 },
   support: { maxMessagesPerDay: 50 },
   walletEnabled: false,
@@ -53,6 +56,9 @@ export const humanWindow = (ms: number) => ms >= H ? `${Math.round(ms / H)}h` : 
 // ---------------- v7 · cancellation fee policy ----------------
 /** Why an agreement was cancelled. Stored on Agreement.cancelReason (server-written only). */
 export type CancelReason =
+  | 'RETAINER_EXPIRED'    // this month's verified payment arrived after the month ended
+  | 'BOOKING_EXPIRED'     // payment confirmed after its appointment had started
+  | 'STOCK_UNAVAILABLE'   // a paid order lost the race for available stock
   | 'UNPAID'               // cancelled before any money moved
   | 'PAY_EXPIRED'          // seller accepted, buyer didn't pay within 48h
   | 'NOT_ACCEPTED'         // seller never accepted (legacy: buyer had already paid)
@@ -72,6 +78,9 @@ export type CancelReason =
  *  - seller never committed (legacy pay-first flow) → Cleer absorbs it
  */
 export const FEE_POLICY: Record<CancelReason, { feeToBuyer: boolean; recoverFromSeller: boolean; label: string }> = {
+  RETAINER_EXPIRED:    { feeToBuyer: true,  recoverFromSeller: false, label: 'Retainer month ended' },
+  BOOKING_EXPIRED:     { feeToBuyer: true,  recoverFromSeller: false, label: 'Appointment already started' },
+  STOCK_UNAVAILABLE:   { feeToBuyer: true,  recoverFromSeller: false, label: 'Item sold out' },
   UNPAID:              { feeToBuyer: false, recoverFromSeller: false, label: 'Cancelled before payment' },
   PAY_EXPIRED:         { feeToBuyer: false, recoverFromSeller: false, label: 'Not paid in time' },
   NOT_ACCEPTED:        { feeToBuyer: true,  recoverFromSeller: false, label: 'Seller didn’t accept in time' },
@@ -96,3 +105,28 @@ export function refundBreakdown(p: { paid: number; gatewayFee: number; reason: C
 }
 
 export const gatewayFeeFor = (amount: number) => Math.round(amount * RULES.fees.gatewayRate * 100) / 100;
+
+/** The win-back promo this person qualifies for right now, or null. Pure, so the rule can be tested. */
+export function winbackOffer(me: { id?: string | null; completedCount?: number | null; lastDealAt?: string | null; updatedAt?: string | null }, now: string) {
+  const last = me.lastDealAt ?? me.updatedAt;
+  if (!me.id || (me.completedCount ?? 0) < 1 || !last) return null;
+  if (Date.parse(now) - Date.parse(last) < RULES.winback.quietDays * 86_400_000) return null;
+  const d = new Date(now);
+  return {
+    id: `WINBACK-${me.id}-${d.getUTCFullYear()}Q${Math.floor(d.getUTCMonth() / 3) + 1}`,
+    label: 'Your next transaction is fee-free',
+    maxAmount: RULES.winback.maxAmount,
+    expiresAt: new Date(Date.parse(now) + RULES.winback.validDays * 86_400_000).toISOString(),
+  };
+}
+
+/** How much to give back to the buyer of a fee-free deal who paid above the deal amount. Capped at 1.5x the fee. */
+export function waivedFeeRefund(agreement: { feeWaived?: boolean | null; amount: number }, paidAmount: unknown): number {
+  if (!agreement.feeWaived) return 0;
+  const over = Math.round((Number(paidAmount) - Number(agreement.amount)) * 100) / 100;
+  if (!Number.isFinite(over) || over <= 0) return 0;
+  return Math.min(over, Math.round(gatewayFeeFor(agreement.amount) * 1.5 * 100) / 100);
+}
+
+/** Paid boost in Find a product. Paid from the rewards balance; at most this many sponsored results per search. */
+export const BOOST = { price: 2000, days: 7, maxPerSearch: 2 } as const;

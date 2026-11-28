@@ -1,3 +1,6 @@
+import { retainerAlertTarget } from '../shared/retainer-reminders';
+import { restockStorefrontHandle } from '../shared/restock-watch';
+import { brandedSubject, cleerFromAddress, cleerNotificationBody } from '../shared/message-branding';
 import { DynamoDBStreamHandler } from 'aws-lambda';
 import { DynamoDBClient, GetItemCommand, PutItemCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { PinpointClient, SendMessagesCommand } from '@aws-sdk/client-pinpoint';
@@ -22,6 +25,10 @@ export const handler: DynamoDBStreamHandler = async (event) => {
         try {
             const activity = unmarshall(record.dynamodb?.NewImage as any);
             const { userId, heading, supportingText, entityId, type, id } = activity;
+
+            const shop = restockStorefrontHandle(entityId);
+            const retainer = retainerAlertTarget(entityId);
+            const route = shop ? `/s/${shop}` : retainer ? `/p/${retainer.handle}/${retainer.slug}` : `/agreements/details/${entityId}`;
 
             if (!userId) {
                 logger.warn('Activity record missing userId', { activityId: id });
@@ -62,8 +69,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                     UpdateExpression: 'SET #status = :sent', ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':sent': { S: 'SENT' } } })); },
                 send: async (channel) => {
                     if (channel === 'email') {
-                        await new SESv2Client({}).send(new SendEmailCommand({ FromEmailAddress: process.env.NOTIFICATION_FROM_EMAIL!, Destination: { ToAddresses: [user.email] },
-                            Content: { Simple: { Subject: { Data: heading, Charset: 'UTF-8' }, Body: { Text: { Data: `${supportingText}\n\nOpen Cleer to view your update.`, Charset: 'UTF-8' } } } } }));
+                        await new SESv2Client({}).send(new SendEmailCommand({ FromEmailAddress: cleerFromAddress(process.env.NOTIFICATION_FROM_EMAIL!), Destination: { ToAddresses: [user.email] },
+                            Content: { Simple: { Subject: { Data: brandedSubject, Charset: 'UTF-8' }, Body: { Text: { Data: cleerNotificationBody(heading, supportingText), Charset: 'UTF-8' } } } } }));
                         return;
                     }
                     if (channel === 'sms') { await getMessaging().sendSms(user.phoneNumber, `Cleer: ${heading}. Open the app for details.`); return; }
@@ -80,10 +87,10 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         // Configuration for Android devices
                         GCMMessage: {
                             Action: 'OPEN_APP',
-                            Title: heading,
-                            Body: supportingText,
+                            Title: 'Cleer',
+                            Body: `${heading}: ${supportingText}`,
                             Data: {
-                                route: `/agreements/details/${entityId}`,
+                                route,
                                 activityType: type,
                                 activityId: id,
                                 formattedAmount: activity.formattedAmount || "",
@@ -93,10 +100,10 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         // Configuration for Apple iOS devices
                         APNSMessage: {
                             Action: 'OPEN_APP',
-                            Title: heading,
-                            Body: supportingText,
+                            Title: 'Cleer',
+                            Body: `${heading}: ${supportingText}`,
                             Data: {
-                                route: `/agreements/details/${entityId}`,
+                                route,
                                 activityType: type,
                                 activityId: id,
                                 formattedAmount: activity.formattedAmount || "",

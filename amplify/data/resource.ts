@@ -1,9 +1,12 @@
+import { BusinessExpense } from './models/business-expense';
+import { RiskAssessment, RiskLabel, RiskLabelReview } from './models/risk-learning';
+import { AvaRequest } from './models/ava';
 import { LiveChange } from './models/live-change';
 import { publishLiveChange } from '../functions/publish-live-change/resource';
 import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
 import { flutterwaveWebhook } from '../functions/flutterwave-webhook/resource';
 import { User } from "./models/user";
-import { Agreement } from "./models/agreement";
+import { Agreement, ServiceKind } from "./models/agreement";
 import { PayoutDestination } from "./models/payout-destination";
 import { Transaction } from "./models/transaction";
 import { Milestone } from "./models/milestone";
@@ -32,15 +35,15 @@ import { logDisputeStatus } from "../functions/log-dispute-status/resource";
 // v1–v4
 import { Rating } from "./models/rating";
 import { Referral } from "./models/referral";
-import { PaymentLink, ReferralWithdrawal, WalletWaitlist } from "./models/payment-link";
+import { RetainerReminder, PaymentLink, ReferralWithdrawal, WalletWaitlist } from "./models/payment-link";
 import { SupportThread, SupportMessage } from "./models/support";
 import { LinkEvent } from "./models/agreement.link-security";
-import { CashbackCredit, Promo, ExitSurvey } from "./models/growth";
+import { CashbackCredit, Promo, ExitSurvey, ScamReport } from "./models/growth";
 import { supportAiAgent } from "../functions/support-ai-agent/resource";
 // v5
-import { IdentityClaim, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup } from "./models/kyc";
+import { IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup } from "./models/kyc";
 import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote } from "./models/delivery";
-import { Storefront, Listing, StorefrontEligibility } from "./models/storefront";
+import { Storefront, Listing, StorefrontEligibility, RestockWatch, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost } from "./models/storefront";
 import { AgreementMessage } from "./models/chat";
 import { StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult } from "./models/admin";
 import { verifyIdentity } from "../functions/verify-identity/resource";
@@ -61,6 +64,7 @@ import { publicLookup } from "../functions/public-lookup/resource";
 import { trustedLink } from "../functions/trusted-link/resource";
 import { walletAction } from "../functions/wallet-action/resource";
 import { WalletLedgerLine } from "./models/wallet";
+import { UserPin } from "./models/pin";
 import { clientWrite } from "../functions/client-write/resource";
 import { reconcileLedger } from "../functions/reconcile-ledger/resource";
 import { bankCheckWebhook } from "../functions/bank-check-webhook/resource";
@@ -68,14 +72,14 @@ import { TrustedPerson, BankCheck, DataExportRequest, TrustedLinkView, Statement
 import { monthlyStatements } from "../functions/monthly-statements/resource";
 
 const schema = a.schema({
-  LiveChange,
-  User, Agreement, PayoutDestination, Milestone, Transaction, Photo, StatusHistory, Activity, NotificationDelivery,
+  LiveChange, AvaRequest, RiskAssessment, RiskLabel, RiskLabelReview,
+  User, Agreement, ServiceKind, PayoutDestination, Milestone, Transaction, Photo, StatusHistory, Activity, NotificationDelivery,
   Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
-  Rating, Referral, PaymentLink, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey,
-  IdentityClaim, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup,
+  Rating, Referral, PaymentLink, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,
+  IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup,
   HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote,
-  Storefront, Listing, StorefrontEligibility,
+  Storefront, Listing, StorefrontEligibility, RestockWatch, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, BusinessExpense,
   AgreementMessage,
   StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult,
   TrustedPerson, BankCheck, DataExportRequest, StatementEmail, FeeRecovery, TrustedLinkView, // v6
@@ -89,7 +93,7 @@ const schema = a.schema({
   getServerTime: a.query().returns(a.datetime())
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.custom({ entry: './resolvers/get-server-time.js' })),
-  getAgreementPreview: a.query().arguments({ shortCode: a.string().required() })
+  getAgreementPreview: a.query().arguments({ shortCode: a.string().required(), unlockCode: a.string() })
     .returns(a.ref('AgreementPreview'))
     .authorization(allow => [allow.publicApiKey(), allow.authenticated()])
     .handler(a.handler.function(previewAgreement)),
@@ -102,6 +106,9 @@ const schema = a.schema({
     .returns(a.string())
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(flutterwaveProxy)),
+  askAvaAgent: a.mutation().arguments({ agent: a.string().required(), prompt: a.string().required() })
+    .returns(a.json()).authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(supportAiAgent)),
   askSupportAgent: a.mutation().arguments({ threadId: a.id().required(), message: a.string().required(), context: a.json() })
     .returns(a.json())
     .authorization(allow => [allow.authenticated()])
@@ -116,8 +123,12 @@ const schema = a.schema({
     .returns(a.ref('BusinessLookup'))
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(verifyBusiness)),
+  lookupDojahSandboxBank: a.query().arguments({ accountNumber: a.string().required(), bankCode: a.string().required() })
+    .returns(a.customType({ found: a.boolean().required(), accountName: a.string(), matchesVerifiedName: a.boolean().required() }))
+    .authorization(allow => [allow.authenticated()])
+    .handler(a.handler.function(verifyBusiness)),
   submitBusinessVerification: a.mutation()
-    .arguments({ type: a.string().required(), number: a.string().required(), role: a.string().required(), documentKeys: a.string().array().required() })
+    .arguments({ type: a.string().required(), number: a.string().required(), role: a.string().required(), businessName: a.string(), documentKeys: a.string().array().required() })
     .returns(a.ref('BusinessVerification'))
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(verifyBusiness)),
@@ -151,7 +162,7 @@ const schema = a.schema({
     .handler(a.handler.function(storefrontAction)),
 
   // ---- v2–v4 completions ----
-  WalletLedgerLine, CashbackCredit,
+  WalletLedgerLine, UserPin, CashbackCredit,
   walletAction: a.mutation().arguments({ action: a.string().required(), payload: a.json() })
     .returns(a.json())
     .authorization(allow => [allow.authenticated()])
@@ -164,6 +175,10 @@ const schema = a.schema({
     .returns(a.json())
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(growthAction)),
+  emailSignup: a.mutation().arguments({ action: a.string().required(), input: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.publicApiKey()])
+    .handler(a.handler.function(publicLookup)),
   publicLookup: a.query().arguments({ kind: a.string().required(), params: a.json() })
     .returns(a.json())
     .authorization(allow => [allow.publicApiKey(), allow.authenticated()])

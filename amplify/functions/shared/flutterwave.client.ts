@@ -63,6 +63,7 @@ export interface CreateRefundParams {
     reason: string;
     accessToken: string;
     businessEnv: string;
+    idempotencyKey?: string;
 }
 
 export async function createRefund(params: CreateRefundParams) {
@@ -74,7 +75,8 @@ export async function createRefund(params: CreateRefundParams) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${params.accessToken}`
+            'Authorization': `Bearer ${params.accessToken}`,
+            ...(params.idempotencyKey ? { 'X-Idempotency-Key': params.idempotencyKey } : {})
         },
         body: JSON.stringify({
             charge_id: params.chargeId,
@@ -88,7 +90,9 @@ export async function createRefund(params: CreateRefundParams) {
         throw new Error(`Refund failed with status ${response.status}: ${errorText}`);
     }
 
-    return await response.json();
+    const result: any = await response.json();
+    if (!result?.data?.id || result.status === 'failed') throw new Error('Refund response could not be confirmed');
+    return result;
 }
 
 export async function listChargesByVirtualAccount(virtualAccountId: string, accessToken: string, businessEnv: string) {
@@ -110,6 +114,14 @@ export async function listChargesByVirtualAccount(virtualAccountId: string, acce
 
     const data = await response.json();
     return data.data || [];
+}
+
+/** Reference lookup recovers a charge whose initiation response was lost. */
+export async function listChargesByReference(reference: string, accessToken: string, businessEnv: string) {
+  const r = await fetch(`${getBaseUrl(businessEnv)}/charges?reference=${encodeURIComponent(reference)}`, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+  const body: any = await r.json().catch(() => null);
+  if (!r.ok || !Array.isArray(body?.data)) throw new Error('Payment reference lookup failed');
+  return body.data;
 }
 
 /** Token for code paths that don't hold typed env (secrets are loaded into process.env at cold start). */

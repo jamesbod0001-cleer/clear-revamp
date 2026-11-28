@@ -17,9 +17,14 @@ export function computeLevel(u: any) {
 }
 
 /** Recompute + persist trust/level for one user (call after any input changes). */
-export async function refreshTrust(client: any, userId: string, patch: Record<string, any> = {}) {
-  const { data: u } = await client.models.User.get({ id: userId });
-  if (!u) return;
+export async function refreshTrust(client: any, userId: string, patch: Record<string, any> = {}, requireSave = false) {
+  const { data: u, errors } = await client.models.User.get({ id: userId });
+  if (errors?.length) throw new Error('User trust profile could not be read');
+  if (!u) {
+    if (requireSave) throw new Error('User trust profile is unavailable');
+    return;
+  }
   const next = { ...u, ...patch };
-  await client.models.User.update({ id: userId, ...patch, trustScore: computeTrust(next), level: computeLevel(next) });
+  const saved = await client.models.User.update({ id: userId, ...patch, trustScore: computeTrust(next), level: computeLevel(next) });
+  if (requireSave && (saved.errors?.length || !saved.data?.id)) throw new Error('User trust profile could not be saved');
 }

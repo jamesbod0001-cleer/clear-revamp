@@ -1,3 +1,4 @@
+import { cleerSmsBody } from '../message-branding';
 import type { Inbound, MessagingProvider } from './messaging-provider';
 
 /**
@@ -27,6 +28,7 @@ export class AfricasTalkingMessaging implements MessagingProvider {
   }
 
   async sendSms(to: string, message: string) {
+    message = cleerSmsBody(message);
     const r: any = await this.form(`${this.api}/version1/messaging`, { username: this.username, to, message, from: this.senderId });
     const st = r?.SMSMessageData?.Recipients?.[0]?.status;
     if (st && !/success/i.test(st)) throw new Error(`SMS not sent: ${st}`);

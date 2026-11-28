@@ -4,6 +4,8 @@ export const Payout = a.model({
     agreementId: a.id().required(),
     milestoneId: a.id(), // Optional: Null if it's a one-time agreement
 
+    payeeId: a.id(), // Set on each share of a collaborator payout.
+
     recipientAccountNumber: a.string().required(),
     recipientBankCode: a.string().required(),
 
@@ -18,6 +20,7 @@ export const Payout = a.model({
 
     // Lifecycle Status
     status: a.enum(['PENDING', 'SUCCESSFUL', 'FAILED']),
+    settledAt: a.datetime(),
 
     // Additional Audit Metadata
     failureReason: a.string(),
@@ -32,5 +35,5 @@ export const Payout = a.model({
     payoutDestination: a.belongsTo('PayoutDestination', ['recipientAccountNumber', 'recipientBankCode']),
 }).authorization(allow => [
     // Allow both the sender and recipient to track the history of the payout
-    allow.ownersDefinedIn('participants').identityClaim('sub'),
+    allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
 ]);

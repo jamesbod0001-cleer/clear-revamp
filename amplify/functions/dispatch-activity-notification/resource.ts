@@ -10,7 +10,7 @@ export const dispatchActivityNotification = defineFunction({
     environment: {
         AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
         NOTIFICATION_FROM_EMAIL: process.env.NOTIFICATION_FROM_EMAIL || '',
-        PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE || 'https://cleer.ng',
+        PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com',
         MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
         MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
         MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',

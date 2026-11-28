@@ -8,6 +8,7 @@ export function request(_ctx: any) {
 export function response(ctx: any) {
     const sub = ctx.identity?.sub;
     if (sub) {
+        if (ctx.info.fieldName === 'createUser') util.error('USE_PROFILE_GATEWAY', 'Unauthorized');
         const reason = checkStatic(ctx.info.fieldName, ctx.args, sub);
         if (reason) util.error(reason, 'Unauthorized');
     }

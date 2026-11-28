@@ -9,3 +9,12 @@ export function resolveBusinessEnv(source: NodeJS.ProcessEnv = process.env): 'pr
     }
     return 'sandbox'; // Local `ampx sandbox`
 }
+
+/**
+ * Identity checks against Dojah's sandbox while payments keep their own mode (testing runs live rails, payments held).
+ * Build-time only, and only for a deploy to the `testing` branch that asks for it: production can never verify real
+ * users against sandbox data, whatever its settings say.
+ */
+export function identitySandbox(source: NodeJS.ProcessEnv = process.env): 'true' | 'false' {
+    return source.AWS_BRANCH === 'testing' && source.IDENTITY_SANDBOX === 'true' ? 'true' : 'false';
+}

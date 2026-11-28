@@ -1,3 +1,10 @@
+import { readOverview } from '../shared/overview-rollup';
+import { customerIdentities } from '../shared/customer-identities';
+import { loadCustomerRecords, customerDirectory, customerJourney } from '../shared/customer-journey';
+import { riskResolutionHash } from '../shared/risk-learning';
+import { requireWhatsAppReply } from '../shared/whatsapp-support';
+import { avaStaffReview } from '../shared/ava-staff';
+import { claimAvaRequest } from '../shared/ava-usage';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Amplify } from 'aws-amplify';
@@ -11,7 +18,6 @@ import { canViewAdmin } from '../shared/admin-view-permissions';
 import { verifyChain } from '../shared/proof-chain';
 import { redactAdmin } from '../shared/admin-redaction';
 import { listAll } from '../shared/list-all';
-import { adminAnalytics } from '../shared/admin-analytics';
 import { disputeCopilot } from '../shared/dispute-copilot';
 import { staffSecurity, sourceIp, offShift, JIT_PERMISSIONS } from '../shared/staff-security';
 
@@ -51,6 +57,13 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
     async me() {
       const perms = [...new Set([...ROLE_PERMISSIONS.SUPER_ADMIN, 'access.request'])].filter(k => can(role, k as any, overrides));
       return { id: me.id, name: me.name, email: me.email, role, permissions: perms, validUntil: security.activeGrants.map(g => g.expiresAt).sort()[0] ?? null };
+    },
+    async customers() { return customerDirectory(await loadCustomerRecords(client, customerIdentities), p, reveal); },
+    async customerJourney() {
+      const records = await loadCustomerRecords(client, customerIdentities);
+      const record = records.get(String(p.id ?? ''));
+      if (!record) fail('NOT_FOUND');
+      return customerJourney(client, record, reveal);
     },
     async myAccess() {
       const requests = await listAll<any>(nextToken => client.models.ApprovalRequest.approvalsByRequester({ requestedById: sub }, { nextToken }));
@@ -93,32 +106,15 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         feeRecoveries: { open: openRec.length, openAmount: openRec.reduce((s, r) => s + r.amount, 0), items: openRec.slice(0, 50).map(r => ({ id: r.id, sellerId: r.sellerId, agreementId: r.agreementId, amount: r.amount, reason: r.reason, createdAt: r.createdAt })) } };
     },
     async overview() {
-      const days = p.days ?? 30;
-      if (![1, 7, 30, 90].includes(days)) fail('INVALID_PERIOD');
-      const [agreements, transactions, users, histories] = await Promise.all([
-        listAll<any>(nextToken => client.models.Agreement.list({ limit: 500, nextToken })),
-        listAll<any>(nextToken => client.models.Transaction.list({ limit: 500, nextToken })),
-        listAll<any>(nextToken => client.models.User.list({ limit: 500, nextToken })),
-        listAll<any>(nextToken => client.models.StatusHistory.list({ filter: { createdAt: { ge: since(days + 1) } }, limit: 500, nextToken })),
-      ]);
-      const statuses = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'PROCESSING_RELEASE', 'RELEASED'] as const;
-      const counts: Record<string, { n: number; value: number }> = {};
-      for (const s of statuses) {
-        const data = agreements.filter(a => a.status === s);
-        counts[s] = { n: data.length, value: data.reduce((x, a) => x + a.amount, 0) };
-      }
-      const [openDisputes, kyc, exc] = await Promise.all([
-        listAll<any>(nextToken => client.models.Dispute.list({ filter: { status: { ne: 'RESOLVED' } }, limit: 500, nextToken })),
-        listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByStatus({ status: 'MANUAL_REVIEW' }, { nextToken })),
-        listAll<any>(nextToken => client.models.ExceptionCase.exceptionsByStatus({ status: 'OPEN' }, { nextToken })),
-      ]);
-      const inEscrow = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'PROCESSING_RELEASE'].reduce((x, s) => x + counts[s].value, 0);
-      return { counts, inEscrow, analytics: adminAnalytics(agreements, transactions, users, histories, days), openDisputes: openDisputes.filter(d => d.status !== 'DISMISSED').length, kycQueue: kyc.length, openExceptions: exc.length, highExceptions: exc.filter(e => e.severity === 'HIGH').length };
+      return readOverview(p.days ?? 0, (client as any).overviewStore, (client as any).overviewTables);
     },
     async transactions() {
-      const { data } = p.status ? await client.models.Agreement.agreementsByStatus({ status: p.status }, { limit: p.limit ?? 100, sortDirection: 'DESC' })
-        : await client.models.Agreement.list({ limit: p.limit ?? 100 });
-      const rows = data.filter(a => !p.q || a.shortCode.includes(String(p.q).toUpperCase()) || a.description.toLowerCase().includes(String(p.q).toLowerCase()));
+      const data = await listAll<any>(nextToken => p.status
+        ? client.models.Agreement.agreementsByStatus({ status: p.status }, { limit: 200, sortDirection: 'DESC', nextToken })
+        : client.models.Agreement.list({ limit: 200, nextToken }));
+      const search = String(p.q ?? '').trim().toLowerCase();
+      const rows = data.filter(a => !search || String(a.shortCode ?? '').toLowerCase().includes(search) || String(a.description ?? '').toLowerCase().includes(search))
+        .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
       return rows.map(a => ({ id: a.id, code: a.shortCode, amount: a.amount, status: a.status, category: a.category, description: a.description, deliveryMethod: a.deliveryMethod, autoReleaseBlocked: a.autoReleaseBlocked, createdAt: a.createdAt, senderId: a.senderId, recipientId: a.recipientId }));
     },
     async transaction() {
@@ -142,10 +138,31 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       const { data: events } = a?.activeShipmentId ? await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: a.activeShipmentId }) : { data: [] as any[] };
       return { dispute: d, agreement: a, evidence: ev, messages: msgs, deliveryEvents: events, chain: verifyChain(events) };
     },
+    async avaOperations() { return avaStaffReview(client, sub, 'OPERATIONS', p.question); },
+    async riskAssessments() {
+      const r = await client.models.RiskAssessment.riskAssessmentsByQueue({ queueKey: 'SHADOW_RULES' }, { limit: 50, sortDirection: 'DESC' });
+      if (r.errors?.length) fail('RISK_UNAVAILABLE');
+      return { assessments: r.data, partial: !!r.nextToken, modelStatus: 'NO_TRAINED_MODEL' };
+    },
+    async riskAssessment() {
+      const a = await client.models.RiskAssessment.get({ id: p.id });
+      if (a.errors?.length) fail('RISK_UNAVAILABLE');
+      if (!a.data) fail('NOT_FOUND');
+      const labels = await client.models.RiskLabel.riskLabelsByAssessment({ assessmentId: p.id }, { limit: 20, sortDirection: 'DESC' });
+      if (labels.errors?.length) fail('RISK_UNAVAILABLE');
+      const latest = [...labels.data].sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)) || String(b.id).localeCompare(String(a.id)))[0];
+      const reviews = latest ? await client.models.RiskLabelReview.riskReviewsByLabel({ labelId: latest.id }, { limit: 50, sortDirection: 'DESC' }) : { data: [], nextToken: null };
+      if ('errors' in reviews && reviews.errors?.length) fail('RISK_UNAVAILABLE');
+      const source = await client.models.ExceptionCase.get({ id: a.data.sourceExceptionId });
+      if (source.errors?.length) fail('RISK_UNAVAILABLE');
+      return { assessment: a.data, caseStatus: source.data?.status ?? 'UNKNOWN', sourceCase: source.data ? { id: source.data.id, kind: source.data.kind, status: source.data.status, summary: source.data.summary, resolution: source.data.resolution, agreementId: source.data.agreementId } : null, labelCurrent: !!source.data && latest?.resolutionHash === riskResolutionHash(source.data), labels: labels.data, reviews: reviews.data, partial: !!labels.nextToken || !!reviews.nextToken, modelStatus: 'NO_TRAINED_MODEL' };
+    },
+    async avaRisk() { return avaStaffReview(client, sub, 'RISK', p.question); },
     async disputeCopilot() {
-      const result = await disputeCopilot(client, p.id, p.question);
-      await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: 'copilot.dispute', targetType: 'Dispute', targetId: p.id, createdAt: new Date().toISOString() });
-      return result;
+      await claimAvaRequest(client, `staff:${sub}`);
+      const audit = await client.models.AdminAuditLog.create({ actorId: sub, actorName: me.name, action: 'copilot.dispute', targetType: 'Dispute', targetId: p.id, createdAt: new Date().toISOString() });
+      if (audit.errors?.length || !audit.data) fail('AUDIT_FAILED');
+      return disputeCopilot(client, p.id, p.question);
     },
     async kycQueue() {
       const { data: ids } = await client.models.IdentityVerification.identityVerificationsByStatus({ status: 'MANUAL_REVIEW' });
@@ -167,23 +184,49 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       return { shipment: { ...s, handoverCodeHash: undefined, riderPhone: reveal ? s.riderPhone : maskPhone(s.riderPhone) }, events, chain: verifyChain(events) };
     },
     async support() {
-      const { data } = await client.models.SupportThread.supportThreadsByStatus({ status: p.status ?? 'WAITING_HUMAN' }, { limit: 200 });
-      return data;
+      const rows = await listAll(nextToken => client.models.SupportThread.supportThreadsByStatus({ status: p.status ?? 'WAITING_HUMAN' }, { limit: 200, nextToken }));
+      return rows.filter(t => p.channel === 'WHATSAPP' ? t.channel === 'WHATSAPP' : t.channel !== 'WHATSAPP')
+        .sort((a, b) => (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? ''));
     },
     async supportThread() {
       const { data: t } = await client.models.SupportThread.get({ id: p.id });
-      const { data: msgs } = await client.models.SupportMessage.supportMessagesByThread({ threadId: p.id });
-      return { thread: t, messages: msgs };
+      const msgs = await listAll(nextToken => client.models.SupportMessage.supportMessagesByThread({ threadId: p.id }, { limit: 200, nextToken }));
+      let replyBlocked: string | null = null;
+      if (t?.channel === 'WHATSAPP') {
+        try { requireWhatsAppReply(t); } catch (e: any) { replyBlocked = e.message; }
+      }
+      return { thread: t, messages: msgs.sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '')), replyBlocked };
     },
     async exceptions() {
       const { data } = await client.models.ExceptionCase.exceptionsByStatus({ status: p.status ?? 'OPEN' }, { limit: 300 });
       return data;
     },
+    /** Scam shield reports, newest first. Staff see the reporter so false or abusive reports can be removed. */
+    async scamReports() {
+      const { data } = await client.models.ScamReport.list({ limit: 500 });
+      const rows = (data ?? []).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 150);
+      return rows.map((r: any) => ({ id: r.id, subject: reveal ? r.subjectKey : String(r.subjectKey).replace(/\d(?=\d{4})/g, '•'), type: r.subjectType, note: r.note ?? null,
+        reporterId: r.reporterId, reportedUserId: r.reportedUserId ?? null, removed: !!r.removedAt, createdAt: r.createdAt }));
+    },
+    /** Recent public questions on listings, newest first, for moderation. Askers are shown by first name only. */
+    async listingQuestions() {
+      const { data } = await client.models.ListingQuestion.list({ limit: 300 });
+      const rows = (data ?? []).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 100);
+      const titles = new Map<string, string>();
+      for (const id of new Set(rows.map((q: any) => q.listingId))) titles.set(id, (await client.models.Listing.get({ id })).data?.title ?? '');
+      return rows.map((q: any) => ({ id: q.id, listingTitle: titles.get(q.listingId) ?? '', sellerId: q.sellerId, question: q.question, answer: q.answer ?? null, hidden: !!q.hidden, createdAt: q.createdAt }));
+    },
     async user() {
       const { data: u } = await client.models.User.get({ id: p.id });
       if (!u) fail('NOT_FOUND');
       const { data: ids } = await client.models.IdentityVerification.identityVerificationsByUser({ userId: u.id });
-      return { user: maskUser(u, reveal), verifications: ids.map(v => ({ ...v, ninHash: undefined })) };
+      // Only what the page shows. Legal names, hashes and selfie keys stay out unless the reviewer may reveal them.
+      const verifications = ids.map(v => ({ id: v.id, idType: v.idType, ninLast4: v.ninLast4, status: v.status, failureReason: v.failureReason,
+        livenessPassed: v.livenessPassed, createdAt: v.createdAt,
+        ...(reveal ? { legalFirstName: v.legalFirstName, legalLastName: v.legalLastName, nameMatchScore: v.nameMatchScore, faceMatchScore: v.faceMatchScore } : {}) }));
+      const { data: [store] } = await client.models.Storefront.storefrontByOwner({ ownerId: u.id });
+      return { user: maskUser(u, reveal), verifications,
+        storefront: store ? { id: store.id, handle: store.handle, name: store.name, status: store.status, createdAt: store.createdAt } : null };
     },
     async team() {
       if (!can(role, 'team.manage', overrides) && !can(role, 'audit.read', overrides)) fail('FORBIDDEN');

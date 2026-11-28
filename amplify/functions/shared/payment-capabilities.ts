@@ -4,5 +4,6 @@ export function hostedCardsEnabled(source: Record<string, string | undefined> = 
 }
 export function paymentCapabilities(source: Record<string, string | undefined> = process.env) {
   const hostedCardEnabled = hostedCardsEnabled(source);
-  return { hostedCardEnabled, paymentMethods: hostedCardEnabled ? ['BANK_TRANSFER', 'USSD', 'CARD'] : ['BANK_TRANSFER', 'USSD'] };
+  const internationalCardEnabled = hostedCardEnabled && source.FLW_INTERNATIONAL_CARDS_ENABLED === 'true';
+  return { hostedCardEnabled, internationalCardEnabled, paymentMethods: hostedCardEnabled ? ['BANK_TRANSFER', 'USSD', 'CARD'] : ['BANK_TRANSFER', 'USSD'] };
 }

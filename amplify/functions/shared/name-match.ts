@@ -24,3 +24,21 @@ export function nameMatchScore(a: string, b: string): number {
 
 export const NAME_MATCH_AUTO = 0.85;   // auto-approve
 export const NAME_MATCH_REVIEW = 0.6;  // between → manual review; below → fail
+
+/** Account names must contain the verified first name and surname. Middle names and order are optional. */
+export function identityNamesMatch(account: string, first: string, last: string) {
+  const expected = [...norm(first), ...norm(last)];
+  const words = norm(account);
+  if (!norm(first).length || !norm(last).length) return false;
+  return expected.every(word => {
+    const index = words.indexOf(word);
+    if (index < 0) return false;
+    words.splice(index, 1);
+    return true;
+  });
+}
+
+export const businessNamesMatch = (entered: string, registered: string) => {
+  const tokens = (name: string) => norm(name).map(word => word === 'LTD' ? 'LIMITED' : word).join(' ');
+  return !!tokens(entered) && tokens(entered) === tokens(registered);
+};

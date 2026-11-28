@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -39,12 +39,20 @@ const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const riderRef = () => Array.from({ length: 6 }, () => REF_ALPHABET[randomInt(0, REF_ALPHABET.length)]).join('');
 
 /** Keyed so a stored hash can't be brute-forced: a six-digit code has only a million values. */
-export const hashHandoverCode = (code: string, key: string) => `h1:${createHmac('sha256', key).update(code).digest('hex')}`;
+const saltedCodeHash = (code: string, key: string, salt: string) =>
+  `h2:${salt}:${createHmac('sha256', key).update(`${salt}:${code}`).digest('hex')}`;
+
+export const hashHandoverCode = (code: string, key: string) =>
+  saltedCodeHash(code, key, randomBytes(16).toString('hex'));
 
 export function handoverCodeMatches(input: string, stored: string | null | undefined, key: string) {
   if (!stored) return false;
-  const expected = stored.startsWith('h1:') ? hashHandoverCode(input.trim(), key) : sha256(input.trim()); // older shipments
-  return expected.length === stored.length && timingSafeEqual(Buffer.from(expected), Buffer.from(stored));
+  const code = input.trim();
+  const expected = stored.startsWith('h2:')
+    ? saltedCodeHash(code, key, stored.split(':')[1])
+    : stored.startsWith('h1:') ? `h1:${createHmac('sha256', key).update(code).digest('hex')}` : sha256(code);
+  const a = Buffer.from(expected), b = Buffer.from(stored);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 export function codeMatches(input: string, hash?: string | null) {

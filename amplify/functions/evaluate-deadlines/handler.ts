@@ -1,3 +1,7 @@
+import { runRetainerReminders } from '../shared/retainer-reminders';
+import { syncShipbubbleTracking, syncTrackedShipments } from '../shared/courier-status';
+import { FezCourier } from '../shared/providers/fez';
+import { ShipbubbleCourier } from '../shared/providers/shipbubble';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -10,7 +14,11 @@ import { runAutoRelease, runMilestoneSilence } from './auto-release';
 import { decisionOverdue } from '../shared/level-perks';
 import { listAll } from '../shared/list-all';
 import { sweepCancellations } from '../shared/cancel';
+import { runRestockAlerts } from '../shared/restock-watch';
+import { runBookingReminders } from './booking-reminders';
 import { runReleaseReminders } from './reminders';
+import { moveAgreement } from '../shared/agreement-state';
+import { inspectionWindowMs, humanWindow } from '../shared/rules';
 
 const logger = new Logger({ serviceName: "evaluate-deadlines-sweeper" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -26,6 +34,26 @@ const RESPOND_GRACE_HOURS = 0; // dispute respondBy is already 48h
  *    fast-forwarded by date any more — they advance from proof (handover code, courier POD, buyer confirm).
  */
 export const handler = async (event: any) => {
+  if (event?.mode === 'retainerReminders') {
+    await runRetainerReminders(client);
+    return { success: true };
+  }
+  if (event?.mode === 'courierTracking') {
+    const key = process.env.SHIPBUBBLE_API_KEY;
+    const failures: unknown[] = [];
+    if (key) await syncShipbubbleTracking(client, new ShipbubbleCourier(process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com', key)).catch(e => failures.push(e));
+    // Fez sends no webhooks (sandbox, 26 Nov 2026), so its statuses come from polling.
+    if (process.env.FEZ_USER_ID && process.env.FEZ_PASSWORD) {
+      const fez = new FezCourier(process.env.FEZ_BASE_URL || 'https://apisandbox.fezdelivery.co/v1', process.env.FEZ_USER_ID, process.env.FEZ_PASSWORD);
+      await syncTrackedShipments(client, 'fez', fez).catch(e => failures.push(e));
+    }
+    if (failures.length) throw new AggregateError(failures, 'Courier tracking had failures');
+    return { success: true };
+  }
+  if (event?.mode === 'restock') {
+    await runRestockAlerts(client);
+    return { success: true };
+  }
   if (event?.mode === 'autoRelease') {
     try {
       await runReleaseReminders(client); // v6 buyer urgency (12h/4h/1h · 1h/15m)
@@ -33,6 +61,7 @@ export const handler = async (event: any) => {
       await runMilestoneSilence(client);
       await flagOverdueDecisions();
       await escalateOverdueDisputes();
+      await runBookingReminders(client).catch(error => logger.error('Booking reminder run failed', { error }));
       await sweepCancellations(client); // v7: accept 72h · pay 48h · cancel reply 24h → dispute · non-delivery notice
       return { success: true };
     } catch (error) {
@@ -51,40 +80,31 @@ export const handler = async (event: any) => {
     const processedMilestoneIds = new Set<string>();
 
     // 1. Fast-forward IN_PROGRESS agreements past their date (services + legacy physical flow only)
-    const { data: inProgress } = await client.models.Agreement.list({ filter: { status: { eq: "IN_PROGRESS" }, expectedReleaseDate: { le: today } } });
-    for (const a of inProgress) {
+    // Paginated: a single scan page would silently skip every agreement after the first page.
+    const inProgress = await listAll<any>(nextToken => client.models.Agreement.agreementsByStatus({ status: 'IN_PROGRESS' }, { nextToken }));
+    for (const a of inProgress.filter(x => x.expectedReleaseDate && x.expectedReleaseDate <= today)) {
+      if (a.serviceKind === 'RIDER_DELIVERY' || a.bookingStartsAt) continue;
       const isPhysical = a.category === 'physical_goods' || a.category === 'PHYSICAL_GOODS';
-
-      if (isPhysical && a.activeShipmentId) {
-        // v5: tracked delivery — nudge, never advance on date alone.
-        if (a.recipientId) await createActivityRecord(client, a.recipientId, 'DELIVERY', 'Delivery due', 'The agreed delivery date has passed. Update the delivery in the app so the buyer can confirm.', a.id, money(a), a.description || '');
-        if (a.senderId) await createActivityRecord(client, a.senderId, 'DELIVERY', 'Delivery due', 'The agreed date has passed. Check the delivery timeline, or chat with the seller.', a.id, money(a), a.description || '');
-        continue;
-      }
-      if (isPhysical && a.physicalDeliveryContext?.status === 'AWAITING_BUYER_ACKNOWLEDGEMENT') {
-        if (a.senderId) await createActivityRecord(client, a.senderId, 'AGREEMENT', 'Action Required', 'The deadline has passed, but you must acknowledge the delivery details before the vendor can dispatch the item.', a.id, money(a), a.description || '');
-        if (a.recipientId) await createActivityRecord(client, a.recipientId, 'AGREEMENT', 'Awaiting Buyer', 'The deadline has passed, but we are still waiting for the buyer to acknowledge your delivery details.', a.id, money(a), a.description || '');
-        continue;
-      }
-
-      const update: any = { id: a.id, status: "READY_FOR_RELEASE", lastUpdatedBy: sys };
-      if (isPhysical && a.physicalDeliveryContext) update.physicalDeliveryContext = { ...a.physicalDeliveryContext, status: "IN_TRANSIT" };
-      await client.models.Agreement.update(update);
-      processedAgreementIds.add(a.id);
-
+      // Physical goods move only on delivery proof (handover code, courier POD, buyer confirmation). A date is not proof
+      // that anything was shipped, so the system never starts a release window for them: it reminds both sides.
       if (isPhysical) {
-        if (a.recipientId) await createActivityRecord(client, a.recipientId, 'AGREEMENT', "Agreement Auto-Advanced", "Your due date has passed! The system advanced this agreement. If you haven't shipped the item yet, contact your buyer immediately.", a.id, money(a), a.description || '');
-        if (a.senderId) await createActivityRecord(client, a.senderId, 'AGREEMENT', "Deadline Reached", "The due date has arrived and the system advanced the agreement. Please confirm receipt of your item or open a dispute.", a.id, money(a), a.description || '');
-      } else {
-        if (a.recipientId) await createActivityRecord(client, a.recipientId, 'AGREEMENT', "Agreement Auto-Advanced", "Your due date has passed! The system advanced this agreement. If you haven't completed the service, contact your client immediately.", a.id, money(a), a.description || '');
-        if (a.senderId) await createActivityRecord(client, a.senderId, 'AGREEMENT', "Deadline Reached", "The due date has arrived and the system advanced the agreement. Please review the service and release funds, or open a dispute.", a.id, money(a), a.description || '');
+        const awaitingAck = a.physicalDeliveryContext?.status === 'AWAITING_BUYER_ACKNOWLEDGEMENT';
+        if (a.recipientId) await createActivityRecord(client, a.recipientId, 'DELIVERY', awaitingAck ? 'Awaiting Buyer' : 'Delivery due', awaitingAck ? 'The deadline has passed, but we are still waiting for the buyer to acknowledge your delivery details.' : 'The agreed delivery date has passed. Update the delivery in the app so the buyer can confirm.', a.id, money(a), a.description || '');
+        if (a.senderId) await createActivityRecord(client, a.senderId, 'DELIVERY', awaitingAck ? 'Action Required' : 'Delivery due', awaitingAck ? 'The deadline has passed, but you must acknowledge the delivery details before the vendor can dispatch the item.' : 'The agreed date has passed. Check the delivery, chat with the seller, or cancel for non-delivery once that option appears.', a.id, money(a), a.description || '');
+        continue;
       }
+      // Services: the due date starts the buyer's review window. Conditional, so a dispute raised meanwhile wins.
+      const windowMs = inspectionWindowMs({ deliveryMethod: a.deliveryMethod, isPerishable: !!a.isPerishable });
+      const moved = await moveAgreement(client, a, 'READY_FOR_RELEASE', { releaseEligibleAt: new Date(Date.now() + windowMs).toISOString(), inspectionWindowSec: Math.round(windowMs / 1000), remindersSent: [] }, sys);
+      if (!moved) continue;
+      processedAgreementIds.add(a.id);
+      if (a.recipientId) await createActivityRecord(client, a.recipientId, 'AGREEMENT', "Agreement Auto-Advanced", "Your due date has passed, so the client's review window has started. If you haven't completed the service, contact your client immediately.", a.id, money(a), a.description || '');
+      if (a.senderId) await createActivityRecord(client, a.senderId, 'AGREEMENT', "Deadline Reached", `The due date has arrived. Review the service: you have ${humanWindow(windowMs)} to release the funds or open a dispute before they release automatically.`, a.id, money(a), a.description || '');
     }
 
-    // 2. Nudge buyers on READY_FOR_RELEASE agreements past their date
-    const { data: ready } = await client.models.Agreement.list({ filter: { status: { eq: "READY_FOR_RELEASE" }, expectedReleaseDate: { le: today } } });
-    for (const a of ready) {
-      if (processedAgreementIds.has(a.id) || !a.senderId) continue;
+    const ready = await listAll<any>(nextToken => client.models.Agreement.agreementsByStatus({ status: 'READY_FOR_RELEASE' }, { nextToken }));
+    for (const a of ready.filter(x => x.expectedReleaseDate && x.expectedReleaseDate <= today)) {
+      if (processedAgreementIds.has(a.id) || !a.senderId || a.serviceKind === 'RIDER_DELIVERY') continue;
       const isPhysical = a.category === 'physical_goods' || a.category === 'PHYSICAL_GOODS';
       await createActivityRecord(client, a.senderId, 'AGREEMENT', "Payment Reminder",
         a.autoReleaseBlocked ? 'Cleer is reviewing this agreement. Reply in the chat or dispute if we asked you for anything.'
@@ -93,21 +113,22 @@ export const handler = async (event: any) => {
         a.id, money(a), a.description || '');
     }
 
-    // 3. Fast-forward overdue milestones
-    const { data: activeMs } = await client.models.Milestone.list({ filter: { status: { eq: "IN_PROGRESS" }, expectedReleaseDate: { le: today } } });
-    for (const m of activeMs) {
-      await client.models.Milestone.update({ id: m.id, status: "READY_FOR_RELEASE", lastUpdatedBy: sys });
+    const activeMs = await listAll<any>(nextToken => client.models.Milestone.milestonesByStatus({ status: 'IN_PROGRESS' }, { nextToken }));
+    for (const m of activeMs.filter(x => x.expectedReleaseDate && x.expectedReleaseDate <= today)) {
+      // Conditional: never overwrite a milestone that was disputed or released meanwhile.
+      const moved: any = await (client as any).graphql({ query: `mutation AdvanceMilestone($input: UpdateMilestoneInput!, $condition: ModelMilestoneConditionInput) { updateMilestone(input: $input, condition: $condition) { id } }`,
+        variables: { input: { id: m.id, status: 'READY_FOR_RELEASE', lastUpdatedBy: sys }, condition: { status: { eq: 'IN_PROGRESS' } } } }).catch(() => null);
+      if (!moved || moved.errors?.length || !moved.data?.updateMilestone) continue;
       processedMilestoneIds.add(m.id);
-      const { data: a } = await m.agreement();
+      const { data: a } = await client.models.Agreement.get({ id: m.agreementId });
       if (a?.recipientId) await createActivityRecord(client, a.recipientId, 'AGREEMENT', "Milestone Auto-Advanced", `The due date for "${m.name}" has passed. It was automatically advanced. Please notify your client if there are delays.`, a.id, money(a, m.amount), m.name);
       if (a?.senderId) await createActivityRecord(client, a.senderId, 'AGREEMENT', "Milestone Deadline Reached", `The due date for "${m.name}" has arrived and was auto-advanced. Please review the work and release the funds, or open a dispute.`, a.id, money(a, m.amount), m.name);
     }
 
-    // 4. Nudge buyers on overdue READY_FOR_RELEASE milestones
-    const { data: readyMs } = await client.models.Milestone.list({ filter: { status: { eq: "READY_FOR_RELEASE" }, expectedReleaseDate: { le: today } } });
-    for (const m of readyMs) {
+    const readyMs = await listAll<any>(nextToken => client.models.Milestone.milestonesByStatus({ status: 'READY_FOR_RELEASE' }, { nextToken }));
+    for (const m of readyMs.filter(x => x.expectedReleaseDate && x.expectedReleaseDate <= today)) {
       if (processedMilestoneIds.has(m.id)) continue;
-      const { data: a } = await m.agreement();
+      const { data: a } = await client.models.Agreement.get({ id: m.agreementId });
       if (a?.senderId) await createActivityRecord(client, a.senderId, 'AGREEMENT', "Milestone Payment Reminder", `The due date for milestone "${m.name}" has passed. Please review the work and release the funds, or open a dispute.`, a.id, money(a, m.amount), m.name);
     }
 

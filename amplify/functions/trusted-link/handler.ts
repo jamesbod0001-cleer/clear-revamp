@@ -9,6 +9,8 @@ import { createActivityRecord } from '../shared/activity.utils';
 import { appendDeliveryEvent } from '../shared/proof-chain';
 import { startInspection } from '../shared/inspection';
 import { moveAgreement } from '../shared/agreement-state';
+import { setHandoverCode } from '../shared/handover-code';
+import { holdRelease } from '../shared/dispute-holds';
 
 const logger = new Logger({ serviceName: 'trusted-link' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -66,7 +68,13 @@ export const handler: Schema['trustedLinkAction']['functionHandler'] = async (ev
       if (!tp!.codeRevealedAt) {
         // Issue a fresh handover code for the trusted person (replaces the buyer's code on the shipment).
         const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-        if (ag!.activeShipmentId) await client.models.Shipment.update({ id: ag!.activeShipmentId, handoverCodeHash: sha(code), handoverCodeExpiresAt: tp!.linkExpiresAt });
+        // Stored where checkHandoverCode reads it (keyed, attempt-counted); a legacy hash on the shipment is ignored once this row exists.
+        if (ag!.activeShipmentId) {
+          const key = process.env.HANDOVER_CODE_KEY;
+          if (!key) fail('UNAVAILABLE', 'Handover codes are unavailable. Try again shortly.');
+          await setHandoverCode(client, ag!.activeShipmentId, code, key!);
+          await client.models.Shipment.update({ id: ag!.activeShipmentId, handoverCodeHash: null, handoverCodeExpiresAt: tp!.linkExpiresAt });
+        }
         await client.models.TrustedPerson.update({ id: tp!.id, codeRevealedAt: now, handoverCode: code } as any);
         (tp as any).handoverCode = code;
         tp!.codeRevealedAt = now;
@@ -76,13 +84,22 @@ export const handler: Schema['trustedLinkAction']['functionHandler'] = async (ev
     case 'approve': {
       if (done) return JSON.stringify(await view());
       if (!tp!.codeRevealedAt) fail('CODE_FIRST', 'Check the item and show the code to the rider first.');
+      if (!['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(ag!.status!)) fail('NOT_ACTIVE', 'This delivery can no longer be approved.');
       await client.models.TrustedPerson.update({ id: tp!.id, status: 'APPROVED', actedAt: now });
       if (ag!.activeShipmentId) {
         const { data: s } = await client.models.Shipment.get({ id: ag!.activeShipmentId });
-        if (s) await appendDeliveryEvent(client, s, { type: 'BUYER_CONFIRMED', source: 'TRUSTED_PERSON', note: `Checked by ${tp!.name}` });
+        if (s && !['CANCELLED', 'FAILED', 'CONFIRMED'].includes(s.status!)) {
+          // The handover happened: record it so delivery (and any rider fee) is complete.
+          await client.models.Shipment.update({ id: s.id, status: 'CONFIRMED', confirmedAt: now, ...(s.deliveredAt ? {} : { deliveredAt: now }) });
+          await appendDeliveryEvent(client, s, { type: 'BUYER_CONFIRMED', source: 'TRUSTED_PERSON', actorId: `TRUSTED:${tp!.id}`, note: `Checked by ${tp!.name}` });
+        }
       }
-      if (tp!.canRelease) {
-        if (!(await moveAgreement(client, ag!, 'PROCESSING_RELEASE', { releaseEligibleAt: now, autoReleaseBlocked: false }, `TRUSTED:${tp!.id}`))) fail('CHANGED', 'This agreement just changed.');
+      // A trusted person can release, but never past a risk, admin or delivery-issue hold.
+      if (tp!.canRelease && (ag!.autoReleaseBlocked || ag!.payoutHold)) {
+        if (ag!.status !== 'READY_FOR_RELEASE') await startInspection(client, ag, `TRUSTED:${tp!.id}`);
+        await createActivityRecord(client, tp!.ownerId, 'DELIVERY', `${tp!.name.split(' ')[0]} checked it`, 'The payment is on hold for a review, so it was not released yet. We’ll tell you when it can be.', ag!.id);
+      } else if (tp!.canRelease) {
+        if (!(await moveAgreement(client, ag!, 'PROCESSING_RELEASE', { releaseEligibleAt: now }, `TRUSTED:${tp!.id}`))) fail('CHANGED', 'This agreement just changed.');
         await createActivityRecord(client, tp!.ownerId, 'PAYMENT', 'Released by your trusted person', `${tp!.name.split(' ')[0]} checked it and released the money for you.`, ag!.id);
       } else {
         if (ag!.status !== 'READY_FOR_RELEASE') await startInspection(client, ag, `TRUSTED:${tp!.id}`);
@@ -98,10 +115,10 @@ export const handler: Schema['trustedLinkAction']['functionHandler'] = async (ev
       if (!reason) fail('REASON', 'Pick what’s wrong.');
       if (!keys.length) fail('PHOTOS', 'Add photos so there’s evidence.');
       await client.models.TrustedPerson.update({ id: tp!.id, status: 'REPORTED', reportReason: reason, reportPhotoKeys: keys, actedAt: now });
-      await client.models.Agreement.update({ id: ag!.id, autoReleaseBlocked: true, autoReleaseBlockReason: 'TRUSTED_PERSON_REPORT', lastUpdatedBy: `TRUSTED:${tp!.id}` });
+      await holdRelease(client, ag, 'TRUSTED_PERSON_REPORT', `TRUSTED:${tp!.id}`);
       if (ag!.activeShipmentId) {
         const { data: s } = await client.models.Shipment.get({ id: ag!.activeShipmentId });
-        if (s) await appendDeliveryEvent(client, s, { type: 'ISSUE', source: 'TRUSTED_PERSON', note: reason, mediaKeys: keys });
+        if (s) await appendDeliveryEvent(client, s, { type: 'ISSUE', source: 'TRUSTED_PERSON', actorId: `TRUSTED:${tp!.id}`, note: reason, mediaKeys: keys });
       }
       await createActivityRecord(client, tp!.ownerId, 'DISPUTE', `${tp!.name.split(' ')[0]} reported a problem`, `${reason}. Your money stays locked. Open the agreement to start a dispute.`, ag!.id);
       return JSON.stringify(await view());

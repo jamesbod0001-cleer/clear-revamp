@@ -6,6 +6,9 @@
 export interface NinResult {
   found: boolean;
   firstName?: string; lastName?: string; middleName?: string; dob?: string;
+  faceMatch?: boolean;
+  livenessPassed?: boolean;
+  captureRejection?: 'MULTIPLE_FACES' | 'FACE_NOT_DETECTED' | 'LIVENESS_FAILED';
   faceMatchScore?: number;  // 0..1
   livenessScore?: number;   // 0..1
   nin?: string;            // authoritative NIN returned by a BVN provider; never a caller assertion
@@ -21,7 +24,8 @@ export interface IdentityProvider {
   verifyNinWithSelfie(nin: string, selfieJpeg: Buffer): Promise<NinResult>;
   /** v6 · BVN (NIBSS) + selfie. Same result shape as NIN. */
   verifyBvnWithSelfie(bvn: string, selfieJpeg: Buffer): Promise<NinResult>;
-  lookupCac(type: 'BN' | 'RC', number: string): Promise<CacResult>;
+  lookupCac(type: 'BN' | 'RC', number: string, includeAffiliates?: boolean): Promise<CacResult>;
+  resolveAccountName?(accountNumber: string, bankCode: string): Promise<string | null>;
 }
 
 class MockIdentityProvider implements IdentityProvider {
@@ -85,14 +89,37 @@ class HttpIdentityProvider implements IdentityProvider {
 }
 const normScore = (v: unknown) => typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100 ? undefined : (v > 1 ? v / 100 : v);
 
-import { DojahIdentityProvider } from './dojah';
+import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import { dojahConfiguration, DojahError, DojahIdentityProvider } from './dojah';
 
-export function getIdentityProvider(): IdentityProvider {
+const secrets = new SecretsManagerClient({});
+let dojahCredential: { value: string; expiresAt: number } | undefined;
+
+async function dojahKey(secretId: string) {
+  if (dojahCredential && dojahCredential.expiresAt > Date.now()) return dojahCredential.value;
+  try {
+    const r = await secrets.send(new GetSecretValueCommand({ SecretId: secretId }));
+    const raw = r.SecretString ?? '';
+    const value = raw.startsWith('{') ? JSON.parse(raw).DOJAH_SECRET_KEY : raw;
+    if (typeof value !== 'string' || !value.trim()) throw new Error('Missing key');
+    dojahCredential = { value: value.trim(), expiresAt: Date.now() + 60_000 };
+    return dojahCredential.value;
+  } catch {
+    throw new DojahError(401);
+  }
+}
+
+export async function getIdentityProvider(): Promise<IdentityProvider> {
   const name = process.env.IDENTITY_PROVIDER ?? 'mock';
   if (name === 'mock') {
     if (process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod') throw new Error('Mock identity provider is not allowed in prod');
     return new MockIdentityProvider();
   }
-  if (name === 'dojah') return new DojahIdentityProvider(process.env.IDENTITY_BASE_URL || 'https://api.dojah.io', process.env.IDENTITY_API_KEY!, process.env.IDENTITY_APP_ID!);
+  if (name === 'dojah') {
+    const config = dojahConfiguration();
+    const secretId = process.env.DOJAH_SECRET_ID;
+    if (!secretId && config.base === 'https://sandbox.dojah.io' && process.env.IDENTITY_SANDBOX !== 'true') throw new DojahError(401);
+    return new DojahIdentityProvider(config.base, secretId ? await dojahKey(secretId) : config.key, config.appId);
+  }
   return new HttpIdentityProvider(name, process.env.IDENTITY_BASE_URL!, process.env.IDENTITY_API_KEY!, process.env.IDENTITY_APP_ID);
 }

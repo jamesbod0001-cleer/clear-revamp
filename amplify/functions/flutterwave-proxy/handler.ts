@@ -4,7 +4,7 @@ import type { Schema } from "../../data/resource";
 import { env } from '$amplify/env/flutterwave-proxy';
 import { Logger } from "@aws-lambda-powertools/logger";
 import { getBaseUrl, getAccessToken as fetchNewToken } from "../shared/flutterwave.client";
-import { guardFunding, recordPaymentCustomer } from './limit-guard';
+import { guardAccountResolve, guardFunding, recordPaymentCustomer, guardPaymentMethodResponse, prepareCollection, saveCollectionResponse } from './limit-guard';
 import { authorizeProxyRequest } from './proxy-policy';
 
 const logger = new Logger({ logLevel: "INFO", serviceName: "flutterwave-proxy" });
@@ -29,10 +29,19 @@ export const handler: Schema["flutterwaveProxy"]["functionHandler"] = async (eve
 
   // v5: money-in calls must reference an agreement whose parties are within their account limits.
   // Throws "LIMIT_EXCEEDED|…" / "AGREEMENT_REQUIRED|…" — passed straight to the app.
+  await guardAccountResolve(method, endpoint, (event.identity as any)?.sub);
   const cleanHeaders = await guardFunding(method, endpoint, JSON.stringify(request.headers), event.identity, payload);
 
   try {
+    if (method === 'POST' && endpoint === '/charges') {
+      const body = JSON.parse(payload ?? '{}');
+      const paymentMethod = await executeWithTokenRetry('GET', `/payment-methods/${body.payment_method_id}`);
+      await guardPaymentMethodResponse((event.identity as any).sub, paymentMethod);
+    }
+    const intent = await prepareCollection(method, endpoint, payload, (event.identity as any).sub);
     const responseData = await executeWithTokenRetry(method, endpoint, payload, cleanHeaders);
+    if (intent) await saveCollectionResponse(intent.id, responseData);
+    if (method === 'GET' && endpoint.startsWith('/payment-methods/')) await guardPaymentMethodResponse((event.identity as any).sub, responseData);
     if (method === 'POST' && endpoint === '/customers') await recordPaymentCustomer((event.identity as any).sub, responseData?.data?.id);
     logger.info("Proxy request successful", { route });
     return JSON.stringify(responseData);

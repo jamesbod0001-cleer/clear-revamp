@@ -1,0 +1,227 @@
+import test, { beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeDb } from '../test-support/fake-backend';
+import { riderWebAction, type RiderPayeeDeps } from '../functions/shared/rider-web';
+import { advanceRiderFees, externalRiderId, riderFeeId } from '../functions/shared/rider-payments';
+
+process.env.RIDER_GATEWAY_URL = 'https://rider.example/';
+const db = new FakeDb();
+(globalThis as any).__fakeClient = db.client();
+const { handler } = await import('../functions/delivery-action/handler');
+const call = (action: string, payload: any = {}, sub = 'seller') =>
+  Promise.resolve(handler({ identity: { sub }, arguments: { agreementId: 'a', action, payload: JSON.stringify(payload) } } as any, {} as any, () => {})).then(r => JSON.parse(r as string));
+const phone = '+2348035551234', rider = externalRiderId(phone);
+const apply = async () => 'Recorded';
+const deps = (accountName = 'Tunde Bakare'): RiderPayeeDeps => ({
+  storeSelfie: async () => {}, bankName: async () => accountName, banks: async () => [{ code: '044', name: 'Access Bank' }], pepper: 'p'.repeat(32),
+  verify: async () => ({ found: true, firstName: 'TUNDE', lastName: 'BAKARE', dob: '1990-04-15', faceMatchScore: 0.93, livenessScore: 0.97, ref: 'r1' }),
+});
+const selfie = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(2000, 1)]).toString('base64');
+const tokenOf = (link: string) => link.split('#')[1];
+
+beforeEach(() => {
+  db.tables.clear();
+  db.seed('User', { id: 'buyer', identityId: 'buyer-storage', phoneNumber: '+2348000000001' });
+  db.seed('User', { id: 'seller', identityId: 'seller-storage', phoneNumber: '+2348000000002' });
+  db.seed('Agreement', { id: 'a', shortCode: 'CLR1', amount: 50000, currency: 'NGN', senderId: 'buyer', recipientId: 'seller', participants: ['buyer', 'seller'], status: 'FUNDED', description: 'Phone' });
+});
+
+async function assignWithFee() {
+  const out = await call('assignRider', { name: 'Musa', phone, feeAmount: 2500, acceptFee: true });
+  return { out, token: tokenOf(out.riderLink) };
+}
+async function riderAccepts(token: string, d = deps()) {
+  return riderWebAction(db.client(), { riderToken: token, action: 'payee', acceptFee: true, bankCode: '044', accountNumber: '0123456789', idType: 'NIN', identifier: '12345678901', selfie }, apply, d);
+}
+function fund() {
+  const fee = db.table('Agreement').get(riderFeeId(db.rows('Shipment')[0].id))!;
+  db.seed('Agreement', { ...fee, status: 'FUNDED' });
+}
+
+test('a rider fee is a separate escrow from the item and pickup waits for it', async () => {
+  const { out, token } = await assignWithFee();
+  assert.equal(out.shipment.status, 'CREATED');
+  assert.equal(out.riderPayment.amount, 2500);
+  assert.equal(out.riderPayment.status, 'AWAITING_RECIPIENT');
+  const fee = db.table('Agreement').get(out.riderPayment.id)!;
+  assert.equal(fee.serviceKind, 'RIDER_DELIVERY');
+  assert.equal(fee.senderId, 'seller');
+  assert.equal(fee.recipientId, rider);
+  assert.equal(db.table('Agreement').get('a')!.amount, 50000, 'item principal is untouched');
+  const state = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, deps());
+  assert.equal(state.canAct, false);
+  assert.deepEqual({ amount: state.payment.amount, status: state.payment.status, needsIdentity: state.payment.needsIdentity }, { amount: 2500, status: 'AWAITING_RECIPIENT', needsIdentity: true });
+  await assert.rejects(riderWebAction(db.client(), { riderToken: token, action: 'pickup' }, apply, deps()), /RIDER_FEE_UNPAID/);
+  await assert.rejects(call('markPickedUp'), /RIDER_FEE_UNPAID/);
+});
+
+test('retrying the same assignment completes it; a different one is refused', async () => {
+  const first = await assignWithFee();
+  const again = await call('assignRider', { name: 'Musa', phone, feeAmount: 2500, acceptFee: true });
+  assert.equal(again.shipment.id, first.out.shipment.id);
+  assert.equal(db.rows('Agreement').filter(a => a.serviceKind === 'RIDER_DELIVERY').length, 1);
+  await assert.rejects(call('assignRider', { name: 'Musa', phone, feeAmount: 9000, acceptFee: true }), /SHIPMENT_EXISTS/);
+});
+
+test('fee must be accepted explicitly and meet the minimum', async () => {
+  await assert.rejects(call('assignRider', { name: 'Musa', phone, feeAmount: 2500 }), /FEE_ACCEPTANCE_REQUIRED/);
+  await assert.rejects(call('assignRider', { name: 'Musa', phone, feeAmount: 50, acceptFee: true }), /FEE_ACCEPTANCE_REQUIRED/);
+  assert.equal(db.rows('Shipment').length, 0);
+});
+
+test('an external rider verifies identity and own bank account on the link page, then waits for funding', async () => {
+  const { token } = await assignWithFee();
+  await assert.rejects(riderAccepts(token, deps('Someone Else')), /BANK_NAME_MISMATCH/);
+  const ok = await riderAccepts(token);
+  assert.equal(ok.ok, true);
+  const fee = db.rows('Agreement').find(a => a.serviceKind === 'RIDER_DELIVERY')!;
+  assert.equal(fee.status, 'AWAITING_FUNDING');
+  assert.equal(fee.recipientAccountNumber, '0123456789');
+  assert.equal(db.table('User').get(rider)!.accountType, 'EXTERNAL_RIDER');
+  assert.equal(db.table('User').get(rider)!.kycTier, 'NIN');
+  assert.equal(db.rows('PayoutDestination')[0].userId, rider);
+  const state = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, deps());
+  assert.equal(state.payment.bankLast4, '6789');
+  assert.equal(state.canAct, false);
+});
+
+test('a malformed selfie is refused before any identity call', async () => {
+  const { token } = await assignWithFee();
+  let called = false;
+  const d = { ...deps(), verify: async () => { called = true; return {} as any; } };
+  await assert.rejects(riderWebAction(db.client(), { riderToken: token, action: 'payee', acceptFee: true, bankCode: '044', accountNumber: '0123456789', identifier: '12345678901', selfie: 'bm90IGEganBlZw==' }, apply, d), /INVALID_SELFIE/);
+  assert.equal(called, false);
+});
+
+test('once funded, the shipment is booked and the rider can deliver; fee releases only after code confirmation', async () => {
+  const { token } = await assignWithFee();
+  await riderAccepts(token);
+  fund();
+  const state = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, deps());
+  assert.equal(state.status, 'BOOKED');
+  assert.equal(state.canAct, true);
+  const s = db.rows('Shipment')[0], feeId = riderFeeId(s.id);
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'IN_PROGRESS', activeShipmentId: s.id });
+  await advanceRiderFees(db.client());
+  assert.equal(db.table('Agreement').get(feeId)!.status, 'FUNDED', 'nothing released before delivery');
+  db.seed('Shipment', { ...db.table('Shipment').get(s.id)!, status: 'DELIVERED' });
+  db.seed('DeliveryEvent', { id: 'e1', shipmentId: s.id, agreementId: 'a', type: 'CODE_CONFIRMED', occurredAt: new Date().toISOString() });
+  await advanceRiderFees(db.client());
+  assert.equal(db.table('Agreement').get(feeId)!.status, 'PROCESSING_RELEASE');
+  assert.ok(db.table('Agreement').get(feeId)!.releaseEligibleAt);
+});
+
+test('a disputed item keeps the rider fee held', async () => {
+  const { token } = await assignWithFee();
+  await riderAccepts(token);
+  fund();
+  const s = db.rows('Shipment')[0], feeId = riderFeeId(s.id);
+  db.seed('Shipment', { ...s, status: 'DELIVERED' });
+  db.seed('DeliveryEvent', { id: 'e1', shipmentId: s.id, agreementId: 'a', type: 'CODE_CONFIRMED', occurredAt: new Date().toISOString() });
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'DISPUTED', activeShipmentId: s.id });
+  await advanceRiderFees(db.client());
+  assert.equal(db.table('Agreement').get(feeId)!.status, 'FUNDED');
+});
+
+test('without a Cleer fee the seller can still use a basic-phone rider, and the link is returned if SMS fails', async () => {
+  const out = await call('assignRider', { name: 'Musa', phone });
+  assert.equal(out.shipment.status, 'BOOKED');
+  assert.equal(out.riderPayment, null);
+  assert.match(out.riderLink, /^https:\/\/rider\.example\/#/);
+  assert.equal(db.rows('Agreement').filter(a => a.serviceKind === 'RIDER_DELIVERY').length, 0);
+  assert.equal(db.rows('DeliveryEvent').some(e => e.type === 'RIDER_ASSIGNED' && !String(e.note).includes('5551234')), true);
+  const shared = await call('shareRiderLink');
+  assert.match(shared.riderLink, /^https:\/\/rider\.example\/#/);
+});
+
+test('the buyer cannot assign an unpaid rider on the seller’s behalf', async () => {
+  await assert.rejects(call('assignRider', { name: 'Musa', phone }, 'buyer'), /FORBIDDEN/);
+});
+
+test('cancelling before payment ends the fee; an expired fee no longer blocks cancelling the delivery', async () => {
+  const { out } = await assignWithFee();
+  db.seed('Agreement', { ...db.table('Agreement').get(out.riderPayment.id)!, status: 'CANCELLED' }); // swept after 48h
+  await call('cancel', { reason: 'Rider never accepted' });
+  assert.equal(db.rows('Shipment')[0].status, 'CANCELLED');
+  assert.equal(db.table('Agreement').get('a')!.activeShipmentId, null);
+  const again = await call('assignRider', { name: 'Ada', phone: '+2348035559999', feeAmount: 2000, acceptFee: true });
+  assert.equal(again.shipment.status, 'CREATED', 'a new rider can be assigned');
+});
+
+test('a paid fee is returned to the payer when the delivery is cancelled before pickup', async () => {
+  const { token } = await assignWithFee();
+  await riderAccepts(token);
+  fund();
+  const feeId = riderFeeId(db.rows('Shipment')[0].id);
+  await call('cancel', { reason: 'Changed plans' });
+  const fee = db.table('Agreement').get(feeId)!;
+  assert.equal(fee.status, 'CANCELLED');
+  assert.equal(fee.cancelReason, 'MUTUAL', 'payer’s choice: refunded less the payment fee');
+});
+
+test('after pickup the payer cannot cancel the fee away', async () => {
+  const { token } = await assignWithFee();
+  await riderAccepts(token);
+  fund();
+  await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, deps());
+  db.seed('Shipment', { ...db.rows('Shipment')[0], status: 'PICKED_UP' });
+  await assert.rejects(call('cancel', {}), /MUST_DISPUTE/);
+});
+
+test('the sweep refunds a paid fee when the item agreement is cancelled before pickup, and keeps it if the rider picked up', async () => {
+  const { token } = await assignWithFee();
+  await riderAccepts(token);
+  fund();
+  const s = db.rows('Shipment')[0], feeId = riderFeeId(s.id);
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'CANCELLED', activeShipmentId: s.id });
+  db.seed('DeliveryEvent', { id: 'p1', shipmentId: s.id, agreementId: 'a', type: 'PICKED_UP', occurredAt: new Date().toISOString() });
+  await advanceRiderFees(db.client());
+  assert.equal(db.table('Agreement').get(feeId)!.status, 'FUNDED', 'rider worked: left for staff or a dispute');
+  db.table('DeliveryEvent').delete('p1');
+  await advanceRiderFees(db.client());
+  assert.equal(db.table('Agreement').get(feeId)!.status, 'CANCELLED');
+});
+
+test('a rider whose delivery was confirmed is paid even if the item is later refunded to the buyer', async () => {
+  const { token } = await assignWithFee();
+  await riderAccepts(token);
+  fund();
+  const s = db.rows('Shipment')[0], feeId = riderFeeId(s.id);
+  db.seed('Shipment', { ...s, status: 'DELIVERED' });
+  db.seed('DeliveryEvent', { id: 'e1', shipmentId: s.id, agreementId: 'a', type: 'CODE_CONFIRMED', occurredAt: new Date().toISOString() });
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'CANCELLED', cancelReason: 'DISPUTE_BUYER', activeShipmentId: s.id });
+  await advanceRiderFees(db.client());
+  assert.equal(db.table('Agreement').get(feeId)!.status, 'PROCESSING_RELEASE');
+});
+
+test('the buyer can confirm receipt even if the seller never paid the rider fee', async () => {
+  await assignWithFee();
+  await call('buyerConfirm', {}, 'buyer');
+  assert.equal(db.rows('Shipment')[0].status, 'CONFIRMED');
+});
+
+test('a delivery issue keeps an existing risk hold reason', async () => {
+  await call('assignRider', { name: 'Musa', phone });
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, autoReleaseBlocked: true, autoReleaseBlockReason: 'RISK_REVIEW' });
+  await call('reportIssue', { note: 'Late' }, 'buyer');
+  assert.equal(db.table('Agreement').get('a')!.autoReleaseBlockReason, 'RISK_REVIEW');
+});
+
+test('rider bank cannot be created if the first-payout cooling hold fails', async()=>{
+ const {token}=await assignWithFee();
+ const base=db.client();
+ const client={...base,models:new Proxy({}, {get:(_target,name:string)=>{
+  const model=(base.models as any)[name];
+  return name==='User'?{...model,update:async(input:any)=>input.firstPayoutHoldUntil?{errors:[{message:'write failed'}]}:model.update(input)}:model;
+ }})};
+ await assert.rejects(riderWebAction(client,{riderToken:token,action:'payee',acceptFee:true,bankCode:'044',accountNumber:'0123456789',identifier:'12345678901',selfie},apply,deps()),/BANK_SAVE_FAILED/);
+ assert.equal(db.rows('PayoutDestination').length,0);
+ assert.equal(db.rows('Agreement').find(a=>a.serviceKind==='RIDER_DELIVERY')!.status,'AWAITING_RECIPIENT');
+});
+
+test('verified registered rider is selected by phone without an internal account id',async()=>{
+ db.seed('User',{id:'registered-rider',phoneNumber:phone,isPhoneVerified:true,kycTier:'NIN',accountStatus:'ACTIVE'});
+ const {out}=await assignWithFee();
+ assert.equal(out.shipment.riderUserId,'registered-rider');
+ assert.equal(db.table('Agreement').get(out.riderPayment.id)!.recipientId,'registered-rider');
+});

@@ -1,8 +1,11 @@
+import { isLateBookingSettlement } from '../shared/booking-no-show';
+import { storefrontStockStore } from '../shared/storefront-stock';
 import { formatCurrency } from '../shared/currency.utils';
 import { createActivityRecord } from '../shared/activity.utils';
 import { cashbackFor, feeShares } from '../shared/level-perks';
 import { updateAgreementIf } from '../shared/conditional-update';
 import { awardReferral, awardCashback } from '../shared/referral-money';
+import { RULES } from '../shared/rules';
 import { listAll } from '../shared/list-all';
 import { DynamoDBStreamHandler } from 'aws-lambda';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
@@ -22,7 +25,7 @@ async function bumpCompleted(userId: string) {
   const { data: u } = await client.models.User.get({ id: userId });
   if (!u) return;
   const next = { ...u, completedCount: (u.completedCount ?? 0) + 1 };
-  await client.models.User.update({ id: u.id, completedCount: next.completedCount, trustScore: computeTrust(next), level: computeLevel(next) });
+  await client.models.User.update({ id: u.id, completedCount: next.completedCount, trustScore: computeTrust(next), level: computeLevel(next), lastDealAt: new Date().toISOString() });
 }
 
 /** Referral: first RELEASED agreement ≥ ₦10,000 by the referee pays the referrer ₦1,000 (into referralBalance). */
@@ -31,16 +34,22 @@ async function qualifyReferral(userId: string, ag: any) {
   const { data: u } = await client.models.User.get({ id: userId });
   if (!u?.referredByCode) return;
   const refs = await listAll((nextToken) => client.models.Referral.referralsByCode({ code: u.referredByCode! }, { nextToken }));
-  const r = refs.find(x => x.refereeId === userId && x.status === 'JOINED');
+  const mine = refs.filter(x => x.refereeId === userId);
+  // A retry after the referrer was paid must still be able to credit the friend.
+  const r = mine.find(x => x.status === 'JOINED') ?? mine.find(x => x.status === 'PAID' && x.qualifyingAgreementId === ag.id);
   if (!r) return;
   // A deal with the referrer does not qualify, but a later genuine deal still can.
   if ([ag.senderId, ag.recipientId].includes(r.referrerId)) return;
-  await awardReferral(client, r, ag);
+  if (r.status === 'JOINED') await awardReferral(client, r, ag);
+  // The invited friend gets their welcome bonus on the same qualifying deal, once per account.
+  const bonus = RULES.referral.friendDiscount;
+  const credited = await awardCashback(client, { id: `FB-${userId}`, userId, agreementId: ag.id, amount: bonus, level: 'FRIEND', participants: [userId], createdAt: new Date().toISOString() });
+  if (credited) await createActivityRecord(client, userId, 'PAYMENT', 'Welcome bonus earned', `${formatCurrency(bonus, ag.currency)} for joining with a friend's code. Withdraw it from Referrals.`, ag.id);
 }
 
 /** Fee cashback for Silver and above, credited to the withdrawable balance. Row id makes it once per person per deal. */
 async function payCashback(ag: any) {
-  const shares = feeShares(ag.amount, ag.feeBearer);
+  const shares = feeShares(ag.amount, ag.feeBearer, ag.feeWaived);
   for (const [userId, fee] of [[ag.senderId, shares.buyer], [ag.recipientId, shares.seller]] as [string, number][]) {
     if (!userId) continue;
     const { data: u } = await client.models.User.get({ id: userId });
@@ -64,20 +73,20 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       const o = record.dynamodb?.OldImage ? unmarshall(record.dynamodb.OldImage as any) : null;
 
       if (!o || o.status !== n.status) {
-        await logStatusChange(client, n.id, 'AGREEMENT', 'CORE_STATUS', o ? o.status : null, n.status, n.lastUpdatedBy || 'SYSTEM');
+        await logStatusChange(client, n.id, 'AGREEMENT', 'CORE_STATUS', o ? o.status : null, n.status, n.lastUpdatedBy || 'SYSTEM', n.participants ?? []);
       }
       const nd = n.physicalDeliveryContext?.status, od = o?.physicalDeliveryContext?.status;
-      if (nd && nd !== od) await logStatusChange(client, n.id, 'AGREEMENT', 'DELIVERY_STATUS', od || null, nd, n.lastUpdatedBy || 'SYSTEM');
+      if (nd && nd !== od) await logStatusChange(client, n.id, 'AGREEMENT', 'DELIVERY_STATUS', od || null, nd, n.lastUpdatedBy || 'SYSTEM', n.participants ?? []);
 
-      if (n.status === 'RELEASED' && o?.status !== 'RELEASED'
+      const isDeal = n.serviceKind !== 'RIDER_DELIVERY' && !isLateBookingSettlement(n);
+      if (isDeal && n.status === 'RELEASED' && o?.status !== 'RELEASED' && n.storefrontListingId) {
+        await storefrontStockStore().countSale(n as { id: string; storefrontListingId: string; storefrontQuantity?: number });
+      }
+      if (isDeal && n.status === 'RELEASED' && o?.status !== 'RELEASED'
         && await updateAgreementIf(client, { id: n.id, completionCountedAt: new Date().toISOString() }, { completionCountedAt: { attributeExists: false } })) {
         for (const uid of [n.senderId, n.recipientId].filter(Boolean)) await bumpCompleted(uid);
-        if (n.storefrontListingId) {
-          const { data: l } = await client.models.Listing.get({ id: n.storefrontListingId });
-          if (l) await client.models.Listing.update({ id: l.id, soldCount: (l.soldCount ?? 0) + 1, ...(l.stock != null ? { stock: Math.max(0, l.stock - 1) } : {}) });
-        }
       }
-      if (n.status === 'RELEASED' && o?.status !== 'RELEASED') {
+      if (isDeal && n.status === 'RELEASED' && o?.status !== 'RELEASED') {
         for (const uid of [n.senderId, n.recipientId].filter(Boolean)) await qualifyReferral(uid, n);
         await payCashback(n);
       }

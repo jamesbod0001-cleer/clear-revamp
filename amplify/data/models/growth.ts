@@ -60,3 +60,20 @@ export const CashbackCredit = a.model({
   participants: a.string().array(),
   createdAt: a.datetime(),
 }).identifier(['id']).authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);
+
+// Scam shield: one report per reporter per subject (a phone number, bank account number or shop handle).
+// Reporters can read their own reports; nobody else can. Counts are served by scam-shield.ts, never who reported.
+export const ScamReport = a.model({
+  id: a.id().required(),
+  subjectKey: a.string().required(),   // PHONE:+234… | ACCOUNT:0123456789 | HANDLE:name
+  subjectType: a.string().required(),
+  reporterId: a.id().required(),
+  reportedUserId: a.id(),              // the Cleer user behind the subject, when there is one
+  note: a.string(),
+  removedAt: a.datetime(),             // set by staff when a report is false or abusive
+  createdAt: a.datetime(),
+}).secondaryIndexes((index) => [
+  index('subjectKey').sortKeys(['createdAt']).queryField('reportsBySubject'),
+]).authorization(allow => [
+  allow.ownerDefinedIn('reporterId').identityClaim('sub').to(['read']),
+]).disableOperations(['subscriptions']);
