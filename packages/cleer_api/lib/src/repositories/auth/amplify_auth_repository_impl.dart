@@ -163,14 +163,12 @@ class AmplifyAuthRepositoryImpl extends AuthRepository {
     String username,
   ) async {
     try {
-      _log.info('Resetting password for user: $username');
       final amplifyResult = await _amplifyAuthServiceClient.resetPassword(
         username,
       );
-      _log.info('Password reset successful for user: $username');
       return Success(amplifyResult.toDomain());
     } on AuthException catch (e) {
-      _log.error('Error resetting password for user: $username', e);
+      _log.warn('Password recovery request failed (${e.runtimeTypeName})');
       return Failure(AmplifyAuthExceptionHandler.handleException(e));
     }
   }
@@ -179,7 +177,6 @@ class AmplifyAuthRepositoryImpl extends AuthRepository {
   Future<ResultDart<ResetPasswordDomainResult, AuthFailure>>
   confirmResetPassword(ConfirmResetPasswordParams params) async {
     try {
-      _log.info('Confirming password reset for user ${params.identifier}');
       final request = ConfirmResetPasswordRequest(
         username: params.identifier,
         newPassword: params.newPassword,
@@ -187,15 +184,9 @@ class AmplifyAuthRepositoryImpl extends AuthRepository {
       );
       final amplifyResult = await _amplifyAuthServiceClient
           .confirmResetPassword(request);
-      _log.info(
-        'Password reset confirmed successfully for user ${params.identifier}',
-      );
       return Success(amplifyResult.toDomain());
     } on AuthException catch (e) {
-      _log.error(
-        'Error confirming password reset for user ${params.identifier}',
-        e,
-      );
+      _log.warn('Password recovery confirmation failed (${e.runtimeTypeName})');
       return Failure(AmplifyAuthExceptionHandler.handleException(e));
     }
   }

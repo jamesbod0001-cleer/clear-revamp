@@ -4,7 +4,7 @@ import 'package:cleer_ui/l10n/generated/ui_localizations.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 enum AppErrorStateVariant { page, card, minimal }
 
@@ -69,8 +69,8 @@ class _PageError extends StatelessWidget {
           children: [
             PhosphorIcon(
               isOffline
-                  ? PhosphorIcons.cloudSlash(.bold)
-                  : PhosphorIcons.warningCircle(),
+                  ? PhosphorIconsBold.cloudSlash
+                  : PhosphorIconsRegular.warningCircle,
               size: Dimens.size.s64,
               color: context.color.grey600,
             ),
@@ -123,8 +123,8 @@ class _CardError extends StatelessWidget {
         children: [
           PhosphorIcon(
             isOffline
-                ? PhosphorIcons.cloudSlash(.bold)
-                : PhosphorIcons.warningCircle(),
+                ? PhosphorIconsBold.cloudSlash
+                : PhosphorIconsRegular.warningCircle,
             color: context.color.grey800,
             size: Dimens.size.s24,
           ),
@@ -188,8 +188,8 @@ class _MinimalError extends StatelessWidget {
       children: [
         PhosphorIcon(
           isOffline
-              ? PhosphorIcons.cloudSlash(.bold)
-              : PhosphorIcons.warningCircle(),
+              ? PhosphorIconsBold.cloudSlash
+              : PhosphorIconsRegular.warningCircle,
           color: context.color.grey800,
           size: Dimens.size.s24,
         ),

@@ -19,12 +19,33 @@ void main() {
     var calls = 0;
     final sync = LiveRefreshController(refresh: () async { calls++; });
     sync.notify(); sync.notify(); sync.notify();
-    await tester.pump(const Duration(milliseconds: 160));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(calls, 0); // still collecting the burst
+    sync.notify();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(calls, 1);
     sync.pause(); sync.notify(); await sync.request();
     await tester.pump(const Duration(seconds: 6)); expect(calls, 1);
     sync.resume(); await tester.pump(); expect(calls, 2);
     sync.dispose(); await tester.pump(const Duration(seconds: 6)); expect(calls, 2);
+  });
+  testWidgets('slow reads do not accumulate periodic follow-up requests', (tester) async {
+    var reads = 0;
+    final blocked = Completer<void>();
+    final sync = LiveRefreshController(interval: const Duration(seconds: 1), refresh: () async {
+      reads++;
+      if (reads == 1) await blocked.future;
+    });
+    sync.start();
+    await tester.pump(const Duration(seconds: 1));
+    expect(reads, 1);
+    await tester.pump(const Duration(seconds: 8));
+    expect(reads, 1);
+    blocked.complete(); await tester.pump();
+    expect(reads, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(reads, 2);
+    sync.dispose();
   });
   test('failed refresh can recover and never exposes unhandled background errors', () async {
     var calls = 0, errors = 0;

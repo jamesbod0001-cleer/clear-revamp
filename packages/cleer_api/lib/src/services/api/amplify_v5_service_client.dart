@@ -8,15 +8,22 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'amplify_v5_service_client.g.dart';
 
-const _shipmentFields = 'id agreementId method status provider trackingUrl riderName riderPhone riderRef busCompany originPark destinationPark waybillNumber packingVideoKey meetupPlace { name address lat lng kind } meetupAt eta lastLat lastLng lastLocationAt deliveredAt confirmedAt';
-const _eventFields = 'id shipmentId agreementId type source note mediaKeys lat lng occurredAt hash';
-const _chatFields = 'id agreementId senderId kind body photo { key width height } flagged createdAt participants';
-const _disputeFields = 'createdAt id agreementId reason status stage respondentId raisedById respondBy decision decisionNote isLateClaim';
-const _storeFields = 'id ownerId handle name bio city whatsapp instagram status isRegisteredBusiness views';
-const _listingFields = 'id storefrontId ownerId title description price category photos { key } stock deliveryMethods active soldCount';
+const _shipmentFields =
+    'id agreementId method status provider trackingUrl riderName riderPhone riderRef busCompany originPark destinationPark waybillNumber packingVideoKey meetupPlace { name address lat lng kind } meetupAt eta lastLat lastLng lastLocationAt deliveredAt confirmedAt';
+const _eventFields =
+    'id shipmentId agreementId type source note mediaKeys lat lng occurredAt hash';
+const _chatFields =
+    'id agreementId senderId kind body photo { key width height } flagged createdAt participants';
+const _disputeFields =
+    'createdAt id agreementId reason status stage respondentId raisedById respondBy decision decisionNote isLateClaim';
+const _storeFields =
+    'id ownerId handle name bio city whatsapp instagram deliveryInfo returnsInfo hours createdAt status isRegisteredBusiness views';
+const _listingFields =
+    'id storefrontId ownerId title description price priceDropAmount priceDropEndsAt category collection tag photos { key } stock preOrderDeliveryDate bookingStartsAt deliveryMethods active soldCount videoKey boostedUntil bundleItems { listingId quantity }';
 
 @Riverpod(keepAlive: true)
-AmplifyV5ServiceClient amplifyV5ServiceClient(Ref ref) => AmplifyV5ServiceClient(api: ref.watch(amplifyAPIProvider));
+AmplifyV5ServiceClient amplifyV5ServiceClient(Ref ref) =>
+    AmplifyV5ServiceClient(api: ref.watch(amplifyAPIProvider));
 
 /// Raw GraphQL for the v5 custom operations + new models (no codegen model classes needed).
 /// Lambda errors arrive as "CODE|Human message" → BackendException(message, code).
@@ -24,14 +31,30 @@ class AmplifyV5ServiceClient {
   AmplifyV5ServiceClient({required APICategory api}) : _api = api;
   final APICategory _api;
 
-  Future<dynamic> _run(String doc, String root, [Map<String, dynamic> vars = const {}, bool mutation = false, APIAuthorizationType auth = APIAuthorizationType.userPools]) async {
-    final req = GraphQLRequest<String>(document: doc, variables: vars, authorizationMode: auth);
-    final res = mutation ? await _api.mutate(request: req).response : await _api.query(request: req).response;
+  Future<dynamic> _run(
+    String doc,
+    String root, [
+    Map<String, dynamic> vars = const {},
+    bool mutation = false,
+    APIAuthorizationType auth = APIAuthorizationType.userPools,
+  ]) async {
+    final req = GraphQLRequest<String>(
+      document: doc,
+      variables: vars,
+      authorizationMode: auth,
+    );
+    final res = mutation
+        ? await _api.mutate(request: req).response
+        : await _api.query(request: req).response;
     _check(res);
     final data = jsonDecode(res.data!) as Map<String, dynamic>;
     var v = data[root];
     // AWSJSON from a Lambda returning JSON.stringify arrives encoded more than once.
-    while (v is String && (v.startsWith('{') || v.startsWith('[') || v.startsWith('"') || v == 'null')) {
+    while (v is String &&
+        (v.startsWith('{') ||
+            v.startsWith('[') ||
+            v.startsWith('"') ||
+            v == 'null')) {
       v = jsonDecode(v);
     }
     return v;
@@ -39,117 +62,345 @@ class AmplifyV5ServiceClient {
 
   void _check(GraphQLResponse<String> res) {
     if (res.errors.isEmpty && res.data != null) return;
-    final raw = res.errors.isNotEmpty ? res.errors.first.message : 'Empty response';
+    final raw = res.errors.isNotEmpty
+        ? res.errors.first.message
+        : 'Empty response';
     final i = raw.indexOf('|');
-    throw i > 0 ? BackendException(raw.substring(i + 1), code: raw.substring(0, i)) : BackendException(raw);
+    throw i > 0
+        ? BackendException(raw.substring(i + 1), code: raw.substring(0, i))
+        : BackendException(raw);
   }
 
-  Stream<Map<String, dynamic>> _sub(String doc, String root, Map<String, dynamic> vars) async* {
-    await for (final event in _api.subscribe(GraphQLRequest<String>(document: doc, variables: vars, authorizationMode: APIAuthorizationType.userPools))) {
+  Stream<Map<String, dynamic>> _sub(
+    String doc,
+    String root,
+    Map<String, dynamic> vars,
+  ) async* {
+    await for (final event in _api.subscribe(
+      GraphQLRequest<String>(
+        document: doc,
+        variables: vars,
+        authorizationMode: APIAuthorizationType.userPools,
+      ),
+    )) {
       _check(event);
       final value = (jsonDecode(event.data!) as Map)[root];
       if (value is Map) yield Map<String, dynamic>.from(value);
     }
   }
 
-  Future<List<Map<String, dynamic>>> _list(String document, String root, Map<String, dynamic> variables) async {
+  Future<List<Map<String, dynamic>>> _list(
+    String document,
+    String root,
+    Map<String, dynamic> variables,
+  ) async {
     final items = <Map<String, dynamic>>[];
     String? token;
     do {
-      final page = await _run(document, root, {...variables, 'nextToken': token});
-      items.addAll(List<Map<String, dynamic>>.from((page as Map)['items'] ?? []));
+      final page = await _run(document, root, {
+        ...variables,
+        'nextToken': token,
+      });
+      items.addAll(
+        List<Map<String, dynamic>>.from((page as Map)['items'] ?? []),
+      );
       token = page['nextToken'] as String?;
     } while (token != null);
     return items;
   }
 
   // ---- limits / identity ----
-  Future<Map<String, dynamic>> getAccountLimit() async => Map<String, dynamic>.from(await _run(
-      r'query { getAccountLimit { tier limit used remaining nextTier nextLimit } }', 'getAccountLimit'));
+  Future<Map<String, dynamic>>
+  getAccountLimit() async => Map<String, dynamic>.from(
+    await _run(
+      r'query { getAccountLimit { tier limit used remaining nextTier nextLimit } }',
+      'getAccountLimit',
+    ),
+  );
 
-  Future<Map<String, dynamic>> verifyIdentity(String nin, String selfieKey, [String idType = 'NIN']) async => Map<String, dynamic>.from(await _run(
+  Future<Map<String, dynamic>> verifyIdentity(
+    String nin,
+    String selfieKey, [
+    String idType = 'NIN',
+  ]) async => Map<String, dynamic>.from(
+    await _run(
       r'mutation V($nin: String!, $selfieKey: String!, $idType: String) { verifyIdentity(nin: $nin, selfieKey: $selfieKey, idType: $idType) { status reason legalFirstName legalLastName attemptsLeft } }',
-      'verifyIdentity', {'nin': nin, 'selfieKey': selfieKey, 'idType': idType}, true));
+      'verifyIdentity',
+      {'nin': nin, 'selfieKey': selfieKey, 'idType': idType},
+      true,
+    ),
+  );
 
-  Future<Map<String, dynamic>> lookupBusiness(String type, String number) async => Map<String, dynamic>.from(await _run(
+  Future<Map<String, dynamic>> lookupBusiness(
+    String type,
+    String number,
+  ) async => Map<String, dynamic>.from(
+    await _run(
       r'query L($type: String!, $number: String!) { lookupBusiness(type: $type, number: $number) { found registeredName registryStatus type number nameOnRecord } }',
-      'lookupBusiness', {'type': type, 'number': number}));
+      'lookupBusiness',
+      {'type': type, 'number': number},
+    ),
+  );
 
-  Future<Map<String, dynamic>> submitBusiness(String type, String number, String role, List<String> keys) async => Map<String, dynamic>.from(await _run(
-      r'mutation S($type: String!, $number: String!, $role: String!, $keys: [String]!) { submitBusinessVerification(type: $type, number: $number, role: $role, documentKeys: $keys) { id type number registeredName status reviewNote } }',
-      'submitBusinessVerification', {'type': type, 'number': number, 'role': role, 'keys': keys}, true));
+  Future<Map<String, dynamic>> submitBusiness(
+    String type,
+    String number,
+    String role,
+    String businessName,
+    List<String> keys,
+  ) async => Map<String, dynamic>.from(
+    await _run(
+      r'mutation S($type: String!, $number: String!, $role: String!, $name: String!, $keys: [String]!) { submitBusinessVerification(type: $type, number: $number, role: $role, businessName: $name, documentKeys: $keys) { id type number registeredName status reviewNote } }',
+      'submitBusinessVerification',
+      {'type': type, 'number': number, 'role': role, 'name': businessName, 'keys': keys},
+      true,
+    ),
+  );
 
-  Future<List<Map<String, dynamic>>> businessVerificationsByUser(String userId) async {
-    final r = await _run(r'query B($userId: ID!) { businessVerificationsByUser(userId: $userId, sortDirection: DESC) { items { id type number registeredName status reviewNote } } }', 'businessVerificationsByUser', {'userId': userId});
+  Future<List<Map<String, dynamic>>> businessVerificationsByUser(
+    String userId,
+  ) async {
+    final r = await _run(
+      r'query B($userId: ID!) { businessVerificationsByUser(userId: $userId, sortDirection: DESC) { items { id type number registeredName status reviewNote } } }',
+      'businessVerificationsByUser',
+      {'userId': userId},
+    );
     return List<Map<String, dynamic>>.from(r['items']);
   }
 
   // ---- delivery ----
-  Future<Map<String, dynamic>> deliveryAction(String agreementId, String action, Map<String, dynamic> payload) async => Map<String, dynamic>.from(await _run(
+  Future<Map<String, dynamic>> deliveryAction(
+    String agreementId,
+    String action,
+    Map<String, dynamic> payload,
+  ) async => Map<String, dynamic>.from(
+    await _run(
       r'mutation D($agreementId: ID!, $action: String!, $payload: AWSJSON) { deliveryAction(agreementId: $agreementId, action: $action, payload: $payload) }',
-      'deliveryAction', {'agreementId': agreementId, 'action': action, 'payload': jsonEncode(payload)}, true));
+      'deliveryAction',
+      {
+        'agreementId': agreementId,
+        'action': action,
+        'payload': jsonEncode(payload),
+      },
+      true,
+    ),
+  );
 
   Stream<Map<String, dynamic>> onShipmentUpdate(String agreementId) => _sub(
-      'subscription S(\$f: ModelSubscriptionShipmentFilterInput) { onUpdateShipment(filter: \$f) { $_shipmentFields } }', 'onUpdateShipment', {'f': {'agreementId': {'eq': agreementId}}});
+    'subscription S(\$f: ModelSubscriptionShipmentFilterInput) { onUpdateShipment(filter: \$f) { $_shipmentFields } }',
+    'onUpdateShipment',
+    {
+      'f': {
+        'agreementId': {'eq': agreementId},
+      },
+    },
+  );
   Stream<Map<String, dynamic>> onShipmentCreate(String agreementId) => _sub(
-      'subscription S(\$f: ModelSubscriptionShipmentFilterInput) { onCreateShipment(filter: \$f) { $_shipmentFields } }', 'onCreateShipment', {'f': {'agreementId': {'eq': agreementId}}});
+    'subscription S(\$f: ModelSubscriptionShipmentFilterInput) { onCreateShipment(filter: \$f) { $_shipmentFields } }',
+    'onCreateShipment',
+    {
+      'f': {
+        'agreementId': {'eq': agreementId},
+      },
+    },
+  );
   Stream<Map<String, dynamic>> onDeliveryEvent(String agreementId) => _sub(
-      'subscription E(\$f: ModelSubscriptionDeliveryEventFilterInput) { onCreateDeliveryEvent(filter: \$f) { $_eventFields } }', 'onCreateDeliveryEvent', {'f': {'agreementId': {'eq': agreementId}}});
+    'subscription E(\$f: ModelSubscriptionDeliveryEventFilterInput) { onCreateDeliveryEvent(filter: \$f) { $_eventFields } }',
+    'onCreateDeliveryEvent',
+    {
+      'f': {
+        'agreementId': {'eq': agreementId},
+      },
+    },
+  );
 
   // ---- disputes ----
-  Future<Map<String, dynamic>> disputeAction(String disputeId, String action, Map<String, dynamic> payload) async {
-    final r = await _run(r'mutation X($disputeId: ID!, $action: String!, $payload: AWSJSON) { disputeAction(disputeId: $disputeId, action: $action, payload: $payload) }',
-        'disputeAction', {'disputeId': disputeId, 'action': action, 'payload': jsonEncode(payload)}, true);
+  Future<Map<String, dynamic>> disputeAction(
+    String disputeId,
+    String action,
+    Map<String, dynamic> payload,
+  ) async {
+    final r = await _run(
+      r'mutation X($disputeId: ID!, $action: String!, $payload: AWSJSON) { disputeAction(disputeId: $disputeId, action: $action, payload: $payload) }',
+      'disputeAction',
+      {
+        'disputeId': disputeId,
+        'action': action,
+        'payload': jsonEncode(payload),
+      },
+      true,
+    );
     return Map<String, dynamic>.from(r is Map ? r : {'ok': true});
   }
-  Future<List<Map<String, dynamic>>> disputesByAgreement(String agreementId) async {
-    final rows = await _list('query Q(\$a: ID!, \$nextToken: String) { disputesByAgreementId(agreementId: \$a, nextToken: \$nextToken) { items { $_disputeFields } nextToken } }', 'disputesByAgreementId', {'a': agreementId});
-    rows.sort((a, b) => (a['createdAt'] as String? ?? '').compareTo(b['createdAt'] as String? ?? ''));
+
+  Future<List<Map<String, dynamic>>> disputesByAgreement(
+    String agreementId,
+  ) async {
+    final rows = await _list(
+      'query Q(\$a: ID!, \$nextToken: String) { disputesByAgreementId(agreementId: \$a, nextToken: \$nextToken) { items { $_disputeFields } nextToken } }',
+      'disputesByAgreementId',
+      {'a': agreementId},
+    );
+    rows.sort(
+      (a, b) => (a['createdAt'] as String? ?? '').compareTo(
+        b['createdAt'] as String? ?? '',
+      ),
+    );
     return rows;
   }
+
   Future<List<Map<String, dynamic>>> evidence(String disputeId) => _list(
-    r'query Q($d: ID!, $nextToken: String) { evidenceByDispute(disputeId: $d, sortDirection: ASC, nextToken: $nextToken) { items { id side kind key note createdAt } nextToken } }', 'evidenceByDispute', {'d': disputeId});
+    r'query Q($d: ID!, $nextToken: String) { evidenceByDispute(disputeId: $d, sortDirection: ASC, nextToken: $nextToken) { items { id side kind key note createdAt } nextToken } }',
+    'evidenceByDispute',
+    {'d': disputeId},
+  );
   Future<List<Map<String, dynamic>>> disputeMessages(String disputeId) => _list(
-    r'query Q($d: ID!, $nextToken: String) { messagesByDispute(disputeId: $d, sortDirection: ASC, nextToken: $nextToken) { items { id senderId senderRole senderName body createdAt } nextToken } }', 'messagesByDispute', {'d': disputeId});
+    r'query Q($d: ID!, $nextToken: String) { messagesByDispute(disputeId: $d, sortDirection: ASC, nextToken: $nextToken) { items { id senderId senderRole senderName body createdAt } nextToken } }',
+    'messagesByDispute',
+    {'d': disputeId},
+  );
   Stream<Map<String, dynamic>> onDisputeMessage(String disputeId) => _sub(
-      r'subscription S($f: ModelSubscriptionDisputeMessageFilterInput) { onCreateDisputeMessage(filter: $f) { id senderId senderRole senderName body createdAt } }', 'onCreateDisputeMessage', {'f': {'disputeId': {'eq': disputeId}}});
+    r'subscription S($f: ModelSubscriptionDisputeMessageFilterInput) { onCreateDisputeMessage(filter: $f) { id senderId senderRole senderName body createdAt } }',
+    'onCreateDisputeMessage',
+    {
+      'f': {
+        'disputeId': {'eq': disputeId},
+      },
+    },
+  );
 
   // ---- storefront ----
-  Future<Map<String, dynamic>> storefrontEligibility() async => Map<String, dynamic>.from(await _run(
-      r'query { getStorefrontEligibility { eligible ninVerified completedCount trustScore lostDisputes missing } }', 'getStorefrontEligibility'));
-  Future<Map<String, dynamic>> storefrontAction(String action, Map<String, dynamic> payload) async {
-    final r = await _run(r'mutation S($action: String!, $payload: AWSJSON) { storefrontAction(action: $action, payload: $payload) }', 'storefrontAction', {'action': action, 'payload': jsonEncode(payload)}, true);
+  Future<Map<String, dynamic>>
+  storefrontEligibility() async => Map<String, dynamic>.from(
+    await _run(
+      r'query { getStorefrontEligibility { eligible ninVerified completedCount trustScore lostDisputes missing } }',
+      'getStorefrontEligibility',
+    ),
+  );
+  Future<Map<String, dynamic>> storefrontAction(
+    String action,
+    Map<String, dynamic> payload,
+  ) async {
+    final r = await _run(
+      r'mutation S($action: String!, $payload: AWSJSON) { storefrontAction(action: $action, payload: $payload) }',
+      'storefrontAction',
+      {'action': action, 'payload': jsonEncode(payload)},
+      true,
+    );
     return Map<String, dynamic>.from(r is Map ? r : {'ok': true});
   }
-  Future<Map<String, dynamic>?> storefrontBy(String field, String key, String value) async {
-    final r = await _run('query Q(\$v: ${field == 'storefrontByOwner' ? 'ID' : 'String'}!) { $field($key: \$v) { items { $_storeFields listings { items { $_listingFields } } } } }', field, {'v': value}, false,
-        field == 'storefrontByHandle' ? APIAuthorizationType.apiKey : APIAuthorizationType.userPools);
+
+  Future<Map<String, dynamic>?> storefrontBy(
+    String field,
+    String key,
+    String value,
+  ) async {
+    final r = await _run(
+      'query Q(\$v: ${field == 'storefrontByOwner' ? 'ID' : 'String'}!) { $field($key: \$v) { items { $_storeFields listings { items { $_listingFields } } } } }',
+      field,
+      {'v': value},
+      false,
+      field == 'storefrontByHandle'
+          ? APIAuthorizationType.apiKey
+          : APIAuthorizationType.userPools,
+    );
     final items = List<Map<String, dynamic>>.from(r['items']);
     return items.isEmpty ? null : items.first;
   }
 
   // ---- v2–v4 growth (referrals, payment links, promos, ratings, link security, support) ----
-  Future<dynamic> growth(String action, Map<String, dynamic> payload) =>
-      _run(r'mutation G($action: String!, $payload: AWSJSON) { growthAction(action: $action, payload: $payload) }', 'growthAction', {'action': action, 'payload': jsonEncode(payload)}, true);
+  Future<dynamic> growth(String action, Map<String, dynamic> payload) => _run(
+    r'mutation G($action: String!, $payload: AWSJSON) { growthAction(action: $action, payload: $payload) }',
+    'growthAction',
+    {'action': action, 'payload': jsonEncode(payload)},
+    true,
+  );
+
   /// Signed-out safe (API key).
-  Future<dynamic> publicLookup(String kind, Map<String, dynamic> params) =>
-      _run(r'query P($kind: String!, $params: AWSJSON) { publicLookup(kind: $kind, params: $params) }', 'publicLookup', {'kind': kind, 'params': jsonEncode(params)}, false, APIAuthorizationType.apiKey);
-  Future<Map<String, dynamic>> askSupportAgent(String threadId, String message, [Map<String, dynamic>? context]) async => Map<String, dynamic>.from(await _run(
-      r'mutation S($threadId: ID!, $message: String!, $context: AWSJSON) { askSupportAgent(threadId: $threadId, message: $message, context: $context) }', 'askSupportAgent', {'threadId': threadId, 'message': message, if (context != null) 'context': jsonEncode(context)}, true));
+  Future<dynamic> publicLookup(String kind, Map<String, dynamic> params) {
+    if (kind.startsWith('emailSignup')) {
+      final suffix = kind.substring('emailSignup'.length);
+      final action = suffix[0].toLowerCase() + suffix.substring(1);
+      return _run(
+        r'mutation EmailSignup($action: String!, $input: AWSJSON) { emailSignup(action: $action, input: $input) }',
+        'emailSignup',
+        {'action': action, 'input': jsonEncode(params)},
+        true,
+        APIAuthorizationType.apiKey,
+      );
+    }
+    return _run(
+      r'query P($kind: String!, $params: AWSJSON) { publicLookup(kind: $kind, params: $params) }',
+      'publicLookup',
+      {'kind': kind, 'params': jsonEncode(params)},
+      false,
+      APIAuthorizationType.apiKey,
+    );
+  }
+
+  Future<Map<String, dynamic>> askSupportAgent(
+    String threadId,
+    String message, [
+    Map<String, dynamic>? context,
+  ]) async => Map<String, dynamic>.from(
+    await _run(
+      r'mutation S($threadId: ID!, $message: String!, $context: AWSJSON) { askSupportAgent(threadId: $threadId, message: $message, context: $context) }',
+      'askSupportAgent',
+      {
+        'threadId': threadId,
+        'message': message,
+        if (context != null) 'context': jsonEncode(context),
+      },
+      true,
+    ),
+  );
   Stream<Map<String, dynamic>> onSupportMessage(String threadId) => _sub(
-      r'subscription S($f: ModelSubscriptionSupportMessageFilterInput) { onCreateSupportMessage(filter: $f) { id threadId sender senderName text attachmentKey createdAt } }', 'onCreateSupportMessage', {'f': {'threadId': {'eq': threadId}}});
+    r'subscription S($f: ModelSubscriptionSupportMessageFilterInput) { onCreateSupportMessage(filter: $f) { id threadId sender senderName text attachmentKey createdAt } }',
+    'onCreateSupportMessage',
+    {
+      'f': {
+        'threadId': {'eq': threadId},
+      },
+    },
+  );
 
   // ---- account (exit survey) ----
-  Future<Map<String, dynamic>> accountAction(String action, Map<String, dynamic> payload) async {
-    final r = await _run(r'mutation A($action: String!, $payload: AWSJSON) { accountAction(action: $action, payload: $payload) }', 'accountAction', {'action': action, 'payload': jsonEncode(payload)}, true);
+  Future<Map<String, dynamic>> accountAction(
+    String action,
+    Map<String, dynamic> payload,
+  ) async {
+    final r = await _run(
+      r'mutation A($action: String!, $payload: AWSJSON) { accountAction(action: $action, payload: $payload) }',
+      'accountAction',
+      {'action': action, 'payload': jsonEncode(payload)},
+      true,
+    );
     return Map<String, dynamic>.from(r is Map ? r : {'ok': true});
   }
 
   // ---- chat ----
   Future<List<Map<String, dynamic>>> chat(String agreementId) => _list(
-    'query Q(\$a: ID!, \$nextToken: String) { messagesByAgreement(agreementId: \$a, sortDirection: ASC, nextToken: \$nextToken, limit: 200) { items { $_chatFields } nextToken } }', 'messagesByAgreement', {'a': agreementId});
-  Future<Map<String, dynamic>> sendChat(Map<String, dynamic> input) async => Map<String, dynamic>.from(await _run(
-      'mutation C(\$input: CreateAgreementMessageInput!) { createAgreementMessage(input: \$input) { $_chatFields } }', 'createAgreementMessage', {'input': input}, true));
+    'query Q(\$a: ID!, \$nextToken: String) { messagesByAgreement(agreementId: \$a, sortDirection: ASC, nextToken: \$nextToken, limit: 200) { items { $_chatFields } nextToken } }',
+    'messagesByAgreement',
+    {'a': agreementId},
+  );
+  Future<Map<String, dynamic>> sendChat(
+    Map<String, dynamic> input,
+  ) async => Map<String, dynamic>.from(
+    await _run(
+      'mutation C(\$input: CreateAgreementMessageInput!) { createAgreementMessage(input: \$input) { $_chatFields } }',
+      'createAgreementMessage',
+      {'input': input},
+      true,
+    ),
+  );
   Stream<Map<String, dynamic>> onChat(String agreementId) => _sub(
-      'subscription S(\$f: ModelSubscriptionAgreementMessageFilterInput) { onCreateAgreementMessage(filter: \$f) { $_chatFields } }', 'onCreateAgreementMessage', {'f': {'agreementId': {'eq': agreementId}}});
+    'subscription S(\$f: ModelSubscriptionAgreementMessageFilterInput) { onCreateAgreementMessage(filter: \$f) { $_chatFields } }',
+    'onCreateAgreementMessage',
+    {
+      'f': {
+        'agreementId': {'eq': agreementId},
+      },
+    },
+  );
 }

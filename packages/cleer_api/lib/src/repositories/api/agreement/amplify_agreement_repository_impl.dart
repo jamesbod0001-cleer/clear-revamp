@@ -54,15 +54,17 @@ class AmplifyAgreementRepositoryImpl
             'Checking shortCode uniqueness: $currentCode (Attempt ${attempts + 1})',
           );
 
-          // Check if the code is already taken
-          final existing = await _amplifyAgreementServiceClient
+          // Check the code and fetch the server time together: one round trip less on slow networks.
+          final existingFuture = _amplifyAgreementServiceClient
               .queryAgreementByShortCode(currentCode);
+          final serverTimeFuture = _amplifyAgreementServiceClient
+              .getServerTime();
+          final existing = await existingFuture;
 
           if (existing != null && existing.items.isEmpty) {
             log.info('ShortCode is unique. Proceeding with creation.');
 
-            final serverTime = await _amplifyAgreementServiceClient
-                .getServerTime();
+            final serverTime = await serverTimeFuture;
             // Map and Create
             final response = await _amplifyAgreementServiceClient
                 .createAgreement(
@@ -97,6 +99,30 @@ class AmplifyAgreementRepositoryImpl
   }
 
   @override
+  Future<ResultDart<Agreement, DataFailure>> createAndPublishAgreement(
+    Agreement agreement, {
+    required Map<String, dynamic> options,
+    List<({String name, double amount, DateTime releaseDate})> milestones = const [],
+  }) async {
+    return await performDataOperation<Agreement>(
+      operation: () async {
+        final result = await _amplifyAgreementServiceClient.createAndPublishAgreement(
+          agreement.toAmplify(),
+          options: options,
+          milestones: [
+            for (final m in milestones)
+              {'name': m.name, 'amount': m.amount, 'expectedReleaseDate': TemporalDate(m.releaseDate).format()},
+          ],
+        );
+        final status = result['status'] == 'AWAITING_FUNDING' ? AgreementStatus.awaitingFunding : AgreementStatus.awaitingRecipient;
+        return agreement.copyWith(id: result['id'] as String, shortCode: result['shortCode'] as String, status: status);
+      },
+      operationName: 'CreateAndPublishAgreement',
+      targetId: agreement.shortCode,
+    );
+  }
+
+  @override
   Future<ResultDart<Agreement, DataFailure>> getAgreement(String id) async {
     return await performDataOperation<Agreement>(
       operation: () async {
@@ -114,6 +140,7 @@ class AmplifyAgreementRepositoryImpl
   Future<ResultDart<Agreement, DataFailure>> updateAgreement(
     Agreement agreement, {
     required String currentUserId,
+    bool readBack = true,
   }) async {
     return await performDataOperation<Agreement>(
       operation: () async {
@@ -122,6 +149,7 @@ class AmplifyAgreementRepositoryImpl
           agreement.copyWith(lastUpdatedBy: currentUserId).toAmplify(),
         );
         log.info(response.createdAt.toString());
+        if (!readBack) return agreement.copyWith(lastUpdatedBy: currentUserId);
         return (await _withContext([(await _amplifyAgreementServiceClient.queryAgreement(
           response.id,
         )).toDomain()])).single;
@@ -221,13 +249,22 @@ class AmplifyAgreementRepositoryImpl
 
   @override
   Future<ResultDart<AgreementPreview, DataFailure>> getAgreementPreview(
-    String shortCode,
-  ) async {
+    String shortCode, {
+    String? unlockCode,
+  }) async {
     return await performDataOperation<AgreementPreview>(
       operation: () async {
         final response = await _amplifyAgreementServiceClient
-            .getAgreementPreviewData(shortCode);
-        return response.toDomain();
+            .getAgreementPreviewData(shortCode, unlockCode: unlockCode);
+        final extra = _amplifyAgreementServiceClient.lastPreviewJson;
+        return response.toDomain().copyWith(
+          amountRange: extra['amountRange'] as String?,
+          lockedToMasked: extra['lockedToMasked'] as String?,
+          isInvitee: extra['isInvitee'] == true,
+          initiatorTrust: (extra['initiatorTrust'] as num?)?.toInt(),
+          initiatorCompleted: (extra['initiatorCompleted'] as num?)?.toInt(),
+          fundsSecured: extra['fundsSecured'] == true,
+        );
       },
       operationName: 'GetAgreementPreviewData',
       targetId: shortCode,

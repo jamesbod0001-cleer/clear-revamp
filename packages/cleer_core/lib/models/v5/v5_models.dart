@@ -1,3 +1,5 @@
+import '../../config/app_config.dart';
+
 // v5 domain models (plain immutable classes, JSON from AppSync). Export from cleer_core.dart:
 //   export 'models/v5/v5_models.dart';
 //   export 'src/repositories/api/v5/v5_repositories.dart';
@@ -106,12 +108,19 @@ class Place {
 }
 
 class Shipment {
-  const Shipment({required this.id, required this.agreementId, required this.method, required this.status, this.provider, this.trackingUrl, this.riderName, this.riderPhone, this.riderRef,
-      this.busCompany, this.originPark, this.destinationPark, this.waybillNumber, this.hasPackingVideo = false, this.meetupPlace, this.meetupAt, this.eta, this.lastLat, this.lastLng, this.lastLocationAt, this.deliveredAt, this.confirmedAt});
+  const Shipment({required this.id, required this.agreementId, required this.method, required this.status, this.provider, this.trackingUrl, this.externalTracking = false, this.destinationCountry, this.riderName, this.riderPhone, this.riderRef,
+      this.busCompany, this.originPark, this.destinationPark, this.waybillNumber, this.hasPackingVideo = false, this.meetupPlace, this.meetupAt, this.riderPhoneType, this.busPlate, this.busDriverPhone, this.busAgentPhone, this.meetupWaitMinutes, this.meetupFlexible = true, this.eta, this.lastLat, this.lastLng, this.lastLocationAt, this.deliveredAt, this.confirmedAt});
   final String id, agreementId;
   final DeliveryMethod method;
   final ShipmentStatus status;
+  final bool externalTracking;
+  final String? destinationCountry;
   final String? provider, trackingUrl, riderName, riderPhone, riderRef, busCompany, originPark, destinationPark, waybillNumber;
+  /// SMART (SMS link), BASIC (USSD and SMS) or VOICE (Cleer calls the rider).
+  final String? riderPhoneType;
+  final String? busPlate, busDriverPhone, busAgentPhone;
+  final int? meetupWaitMinutes;
+  final bool meetupFlexible;
   final bool hasPackingVideo;
   final Place? meetupPlace;
   final DateTime? meetupAt, eta, lastLocationAt, deliveredAt, confirmedAt;
@@ -122,10 +131,12 @@ class Shipment {
 
   factory Shipment.fromJson(Map<String, dynamic> j) => Shipment(
         id: j['id'], agreementId: j['agreementId'], method: deliveryMethodFrom(j['method']), status: shipmentStatusFrom(j['status']),
-        provider: j['provider'], trackingUrl: j['trackingUrl'], riderName: j['riderName'], riderPhone: j['riderPhone'], riderRef: j['riderRef'],
+        provider: j['provider'], trackingUrl: j['trackingUrl'], externalTracking: j['externalTracking'] == true, destinationCountry: j['destinationCountry'], riderName: j['riderName'], riderPhone: j['riderPhone'], riderRef: j['riderRef'],
         busCompany: j['busCompany'], originPark: j['originPark'], destinationPark: j['destinationPark'], waybillNumber: j['waybillNumber'],
         hasPackingVideo: j['packingVideoKey'] != null || j['hasPackingVideo'] == true,
         meetupPlace: j['meetupPlace'] == null ? null : Place.fromJson(Map<String, dynamic>.from(j['meetupPlace'])), meetupAt: _dt(j['meetupAt']),
+        riderPhoneType: j['riderPhoneType'], busPlate: j['busPlate'], busDriverPhone: j['busDriverPhone'], busAgentPhone: j['busAgentPhone'],
+        meetupWaitMinutes: (j['meetupWaitMinutes'] as num?)?.toInt(), meetupFlexible: j['meetupFlexible'] != false,
         eta: _dt(j['eta']), lastLat: _dn(j['lastLat']), lastLng: _dn(j['lastLng']), lastLocationAt: _dt(j['lastLocationAt']),
         deliveredAt: _dt(j['deliveredAt']), confirmedAt: _dt(j['confirmedAt']));
 }
@@ -145,6 +156,7 @@ class DeliveryEvent {
         'DELIVERED' => 'Courier marked delivered', 'CODE_CONFIRMED' => 'Handover code confirmed', 'BUYER_CONFIRMED' => 'Buyer confirmed receipt',
         'PACKING_PHOTO' => 'Packing photos', 'PACKING_VIDEO' => 'Packing video', 'WAYBILL' => 'Waybill uploaded', 'HANDOVER_PHOTO' => 'Handover photo',
         'MEETUP_SET' => 'Meetup arranged', 'MEETUP_CHECKIN' => 'Checked in at meetup', 'MEETUP_CHECKLIST' => 'Item checked', 'ISSUE' => 'Problem reported',
+        'RIDER_PHOTO' => 'Rider photo', 'MEETUP_LATE' => 'Running late', 'NOT_ARRIVED' => 'Buyer says not arrived yet',
         'FAILED' => 'Delivery failed', 'CANCELLED' => 'Delivery cancelled', 'ADMIN_NOTE' => 'Note from Cleer', _ => type };
   String get sourceText => switch (source) {
         'COURIER_API' => 'Courier', 'RIDER_USSD' => 'Rider · USSD', 'RIDER_SMS' => 'Rider · SMS', 'RIDER_VOICE' => 'Rider · call', 'RIDER_WEB' => 'Rider · web',
@@ -152,11 +164,13 @@ class DeliveryEvent {
 }
 
 class CourierQuote {
-  const CourierQuote({required this.provider, required this.serviceName, required this.price, required this.quoteId, this.etaHours});
+  const CourierQuote({required this.provider, required this.serviceName, required this.price, required this.quoteId, this.etaHours, this.quoteToken});
   final String provider, serviceName, quoteId;
   final double price;
   final double? etaHours;
-  factory CourierQuote.fromJson(Map<String, dynamic> j) => CourierQuote(provider: j['provider'], serviceName: j['serviceName'], price: _d(j['price']), quoteId: j['quoteId'], etaHours: _dn(j['etaHours']));
+  /// Server signature binding this quote's price and addresses. Booking sends it back unchanged.
+  final String? quoteToken;
+  factory CourierQuote.fromJson(Map<String, dynamic> j) => CourierQuote(provider: j['provider'], serviceName: j['serviceName'], price: _d(j['price']), quoteId: j['quoteId'], etaHours: _dn(j['etaHours']), quoteToken: j['quoteToken'] as String?);
 }
 
 // ---------- Disputes ----------
@@ -197,28 +211,49 @@ class StorefrontEligibility {
 }
 
 class StoreListing {
-  const StoreListing({required this.id, required this.title, required this.price, required this.category, this.description, this.photoKeys = const [], this.stock, this.deliveryMethods = const [], this.active = true, this.soldCount = 0});
+  const StoreListing({required this.id, required this.title, required this.price, required this.category, this.description, this.preOrderDeliveryDate, this.bookingStartsAt, this.priceDropAmount, this.priceDropEndsAt, this.photoKeys = const [], this.stock, this.deliveryMethods = const [], this.active = true, this.soldCount = 0, this.collection, this.tag, this.bundleItems = const [], this.videoKey, this.boostedUntil});
+  /// Paid boost end. Shown first in Find a product until then.
+  final DateTime? boostedUntil;
+  /// Short product video in the seller's shop folder.
+  final String? videoKey;
   final String id, title, category;
-  final String? description;
+  /// A bundle: (listing id, how many) of each item inside. Empty for an ordinary listing.
+  final List<({String listingId, int quantity})> bundleItems;
+  bool get isBundle => bundleItems.length >= 2;
+  /// The seller's own shelf (Phones, Laptops…) and a short label shown on the card (UK used…).
+  final String? collection, tag;
+  final String? description, preOrderDeliveryDate, bookingStartsAt, priceDropEndsAt;
+  final double? priceDropAmount;
+
+  double priceAt(DateTime now) {
+    final ends = DateTime.tryParse(priceDropEndsAt ?? '');
+    final reduced = priceDropAmount;
+    return reduced != null && ends != null && ends.isAfter(now) ? reduced : price;
+  }
   final double price;
   final List<String> photoKeys, deliveryMethods;
   final int? stock;
   final bool active;
   final int soldCount;
-  factory StoreListing.fromJson(Map<String, dynamic> j) => StoreListing(id: j['id'], title: j['title'], price: _d(j['price']), category: j['category'] ?? 'physical_goods', description: j['description'],
-      photoKeys: ((j['photos'] as List?) ?? []).map((p) => (p as Map)['key'] as String).toList(), stock: j['stock'], deliveryMethods: _sl(j['deliveryMethods']), active: j['active'] != false, soldCount: j['soldCount'] ?? 0);
+  factory StoreListing.fromJson(Map<String, dynamic> j) => StoreListing(id: j['id'], title: j['title'], price: _d(j['price']), priceDropAmount: (j['priceDropAmount'] as num?)?.toDouble(), priceDropEndsAt: j['priceDropEndsAt'] as String?, category: j['category'] ?? 'physical_goods', description: j['description'],
+      photoKeys: ((j['photos'] as List?) ?? []).map((p) => (p as Map)['key'] as String).toList(), stock: j['stock'], preOrderDeliveryDate: j['preOrderDeliveryDate'] as String?, bookingStartsAt: j['bookingStartsAt'] as String?, deliveryMethods: _sl(j['deliveryMethods']), active: j['active'] != false, soldCount: j['soldCount'] ?? 0, collection: j['collection'] as String?, tag: j['tag'] as String?,
+      videoKey: j['videoKey'] as String?,
+      boostedUntil: DateTime.tryParse('${j['boostedUntil'] ?? ''}'),
+      bundleItems: [for (final b in (j['bundleItems'] as List? ?? const [])) (listingId: '${(b as Map)['listingId']}', quantity: (b['quantity'] as num?)?.toInt() ?? 1)]);
 }
 
 class Storefront {
-  const Storefront({required this.id, required this.ownerId, required this.handle, required this.name, required this.status, this.bio, this.city, this.whatsapp, this.instagram, this.isRegisteredBusiness = false, this.views = 0, this.listings = const []});
+  const Storefront({required this.id, required this.ownerId, required this.handle, required this.name, required this.status, this.bio, this.city, this.whatsapp, this.instagram, this.isRegisteredBusiness = false, this.verifiedSellerName, this.views = 0, this.listings = const [], this.deliveryInfo, this.returnsInfo, this.hours, this.createdAt});
   final String id, ownerId, handle, name, status;
-  final String? bio, city, whatsapp, instagram;
+  final String? deliveryInfo, returnsInfo, hours;
+  final DateTime? createdAt;
+  final String? bio, city, whatsapp, instagram, verifiedSellerName;
   final bool isRegisteredBusiness;
   final int views;
   final List<StoreListing> listings;
-  String get url => 'https://cleer.ng/s/$handle';
+  String get url => '${AppConfig.publicBaseUrl}/s/$handle';
   bool get isLive => status == 'LIVE';
-  factory Storefront.fromJson(Map<String, dynamic> j, [List<StoreListing> listings = const []]) => Storefront(id: j['id'], ownerId: j['ownerId'], handle: j['handle'], name: j['name'], status: j['status'] ?? 'DRAFT', bio: j['bio'], city: j['city'], whatsapp: j['whatsapp'], instagram: j['instagram'], isRegisteredBusiness: j['isRegisteredBusiness'] == true, views: j['views'] ?? 0, listings: listings);
+  factory Storefront.fromJson(Map<String, dynamic> j, [List<StoreListing> listings = const []]) => Storefront(id: j['id'], ownerId: j['ownerId'], handle: j['handle'], name: j['name'], status: j['status'] ?? 'DRAFT', bio: j['bio'], city: j['city'], whatsapp: j['whatsapp'], instagram: j['instagram'], isRegisteredBusiness: j['isRegisteredBusiness'] == true, verifiedSellerName: j['verifiedSellerName'] as String?, views: j['views'] ?? 0, listings: listings, deliveryInfo: j['deliveryInfo'] as String?, returnsInfo: j['returnsInfo'] as String?, hours: j['hours'] as String?, createdAt: _dt(j['createdAt']));
 }
 
 // ---------- Chat ----------

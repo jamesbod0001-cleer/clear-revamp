@@ -8,7 +8,7 @@ class AppConfig {
   static bool get isLive => environment == 'main';
 
   /// Host used in links people share. Testing links must lead back to the testing site.
-  static String get publicHost => environment == 'testing' ? 'testing.cleerpayments.com' : 'cleer.ng';
+  static String get publicHost => environment == 'testing' ? 'testing.cleerpayments.com' : 'cleerpayments.com';
   static String get publicBaseUrl => 'https://$publicHost';
 
   /// Base for links back into the running app; testing must never point at another environment.

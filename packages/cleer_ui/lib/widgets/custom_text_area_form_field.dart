@@ -2,7 +2,7 @@ import 'package:cleer_ui/enums/text_form_field_variant.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 
 class CustomTextAreaFormField extends StatefulWidget {
@@ -137,7 +137,7 @@ class _CustomTextAreaFormFieldState extends State<CustomTextAreaFormField> {
               Gap(Dimens.spacing.sp4),
               Row(
                 children: [
-                  PhosphorIcon(PhosphorIcons.warning(.bold), color: context.color.error, size: Dimens.size.s16),
+                  PhosphorIcon(PhosphorIconsBold.warning, color: context.color.error, size: Dimens.size.s16),
                   Gap(Dimens.spacing.sp4),
                   Expanded(
                     child: Text(state.errorText ?? '', style: context.typo.bodyMedium.copyWith(color: context.color.error)),

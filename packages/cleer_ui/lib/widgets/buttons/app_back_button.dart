@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AppBackButton extends StatelessWidget {
   const AppBackButton({super.key, this.onPressed});
@@ -16,7 +16,7 @@ class AppBackButton extends StatelessWidget {
         minimumSize: Size(0, 0),
       ),
       onPressed: onPressed ?? () => context.pop(),
-      icon: PhosphorIcon(PhosphorIcons.arrowLeft()),
+      icon: PhosphorIcon(PhosphorIconsRegular.arrowLeft),
     );
   }
 }

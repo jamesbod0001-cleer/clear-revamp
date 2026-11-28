@@ -164,6 +164,19 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     'preDisputeStatus', 'completionCountedAt', 'payoutHold', 'payoutHoldReason', 'payoutAttemptsBase', 'splitRefundDone',
   };
 
+  /// One server call: create the draft, save options and milestones, publish. The server sets the caller,
+  /// participants, status and timestamps and applies the same rules as the separate calls.
+  Future<Map<String, dynamic>> createAndPublishAgreement(
+    Agreement agreement, {
+    required Map<String, dynamic> options,
+    required List<Map<String, dynamic>> milestones,
+  }) async {
+    final base = ModelMutations.create(agreement, authorizationMode: APIAuthorizationType.userPools);
+    final input = Map<String, dynamic>.from(base.variables['input'] as Map? ?? const {})
+      ..removeWhere((k, _) => serverOwnedFields.contains(k) || k == 'id' || k == 'createdAt' || k == 'updatedAt');
+    return sendClientWriteForResult(_amplifyAPI, 'createAgreement', {'agreement': input, 'options': options, 'milestones': milestones});
+  }
+
   Future<Agreement> updateAgreement(Agreement agreement) async {
     final base = ModelMutations.update(
       agreement,
@@ -344,10 +357,13 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     return _amplifyAPI.subscribe(subscriptionRequest);
   }
 
-  Future<AgreementPreview> getAgreementPreviewData(String shortCode) async {
+  /// The raw preview JSON from the last [getAgreementPreviewData] call, for fields newer than the generated model.
+  Map<String, dynamic> lastPreviewJson = const {};
+
+  Future<AgreementPreview> getAgreementPreviewData(String shortCode, {String? unlockCode}) async {
     const String document = '''
-      query GetAgreementPreview(\$shortCode: String!) {
-        getAgreementPreview(shortCode: \$shortCode) {
+      query GetAgreementPreview(\$shortCode: String!, \$unlockCode: String) {
+        getAgreementPreview(shortCode: \$shortCode, unlockCode: \$unlockCode) {
           shortCode
           amount
           currency
@@ -364,12 +380,13 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
           recipientAccountName
           recipientAccountNumber
           milestones { id name amount order expectedReleaseDate }
+          amountRange lockedToMasked isInvitee initiatorTrust initiatorCompleted fundsSecured
         }
       }
     ''';
     final request = GraphQLRequest<String>(
       document: document,
-      variables: {'shortCode': shortCode},
+      variables: {'shortCode': shortCode, 'unlockCode': ?unlockCode},
       // Signed in: the server needs to know who is asking, to recognise the invited number.
       // Signed out: API key, so links open without login.
       authorizationMode: (await Amplify.Auth.fetchAuthSession()).isSignedIn ? APIAuthorizationType.userPools : APIAuthorizationType.apiKey,
@@ -394,6 +411,7 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
       throw BackendException('Agreement not found.', code: 'NotFound');
     }
 
+    lastPreviewJson = Map<String, dynamic>.from(previewData as Map);
     return AgreementPreview.fromJson(previewData as Map<String, dynamic>);
   }
 

@@ -7,7 +7,7 @@ import 'package:cleer_core/utils/validators/phone_validator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 
 class CustomTextFormField extends StatefulWidget {
@@ -102,7 +102,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
           ? IconButton(
               onPressed: () => setState(() => obscureText = !obscureText),
               icon: PhosphorIcon(
-                obscureText ? PhosphorIcons.eye() : PhosphorIcons.eyeClosed(),
+                obscureText ? PhosphorIconsRegular.eye : PhosphorIconsRegular.eyeClosed,
                 color: context.color.blue700,
               ),
             )
@@ -184,7 +184,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               Row(
                 children: [
                   PhosphorIcon(
-                    PhosphorIcons.warning(.bold),
+                    PhosphorIconsBold.warning,
                     color: context.color.error,
                     size: Dimens.size.s16,
                   ),

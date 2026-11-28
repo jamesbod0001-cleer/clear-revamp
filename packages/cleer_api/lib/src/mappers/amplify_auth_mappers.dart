@@ -161,6 +161,7 @@ extension UserAttributeExtractor on List<AuthUserAttribute> {
       firstName: firstName,
       lastName: lastName,
       phoneNumber: phoneNumber,
+      isPhoneVerified: firstWhereOrNull((attr) => attr.userAttributeKey == AuthUserAttributeKey.phoneNumberVerified)?.value == 'true',
       email: email,
       isEmailVerified: isEmailVerified == null
           ? null

@@ -2,7 +2,7 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/l10n/generated/ui_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// Gap 07 — badge is now tappable ([onTap] opens TrustScoreExplainerSheet)
 /// and has an [onDark] variant for the new hero card.
@@ -30,12 +30,12 @@ class TrustScoreBadge extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              PhosphorIcon(PhosphorIcons.shootingStar(PhosphorIconsStyle.duotone), color: fg, size: Dimens.size.s16),
+              PhosphorIcon(PhosphorIconsDuotone.shootingStar, color: fg, size: Dimens.size.s16),
               Gap(Dimens.spacing.sp4),
               Text('$score', style: context.typo.bodySmall.copyWith(color: fg, letterSpacing: 0, height: 1.5)),
               if (onTap != null) ...[
                 Gap(Dimens.spacing.sp4),
-                PhosphorIcon(PhosphorIcons.info(PhosphorIconsStyle.bold), color: fg.withValues(alpha: .7), size: 12),
+                PhosphorIcon(PhosphorIconsBold.info, color: fg.withValues(alpha: .7), size: 12),
               ],
             ],
           ),

@@ -118,7 +118,13 @@ class AmplifyFlutterwaveRepositoryImpl
           idempotencyKey,
         );
 
-        return response.data.toDomain(userId);
+        return Customer(
+          id: response.data,
+          cleerId: userId,
+          firstName: params.firstName,
+          lastName: params.lastName,
+          phoneNumber: params.phoneNumber,
+        );
       },
     );
   }

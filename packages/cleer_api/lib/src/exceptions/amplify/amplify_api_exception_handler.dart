@@ -15,6 +15,9 @@ class AmplifyApiExceptionHandler {
 
     // 2. Check for standard AWS / AppSync / DynamoDB errors
     switch (code) {
+      case "BANK_ACCOUNT_ALREADY_LINKED":
+      case "BANK_OWNER_REQUIRED":
+        return DataFailure.unknown(code: code, message: message);
       case "UnauthorizedException":
       case "NotAuthorizedException":
         return const DataFailure.unauthorizedException();

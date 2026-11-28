@@ -22,31 +22,15 @@ class AmplifyUserRepositoryImpl
   Future<ResultDart<User, DataFailure>> getOrCreateUserProfile(
     User user,
   ) async {
-    return await performDataOperation<User>(
-      operation: () async {
-        final response = await _amplifyUserServiceClient.queryUser(user.id);
-        return response.toDomain();
-      },
-      operationName: 'GetUserProfile',
+    // syncProfile reads current Cognito attributes on the server, including for
+    // existing customers. Clients cannot promote protected verification fields.
+    return performDataOperation<User>(
+      operation: () async => (await _amplifyUserServiceClient.createUser(
+        user.toAmplify(),
+      )).toDomain(),
+      operationName: 'SyncUserProfile',
       targetId: user.id,
-    ).flatMapError((failure) async {
-      if (failure is! NotFound) {
-        log.error('Permanent failure during getOrCreateUserProfile: $failure');
-        return Failure(failure);
-      }
-
-      log.info('User profile does not exist. Creating now...');
-      return await performDataOperation<User>(
-        operation: () async {
-          final response = await _amplifyUserServiceClient.createUser(
-            user.toAmplify(),
-          );
-          return response.toDomain();
-        },
-        operationName: 'CreateUserProfile',
-        targetId: user.id,
-      );
-    });
+    );
   }
 
   @override

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:go_router/go_router.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class CustomBottomSheet extends StatelessWidget {
   const CustomBottomSheet({
@@ -78,7 +78,7 @@ class CustomBottomSheet extends StatelessWidget {
                   minimumSize: const Size(0, 0),
                 ),
                 onPressed: () => context.pop(),
-                icon: PhosphorIcon(PhosphorIcons.x()),
+                icon: PhosphorIcon(PhosphorIconsRegular.x),
               ),
             ),
             Gap(Dimens.spacing.sp24),

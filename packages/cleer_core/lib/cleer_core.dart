@@ -90,3 +90,5 @@ export 'src/params/flutterwave/resolve_account_params.dart';
 export 'src/params/storage/process_image_params.dart';
 export 'src/params/storage/upload_file_params.dart';
 export 'src/params/media/pick_files_params.dart';
+
+export 'utils/sms_consent_context.dart';

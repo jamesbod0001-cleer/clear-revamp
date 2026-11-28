@@ -46,6 +46,9 @@ abstract final class CleerRules {
   static const int referralMinTransaction = 10000;
   static const int referralFriendDiscount = 500;
 
+  // Guarantee: the most Cleer repays on one deal when the buyer or seller followed the steps.
+  static const int guaranteeCapPerDeal = 2000000;
+
   // Diaspora
   static const int bankCheckAmount = 50;
 

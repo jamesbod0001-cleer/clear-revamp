@@ -6,7 +6,7 @@ abstract interface class KycRepository {
   Future<ResultDart<AccountLimit, DataFailure>> getAccountLimit();
   Future<ResultDart<IdentityResult, DataFailure>> verifyIdentity({required String nin, required String selfieKey, String idType = 'NIN'});
   Future<ResultDart<BusinessLookup, DataFailure>> lookupBusiness({required String type, required String number});
-  Future<ResultDart<BusinessVerificationInfo, DataFailure>> submitBusiness({required String type, required String number, required String role, required List<String> documentKeys});
+  Future<ResultDart<BusinessVerificationInfo, DataFailure>> submitBusiness({required String type, required String number, required String role, required String businessName, required List<String> documentKeys});
   Future<ResultDart<List<BusinessVerificationInfo>, DataFailure>> myBusinessVerifications(String userId);
   /// pause | resume | claimOffer | contactSupport | close — returns {ok, message}.
   Future<ResultDart<Map<String, dynamic>, DataFailure>> accountAction(String action, [Map<String, dynamic> payload = const {}]);

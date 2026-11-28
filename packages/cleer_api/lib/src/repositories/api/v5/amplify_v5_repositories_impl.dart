@@ -35,13 +35,13 @@ class AmplifyKycRepository with AmplifyApiRepositoryMixin implements KycReposito
       performDataOperation(operation: () async => AccountLimit.fromJson(await _c.getAccountLimit()), operationName: 'GetAccountLimit');
   @override
   Future<ResultDart<IdentityResult, DataFailure>> verifyIdentity({required String nin, required String selfieKey, String idType = 'NIN'}) => performDataOperation(
-      operation: () async => IdentityResult.fromJson(await _c.verifyIdentity(nin, selfieKey, idType)), operationName: 'VerifyIdentity', timeoutDuration: const Duration(seconds: 35));
+      operation: () async => IdentityResult.fromJson(await _c.verifyIdentity(nin, selfieKey, idType)), operationName: 'VerifyIdentity', timeoutDuration: const Duration(seconds: 45));
   @override
   Future<ResultDart<BusinessLookup, DataFailure>> lookupBusiness({required String type, required String number}) =>
       performDataOperation(operation: () async => BusinessLookup.fromJson(await _c.lookupBusiness(type, number)), operationName: 'LookupBusiness', timeoutDuration: const Duration(seconds: 25));
   @override
-  Future<ResultDart<BusinessVerificationInfo, DataFailure>> submitBusiness({required String type, required String number, required String role, required List<String> documentKeys}) =>
-      performDataOperation(operation: () async => BusinessVerificationInfo.fromJson(await _c.submitBusiness(type, number, role, documentKeys)), operationName: 'SubmitBusiness', timeoutDuration: const Duration(seconds: 25));
+  Future<ResultDart<BusinessVerificationInfo, DataFailure>> submitBusiness({required String type, required String number, required String role, required String businessName, required List<String> documentKeys}) =>
+      performDataOperation(operation: () async => BusinessVerificationInfo.fromJson(await _c.submitBusiness(type, number, role, businessName, documentKeys)), operationName: 'SubmitBusiness', timeoutDuration: const Duration(seconds: 40));
   @override
   Future<ResultDart<List<BusinessVerificationInfo>, DataFailure>> myBusinessVerifications(String userId) => performDataOperation(
       operation: () async => (await _c.businessVerificationsByUser(userId)).map(BusinessVerificationInfo.fromJson).toList(), operationName: 'MyBusinessVerifications');
@@ -106,7 +106,19 @@ class AmplifyStorefrontRepository with AmplifyApiRepositoryMixin implements Stor
       performDataOperation<Box<Storefront?>>(operation: () async => Box(_map(await _c.storefrontBy('storefrontByOwner', 'ownerId', ownerId))), operationName: 'MyStore');
   @override
   Future<ResultDart<Box<Storefront?>, DataFailure>> byHandle(String handle) async =>
-      performDataOperation<Box<Storefront?>>(operation: () async => Box(_map(await _c.storefrontBy('storefrontByHandle', 'handle', handle.toLowerCase()))), operationName: 'StoreByHandle');
+      performDataOperation<Box<Storefront?>>(operation: () async {
+        final key = handle.toLowerCase();
+        final store = await _c.storefrontBy('storefrontByHandle', 'handle', key);
+        if (store == null) return const Box(null);
+        final result = await _c.publicLookup('sellerProfile', {'handle': key}) as Map?;
+        final profile = result?['profile'] as Map?;
+        return Box(_map({
+          ...store,
+          if (profile?['active'] == false) 'status': 'SUSPENDED' else if (result?['available'] != true) 'status': 'PAUSED',
+          'isRegisteredBusiness': profile?['level'] == 'BUSINESS',
+          if (profile?['verified'] == true) 'verifiedSellerName': profile?['name'],
+        }));
+      }, operationName: 'StoreByHandle');
   @override
   Future<ResultDart<Map<String, dynamic>, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]) =>
       performDataOperation(operation: () => _c.storefrontAction(action, payload), operationName: 'Store.$action');

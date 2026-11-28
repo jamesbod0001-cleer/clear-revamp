@@ -10,12 +10,15 @@ class LiveChangesService {
   Stream<Map<String, dynamic>> watch() {
     late StreamController<Map<String, dynamic>> controller;
     StreamSubscription<GraphQLResponse<String>>? subscription;
+    // Only a re-established connection can have missed events. The first connection opens while screens are
+    // already loading, so signalling it made every screen download its data twice.
+    var established = false;
     controller = StreamController(onListen: () {
       try {
         subscription = api.subscribe(GraphQLRequest<String>(
           document: 'subscription Live { onCreateLiveChange { id kind entityId agreementId createdAt } }',
           authorizationMode: APIAuthorizationType.userPools,
-        ), onEstablished: () { if (!controller.isClosed) controller.add({'kind': 'RECONNECTED'}); }).listen((event) {
+        ), onEstablished: () { if (established && !controller.isClosed) controller.add({'kind': 'RECONNECTED'}); established = true; }).listen((event) {
           if (controller.isClosed) return;
           try {
             if (event.errors.isNotEmpty) { controller.addError(StateError('Live updates interrupted')); return; }

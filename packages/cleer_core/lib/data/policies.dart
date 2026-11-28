@@ -73,10 +73,10 @@ const policies = <String, PolicyDoc>{
     PolicySection('Trusted person on the ground', body: 'If you’re abroad, name someone in Nigeria to receive and check a delivery. They get an SMS link, check the item, then give the rider your handover code. They can report a problem with photos, and can release the money only if you allow it. They only ever see that one delivery.'),
     PolicySection('Evidence that protects you', body: 'A handover code, courier tracking, a park photo or an unboxing video settles disputes fastest. For bus park pickups, film yourself opening the parcel at the park; without it, a person reviews the case, which usually takes 72h.'),
   ]),
-  'links': PolicyDoc('links', 'Payment links & storefronts', 'Selling through cleer.ng', '30 Oct 2026', 1, [
-    PolicySection('How they work', body: 'Payment links and your cleer.ng storefront let buyers pay you from Instagram, WhatsApp, a website or ads. Every payment goes into escrow, the same as a normal agreement.'),
+  'links': PolicyDoc('links', 'Payment links & storefronts', 'Selling through cleerpayments.com', '30 Oct 2026', 1, [
+    PolicySection('How they work', body: 'Payment links and your cleerpayments.com storefront let buyers pay you from Instagram, WhatsApp, a website or ads. Every payment goes into escrow, the same as a normal agreement.'),
     PolicySection('Your responsibilities', bullets: ['Describe items honestly with your own photos.', 'Keep prices and stock up to date.', 'Only list items you’re allowed to sell.']),
-    PolicySection('Link safety', body: 'Real Cleer links start with cleer.ng. Buyers can paste any link into “Verify a link” to check it.'),
+    PolicySection('Link safety', body: 'Real Cleer links start with cleerpayments.com. Buyers can paste any link into “Verify a link” to check it.'),
   ]),
   'levels': PolicyDoc('levels', 'Seller badge & Cleer Levels', 'How levels and badges are earned and lost', '30 Oct 2026', 2, [
     PolicySection('Levels', bullets: ['Bronze · 1+ completed transaction: buyer protection and standard support.', 'Silver · 25+ completed, 0 lost disputes: standard 24h auto-release, 10% fee cashback, Silver badge.', 'Gold · 50+ completed, ID verified: 12h auto-release, 25% fee cashback, priority support, featured storefront.', 'Platinum · 200+ completed, business verified: lowest fees, a dedicated account manager, same-day dispute decisions.']),

@@ -5,11 +5,25 @@ class AmplifyAuthExceptionHandler {
   AmplifyAuthExceptionHandler._();
 
   static AuthFailure handleException(AuthException e) {
+    if (e.message.contains('SMS_CONSENT_REQUIRED'))
+      return const AuthFailure.unknown(code: 'SMS_CONSENT_REQUIRED');
+    if (e.message.contains('SMS_DESTINATION_NOT_READY'))
+      return const AuthFailure.unknown(code: 'SMS_DESTINATION_NOT_READY');
     switch (e.runtimeTypeName) {
+      case "LimitExceededException":
+      case "TooManyRequestsException":
+      case "TooManyFailedAttemptsException":
+        return const AuthFailure.unknown(code: 'AUTH_RATE_LIMITED');
+      case "CodeDeliveryFailureException":
+      case "InvalidSmsRoleAccessPolicyException":
+      case "InvalidEmailRoleAccessPolicyException":
+      case "UnexpectedLambdaException":
+        return const AuthFailure.unknown(code: 'AUTH_CODE_DELIVERY_UNAVAILABLE');
       case "InvalidPasswordException":
         return AuthFailure.invalidPasswordException();
       case "InvalidParameterException":
         return AuthFailure.invalidParameterException();
+      case "AliasExistsException":
       case "UsernameExistsException":
         return AuthFailure.usernameExistsException();
       case "ExpiredCodeException":

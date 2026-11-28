@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class BankPickerBottomSheet extends HookWidget {
   const BankPickerBottomSheet({
@@ -76,7 +76,7 @@ class BankPickerBottomSheet extends HookWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 PhosphorIcon(
-                  PhosphorIcons.x(.bold),
+                  PhosphorIconsBold.x,
                   size: Dimens.size.s20,
                   color: context.color.grey600,
                 ),

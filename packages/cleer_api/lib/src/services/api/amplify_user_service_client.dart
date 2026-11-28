@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:cleer_api/src/exceptions/backend_exception.dart';
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_api/src/models/User.dart';
@@ -27,12 +29,25 @@ class AmplifyUserServiceClient with ApiErrorChecker {
   }
 
   Future<User> createUser(User user) async {
-    final request = ModelMutations.create(
-      user,
+    final request = GraphQLRequest<String>(
+      document:
+          r'mutation SyncProfile($input: AWSJSON!) { clientWrite(action: "syncProfile", input: $input) }',
+      variables: {
+        'input': jsonEncode({'identityId': user.identityId}),
+      },
       authorizationMode: APIAuthorizationType.userPools,
     );
     final response = await _amplifyAPI.mutate(request: request).response;
-    return validateRequiredResponse(response);
+    if (response.errors.isNotEmpty || response.data == null)
+      throw BackendException(
+        'Unable to initialize your account. Please retry.',
+      );
+    dynamic value =
+        (jsonDecode(response.data!) as Map<String, dynamic>)['clientWrite'];
+    while (value is String) {
+      value = jsonDecode(value);
+    }
+    return User.fromJson(Map<String, dynamic>.from(value as Map));
   }
 
   Future<User> updateUser(User user) async {

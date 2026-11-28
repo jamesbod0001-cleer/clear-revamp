@@ -27,5 +27,13 @@ abstract class AgreementPreview with _$AgreementPreview {
     String? recipientAccountNumber,
 
     List<MilestonePreview>? milestones,
+
+    /// What a not-yet-verified visitor may see: a price band, the masked invited number and the sender's record.
+    String? amountRange,
+    String? lockedToMasked,
+    @Default(false) bool isInvitee,
+    int? initiatorTrust,
+    int? initiatorCompleted,
+    @Default(false) bool fundsSecured,
   }) = _AgreementPreview;
 }

@@ -3,17 +3,19 @@ import 'package:flutter/widgets.dart';
 
 /// Coalesces events, serializes reads, and reconciles missed events without overlapping requests.
 class LiveRefreshController {
-  LiveRefreshController({required this.refresh, this.interval = const Duration(seconds: 5), this.onError});
+  LiveRefreshController({required this.refresh, this.interval = const Duration(seconds: 5), this.debounce = const Duration(milliseconds: 1000), this.onError});
   final Future<void> Function() refresh;
   final Duration interval;
+  /// One action (e.g. creating an agreement) writes several records; waiting lets the burst cause one re-read.
+  final Duration debounce;
   final void Function(Object, StackTrace)? onError;
   Timer? _timer, _debounce;
   Future<void>? _flight;
   bool _active = true, _disposed = false, _again = false;
-  void start() { if (!_disposed && _active) _timer ??= Timer.periodic(interval, (_) => request()); }
+  void start() { if (!_disposed && _active) _timer ??= Timer.periodic(interval, (_) { if (_flight == null) request(); }); }
   void notify() {
     if (_disposed || !_active || _debounce != null) return;
-    _debounce = Timer(const Duration(milliseconds: 150), () { _debounce = null; request(); });
+    _debounce = Timer(debounce, () { _debounce = null; request(); });
   }
   Future<void> request() {
     if (_disposed || !_active) return Future.value();

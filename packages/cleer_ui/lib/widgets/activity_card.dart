@@ -5,7 +5,7 @@ import 'package:cleer_ui/generated/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 class ActivityCard extends StatelessWidget {
@@ -96,14 +96,14 @@ class ActivityCard extends StatelessWidget {
       case ActivityType.payment:
         color = context.color.successLight;
         icon = PhosphorIcon(
-          PhosphorIcons.moneyWavy(PhosphorIconsStyle.duotone),
+          PhosphorIconsDuotone.moneyWavy,
           color: context.color.success,
           size: Dimens.size.s24,
         );
       case ActivityType.delivery:
         color = AppColors.amberTint;
         icon = PhosphorIcon(
-          PhosphorIcons.truck(PhosphorIconsStyle.duotone),
+          PhosphorIconsDuotone.truck,
           color: context.color.warning,
           size: Dimens.size.s24,
         );
