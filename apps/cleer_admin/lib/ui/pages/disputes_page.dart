@@ -51,6 +51,7 @@ class DisputeDetailPage extends ConsumerWidget {
       child: AdminView(view: 'dispute', params: {'id': id}, builder: (context, d, refresh) {
         final dp = Map<String, dynamic>.from(d['dispute']);
         final a = Map<String, dynamic>.from(d['agreement'] ?? {});
+        final canRequest = s?.can('support.reply') == true;
         final open = dp['status'] != 'RESOLVED' && dp['status'] != 'DISMISSED';
         String side(String? uid) => uid == a['senderId'] ? tr.buyer : uid == a['recipientId'] ? tr.seller : tr.cleer;
         return ListView(children: [
@@ -67,15 +68,20 @@ class DisputeDetailPage extends ConsumerWidget {
             ]),
           ),
           const SizedBox(height: 12),
-          DisputeCopilot(disputeId: id),
+          DisputeCopilot(
+            disputeId: id,
+            onDraftRequest: open && canRequest
+                ? (draft) => _requestInfo(context, ref, refresh, draft: draft)
+                : null,
+          ),
           const SizedBox(height: 12),
           if (open) Section(title: tr.decide, child: Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton(onPressed: () async { if (await runAdminAction(context, ref, 'dispute.assign', {'disputeId': id})) refresh(); }, child: Text(tr.assignToMe)),
-            OutlinedButton(onPressed: () => _requestInfo(context, ref, refresh), child: Text(tr.requestInfo)),
+            if (canRequest) OutlinedButton(onPressed: () => _requestInfo(context, ref, refresh), child: Text(tr.requestInfo)),
             if (s?.can('dispute.decide') == true) ...[
-              FilledButton(onPressed: () async { if (await _decide(context, ref, 'RELEASE_TO_SELLER')) refresh(); }, child: Text(tr.releaseToSeller)),
+              if (d['reason'] != 'booking_no_show') FilledButton(onPressed: () async { if (await _decide(context, ref, 'RELEASE_TO_SELLER')) refresh(); }, child: Text(tr.releaseToSeller)),
               FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.error), onPressed: () async { if (await _decide(context, ref, 'REFUND_BUYER')) refresh(); }, child: Text(tr.refundBuyer)),
-              OutlinedButton(onPressed: () async { if (await _decide(context, ref, 'SPLIT')) refresh(); }, child: Text(tr.split)),
+              OutlinedButton(onPressed: () async { if (await _decide(context, ref, 'SPLIT', bookingNoShow: d['reason'] == 'booking_no_show')) refresh(); }, child: Text(d['reason'] == 'booking_no_show' ? tr.awardBookingDeposit : tr.split)),
             ],
           ])),
           const SizedBox(height: 12),
@@ -97,29 +103,34 @@ class DisputeDetailPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _requestInfo(BuildContext context, WidgetRef ref, VoidCallback refresh) async {
-    final c = TextEditingController();
-    const to = 'BOTH';
-    final ok = await showDialog<bool>(context: context, builder: (d) => StatefulBuilder(builder: (d, set) => AlertDialog(
-          title: Text(tr.requestInformation),
-          content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(tr.sentToBothPartiesAndAdded),
-            const SizedBox(height: 8),
-            TextField(controller: c, maxLines: 3, decoration: InputDecoration(hintText: tr.eGPleaseUploadAnUnboxing, border: OutlineInputBorder())),
-          ])),
-          actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr.cancel)), FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr.send))],
-        )));
-    if (ok == true && c.text.trim().isNotEmpty && context.mounted && await runAdminAction(context, ref, 'dispute.requestInfo', {'disputeId': id, 'body': c.text.trim(), 'to': to})) refresh();
+  Future<void> _requestInfo(
+    BuildContext context,
+    WidgetRef ref,
+    VoidCallback refresh, {
+    String? draft,
+  }) async {
+    final body = await showDialog<String>(
+      context: context,
+      builder: (_) => _EvidenceRequestDialog(draft: draft),
+    );
+    if (body == null || !context.mounted) return;
+    final sent = await runAdminAction(context, ref, 'dispute.requestInfo', {
+      'disputeId': id,
+      'body': body,
+      'to': 'BOTH',
+    });
+    if (sent && context.mounted) refresh();
   }
 
-  Future<bool> _decide(BuildContext context, WidgetRef ref, String decision) async {
-    int split = 50;
+  Future<bool> _decide(BuildContext context, WidgetRef ref, String decision, {bool bookingNoShow = false}) async {
+    int split = bookingNoShow ? 30 : 50;
     bool prohibited = false;
     final note = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (d) => StatefulBuilder(builder: (d, set) => AlertDialog(
           title: Text(switch (decision) { 'RELEASE_TO_SELLER' => tr.releaseToSeller, 'REFUND_BUYER' => tr.refundBuyer, _ => tr.splitFunds }),
           content: SizedBox(width: 440, child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (decision == 'SPLIT') Row(children: [Text(tr.toSeller), Expanded(child: Slider(value: split.toDouble(), min: 10, max: 90, divisions: 8, label: '$split%', onChanged: (v) => set(() => split = v.round()))), Text('$split%')]),
+            if (decision == 'SPLIT' && bookingNoShow) Text(tr.bookingDepositDecision),
+            if (decision == 'SPLIT' && !bookingNoShow) Row(children: [Text(tr.toSeller), Expanded(child: Slider(value: split.toDouble(), min: 10, max: 90, divisions: 8, label: '$split%', onChanged: (v) => set(() => split = v.round()))), Text('$split%')]),
             if (decision == 'REFUND_BUYER') CheckboxListTile(contentPadding: EdgeInsets.zero, value: prohibited, onChanged: (v) => set(() => prohibited = v ?? false), title: Text(tr.prohibitedItemListedByTheSeller), subtitle: Text(tr.buyerGetsThe2FeeBack)),
             TextField(controller: note, maxLines: 3, decoration: InputDecoration(labelText: tr.messageToBothParties, border: OutlineInputBorder())),
           ])),
@@ -127,5 +138,58 @@ class DisputeDetailPage extends ConsumerWidget {
         )));
     if (ok != true || !context.mounted) return false;
     return runAdminAction(context, ref, 'dispute.decide', {'disputeId': id, 'decision': decision, if (decision == 'SPLIT') 'splitPercentToSeller': split, if (decision == 'REFUND_BUYER') 'prohibited': prohibited, 'publicNote': note.text.trim().isEmpty ? null : note.text.trim()}, sensitive: true, confirmText: tr.recordDecisionCannotBeUndone);
+  }
+}
+
+class _EvidenceRequestDialog extends HookWidget {
+  const _EvidenceRequestDialog({this.draft});
+
+  final String? draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = useTextEditingController(text: draft);
+    useListenable(controller);
+    final body = controller.text.trim();
+    return AlertDialog(
+      scrollable: true,
+      title: Text(tr.requestInformation),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr.sentToBothPartiesAndAdded),
+            if (draft != null) ...[
+              const SizedBox(height: 8),
+              Text(tr.reviewEvidenceRequest),
+            ],
+            const SizedBox(height: 8),
+            TextField(
+              controller: controller,
+              maxLength: 1000,
+              maxLines: 5,
+              decoration: InputDecoration(
+                hintText: tr.eGPleaseUploadAnUnboxing,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr.cancel),
+        ),
+        FilledButton(
+          onPressed: body.isEmpty || body.length > 1000
+              ? null
+              : () => Navigator.pop(context, body),
+          child: Text(tr.send),
+        ),
+      ],
+    );
   }
 }

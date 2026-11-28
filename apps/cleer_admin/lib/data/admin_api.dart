@@ -126,11 +126,14 @@ final viewProvider = StreamProvider.autoDispose.family<dynamic, String>((ref, ke
       final data = await ref.read(adminApiProvider).query(view, params);
       if (!controller.isClosed) controller.add(data);
     } catch (e, st) { if (!controller.isClosed) controller.addError(e, st); }
-  }, interval: const Duration(seconds: 10));
+  }, interval: const Duration(seconds: 60), debounce: Duration(milliseconds: view == 'overview' ? 1000 : 150)); // live events refresh promptly; the timer only reconciles missed changes
   LiveRefreshLifecycle? lifecycle;
   if (automatic) {
     lifecycle = LiveRefreshLifecycle(refresh);
-    ref.listen(adminLiveChangesProvider, (_, __) => refresh.notify());
+    ref.listen(adminLiveChangesProvider, (_, next) {
+      final kind = next.value?['kind'];
+      if (view != 'overview' || kind == null || const ['RECONNECTED', 'Agreement', 'Transaction', 'User', 'Dispute', 'IdentityVerification', 'ExceptionCase'].contains(kind)) refresh.notify();
+    });
   }
   ref.onDispose(() { lifecycle?.dispose(); refresh.dispose(); controller.close(); });
   controller.onListen = () => refresh.request();

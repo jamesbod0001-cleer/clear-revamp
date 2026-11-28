@@ -83,6 +83,15 @@ class UserDetailPage extends ConsumerWidget {
             OutlinedButton(onPressed: () => runAdminAction(context, ref, 'user.signOutAll', {'userId': id}, sensitive: true, confirmText: tr.endAllSessions), child: Text(tr.signOutEverywhere)),
           ])),
           const SizedBox(height: 12),
+          Builder(builder: (context) {
+            final st = d['storefront'] == null ? null : Map<String, dynamic>.from(d['storefront']);
+            return Section(title: tr.storefrontSection, trailing: st == null ? null : Pill('${st['status']}', tone: toneFor(st['status'])), child: st == null ? Text(tr.noStorefront) : Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('${st['name']} · ${tr.storefrontHandle('${st['handle']}')}'),
+              if (s?.can('account.actions') == true && st['status'] != 'SUSPENDED') FilledButton(style: FilledButton.styleFrom(backgroundColor: AppColors.error), onPressed: () async { if (await runAdminAction(context, ref, 'store.suspend', {'userId': id}, sensitive: true, confirmText: tr.suspendStorefrontConfirm)) refresh(); }, child: Text(tr.suspendStorefront)),
+              if (s?.can('account.actions') == true && st['status'] == 'SUSPENDED') OutlinedButton(onPressed: () async { if (await runAdminAction(context, ref, 'store.restore', {'userId': id}, sensitive: true, confirmText: tr.restoreStorefrontConfirm)) refresh(); }, child: Text(tr.restoreStorefront)),
+            ]));
+          }),
+          const SizedBox(height: 12),
           Section(title: tr.identityChecks, child: Column(children: [
             for (final v in List<Map>.from(d['verifications']))
               ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(tr.nin('${v['ninLast4']}', '${v['status']}')), subtitle: Text('${v['failureReason'] ?? ''} · ${when(v['createdAt'])}'), trailing: Pill('${v['status']}', tone: toneFor(v['status']))),

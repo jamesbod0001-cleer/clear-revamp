@@ -11,7 +11,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 final _roles = ['SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS', 'SUPERVISOR', 'SUPER_ADMIN'];
 final _skills = [tr.disputes, tr.payouts, tr.general, tr.fraud, tr.kycCac, tr.refunds, tr.escalations];
 final _limits = [0, 500000, 1000000, 5000000];
-final _perms = ['support.reply', 'account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'payout.retry', 'risk.manage', 'delivery.manage', 'data.export', 'pii.reveal'];
+final _perms = ['customers.read', 'support.reply', 'account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'payout.retry', 'risk.manage', 'delivery.manage', 'data.export', 'pii.reveal'];
 
 /// People (roles, skills, refund limits, suspend/deactivate), approvals (four-eyes), audit log, insider-risk.
 class TeamPage extends HookConsumerWidget {

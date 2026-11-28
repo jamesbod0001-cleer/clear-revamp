@@ -1,3 +1,4 @@
+import 'package:cleer_admin/ui/pages/customers_page.dart';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/ui/pages/cancellations_page.dart';
 import 'package:cleer_admin/ui/pages/access_security_page.dart';
@@ -33,6 +34,7 @@ class NavItem {
 final navItems = [
   NavItem('/overview', 'Overview', Icons.space_dashboard_outlined, null),
   NavItem('/access', 'Access & security', Icons.admin_panel_settings_outlined, null),
+  NavItem('/customers', 'Customers', Icons.people_outline, 'customers.read'),
   NavItem('/transactions', 'Transactions', Icons.swap_horiz, null),
   NavItem('/disputes', 'Disputes', Icons.gavel_outlined, 'support.reply'),
   NavItem('/cancellations', 'Cancellations', Icons.undo, 'refund.issue'),
@@ -58,6 +60,9 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
           builder: (context, state, child) => AdminShell(location: state.uri.path, child: child),
           routes: [
             GoRoute(path: '/overview', builder: (_, __) => OverviewPage()),
+            GoRoute(path: '/customers', builder: (_, __) => const CustomersPage(), routes: [
+              GoRoute(path: ':id', builder: (_, s) => CustomerJourneyPage(id: s.pathParameters['id']!)),
+            ]),
             GoRoute(path: '/access', builder: (_, __) => const AccessSecurityPage()),
             GoRoute(path: '/transactions', builder: (_, __) => TransactionsPage(), routes: [
               GoRoute(path: ':id', builder: (_, s) => TransactionDetailPage(id: s.pathParameters['id']!)),
