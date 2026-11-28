@@ -1,13 +1,13 @@
 // PDF receipts + statements for the web reference app (jsPDF via esm.sh, no build step).
-// Core fonts have no ₦ glyph, so PDFs print "NGN 1,150,000". The Flutter app embeds Rethink Sans and prints ₦.
+// Core fonts have no ₦ glyph, so PDFs print "NGN 1,150,000". The Flutter app also uses NGN for consistent embedded-font rendering.
 import { jsPDF } from 'https://esm.sh/jspdf@2.5.2';
 
 const NAVY = [3, 5, 81], INK = [28, 33, 28], MUTED = [109, 113, 109], LINE = [230, 232, 235], OK = [0, 88, 51];
-export const ngn = n => 'NGN ' + Math.round(Math.abs(n || 0)).toLocaleString('en-NG');
+export const ngn = n => 'NGN ' + Math.abs(n || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function header(doc, title, sub) {
   doc.setFont('helvetica', 'bold').setFontSize(20).setTextColor(...NAVY).text('Cleer', 40, 56);
-  doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...MUTED).text('Escrow payments · cleer.ng', 40, 70);
+  doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...MUTED).text('Escrow payments · cleerpayments.com', 40, 70);
   doc.setFont('helvetica', 'bold').setFontSize(14).setTextColor(...INK).text(title, 555, 56, { align: 'right' });
   doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...MUTED).text(sub, 555, 70, { align: 'right' });
 }

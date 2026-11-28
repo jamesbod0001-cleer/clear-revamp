@@ -20,13 +20,13 @@ V4 bank transfer and USSD do not require v3 credentials. Hosted cards are option
 
 Backend deployment requires an explicit `CLEER_TESTING_PAYMENT_MODE=sandbox|live` so a future deployment cannot silently change payment rails. Live deployments set `AMPLIFY_DATA_BUSINESS_ENV=prod`. Customer IDs are isolated by payment environment; old unscoped IDs are not reused. Existing testing financial rows must be reviewed before switching rails.
 
-## One merchant webhook URL
+## Existing merchant configuration remains unchanged
 
-The merchant dashboard accepts a single URL. A testing-owned payment webhook gateway validates the v4 HMAC signature and forwards the original raw body and signature to both existing main and testing webhook functions. Each backend resolves only its own records. The main backend and its direct webhook URL remain intact. A failed delivery returns 503 so the provider retries rather than dropping either environment's update. Requests cannot choose destinations or redirect delivery to another host.
+The current instruction is to reuse main's existing v4 configuration in testing without changing main or the Flutterwave dashboard. The validated credentials were already copied into testing-only secret parameters. Do not change the merchant webhook URL or main resources.
 
-The main destination is `MAIN_FLUTTERWAVE_WEBHOOK_URL`, and the testing destination is linked to the deployed testing webhook. Live testing synthesis requires the main destination to be supplied. The deployed main signature-secret SSM reference was resolved and verified to match testing's copied live hash.
+Local testing deployments now force `FLW_SHARED_WEBHOOK_ENABLED=false` and discard `MAIN_FLUTTERWAVE_WEBHOOK_URL`. The gateway ignores even a saved main destination unless shared routing is explicitly enabled. Live testing synthesis no longer requires a main webhook URL. These local changes have not been deployed.
 
-Real payment initiation is held with `FLW_PAYMENTS_READY=false` until the merchant URL is changed to the tested shared gateway. The hold is enforced for collections and referral withdrawals and reflected in checkout. After merchant cutover is confirmed, set `FLW_PAYMENTS_READY=true` on client-write, flutterwave-proxy, growth-action and public-lookup and persist that setting for subsequent deployments. The full real-payment, settlement, release and refund cycle remains a customer-authorized live acceptance check; mocked tests and synthetic webhook delivery do not prove bank settlement.
+Copying OAuth credentials does not copy notification delivery: the merchant's single existing webhook still points to main, whose handler looks up main's own records. Testing cannot assume those notifications update its isolated records. Real payment initiation remains held with `FLW_PAYMENTS_READY=false` pending a separately implemented and verified testing reconciliation path or independently configured merchant notifications. Do not release that hold solely because authentication succeeds. Shared webhook cutover is no longer the requested approach.
 
 ## Verification
 
@@ -34,6 +34,6 @@ Earlier deployed checks used suppressed-message temporary identities with extern
 
 Official references: [v4 card flow](https://developer.flutterwave.com/v4.0/docs/charging-a-card), [v4 environments](https://developer.flutterwave.com/v4.0/docs/environments), and [webhooks](https://developer.flutterwave.com/v4.0/docs/webhooks).
 
-## Deployed v4 gateway verification
+## Historical deployed gateway verification (not adopted)
 
-The shared URL is `https://t4cr7wuqex4louaxijrura4eda0eccam.lambda-url.eu-west-1.on.aws/`. A signed synthetic event with an unknown payment reference received HTTP 200 only after both existing backend handlers acknowledged it. Invalid signatures returned 401. The deployed public configuration reports live v4, bank transfer and USSD, hosted cards disabled, and payment initiation held until merchant cutover. No charge or transfer was initiated. Testing's payment webhook timeout was increased from three to fifteen seconds to allow its provider-verification and database requests to complete within the gateway's twenty-second delivery deadline.
+Before the instruction to preserve the existing merchant configuration, the shared gateway was deployed at `https://t4cr7wuqex4louaxijrura4eda0eccam.lambda-url.eu-west-1.on.aws/`. A signed synthetic event with an unknown payment reference received HTTP 200 only after both existing backend handlers acknowledged it. Invalid signatures returned 401. The deployed public configuration reports live v4, bank transfer and USSD, hosted cards disabled, and payment initiation held. The merchant dashboard was not changed; do not replace its URL with this gateway under the current instruction. No charge or transfer was initiated. Testing's payment webhook timeout was increased from three to fifteen seconds to allow its provider-verification and database requests to complete within the gateway's twenty-second delivery deadline.

@@ -42,6 +42,9 @@ export const gatewayFee = amount => Math.round(amount * RULES.fees.gatewayRate *
 
 // ---------------- v7 · cancellation fee policy (mirror of amplify/functions/shared/rules.ts) ----------------
 export const FEE_POLICY = Object.freeze({
+  RETAINER_EXPIRED:    { feeToBuyer: true,  recoverFromSeller: false, label: 'Retainer month ended' },
+  BOOKING_EXPIRED:     { feeToBuyer: true,  recoverFromSeller: false, label: 'Appointment already started' },
+  STOCK_UNAVAILABLE:   { feeToBuyer: true,  recoverFromSeller: false, label: 'Item sold out' },
   UNPAID:              { feeToBuyer: false, recoverFromSeller: false, label: 'Cancelled before payment' },
   PAY_EXPIRED:         { feeToBuyer: false, recoverFromSeller: false, label: 'Not paid in time' },
   NOT_ACCEPTED:        { feeToBuyer: true,  recoverFromSeller: false, label: 'Seller didn’t accept in time' },

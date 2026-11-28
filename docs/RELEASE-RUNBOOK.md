@@ -8,7 +8,7 @@ Do these in order. Nothing here has been run yet: the code has only been tested 
 - `IDENTITY_PROVIDER`, `MESSAGING_PROVIDER`, `COURIER_PROVIDERS`: real vendors in production. `mock` is refused at runtime in `prod`.
 - `PINPOINT_APP_ID`: required on hosted branches, and the build fails without it. The current value is in the old `backend.ts`.
 - `SENTRY_DSN`: a build setting (`--dart-define=SENTRY_DSN=...`). Empty turns reporting off.
-- `CHECKOUT_REDIRECT_HOSTS`: hosts allowed as the hosted-card return page. Defaults to `app.cleerpayments.com,cleer.ng`.
+- `CHECKOUT_REDIRECT_HOSTS`: hosts allowed as the hosted-card return page. Defaults to `app.cleerpayments.com,cleerpayments.com`.
 - `SUPPORT_LLM_MODEL_ID` (default `anthropic.claude-opus-5-5`) and `SUPPORT_LLM_REGION` (default: the stack's region). AVA has no API key: it uses the function's AWS role, so enable the model in Bedrock model access in that account first.
 - Leave `LOCK_CLIENT_ACCESS` unset and `MIN_APP_BUILD` at `0` until step 4.
 
@@ -32,7 +32,7 @@ Backend tests (`npm run test:backend`) cover the logic with fakes. These need re
 ## 3. Production deploy
 1. Subscribe a watched address to `MoneyAlertsTopicArn`.
 2. Create the first super admin with an authenticator app. Staff actions refuse anyone without one.
-3. Point `customHttp.yml` at the web hosting. Host `/.well-known/` on both `cleer.ng` and `app.cleerpayments.com`.
+3. Point `customHttp.yml` at the web hosting. Host `/.well-known/` on both `cleerpayments.com` and `app.cleerpayments.com`.
 4. Replace the Android fingerprints in `assetlinks.json` if the signing key changes.
 5. Keep payout caps low, raising them only while daily reconciliation stays clean.
 

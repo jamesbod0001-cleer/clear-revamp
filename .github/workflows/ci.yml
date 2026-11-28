@@ -20,6 +20,7 @@ jobs:
       - name: Backend synthesizes, including the write guard
         env: { CDK_DEFAULT_REGION: eu-west-1, CDK_DEFAULT_ACCOUNT: '111111111111', AWS_REGION: eu-west-1, AWS_ACCESS_KEY_ID: x, AWS_SECRET_ACCESS_KEY: x }
         run: npx cdk synth --app 'npx tsx amplify/backend.ts' --context amplify-backend-namespace=ci --context amplify-backend-name=ci --context amplify-backend-type=sandbox --quiet
+      - run: node scripts/check-cognito-recovery.mjs
 
   flutter:
     runs-on: ubuntu-latest

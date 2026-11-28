@@ -362,7 +362,10 @@ Enforced in the app (create, accept, buy, checkout) and on the server: the creat
   - Dojah's NIN-selfie path (`/api/v1/kyc/nin/verify`) and the selfie confidence field.
   - Shipbubble's `category_id`.
   - Africa's Talking voice `direction` / `destinationNumber`.
-  - Set `IDENTITY_LIVENESS_PATH` if your Dojah plan includes liveness.
+  - Dojah checks liveness before NIN or BVN using `/api/v1/ml/liveness` by default.
+  - For Dojah sandbox, set `IDENTITY_PROVIDER=dojah`, `DOJAH_BASE_URL=https://sandbox.dojah.io`, your sandbox `DOJAH_APP_ID`, and `DOJAH_SECRET_ID` to the testing secret's ARN or name in AWS Secrets Manager. Store the raw key or a JSON object with `DOJAH_SECRET_KEY` inside that secret.
+  - Use the testing backend with sandbox business mode. In the app, submit NIN `70123456789` with a clear selfie and account names matching the sandbox's identity record. The sandbox bank check query `lookupDojahSandboxBank` accepts account `3046507407` and bank code `011` from a verified test account.
+  - Run the mocked failure and replay tests with `TSX_TSCONFIG_PATH=amplify/tests/tsconfig.json node --import tsx --test amplify/tests/dojah-sandbox.test.ts`.
 - **First super admin:**
   - Create one Cognito user by hand.
   - Add them to the `ADMIN` and `SUPER_ADMIN` groups.
@@ -379,7 +382,7 @@ Enforced in the app (create, accept, buy, checkout) and on the server: the creat
 ## Click map (test every row)
 **Onboarding**
 - Skip → /preview → shell in guest mode. Money actions show the sign-up sheet.
-- cleer.ng/r/CODE → sign-up → welcome screen (referral attributed, first transaction free).
+- cleerpayments.com/r/CODE → sign-up → welcome screen (referral attributed, first transaction free).
 
 **Home**
 - Limit card → Verify ID or Business.
@@ -597,7 +600,7 @@ Rules source of truth: `design_handoff_cleer_app/README.md` §4. Limits stay **�
   - report requires a reason and photos (S3 `trusted/{id}/`), blocks auto-release, and notifies the owner.
   - Add it to the WAF rate rule.
 - **N** `growth-action/v6-actions.ts`: `trustedCreate` / `trustedUpdate` (+234 validation, SMS link, revokes any earlier link), `trustedRevoke`, `trustedForAgreement`.
-- `backend.ts`: `trustedLink.addEnvironment('VAULT_BUCKET', …)` plus S3 put/get grants. Set `PUBLIC_WEB_BASE=https://cleer.ng` on growth-action.
+- `backend.ts`: `trustedLink.addEnvironment('VAULT_BUCKET', …)` plus S3 put/get grants. Set `PUBLIC_WEB_BASE=https://cleerpayments.com` on growth-action.
 
 **App**
 - **N** `ui/trusted/trusted_person_screens.dart`:
@@ -605,7 +608,7 @@ Rules source of truth: `design_handoff_cleer_app/README.md` §4. Limits stay **�
   - `TrustedPersonSetupScreen`.
   - `TrustedLinkScreen` (public `/t/:token`, works on Flutter web).
 - **R** `agreement_details_screen.dart`: the card shows for the buyer on physical goods while money is held. Routes: `…/details/:id/trusted`.
-- **pubspec**: `http: ^1.2.0`. Serve the Flutter web build at `https://cleer.ng/t/*` and add `/t/*` to AASA / assetlinks.
+- **pubspec**: `http: ^1.2.0`. Serve the Flutter web build at `https://cleerpayments.com/t/*` and add `/t/*` to AASA / assetlinks.
 
 ## F7 · Receipts & statements  ✅
 - **N** `growth-action/v6-actions.ts`:
@@ -645,7 +648,7 @@ Rules source of truth: `design_handoff_cleer_app/README.md` §4. Limits stay **�
   - **Setup:**
     1. `cd amplify && npm i pdfkit @aws-sdk/client-sesv2 @aws-sdk/client-lambda && npm i -D @types/pdfkit`.
     2. Upload the static `RethinkSans-Regular.ttf` and `RethinkSans-SemiBold.ttf` (the same files as the app) to S3/CloudFront and set `FONT_REGULAR_URL` / `FONT_BOLD_URL`.
-    3. SES: verify the `cleer.ng` domain (DKIM + SPF + DMARC) and request production access (out of the sandbox). Set `STATEMENT_FROM_EMAIL` (default `Cleer <statements@cleer.ng>`); `SES_CONFIGURATION_SET` is optional (bounce/complaint tracking).
+    3. SES: verify the `cleerpayments.com` domain (DKIM + SPF + DMARC) and request production access (out of the sandbox). Set `STATEMENT_FROM_EMAIL` (default `Cleer <statements@cleerpayments.com>`); `SES_CONFIGURATION_SET` is optional (bounce/complaint tracking).
     4. Test by invoking with `{ "mode": "single", "userId": "<your sub>", "month": "2026-10" }`.
 
 ## F8 · Policies + Data & privacy  ✅
@@ -756,3 +759,52 @@ Screens: urgency card · perishable goods step · abroad sign-up (country picker
 2. Force-update the app (min version) before switching the create flow, so no old build keeps paying before acceptance. The webhook still supports legacy pay-first agreements already in flight.
 3. Check the Flutterwave virtual-account expiry is ≤ 48h, so bank transfers can't land after `payBy`.
 4. Test: create as buyer → seller accepts → pay → ask to cancel → agree (under and over ₦50k) → refund amount; no reply for 24h → dispute; delivery overdue → cancel & refund → seller's next payout is ₦fee lower.
+
+## WhatsApp Send Funds
+
+For the WhatsApp **Send Funds** handoff on testing, enable
+`WHATSAPP_SEND_FUNDS_ENABLED=true` alongside the signed WhatsApp webhook.
+Set `PUBLIC_WEB_BASE=https://testing.cleerpayments.com` and use the same
+testing Meta sender and API credential as WhatsApp support. When a contact
+sends “Send Funds”, the webhook replies with a Cleer sign-in link that
+continues to the agreement form. The contact enters and reviews the deal in Cleer.
+
+## Cleer Nearby search
+
+The search shows active matching listings from verified Cleer sellers first ("On Cleer · protected").
+When fewer than three Cleer sellers have the item, the app also shows up to three shops from
+Google ("Nearby, not on Cleer") with Call, Directions and Pay via Cleer (a WhatsApp invite with
+the buyer's sign-up link, sent from the buyer's own phone). To enable the Google results, store a restricted
+Places API (New) key as a raw string in AWS Secrets Manager and set
+`GOOGLE_PLACES_SECRET_ID` to the secret name or full ARN at backend deploy time.
+Use separate testing and production credentials and set a Text Search quota in the
+Google Cloud project. The public lookup and signed-in search Lambdas receive permission to read the key.
+The field mask asks for the phone number and "open now", which bill at the Text Search Enterprise
+SKU (rating, location and address alone would be Pro); drop those two fields from
+`nearby-places.ts` to stay on Pro. Only Nigerian (+234) numbers are passed to the app.
+A buyer who shares their location sends it rounded to two decimals (about 1 km); the same rounded point
+biases the Google search and powers the 5, 10 and 25 km radius chips, which hide Cleer shops that shared
+an area outside the radius. Shops that never shared an area still match by city.
+After deployment, search for a product and city with no matching Cleer listings
+and confirm that external businesses appear in the app with Google Maps attribution.
+
+## Testing provider configuration
+
+Run `scripts/deploy-testing.sh preflight` with the same provider settings you
+plan to use for the backend deployment. The checks read secret metadata only.
+
+- **Google Places** — After Google clears billing for `cleer-payments`, store the
+  restricted Places API (New) key as plaintext in a dedicated testing secret in
+  `eu-west-1`. Set `GOOGLE_PLACES_SECRET_ID` to its name or ARN. An example name
+  is `cleer/testing/google-places`.
+- **Dojah** — Set `IDENTITY_PROVIDER=dojah`. Testing defaults to
+  `https://sandbox.dojah.io` and `/api/v1/ml/liveness`. For the Secrets Manager
+  setup, supply `DOJAH_SECRET_ID` and `DOJAH_APP_ID`. Keep the existing testing
+  `NIN_PEPPER`.
+- **Fez** — Include `fez` in `COURIER_PROVIDERS` after configuring
+  `FEZ_USER_ID`, `FEZ_PASSWORD`, and `FEZ_SECRET_KEY` as SecureString
+  parameters under the backend app's Amplify `testing` branch. The deploy
+  defaults to `https://apisandbox.fezdelivery.co/v1`.
+- **Shipbubble** — Include `shipbubble` in `COURIER_PROVIDERS` with the testing
+  `SHIPBUBBLE_API_KEY`. Supply the provider-confirmed `SHIPBUBBLE_CATEGORY_ID`
+  and any `SHIPBUBBLE_SERVICE_CODES` once available.

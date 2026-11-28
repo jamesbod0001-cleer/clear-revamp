@@ -259,13 +259,13 @@ export const POLICIES = {
  ],
  "links": [
   "Payment links & storefronts",
-  "Selling through cleer.ng",
+  "Selling through cleerpayments.com",
   "30 Oct 2026",
   1,
   [
    [
     "How they work",
-    "Payment links and your cleer.ng storefront let buyers pay you from Instagram, WhatsApp, a website or ads. Every payment goes into escrow, the same as a normal agreement."
+    "Payment links and your cleerpayments.com storefront let buyers pay you from Instagram, WhatsApp, a website or ads. Every payment goes into escrow, the same as a normal agreement."
    ],
    [
     "Your responsibilities",
@@ -278,7 +278,7 @@ export const POLICIES = {
    ],
    [
     "Link safety",
-    "Real Cleer links start with cleer.ng. Buyers can paste any link into “Verify a link” to check it."
+    "Real Cleer links start with cleerpayments.com. Buyers can paste any link into “Verify a link” to check it."
    ]
   ]
  ],

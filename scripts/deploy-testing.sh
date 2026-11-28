@@ -31,11 +31,49 @@ case "$PAYMENT_MODE" in
 esac
 export FLW_PAYMENTS_READY="${FLW_PAYMENTS_READY:-false}"
 export FLW_HOSTED_CARDS_ENABLED="${FLW_HOSTED_CARDS_ENABLED:-false}"
+# Testing deployments never forward payment events to main. Copying credentials
+# does not require replacing the merchant's existing webhook configuration.
+export FLW_SHARED_WEBHOOK_ENABLED=false
+unset MAIN_FLUTTERWAVE_WEBHOOK_URL
 export OTP_DELIVERY=aws # codes go through SNS and SES only
 export PINPOINT_APP_ID=disabled # testing sends no push and shares no project
 export CHECKOUT_REDIRECT_HOSTS="testing.cleerpayments.com"
 export PUBLIC_WEB_BASE="https://testing.cleerpayments.com"
 unset LOCK_CLIENT_ACCESS
+
+check_provider_config() {
+  local failed=0 secret_name
+  if [[ -n "${GOOGLE_PLACES_SECRET_ID:-}" ]]; then
+    if ! aws secretsmanager describe-secret "${AWS_ARGS[@]}" --secret-id "$GOOGLE_PLACES_SECRET_ID" >/dev/null; then
+      echo "Google Places needs an accessible testing secret in Secrets Manager." >&2
+      failed=1
+    fi
+  fi
+  if [[ "$PAYMENT_MODE" == sandbox && "${IDENTITY_PROVIDER:-}" == dojah ]]; then
+    export DOJAH_BASE_URL="${DOJAH_BASE_URL:-https://sandbox.dojah.io}"
+    export IDENTITY_LIVENESS_PATH="${IDENTITY_LIVENESS_PATH:-/api/v1/ml/liveness}"
+    if [[ "${DOJAH_BASE_URL%/}" != https://sandbox.dojah.io ]]; then
+      echo "Use the Dojah sandbox URL for a testing sandbox deployment." >&2
+      failed=1
+    fi
+  fi
+  if [[ ",${COURIER_PROVIDERS:-mock}," =~ ,[[:space:]]*fez[[:space:]]*, ]]; then
+    export FEZ_BASE_URL="${FEZ_BASE_URL:-https://apisandbox.fezdelivery.co/v1}"
+    if [[ "$PAYMENT_MODE" == sandbox && "${FEZ_BASE_URL%/}" != https://apisandbox.fezdelivery.co/v1 ]]; then
+      echo "Use the Fez sandbox URL for a testing sandbox deployment." >&2
+      failed=1
+    fi
+    for secret_name in FEZ_USER_ID FEZ_PASSWORD FEZ_SECRET_KEY; do
+      if ! aws ssm describe-parameters "${AWS_ARGS[@]}" \
+        --parameter-filters "Key=Name,Option=Equals,Values=/amplify/$BACKEND_APP_ID/$BRANCH/$secret_name" \
+        --query 'Parameters[0].Type' --output text | grep -qx SecureString; then
+        echo "Missing testing Amplify secret: $secret_name" >&2
+        failed=1
+      fi
+    done
+  fi
+  return "$failed"
+}
 
 ensure_branch() { # app-id
   aws amplify get-branch "${AWS_ARGS[@]}" --app-id "$1" --branch-name "$BRANCH" >/dev/null 2>&1 ||
@@ -54,11 +92,24 @@ preflight() {
   aws amplify get-domain-association "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --domain-name "$DOMAIN" --query 'domainAssociation.subDomains[].subDomainSetting' --output text || true
   local names missing=()
   names=$(aws ssm describe-parameters "${AWS_ARGS[@]}" --parameter-filters "Key=Name,Option=Contains,Values=/amplify/" --query 'Parameters[].Name' --output text | tr '\t' '\n' | grep -E "/amplify/(shared/$BACKEND_APP_ID|$BACKEND_APP_ID/$BRANCH)" || true)
-  for s in "${SECRETS[@]}"; do grep -q "/$s\$" <<<"$names" || missing+=("$s"); done
+  for s in "${SECRETS[@]}"; do
+    if [[ "${IDENTITY_PROVIDER:-}" == dojah && "$PAYMENT_MODE" == sandbox ]]; then
+      case "$s" in IDENTITY_API_KEY|IDENTITY_APP_ID) continue ;; esac
+    fi
+    grep -q "/$s\$" <<<"$names" || missing+=("$s")
+  done
+  if [[ "${IDENTITY_PROVIDER:-}" == dojah && "$PAYMENT_MODE" == sandbox ]]; then
+    [[ -n "${DOJAH_APP_ID:-}" ]] || missing+=(DOJAH_APP_ID)
+    if [[ -z "${DOJAH_SECRET_ID:-}" ]] || ! aws secretsmanager describe-secret "${AWS_ARGS[@]}" --secret-id "$DOJAH_SECRET_ID" >/dev/null 2>&1; then
+      missing+=("accessible Dojah sandbox secret (DOJAH_SECRET_ID)")
+    fi
+  fi
   if ((${#missing[@]})); then echo "Secrets still to set: ${missing[*]}"; else echo "All secrets present."; fi
+  check_provider_config
 }
 
 backend() {
+  check_provider_config
   if [[ "$PAYMENT_MODE" == live ]]; then python3 scripts/check-testing-live-payments.py; fi
   ensure_branch "$BACKEND_APP_ID"
   # SES needs a verified sender: the testing domain once it is verified, otherwise the first verified identity.
@@ -77,9 +128,18 @@ backend() {
 web() {
   ensure_branch "$HOSTING_APP_ID"
   flutter pub get
+  # Flutter can reuse a stale web plugin registrant from this cache, which silently ships web plugins
+  # (mic recording, for one) with nothing behind them. Always regenerate it.
+  rm -rf apps/cleer_user/.dart_tool/flutter_build
   (cd apps/cleer_user && dart run build_runner build && flutter build web --release --dart-define=APP_ENV=testing --dart-define=SENTRY_DSN="${SENTRY_DSN:-}")
+  # Flutter keeps ~90% of the ligature-carrying icon fonts; trim them to the icons the code uses (~1 MB less per first load).
+  local ft="${TMPDIR:-/tmp}/cleer-fonttools"
+  [[ -x "$ft/bin/python" ]] || { python3 -m venv "$ft" && "$ft/bin/pip" install -q fonttools==4.60.1; }
+  "$ft/bin/python" scripts/trim-icon-fonts.py apps/cleer_user/build/web apps/cleer_user/lib packages/cleer_ui/lib
   # Amplify redirects files with no extension, and iOS refuses redirects, so a rewrite serves this copy.
   cp apps/cleer_user/build/web/.well-known/apple-app-site-association apps/cleer_user/build/web/.well-known/apple-app-site-association.json
+  # Manual hosting consumes branch headers from the uploaded artifacts.
+  cp customHttp.yml apps/cleer_user/build/web/customHttp.yml
   local zip; zip="$(mktemp -d)/web.zip"
   (cd apps/cleer_user/build/web && zip -qr "$zip" .)
   local out job url
@@ -92,13 +152,19 @@ web() {
 }
 
 hosting() {
-  # Applies customHttp.yml and the app-links rewrite to the whole hosting app, including its other branches.
+  # Applies customHttp.yml and the rewrites to the whole hosting app (testing, testing-admin, old feature branch).
+  # App paths (no file extension) are served index.html directly with 200. The old 404-200 fallback made every
+  # deep link (/a/CODE, /home) take a 301 to a trailing slash and then a 404 before the app loaded.
   local rules
-  rules=$(aws amplify get-app "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --query 'app.customRules' --output json | python3 -c '
-import json,sys
-source="/.well-known/apple-app-site-association"
-rules=[r for r in json.load(sys.stdin) if r["source"]!=source]
-print(json.dumps([{"source":source,"target":source+".json","status":"200"}]+rules))')
+  rules=$(python3 -c '
+import json
+aasa="/.well-known/apple-app-site-association"
+spa="</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|mjs|png|txt|svg|woff|woff2|ttf|otf|map|json|webp|wasm|bin|frag|xml|html|yml|pdf)$)([^.]+$)/>"
+print(json.dumps([
+  {"source":aasa,"target":aasa+".json","status":"200"},
+  {"source":"/assets/NOTICES","target":"/assets/NOTICES.txt","status":"200"},
+  {"source":spa,"target":"/index.html","status":"200"},
+  {"source":"/<*>","target":"/index.html","status":"404-200"}]))')
   aws amplify update-app "${AWS_ARGS[@]}" --app-id "$HOSTING_APP_ID" --custom-rules "$rules" --custom-headers "$(cat customHttp.yml)" >/dev/null
   echo "Hosting rules and headers applied."
 }

@@ -4,7 +4,7 @@ This is `jamesbod0001-cleer/clear-revamp@main` with every v1–v6 change from th
 
 ```
 amplify/                 AWS Amplify Gen 2 backend (data models, 30+ Lambdas, schedules)
-apps/cleer_user/         Flutter app: iOS, Android, web (cleer.ng/a/*, /t/* links)
+apps/cleer_user/         Flutter app: iOS, Android, web (cleerpayments.com/a/*, /t/* links)
 apps/cleer_admin/        Flutter web operator console (same backend, ADMIN Cognito group)
 packages/cleer_core/     models, rules config (limits, windows, fees), countries, banks, policies
 packages/cleer_api/      GraphQL/REST repositories
@@ -51,9 +51,9 @@ cd web_reference && node --test tests/
 1. **Localisation:** `.arb` files weren't readable from GitHub. Merge `apps/cleer_user/lib/ui/core/localization/arb/app_en.additions.arb` into your `app_en.arb`, then delete the additions file.
 2. **Secrets and providers:** identity (NIN/BVN), Flutterwave, Termii/WhatsApp, the bank-check webhook secret. See docs/HANDOFF.md.
 3. **Email (SES):**
-   - Verify the `cleer.ng` domain (DKIM/SPF/DMARC) and request production access.
+   - Verify the `cleerpayments.com` domain (DKIM/SPF/DMARC) and request production access.
    - Host `RethinkSans-Regular.ttf` and `RethinkSans-SemiBold.ttf` (from `packages/cleer_ui/assets/fonts/Rethink_Sans/`) on S3 and set `FONT_REGULAR_URL` / `FONT_BOLD_URL` for the monthly statement job.
-4. **Admin access:** create the `ADMIN` Cognito group and add operators. Host `apps/cleer_admin/build/web` on a separate subdomain (e.g. `ops.cleer.ng`).
+4. **Admin access:** create the `ADMIN` Cognito group and add operators. Host `apps/cleer_admin/build/web` on a separate subdomain (e.g. `ops.cleerpayments.com`).
 5. **Deep links:** serve `/a/*`, `/p/*`, `/t/*` from the Flutter web build. Update `apple-app-site-association` and `assetlinks.json`.
 6. **AWS WAF:** add the rate-based rule on AppSync (docs/HANDOFF.md → v3).
 7. **Licensing:** confirm with counsel that holding funds in escrow through Flutterwave is covered. The wallet stays off until then.
