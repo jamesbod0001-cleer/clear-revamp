@@ -6,10 +6,14 @@ import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class SplashScreen extends ConsumerWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, this.redirectTo});
+
+  /// Where a reload or direct link was heading (already checked to be an in-app path).
+  final String? redirectTo;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,7 +27,8 @@ class SplashScreen extends ConsumerWidget {
 
       // Handle Success
       if (authState is SignedIn) {
-        HomeRoute().go(context);
+        final target = redirectTo;
+        target != null && target.isNotEmpty ? context.go(target) : HomeRoute().go(context);
         return;
       }
 

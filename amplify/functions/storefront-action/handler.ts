@@ -378,7 +378,7 @@ export const handler = async (event: any) => {
       await assertBundleAvailable(client, l, quantity);
       if (!(Number.isFinite(l.price) && l.price > 0)) fail('UNAVAILABLE');
       const dest = await sellerPayoutDestination(client, l.ownerId);
-      if (!dest) fail('SELLER_NO_PAYOUT');
+      if (!dest) fail('SELLER_NO_PAYOUT', 'This seller can’t take orders yet: they haven’t added a payout bank.');
       const onSale = dropIsLive(l, now) && Number.isFinite(l.priceDropAmount) && l.priceDropAmount! >= 100;
       const unitPrice = onSale ? l.priceDropAmount! : l.price;
       if (p.expectedUnitPrice != null && p.expectedUnitPrice !== unitPrice) {
@@ -407,8 +407,12 @@ export const handler = async (event: any) => {
           : promo ? `${l.title} · ${promo.percent}% off with code ${promo.code}` : l.title,
         participants: [sub, l.ownerId], initiatorId: sub, initiatorRole: 'SENDER',
         senderId: sub, recipientId: l.ownerId, recipientAccountNumber: dest!.accountNumber, recipientBankCode: dest!.bankCode,
-        status: 'AWAITING_FUNDING', ...accepted, expectedReleaseDate: deliveryDate, bookingStartsAt: startsAt, bookingNoShowPercent: noShowPercent, ...(lateCancelAccepted ? { bookingLateCancelAccepted: true } : {}), storefrontListingId: l.id, storefrontQuantity: quantity, lastUpdatedBy: sub, createdAt: now,
+        status: 'AWAITING_FUNDING', ...accepted, expectedReleaseDate: deliveryDate ?? undefined,
+        // Only set for a booking: the booking index rejects an empty start time, which made every ordinary purchase fail.
+        ...(startsAt ? { bookingStartsAt: startsAt } : {}), bookingNoShowPercent: noShowPercent, ...(lateCancelAccepted ? { bookingLateCancelAccepted: true } : {}), storefrontListingId: l.id, storefrontQuantity: quantity, lastUpdatedBy: sub, createdAt: now,
       });
+      // Logged without personal details, so a failed checkout can be diagnosed.
+      if (errors?.length || !a) console.warn('CHECKOUT_CREATE_FAILED', JSON.stringify((errors ?? []).map((e: any) => ({ type: e.errorType, message: String(e.message ?? '').slice(0, 300), path: e.path }))));
       if (errors?.length || !a) fail('CHECKOUT_UNAVAILABLE', 'We could not open checkout. Try again.');
       if (promo) await client.models.StorePromo.update({ storefrontId: promo.storefrontId, uses: (promo.uses ?? 0) + 1 });
       // Only the id: the buyer reads the deal through AppSync, where field rules hide the seller's bank details.

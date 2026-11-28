@@ -304,10 +304,21 @@ class _AlertRow extends StatelessWidget {
     final isBuyer = (a.senderId ?? a.sender?.id) == me;
     final name = (isBuyer ? a.recipientName : a.senderName) ?? (isBuyer ? a.recipient?.fullName : a.sender?.fullName) ?? (isBuyer ? 'Seller' : 'Buyer');
     final release = a.status == AgreementStatus.readyForRelease;
+    // A deal the buyer started themselves (a shop purchase, for one) is theirs to pay, not a request from the seller.
+    final ownPurchase = !release && isBuyer && a.status == AgreementStatus.awaitingFunding && (a.initiatorId ?? a.initiator?.id) == me;
+    final item = a.description.split(':').first;
     final head = release
         ? tr.deliveredYour(name, a.description.split(',').first)
-        : tr.requestedAmount(name, naira(a.amount));
-    final sub = release ? tr.confirmReceiptToRelease(naira(a.amount)) : tr.fundToStartWork(a.description.split(':').first);
+        : ownPurchase
+            ? 'Pay ${naira(a.amount)} to $name'
+            : tr.requestedAmount(name, naira(a.amount));
+    final sub = release
+        ? tr.confirmReceiptToRelease(naira(a.amount))
+        : ownPurchase
+            ? 'Pay for “$item” to lock it in escrow'
+            : a.category.isService
+                ? tr.fundToStartWork(item)
+                : 'Pay for “$item” to lock it in escrow';
     return InkWell(
       onTap: () => AgreementDetailsRoute(id: a.id!).push(context),
       child: Padding(

@@ -25,12 +25,18 @@ void main() {
     final a = SampleData.ongoingAgreements.first.copyWith(
       initiator: null, sender: null, recipient: null,
       initiatorId: SampleData.guestUser.id, senderId: SampleData.guestUser.id,
-      recipientId: SampleData.chioma.id, status: AgreementStatus.awaitingFunding,
+      recipientId: SampleData.chioma.id, status: AgreementStatus.awaitingRecipient,
     );
+    // Waiting to be accepted: the other party acts, the initiator waits.
     expect(a.needsActionFrom(SampleData.guestUser), isFalse);
     expect(a.isAwaitingResponseFor(SampleData.guestUser), isTrue);
     expect(a.needsActionFrom(SampleData.chioma), isTrue);
     expect(a.counterpartyName(SampleData.guestUser), 'Seller');
+    // Accepted and waiting for payment: the buyer acts even though they started it (a shop purchase), as on Home.
+    final toPay = a.copyWith(status: AgreementStatus.awaitingFunding);
+    expect(toPay.needsActionFrom(SampleData.guestUser), isTrue);
+    expect(toPay.isAwaitingResponseFor(SampleData.guestUser), isFalse);
+    expect(toPay.isAwaitingResponseFor(SampleData.chioma), isTrue);
   });
   testWidgets('closed agreement details identify the named counterparty', (tester) async {
     final a = SampleData.ongoingAgreements.first.copyWith(

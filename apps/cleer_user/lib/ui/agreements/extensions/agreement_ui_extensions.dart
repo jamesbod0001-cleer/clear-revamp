@@ -1,3 +1,4 @@
+import 'package:cleer/domain/policies/agreement_action_policy.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -139,11 +140,11 @@ extension AgreementUIExtensions on Agreement {
   /// Single source of truth for "Action required" (previously inline in getActionWidget).
   bool needsActionFrom(User? currentUser) {
     if (currentUser == null || isClosed || isDisputed) return false;
-    final amIInitiator = (initiatorId ?? initiator?.id) == currentUser.id;
     final isSender = isSentBy(currentUser);
     final isRecipient = isReceivedBy(currentUser);
 
-    if (isPending && !amIInitiator) return true;
+    // The same rule Home uses: whoever must accept, or the buyer once it is time to pay (even if they started it).
+    if (pendingAgreementNeedsAction(this, currentUser.id)) return true;
     if (status == AgreementStatus.readyForRelease && isSender) return true;
 
     if (status == AgreementStatus.inProgress) {
@@ -165,7 +166,7 @@ extension AgreementUIExtensions on Agreement {
   }
 
   bool isAwaitingResponseFor(User? currentUser) =>
-      isPending && (initiatorId ?? initiator?.id) == currentUser?.id;
+      pendingAgreementAwaitsOtherParty(this, currentUser?.id);
 
   Widget getActionWidget(BuildContext context, {required User? currentUser}) {
     if (currentUser == null) return const SizedBox.shrink();

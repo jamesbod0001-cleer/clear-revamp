@@ -261,6 +261,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
         paymentLinkId: l!.id, lastUpdatedBy: sub, createdAt: now,
       });
       if (errors?.length || !ag) {
+        console.warn('CHECKOUT_CREATE_FAILED', JSON.stringify((errors ?? []).map((e: any) => ({ type: e.errorType, message: String(e.message ?? '').slice(0, 300), path: e.path }))));
         const concurrent = await existingRetainer();
         if (concurrent) return out({ id: concurrent.id });
         fail('CHECKOUT_UNAVAILABLE', 'We could not start this agreement. Please try again.');

@@ -180,6 +180,29 @@ class Run:
         else:
             self.check('Referral withdrawal cannot bypass disabled payments',lambda:self.denied(lambda:self.growth('outsider','withdrawReferral')))
             self.check('Provider payment hold stays active',lambda:assert_true(config.get('paymentsReady') is not True))
+    def shop_tests(self):
+        # A verified seller with a live shop, one ordinary listing and a payout bank; the buyer buys it.
+        seller=self.users['seller']['id'];sid=self.tag+'_store';acct='09'+str(int(self.tag[-8:],16)%10**8).zfill(8)
+        aws('dynamodb','update-item',body={'TableName':self.tables['User'],'Key':{'id':{'S':seller}},'UpdateExpression':'SET kycTier = :t','ExpressionAttributeValues':{':t':{'S':'NIN'}}})
+        self.put('Storefront',{'id':sid,'ownerId':seller,'handle':'qa-'+self.tag[-12:],'name':'CONTROLLED QA shop','city':'Ikeja','status':'LIVE','views':0})
+        self.put('Listing',{'id':self.tag+'_listing','storefrontId':sid,'ownerId':seller,'title':'CONTROLLED QA item','price':2500,'category':'physical_goods','stock':3,'deliveryMethods':['MEETUP'],'active':True,'soldCount':0})
+        now=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='milliseconds')
+        aws('dynamodb','put-item',body={'TableName':self.tables['PayoutDestination'],'Item':{k:av(v) for k,v in {'accountNumber':acct,'bankCode':'044','currency':'NGN','userId':seller,'bankName':'CONTROLLED QA bank','accountName':'QA seller','createdAt':now,'updatedAt':now,'__typename':'PayoutDestination'}.items()}})
+        self.extra=[(self.tables['PayoutDestination'],{'accountNumber':{'S':acct},'bankCode':{'S':'044'}})]
+        store=lambda role,action,payload:self.gql(role,'mutation($a:String!,$p:AWSJSON){storefrontAction(action:$a,payload:$p)}',{'a':action,'p':json.dumps(payload)},'storefrontAction')
+        def buy():
+            deal=store('buyer','buyListing',{'listingId':self.tag+'_listing','quantity':1,'expectedUnitPrice':2500});self.ids.add(deal['id']);self.save()
+            assert_true(set(deal)=={'id'})
+            row=aws('dynamodb','get-item','--table-name',self.tables['Agreement'],'--key',json.dumps({'id':{'S':deal['id']}}))['Item']
+            assert_true(row['status']['S']=='AWAITING_FUNDING' and row['senderId']['S']==self.users['buyer']['id'] and 'bookingStartsAt' not in row)
+        self.check('Buyer buys an ordinary shop item and gets a deal awaiting payment',buy)
+        def own():
+            try:store('seller','buyListing',{'listingId':self.tag+'_listing','quantity':1,'expectedUnitPrice':2500})
+            except RuntimeError as e:
+                if 'OWN_LISTING' in str(e):return
+                raise
+            raise AssertionError('Seller bought their own listing')
+        self.check('Seller cannot buy their own listing',own)
     def delivery_tests(self):
         token=secrets.token_urlsafe(32);sid=self.tag+'_shipment'
         a=self.agreement('rider','IN_PROGRESS',activeShipmentId=sid)
@@ -264,6 +287,9 @@ class Run:
                 for table,rid in set(matched):
                     try:aws('dynamodb','delete-item',body={'TableName':table,'Key':{'id':{'S':rid}}})
                     except Exception as e:errors.append('delete: '+str(e)[:180])
+        for table,key in getattr(self,'extra',[]):
+            try:aws('dynamodb','delete-item',body={'TableName':table,'Key':key})
+            except Exception as e:errors.append('extra cleanup: '+str(e)[:180])
         for user in self.users.values():
             try:aws('cognito-idp','admin-delete-user',body={'UserPoolId':POOL,'Username':user['username']})
             except Exception as e:errors.append('user cleanup: '+str(e)[:180])
@@ -276,10 +302,10 @@ def require_visible(value):
 def assert_true(value):
     if not value:raise AssertionError('Condition not met')
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--execute',action='store_true');p.add_argument('--focus',choices=['core','delivery','rider-payments'],default='core');args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--execute',action='store_true');p.add_argument('--focus',choices=['core','delivery','rider-payments','shop'],default='core');args=p.parse_args()
     if not args.execute:p.error('Specify --execute to authorize isolated testing resources.')
     run=Run()
-    try:run.setup();run.rider_payment_tests() if args.focus=='rider-payments' else run.delivery_tests() if args.focus=='delivery' else run.tests()
+    try:run.setup();run.shop_tests() if args.focus=='shop' else run.rider_payment_tests() if args.focus=='rider-payments' else run.delivery_tests() if args.focus=='delivery' else run.tests()
     except Exception as error:run.report['setupError']=str(error)[:450];run.write_report();print('Testing interrupted: '+str(error)[:300],flush=True)
     finally:run.cleanup()
     print('Evidence: '+str(ROOT/(run.tag+'-results.json')))

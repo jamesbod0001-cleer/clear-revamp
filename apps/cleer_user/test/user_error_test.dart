@@ -10,4 +10,11 @@ void main() {
       expect(isCustomerSafe(raw), isFalse, reason: raw);
     }
   });
+  test('a bare server code is never shown to a customer', () {
+    for (final raw in ['SELLER_NO_PAYOUT', 'NOT_FOUND', 'FORBIDDEN', 'LOOKUP_FAILED']) {
+      expect(isCustomerSafe(raw), isFalse, reason: raw);
+    }
+    expect(isCustomerSafe('Add a payout bank account in your own name first.'), isTrue);
+    expect(userErrorText(Exception('x'), message: 'SELLER_NO_PAYOUT'), contains('payout bank'));
+  });
 }
