@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/l10n/generated/ui_localizations.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -8,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class BankPickerBottomSheet extends HookWidget {
   const BankPickerBottomSheet({
@@ -63,7 +64,7 @@ class BankPickerBottomSheet extends HookWidget {
         Expanded(
           child: switch (true) {
             _ when isLoading => const Center(
-              child: CircularProgressIndicator(),
+              child: CircularProgressIndicator(color: AppColors.secondary),
             ),
 
             _ when errorState != null => Align(
@@ -76,7 +77,7 @@ class BankPickerBottomSheet extends HookWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 PhosphorIcon(
-                  PhosphorIcons.x(.bold),
+                  PhosphorIconsBold.x,
                   size: Dimens.size.s20,
                   color: context.color.grey600,
                 ),

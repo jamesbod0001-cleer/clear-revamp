@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/recipient_resolution/recipient_resolution.dart';
@@ -13,7 +14,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class RecipientIdentityTile extends HookConsumerWidget {
   const RecipientIdentityTile({super.key, required this.type});
@@ -63,7 +64,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
         if (isRunning) {
           return Padding(
             padding: EdgeInsets.only(top: Dimens.padding.p12),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
           );
         }
         return ValueListenableBuilder(
@@ -76,15 +77,10 @@ class RecipientIdentityTile extends HookConsumerWidget {
               ) {
                 if (recipientResolution != null) {
                   bool isRegisteredUser = recipientResolution.isRegisteredUser;
-                  final joinDate = isRegisteredUser
-                      ? recipientResolution.recipient!.createdAt!
-                      : DateTime.now();
-                  final formattedDate = DateFormat('MMM yyyy').format(joinDate);
-
-                  /// TODO: Implement trust score checker here.
-                  // final int trustScore = resolution.recipient?.trustScore ?? 100;
-                  final int trustScore = 100;
-                  final bool lowTrustScore = trustScore < 40;
+                  final joinDate = recipientResolution.recipientJoinedAt ?? recipientResolution.recipient?.createdAt;
+                  final formattedDate = joinDate == null ? '—' : DateFormat('MMM yyyy').format(joinDate);
+                  final trustScore = recipientResolution.trustScore;
+                  final bool lowTrustScore = trustScore != null && trustScore < 40;
 
                   return Column(
                     children: [
@@ -95,7 +91,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                           Padding(
                             padding: EdgeInsets.only(top: Dimens.padding.p2),
                             child: PhosphorIcon(
-                              PhosphorIcons.checkCircle(.fill),
+                              PhosphorIconsFill.checkCircle,
                               size: Dimens.size.s16,
                               color: context.color.green850,
                             ),
@@ -161,9 +157,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             PhosphorIcon(
-                                              PhosphorIcons.shootingStar(
-                                                PhosphorIconsStyle.duotone,
-                                              ),
+                                              PhosphorIconsDuotone.shootingStar,
                                               color: lowTrustScore
                                                   ? context.color.error
                                                   : context.color.success,
@@ -171,7 +165,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                                             ),
                                             Gap(Dimens.spacing.sp4),
                                             Text(
-                                              '$trustScore',
+                                              trustScore == null ? l10n.trustScoreUnavailable : '$trustScore',
                                               style: context.typo.bodySmall
                                                   .copyWith(
                                                     color: lowTrustScore
@@ -199,12 +193,12 @@ class RecipientIdentityTile extends HookConsumerWidget {
                             borderRadius: BorderRadius.circular(
                               Dimens.radius.r8,
                             ),
-                            border: Border.all(color: Color(0xFFC39E71)),
+                            border: Border.all(color: AppColors.cFFC39E71),
                           ),
                           child: Row(
                             children: [
                               PhosphorIcon(
-                                PhosphorIcons.warning(.duotone),
+                                PhosphorIconsDuotone.warning,
                                 size: Dimens.size.s28,
                                 color: context.color.warning,
                               ),
@@ -226,7 +220,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                                         ),
                                         Gap(Dimens.spacing.sp6),
                                         Text(
-                                          l10n.lowTrustScoreWarning(trustScore),
+                                          l10n.lowTrustScoreWarning(trustScore ?? 0),
                                           style: context.typo.bodyMedium
                                               .copyWith(
                                                 fontWeight:
@@ -290,7 +284,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                                       top: Dimens.padding.p2,
                                     ),
                                     child: PhosphorIcon(
-                                      PhosphorIcons.checkCircle(.fill),
+                                      PhosphorIconsFill.checkCircle,
                                       size: Dimens.size.s16,
                                       color: context.color.green850,
                                     ),
@@ -324,7 +318,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
                                 child: Row(
                                   children: [
                                     PhosphorIcon(
-                                      PhosphorIcons.xCircle(.duotone),
+                                      PhosphorIconsDuotone.xCircle,
                                       size: Dimens.size.s28,
                                       color: context.color.error,
                                     ),

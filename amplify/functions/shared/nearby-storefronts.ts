@@ -1,0 +1,158 @@
+import { withSponsored } from './listing-boost';
+import { fail } from './auth.utils';
+import { publicSeller } from './public-seller';
+
+export const clean = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '')
+  .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+// Split letters and digits consistently so "iPhone13" and "iPhone 13" match,
+// while a request for model 13 cannot match model 130.
+const productWords = (value: string) => clean(value)
+  .replace(/(\p{L})(\p{N})/gu, '$1 $2').replace(/(\p{N})(\p{L})/gu, '$1 $2').split(' ');
+
+function listingRelevance(title: string, query: string[]) {
+  const words = productWords(title);
+  if (!query.every(word => words.includes(word))) return 0;
+  const text = words.join(' ');
+  const phrase = query.join(' ');
+  if (text === phrase) return 3;
+  return (` ${text} `).includes(` ${phrase} `) ? 2 : 1;
+}
+
+export function approximateNearbyLocation(latitude: unknown, longitude: unknown) {
+  if (typeof latitude !== 'number' || typeof longitude !== 'number' ||
+      !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+  return { latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100 };
+}
+
+/** Map cells are 0.25° squares (about 27 km a side in Nigeria). A 25 km radius never reaches past the eight cells
+ * around the buyer's; each further 27 km of radius needs one more ring of cells (50 km: two rings, 100 km: four). */
+const CELL = 0.25;
+const CELL_KM = 27;
+export const geoCellOf = (latitude: number, longitude: number) => `${Math.floor(latitude / CELL)}:${Math.floor(longitude / CELL)}`;
+export function geoCellsAround(latitude: number, longitude: number, radiusKm: number | null = null): string[] {
+  const rings = Math.max(1, Math.ceil((radiusKm ?? 25) / CELL_KM));
+  const cells: string[] = [];
+  for (let dLat = -rings; dLat <= rings; dLat++) for (let dLng = -rings; dLng <= rings; dLng++) {
+    cells.push(geoCellOf(latitude + dLat * CELL, longitude + dLng * CELL));
+  }
+  return [...new Set(cells)];
+}
+
+/** The radius chips in the app. Anything else means "no radius" so an old app keeps working. */
+export const NEARBY_RADII_KM = [5, 10, 25, 50, 100] as const;
+export const nearbyRadius = (value: unknown) =>
+  (NEARBY_RADII_KM as readonly number[]).includes(value as number) ? (value as number) : null;
+
+export function distanceKm(from: { latitude: number; longitude: number }, to: typeof from) {
+  const rad = Math.PI / 180;
+  const arc = Math.sin((to.latitude - from.latitude) * rad / 2) ** 2 +
+    Math.cos(from.latitude * rad) * Math.cos(to.latitude * rad) *
+    Math.sin((to.longitude - from.longitude) * rad / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(Math.min(1, arc)));
+}
+
+async function readSearchPages(query: (nextToken?: string) => Promise<{ data: any[]; errors?: unknown[]; nextToken?: string | null }>) {
+  const rows: any[] = [];
+  let nextToken: string | undefined;
+  for (let page = 0; page < 2; page++) {
+    const result = await query(nextToken);
+    if (result.errors?.length) fail('SEARCH_UNAVAILABLE', 'We could not search right now. Try again.');
+    rows.push(...result.data);
+    if (!result.nextToken) break;
+    nextToken = result.nextToken;
+  }
+  return rows;
+}
+
+export type NearbySearchInput = { city?: unknown; state?: unknown; product?: unknown; latitude?: unknown; longitude?: unknown; radiusKm?: unknown };
+
+const titled = (key: string) => key.replace(/\b\p{L}/gu, letter => letter.toUpperCase());
+/** Every way a seller may have typed a place the buyer named: as typed, "Ikeja", "ikeja" and "IKEJA". */
+export const cityVariants = (raw: string) => {
+  const key = clean(raw);
+  return key ? [raw, titled(key), key, key.toUpperCase()] : [];
+};
+
+export async function searchNearbyStorefronts(client: any, input: NearbySearchInput) {
+  const city = typeof input?.city === 'string' ? input.city.trim() : '';
+  const product = typeof input?.product === 'string' ? input.product.trim() : '';
+  // The state or city the buyer's area sits in ("Lagos" for Ikeja), so a shop that only says "Lagos" is still found.
+  const state = typeof input?.state === 'string' && input.state.trim().length <= 60 ? input.state.trim().replace(/^FCT\s+/i, '') : '';
+  if (city.length > 60 || product.length > 100) fail('INVALID_SEARCH', 'Enter a shorter city or product name.');
+  const cityKey = clean(city);
+  const productKey = clean(product).replace(/^(?:i (?:dey|de|day|they) find|i am looking for|i m looking for|looking for|i want to buy)\s+/, '');
+  const location = approximateNearbyLocation(input?.latitude, input?.longitude);
+  // A shared location is enough on its own; without one, the buyer names a city or area.
+  if (!productKey) fail('INVALID_SEARCH', 'Say or type what you’re looking for.');
+  if (!cityKey && !location) fail('INVALID_SEARCH', 'Turn on location or enter your city or area.');
+  const words = productWords(productKey);
+  const now = Date.now();
+  // A radius only means something once the buyer shares a location.
+  const radiusKm = location ? nearbyRadius(input?.radiusKm) : null;
+  const pages = await Promise.all([
+    ...(cityKey ? [...new Set([...cityVariants(city), ...cityVariants(state)])].map(value =>
+      readSearchPages(nextToken =>
+        client.models.Storefront.storefrontsByCity({ city: value }, { limit: 10, nextToken }))) : []),
+    // Shops that shared their area, in the map cells around the buyer.
+    ...(location ? geoCellsAround(location.latitude, location.longitude, radiusKm).map(cell =>
+      readSearchPages(nextToken =>
+        client.models.Storefront.storefrontsByGeoCell({ geoCell: cell }, { limit: 20, nextToken }))) : []),
+  ]);
+  const shops = new Map<string, any>();
+  for (const row of pages.flat()) {
+    if (row.status === 'LIVE' && /^[a-z0-9-]{3,24}$/.test(row.handle)) shops.set(row.id, row);
+  }
+  const matches = await Promise.all([...shops.values()].map(async shop => {
+    const shopLocation = approximateNearbyLocation(shop.nearbyLatitude, shop.nearbyLongitude);
+    const distance = location && shopLocation ? distanceKm(location, shopLocation) : null;
+    // Shops that shared an area outside the chosen radius are left out; shops without one still match by city.
+    if (radiusKm != null && distance != null && distance > radiusKm) return null;
+    const { data: owner, errors } = await client.models.User.get({ id: shop.ownerId });
+    if (errors?.length) fail('SEARCH_UNAVAILABLE', 'We could not search right now. Try again.');
+    const seller = publicSeller(owner);
+    if (!seller?.verified || owner.privacyStorefrontSearch === false || (owner.lostDisputes ?? 0) > 0) return null;
+    const listings = await readSearchPages(nextToken =>
+      client.models.Listing.listingsByStorefront({ storefrontId: shop.id }, { limit: 40, nextToken }));
+    const best = listings
+      .filter((row: any) => row.active === true && (row.stock == null || row.stock > 0))
+      .map((row: any) => ({ listing: row, relevance: listingRelevance(row.title ?? '', words) }))
+      .filter((result: { relevance: number }) => result.relevance > 0)
+      .sort((a: { relevance: number }, b: { relevance: number }) => b.relevance - a.relevance)[0];
+    const listing = best?.listing;
+    if (!listing) return null;
+    const price = Number.isFinite(listing.price) && listing.price > 0 ? listing.price : null;
+    // Star rating from completed deals, shown on the result card.
+    // The rating is decoration on the card: a failed lookup must not hide a seller who has the item.
+    let rating: number | null = null;
+    try {
+      const rated = await client.models.Rating.ratingsByRatee({ rateeId: shop.ownerId }, { limit: 100 });
+      const stars = (rated.data ?? []).map((r: any) => r.stars).filter((n: any) => Number.isInteger(n) && n >= 1 && n <= 5);
+      rating = stars.length ? Math.round(stars.reduce((t: number, n: number) => t + n, 0) / stars.length * 10) / 10 : null;
+    } catch { /* no rating shown */ }
+    const saleEnds = Date.parse(listing.priceDropEndsAt ?? '');
+    const saleActive = price != null && saleEnds > now &&
+      Number.isFinite(listing.priceDropAmount) && listing.priceDropAmount >= 100 &&
+      listing.priceDropAmount < price;
+    return { handle: shop.handle, name: shop.name, city: shop.city, product: listing.title,
+      listingId: typeof listing.id === 'string' ? listing.id : null,
+      price, salePrice: saleActive ? listing.priceDropAmount : null,
+      saleEndsAt: saleActive ? listing.priceDropEndsAt : null,
+      stock: Number.isInteger(listing.stock) && listing.stock > 0 ? listing.stock : null,
+      rating,
+      relevance: best.relevance, distanceKm: distance == null ? null : Math.round(distance), business: seller.level === 'BUSINESS', completed: seller.completed, trust: seller.trust ?? 0,
+      boostedUntil: typeof listing.boostedUntil === 'string' ? listing.boostedUntil : null };
+  }));
+  return {
+    city,
+    product,
+    searchTerm: productKey,
+    radiusKm,
+    // Boosted shops that already matched go first (labelled Sponsored), at most two; ranking rules still choose who matches.
+    sellers: withSponsored(matches.filter(row => row !== null)
+      .sort((a, b) => Number(b.business) - Number(a.business) || b.trust - a.trust || b.completed - a.completed || b.relevance - a.relevance || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || a.handle.localeCompare(b.handle)), now)
+      .slice(0, 10)
+      .map(({ trust, relevance, boostedUntil, ...row }) => row),
+  };
+}

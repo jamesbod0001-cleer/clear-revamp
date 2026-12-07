@@ -12,6 +12,7 @@ class AuthState with _$AuthState {
   const factory AuthState.signedIn({
     required AuthIdentity? identity,
     @Default(true) bool isRegistrationComplete,
+    @Default(false) bool requiresPasswordSetup,
   }) = SignedIn;
 
   // State when the user is signed out
@@ -31,7 +32,8 @@ extension AuthStateExtension on AuthState {
   };
 
   bool get isFullyAuthenticated => switch (this) {
-    SignedIn(isRegistrationComplete: true) => true,
+    SignedIn(isRegistrationComplete: true, requiresPasswordSetup: false) =>
+      true,
     _ => false,
   };
 

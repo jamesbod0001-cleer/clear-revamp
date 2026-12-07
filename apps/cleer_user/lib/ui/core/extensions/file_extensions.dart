@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 enum EvidenceFileType { image, pdf, doc, video, unknown }
 
@@ -32,15 +32,15 @@ extension FileExtensions on String {
   IconData get fileIcon {
     switch (fileType) {
       case EvidenceFileType.pdf:
-        return PhosphorIcons.filePdf();
+        return PhosphorIconsRegular.filePdf;
       case EvidenceFileType.doc:
-        return PhosphorIcons.fileDoc();
+        return PhosphorIconsRegular.fileDoc;
       case EvidenceFileType.video:
-        return PhosphorIcons.videoCamera();
+        return PhosphorIconsRegular.videoCamera;
       case EvidenceFileType.image:
-        return PhosphorIcons.image();
+        return PhosphorIconsRegular.image;
       case EvidenceFileType.unknown:
-        return PhosphorIcons.file();
+        return PhosphorIconsRegular.file;
     }
   }
 }

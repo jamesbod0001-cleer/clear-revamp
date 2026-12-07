@@ -1,8 +1,9 @@
-import 'dart:ui';
 import 'package:cleer_ui/themes/dimensions.dart';
-import 'package:cleer_ui/themes/theme_utils.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 
+/// An action card on a deal: a white card with a hairline border and a mint left edge. Its content is dark text on
+/// white, and its one main button is the theme's mint button.
 class EmphasizedActionCard extends StatelessWidget {
   const EmphasizedActionCard({
     super.key,
@@ -16,36 +17,16 @@ class EmphasizedActionCard extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: context.color.secondary,
+        color: Colors.white,
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(Dimens.radius.r12),
       ),
       child: Stack(
         children: [
-          Positioned(
-            right: -20,
-            top: -20,
-            child: Opacity(
-              opacity: .55,
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(
-                  sigmaX: 4.0,
-                  sigmaY: 4.0,
-                  tileMode: TileMode.decal,
-                ),
-                child: Container(
-                  width: Dimens.size.s110,
-                  height: Dimens.size.s110,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: context.color.blue900,
-                  ),
-                ),
-              ),
-            ),
-          ),
-
+          // A Stack, not an IntrinsicHeight row: some cards hold a LayoutBuilder, which cannot be measured that way.
+          const Positioned(left: 0, top: 0, bottom: 0, width: 4, child: ColoredBox(color: AppColors.primary)),
           Padding(
-            padding: EdgeInsets.all(Dimens.padding.p16),
+            padding: EdgeInsets.fromLTRB(Dimens.padding.p16 + 4, Dimens.padding.p16, Dimens.padding.p16, Dimens.padding.p16),
             child: child,
           ),
         ],

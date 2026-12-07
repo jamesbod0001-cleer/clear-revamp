@@ -1,0 +1,57 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The workflow only reads the code. No job may push, tag or change the repository.
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm run test:backend
+      - run: node --test web_reference/tests/*.js
+      - run: node --test scripts/*.test.mjs
+      - run: npm run typecheck:backend
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Backend synthesizes, including the write guard
+        env: { CDK_DEFAULT_REGION: eu-west-1, CDK_DEFAULT_ACCOUNT: '111111111111', AWS_REGION: eu-west-1, AWS_ACCESS_KEY_ID: x, AWS_SECRET_ACCESS_KEY: x }
+        run: npx cdk synth --app 'npx tsx amplify/backend.ts' --context amplify-backend-namespace=ci --context amplify-backend-name=ci --context amplify-backend-type=sandbox --quiet
+      - run: node scripts/check-cognito-recovery.mjs
+
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - name: Local stand-ins for files made at deploy time
+        run: |
+          printf "const amplifyConfig = '{}';\n" > apps/cleer_user/lib/amplify_outputs.dart
+          echo '{}' > apps/cleer_admin/amplify_outputs.json
+      - run: cd packages/cleer_api && dart run build_runner build --delete-conflicting-outputs
+      - run: cd apps/cleer_user && dart run build_runner build --delete-conflicting-outputs
+      - run: for p in packages/cleer_core packages/cleer_ui packages/cleer_api apps/cleer_user apps/cleer_admin; do (cd $p && flutter analyze --no-fatal-infos --no-fatal-warnings) || exit 1; done
+      - run: cd packages/cleer_core && flutter test
+      - run: cd apps/cleer_user && flutter test
+      - run: cd apps/cleer_admin && flutter test
+      - name: Screens carry no raw text or colours
+        run: |
+          ! grep -rnE "\bText\(\s*'[A-Za-z]" apps/cleer_user/lib/ui apps/cleer_admin/lib/ui --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart'
+          ! grep -rnE "Color\(0x" apps/cleer_user/lib apps/cleer_admin/lib --include='*.dart' --exclude='*.g.dart' --exclude='*.freezed.dart' --exclude='*.gen.dart'
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }

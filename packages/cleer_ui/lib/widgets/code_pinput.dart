@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:pinput/pinput.dart';
 
 class CodePinput extends ConsumerStatefulWidget {
@@ -15,12 +15,19 @@ class CodePinput extends ConsumerStatefulWidget {
     this.onCompleted,
     this.controller,
     required this.hasError,
+    this.errorText,
+    this.smsRetriever,
   });
 
   final int otpLength;
   final Function(String?)? onCompleted;
   final TextEditingController? controller;
   final bool hasError;
+  final String? errorText;
+
+  /// Gap 12 — Android reads the code from the incoming SMS when this is set.
+  /// iOS offers the code above the keyboard on its own.
+  final SmsRetriever? smsRetriever;
 
   @override
   ConsumerState<CodePinput> createState() => _OtpPinputState();
@@ -60,6 +67,7 @@ class _OtpPinputState extends ConsumerState<CodePinput> {
       ),
     );
     return Pinput(
+      smsRetriever: widget.smsRetriever,
       controller: widget.controller,
       length: widget.otpLength,
       validator: (value) {
@@ -72,7 +80,9 @@ class _OtpPinputState extends ConsumerState<CodePinput> {
       },
       // forceErrorState: ref.watch(verifyPhoneNumberViewModelProvider).hasError,
       forceErrorState: widget.hasError,
-      errorText: UiLocalizations.of(context)!.expiredCodeExceptionMessage,
+      errorText:
+          widget.errorText ??
+          UiLocalizations.of(context)!.expiredCodeExceptionMessage,
       errorTextStyle: context.typo.bodySmall.copyWith(
         color: context.color.error,
       ),
@@ -83,15 +93,17 @@ class _OtpPinputState extends ConsumerState<CodePinput> {
             mainAxisAlignment: .center,
             children: [
               PhosphorIcon(
-                PhosphorIcons.warning(.bold),
+                PhosphorIconsBold.warning,
                 color: context.color.error,
                 size: Dimens.size.s16,
               ),
               Gap(Dimens.spacing.sp4),
-              Text(
-                errorText ?? '',
-                style: context.typo.bodyMedium.copyWith(
-                  color: context.color.error,
+              Flexible(
+                child: Text(
+                  errorText ?? '',
+                  style: context.typo.bodyMedium.copyWith(
+                    color: context.color.error,
+                  ),
                 ),
               ),
             ],

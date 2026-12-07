@@ -1,0 +1,100 @@
+import { listAll } from '../shared/list-all';
+import { Amplify } from 'aws-amplify';
+import { generateClient } from 'aws-amplify/data';
+import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
+import { CognitoIdentityProviderClient, ListUsersCommand, AdminUserGlobalSignOutCommand, AdminDisableUserCommand } from '@aws-sdk/client-cognito-identity-provider';
+import { env } from '$amplify/env/account-action';
+import type { Schema } from '../../data/resource';
+import { caller, fail } from '../shared/auth.utils';
+import { resumeAccount } from '../shared/account-resume';
+
+const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
+Amplify.configure(resourceConfig, libraryOptions);
+const client = generateClient<Schema>();
+const cognito = new CognitoIdentityProviderClient({});
+const DISPUTE_REVIEW = 'Senior review of a dispute requested';
+const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'DISPUTED'];
+
+/**
+ * accountAction(action, payload) — self-service from the exit survey.
+ *   survey      {reason}                 → ExitSurvey row
+ *   claimOffer  {reason}                 → retired (it waived a fee); older apps are told it has ended
+ *   pause       {reason}                 → accountStatus PAUSED (no marketing; log in to resume)
+ *   resume      {}                       → ACTIVE
+ *   close       {reason}                 → blocked while any agreement is open; CLOSED + signed out + disabled
+ */
+export const handler: Schema['accountAction']['functionHandler'] = async (event) => {
+  const { sub } = caller(event);
+  const p = typeof event.arguments.payload === 'string' ? JSON.parse(event.arguments.payload) : (event.arguments.payload ?? {});
+  const reason = ['FEES', 'SLOW', 'DISPUTE', 'RARELY_USE', 'OTHER'].includes(p.reason) ? p.reason : 'OTHER';
+  const now = new Date().toISOString();
+  const survey = (outcome: 'CLAIMED_OFFER' | 'PAUSED' | 'CONTACTED_SUPPORT' | 'CLOSED') => client.models.ExitSurvey.create({ userId: sub, reason, outcome, createdAt: now });
+
+  switch (event.arguments.action) {
+    case 'claimOffer':
+      // The exit offer waived the next deal's fee, which left Cleer paying it. It has ended; pausing is still offered.
+      return fail('OFFER_ENDED', 'This offer has ended. You can pause your account instead, or close it.');
+    case 'pause': {
+      const { data: current } = await client.models.User.get({ id: sub });
+      if (current?.accountStatus === 'FROZEN' || current?.accountStatus === 'CLOSED') fail('NOT_ALLOWED', 'Contact support about your account.');
+      await client.models.User.update({ id: sub, accountStatus: 'PAUSED' });
+      await survey('PAUSED');
+      return JSON.stringify({ ok: true, message: 'Account paused. Log in any time to resume.' });
+    }
+    case 'resume':
+      return JSON.stringify(await resumeAccount(client, sub, p.onSignIn === true));
+    case 'contactSupport':
+      await survey('CONTACTED_SUPPORT');
+      return JSON.stringify({ ok: true });
+    // "I had a bad dispute experience": a real review request staff see. The customer's chat goes to the team queue
+    // with their request in it, and a case is opened for a senior case manager. Asking twice doesn't open a second case.
+    case 'requestDisputeReview': {
+      const { data: me } = await client.models.User.get({ id: sub });
+      const threads = (await listAll<any>((nextToken) => client.models.SupportThread.list({ filter: { userId: { eq: sub } }, nextToken })))
+        .filter(x => x.userId === sub && x.channel !== 'WHATSAPP' && !x.archivedAt)
+        .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+      let thread = threads.find(x => x.status !== 'RESOLVED') ?? null;
+      if (thread) {
+        const moved = await client.models.SupportThread.update({ id: thread.id, status: 'WAITING_HUMAN', archivedAt: null });
+        if (moved.errors?.length) fail('REQUEST_FAILED', 'We couldn’t send your request. Try again.');
+      } else {
+        const made = await client.models.SupportThread.create({ userId: sub, status: 'WAITING_HUMAN', subject: 'Dispute review request', channel: 'IN_APP', participants: [sub], createdAt: now });
+        if (made.errors?.length || !made.data) fail('REQUEST_FAILED', 'We couldn’t send your request. Try again.');
+        thread = made.data;
+      }
+      const open = await listAll<any>((nextToken) => client.models.ExceptionCase.list({ filter: { userId: { eq: sub } }, nextToken }));
+      const already = open.some(c => c.userId === sub && c.status !== 'RESOLVED' && c.summary?.startsWith(DISPUTE_REVIEW));
+      if (!already) {
+        await client.models.SupportMessage.create({ threadId: thread!.id, sender: 'USER', senderName: me?.firstName ?? undefined, participants: thread!.participants, createdAt: now,
+          text: 'I had a bad dispute experience and was about to close my account. Please ask a senior case manager to review it.' });
+        await client.models.SupportMessage.create({ threadId: thread!.id, sender: 'SYSTEM', participants: thread!.participants, createdAt: new Date(Date.parse(now) + 1).toISOString(),
+          text: 'Your review request is with our team. A senior case manager will reply in this chat within 24 hours.' });
+        await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'MEDIUM', status: 'OPEN', userId: sub, createdAt: now,
+          summary: `${DISPUTE_REVIEW}: the customer had a bad dispute experience and nearly closed their account`,
+          suggestedAction: 'A senior case manager reviews the customer’s recent dispute and replies in their support chat within 24 hours.' });
+      }
+      await survey('CONTACTED_SUPPORT');
+      return JSON.stringify({ ok: true, threadId: thread!.id, alreadyRequested: already });
+    }
+    case 'close': {
+      const [sent, received, closing] = await Promise.all([
+        listAll<any>((nextToken) => client.models.Agreement.list({ filter: { senderId: { eq: sub } }, limit: 1000, nextToken })),
+        listAll<any>((nextToken) => client.models.Agreement.list({ filter: { recipientId: { eq: sub } }, limit: 1000, nextToken })),
+        client.models.User.get({ id: sub }),
+      ]);
+      if ((closing.data?.referralBalance ?? 0) > 0) fail('BALANCE_REMAINING', 'Withdraw your referral balance first.');
+      const open = [...sent, ...received].filter(a => OPEN.includes(a.status!));
+      if (open.length) fail('OPEN_AGREEMENTS', `Finish or cancel your ${open.length} open agreement${open.length === 1 ? '' : 's'} first.`);
+      await client.models.User.update({ id: sub, accountStatus: 'CLOSED' });
+      await survey('CLOSED');
+      const r = await cognito.send(new ListUsersCommand({ UserPoolId: process.env.USER_POOL_ID!, Filter: `sub = "${sub}"`, Limit: 1 }));
+      const username = r.Users?.[0]?.Username;
+      if (username) {
+        await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: process.env.USER_POOL_ID!, Username: username }));
+        await cognito.send(new AdminDisableUserCommand({ UserPoolId: process.env.USER_POOL_ID!, Username: username }));
+      }
+      return JSON.stringify({ ok: true, message: 'Your account is closed. Your records are kept as required by law.' });
+    }
+    default: fail('UNKNOWN_ACTION');
+  }
+};

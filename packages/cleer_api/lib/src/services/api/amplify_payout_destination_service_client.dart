@@ -58,11 +58,12 @@ class AmplifyPayoutDestinationServiceClient with ApiErrorChecker {
   }
 
   Future<PaginatedResult<PayoutDestination>> queryPayoutDestinationsByUser(
-    String userId,
-  ) async {
+    String userId, {
+    String? nextToken,
+  }) async {
     const String document = '''
-      query ListPayoutDestinationsByUser(\$userId: ID!, \$limit: Int) {
-        listPayoutDestinations(filter: { userId: { eq: \$userId } }, limit: \$limit) {
+      query ListPayoutDestinationsByUser(\$userId: ID!, \$limit: Int, \$nextToken: String) {
+        listPayoutDestinations(filter: { userId: { eq: \$userId } }, limit: \$limit, nextToken: \$nextToken) {
           items {
             accountNumber
             bankCode
@@ -102,7 +103,8 @@ class AmplifyPayoutDestinationServiceClient with ApiErrorChecker {
       document: document,
       variables: {
         'userId': userId,
-        'limit': 100,
+        'limit': 1000,
+        'nextToken': ?nextToken,
       },
       authorizationMode: APIAuthorizationType.userPools,
       modelType: const PaginatedModelType(PayoutDestination.classType),

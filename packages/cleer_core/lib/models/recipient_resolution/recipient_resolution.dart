@@ -11,6 +11,8 @@ abstract class RecipientResolution with _$RecipientResolution {
     required String accountNumber,
     required String bankCode,
     User? recipient,
+    int? trustScore,
+    DateTime? recipientJoinedAt,
     required bool isRegisteredUser,
     PayoutDestination? payoutDestination,
   }) = _RecipientResolution;

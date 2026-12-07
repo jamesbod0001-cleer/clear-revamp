@@ -1,3 +1,6 @@
+import { storefrontStockStore } from '../shared/storefront-stock';
+import { moneyRecord, moneyUpdate } from '../shared/payment-settlement';
+import { reserveOutflow } from '../shared/outflow-reservations';
 import { DynamoDBStreamHandler } from 'aws-lambda';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Amplify } from 'aws-amplify';
@@ -6,156 +9,190 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/process-refund';
 import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
-import { getAccessToken, createRefund, listChargesByVirtualAccount } from "../shared/flutterwave.client";
+import { getAccessToken, createRefund } from "../shared/flutterwave.client";
 import { createActivityRecord } from '../shared/activity.utils';
-import { formatCurrency } from '../shared/currency.utils';
+import { formatCurrency, plainMoney } from '../shared/currency.utils';
+import { buyerChargesOf } from '../shared/delivery-charges';
+import { refundBreakdown, refundGatewayFee, deliverySpentOf, FEE_POLICY, type CancelReason } from '../shared/rules';
+import { feeBackCredited } from '../shared/promo-use';
+import { successfulCharge, sellerOf } from '../shared/cancel';
+import { refundCeiling, verifyAgreementFunding, type FundingAgreement } from '../shared/funding-check';
+import { createFundingDeps, listPayouts } from '../shared/funding-deps';
+import { listAll } from '../shared/list-all';
+import { isDefiniteFailure } from '../shared/payout-outcome';
 
 const logger = new Logger({ serviceName: "process-refund" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
-export const handler: DynamoDBStreamHandler = async (event) => {
-    logger.info("Processing DynamoDB stream event for Refunds");
-
-    const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
-    let flwToken: string | null = null;
-
-    const ensureToken = async () => {
-        if (flwToken) return flwToken;
-        flwToken = await getAccessToken({
-            clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!,
-            clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
-            businessEnv: businessEnv
-        });
-        return flwToken;
-    };
-
-    for (const record of event.Records) {
-        try {
-            if (record.eventName === 'INSERT' || record.eventName === 'MODIFY') {
-                const newItem = unmarshall(record.dynamodb?.NewImage as any);
-                const oldItem = record.dynamodb?.OldImage ? unmarshall(record.dynamodb?.OldImage as any) : null;
-
-                const newStatus = newItem.status;
-                const oldStatus = oldItem?.status;
-
-                // Check if status transitioned to CANCELLED or REJECTED
-                if ((newStatus === 'CANCELLED' || newStatus === 'REJECTED') && newStatus !== oldStatus) {
-                    const agreementId = newItem.id;
-                    const initiatorRole = newItem.initiatorRole;
-
-                    // Skip if the agreement was cancelled/rejected before being funded
-                    const wasFunded = oldStatus && oldStatus !== 'DRAFT' && oldStatus !== 'AWAITING_FUNDING';
-                    if (!wasFunded) {
-                        logger.info(`Agreement ${agreementId} was cancelled/rejected before funding (oldStatus: ${oldStatus}). Skipping refund.`);
-                        continue;
-                    }
-
-                    // Only agreements where the SENDER paid funds into escrow require a refund
-                    if (initiatorRole !== 'SENDER') {
-                        logger.info(`Agreement ${agreementId} was not funded by sender (initiatorRole: ${initiatorRole}). Skipping refund.`);
-                        continue;
-                    }
-
-                    // Fetch successful transaction for this agreement
-                    const { data: transactions, errors: txErrors } = await client.models.Transaction.list({
-                        filter: { agreementId: { eq: agreementId }, status: { eq: 'SUCCESSFUL' } }
-                    });
-
-                    if (txErrors || !transactions || transactions.length === 0) {
-                        logger.warn(`No successful transaction found for agreement ${agreementId}. Skipping refund.`);
-                        continue;
-                    }
-
-                    const successfulTx = transactions[0];
-                    let chargeId = successfulTx.flutterwaveId;
-
-                    if (!chargeId) {
-                        logger.error(`Transaction ${successfulTx.id} missing flutterwaveId charge ID.`);
-                        continue;
-                    }
-
-                    // Idempotency Check: Verify if a Refund record already exists for this agreement
-                    const { data: existingRefunds } = await client.models.Refund.list({
-                        filter: { agreementId: { eq: agreementId } }
-                    });
-
-                    const alreadyProcessing = existingRefunds?.some(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL');
-                    if (alreadyProcessing) {
-                        logger.info(`Refund already processing or completed for agreement ${agreementId}. Skipping.`);
-                        continue;
-                    }
-
-                    const token = await ensureToken();
-
-                    /**
-                     * Fallback Safety Net:
-                     * If flutterwaveId is still a Virtual Account ID (van_...), query Flutterwave
-                     * for charges linked to this virtual account to resolve the actual Charge ID (chg_...).
-                     */
-                    if (chargeId.startsWith('van_')) {
-                        logger.info(`flutterwaveId ${chargeId} is a Virtual Account ID. Resolving associated Charge ID...`);
-                        try {
-                            const vanCharges = await listChargesByVirtualAccount(chargeId, token, businessEnv);
-                            if (vanCharges && vanCharges.length > 0) {
-                                const resolvedCharge = vanCharges.find((c: any) => c.status === 'successful' || c.status === 'succeeded') || vanCharges[0];
-                                if (resolvedCharge?.id) {
-                                    chargeId = resolvedCharge.id;
-                                    logger.info(`Successfully resolved Virtual Account ID ${successfulTx.flutterwaveId} to Charge ID: ${chargeId}`);
-                                }
-                            }
-                        } catch (err) {
-                            logger.error(`Failed to resolve Virtual Account ID ${chargeId} to Charge ID`, { err });
-                        }
-                    }
-
-                    logger.info(`Initiating Flutterwave refund for agreement ${agreementId}, charge: ${chargeId}`);
-
-                    const refundRes = await createRefund({
-                        chargeId: chargeId,
-                        amount: newItem.amount,
-                        reason: 'requested_by_customer',
-                        accessToken: token,
-                        businessEnv: businessEnv
-                    });
-
-                    const flwStatus = refundRes.data?.status?.toLowerCase();
-                    const initialStatus = (flwStatus === 'succeeded' || flwStatus === 'completed') ? 'SUCCESSFUL' : 'PENDING';
-
-                    // Store Refund Record
-                    await client.models.Refund.create({
-                        agreementId: agreementId,
-                        transactionId: successfulTx.id,
-                        chargeId: chargeId,
-                        flutterwaveRefundId: refundRes.data?.id,
-                        amount: newItem.amount,
-                        currency: newItem.currency,
-                        reason: `Agreement ${newStatus}`,
-                        status: initialStatus,
-                        participants: newItem.participants
-                    });
-
-                    logger.info(`Successfully created Refund record for agreement ${agreementId}`);
-
-                    if (initialStatus === 'SUCCESSFUL') {
-                        const senderId = newItem.senderId || newItem.initiatorId;
-                        const formattedAmount = formatCurrency(newItem.amount, newItem.currency);
-                        await createActivityRecord(
-                            client,
-                            senderId,
-                            'PAYMENT',
-                            'Refund Completed',
-                            'Your refund has been processed successfully to your account.',
-                            agreementId,
-                            formattedAmount,
-                            newItem.description
-                        );
-                    }
-                }
-            }
-        } catch (error) {
-            logger.error(`Error processing stream record for refund`, { error });
-        }
-    }
+/** Refusals reserveOutflow throws that will not change on a retry, with the reason recorded on the staff case. */
+const RESERVATION_REFUSALS: Record<string, string> = {
+  OUTFLOW_EXCEEDS_VERIFIED_CHARGE: 'REFUND_EXCEEDS_CHARGE',
+  REFUND_STATE_CHANGED: 'REFUND_STATE_CHANGED',
+  REFUND_REQUIRES_SPLIT_PAYOUT_REVIEW: 'REFUND_REQUIRES_SPLIT_PAYOUT_REVIEW',
+  'Money currency mismatch': 'CURRENCY_MISMATCH',
+  'Invalid money amount': 'INVALID_AMOUNT',
+  'Invalid money reservation': 'INVALID_RESERVATION',
+  'Money index references a missing row': 'MONEY_ROWS_MISSING',
 };
+
+/** A paid, cancelled deal whose refund could not start goes to the staff queue, and the buyer is told it is being checked. */
+async function refundBlocked(n: any, reason: string, detail: Record<string, unknown> = {}, tellBuyer = true) {
+  logger.error('REFUND_BLOCKED', { reason, agreementId: n.id, ...detail });
+  const buyer = n.senderId || n.initiatorId;
+  const made = await client.models.ExceptionCase.create({ id: `REFUND-BLOCKED-${n.id}-${reason}`, kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId: n.id, userId: buyer,
+    summary: `Refund not started: ${reason}`,
+    suggestedAction: 'This paid agreement was cancelled but no refund was sent. Check the charge and any payouts in Flutterwave, then issue the refund or record why none is due.', createdAt: new Date().toISOString() });
+  if (tellBuyer && !made.errors?.length && buyer) await createActivityRecord(client, buyer, 'PAYMENT', 'Refund being checked',
+    'Your refund needs a check by our team before it can start. We will update you here.', n.id);
+}
+
+
+/**
+ * v7: fee policy + guard.
+ *  - "Paid" is decided by a SUCCESSFUL charge, not by the old status (fixes legacy pay-first agreements in
+ *    AWAITING_RECIPIENT, which were skipped as "before funding").
+ *  - The refund follows Agreement.cancelReason (server-written only) through FEE_POLICY:
+ *    buyer's choice → paid − gateway fee; seller at fault → paid in full + FeeRecovery on the seller.
+ *  - A client that writes CANCELLED/REJECTED on a paid agreement without a server reason is reverted and flagged.
+ * v5 full replacement.
+ * FIX: refunds were skipped when initiatorRole === 'RECIPIENT' (seller-created request), even though the buyer paid.
+ * Now: refund whenever the agreement moves to CANCELLED/REJECTED from a funded state AND a SUCCESSFUL buyer
+ * Transaction exists — regardless of who created it. Refund amount = agreement.amount (escrow principal);
+ * fees follow your fee policy (see feeBearer) — set REFUND_FEES=true to also return the Cleer fee.
+ */
+export const handler: DynamoDBStreamHandler = async (event) => {
+  const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
+  let flwToken: string | null = null;
+  const ensureToken = async () => flwToken ??= await getAccessToken({
+    clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!,
+    clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
+    businessEnv,
+  });
+
+  const batchItemFailures: { itemIdentifier: string }[] = [];
+  for (const record of event.Records) {
+    try {
+      if (record.eventName !== 'INSERT' && record.eventName !== 'MODIFY') continue;
+      const n = unmarshall(record.dynamodb?.NewImage as any);
+      if (n.transactionId && n.chargeId && n.agreementId) {
+        const stock = (client as any).storefrontStock ?? storefrontStockStore();
+        await stock.restoreAfterRefund(n);
+        continue;
+      }
+      const o = record.dynamodb?.OldImage ? unmarshall(record.dynamodb.OldImage as any) : null;
+      if (!['CANCELLED', 'REJECTED'].includes(n.status) || (n.status === o?.status && (!n.refundRequestedAt || n.refundRequestedAt === o?.refundRequestedAt))) continue;
+      const tx: any = await successfulCharge(client, n.id);
+      if (!tx) { logger.info(`Agreement ${n.id} ${n.status} with no payment — nothing to refund`); continue; }
+
+      const reason = (n.cancelReason as CancelReason | undefined) ?? legacyReason(o, n);
+      if (!reason) {
+        // Paid agreement cancelled by a client write (not the cancel flow). Put it back and flag it.
+        logger.warn(`Unauthorised ${n.status} on paid agreement ${n.id} by ${n.lastUpdatedBy}. Reverting to ${o?.status}`);
+        if (o?.status) await client.models.Agreement.update({ id: n.id, status: o.status, statusReason: o.statusReason ?? null, lastUpdatedBy: 'SYSTEM_REFUND_GUARD' } as any);
+        await client.models.ExceptionCase.create({ kind: 'UNAUTHORISED_CANCEL', severity: 'HIGH', status: 'OPEN', agreementId: n.id, userId: n.lastUpdatedBy,
+          summary: `App tried to set ${n.status} on a paid agreement outside the cancel flow (from ${o?.status}). Reverted.`,
+          suggestedAction: 'Check app version and user. Old app builds must update; repeated attempts → review account', createdAt: new Date().toISOString() });
+        continue;
+      }
+
+      // Amounts and charge ids come from Flutterwave: the Transaction row is client-written.
+      const token = await ensureToken();
+      const funding = await verifyAgreementFunding(n as FundingAgreement, createFundingDeps(client, token, businessEnv));
+      if (!funding.ok) { await refundBlocked(n, funding.reason, {}, false); throw new Error(`Refund funding could not be verified: ${funding.reason}`); }
+      const chargeId = funding.charge.id, charged = funding.charge.amount as number;
+      if (!chargeId) { await refundBlocked(n, 'CHARGE_ID_MISSING'); continue; }
+
+      const gatewayFee = refundGatewayFee(tx.gatewayFee, n.amount);
+      const b = refundBreakdown({ paid: charged, gatewayFee, reason, feeWaived: n.feeWaived, adminFeeToBuyer: n.adminFeeToBuyer, adminRecover: n.adminRecoverFee, deliverySpent: deliverySpentOf(n as any), buyerCharges: buyerChargesOf(n), creditedBack: await feeBackCredited(client, n as any) });
+      if (b.chargesKept > 0) await client.models.Agreement.update({ id: n.id, deliveryChargesTaken: Math.round((Number((n as any).deliveryChargesTaken ?? 0) + b.chargesKept) * 100) / 100 } as any);
+      const ceiling = refundCeiling(o?.status, charged, await listPayouts(client, n.id), n.disbursementType === 'MILESTONES');
+      if (ceiling <= 0) { await refundBlocked(n, 'SELLER_ALREADY_PAID', { oldStatus: o?.status }); continue; }
+
+      const existing = await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: n.id } }, nextToken }));
+      const already = existing.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((s, r) => s + r.amount, 0);
+      const amount = Math.round((Math.min(b.refund, ceiling) - already) * 100) / 100;
+      if (amount <= 0) { logger.info(`Refund already covered for ${n.id}`); continue; }
+
+      // Seller at fault → Cleer returns the fee now and takes it from the seller's next payout (process-payouts).
+      // Recorded before any money is claimed, and confirmed: if it can't be saved, nothing is sent and the stream record
+      // is tried again. Saved after the refund, a failure here would lose the debt for good (a retry stops at
+      // "already claimed"). The fixed id makes a repeat a no-op.
+      const sellerId = sellerOf(n);
+      if (b.recoverFromSeller > 0 && sellerId) {
+        const debt = await client.models.FeeRecovery.create({ id: `FEE-${n.id}`, sellerId, sellerIds: [sellerId], agreementId: n.id, amount: b.recoverFromSeller, reason, status: 'OPEN', createdAt: new Date().toISOString() } as any);
+        if (debt.errors?.length || !debt.data) {
+          const found = await client.models.FeeRecovery.get({ id: `FEE-${n.id}` });
+          if (found.errors?.length || !found.data) throw new Error(`Seller fee recovery could not be saved for ${n.id}`);
+        } else if (reason === 'SELLER_DECLINED') {
+          // The buyer had already paid, so the payment fee was spent. Declining was the seller's choice: they carry it.
+          await createActivityRecord(client, sellerId, 'PAYMENT', 'You declined a paid deal',
+            `The buyer gets all their money back. The ${plainMoney(b.recoverFromSeller, n.currency ?? 'NGN')} payment fee will be taken from your next payout.`,
+            n.id, undefined, n.description, `fee-owed-${n.id}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120)).catch(() => undefined);
+        }
+      }
+
+      // A fixed id makes create fail if the row exists, so a redelivered stream record can't refund twice.
+      const attempt = existing.filter(r => r.status === 'FAILED').length;
+      let reserved: Awaited<ReturnType<typeof reserveOutflow>>;
+      try {
+        reserved = await reserveOutflow(client, 'Refund', { id: `REF-${n.id}-${attempt}`, agreementId: n.id, transactionId: tx.id, chargeId, amount, currency: n.currency,
+          reason: `${FEE_POLICY[reason].label} (${n.status})`, status: 'PENDING', participants: n.participants, lastUpdatedBy: 'SYSTEM:REFUND_PROCESSOR',
+          cancelReason: reason, paidAmount: charged, feeKept: b.feeKept, feeRefunded: b.feeToBuyer, createdAt: new Date().toISOString() }, charged);
+      } catch (error: any) {
+        // reserveOutflow throws when the refund is not allowed. A retry gives the same answer, so staff must look at it.
+        // Anything else (a write conflict, a database fault) is rethrown so the stream record is tried again.
+        const blocked = RESERVATION_REFUSALS[String(error?.message)];
+        if (!blocked) throw error;
+        await refundBlocked(n, blocked, { amount, charged });
+        continue;
+      }
+      const { data: claim, errors: claimErrors } = reserved;
+      if (claimErrors?.includes('ALREADY_RESERVED')) { logger.info(`Refund already claimed for ${n.id}`); continue; }
+      if (claimErrors || !claim) { await refundBlocked(n, 'CLAIM_FAILED', { errors: claimErrors }); continue; }
+
+      let initialStatus: 'PENDING' | 'SUCCESSFUL' | 'FAILED' = 'PENDING', refundId: string | undefined;
+      try {
+        const r = await createRefund({ chargeId, amount, reason: 'requested_by_customer', accessToken: token, businessEnv, idempotencyKey: claim.id });
+        const st = r.data?.status?.toLowerCase();
+        initialStatus = st === 'succeeded' || st === 'completed' ? 'SUCCESSFUL' : 'PENDING';
+        refundId = r.data?.id;
+      } catch (e: any) {
+        // Only a clear refusal counts as failed. Otherwise the money may have moved, so the PENDING row stops a resend.
+        const http = Number(/status (\d{3})/.exec(String(e.message))?.[1] ?? 0);
+        const definite = isDefiniteFailure(http, null);
+        if (definite) initialStatus = 'FAILED';
+        else logger.error('REFUND_AMBIGUOUS', { agreementId: n.id, refund: claim.id });
+        await client.models.ExceptionCase.create({ kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId: n.id, userId: n.senderId, summary: definite ? `Refund refused by Flutterwave (HTTP ${http})` : 'Refund outcome unknown',
+          suggestedAction: definite ? 'Check the charge, then retry the refund' : 'Check Flutterwave for this charge before doing anything: the refund may have gone through', createdAt: new Date().toISOString() });
+      }
+      const currentRefund = await moneyRecord(client, 'Refund', claim.id);
+      if (currentRefund.status === 'PENDING') await moneyUpdate(client, 'Refund', { id: claim.id, ...(refundId ? { flutterwaveRefundId: refundId } : {}), status: initialStatus, lastUpdatedBy: 'SYSTEM:REFUND_PROCESSOR', ...(initialStatus === 'FAILED' ? { failureReason: 'Refused by Flutterwave' } : {}) }, { status: { eq: 'PENDING' } });
+
+      const buyer = n.senderId || n.initiatorId;
+      if (buyer && initialStatus === 'FAILED') await createActivityRecord(client, buyer, 'PAYMENT', 'Refund delayed',
+        'Your refund did not go through at the bank. Our team is checking it now. Your money is safe.', n.id);
+      if (buyer && initialStatus !== 'FAILED') await createActivityRecord(client, buyer, 'PAYMENT', initialStatus === 'SUCCESSFUL' ? 'Refund completed' : 'Refund started',
+        (initialStatus === 'SUCCESSFUL' ? 'Your refund has been sent back to your account.' : 'Your refund has been submitted to the original payment method. Completion time depends on the payment method and bank; track its status in this agreement.')
+          + (b.feeKept > 0 ? ` The ${formatCurrency(b.feeKept, n.currency)} payment fee isn’t refundable.` : b.feeToBuyer ? ' This includes the payment fee.' : ''), n.id, formatCurrency(amount, n.currency), n.description);
+    } catch (error) {
+      logger.error('Refund stream record failed', { error });
+      // Retry only this record (reportBatchItemFailures is on): records that succeeded are not replayed.
+      // Without a sequence number the whole batch must retry; deterministic claims prevent duplicate provider requests.
+      const seq = record.dynamodb?.SequenceNumber;
+      if (!seq) throw error instanceof Error ? error : new Error('Refund records require retry');
+      batchItemFailures.push({ itemIdentifier: seq });
+    }
+  }
+  return { batchItemFailures };
+};
+
+/** Older app builds and pre-v7 server paths didn't set cancelReason. Infer only the safe, unambiguous cases. */
+function legacyReason(o: any, n: any): CancelReason | null {
+  if (n.statusReason === 'DISPUTE:REFUND_BUYER') return 'DISPUTE_BUYER';
+  if (n.statusReason === 'ADMIN_REFUND') return 'ADMIN';
+  if (o?.status === 'AWAITING_RECIPIENT' && n.status === 'REJECTED') return 'SELLER_DECLINED';
+  if (o?.status === 'AWAITING_RECIPIENT' && n.status === 'CANCELLED' && n.lastUpdatedBy && n.lastUpdatedBy === (n.senderId ?? n.initiatorId)) return 'BUYER_BEFORE_ACCEPT';
+  return null;
+}

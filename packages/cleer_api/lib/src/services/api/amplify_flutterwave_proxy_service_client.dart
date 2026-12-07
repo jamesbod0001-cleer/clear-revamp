@@ -16,7 +16,6 @@ import 'package:cleer_api/src/services/api/models/flutterwave/requests/update_ch
 import 'package:cleer_api/src/services/api/models/flutterwave/responses/bank/bank_response.dart';
 import 'package:cleer_api/src/services/api/models/flutterwave/responses/base/flutterwave_response.dart';
 import 'package:cleer_api/src/services/api/models/flutterwave/responses/charge/charge_response.dart';
-import 'package:cleer_api/src/services/api/models/flutterwave/responses/customer/customer_response.dart';
 import 'package:cleer_api/src/services/api/models/flutterwave/responses/payment_method/payment_method_response.dart';
 import 'package:cleer_api/src/services/api/models/flutterwave/responses/resolve_account/resolve_account_response.dart';
 import 'package:cleer_api/src/services/api/models/flutterwave/responses/virtual_account/virtual_account_response.dart';
@@ -72,9 +71,12 @@ class AmplifyFlutterwaveProxyServiceClient with ApiErrorChecker {
       // Extract the Flutterwave code (e.g., "0307") passed from Lambda -> AppSync
       final String? fwCode = error.extensions?['errorType']?.toString();
 
+      // v5: Lambda errors are "CODE|Human message" (e.g. LIMIT_EXCEEDED|…). Split so the UI shows clean text.
+      final raw = error.message;
+      final bar = raw.indexOf('|');
       throw BackendException(
-        error.message,
-        code: fwCode ?? 'ProxyError',
+        bar > 0 ? raw.substring(bar + 1) : raw,
+        code: fwCode ?? (bar > 0 ? raw.substring(0, bar) : 'ProxyError'),
       );
     }
 
@@ -121,7 +123,7 @@ class AmplifyFlutterwaveProxyServiceClient with ApiErrorChecker {
     );
   }
 
-  Future<FlutterwaveResponse<CustomerResponse>> createCustomer(
+  Future<FlutterwaveResponse<String>> createCustomer(
       CreateCustomerRequest body,
       String idempotencyKey,
       ) async {
@@ -135,7 +137,13 @@ class AmplifyFlutterwaveProxyServiceClient with ApiErrorChecker {
     );
     return FlutterwaveResponse.fromJson(
       response,
-          (json) => CustomerResponse.fromJson(json as Map<String, dynamic>),
+      (json) {
+        final id = (json as Map<String, dynamic>)['id'];
+        if (id is! String || id.trim().isEmpty) {
+          throw BackendException('Payment profile was not returned.', code: 'CUSTOMER_ID_MISSING');
+        }
+        return id;
+      },
     );
   }
 

@@ -1,14 +1,13 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer/domain/use_cases/flutterwave/flutterwave_use_case.dart';
 import 'package:cleer/domain/use_cases/transaction/transaction_use_case.dart';
-import 'package:cleer/domain/use_cases/user/user_use_case.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/payment_method/payment_method.dart';
 import 'package:cleer_core/models/transaction/transaction_enums.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
-import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/payment_orchestrator/state/payment_orchestrator_state.dart';
 import 'package:collection/collection.dart';
 import 'package:command_it/command_it.dart';
@@ -18,20 +17,32 @@ part 'payment_orchestrator_view_model.g.dart';
 
 @riverpod
 class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
-  final _log = AmplifyLogger("PaymentOrchestratorViewModel");
+  final _log = AmplifyLogger(tr.paymentorchestratorviewmodel);
+
+  PaymentOrchestratorState? _lastState;
+  PaymentOrchestratorState get _current =>
+      state.value ?? _lastState ?? (throw StateError('Payment is not loaded'));
+
+  Future<void> _run(Future<PaymentOrchestratorState> Function() action) async {
+    _lastState = _current;
+    state = await AsyncValue.guard(action);
+  }
 
   @override
   FutureOr<PaymentOrchestratorState> build(String agreementId) async {
     final agreement = await _fetchAgreement(agreementId);
-    await ref.read(flutterwaveSavedPaymentMethodsProvider.future);
+    // Preload without blocking bank/card checkout on saved-method availability.
+    ref.listen(flutterwaveSavedPaymentMethodsProvider, (_, __) {});
 
     // Real-time Agreement Stream Listener
     ref.listen(agreementDetailsProvider(agreementId), (previous, next) {
       if (next.hasValue && next.value != null) {
         final updatedAgreement = next.value!;
-        _log.info('📡 Real-time agreement update received: ${updatedAgreement.status}');
+        _log.info(
+          '📡 Real-time agreement update received: ${updatedAgreement.status}',
+        );
         if (state.hasValue && state.value != null) {
-          state = AsyncData(state.value!.copyWith(agreement: updatedAgreement));
+          state = AsyncData(_current.copyWith(agreement: updatedAgreement));
         }
       }
     });
@@ -39,10 +50,6 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
     generateUSSDCode = Command.createAsync<Bank, String>(
       _generateUSSDCode,
       initialValue: '',
-      errorFilter: const LocalErrorFilter(),
-    );
-    removeCard = Command.createAsyncNoResult<String>(
-      _removeCard,
       errorFilter: const LocalErrorFilter(),
     );
     generateVirtualAccount = Command.createAsyncNoParamNoResult(
@@ -66,42 +73,33 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   }
 
   late Command<Bank, String> generateUSSDCode;
-  late Command<String, void> removeCard;
   late Command<void, void> generateVirtualAccount;
 
-  Future<void> payWithOpay() async {
-    state = AsyncData(state.value!.copyWith(currentStep: .continueWithOpay));
-    final hasOpay = ref.read(hasOpayMethodProvider);
+  /// True once a check found no transfer on the account already shown. The same account stays on screen.
+  bool get bankTransferNotSeenYet => _bankTransferNotSeenYet;
+  bool _bankTransferNotSeenYet = false;
 
-    if (hasOpay) {
-      _log.info('Opay payment method already exists');
-      return;
-    }
+  Future<void> payWithOpay() async {
+    if (state.isLoading) return;
+    _lastState = _current;
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
-      _log.info('Creating payment method');
-      final result = await ref
-          .read(flutterwaveUseCaseProvider.notifier)
+    await _run(() async {
+      await ref.read(flutterwaveSavedPaymentMethodsProvider.future);
+      final next = _current.copyWith(currentStep: .continueWithOpay);
+      if (ref.read(hasOpayMethodProvider)) return next;
+      final result = await ref.read(flutterwaveUseCaseProvider.notifier)
           .createPaymentMethod(CreatePaymentMethodParams.opay());
-      return result.fold(
-        (success) {
-          _log.info('Payment method created successfully');
-          return state.value!;
-        },
-        (failure) {
-          _log.error('Error creating payment method', failure);
-          throw failure;
-        },
-      );
+      result.getOrThrow();
+      return next;
     });
   }
 
   Future<void> continueToOpay() async {
     _log.info('Attempting to continue to Opay');
     state = AsyncValue.data(
-      state.value!.copyWith(currentStep: .securingYourPayment),
+      _current.copyWith(currentStep: .securingYourPayment),
     );
-    state = await AsyncValue.guard(() async {
+    await _run(() async {
       _log.info('Getting Opay payment method');
       final savedMethods = await ref.read(
         flutterwaveSavedPaymentMethodsProvider.future,
@@ -115,17 +113,18 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
         throw Exception("Opay payment method not found after creation.");
       }
       await _createCharge(opayPaymentMethod);
-      return state.value!;
+      return _current;
     });
   }
 
   Future<String> _generateUSSDCode(Bank bank) async {
-    state = await AsyncValue.guard(() async {
-      if (state.value!.ongoingCharge != null) {
+    await _run(() async {
+      if (_current.ongoingCharge != null) {
         _log.info('Cancelling previous ongoing transaction');
-        await cancelTransaction(state.value!.ongoingCharge!.id);
-        state = AsyncData(state.value!.copyWith(ongoingCharge: null));
+        await cancelTransaction(_current.ongoingCharge!.id);
+        state = AsyncData(_current.copyWith(ongoingCharge: null));
       }
+      await ref.read(flutterwaveSavedPaymentMethodsProvider.future);
       _log.info('Getting bank ussd payment method');
       final hasBankUSSD = ref.read(hasBankUSSDMethodProvider(bank.code));
       PaymentMethod? bankUSSDPaymentMethod;
@@ -150,20 +149,24 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
       }
 
       await _createCharge(bankUSSDPaymentMethod!);
-      return state.value!;
+      return _current;
     });
-    return state.value!.ongoingCharge!.action.mapOrNull(
+    if (state.hasError) throw state.error!;
+    return _current.ongoingCharge!.action.mapOrNull(
           displayInstruction: (instruction) => instruction.note,
         ) ??
         '';
   }
 
   Future<void> _generateVirtualAccount() async {
-    state = await AsyncValue.guard(() async {
+    // A transfer may already be on its way to the account on screen: never swap it for a new one.
+    final issued = (state.value ?? _lastState)?.ongoingVirtualAccount;
+    if (issued != null && !issued.isExpired) return;
+    await _run(() async {
       _log.info('Generating virtual account');
       final result = await ref
           .read(flutterwaveUseCaseProvider.notifier)
-          .initiatePayWithBankTransfer(state.value!.agreement);
+          .initiatePayWithBankTransfer(_current.agreement);
 
       if (result.isError()) {
         _log.error(
@@ -172,110 +175,27 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
         );
         throw result.exceptionOrNull()!;
       }
-      return state.value!.copyWith(ongoingVirtualAccount: result.getOrThrow());
-    });
-  }
-
-  Future<void> securePaymentWithNewCard(
-    String cardNumber,
-    String expiryMonth,
-    String expiryYear,
-    String cvv, {
-    required bool saveCard,
-  }) async {
-    state = AsyncData(state.value!.copyWith(currentStep: .securingYourPayment));
-    state = await AsyncValue.guard(() async {
-      _log.info('Creating payment method');
-      final createPaymentMethodResult = await ref
-          .read(flutterwaveUseCaseProvider.notifier)
-          .createPaymentMethod(
-            CreatePaymentMethodParams.card(
-              cardNumber: cardNumber,
-              expiryMonth: expiryMonth,
-              expiryYear: expiryYear,
-              cvv: cvv,
-            ),
-            save: saveCard,
-          );
-      if (createPaymentMethodResult.isError()) {
-        _log.error(
-          'Error creating payment method',
-          createPaymentMethodResult.exceptionOrNull(),
-        );
-        throw createPaymentMethodResult.exceptionOrNull()!;
-      }
-      final paymentMethod = createPaymentMethodResult.getOrThrow();
-      await _createCharge(paymentMethod);
-      return state.value!;
-    });
-  }
-
-  Future<void> securePaymentWithSavedCard(PaymentMethod paymentMethod) async {
-    state = AsyncData(state.value!.copyWith(currentStep: .securingYourPayment));
-    state = await AsyncValue.guard(() async {
-      await _createCharge(paymentMethod);
-      return state.value!;
-    });
-  }
-
-  Future<void> _removeCard(String paymentMethodId) async {
-    state = await AsyncValue.guard(() async {
-      _log.info('Removing payment method');
-      final user = ref.read(userProfileProvider);
-      final result = await ref
-          .read(userUseCaseProvider.notifier)
-          .updateUserProfile(
-            user.value!.copyWith(
-              flutterwavePaymentMethodIds: user
-                  .value!
-                  .flutterwavePaymentMethodIds
-                  .where(
-                    (flutterwavePaymentMethodId) =>
-                        flutterwavePaymentMethodId != paymentMethodId,
-                  )
-                  .toList(),
-            ),
-          );
-      return await result.fold(
-        (user) {
-          _log.info('Payment method removed successfully');
-          return state.value!;
-        },
-        (failure) {
-          _log.error('Error removing payment method', failure);
-          throw failure;
-        },
-      );
+      return _current.copyWith(ongoingVirtualAccount: result.getOrThrow());
     });
   }
 
   Future<void> _createCharge(PaymentMethod paymentMethod) async {
-    _log.info('Attempting to create charge');
+    final previous = _current;
+    _lastState = previous;
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
-      _log.info('Creating charge');
-      final result = await ref
-          .read(flutterwaveUseCaseProvider.notifier)
-          .createCharge(
-            agreement: state.value!.agreement,
-            paymentMethod: paymentMethod,
-          );
-      await result.fold(
-        (charge) async {
-          _log.info('Charge created successfully');
-          await _handleChargeAction(charge);
-        },
-        (failure) {
-          _log.error('Error creating charge', failure);
-          throw failure;
-        },
-      );
-      return state.value!;
-    });
+    final result = await ref
+        .read(flutterwaveUseCaseProvider.notifier)
+        .createCharge(
+          agreement: previous.agreement,
+          paymentMethod: paymentMethod,
+        );
+    final charge = result.getOrThrow();
+    await _handleChargeAction(charge);
+    if (state.hasError) throw state.error!;
   }
 
   Future<void> _handleChargeAction(Charge charge) async {
-    state = AsyncData(state.value!.copyWith(ongoingCharge: charge));
+    state = AsyncData(_current.copyWith(ongoingCharge: charge));
     _log.info('Handling charge next action: ${charge.action}');
 
     await charge.action.when(
@@ -286,27 +206,11 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
       redirect: (String url) {
         _log.info('Redirecting to $url');
         state = AsyncData(
-          state.value!.copyWith(
-            currentStep: PaymentOrchestratorStep.authorizing,
-          ),
+          _current.copyWith(currentStep: PaymentOrchestratorStep.authorizing),
         );
       },
-      otp: () {
-        _log.info('OTP required');
-        state = AsyncData(
-          state.value!.copyWith(
-            currentStep: PaymentOrchestratorStep.enterCardOtp,
-          ),
-        );
-      },
-      pin: () {
-        _log.info('PIN required');
-        state = AsyncData(
-          state.value!.copyWith(
-            currentStep: PaymentOrchestratorStep.enterCardPin,
-          ),
-        );
-      },
+      otp: () => throw StateError('Cards are entered on the hosted page'),
+      pin: () => throw StateError('Cards are entered on the hosted page'),
       bankTransfer:
           (String accountNumber, String bankName, DateTime? expiry) {},
       qrCode: (String imageUrl) {},
@@ -314,76 +218,10 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
     );
   }
 
-  Future<void> submitCardPin(String pin) async {
-    final chargeId = state.value?.ongoingCharge?.id;
-    if (chargeId == null) {
-      _log.error('No ongoing charge ID to submit PIN for');
-      return;
-    }
-    state = AsyncData(
-      state.value!.copyWith(
-        currentStep: PaymentOrchestratorStep.securingYourPayment,
-      ),
-    );
-    state = await AsyncValue.guard(() async {
-      _log.info('Submitting PIN for charge $chargeId');
-      final result = await ref
-          .read(flutterwaveUseCaseProvider.notifier)
-          .updateCharge(
-            chargeId: chargeId,
-            params: UpdateChargeParams.pin(pin: pin),
-          );
-      return await result.fold(
-        (updatedCharge) async {
-          _log.info('PIN update succeeded, handling next action');
-          await _handleChargeAction(updatedCharge);
-          return state.value!;
-        },
-        (failure) {
-          _log.error('Error submitting PIN', failure);
-          throw failure;
-        },
-      );
-    });
-  }
-
-  Future<void> submitCardOtp(String otp) async {
-    final chargeId = state.value?.ongoingCharge?.id;
-    if (chargeId == null) {
-      _log.error('No ongoing charge ID to submit OTP for');
-      return;
-    }
-    state = AsyncData(
-      state.value!.copyWith(
-        currentStep: PaymentOrchestratorStep.securingYourPayment,
-      ),
-    );
-    state = await AsyncValue.guard(() async {
-      _log.info('Submitting OTP for charge $chargeId');
-      final result = await ref
-          .read(flutterwaveUseCaseProvider.notifier)
-          .updateCharge(
-            chargeId: chargeId,
-            params: UpdateChargeParams.otp(otp: otp),
-          );
-      return await result.fold(
-        (updatedCharge) async {
-          _log.info('OTP update succeeded, handling next action');
-          await _handleChargeAction(updatedCharge);
-          return state.value!;
-        },
-        (failure) {
-          _log.error('Error submitting OTP', failure);
-          throw failure;
-        },
-      );
-    });
-  }
-
   Future<PaymentOrchestratorState> _verifyChargeTransaction() async {
     _log.info('Attempting to verify charge transaction');
 
-    final chargeId = state.value!.ongoingCharge!.id;
+    final chargeId = _current.ongoingCharge!.id;
     const maxRetries = 30;
     const retryDelay = Duration(seconds: 3);
 
@@ -413,11 +251,11 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
 
             if (transaction.status == TransactionStatus.successful) {
               final updatedAgreement = await _fetchAgreement(
-                state.value!.agreement.id!,
+                _current.agreement.id!,
               );
-              return state.value!.copyWith(agreement: updatedAgreement);
+              return _current.copyWith(agreement: updatedAgreement);
             } else {
-              return state.value!.copyWith(
+              return _current.copyWith(
                 currentStep: PaymentOrchestratorStep.paymentNotSecured,
               );
             }
@@ -431,7 +269,9 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
       }
 
       if (i < maxRetries - 1) {
-        _log.info('Charge is pending. Retrying in 3s... (Attempt ${i + 1}/$maxRetries)');
+        _log.info(
+          'Charge is pending. Retrying in 3s... (Attempt ${i + 1}/$maxRetries)',
+        );
         await Future.delayed(retryDelay);
       }
     }
@@ -451,7 +291,9 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
 
         await ref
             .read(transactionUseCaseProvider.notifier)
-            .updateTransaction(transaction.copyWith(status: TransactionStatus.successful))
+            .updateTransaction(
+              transaction.copyWith(status: TransactionStatus.successful),
+            )
             .then((r) => r.getOrThrow());
 
         final updatedAgreement = await ref
@@ -459,11 +301,11 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
             .processFundingSuccess(charge.agreementId)
             .then((r) => r.getOrThrow());
 
-        return state.value!.copyWith(agreement: updatedAgreement);
+        return _current.copyWith(agreement: updatedAgreement);
 
       case ChargeStatus.pending:
         _log.info('Charge remains pending after retries.');
-        return state.value!.copyWith(
+        return _current.copyWith(
           currentStep: PaymentOrchestratorStep.waitingForConfirmation,
         );
 
@@ -471,9 +313,11 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
         _log.warn('Transaction failed at processor');
         await ref
             .read(transactionUseCaseProvider.notifier)
-            .updateTransaction(transaction.copyWith(status: TransactionStatus.failed))
+            .updateTransaction(
+              transaction.copyWith(status: TransactionStatus.failed),
+            )
             .then((r) => r.getOrThrow());
-        return state.value!.copyWith(
+        return _current.copyWith(
           currentStep: PaymentOrchestratorStep.paymentNotSecured,
         );
 
@@ -481,9 +325,11 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
         _log.warn('Transaction voided or cancelled');
         await ref
             .read(transactionUseCaseProvider.notifier)
-            .updateTransaction(transaction.copyWith(status: TransactionStatus.cancelled))
+            .updateTransaction(
+              transaction.copyWith(status: TransactionStatus.cancelled),
+            )
             .then((r) => r.getOrThrow());
-        return state.value!.copyWith(
+        return _current.copyWith(
           currentStep: PaymentOrchestratorStep.paymentNotSecured,
         );
 
@@ -496,7 +342,7 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   Future<PaymentOrchestratorState> _verifyVirtualAccountTransaction() async {
     _log.info('Attempting to verify virtual account transaction');
 
-    final virtualAccountId = state.value!.ongoingVirtualAccount!.id;
+    final virtualAccountId = _current.ongoingVirtualAccount!.id;
     final transactionOption =
         (await ref
                 .read(transactionUseCaseProvider.notifier)
@@ -504,7 +350,14 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
             .getOrThrow();
 
     if (transactionOption.isNone()) {
-      throw Exception("Transaction record missing");
+      // The callback may already have replaced van_ with the actual chg_ ID.
+      final latest = await _fetchAgreement(_current.agreement.id!);
+      if (latest.status != AgreementStatus.awaitingFunding) {
+        return _current.copyWith(agreement: latest);
+      }
+      return _current.copyWith(
+        currentStep: PaymentOrchestratorStep.waitingForConfirmation,
+      );
     }
     final transaction = transactionOption.toNullable()!;
 
@@ -513,12 +366,10 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
         'Bank transfer transaction already in terminal state: ${transaction.status.name}',
       );
       if (transaction.status == TransactionStatus.successful) {
-        final updatedAgreement = await _fetchAgreement(
-          state.value!.agreement.id!,
-        );
-        return state.value!.copyWith(agreement: updatedAgreement);
+        final updatedAgreement = await _fetchAgreement(_current.agreement.id!);
+        return _current.copyWith(agreement: updatedAgreement);
       } else {
-        return state.value!.copyWith(
+        return _current.copyWith(
           currentStep: PaymentOrchestratorStep.paymentNotSecured,
         );
       }
@@ -537,24 +388,51 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
       if (listChargesResult.isSuccess()) {
         final charges = listChargesResult.getOrThrow();
         if (charges.isNotEmpty) {
-          charge = charges.first;
-          if (charge.status != ChargeStatus.pending) {
-            _log.info('Bank transfer charge detected with status: ${charge.status.name}');
+          final matching = charges.where(
+            (c) =>
+                c.reference == _current.ongoingVirtualAccount!.reference &&
+                c.currency == _current.agreement.currency,
+          );
+          charge =
+              matching.firstWhereOrNull(
+                (c) =>
+                    c.status == ChargeStatus.succeeded &&
+                    c.amount >= transaction.amount,
+              ) ??
+              matching.firstOrNull;
+          if (charge != null && charge.status != ChargeStatus.pending) {
+            _log.info(
+              'Bank transfer charge detected with status: ${charge.status.name}',
+            );
             break;
           }
         }
       }
 
       if (i < maxRetries - 1) {
-        _log.info('Bank transfer charge not detected yet. Retrying in 3s... (Attempt ${i + 1}/$maxRetries)');
+        _log.info(
+          'Bank transfer charge not detected yet. Retrying in 3s... (Attempt ${i + 1}/$maxRetries)',
+        );
         await Future.delayed(retryDelay);
       }
     }
 
     if (charge == null) {
       _log.info('No incoming transfer charges found after retries.');
-      return state.value!.copyWith(
+      _bankTransferNotSeenYet = true;
+      return _current.copyWith(
         currentStep: PaymentOrchestratorStep.payWithBankTransfer,
+      );
+    }
+
+    // A polling deadline is not a provider failure. Preserve the pending record
+    // so a later verified callback can settle it without a misleading retry.
+    if (charge.status == ChargeStatus.pending ||
+        charge.status == ChargeStatus.unknown ||
+        (charge.status == ChargeStatus.succeeded &&
+            charge.amount < transaction.amount)) {
+      return _current.copyWith(
+        currentStep: PaymentOrchestratorStep.waitingForConfirmation,
       );
     }
 
@@ -574,21 +452,54 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
 
       final updatedAgreement = await ref
           .read(agreementUseCaseProvider.notifier)
-          .processFundingSuccess(state.value!.agreement.id!)
+          .processFundingSuccess(_current.agreement.id!)
           .then((r) => r.getOrThrow());
 
-      return state.value!.copyWith(agreement: updatedAgreement);
+      return _current.copyWith(agreement: updatedAgreement);
     }
 
     _log.warn('Bank transfer failed or underpaid. Marking transaction failed.');
 
     await ref
         .read(transactionUseCaseProvider.notifier)
-        .updateTransaction(transaction.copyWith(status: TransactionStatus.failed))
+        .updateTransaction(
+          transaction.copyWith(status: TransactionStatus.failed),
+        )
         .then((r) => r.getOrThrow());
 
-    return state.value!.copyWith(
+    return _current.copyWith(
       currentStep: PaymentOrchestratorStep.paymentNotSecured,
+    );
+  }
+
+  /// Card details are only ever entered on Flutterwave's page. The server sets the amount and creates the record.
+  Future<void> payWithCard({bool foreignCard = false}) async {
+    state = AsyncData(_current.copyWith(currentStep: .securingYourPayment));
+    final reviewed = _current.agreement.breakdown.buyerTotal + (foreignCard ? foreignCardExtra(_current.agreement.amount) : 0);
+    await _run(() async {
+      final charge = await ref
+          .read(flutterwaveUseCaseProvider.notifier)
+          .startHostedCheckout(_current.agreement, expectedTotal: (reviewed * 100).roundToDouble() / 100, foreignCard: foreignCard)
+          .then((r) => r.getOrThrow());
+      return _current.copyWith(
+        ongoingCharge: charge,
+        currentStep: PaymentOrchestratorStep.authorizing,
+      );
+    });
+  }
+
+  /// The webhook settles a hosted payment. The redirect only tells us when to start looking.
+  Future<PaymentOrchestratorState> _verifyHostedCheckout() async {
+    final id = _current.agreement.id!;
+    for (var i = 0; i < 20; i++) {
+      final agreement = await _fetchAgreement(id);
+      if (agreement.status != AgreementStatus.awaitingFunding) {
+        return _current.copyWith(agreement: agreement);
+      }
+      await Future.delayed(const Duration(seconds: 3));
+    }
+    return _current.copyWith(
+      currentStep: PaymentOrchestratorStep.waitingForConfirmation,
     );
   }
 
@@ -596,13 +507,17 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
     final keepAliveLink = ref.keepAlive();
     try {
       state = AsyncValue.data(
-        state.value!.copyWith(currentStep: .waitingForConfirmation),
+        _current.copyWith(currentStep: .waitingForConfirmation),
       );
+      _lastState = _current;
       state = const AsyncValue.loading();
-      state = await AsyncValue.guard(() async {
-        if (state.value!.ongoingCharge != null) {
+      await _run(() async {
+        final charge = _current.ongoingCharge;
+        if (charge != null && charge.id.startsWith('hosted_')) {
+          return await _verifyHostedCheckout();
+        } else if (charge != null) {
           return await _verifyChargeTransaction();
-        } else if (state.value!.ongoingVirtualAccount != null) {
+        } else if (_current.ongoingVirtualAccount != null) {
           return await _verifyVirtualAccountTransaction();
         } else {
           _log.error('No ongoing transaction');
@@ -634,36 +549,25 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   }
 
   Future<void> handleRejectionFromPaymentFlow() async {
-    if (state.value!.currentStep != PaymentOrchestratorStep.paymentNotSecured) {
-      state = AsyncData(state.value!.copyWith(currentStep: .paymentNotSecured));
-      _log.info('Attempting to cancel ongoing transaction');
-      await _cleanupActivePayments(state.value!);
-      // if (state.value!.ongoingCharge != null) {
-      //   _log.info('Cancelling ongoing transaction');
-      //   if (state.value!.currentStep == .payWithUSSD) {
-      //     await cancelTransaction(state.value!.ongoingCharge!.id);
-      //   }
-      // }
-      // if (state.value!.ongoingVirtualAccount != null) {
-      //   if (state.value!.currentStep == .payWithBankTransfer) {
-      //     _log.info('Cancelling transaction');
-      //     await cancelTransaction(state.value!.ongoingVirtualAccount!.id);
-      //   }
-      // }
+    if (_current.currentStep != PaymentOrchestratorStep.paymentNotSecured) {
+      final activePayment = _current;
+      await _cleanupActivePayments(activePayment);
+      state = AsyncData(
+        activePayment.copyWith(currentStep: .paymentNotSecured),
+      );
     }
-    state = AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
+    _lastState = _current;
+    state = const AsyncValue.loading();
+    await _run(() async {
       _log.info('Cancelling agreement');
-      if (state.value!.agreement.initiatorRole == .sender) {
+      if (_current.agreement.initiatorRole == .sender) {
         _log.info('Initiator is sender, cancelling agreement');
         final result = await ref
             .read(agreementUseCaseProvider.notifier)
-            .updateAgreement(
-              state.value!.agreement.copyWith(status: .cancelled),
-            );
+            .updateAgreement(_current.agreement.copyWith(status: .cancelled));
         return result.fold(
           (updatedAgreement) {
-            return state.value!.copyWith(agreement: updatedAgreement);
+            return _current.copyWith(agreement: updatedAgreement);
           },
           (failure) {
             throw failure;
@@ -673,12 +577,10 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
         _log.info('Initiator is recipient, declining (rejecting) agreement');
         final result = await ref
             .read(agreementUseCaseProvider.notifier)
-            .updateAgreement(
-              state.value!.agreement.copyWith(status: .rejected),
-            );
+            .updateAgreement(_current.agreement.copyWith(status: .rejected));
         return result.fold(
           (updatedAgreement) {
-            return state.value!.copyWith(agreement: updatedAgreement);
+            return _current.copyWith(agreement: updatedAgreement);
           },
           (failure) {
             throw failure;
@@ -689,9 +591,10 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   }
 
   Future<void> changePaymentMethod() async {
-    final oldState = state.value!;
+    final oldState = _current;
+    _bankTransferNotSeenYet = false;
     state = AsyncData(
-      state.value!.copyWith(
+      _current.copyWith(
         currentStep: .choosePaymentMethod,
         ongoingCharge: null,
         ongoingVirtualAccount: null,
@@ -703,8 +606,9 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   }
 
   void retryPayment() async {
+    _bankTransferNotSeenYet = false;
     state = AsyncData(
-      state.value!.copyWith(
+      _current.copyWith(
         currentStep: .choosePaymentMethod,
         ongoingCharge: null,
         ongoingVirtualAccount: null,
@@ -715,7 +619,7 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
 
   void selectUSSDBank(Bank bank) {
     if (state.hasValue && state.value != null) {
-      state = AsyncData(state.value!.copyWith(selectedUSSDBank: bank));
+      state = AsyncData(_current.copyWith(selectedUSSDBank: bank));
     }
     generateUSSDCode.clearErrors();
     generateUSSDCode.runAsync(bank);
@@ -739,6 +643,15 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   }
 
   void goTo(PaymentOrchestratorStep step) {
-    state = AsyncData(state.value!.copyWith(currentStep: step));
+    state = AsyncData(_current.copyWith(currentStep: step));
   }
+}
+
+
+/// What a card issued outside Nigeria costs above the normal payment fee; the buyer pays it. Mirrors the server
+/// (RULES.fees.internationalCardRate − gatewayFeeFor in amplify/functions/shared/rules.ts).
+double foreignCardExtra(double amount) {
+  final normal = (amount * CleerRules.gatewayFeeRate * 100).roundToDouble() / 100;
+  final extra = amount * CleerRules.internationalCardRate - normal;
+  return extra <= 0 ? 0 : (extra * 100).roundToDouble() / 100;
 }

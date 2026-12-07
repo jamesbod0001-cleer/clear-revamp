@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/push/foreground_message_provider.dart';
 import 'package:cleer_ui/utils/snack_bar_helper.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +14,7 @@ class GlobalNotificationListener extends ConsumerWidget {
     // Listen for foreground notifications globally
     ref.listen(foregroundMessageProvider, (previous, next) {
       if (next != null) {
-        final title = next.title ?? 'New Notification';
+        final title = next.title ?? tr.newNotification;
 
         // Extract the exact variables from the payload Data map
         final type = next.data['activityType'] as String?;

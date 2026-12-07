@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/user/user_use_case.dart';
 import 'package:command_it/command_it.dart';
@@ -7,7 +8,7 @@ part 'account_security_view_model.g.dart';
 
 @Riverpod(keepAlive: true)
 class AccountSecurityViewModel extends _$AccountSecurityViewModel {
-  final _log = AmplifyLogger("AccountSecurityViewModel");
+  final _log = AmplifyLogger(tr.accountsecurityviewmodel);
 
   @override
   FutureOr<void> build() async {

@@ -1,0 +1,143 @@
+import type { LambdaFunctionURLHandler } from 'aws-lambda';
+import { holdForNewBank } from '../shared/new-bank-hold';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { Amplify } from 'aws-amplify';
+import { generateClient } from 'aws-amplify/data';
+import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
+import { Logger } from '@aws-lambda-powertools/logger';
+import { env } from '$amplify/env/bank-check-webhook';
+import type { Schema } from '../../data/resource';
+import { nameMatchScore } from '../shared/name-match';
+import { createActivityRecord } from '../shared/activity.utils';
+import { getBaseUrl, tokenFromProcessEnv } from '../shared/flutterwave.client';
+import { RULES } from '../shared/rules';
+
+const logger = new Logger({ serviceName: 'bank-check-webhook' });
+const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
+Amplify.configure(resourceConfig, libraryOptions);
+const client = generateClient<Schema>();
+
+/**
+ * F4 · inbound credit to the Cleer Verify collection account (Flutterwave virtual account / Providus webhook).
+ * Expected JSON (normalise your provider's payload in parseCredit):
+ *   { reference|narration, amount, sender_account_name, sender_account_number, sender_bank_code, sender_bank_name, id }
+ * On match (name ≥ 0.85 vs the verified legal name): PayoutDestination created, first payout held 24h, ₦50 refunded.
+ * On mismatch: refunded, user told to use an account in their own name.
+ */
+export const handler: LambdaFunctionURLHandler = async (req) => {
+  const raw = req.isBase64Encoded ? Buffer.from(req.body ?? '', 'base64').toString('utf8') : (req.body ?? '');
+  if (!verify(req.headers['verif-hash'] ?? req.headers['x-signature'] ?? '', raw)) return { statusCode: 401, body: 'bad signature' };
+  let c: ReturnType<typeof parseCredit>;
+  try { c = parseCredit(JSON.parse(raw)); } catch { return { statusCode: 400, body: 'bad payload' }; }
+  if (!c.id || !Number.isFinite(c.amount) || c.amount <= 0) {
+    return { statusCode: 400, body: 'invalid credit' };
+  }
+  const ref = (c.narration.match(/CLR-[A-Z0-9]{4}/i)?.[0] ?? '').toUpperCase();
+  const refundReference = `CLRV-REF-${c.id}`.slice(0, 50);
+  const refundOnly = async (reason: string) => {
+    const refundRef = await refund(c, reason, refundReference);
+    return refundRef
+      ? { statusCode: 200, body: 'refund submitted' }
+      : { statusCode: 502, body: 'refund unavailable' };
+  };
+  if (!ref) {
+    logger.warn('credit without reference', { id: c.id });
+    return refundOnly('NO_REFERENCE');
+  }
+
+  const { data } = await client.models.BankCheck.bankCheckByReference({ reference: ref });
+  const bc = data[0];
+  if (bc?.refundRef === refundReference) return { statusCode: 200, body: 'already processed' };
+  if (!bc || bc.status !== 'PENDING') return refundOnly('UNKNOWN_REFERENCE');
+  if (Date.parse(bc.expiresAt) <= Date.now()) return refundOnly('EXPIRED_REFERENCE');
+  if (c.amount !== RULES.diaspora.bankCheckAmount) return refundOnly('WRONG_AMOUNT');
+
+  const { data: user } = await client.models.User.get({ id: bc.userId });
+  if (!user?.nameLocked) return refundOnly('ID_NOT_VERIFIED');
+  const legal = `${user.legalFirstName ?? ''} ${user.legalLastName ?? ''}`.trim();
+  const score = nameMatchScore(legal, c.senderName);
+  const last4 = c.senderAccount.slice(-4);
+  const refundRef = await refund(c, score >= RULES.payouts.nameMatchMin ? 'BANK_CHECK_OK' : 'NAME_MISMATCH', refundReference);
+  if (!refundRef) return { statusCode: 502, body: 'refund unavailable' };
+
+  if (score >= RULES.payouts.nameMatchMin) {
+    const key = { accountNumber: c.senderAccount, bankCode: c.senderBankCode };
+    const existing = await client.models.PayoutDestination.get(key);
+    if (existing.errors?.length) {
+      logger.error('BANK_CHECK_DESTINATION_LOOKUP_FAILED', { id: bc.id });
+      return { statusCode: 503, body: 'payout bank unavailable' };
+    }
+    if (existing.data && existing.data.userId !== user.id) {
+      // Another Cleer account already holds this bank account: it is never reassigned from here.
+      logger.warn('BANK_CHECK_ACCOUNT_IN_USE', { id: bc.id });
+      await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, bankName: c.senderBankName });
+      await createActivityRecord(client, user.id, 'PAYMENT', 'That account is already in use', `${c.senderBankName} ••${last4} is already linked to another Cleer account, so it was not added as your payout bank. We’ve started the ₦50 refund. Use a different account in your name, or contact support.`);
+      return { statusCode: 200, body: 'ok' };
+    }
+    let dest = existing.data;
+    if (!dest) {
+      const created = await client.models.PayoutDestination.create({
+        userId: user.id, accountName: c.senderName, ...key, bankName: c.senderBankName,
+        currency: 'NGN',
+      });
+      if (created.errors?.length || !created.data) {
+        // The check stays pending, so a repeat of this credit (its refund is idempotent) can finish it.
+        logger.error('BANK_CHECK_DESTINATION_FAILED', { id: bc.id });
+        return { statusCode: 503, body: 'payout bank unavailable' };
+      }
+      dest = created.data;
+    }
+    await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, payoutDestinationId: `${dest.accountNumber}:${dest.bankCode}`, bankName: c.senderBankName });
+    await holdForNewBank(client, user.id);
+    await createActivityRecord(client, user.id, 'PAYMENT', 'Bank confirmed', `${c.senderBankName} ••${last4} is now your payout bank. Your ₦50 is on its way back.`);
+  } else {
+    await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef });
+    await createActivityRecord(client, user.id, 'PAYMENT', 'That account isn’t in your name', 'We’ve started the ₦50 refund. Send it from a Nigerian account in your own name.');
+  }
+  return { statusCode: 200, body: 'ok' };
+};
+
+function parseCredit(j: any) {
+  const d = j.data ?? j;
+  return {
+    id: String(d.id ?? d.flw_ref ?? d.sessionId ?? ''),
+    amount: Number(d.amount ?? d.settledAmount ?? 0),
+    narration: String(d.narration ?? d.reference ?? d.tranRemarks ?? ''),
+    senderName: String(d.sender_account_name ?? d.originator_name ?? d.sourceAccountName ?? '').trim(),
+    senderAccount: String(d.sender_account_number ?? d.originator_account_number ?? d.sourceAccountNumber ?? ''),
+    senderBankCode: String(d.sender_bank_code ?? d.originator_bank_code ?? d.sourceBankCode ?? ''),
+    senderBankName: String(d.sender_bank_name ?? d.originator_bank_name ?? d.sourceBankName ?? ''),
+  };
+}
+
+function verify(sig: string, raw: string) {
+  const secret = env.BANK_CHECK_WEBHOOK_SECRET;
+  if (!secret) return false;
+  const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  if (same(sig, secret)) return true; // Flutterwave "verif-hash" style
+  const mac = createHmac('sha512', secret).update(raw).digest('hex');
+  return same(sig, mac);
+}
+
+/** Sends the money back to the sender's account. Idempotent on the inbound credit id. */
+async function refund(c: ReturnType<typeof parseCredit>, reason: string, reference: string): Promise<string | null> {
+  if (!c.senderAccount || !c.senderBankCode || !(c.amount > 0)) return null;
+  try {
+    const res = await fetch(`${getBaseUrl(env.AMPLIFY_DATA_BUSINESS_ENV!)}/direct-transfers`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await tokenFromProcessEnv()}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': reference },
+      body: JSON.stringify({ action: 'instant', type: 'bank', reference, narration: `Cleer bank check refund (${reason})`, payment_instruction: {
+        source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: c.amount },
+        recipient: { bank: { account_number: c.senderAccount, code: c.senderBankCode } },
+      } }),
+    });
+    if (!res.ok) {
+      logger.error('refund failed', { status: res.status, reason, id: c.id });
+      return null;
+    }
+    return reference;
+  } catch (e: any) {
+    logger.error('refund error', { e: e.message });
+    return null;
+  }
+}

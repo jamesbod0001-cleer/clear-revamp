@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -26,7 +27,7 @@ extension ErrorUIExtensions on Object {
       variant: variant,
       message: showOfflineUI
           ? l10n.pleaseCheckYourInternetConnectionAndTryAgain
-          : l10n.unknownExceptionMessage,
+          : userErrorText(this),
       retryText: l10n.refresh,
     );
   }

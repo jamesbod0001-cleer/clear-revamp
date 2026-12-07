@@ -10,7 +10,7 @@ class _ResetPasswordStep extends HookConsumerWidget {
     final viewModel = ref.read(forgotPasswordViewModelProvider.notifier);
     final state = ref.watch(forgotPasswordViewModelProvider);
 
-    final String? destination = state.value!.resetPasswordDomainResult
+    final String? destination = viewModel.formState.resetPasswordDomainResult
         ?.whenOrNull(confirmationRequired: (destination, _) => destination);
 
     final TextEditingController codeController = useTextEditingController();
@@ -23,7 +23,7 @@ class _ResetPasswordStep extends HookConsumerWidget {
     useListenable(confirmPasswordController);
 
     bool isFormValid =
-        codeController.text.length == 6 &&
+        RegExp(r'^\d{6}$').hasMatch(codeController.text) &&
         (checklistIsMet.value &&
             passwordController.text == confirmPasswordController.text &&
             confirmPasswordController.text.isNotEmpty);
@@ -32,33 +32,36 @@ class _ResetPasswordStep extends HookConsumerWidget {
       child: Column(
         crossAxisAlignment: .start,
         children: [
-          RichText(
-            text: TextSpan(
-              style: context.typo.bodyMedium.copyWith(
-                fontWeight: AppFontWeights.regular,
-              ),
-              children: [
-                TextSpan(
-                  text: l10n.enterThe6DigitCodeSentTo,
-                  style: TextStyle(color: context.color.grey600),
-                ),
-                TextSpan(text: ' '),
-                TextSpan(text: destination),
-              ],
+          Text(
+            destination != null && destination.isNotEmpty
+                ? l10n.resetCodeSentTo(destination)
+                : l10n.resetCodeSentToYou,
+            style: context.typo.bodyMedium.copyWith(
+              fontWeight: AppFontWeights.regular,
+              color: context.color.grey600,
             ),
           ),
-          Gap(Dimens.spacing.sp32),
+          Gap(Dimens.spacing.sp20),
           FormError(
             hasError: state.hasError,
-            errorMessage: state.error != null
-                ? getAuthErrorMessage(state.error as AuthFailure, context)
+            errorMessage: state.error is TimeoutException
+                ? l10n.recoveryConfirmTimedOut
+                : state.error != null
+                ? (state.error is AuthFailure
+                      ? getAuthErrorMessage(state.error as AuthFailure, context)
+                      : userErrorText(state.error!))
                 : null,
           ),
           CustomTextFormField(
-            labelText: l10n.sixDigitsCode,
+            labelText: l10n.resetCodeLabel,
+            hintText: l10n.resetCodeHint,
             controller: codeController,
+            readOnly: state.isLoading,
             textInputType: TextInputType.number,
-            inputFormatters: [LengthLimitingTextInputFormatter(6)],
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
             validator: (code) {
               if (code == null || code.isEmpty) {
                 return l10n.pleaseEnter6DigitsCode;
@@ -69,15 +72,30 @@ class _ResetPasswordStep extends HookConsumerWidget {
               return null;
             },
           ),
-          Gap(Dimens.spacing.sp28),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: state.isLoading
+                  ? null
+                  : () => unawaited(
+                      viewModel.formState.isEmailMode
+                          ? viewModel.requestCode()
+                          : withSmsConsent(context, viewModel.requestCode),
+                    ),
+              child: Text(l10n.resetResendCode),
+            ),
+          ),
+          Gap(Dimens.spacing.sp12),
           CustomTextFormField(
             controller: passwordController,
-            labelText: l10n.enterNewPassword,
+            readOnly: state.isLoading,
+            labelText: l10n.resetEnterPassword,
             isPassword: true,
           ),
           Gap(Dimens.spacing.sp28),
           CustomTextFormField(
             controller: confirmPasswordController,
+            readOnly: state.isLoading,
             labelText: l10n.confirmPassword,
             isPassword: true,
             validator: (value) {
@@ -86,7 +104,7 @@ class _ResetPasswordStep extends HookConsumerWidget {
                 return l10n.pleaseEnterYourPassword;
               }
               if (passwordController.text != confirmPassword) {
-                return l10n.passwordDoesNotMatch;
+                return l10n.resetPasswordsDontMatch;
               }
               return null;
             },
@@ -99,10 +117,10 @@ class _ResetPasswordStep extends HookConsumerWidget {
           const Spacer(),
           Gap(Dimens.spacing.sp40),
           PrimaryButton(
-            onPressed: isFormValid
+            onPressed: isFormValid && !state.isLoading
                 ? () {
                     viewModel.onFormChanged(
-                      state.value!.forgotPasswordFormData.copyWith(
+                      viewModel.formState.forgotPasswordFormData.copyWith(
                         code: codeController.text,
                         newPassword: passwordController.text,
                       ),
@@ -110,11 +128,69 @@ class _ResetPasswordStep extends HookConsumerWidget {
                     viewModel.resetPassword();
                   }
                 : null,
-            child: Text(l10n.resetPassword),
+            child: Text(
+              state.isLoading
+                  ? l10n.recoveryUpdatingPassword
+                  : l10n.resetPassword,
+            ),
           ),
           Gap(context.isMobile ? Dimens.spacing.sp20 : Dimens.spacing.sp32),
         ],
       ),
+    );
+  }
+}
+
+/// Shown once the password has been changed. "Back to log in" returns to the login screen.
+class _ResetDoneStep extends StatelessWidget {
+  const _ResetDoneStep({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        Gap(Dimens.spacing.sp24),
+        Center(
+          child: Container(
+            width: 96,
+            height: 96,
+            decoration: const BoxDecoration(
+              color: AppColors.green050,
+              shape: BoxShape.circle,
+            ),
+            child: const Center(
+              child: PhosphorIcon(
+                PhosphorIconsFill.checkCircle,
+                size: 46,
+                color: AppColors.green850,
+              ),
+            ),
+          ),
+        ),
+        Gap(Dimens.spacing.sp24),
+        Text(
+          l10n.resetPasswordDoneTitle,
+          textAlign: TextAlign.center,
+          style: context.typo.headlineSmall,
+        ),
+        Gap(Dimens.spacing.sp8),
+        Text(
+          l10n.resetPasswordDoneBody,
+          textAlign: TextAlign.center,
+          style: context.typo.bodyMedium.copyWith(
+            color: context.color.grey600,
+          ),
+        ),
+        const Spacer(),
+        Gap(Dimens.spacing.sp40),
+        PrimaryButton(
+          onPressed: () => context.pop(),
+          child: Text(l10n.backToLogIn),
+        ),
+        Gap(context.isMobile ? Dimens.spacing.sp20 : Dimens.spacing.sp32),
+      ],
     );
   }
 }

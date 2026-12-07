@@ -3,6 +3,7 @@ import 'package:cleer/ui/agreements/agreement_details/widgets/emphasized_action_
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
@@ -48,13 +49,13 @@ class MarkServiceCompletedCard extends ConsumerWidget {
         children: [
           Text(
             title,
-            style: context.typo.titleSmall.copyWith(color: context.color.white),
+            style: context.typo.titleSmall.copyWith(color: context.color.grey1000),
           ),
           Gap(Dimens.spacing.sp4),
           Text(
             subtitle,
             style: context.typo.bodySmall.copyWith(
-              color: context.color.blue200,
+              color: context.color.grey700,
             ),
           ),
           Gap(Dimens.spacing.sp12),
@@ -62,7 +63,7 @@ class MarkServiceCompletedCard extends ConsumerWidget {
           if (state.isLoading)
             Padding(
               padding: EdgeInsets.symmetric(vertical: Dimens.padding.p20),
-              child: const Center(child: CircularProgressIndicator()),
+              child: const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
             )
           else
             PrimaryButton(

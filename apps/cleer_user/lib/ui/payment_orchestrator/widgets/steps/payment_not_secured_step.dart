@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -33,7 +34,7 @@ class PaymentNotSecuredStep extends ConsumerWidget {
             ),
             Gap(Dimens.spacing.sp12),
             Text(
-              l10n.weCouldNotSecureYourPaymentNoMoneyHasBeenHeldOrTransferred,
+              tr.paymentUnconfirmedAdvice,
               style: context.typo.bodyMedium.copyWith(
                 color: context.color.grey600,
               ),

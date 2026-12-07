@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
@@ -15,7 +16,7 @@ import 'package:cleer/ui/profile/payout_destination/widgets/payout_destination_c
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class PayoutDestinationScreen extends ConsumerWidget {
   const PayoutDestinationScreen({super.key});
@@ -74,7 +75,7 @@ class PayoutDestinationScreen extends ConsumerWidget {
                       builder: (BuildContext context) {
                         if (isLoading) {
                           return const Center(
-                            child: CircularProgressIndicator(),
+                            child: CircularProgressIndicator(color: AppColors.secondary),
                           );
                         }
                         if (userPayoutDestinationsState.hasError) {
@@ -158,7 +159,7 @@ class PayoutDestinationScreen extends ConsumerWidget {
                             Padding(
                               padding: EdgeInsets.only(top: 3),
                               child: PhosphorIcon(
-                                PhosphorIcons.info(),
+                                PhosphorIconsRegular.info,
                                 color: context.color.grey800,
                               ),
                             ),

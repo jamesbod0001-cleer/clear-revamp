@@ -1,0 +1,88 @@
+// Renders a screen with fake providers and writes a PNG, so every screen can be
+// compared with the prototype without a backend. Run with:
+//   SHOTS=/path/to/dir flutter test test/screenshots
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer_ui/l10n/generated/ui_localizations.dart';
+import 'package:cleer_ui/themes/theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart';
+
+final _rootKey = GlobalKey();
+bool _fontsLoaded = false;
+
+/// Loads every font in FontManifest.json so text and icons render for real.
+Future<void> loadAppFonts() async {
+  if (_fontsLoaded) return;
+  final manifest = json.decode(await rootBundle.loadString('FontManifest.json')) as List;
+  for (final family in manifest) {
+    final loader = FontLoader(family['family'] as String);
+    for (final font in family['fonts'] as List) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+  _fontsLoaded = true;
+}
+
+Future<void> pumpScreen(
+  WidgetTester tester,
+  Widget screen, {
+  List<Override> overrides = const [],
+  Size size = const Size(390, 844),
+  List<GoRoute> extraRoutes = const [],
+}) async {
+  await tester.runAsync(loadAppFonts);
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, __) => screen), ...extraRoutes]);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: overrides,
+      child: RepaintBoundary(
+        key: _rootKey,
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          localizationsDelegates: [...AppLocalizations.localizationsDelegates, ...UiLocalizations.localizationsDelegates],
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    ),
+  );
+  await settle(tester);
+}
+
+/// Pumps a few frames and decodes any images; pumpAndSettle hangs on screens with timers.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(milliseconds: 150));
+  }
+  await tester.runAsync(() async {
+    for (final e in find.byType(Image).evaluate()) {
+      try {
+        await precacheImage((e.widget as Image).image, e);
+      } catch (_) {}
+    }
+  });
+  await tester.pump(const Duration(milliseconds: 150));
+}
+
+Future<void> snap(WidgetTester tester, String name) async {
+  final dir = Platform.environment['SHOTS'] ?? 'build/shots';
+  Directory(dir).createSync(recursive: true);
+  final boundary = tester.renderObject(find.byKey(_rootKey)) as RenderRepaintBoundary;
+  final image = await tester.runAsync(() => boundary.toImage(pixelRatio: 2));
+  final bytes = await tester.runAsync(() => image!.toByteData(format: ui.ImageByteFormat.png));
+  File('$dir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+}

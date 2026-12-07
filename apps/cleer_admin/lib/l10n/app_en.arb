@@ -1,0 +1,909 @@
+{
+  "@@locale": "en",
+  "signOut": "Sign out",
+  "cleerAdmin": "Cleer Admin",
+  "couldnTLoadYourStaffProfile": "Couldn’t load your staff profile: {p0}",
+  "@couldnTLoadYourStaffProfile": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "thisAccountDoesnTHaveStaff": "This account doesn’t have staff access.",
+  "unassigned": "Unassigned",
+  "recordDecisionCannotBeUndone": "Record decision (cannot be undone)",
+  "continue2e026": "Continue",
+  "cancel": "Cancel",
+  "messageToBothParties": "Message to both parties",
+  "buyerGetsThe2FeeBack": "Buyer gets the 2% fee back in every refund to them; it’s taken from the seller’s next payout.",
+  "prohibitedItemListedByTheSeller": "Prohibited item listed by the seller",
+  "toSeller": "To seller",
+  "splitFunds": "Split funds",
+  "refundBuyer": "Refund buyer",
+  "releaseToSeller": "Release to seller",
+  "send": "Send",
+  "eGPleaseUploadAnUnboxing": "e.g. Please upload an unboxing video and the courier receipt.",
+  "sentToBothPartiesAndAdded": "Sent to both parties and added to the dispute thread.",
+  "requestInformation": "Request information",
+  "messages": "Messages",
+  "noEvidenceSubmitted": "No evidence submitted.",
+  "evidence": "Evidence",
+  "split": "Split",
+  "requestInfo": "Request info",
+  "assignToMe": "Assign to me",
+  "decide": "Decide",
+  "openTransaction": "Open transaction",
+  "decision": "Decision: {p0}",
+  "@decision": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "raisedByRespondBy": "Raised by {p0} · {p1} · respond by {p2}",
+  "@raisedByRespondBy": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "lateClaim": "Late claim",
+  "cleer": "Cleer",
+  "seller": "Seller",
+  "buyer": "Buyer",
+  "dispute": "Dispute",
+  "responseOverdue": "Response overdue",
+  "high": "High",
+  "opened": "Opened {p0} · {p1}",
+  "@opened": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingHere": "Nothing here.",
+  "resolved": "Resolved",
+  "inReview": "In review",
+  "open": "Open",
+  "disputes": "Disputes",
+  "disputeRate": "Dispute rate",
+  "inDelivery": "In delivery",
+  "awaitingRelease": "Awaiting release",
+  "exceptions": "Exceptions",
+  "idReviewsWaiting": "ID reviews waiting",
+  "openDisputes": "Open disputes",
+  "released": "Released",
+  "inEscrowNow": "In escrow now",
+  "last30Days": "Last 30 days",
+  "overview": "Overview",
+  "grant": "Grant",
+  "remove": "Remove",
+  "inviteAs": "Invite {p0} as {p1}?",
+  "@inviteAs": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "sendInvite": "Send invite",
+  "theyGetAnEmailWithA": "They get an email with a temporary password and must set up an authenticator app on first sign-in.",
+  "role": "Role",
+  "phone234": "Phone (+234…)",
+  "workEmail": "Work email",
+  "fullName": "Full name",
+  "inviteATeamMember": "Invite a team member",
+  "run": "Run",
+  "runApprovedAction": "Run approved action?",
+  "myRequests": "My requests",
+  "deactivate": "Deactivate",
+  "deactivateOpenDisputesReturnToThe": "Deactivate {p0}? Open disputes return to the queue. Needs a second admin.",
+  "@deactivateOpenDisputesReturnToThe": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "reinstate": "Reinstate",
+  "reinstateb1cab": "Reinstate {p0}?",
+  "@reinstateb1cab": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "suspend": "Suspend",
+  "suspendTheyAreSignedOutImmediately": "Suspend {p0}? They are signed out immediately.",
+  "@suspendTheyAreSignedOutImmediately": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "needsASecondAdmin": "{p0} {p1}? Needs a second admin.",
+  "@needsASecondAdmin": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionOverrides": "Permission overrides",
+  "refundLimit": "Refund limit",
+  "changeRoleToNeedsASecond": "Change role to {p0}? Needs a second admin.",
+  "@changeRoleToNeedsASecond": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "sensitiveRevealsOffShift": "{p0} sensitive · {p1} reveals · {p2} off-shift",
+  "@sensitiveRevealsOffShift": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "last7DaysScoreSensitiveActions": "Last 7 days · score = sensitive actions ×3 + data reveals ×4 + off-shift actions ×6",
+  "approve": "Approve",
+  "approveTheRequesterCanThenRun": "Approve? The requester can then run it once.",
+  "reject": "Reject",
+  "rejectRequest": "Reject request?",
+  "yoursAnotherAdminMustApprove": "Yours — another admin must approve",
+  "expires": "{p0} · {p1} · expires {p2}\n{p3}",
+  "@expires": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      },
+      "p2": {
+        "type": "String"
+      },
+      "p3": {
+        "type": "String"
+      }
+    }
+  },
+  "requestedBy": "{p0} · requested by {p1}",
+  "@requestedBy": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingPendingRoleLimitPermissionAnd": "Nothing pending. Role, limit, permission and export changes need a second admin.",
+  "waitingForASecondAdmin": "Waiting for a second admin",
+  "insiderRisk": "Insider risk",
+  "auditLog": "Audit log",
+  "approvals": "Approvals",
+  "people": "People",
+  "invite": "Invite",
+  "team": "Team",
+  "escalations": "Escalations",
+  "refunds": "Refunds",
+  "kycCac": "KYC/CAC",
+  "fraud": "Fraud",
+  "general": "General",
+  "payouts": "Payouts",
+  "noMoneyMoved": "No money moved",
+  "waive": "Waive",
+  "waiveThisFee": "Waive this fee",
+  "sellerc8b05": "Seller {p0} · {p1}",
+  "@sellerc8b05": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "none": "None.",
+  "openFeeRecoveriesTakenFromThe": "Open fee recoveries (taken from the seller’s next payout)",
+  "openAgreement": "Open agreement",
+  "rejectAgreementContinues": "Reject; agreement continues",
+  "approveRefund": "Approve & refund",
+  "approveAndRefund": "Approve and refund",
+  "checkForRoundTrippingFastPay": "Check for round-tripping: fast pay-then-cancel, no chat, new accounts, same device. Agreed cancellations keep the 2% fee.",
+  "highValue": "High value",
+  "noChatBetweenThem": "No chat between them",
+  "cancelledMinAfterPaying": "Cancelled {p0} min after paying",
+  "@cancelledMinAfterPaying": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "requested": "Requested {p0}",
+  "@requested": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "paid": "Paid {p0}{p1}",
+  "@paid": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "sellerf6982": "Seller {p0}",
+  "@sellerf6982": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "buyer72a3c": "Buyer {p0}",
+  "@buyer72a3c": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "askedBy": "Asked by {p0}",
+  "@askedBy": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingToReview": "Nothing to review.",
+  "reviewQueue": "Review queue",
+  "openFeeRecoveries": "Open fee recoveries",
+  "waitingForReview": "Waiting for review",
+  "agreedCancellationsOver50000Need": "Agreed cancellations over ₦50,000 need approval before the refund goes out.",
+  "cancellations": "Cancellations",
+  "feeRefundedRecoveredFromSeller": "Fee refunded · recovered from seller",
+  "feeRefundedCleerAbsorbs": "Fee refunded (Cleer absorbs)",
+  "feeKept": "Fee kept",
+  "adminRefund": "Admin refund",
+  "prohibitedItem": "Prohibited item",
+  "disputeBuyer": "Dispute → buyer",
+  "sellerDidnTDeliver": "Seller didn’t deliver",
+  "agreedSellerAsked": "Agreed · seller asked",
+  "agreedBuyerAsked": "Agreed · buyer asked",
+  "sellerDeclined": "Seller declined",
+  "buyerCancelledBeforeAccept": "Buyer cancelled before accept",
+  "sellerDidnTAccept": "Seller didn’t accept",
+  "notPaidIn48h": "Not paid in 48h",
+  "beforePayment": "Before payment",
+  "flagged": "Flagged",
+  "system": "System",
+  "refund": "Refund {p0}?",
+  "@refund": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "recoverTheFeeFromTheSeller": "Recover the fee from the seller",
+  "refundThe2FeeToThe": "Refund the 2% fee to the buyer",
+  "useForGoodwillOrCleerErrors": "Use for goodwill or Cleer errors",
+  "otherChooseFeeHandling": "Other (choose fee handling)",
+  "feeRefundedToBuyerTakenFrom": "Fee refunded to buyer · taken from seller’s next payout",
+  "noMessages": "No messages.",
+  "chatEvidence": "Chat (evidence)",
+  "bydf245": "{p0} · by {p1}",
+  "@bydf245": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "statusHistory": "Status history",
+  "changePayoutAccount": "Change payout account",
+  "updatePayoutAccount": "Update payout account?",
+  "bankCode": "Bank code",
+  "accountNumber": "Account number",
+  "mustBeOneOfTheSeller": "Must be one of the seller’s saved payout accounts in their own name.",
+  "retryPayout": "Retry payout",
+  "retryThePayout3MoreAttempts": "Retry the payout (3 more attempts)?",
+  "payoutOnHold": "Payout on hold: {p0}",
+  "@payoutOnHold": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "unblockRelease": "Unblock release",
+  "unblockAutoRelease": "Unblock auto-release?",
+  "openDelivery": "Open delivery",
+  "actions": "Actions",
+  "autoReleaseBlocked": "Auto-release blocked: {p0}",
+  "@autoReleaseBlocked": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "releaseEligible": "Release eligible {p0}",
+  "@releaseEligible": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "created": "Created {p0}",
+  "@created": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "category": "Category {p0}",
+  "@category": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "amount": "Amount {p0}",
+  "@amount": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "openUser": "Open user",
+  "lifetimeVolume": "Lifetime volume {p0}",
+  "@lifetimeVolume": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "trust": "Trust {p0}",
+  "@trust": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "revealDetailsAudited": "Reveal details (audited)",
+  "hideDetails": "Hide details",
+  "transaction": "Transaction",
+  "releaseBlocked": "Release blocked",
+  "noTransactionsMatch": "No transactions match.",
+  "allStatuses": "All statuses",
+  "codeOrDescription": "Code or description",
+  "transactions": "Transactions",
+  "conversation": "Conversation",
+  "playbooks": "Playbooks",
+  "context": "Context",
+  "resolve": "Resolve",
+  "reply": "Reply…",
+  "thisConversationHasBeenResolvedReply": "This conversation has been resolved. Reply any time if you need more help.",
+  "waitingM": "Waiting {p0}m",
+  "@waitingM": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingH": "Waiting {p0}h",
+  "@waitingH": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxZero": "Inbox zero.",
+  "mineTeam": "Mine & team",
+  "waiting": "Waiting",
+  "supportInbox": "Support inbox",
+  "ifYouReAbroadAddA": "If you’re abroad, add a trusted person on the agreement. They get an SMS link, check the item, then give the rider the code. They can report a problem with photos and only release the money if you allow it.",
+  "youDonTNeedANigerian": "You don’t need a Nigerian number. Choose “Live outside Nigeria?” on the phone screen, get your code by WhatsApp or email, verify your NIN or BVN with a selfie, then send ₦50 from a Nigerian account in your name. We refund it straight away.",
+  "phoneOnlyAccountsCanTransactUp": "Phone-only accounts can transact up to ₦10,000 in total. Verify your NIN or BVN with a selfie in Profile → Verify ID (2 minutes) for a ₦1,000,000 account limit. Registered businesses (CAC) get ₦20,000,000.",
+  "forYourSafetyPayoutsCanOnly": "For your safety, payouts can only go to a bank account in your verified legal name. Please add an account in your own name under Profile → Payout account. A new payout bank holds its first payout for 24 hours.",
+  "ourPaymentProcessorKeepsThe2": "Our payment processor keeps the 2% fee on every payment. When a buyer cancels by choice or both sides agree, it isn’t refunded. When the seller is at fault, Cleer refunds it and recovers it from the seller.",
+  "ifNothingIsSentByThe": "If nothing is sent by the delivery date (or 5 days after payment if no date was set), you can cancel 48 hours later from the agreement and get everything back, including the payment fee.",
+  "beforePaymentEitherOfYouCan": "Before payment, either of you can cancel from the agreement and nothing is charged. After payment, tap Ask to cancel: the other side has 24 hours to agree, or Cleer decides. If the item is already on its way, tap Problem instead.",
+  "refundsToBankTransferUssdOr": "Refunds to bank transfer, USSD or OPay arrive within 24 hours of a decision. Card refunds take 3–7 working days. The 2% payment fee isn’t refundable unless the seller was at fault.",
+  "yourMoneyStaysLockedTheOther": "Your money stays locked. The other side has 48 hours to respond, and Cleer decides within 72 hours of your report.",
+  "pleaseCheckYourItemNowWe": "Please check your item now. We remind you at 12h, 4h and 1h left. After the deadline the money goes to the seller and can’t be reversed.",
+  "fundsReleaseAsSoonAsThe": "Funds release as soon as the buyer confirms. Otherwise the buyer has 24 hours after proof of delivery to report a problem (2 hours for perishables), then the money releases automatically. In-person handovers release the moment the buyer gives their code.",
+  "hiBankTransfersCanTakeUp": "Hi! Bank transfers can take up to 30 minutes to reflect. Your money is safe — if it’s not showing after 30 minutes, reply here with your bank receipt and we’ll trace it.",
+  "save": "Save",
+  "parkOfficeConfirmedArrival": "Park office confirmed arrival",
+  "whoAtTheParkOfficeConfirmed": "Who at the park office confirmed arrival?",
+  "addNote": "Add note",
+  "addANoteToTheProof": "Add a note to the proof chain",
+  "deliveredConfirmed": "Delivered {p0} · confirmed {p1}",
+  "@deliveredConfirmed": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "meetup": "Meetup {p0} · {p1}",
+  "@meetup": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "packingVideo": "Packing video",
+  "waybill": "Waybill {p0} · {p1} → {p2}",
+  "@waybill": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "riderRef": "Rider {p0} · ref {p1}",
+  "@riderRef": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "courierRef": "Courier ref {p0}",
+  "@courierRef": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "revealPhoneAudited": "Reveal phone (audited)",
+  "hidePhone": "Hide phone",
+  "delivery": "Delivery",
+  "noUpdate24h": "No update 24h",
+  "noPackingVideo": "No packing video",
+  "lastUpdate": "Last update {p0}",
+  "@lastUpdate": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "meetup3f300": "Meetup",
+  "bus": "Bus",
+  "rider": "Rider",
+  "courier": "Courier",
+  "all": "All",
+  "deliveries": "Deliveries",
+  "noNinAttempts": "No NIN attempts.",
+  "nin": "NIN •••{p0} · {p1}",
+  "@nin": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "identityChecks": "Identity checks",
+  "signOutEverywhere": "Sign out everywhere",
+  "endAllSessions": "End all sessions?",
+  "unfreeze": "Unfreeze",
+  "unfreezeNeedsASecondAdmin": "Unfreeze (needs a second admin)?",
+  "freezeAccount": "Freeze account",
+  "freezeAccountAndSignOutEverywhere": "Freeze account and sign out everywhere?",
+  "accountActions": "Account actions",
+  "user": "User",
+  "lastName": "Last name",
+  "firstName": "First name",
+  "legalNameAsOnNimcRecord": "Legal name as on NIMC record",
+  "approveLimit20m": "Approve {p0}? Limit → ₦20m",
+  "@approveLimit20m": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "rejectThisBusiness": "Reject this business?",
+  "roleRegistry": "Role: {p0} · registry {p1}",
+  "@roleRegistry": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "nameNotFoundOnCacRecord": "Name NOT found on CAC record — check documents",
+  "nameFoundOnCacRecord": "Name found on CAC record",
+  "queueIsClear": "Queue is clear.",
+  "businessCacSubmissions": "Business (CAC) submissions ({p0})",
+  "@businessCacSubmissions": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "approveNinFor": "Approve NIN for {p0} {p1}?",
+  "@approveNinFor": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "rejectThisNinCheck": "Reject this NIN check?",
+  "nameMatchLiveness": "Name match {p0} · liveness {p1} · {p2} · {p3}",
+  "@nameMatchLiveness": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      },
+      "p2": {
+        "type": "String"
+      },
+      "p3": {
+        "type": "String"
+      }
+    }
+  },
+  "selfie": "Selfie",
+  "ninReviews": "NIN reviews ({p0})",
+  "@ninReviews": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "idCacVerification": "ID & CAC verification",
+  "t12CharacterCodesLockedToThe": "12-character codes · locked to the invited phone with a one-time code · single-use · 7-day expiry · revoke anytime. Brute-force attempts are rate-limited by WAF; look-alike domains reported by users appear above as SUSPICIOUS_LINK.",
+  "linkProtectionAutomatic": "Link protection (automatic)",
+  "noOpenSignals": "No open signals.",
+  "openRiskSignals": "Open risk signals",
+  "userId": "User ID",
+  "riskLinks": "Risk & links",
+  "resolution": "Resolution: {p0}",
+  "@resolution": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "resolution516aa": "Resolution",
+  "takeIt": "Take it",
+  "suggested": "Suggested: {p0}",
+  "@suggested": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "noCases": "No cases.",
+  "inProgress": "In progress",
+  "readTheSummaryAndRouteTo": "Read the summary and route to the right queue",
+  "sellerHasNoPayoutsComingContact": "Seller has no payouts coming; contact them to pay what they owe",
+  "repeatedAttemptsReviewTheAccount": "Repeated attempts → review the account",
+  "checkTheUserSAppVersion": "Check the user’s app version; old builds must update",
+  "theCancelWasRevertedAutomatically": "The cancel was reverted automatically",
+  "approveToRefundFeeKeptOr": "Approve to refund (fee kept) or reject so the agreement continues",
+  "lookForPayThenCancelWithin": "Look for pay-then-cancel within minutes, no chat, linked devices",
+  "openCancellations": "Open Cancellations",
+  "escalateToSuperAdmin": "Escalate to super admin",
+  "revokeTemporaryAccess": "Revoke temporary access",
+  "reviewStaffAuditLog": "Review staff audit log",
+  "reportLookAlikeDomainsForTakedown": "Report look-alike domains for takedown",
+  "warnSenderRestrictIfRepeated": "Warn sender; restrict if repeated",
+  "reviewChat": "Review chat",
+  "askUserToVerifyNinCac": "Ask user to verify NIN / CAC",
+  "checkForSplitTransactionsAcrossAccounts": "Check for split transactions across accounts",
+  "releaseIfProofIsConsistentUnblock": "Release if proof is consistent (Unblock release)",
+  "callBuyerTwiceOver24h": "Call buyer twice over 24h",
+  "reviewProofChain": "Review proof chain",
+  "decideInTheDispute": "Decide in the dispute",
+  "checkHandoverCodeGps": "Check handover code + GPS",
+  "compareSellerPackingPhotosVideoWith": "Compare seller packing photos/video with buyer evidence",
+  "refundBuyerIfCourierConfirmsLoss": "Refund buyer if courier confirms loss",
+  "keepFundsInEscrow": "Keep funds in escrow",
+  "openClaimWithCourier": "Open claim with courier",
+  "rejectIfADifferentPerson": "Reject if a different person",
+  "approveInIdCacIfIt": "Approve in ID & CAC if it’s a spelling variant",
+  "compareNimcNameVsAccountBank": "Compare NIMC name vs account / bank name",
+  "keepFundsInEscrowUntilResolved": "Keep funds in escrow until resolved",
+  "freezeTheNewerAccountIfSame": "Freeze the newer account if same person",
+  "compareDeviceBankPhone": "Compare device, bank, phone",
+  "freezeBuyerIfPatternRepeats": "Freeze buyer if pattern repeats",
+  "respondToTheCardNetworkBefore": "Respond to the card network before the deadline",
+  "pullProofChainChatAsEvidence": "Pull proof chain + chat as evidence",
+  "retryPayoutFromTheTransaction": "Retry payout from the transaction",
+  "ifNameMismatchAskUserFor": "If name mismatch: ask user for an account in their legal name",
+  "checkBankStatusAccountName": "Check bank status / account name",
+  "unfreezeOnlyAfterNinSelfieRe": "Unfreeze only after NIN selfie re-check (second admin)",
+  "reversePayoutAccountChangesMadeIn": "Reverse payout-account changes made in the last 24h",
+  "callTheRegisteredPhoneConfirmRecent": "Call the registered phone; confirm recent changes",
+  "freezeAccountSignOutEverywhere": "Freeze account + sign out everywhere",
+  "noDeliveryEvents": "No delivery events.",
+  "chainBroken": "Chain broken",
+  "chainIntact": "Chain intact",
+  "proofChain": "Proof chain",
+  "aReasonIsRequired": "A reason is required.",
+  "confirm": "Confirm",
+  "reasonSavedToTheAuditLog": "Reason (saved to the audit log)",
+  "retry": "Retry",
+  "avaHandoffNote": "Ava’s note",
+  "todayPeriod": "Today",
+  "sevenDays": "7 days",
+  "thirtyDays": "30 days",
+  "ninetyDays": "90 days",
+  "analyticsPeriodDefinition": "Periods use Lagos time. Agreement value is grouped by creation date; payment volume uses successful charges in the selected period.",
+  "agreementValue": "Agreement value created",
+  "successfulPaymentVolume": "Successful payment volume",
+  "cleerRevenue": "Cleer revenue",
+  "excludesProcessorFees": "Excludes processor fees",
+  "newAccounts": "New accounts",
+  "fundedAgreementValue": "Funded agreement value",
+  "operationalValueNotBankBalance": "Operational agreement value, not a bank balance",
+  "agreementValueByDay": "Agreement value by day",
+  "agreementFunnel": "Progress of agreements created in this period",
+  "createdStage": "Created",
+  "acceptedStage": "Accepted",
+  "fundedStage": "Funded",
+  "readyStage": "Ready for release",
+  "byCategory": "By category",
+  "byPaymentMethod": "By payment method",
+  "noAnalyticsData": "No data in this period.",
+  "disputeCopilot": "Ava · Dispute copilot",
+  "copilotReadOnlyExplanation": "Read-only assistance. Review the original evidence and both parties’ responses before deciding. Copilot cannot change a case or move money.",
+  "copilotQuestion": "Question about this case",
+  "copilotDefaultQuestion": "Summarize the evidence and identify missing information.",
+  "reviewEvidence": "Review evidence",
+  "aiDraft": "AI draft · human review required",
+  "rulesFallback": "Rule-based summary · AI unavailable",
+  "suggestedOutcome": "Suggested outcome for review",
+  "proofChainNeedsReview": "The delivery proof chain needs investigation.",
+  "missingEvidence": "Missing evidence",
+  "questionsForParties": "Questions to check",
+  "evidenceReferences": "Evidence references",
+  "payments": "Payments",
+  "dart": "Dart",
+  "accessSecurity": "Access and security",
+  "temporaryAccess": "Temporary access",
+  "temporaryAccessExplanation": "Request time-limited access for a specific task. Another authorized employee must approve it.",
+  "expiresLabel": "Expires label",
+  "revokeAccess": "Revoke access",
+  "noTemporaryAccess": "No temporary access",
+  "permission": "Permission",
+  "minutes15": "Minutes15",
+  "minutes30": "Minutes30",
+  "hour1": "Hour1",
+  "requestTemporaryAccess": "Request temporary access",
+  "confirmStaffSession": "Confirm staff session",
+  "staffSessionExplanation": "Confirm your password and authenticator code for sensitive actions. Confirmation lasts 15 minutes.",
+  "confirmedUntil": "Confirmed until",
+  "passwordLabel": "Password label",
+  "authenticatorCode": "Authenticator code",
+  "confirmIdentity": "Confirm identity",
+  "securityPolicy": "Security policy",
+  "securityPolicyExplanation": "Policy changes require approval by another authorized administrator.",
+  "officeNetworkOnly": "Office network only",
+  "allowedNetworkRanges": "Allowed network ranges",
+  "addCurrentAddress": "Add current address",
+  "blockLinkedCustomerActions": "Block linked customer actions",
+  "alertOffShiftActions": "Alert off shift actions",
+  "reauthenticateMoneyActions": "Reauthenticate money actions",
+  "requestSecurityPolicyChange": "Request security policy change",
+  "employeeCustomerLink": "Employee customer link",
+  "employeeCustomerLinkExplanation": "Link an employee to their customer account so another employee handles related actions.",
+  "employeeAccountId": "Employee account id",
+  "customerAccountId": "Customer account id",
+  "requestEmployeeCustomerLink": "Request employee customer link",
+  "staffSignIn": "Staff sign in",
+  "staffInviteOnly": "Use your invited staff email and password. Staff accounts are provisioned by an administrator; customer signup does not grant access.",
+  "setUpStaffAuthenticator": "Secure your staff account",
+  "staffAuthenticatorInstructions": "Open your authenticator app, choose Add account → Scan QR code, and scan the code below. Then enter the six-digit code from the app to finish.",
+  "setUpAuthenticator": "Set up authenticator",
+  "authenticatorManualKey": "Setup key — keep this private. Choose a time-based account named Cleer Admin.",
+  "authenticatorSetupFailed": "Authenticator setup failed. Please try again.",
+  "authenticatorStatusFailed": "Could not check authenticator setup. Please retry.",
+  "enterSixDigitAuthenticatorCode": "Enter the six-digit code from your authenticator app.",
+  "staffPhoneVerificationOptional": "Staff access uses your verified email and authenticator app. You do not need to move a phone number from a customer account.",
+  "continueToStaffSetup": "Continue to staff setup",
+  "scanAuthenticatorQr": "Scan with Google Authenticator, Microsoft Authenticator, or another authenticator app.",
+  "cannotScanAuthenticatorQr": "Can’t scan? Enter the key manually",
+  "revealedDataRefreshNotice": "Revealed details refresh on demand. Hide details to resume automatic updates.",
+  "avaOperationsAssistant": "Ava · Operations assistant",
+  "avaRiskAssistant": "Ava · Risk assistant",
+  "avaStaffReviewNotice": "Read-only recommendations from a limited snapshot. Verify evidence and use the existing approval process. Ava cannot move money, approve identity or block accounts.",
+  "avaReviewQuestion": "What should Ava review?",
+  "avaReviewSnapshot": "Review current snapshot",
+  "avaUnavailable": "Ava is temporarily unavailable",
+  "avaSnapshotAt": "Snapshot taken",
+  "avaSnapshotPartial": "Partial snapshot: more records exist. Check the full queue before deciding.",
+  "shadowRiskTitle": "Risk learning · Shadow mode",
+  "shadowRiskExplanation": "Rule-based review priority, not a fraud probability. No trained model is active. Assessments never block accounts or move money.",
+  "shadowRiskPartial": "Only the most recent assessments are shown.",
+  "shadowRiskEmpty": "Assess an open risk case to record its first snapshot.",
+  "reviewPriority": "Review priority",
+  "reviewOutcome": "Review outcome",
+  "riskLabelInstructions": "Record an outcome only after the case is resolved. Include evidence references and an explanation. A different reviewer must confirm it before offline dataset use. New labels supersede earlier labels.",
+  "recordedOutcome": "Recorded outcome",
+  "independentReviews": "Independent reviews",
+  "confirmOutcome": "Confirm label",
+  "rejectOutcome": "Reject label",
+  "riskInconclusive": "Inconclusive",
+  "riskLegitimate": "Reviewed as legitimate",
+  "riskConfirmedFraud": "Confirmed fraud",
+  "riskEvidenceReferences": "Evidence references (comma-separated)",
+  "riskOutcomeReason": "Outcome / review explanation (at least 20 characters)",
+  "saveRiskOutcome": "Record outcome",
+  "assessInShadow": "Assess in shadow",
+  "riskOutcomeStale": "The case changed after this label. Record a fresh outcome before independent review.",
+  "inAppSupport": "In-app",
+  "whatsappSupport": "WhatsApp",
+  "whatsappInboxEmpty": "No WhatsApp conversations here yet. New customer messages will appear once WhatsApp is connected.",
+  "closeConversation": "Close conversation",
+  "whatsappUnverifiedContact": "WhatsApp contact only. Their Cleer identity has not been verified. Ask them to use in-app support for account-specific information.",
+  "whatsappReplyGuidance": "Reply to customer enquiries here. Never request passwords, PINs or verification codes. Free-form replies need a customer message within the last 24 hours.",
+  "whatsappAccepted": "Accepted by WhatsApp · delivery pending",
+  "whatsappSent": "Sent",
+  "whatsappDelivered": "Delivered",
+  "whatsappRead": "Read",
+  "whatsappFailed": "Delivery failed · review before sending a new reply",
+  "whatsappUnknown": "Acceptance unconfirmed · do not resend automatically",
+  "whatsappPending": "Pending · delivery not confirmed",
+  "supportQueueStatus": "Conversation status",
+  "allTime": "All time",
+  "analyticsRange": "Reporting period",
+  "agreementTrend90Days": "Agreement value by day · last 90 days",
+  "showAllTransactions": "Clear filters",
+  "transactionsShowingCount": "Showing {count} agreements",
+  "@transactionsShowingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "draftEvidenceRequest": "Draft evidence request",
+  "reviewEvidenceRequest": "Check the suggested items. Edit the message so both sides know exactly what to send.",
+  "awardBookingDeposit": "Award booking deposit",
+  "bookingDepositDecision": "The seller receives 30% of the booking price. The buyer gets the remaining 70% of the booking price back.",
+  "storefrontSection": "Storefront",
+  "storefrontHandle": "{host}/s/{handle}",
+  "suspendStorefront": "Suspend storefront",
+  "suspendStorefrontConfirm": "Buyers will no longer be able to open this shop or order from it. The seller is told Cleer suspended it.",
+  "restoreStorefront": "Restore storefront",
+  "restoreStorefrontConfirm": "The shop comes back paused. The seller can go live again once they meet the shop rules.",
+  "noStorefront": "No storefront",
+  "@storefrontHandle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "handle": {
+        "type": "String"
+      }
+    }
+  },
+  "listingQuestionsTab": "Listing questions",
+  "noListingQuestions": "No questions on listings yet.",
+  "hideQuestion": "Hide",
+  "showQuestion": "Show",
+  "questionHidden": "Hidden",
+  "notAnsweredYet": "Not answered yet",
+  "hideQuestionConfirm": "Hide this question and its answer from the shop page?",
+  "scamReportsTab": "Scam reports",
+  "noScamReports": "No scam reports yet.",
+  "removeReport": "Remove",
+  "restoreReport": "Restore",
+  "reportRemoved": "Removed",
+  "removeReportConfirm": "Remove this report? It will stop counting against the person reported.",
+  "staffRestrictedAccess": "INTERNAL · RESTRICTED ACCESS",
+  "staffSignInHeading": "Sign in",
+  "staffSignInBody": "Use your Cleer Admin credentials. Every action performed here is logged and attributed to your account.",
+  "staffWorkEmail": "Work Email",
+  "staffWorkEmailHint": "name@cleerpayments.com",
+  "staffInvalidEmail": "Enter a valid email address",
+  "staffPassword": "Password",
+  "staffPasswordHint": "At least 8 characters.",
+  "staffContinue": "Continue",
+  "staffSignInFailed": "We couldn’t sign you in. Check your email and password and try again.",
+  "staffTwoFactorHeading": "Two-factor verification",
+  "staffTwoFactorBody": "Enter the 6-digit code from your authenticator app for {email}.",
+  "staffSixDigitCode": "6-digit code",
+  "staffSixDigitHint": "000000",
+  "staffCodeIncorrect": "That code isn’t correct. Try again.",
+  "staffLostAuthenticatorTitle": "Lost access to your authenticator?",
+  "staffLostAuthenticatorBody": "Contact the Security team via internal channel. Recovery is not self-serve for Admin accounts.",
+  "staffVerifyAndSignIn": "Verify and sign in",
+  "liveDealRecord": "Live deal record",
+  "liveDealRecordSubtitle": "Money, evidence and decisions for this deal",
+  "eventLog": "Event log",
+  "partiesHeading": "Parties"
+}

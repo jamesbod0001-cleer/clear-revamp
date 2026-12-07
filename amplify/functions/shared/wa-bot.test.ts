@@ -1,0 +1,512 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { DeleteCommand, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { WaStore } from './wa-bot/store';
+import { WhatsAppAssistant, menuText, type AssistantDeps, type Incoming } from './wa-bot/assistant';
+import { nextActions } from './wa-bot/deals';
+import { whatsAppLinkAction } from './wa-bot/link-actions';
+import { waPinAction, type PinPageDeps } from './wa-bot/pin-page';
+import { termiiChoice, termiiInteractiveBody, parseTermiiEvents } from './termii-whatsapp';
+
+/** Enough of DynamoDB for the store: get, put/update/delete with the conditions the store uses. */
+function fakeDb() {
+  const rows = new Map<string, any>();
+  const conditionFails = () => { const e = new Error('cond'); e.name = 'ConditionalCheckFailedException'; return e; };
+  return { rows, async send(c: any) {
+    const i = c.input;
+    if (c instanceof GetCommand) return { Item: rows.get(i.Key.id) };
+    if (c instanceof DeleteCommand) { rows.delete(i.Key.id); return {}; }
+    if (c instanceof PutCommand) {
+      if (i.ConditionExpression === 'attribute_not_exists(id)' && rows.has(i.Item.id)) throw conditionFails();
+      rows.set(i.Item.id, { ...i.Item }); return {};
+    }
+    if (c instanceof UpdateCommand) {
+      const old = rows.get(i.Key.id);
+      if (i.UpdateExpression === 'ADD tries :one') { if (!old) throw conditionFails(); old.tries = (old.tries ?? 0) + 1; return {}; }
+      if (!old || old.usedAt || !(old.expiresAt > i.ExpressionAttributeValues[':t'])) throw conditionFails();
+      const next = { ...old, usedAt: i.ExpressionAttributeValues[':now'], usedBy: i.ExpressionAttributeValues[':u'] };
+      rows.set(i.Key.id, next); return { Attributes: next };
+    }
+    throw new Error('unexpected command');
+  } };
+}
+
+const NUMBER = '+2348021234567', USER = 'user-1', OTHER = 'user-2';
+const deal = (over: any = {}) => ({ id: 'deal-0001-aaaa', shortCode: 'ABCD-1234', amount: 450000, description: 'iPhone 13', status: 'AWAITING_FUNDING',
+  senderId: USER, recipientId: OTHER, initiatorRole: 'RECIPIENT', createdAt: '2026-12-01T10:00:00Z', ...over });
+
+function harness(over: Partial<AssistantDeps> = {}, linked = true) {
+  const db = fakeDb(); let t = Date.parse('2026-12-01T12:00:00Z');
+  const store = new WaStore(db, 'table', () => t);
+  if (linked) { db.rows.set(`WALINK#NUM#${NUMBER}`, { userId: USER, status: 'ACTIVE' }); }
+  const sent: any[] = []; const states: any[] = []; const acts: any[] = [];
+  const thread: any = { id: 'wa_t', status: 'WAITING_HUMAN', channelAddress: NUMBER };
+  const deps: AssistantDeps = {
+    store, threads: { thread: async () => thread, reply: async r => { sent.push(r); }, setAssistantState: async (...a) => { states.push(a); } },
+    deals: async () => [deal(), deal({ id: 'deal-0002-bbbb', shortCode: 'WXYZ-9876', status: 'RELEASED' })],
+    deal: async id => [deal(), deal({ id: 'deal-0002-bbbb', shortCode: 'WXYZ-9876', status: 'RELEASED' })].find(d => d.id === id) ?? null,
+    act: async (u, a, d) => { acts.push([u, a, d.id]); return `done ${a}`; },
+    limit: async () => true, webBase: 'https://testing.cleerpayments.com', firstName: async () => 'Ada', ...over,
+  };
+  let n = 0;
+  const say = (text: string, choiceId?: string) => new WhatsAppAssistant(deps).handle({ messageId: `m${n++}`, threadId: 'wa_t', number: NUMBER, name: 'Ada Obi', text, choiceId } as Incoming);
+  return { db, store, sent, states, acts, thread, say, deps, tick: (s: number) => { t += s * 1000; } };
+}
+
+test('an unlinked number only gets a one-time connect link, and taps or codes do nothing for it', async () => {
+  const h = harness({}, false);
+  await h.say('hello');
+  await h.say('', 'wa_act:pay:deal-0001-aaaa');
+  assert.equal(h.sent.length, 2);
+  for (const s of h.sent) assert.match(s.text, /https:\/\/testing\.cleerpayments\.com\/w\/[A-Za-z0-9_-]{22}/);
+  assert.equal(h.acts.length, 0);
+  assert.ok([...h.db.rows.keys()].some(k => k.startsWith('WATOKEN#')));
+  assert.ok(![...h.db.rows.values()].some(r => JSON.stringify(r).includes(h.sent[0].text.split('/w/')[1].split(/\s/)[0])), 'only the hash of the token is stored');
+});
+
+test('the connect link is single use, expires, and links the number to whoever opens it signed in', async () => {
+  const h = harness({}, false);
+  const token = await h.store.newLinkToken(NUMBER);
+  const welcomed: any[] = [];
+  const action = (a: string, sub = USER) => whatsAppLinkAction({ models: { AdminAuditLog: { create: async () => ({}) } } }, { isPhoneVerified: true, phoneNumber: NUMBER }, sub, a, { token },
+    h.store, async () => true, async (n, u) => { welcomed.push([n, u]); });
+  assert.deepEqual(await action('whatsAppLinkPreview'), { maskedNumber: '+23480•••67', matchesVerifiedPhone: true, alreadyLinkedToYou: false });
+  assert.deepEqual(await action('linkWhatsApp'), { linked: true, maskedNumber: '+23480•••67' });
+  assert.deepEqual(welcomed, [[NUMBER, USER]]);
+  assert.deepEqual(await h.store.link(NUMBER), { userId: USER, linkedAt: '2026-12-01T12:00:00.000Z' });
+  await assert.rejects(action('linkWhatsApp', OTHER), /NOT_AVAILABLE/);
+  assert.deepEqual(await action('whatsAppStatus'), { linked: true, maskedNumber: '+23480•••67' });
+  const late = await h.store.newLinkToken(NUMBER); h.tick(16 * 60);
+  await assert.rejects(whatsAppLinkAction({}, {}, OTHER, 'linkWhatsApp', { token: late }, h.store, async () => true, async () => {}), /NOT_AVAILABLE/);
+  assert.deepEqual(await action('unlinkWhatsApp'), { linked: false });
+  assert.equal(await h.store.link(NUMBER), null);
+});
+
+test('linked customers get the menu, their deals and only the next steps for each deal', async () => {
+  const h = harness();
+  await h.say('Hi');
+  assert.equal(h.sent[0].interactive.kind, 'buttons');
+  assert.deepEqual(h.sent[0].interactive.options.map((o: any) => o.id), ['wa_deals', 'wa_start', 'wa_more']);
+  assert.match(h.sent[0].text, /Hi Ada/);
+  await h.say('1'); // typed number picks "My deals"
+  const list = h.sent[1].interactive;
+  assert.equal(list.kind, 'list');
+  assert.deepEqual(list.sections[0].options.map((o: any) => o.id), ['wa_deal:deal-0001-aaaa', 'wa_deal:deal-0002-bbbb']);
+  await h.say('', 'wa_deal:deal-0001-aaaa');
+  assert.deepEqual(h.sent[2].interactive.options.map((o: any) => o.id), ['wa_act:pay:deal-0001-aaaa', 'wa_act:decline:deal-0001-aaaa', 'wa_menu']);
+  assert.match(h.sent[2].text, /ABCD-1234 · You are buying/);
+  assert.equal(h.states.at(-1)[1], 'AI');
+  assert.equal(h.states.at(-1)[2], USER);
+});
+
+test('money steps only ever produce a link to Cleer, never a chat action', async () => {
+  const h = harness();
+  await h.say('', 'wa_act:pay:deal-0001-aaaa');
+  assert.match(h.sent[0].text, /https:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-0001-aaaa\?action=pay/);
+  assert.equal(h.acts.length, 0);
+  // Release is offered only when the deal is ready and only to the buyer; a stale tap is refused.
+  await h.say('', 'wa_act:release:deal-0001-aaaa');
+  assert.match(h.sent[1].text, /isn’t available any more/);
+  assert.deepEqual(nextActions(deal({ status: 'READY_FOR_RELEASE' }), 'buyer'), ['release', 'problem']);
+  assert.deepEqual(nextActions(deal({ status: 'READY_FOR_RELEASE' }), 'seller'), ['track', 'problem']);
+});
+
+test('decline asks first and then runs the existing action as the linked customer; refusals fall back to the app', async () => {
+  const h = harness();
+  await h.say('', 'wa_act:decline:deal-0001-aaaa');
+  assert.deepEqual(h.sent[0].interactive.options.map((o: any) => o.id), ['wa_do:decline:deal-0001-aaaa', 'wa_deal:deal-0001-aaaa']);
+  assert.equal(h.acts.length, 0);
+  await h.say('', 'wa_do:decline:deal-0001-aaaa');
+  assert.deepEqual(h.acts, [[USER, 'decline', 'deal-0001-aaaa']]);
+  const refused = harness({ act: async () => { throw new Error('PAYOUT_MISMATCH|Accept with the bank account the buyer named.'); },
+    deals: async () => [deal({ status: 'AWAITING_RECIPIENT', initiatorRole: 'SENDER', senderId: OTHER, recipientId: USER })],
+    deal: async () => deal({ status: 'AWAITING_RECIPIENT', initiatorRole: 'SENDER', senderId: OTHER, recipientId: USER }) });
+  await refused.say('', 'wa_act:accept:deal-0001-aaaa');
+  assert.match(refused.sent[0].text, /Accept with the bank account the buyer named\.\n\n\*Finish it in Cleer:\*\nhttps:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-0001-aaaa/);
+});
+
+test('someone else’s deal, a retried message and staff conversations are left alone', async () => {
+  const h = harness({ deal: async () => deal({ senderId: 'x', recipientId: 'y' }) });
+  await h.say('', 'wa_deal:deal-0001-aaaa');
+  assert.match(h.sent[0].text, /couldn’t find that deal/);
+  const a = new WhatsAppAssistant(h.deps);
+  const msg = { messageId: 'same', threadId: 'wa_t', number: NUMBER, name: 'Ada', text: 'hi' };
+  assert.equal(await a.handle(msg), 'handled');
+  assert.equal(await a.handle(msg), 'duplicate');
+  h.thread.status = 'HUMAN';
+  assert.equal(await h.say('my parcel is late'), 'staff');
+  assert.equal(await h.say('menu'), 'handled');
+});
+
+test('a greeting while staff are handling the chat stays with staff; only MENU or a tapped option leaves', async () => {
+  const h = harness();
+  h.thread.status = 'HUMAN';
+  for (const hello of ['hello', 'Good morning', 'hi!']) assert.equal(await h.say(hello), 'staff');
+  h.thread.status = 'WAITING_HUMAN'; h.thread.assistantHandoffAt = '2026-12-01T11:00:00Z';
+  assert.equal(await h.say('hey'), 'staff');
+  assert.equal(h.sent.length, 0); assert.equal(h.states.length, 0);
+  assert.equal(await h.say('menu'), 'handled');
+  assert.deepEqual(h.states.at(-1), ['wa_t', 'AI', USER, true]);
+});
+
+test('when the assistant cannot answer, the chat is queued for staff and the customer is told once', async () => {
+  const h = harness({ limit: async (name) => name !== 'waBot' });
+  h.thread.status = 'AI';
+  assert.equal(await h.say('where is my order'), 'limited');
+  assert.deepEqual(h.states, [['wa_t', 'WAITING_HUMAN']]);
+  assert.equal(h.sent.length, 1);
+  assert.match(h.sent[0].text, /team member will reply right here/);
+  h.thread.status = 'WAITING_HUMAN'; h.thread.assistantHandoffAt = '2026-12-01T12:00:00Z';
+  assert.equal(await h.say('hello?'), 'limited');
+  assert.equal(h.sent.length, 1);
+});
+
+test('AGENT hands the chat to staff; STOP disconnects the number', async () => {
+  const h = harness();
+  await h.say('agent');
+  assert.equal(h.states.at(-1)[1], 'WAITING_HUMAN');
+  await h.say('STOP');
+  assert.equal(await h.store.link(NUMBER), null);
+  assert.match(h.sent.at(-1).text, /no longer connected/);
+});
+
+test('Termii tap text is turned into the option id, and menus fit WhatsApp’s limits', () => {
+  assert.deepEqual(termiiChoice('Type: button_reply | Title: Yes | ID: t_btn_yes'), { id: 't_btn_yes', title: 'Yes' });
+  assert.deepEqual(termiiChoice('Type: list_reply | Title: Option B | ID: wa_act:pay:deal-1 | Desc: null'), { id: 'wa_act:pay:deal-1', title: 'Option B' });
+  assert.equal(termiiChoice('Type: button_reply please'), null);
+  const [m] = parseTermiiEvents({ type: 'inbound', channel: 'whatsapp', messageId: 'x', from: '2348021234567', messageType: 'interactive',
+    message: 'Type: button_reply | Title: My deals | ID: wa_deals', receivedAt: '2026-12-01T11:59:00Z' }, 'termii', '01a232a3-99ac-7321-a8d9-dc67bee447f9', Date.parse('2026-12-01T12:00:00Z')).messages;
+  assert.deepEqual([m.text, m.choiceId], ['My deals', 'wa_deals']);
+  const body: any = termiiInteractiveBody({ kind: 'list', body: 'x', button: 'A very long button label here', sections: [{ title: 'S', options: [{ id: 'a', title: 'A title that is far too long for WhatsApp' }] }] });
+  assert.ok(body.button_text.length <= 20 && body.sections[0].rows[0].title.length <= 24);
+  assert.throws(() => termiiInteractiveBody({ kind: 'buttons', body: 'x', options: [1, 2, 3, 4].map(i => ({ id: `${i}`, title: `${i}` })) }));
+  assert.equal(menuText({ kind: 'buttons', body: 'Pick', options: [{ id: 'a', title: 'One' }, { id: 'b', title: 'Two' }] }), 'Pick\n1. One\n2. Two');
+});
+
+import { parseAmount, parsePhone } from './wa-bot/create-flow';
+
+test('prices and phone numbers are read the way Nigerians type them', () => {
+  assert.equal(parseAmount('450k'), 450000);
+  assert.equal(parseAmount('₦450,000'), 450000);
+  assert.equal(parseAmount('1.2m'), 1200000);
+  assert.equal(parseAmount('450 000'), 450000);
+  assert.equal(parseAmount('50'), null);
+  assert.equal(parseAmount('about 400'), null);
+  assert.equal(parsePhone('0803 123 4567'), '+2348031234567');
+  assert.equal(parsePhone('2348031234567'), '+2348031234567');
+  assert.equal(parsePhone('+44 7700 900123'), '+447700900123');
+  assert.equal(parsePhone('12345'), null);
+});
+
+function createHarness() {
+  const created: any[] = [];
+  const h = harness({
+    now: () => Date.parse('2026-12-01T12:00:00Z'),
+    create: {
+      payouts: async () => [{ accountNumber: '0123456789', bankCode: '058', bankName: 'GTBank', accountName: 'ADA OBI' }],
+      banks: async () => [{ code: '058', name: 'Guaranty Trust Bank' }, { code: '999992', name: 'OPay Digital Services' }],
+      lookup: async (_u, acct) => acct === '1111111111' ? { ownAccount: true } : { ownAccount: false, accountName: 'CHIDI OKAFOR', alert: 'NONE' },
+      create: async (u, request) => { created.push([u, request]); return { id: 'new-deal', shortCode: 'NEWD-1234-ABCD', status: 'AWAITING_FUNDING' }; },
+    },
+  });
+  return { ...h, created };
+}
+
+test('a seller starts a deal in chat; the app’s own createAgreement gets exactly the app’s fields', async () => {
+  const h = createHarness();
+  await h.say('', 'wa_start');
+  await h.say('', 'wa_c_role:seller');
+  await h.say('iPhone 13, 128GB, black');
+  await h.say('', 'wa_c_cat:physical_goods');
+  await h.say('450k');
+  await h.say('', 'wa_c_fee:SPLIT');
+  await h.say(NUMBER.replace('+234', '0')); // own number is refused
+  assert.match(h.sent.at(-2).text, /your own number/);
+  await h.say('0803 123 4567');
+  await h.say('', 'wa_c_days:7');
+  assert.match(h.sent.at(-1).text, /GTBank/);
+  await h.say('1'); // typed number picks the first payout account
+  assert.match(h.sent.at(-1).text, /Price: ₦450,000[\s\S]*Buyer’s phone: \+234803 ••• 4567[\s\S]*Deliver by: 8 Dec 2026[\s\S]*GTBank •••• 6789 \(ADA OBI\)/);
+  assert.equal(h.created.length, 0, 'nothing is created before Create deal');
+  await h.say('', 'wa_c_create');
+  assert.deepEqual(h.created, [[USER, { agreement: { initiatorRole: 'RECIPIENT', amount: 450000, disbursementType: 'ONE_TIME', category: 'physical_goods',
+    description: 'iPhone 13, 128GB, black', expectedReleaseDate: '2026-12-08', recipientAccountNumber: '0123456789', recipientBankCode: '058' },
+    options: { feeBearer: 'SPLIT', invitedPhone: '+2348031234567' }, milestones: [] }]]);
+  assert.match(h.sent.at(-1).text, /Deal NEWD-1234-ABCD created[\s\S]*https:\/\/testing\.cleerpayments\.com\/a\/NEWD-1234-ABCD/);
+  assert.equal(await h.store.session(NUMBER), null);
+});
+
+test('a buyer names the seller’s bank account, it is checked by name, and BACK / CANCEL work', async () => {
+  const h = createHarness();
+  await h.say('', 'wa_start');
+  await h.say('', 'wa_c_role:buyer');
+  await h.say('Logo design');
+  await h.say('', 'wa_c_cat:service_work');
+  await h.say('back'); // back to the last question answered
+  assert.match(h.sent.at(-1).text, /goods or a service/);
+  await h.say('back');
+  assert.match(h.sent.at(-1).text, /What is the deal for/);
+  await h.say('Logo design for my shop');
+  await h.say('', 'wa_c_cat:service_work');
+  await h.say('60000');
+  await h.say('', 'wa_c_fee:SENDER');
+  await h.say('08031234567');
+  await h.say('', 'wa_c_days:14');
+  await h.say('guaranty'); // one bank matches: no extra question
+  assert.match(h.sent.at(-1).text, /10-digit Guaranty Trust Bank account number/);
+  await h.say('1111111111');
+  assert.match(h.sent.at(-2).text, /your own account/);
+  await h.say('0987654321');
+  assert.match(h.sent.at(-1).text, /Account name: CHIDI OKAFOR\*\nIs this the seller/);
+  await h.say('', 'wa_c_name:yes');
+  await h.say('', 'wa_c_create');
+  const [, request] = h.created[0];
+  assert.deepEqual(request.agreement, { initiatorRole: 'SENDER', amount: 60000, disbursementType: 'ONE_TIME', category: 'service_work',
+    description: 'Logo design for my shop', expectedReleaseDate: '2026-12-15', recipientAccountNumber: '0987654321', recipientBankCode: '058',
+    payoutLocked: true, expectedRecipientName: 'CHIDI OKAFOR' });
+  assert.match(h.sent.at(-1).text, /48 hours to accept/);
+  const c = createHarness();
+  await c.say('', 'wa_start');
+  await c.say('cancel');
+  assert.match(c.sent.at(-1).text, /Nothing was created/);
+  assert.equal(c.created.length, 0);
+});
+
+import { dispatchNotifications } from './notification-dispatch';
+
+test('WhatsApp updates go only to a connected number, once, and only when switched on', async () => {
+  const run = async (available: any, number: string | null, prefs?: any) => {
+    const sent: string[] = [], claimed = new Set<string>();
+    const deps = { available, whatsappNumber: async () => number, claim: async (id: string) => !claimed.has(id) && !!claimed.add(id),
+      sent: async () => {}, send: async (c: any) => { sent.push(c); } };
+    const user = { phoneNumber: NUMBER, notificationPreferences: prefs };
+    await dispatchNotifications({ id: 'act1' }, user, deps);
+    await dispatchNotifications({ id: 'act1' }, user, deps);
+    return sent;
+  };
+  assert.deepEqual(await run({ whatsapp: true }, NUMBER), ['whatsapp']);
+  assert.deepEqual(await run({ whatsapp: true }, null), []);
+  assert.deepEqual(await run({ whatsapp: false }, NUMBER), []);
+  assert.deepEqual(await run({ whatsapp: true }, NUMBER, JSON.stringify({ whatsapp: false })), []);
+});
+
+import { sendWhatsAppReply } from './whatsapp-provider';
+
+test('branded cards go with the connect, pay and created messages only when a card location is set', async () => {
+  const off = harness({}, false);
+  await off.say('hello');
+  assert.equal(off.sent[0].interactive, undefined);
+  const on = harness({ mediaBase: 'https://testing.cleerpayments.com/wa/' }, false);
+  await on.say('hello');
+  assert.deepEqual(on.sent[0].interactive, { kind: 'image', url: 'https://testing.cleerpayments.com/wa/wa-welcome.png' });
+  assert.match(on.sent[0].text, /\*Welcome to Cleer\*/);
+  const pay = harness({ mediaBase: 'https://testing.cleerpayments.com/wa' });
+  await pay.say('', 'wa_act:pay:deal-0001-aaaa');
+  assert.equal(pay.sent[0].interactive.url, 'https://testing.cleerpayments.com/wa/wa-pay.png');
+  assert.match(pay.sent[0].text, /agreements\/details\/deal-0001-aaaa\?action=pay/);
+  // Menus stay buttons; a greeting uses the Cleer name, not the WhatsApp profile name.
+  await pay.say('menu');
+  assert.equal(pay.sent.at(-1).interactive.kind, 'buttons');
+  assert.equal(pay.sent.at(-1).interactive.header, 'Cleer');
+  assert.match(pay.sent.at(-1).text, /^Hi Ada, what would you like to do\?/);
+});
+
+test('after connecting, the confirmation and the menu arrive as one message', async () => {
+  const h = harness();
+  await new WhatsAppAssistant(h.deps).welcome('wa_t', NUMBER, USER, 'Ada');
+  assert.equal(h.sent.length, 1);
+  assert.equal(h.sent[0].interactive.kind, 'buttons');
+  assert.match(h.sent[0].interactive.body, /Your account is connected[\s\S]*Ada/);
+});
+
+test('a picture Termii refuses is sent again as plain text', async () => {
+  const env = { WHATSAPP_PROVIDER: 'termii', WHATSAPP_SUPPORT_ENABLED: 'true', WHATSAPP_API_KEY: 'k', WHATSAPP_PHONE_NUMBER_ID: 'device-123',
+    WHATSAPP_TERMII_BASE_URL: 'https://v4.api.termii.com' };
+  const calls: any[] = [];
+  const request = (async (_url: string, init: any) => {
+    const body = JSON.parse(init.body); calls.push(body);
+    return new Response(JSON.stringify({ code: 'ok', message_id: 'x1', message: 'Successfully Sent' }), { status: body.type === 'image' ? 400 : 200 });
+  }) as typeof fetch;
+  await sendWhatsAppReply('+2348031234567', 'Hello', 'cb', env, { kind: 'image', url: 'https://testing.cleerpayments.com/wa/wa-pay.png' }, request);
+  assert.equal(calls[0].type, 'image');
+  assert.equal(calls[0].caption, 'Hello');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].content, 'Hello');
+});
+
+/** Chat sign-up with a fake account service: codes, the taken check and what reaches start(). */
+function signupHarness(over: { taken?: boolean } = {}) {
+  const calls: any[] = []; let codeOk = '123456';
+  const signup = {
+    taken: async () => !!over.taken,
+    start: async (input: any) => { calls.push(['start', input]); return 'wa-00000000-0000-0000-0000-000000000000'; },
+    resend: async () => { calls.push(['resend']); },
+    finish: async (_u: string, _p: string, code: string) => { if (code !== codeOk) throw new Error('SIGNUP_CODE_WRONG'); calls.push(['finish']); return 'new-user'; },
+    discard: async () => { calls.push(['discard']); },
+  };
+  const h = harness({ signup, firstName: async () => 'Ada' }, false);
+  return { ...h, calls, setCode: (c: string) => { codeOk = c; } };
+}
+
+test('a new number can create an account in chat: name, optional email, terms, texted code, then connected', async () => {
+  const h = signupHarness();
+  await h.say('hi');
+  assert.match(h.sent[0].text, /Welcome to Cleer/);
+  assert.deepEqual(h.sent[0].interactive.options.map((o: any) => o.title), ['Create my account', 'I have an account', 'What is Cleer?']);
+  await h.say('', 'wa_s_new');
+  assert.match(h.sent.at(-1).text, /first name/);
+  await h.say('ada');
+  await h.say('obi-nwosu');
+  await h.say('', 'wa_s_skip');
+  const review = h.sent.at(-1).text;
+  assert.match(review, /Name: Ada Obi-Nwosu/); assert.match(review, /\/policy\/tos/); assert.match(review, /Email: not added/);
+  assert.doesNotMatch(review, /2348021234567/, 'the full number is never repeated back');
+  await h.say('', 'wa_s_create');
+  assert.deepEqual(h.calls[0], ['start', { phone: NUMBER, firstName: 'Ada', lastName: 'Obi-Nwosu', email: undefined }]);
+  assert.match(h.sent.at(-1).text, /6-digit code/);
+  await h.say('000000');
+  assert.match(h.sent.at(-1).text, /isn’t right/);
+  await h.say('123 456');
+  assert.equal(h.calls.at(-1)[0], 'finish');
+  assert.deepEqual(await h.store.link(NUMBER), { userId: 'new-user', linkedAt: '2026-12-01T12:00:00.000Z' });
+  assert.match(h.sent.at(-1).text, /Your Cleer account is ready, Ada/);
+  assert.deepEqual(h.sent.at(-1).interactive.options.map((o: any) => o.title), ['My deals', 'Start a deal', 'More']);
+  assert.equal(h.states.at(-1)[2], 'new-user');
+  await h.say('', 'wa_deals');
+  assert.match(h.sent.at(-1).text, /Your deals/);
+});
+
+test('sign-up: a number already on Cleer gets the connect link; bad names and emails are asked again; CANCEL discards', async () => {
+  const taken = signupHarness({ taken: true });
+  await taken.say('hi'); await taken.say('', 'wa_s_new');
+  assert.match(taken.sent.at(-2).text, /already have a Cleer account/);
+  assert.match(taken.sent.at(-1).text, /\/w\/[A-Za-z0-9_-]{22}/);
+  assert.equal(taken.calls.length, 0);
+
+  const h = signupHarness();
+  await h.say('hi'); await h.say('', 'wa_s_new');
+  await h.say('http://x.y'); assert.match(h.sent.at(-1).text, /letters only/);
+  await h.say('Ada'); await h.say('Obi');
+  await h.say('not-an-email'); assert.match(h.sent.at(-1).text, /doesn’t look like an email/);
+  await h.say('back'); assert.match(h.sent.at(-1).text, /last name/);
+  await h.say('Obi'); await h.say('Ada@Example.com');
+  assert.match(h.sent.at(-1).text, /Email: ada@example\.com/);
+  await h.say('', 'wa_s_create');
+  await h.say('cancel');
+  assert.deepEqual(h.calls.map(c => c[0]), ['start', 'discard']);
+  assert.match(h.sent.at(-1).text, /No account was created/);
+  assert.equal(await h.store.link(NUMBER), null);
+});
+
+test('sign-up: five wrong codes stop it and remove the unconfirmed account; "I have an account" sends the connect link', async () => {
+  const h = signupHarness();
+  await h.say('hi'); await h.say('', 'wa_s_new'); await h.say('Ada'); await h.say('Obi'); await h.say('skip'); await h.say('', 'wa_s_create');
+  for (let i = 0; i < 5; i++) await h.say('999999');
+  assert.match(h.sent.at(-1).text, /Too many wrong codes/);
+  assert.equal(h.calls.at(-1)[0], 'discard');
+  assert.equal(await h.store.link(NUMBER), null);
+
+  const k = signupHarness();
+  await k.say('hello'); await k.say('', 'wa_s_have');
+  assert.match(k.sent.at(-1).text, /Connect your account:/);
+});
+
+test('without the sign-up switch, new numbers keep getting the connect link', async () => {
+  const h = harness({}, false);
+  await h.say('hi');
+  assert.match(h.sent[0].text, /\/w\/[A-Za-z0-9_-]{22}/);
+  assert.equal(h.sent[0].interactive, undefined);
+});
+
+test('with the PIN page on, Confirm & release sends a one-time /w/pin link bound to this number, account and deal', async () => {
+  const ready = deal({ status: 'READY_FOR_RELEASE' });
+  const h = harness({ pinPage: true, deal: async () => ready, deals: async () => [ready] });
+  await h.say('', `wa_act:release:${ready.id}`);
+  const text = h.sent.at(-1).text;
+  assert.match(text, /release \*₦450,000\*/);
+  const token = /\/w\/pin\/([A-Za-z0-9_-]{24})\b/.exec(text)?.[1];
+  assert.ok(token, text);
+  assert.doesNotMatch(text, /agreements\/details/, 'no sign-in page for chat customers');
+  assert.deepEqual(await h.store.pinToken(token!), { number: NUMBER, userId: USER, action: 'release', dealId: ready.id, tries: 0 });
+  h.tick(11 * 60);
+  assert.equal(await h.store.pinToken(token!), null, '10 minutes only');
+});
+
+function pinPage(over: { hasPin?: boolean; chat?: boolean; status?: string; buyer?: string } = {}) {
+  const h = harness();
+  const d = deal({ status: over.status ?? 'READY_FOR_RELEASE', senderId: over.buyer ?? USER });
+  const calls: any[] = []; const done: any[] = [];
+  let hasPin = over.hasPin ?? true; const PIN = '482913';
+  const deps: PinPageDeps = {
+    store: h.store, deal: async id => id === d.id ? d : null,
+    pin: async () => ({ hasPin, locked: false }),
+    asUser: async (u, action, input) => {
+      calls.push([u, action, input]);
+      if (action === 'setPin') { if (hasPin) throw new Error('PIN_CURRENT_REQUIRED|Enter your current PIN to change it.'); hasPin = true; return { set: true }; }
+      if (input.pin !== PIN) throw new Error('PIN_WRONG|That PIN is not correct. 4 tries left.');
+      d.status = 'PROCESSING_RELEASE'; return { id: d.id };
+    },
+    done: async (n, u, x) => { done.push([n, u, x.id]); }, limit: async () => true,
+    webBase: 'https://testing.cleerpayments.com', chatNumber: '2348000000001',
+  };
+  const mk = async () => { if (over.chat) await h.store.markChatAccount(USER); return h.store.newPinToken(NUMBER, USER, 'release', d.id); };
+  return { h, d, deps, calls, done, mk, PIN };
+}
+
+test('PIN page: the PIN goes to the app’s own releaseFunds as the customer; the link works once and wrong PINs use it up', async () => {
+  const p = pinPage();
+  const token = await p.mk();
+  const view = await waPinAction(token, 'view', {}, p.deps);
+  assert.deepEqual(view, { action: 'release', shortCode: 'ABCD-1234', item: 'iPhone 13', amount: '₦450,000', chatLink: 'https://wa.me/2348000000001', step: 'enter', locked: false });
+  await assert.rejects(waPinAction(token, 'release', { pin: '12' }, p.deps), /PIN_INVALID/);
+  await assert.rejects(waPinAction(token, 'release', { pin: '111222' }, p.deps), /PIN_WRONG/);
+  assert.equal((await p.h.store.pinToken(token))?.tries, 1);
+  assert.equal((await waPinAction(token, 'release', { pin: p.PIN }, p.deps)).step, 'done');
+  assert.deepEqual(p.calls.at(-1), [USER, 'releaseFunds', { agreementId: p.d.id, pin: p.PIN }]);
+  assert.deepEqual(p.done, [[NUMBER, USER, p.d.id]]);
+  await assert.rejects(waPinAction(token, 'view', {}, p.deps), /EXPIRED/, 'single use');
+
+  const q = pinPage(); const t2 = await q.mk();
+  for (let i = 0; i < 5; i++) await assert.rejects(waPinAction(t2, 'release', { pin: '111222' }, q.deps), /PIN_WRONG/);
+  await assert.rejects(waPinAction(t2, 'release', { pin: q.PIN }, q.deps), /EXPIRED/, 'five refused PINs end the link');
+  await assert.rejects(waPinAction('not-a-real-token-at-all-xx', 'view', {}, q.deps), /EXPIRED/);
+});
+
+test('PIN page: a chat-made account sets its first PIN here; any other account without a PIN confirms with its password, as in the app', async () => {
+  const chat = pinPage({ hasPin: false, chat: true });
+  const token = await chat.mk();
+  assert.equal((await waPinAction(token, 'view', {}, chat.deps)).step, 'create');
+  await assert.rejects(waPinAction(token, 'release', { pin: chat.PIN, confirm: '000000' }, chat.deps), /PIN_MISMATCH/);
+  assert.equal((await waPinAction(token, 'release', { pin: chat.PIN, confirm: chat.PIN }, chat.deps)).step, 'done');
+  assert.deepEqual(chat.calls.map(c => c[1]), ['setPin', 'releaseFunds']);
+
+  const app = pinPage({ hasPin: false });
+  const t2 = await app.mk();
+  const view = await waPinAction(t2, 'view', {}, app.deps);
+  assert.equal(view.step, 'password');
+  assert.equal(view.appLink, `https://testing.cleerpayments.com/agreements/details/${app.d.id}?action=release`);
+  await assert.rejects(waPinAction(t2, 'release', { pin: app.PIN, confirm: app.PIN }, app.deps), /REAUTH_REQUIRED/);
+  assert.equal(app.calls.length, 0, 'a WhatsApp link never gives an existing account its first PIN');
+  await waPinAction(t2, 'release', { password: 'hunter2!' }, { ...app.deps, asUser: async (u, a, i) => { app.calls.push([u, a, i]); return {}; } });
+  assert.deepEqual(app.calls, [[USER, 'releaseFunds', { agreementId: app.d.id, password: 'hunter2!' }]]);
+});
+
+test('PIN page: only the buyer, only while the payment is ready to release', async () => {
+  const notBuyer = pinPage({ buyer: OTHER });
+  await assert.rejects(waPinAction(await notBuyer.mk(), 'view', {}, notBuyer.deps), /EXPIRED/);
+  const early = pinPage({ status: 'FUNDED' });
+  await assert.rejects(waPinAction(await early.mk(), 'release', { pin: early.PIN }, early.deps), /NOT_AVAILABLE/);
+  assert.equal(early.calls.length, 0);
+  const already = pinPage({ status: 'RELEASED' });
+  assert.equal((await waPinAction(await already.mk(), 'view', {}, already.deps)).step, 'done');
+});
+
+test('after the PIN page releases, the chat says so once and shows the menu', async () => {
+  const h = harness();
+  const a = new WhatsAppAssistant(h.deps);
+  h.thread.channelAddress = NUMBER;
+  assert.equal(await a.released('wa_t', NUMBER, deal({ status: 'PROCESSING_RELEASE' })), 'sent');
+  assert.match(h.sent.at(-1).text, /Payment released · ABCD-1234/);
+  assert.match(h.sent.at(-1).text, /paying the seller ₦450,000/);
+  assert.equal(await a.released('wa_t', '+2348000000000', deal()), 'no-thread', 'never to another number');
+});

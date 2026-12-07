@@ -19,6 +19,7 @@ abstract class SignUpUserRequest with _$SignUpUserRequest {
 
     /// Email Address
     String? email,
+    String? otpChannel,
 
     /// Plain Text Password
     required String password,

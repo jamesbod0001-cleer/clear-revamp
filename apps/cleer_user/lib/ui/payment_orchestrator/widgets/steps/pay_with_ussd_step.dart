@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/models/bank/bank.dart';
@@ -11,12 +12,13 @@ import 'package:cleer_ui/widgets/custom_text_form_field.dart';
 import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_view_model.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/step_header.dart';
 import 'package:command_it/command_it.dart';
+import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class PayWithUSSDStep extends HookConsumerWidget {
   const PayWithUSSDStep({super.key, required this.agreementId});
@@ -70,7 +72,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
             suffixIcon: IconButton(
               onPressed: () => _showBankPickerBottomSheet(context, viewModel),
               icon: PhosphorIcon(
-                PhosphorIcons.caretDown(),
+                PhosphorIconsRegular.caretDown,
                 color: context.color.blue700,
               ),
             ),
@@ -82,7 +84,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
               if (isRunning) {
                 return SizedBox(
                   height: Dimens.size.s100,
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                 );
               }
               return ValueListenableBuilder<CommandResult<Bank?, String>>(
@@ -91,7 +93,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                   if (result.isRunning) {
                     return SizedBox(
                       height: Dimens.size.s100,
-                      child: Center(child: CircularProgressIndicator()),
+                      child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                     );
                   }
 
@@ -122,7 +124,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                               l10n.dial,
                               style: context.typo.bodyMedium.copyWith(
                                 fontWeight: AppFontWeights.regular,
-                                color: Color(0xFF2F2F2F).withValues(alpha: .75),
+                                color: AppColors.cFF2F2F2F.withValues(alpha: .75),
                               ),
                             ),
                             Gap(Dimens.spacing.sp12),
@@ -169,7 +171,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                                       mainAxisSize: .min,
                                       children: [
                                         PhosphorIcon(
-                                          PhosphorIcons.copySimple(.fill),
+                                          PhosphorIconsFill.copySimple,
                                           size: Dimens.size.s16,
                                         ),
                                         Gap(Dimens.spacing.sp4),
@@ -187,13 +189,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                         ),
                       ),
                       Gap(Dimens.spacing.sp32),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: context.color.grey800,
-                          padding: .symmetric(vertical: Dimens.padding.p12),
-                          tapTargetSize: .shrinkWrap,
-                          visualDensity: .compact,
-                        ),
+                      PrimaryButton(
                         onPressed: () => viewModel.verifyTransaction(),
                         child: Text(l10n.iHaveCompletedTheUSSDPayment),
                       ),

@@ -4,7 +4,7 @@ import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class StepHeader extends StatelessWidget {
   const StepHeader({super.key, required this.title});
@@ -22,7 +22,7 @@ class StepHeader extends StatelessWidget {
           mainAxisAlignment: .center,
           children: [
             PhosphorIcon(
-              PhosphorIcons.lockKey(.duotone),
+              PhosphorIconsDuotone.lockKey,
               color: context.color.grey600,
               size: Dimens.size.s16,
             ),

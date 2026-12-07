@@ -1,3 +1,4 @@
+import 'client_write.dart';
 import 'dart:convert';
 
 import 'package:amplify_api/amplify_api.dart';
@@ -20,6 +21,8 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
 
   AmplifyAgreementServiceClient({required APICategory amplifyAPI})
     : _amplifyAPI = amplifyAPI;
+
+  Future<Map<String, dynamic>> agreementContext(List<String> ids) => sendClientWriteForResult(_amplifyAPI, 'agreementContext', {'ids': ids});
 
   Future<Agreement> queryAgreement(String id) async {
     final request = ModelQueries.get(
@@ -132,25 +135,62 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
   }
 
   Future<Agreement> createAgreement(Agreement agreement) async {
-    final request = ModelMutations.create(
+    final base = ModelMutations.create(
       agreement,
+      authorizationMode: APIAuthorizationType.userPools,
+    );
+    // Server-owned fields are read-only for clients, and even a null value for one is rejected.
+    // The server also refuses a client-chosen id on this model, so it generates it.
+    final input = Map<String, dynamic>.from(base.variables['input'] as Map? ?? const {})
+      ..removeWhere((k, v) => v == null || k == 'id' || serverOwnedFields.contains(k));
+    final request = GraphQLRequest<Agreement>(
+      document: base.document,
+      variables: {...base.variables, 'input': input},
+      modelType: base.modelType,
+      decodePath: base.decodePath,
       authorizationMode: APIAuthorizationType.userPools,
     );
     final response = await _amplifyAPI.mutate(request: request).response;
     return validateRequiredResponse(response);
   }
 
+  /// v7: fields only Lambdas may write (field-level auth = read-only for participants). They are stripped from
+  /// every client update so the app neither gets "Not Authorized" errors nor wipes server values with nulls.
+  static const serverOwnedFields = {
+    'acceptBy', 'acceptedAt', 'payBy', 'fundedAt', 'deliverBy', 'noDeliveryNotifiedAt',
+    'cancelRequestedById', 'cancelRequestedAt', 'cancelRequestReason', 'cancelRespondBy', 'cancelRequestStatus',
+    'cancelReason', 'cancelledAt', 'adminFeeToBuyer', 'adminRecoverFee',
+    'statusReason', 'feeWaived', 'activeShipmentId', 'autoReleaseBlocked', 'trustedPersonId', 'autoReleaseBlockReason',
+    'deliveryFee', 'deliveryQuote', 'deliveryFeeState',
+    'preDisputeStatus', 'completionCountedAt', 'payoutHold', 'payoutHoldReason', 'payoutAttemptsBase', 'splitRefundDone',
+  };
+
+  /// One server call: create the draft, save options and milestones, publish. The server sets the caller,
+  /// participants, status and timestamps and applies the same rules as the separate calls.
+  Future<Map<String, dynamic>> createAndPublishAgreement(
+    Agreement agreement, {
+    required Map<String, dynamic> options,
+    required List<Map<String, dynamic>> milestones,
+  }) async {
+    final base = ModelMutations.create(agreement, authorizationMode: APIAuthorizationType.userPools);
+    final input = Map<String, dynamic>.from(base.variables['input'] as Map? ?? const {})
+      ..removeWhere((k, _) => serverOwnedFields.contains(k) || k == 'id' || k == 'createdAt' || k == 'updatedAt');
+    return sendClientWriteForResult(_amplifyAPI, 'createAgreement', {'agreement': input, 'options': options, 'milestones': milestones, 'requestId': agreement.id});
+  }
+
   Future<Agreement> updateAgreement(Agreement agreement) async {
-    final request = ModelMutations.update(
+    final base = ModelMutations.update(
       agreement,
       authorizationMode: APIAuthorizationType.userPools,
     );
-    final response = await _amplifyAPI.mutate(request: request).response;
-    return validateRequiredResponse(response);
+    final input = Map<String, dynamic>.from(base.variables['input'] as Map? ?? const {})
+      ..removeWhere((k, _) => serverOwnedFields.contains(k));
+    return queryAgreement(await sendClientWrite(_amplifyAPI, 'updateAgreement', input));
   }
 
   Future<PaginatedResult<Agreement>> queryUserAgreementsByStatus({
     required AgreementStatus status,
+    bool closed = false,
     int limit = 20,
     GraphQLRequest<PaginatedResult<Agreement>>? nextRequest,
   }) async {
@@ -238,11 +278,13 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
   ''';
 
     final request = GraphQLRequest<PaginatedResult<Agreement>>(
-      document: graphQLDocument,
-      variables: {'status': status.name, 'limit': limit},
+      document: closed ? graphQLDocument
+          .replaceFirst(r'query AgreementsByStatus($status: AgreementStatus!', r'query ClosedAgreements($filter: ModelAgreementFilterInput')
+          .replaceFirst(r'agreementsByStatus(status: $status, sortDirection: DESC,', r'listAgreements(filter: $filter,') : graphQLDocument,
+      variables: {if (closed) 'filter': {'or': [for (final value in ['RELEASED', 'CANCELLED', 'REJECTED']) {'status': {'eq': value}}]} else 'status': status.name, 'limit': limit},
       authorizationMode: APIAuthorizationType.userPools,
       modelType: const PaginatedModelType(Agreement.classType),
-      decodePath: 'agreementsByStatus',
+      decodePath: closed ? 'listAgreements' : 'agreementsByStatus',
     );
     final response = await _amplifyAPI.query(request: request).response;
     return validateRequiredResponse(response);
@@ -316,10 +358,13 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     return _amplifyAPI.subscribe(subscriptionRequest);
   }
 
-  Future<AgreementPreview> getAgreementPreviewData(String shortCode) async {
+  /// The raw preview JSON from the last [getAgreementPreviewData] call, for fields newer than the generated model.
+  Map<String, dynamic> lastPreviewJson = const {};
+
+  Future<AgreementPreview> getAgreementPreviewData(String shortCode, {String? unlockCode}) async {
     const String document = '''
-      query GetAgreementPreview(\$shortCode: String!) {
-        getAgreementPreview(shortCode: \$shortCode) {
+      query GetAgreementPreview(\$shortCode: String!, \$unlockCode: String) {
+        getAgreementPreview(shortCode: \$shortCode, unlockCode: \$unlockCode) {
           shortCode
           amount
           currency
@@ -336,14 +381,17 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
           recipientAccountName
           recipientAccountNumber
           milestones { id name amount order expectedReleaseDate }
+          amountRange lockedToMasked isInvitee initiatorTrust initiatorCompleted initiatorRating initiatorRatings initiatorVerified proposedAmount proposedByMe priceAgreed fundsSecured
+          feeBearer feeWaived deliveryFee courierAvailable deliveryParcelKg deliveryArea deliveryAddressGiven goodsDestination
         }
       }
     ''';
     final request = GraphQLRequest<String>(
       document: document,
-      variables: {'shortCode': shortCode},
-      // CRITICAL: Force API Key auth so web links work without login
-      authorizationMode: APIAuthorizationType.apiKey,
+      variables: {'shortCode': shortCode, 'unlockCode': ?unlockCode},
+      // Signed in: the server needs to know who is asking, to recognise the invited number.
+      // Signed out: API key, so links open without login.
+      authorizationMode: (await Amplify.Auth.fetchAuthSession()).isSignedIn ? APIAuthorizationType.userPools : APIAuthorizationType.apiKey,
     );
     final response = await _amplifyAPI.query(request: request).response;
 
@@ -365,22 +413,24 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
       throw BackendException('Agreement not found.', code: 'NotFound');
     }
 
+    lastPreviewJson = Map<String, dynamic>.from(previewData as Map);
     return AgreementPreview.fromJson(previewData as Map<String, dynamic>);
   }
 
   /// Calls the custom Admin Lambda function to securely inject the logged-in user
   /// into the Agreement's participants array, bypassing standard @auth rules.
   /// Returns the Agreement ID on success.
-  Future<String> joinAgreement(String shortCode) async {
+  /// [options] carries courier details the seller settles while accepting (see join-agreement's courierOnAccept).
+  Future<String> joinAgreement(String shortCode, {Map<String, dynamic>? options}) async {
     const String document = '''
-      mutation JoinAgreement(\$shortCode: String!) {
-        joinAgreement(shortCode: \$shortCode)
+      mutation JoinAgreement(\$shortCode: String!, \$options: AWSJSON) {
+        joinAgreement(shortCode: \$shortCode, options: \$options)
       }
     ''';
 
     final request = GraphQLRequest<String>(
       document: document,
-      variables: {'shortCode': shortCode},
+      variables: {'shortCode': shortCode, if (options != null && options.isNotEmpty) 'options': jsonEncode(options)},
       // CRITICAL: We explicitly use userPools because the Lambda needs
       // the caller's secure identity token to verify who they are.
       authorizationMode: APIAuthorizationType.userPools,

@@ -1,5 +1,4 @@
 import 'package:amplify_flutter/amplify_flutter.dart';
-import 'package:cleer_api/src/env/env.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_api/src/mappers/flutterwave_mappers.dart';
 import 'package:cleer_api/src/services/api/amplify_flutterwave_proxy_service_client.dart';
@@ -101,9 +100,7 @@ class AmplifyFlutterwaveRepositoryImpl
       operation: () async {
         log.info('Creating customer for userId: $userId');
 
-        final sanitizedNumber = params.phoneNumber
-            .replaceAll('+234', '')
-            .replaceFirst(RegExp(r'^0'), '');
+        final (dialCode, sanitizedNumber) = _splitPhone(params.phoneNumber);
 
         final String idempotencyKey = PaymentSecurityUtils.generateNonce();
 
@@ -115,13 +112,19 @@ class AmplifyFlutterwaveRepositoryImpl
               middle: params.middleName,
               last: params.lastName,
             ),
-            phone: PhoneObject(countryCode: '234', number: sanitizedNumber),
+            phone: PhoneObject(countryCode: dialCode, number: sanitizedNumber),
             meta: {'cleer_id': userId, ...params.meta ?? {}},
           ),
           idempotencyKey,
         );
 
-        return response.data.toDomain(userId);
+        return Customer(
+          id: response.data,
+          cleerId: userId,
+          firstName: params.firstName,
+          lastName: params.lastName,
+          phoneNumber: params.phoneNumber,
+        );
       },
     );
   }
@@ -157,32 +160,6 @@ class AmplifyFlutterwaveRepositoryImpl
         log.info('Creating payment method with type: ${params.runtimeType}');
 
         final CreatePaymentMethodRequest request = await params.when(
-          card:
-              (
-              cardNumber,
-              expiryMonth,
-              expiryYear,
-              cvv,
-              cardHolderName,
-              customerId,
-              meta,
-              ) async {
-            final String nonce = PaymentSecurityUtils.generateNonce();
-            final String encryptionKey = Env.flutterwaveEncryptionKey;
-
-            return CreatePaymentMethodRequest(
-              type: PaymentMethodType.card.snakeCase,
-              card: CardRequestObject(
-                encryptedCardNumber: await PaymentSecurityUtils.encryptAESGCM(cardNumber, encryptionKey, nonce),
-                encryptedExpiryMonth: await PaymentSecurityUtils.encryptAESGCM(expiryMonth, encryptionKey, nonce),
-                encryptedExpiryYear: await PaymentSecurityUtils.encryptAESGCM(expiryYear, encryptionKey, nonce),
-                encryptedCvv: await PaymentSecurityUtils.encryptAESGCM(cvv, encryptionKey, nonce),
-                nonce: nonce,
-              ),
-              customerId: customerId,
-              meta: meta,
-            );
-          },
           opay: (customerId, meta) async {
             return CreatePaymentMethodRequest(
               type: PaymentMethodType.opay.snakeCase,
@@ -302,20 +279,6 @@ class AmplifyFlutterwaveRepositoryImpl
         log.info('Updating charge with id: $chargeId');
 
         final authorization = await params.when(
-          pin: (pin) async {
-            final String nonce = PaymentSecurityUtils.generateNonce();
-            final String encryptionKey = Env.flutterwaveEncryptionKey;
-            final String encryptedPin =
-                await PaymentSecurityUtils.encryptAESGCM(
-              pin,
-              encryptionKey,
-              nonce,
-            );
-            return AuthorizationObject(
-              type: 'pin',
-              pin: PinObject(nonce: nonce, encryptedPin: encryptedPin),
-            );
-          },
           otp: (otp) async {
             return AuthorizationObject(
               type: 'otp',
@@ -374,4 +337,20 @@ class AmplifyFlutterwaveRepositoryImpl
       },
     );
   }
+}
+
+/// Splits a phone number into dial code and national number. Bare numbers are Nigerian.
+(String, String) _splitPhone(String phone) {
+  final digits = phone.replaceAll(RegExp(r'\D'), '');
+  if (!phone.startsWith('+')) return ('234', digits.replaceFirst(RegExp(r'^0'), ''));
+  final codeLength = _dialCodeLength(digits);
+  return (digits.substring(0, codeLength), digits.substring(codeLength).replaceFirst(RegExp(r'^0'), ''));
+}
+
+/// ITU country codes: +1 and +7 are one digit, these prefixes are two, everything else is three.
+int _dialCodeLength(String digits) {
+  if (digits.startsWith('1') || digits.startsWith('7')) return 1;
+  const twoDigit = {'20', '27', '30', '31', '32', '33', '34', '36', '39', '40', '41', '43', '44', '45', '46', '47', '48', '49',
+    '51', '52', '53', '54', '55', '56', '57', '58', '60', '61', '62', '63', '64', '65', '66', '81', '82', '84', '86', '90', '91', '92', '93', '94', '95', '98'};
+  return twoDigit.contains(digits.substring(0, 2)) ? 2 : 3;
 }

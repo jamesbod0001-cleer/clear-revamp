@@ -1,3 +1,4 @@
+import 'package:cleer/routing/safe_path.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart'
@@ -106,7 +107,7 @@ class PushNotificationUseCase extends _$PushNotificationUseCase {
 
   void _handleNotificationClick(PushNotificationMessage notification) {
     final data = notification.data;
-    final String? route = data['route'] as String?;
+    final String? route = safeInternalPath(data['route'] as String?);
 
     if (route != null) {
       _log.info('Saving pending route from notification: $route');

@@ -1,0 +1,52 @@
+import test, { beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeDb } from '../test-support/fake-backend';
+
+// Close account → "I had a bad dispute experience" → "Request a review" files something staff actually see.
+
+const db = new FakeDb();
+(globalThis as any).__fakeClient = db.client();
+const { handler } = await import('../functions/account-action/handler');
+const act = async (action: string, payload: any = {}, sub = 'ada') =>
+  JSON.parse(await handler({ identity: { sub }, arguments: { action, payload } } as any, {} as any, () => undefined) as string);
+
+beforeEach(() => {
+  db.tables.clear();
+  db.seed('User', { id: 'ada', firstName: 'Ada', lastName: 'Okafor', accountStatus: 'ACTIVE' });
+});
+
+test('a dispute review request opens a case and puts the customer’s chat in the team queue', async () => {
+  const out = await act('requestDisputeReview', { reason: 'DISPUTE' });
+  assert.equal(out.ok, true);
+  const [thread] = db.rows('SupportThread');
+  assert.equal(thread.status, 'WAITING_HUMAN');
+  assert.equal(thread.userId, 'ada');
+  assert.equal(out.threadId, thread.id);
+  const [c] = db.rows('ExceptionCase');
+  assert.equal(c.status, 'OPEN');
+  assert.equal(c.userId, 'ada');
+  assert.match(c.summary, /Senior review of a dispute/);
+  const texts = db.rows('SupportMessage').map(m => m.text);
+  assert.ok(texts.some(t => /senior case manager will reply in this chat within 24 hours/.test(t)));
+  assert.equal(db.rows('ExitSurvey')[0].outcome, 'CONTACTED_SUPPORT');
+  assert.equal(db.rows('ExitSurvey')[0].reason, 'DISPUTE');
+});
+
+test('an open chat is reused and asking twice doesn’t open a second case', async () => {
+  db.seed('SupportThread', { id: 't1', userId: 'ada', status: 'AI', channel: 'IN_APP', participants: ['ada'], createdAt: '2026-12-01T00:00:00Z' });
+  await act('requestDisputeReview', { reason: 'DISPUTE' });
+  const again = await act('requestDisputeReview', { reason: 'DISPUTE' });
+  assert.equal(again.alreadyRequested, true);
+  assert.equal(db.rows('SupportThread').length, 1);
+  assert.equal(db.table('SupportThread').get('t1')!.status, 'WAITING_HUMAN');
+  assert.equal(db.rows('ExceptionCase').length, 1);
+});
+
+test('the exit offer that waived a fee has ended: nothing is granted and pausing still works', async () => {
+  await assert.rejects(act('claimOffer', { reason: 'FEES' }), /OFFER_ENDED/);
+  assert.equal(db.rows('Promo').length, 0);
+  assert.equal(db.rows('ExitSurvey').filter(x => x.outcome === 'CLAIMED_OFFER').length, 0);
+  const paused = await act('pause', { reason: 'FEES' });
+  assert.equal(paused.ok, true);
+  assert.equal(db.table('User').get('ada')!.accountStatus, 'PAUSED');
+});

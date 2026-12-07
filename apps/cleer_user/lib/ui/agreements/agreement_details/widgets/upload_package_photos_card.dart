@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/agreements/agreement_details/view_model/upload_package_photos_view_model.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/emphasized_action_card.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -10,11 +9,12 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:command_it/command_it.dart';
 import 'package:dotted_border/dotted_border.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class UploadPackagePhotosCard extends HookConsumerWidget {
   const UploadPackagePhotosCard({super.key, required this.agreement});
@@ -54,14 +54,14 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            l10n.uploadPackagePhotos,
-            style: context.typo.titleSmall.copyWith(color: context.color.white),
+            l10n.pkgUploadTitle,
+            style: context.typo.titleSmall.copyWith(color: AppColors.grey1000),
           ),
           Gap(Dimens.spacing.sp4),
           Text(
-            l10n.takeClearPhotosBeforeHandingThePackageToTheDeliveryServiceThesePhotosMayBeUsedIfThereIsEverADispute,
+            l10n.pkgUploadHelp,
             style: context.typo.bodySmall.copyWith(
-              color: context.color.blue200,
+              color: AppColors.grey700,
             ),
           ),
           Gap(Dimens.spacing.sp12),
@@ -69,7 +69,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
           if (state.isLoading)
             Padding(
               padding: EdgeInsets.symmetric(vertical: Dimens.padding.p20),
-              child: const Center(child: CircularProgressIndicator()),
+              child: const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
             )
           else
             Column(
@@ -93,9 +93,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                                 height: dimension,
                                 clipBehavior: Clip.antiAlias,
                                 decoration: BoxDecoration(
-                                  color: context.color.white.withValues(
-                                    alpha: .08,
-                                  ),
+                                  color: AppColors.surfaceMuted,
                                   borderRadius: BorderRadius.circular(
                                     Dimens.radius.r8,
                                   ),
@@ -109,7 +107,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                                 top: -6,
                                 right: -6,
                                 child: PhosphorIcon(
-                                  PhosphorIcons.circle(.fill),
+                                  PhosphorIconsFill.circle,
                                   color: context.color.background,
                                   size: Dimens.size.s24,
                                 ),
@@ -120,7 +118,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                                 child: GestureDetector(
                                   onTap: () => viewModel.removeImage(index),
                                   child: PhosphorIcon(
-                                    PhosphorIcons.xCircle(.fill),
+                                    PhosphorIconsFill.xCircle,
                                     color: context.color.error,
                                     size: Dimens.size.s24,
                                   ),
@@ -146,8 +144,8 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                     Padding(
                       padding: EdgeInsets.only(bottom: Dimens.padding.p2),
                       child: PhosphorIcon(
-                        PhosphorIcons.info(.duotone),
-                        color: context.color.blue200,
+                        PhosphorIconsDuotone.info,
+                        color: AppColors.blue700,
                         size: Dimens.size.s14,
                       ),
                     ),
@@ -155,7 +153,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                     Text(
                       l10n.avoidBlurryOrDarkPhotos,
                       style: context.typo.bodySmall.copyWith(
-                        color: context.color.blue200,
+                        color: AppColors.grey700,
                       ),
                     ),
                   ],
@@ -172,7 +170,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                             onPressed: selectedImages.isNotEmpty && !isRunning
                                 ? () => viewModel.saveAndContinue()
                                 : null,
-                            child: Text(l10n.saveAndContinue),
+                            child: Text(l10n.pkgSaveContinue),
                           );
                         },
                       ),
@@ -180,41 +178,13 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                     Gap(Dimens.spacing.sp12),
                     Expanded(
                       flex: 68,
-                      child: GestureDetector(
-                        onTap: () => viewModel.skip(),
-                        child: Assets.images.skipButton.image(
-                          height: Dimens.mobile.buttonMinimumSize.height,
-                          frameBuilder:
-                              (
-                                context,
-                                frameChild,
-                                frame,
-                                wasSynchronouslyLoaded,
-                              ) {
-                                if (wasSynchronouslyLoaded || frame != null) {
-                                  return frameChild;
-                                }
-                                return Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(
-                                      Dimens.radius.r8,
-                                    ),
-                                    color: context.color.blue800.withValues(
-                                      alpha: .3,
-                                    ),
-                                  ),
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: Dimens.padding.p20,
-                                    vertical: Dimens.padding.p14,
-                                  ),
-                                  child: Text(
-                                    l10n.skip,
-                                    style: context.typo.labelSmall.copyWith(
-                                      color: context.color.blue100,
-                                    ),
-                                  ),
-                                );
-                              },
+                      // A plain outlined button: the old picture button was drawn for a navy card.
+                      child: SizedBox(
+                        height: Dimens.mobile.buttonMinimumSize.height,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+                          onPressed: () => viewModel.skip(),
+                          child: Text(l10n.skip),
                         ),
                       ),
                     ),
@@ -250,7 +220,7 @@ class AddPhotoPlaceHolder extends StatelessWidget {
         width: dimension,
         height: dimension,
         decoration: BoxDecoration(
-          color: context.color.white.withValues(alpha: .08),
+          color: AppColors.surfaceMuted,
           borderRadius: .circular(Dimens.radius.r8),
         ),
         alignment: .center,
@@ -258,30 +228,30 @@ class AddPhotoPlaceHolder extends StatelessWidget {
           options: RoundedRectDottedBorderOptions(
             radius: .circular(Dimens.radius.r8),
             dashPattern: const [4, 4],
-            color: context.color.white.withValues(alpha: 0.25),
+            color: AppColors.blue300,
             strokeWidth: Dimens.size.s2,
           ),
           child: ValueListenableBuilder(
             valueListenable: pickAndProcessImagesCommand.isRunning,
             builder: (context, bool isRunning, child) {
               if (isRunning) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
               }
               return Column(
                 crossAxisAlignment: .stretch,
                 mainAxisAlignment: .center,
                 children: [
                   PhosphorIcon(
-                    PhosphorIcons.plus(),
-                    color: context.color.white.withValues(alpha: .70),
+                    PhosphorIconsRegular.plus,
+                    color: AppColors.secondary,
                     size: Dimens.size.s22,
                   ),
                   Gap(Dimens.spacing.sp4),
                   Center(
                     child: Text(
-                      l10n.addPhoto,
+                      l10n.pkgAddPhoto,
                       style: context.typo.bodySmall.copyWith(
-                        color: context.color.white.withValues(alpha: .70),
+                        color: AppColors.grey800,
                       ),
                     ),
                   ),

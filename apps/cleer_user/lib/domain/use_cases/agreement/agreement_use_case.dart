@@ -1,3 +1,6 @@
+import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show createCourierProvider;
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show runGrowth;
 import 'package:amplify_flutter/amplify_flutter.dart' hide SignedOutException;
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
@@ -7,8 +10,24 @@ import 'package:cleer_core/models/recipient_resolution/recipient_resolution.dart
 import 'package:cleer_core/utils/short_code_generator.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:uuid/uuid.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 part 'agreement_use_case.g.dart';
+
+/// How long the id of one create attempt is sent again with the same form. Long enough to retry after a timeout,
+/// short enough that the same details entered later are a new agreement.
+const createAttemptLifetime = Duration(minutes: 5);
+
+/// Whether the same id should go with the next send of the same form. It is kept only while the first send may
+/// still have reached the server (a timeout, no network, or the server saying it is still creating it). Once the
+/// server has answered with a refusal, nothing was created under that id and the next try starts clean.
+bool keepsCreateAttempt(DataFailure failure) {
+  if (failure is! UnknownDataFailure) return true;
+  final code = failure.code;
+  if (code == null || code == 'CREATE_IN_PROGRESS') return true;
+  return !RegExp(r'^[A-Z][A-Z0-9_]+$').hasMatch(code);
+}
 
 @Riverpod(keepAlive: true)
 class AgreementUseCase extends _$AgreementUseCase {
@@ -18,6 +37,7 @@ class AgreementUseCase extends _$AgreementUseCase {
   late final MilestoneRepository _milestoneRepository;
 
   final _log = AmplifyLogger("AgreementUseCase");
+  ({String form, String id, DateTime at})? _createAttempt;
 
   @override
   void build() {
@@ -101,6 +121,14 @@ class AgreementUseCase extends _$AgreementUseCase {
               ),
             );
 
+        Map<String, dynamic> trust = const {};
+        try {
+          final data = await runGrowth(ref.read(growthRepositoryProvider), 'recipientTrust', {'accountNumber': accountNumber, 'bankCode': bankCode});
+          trust = Map<String, dynamic>.from(data as Map);
+        } catch (_) { /* An unavailable score must stay unknown, never become a perfect score. */ }
+        final score = trust['trustScore'];
+        final trustScore = score is int && score >= 0 && score <= 100 ? score : null;
+        final joinedAt = DateTime.tryParse(trust['joinedAt'] as String? ?? '');
         return existingPayoutResult.fold(
           (option) {
             return option.fold(
@@ -113,7 +141,8 @@ class AgreementUseCase extends _$AgreementUseCase {
                     accountName: resolvedName, // Use name from Flutterwave
                     accountNumber: accountNumber,
                     bankCode: bankCode,
-                    isRegisteredUser: false,
+                    isRegisteredUser: trust['registered'] == true,
+                    trustScore: trustScore, recipientJoinedAt: joinedAt,
                   ),
                 );
               },
@@ -143,8 +172,10 @@ class AgreementUseCase extends _$AgreementUseCase {
                     accountNumber: payout.accountNumber,
                     bankCode: payout.bankCode,
                     recipient: payout.user, // Link to existing User object
-                    isRegisteredUser: payout.user != null,
+                    isRegisteredUser: payout.user != null || trust['registered'] == true,
                     payoutDestination: payout,
+                    trustScore: trustScore,
+                    recipientJoinedAt: joinedAt,
                   ),
                 );
               },
@@ -175,9 +206,17 @@ class AgreementUseCase extends _$AgreementUseCase {
       return Failure(DataFailure.notFound());
     }
 
+    // A lock number we cannot read must stop the create: dropping it would leave the link open to anyone.
+    if (formData.invitedPhone.trim().isNotEmpty && lockPhoneE164(formData.invitedPhone) == null) {
+      return Failure(DataFailure.unknown(code: 'INVALID_INVITED_PHONE', message: tr.lockPhoneInvalid));
+    }
+
     PayoutDestination? payoutDestination;
 
-    if (formData.initiatorRole == .sender) {
+    if (formData.initiatorRole == .sender && !formData.payToBank) {
+      // Sent to a phone number: the seller sets their own bank when accepting.
+      payoutDestination = const PayoutDestination(accountNumber: kPendingPayout, bankCode: kPendingPayout, bankName: '', accountName: '');
+    } else if (formData.initiatorRole == .sender) {
       _log.info('Initiator is sender');
       if (formData.recipientResolution!.payoutDestination != null) {
         _log.info('Using existing payout destination');
@@ -213,8 +252,15 @@ class AgreementUseCase extends _$AgreementUseCase {
         ? initiator
         : payoutDestination?.user;
 
+    // The same form sent again (after a timeout, say) carries the same id, so the server cannot create it twice.
+    final chosenCourier = ref.read(createCourierProvider);
+    final attempt = '$formData|${chosenCourier?.quote?.quoteToken}|${chosenCourier?.offer}';
+    final startedAt = DateTime.now();
+    if (_createAttempt?.form != attempt || startedAt.difference(_createAttempt!.at) > createAttemptLifetime) {
+      _createAttempt = (form: attempt, id: const Uuid().v4(), at: startedAt);
+    }
     Agreement agreement = Agreement(
-      id: null,
+      id: _createAttempt!.id,
       shortCode: ShortCodeGenerator.generate(),
       amount: double.parse(formData.amount),
       currency: 'NGN',
@@ -236,65 +282,36 @@ class AgreementUseCase extends _$AgreementUseCase {
       ],
       lastUpdatedBy: initiator.id,
     );
-    _log.info('Attempting to create agreement');
-    final result = await _agreementRepository.createAgreement(agreement);
-
-    return await result.fold(
-      (createdAgreement) async {
-        _log.info('Successfully created agreement');
-        // createdAgreement = createdAgreement.copyWith(status: .awaitingFunding);
-        if (createdAgreement.initiatorRole == .recipient) {
-          _log.info(createdAgreement.createdAt.toString());
-          await _agreementRepository.updateAgreement(
-            createdAgreement.copyWith(status: .awaitingFunding),
-            currentUserId: initiator.id,
-          );
-        }
-        if (createdAgreement.disbursementType == .milestones) {
-          List<Milestone> milestones = formData.milestones!
-              .asMap()
-              .map((index, milestone) {
-                return MapEntry(
-                  index,
-                  Milestone(
-                    id: null,
-                    order: index,
-                    name: milestone.name,
-                    amount: milestone.amount,
-                    status: .pending,
-                    expectedReleaseDate: milestone.releaseDate!,
-                    agreement: createdAgreement,
-                    participants: createdAgreement.participants,
-                    lastUpdatedBy: initiator.id,
-                  ),
-                );
-              })
-              .values
-              .toList();
-          final createMilestoneTasks = milestones.map((milestone) async {
-            final result = await _milestoneRepository.createMilestone(
-              milestone,
-            );
-            return result.fold(
-              (milestone) {
-                _log.info('Successfully created milestone: ${milestone.order}');
-                return Success(milestone);
-              },
-              (failure) {
-                _log.error('Error creating milestone', failure);
-                return Failure(failure);
-              },
-            );
-          });
-          await Future.wait(createMilestoneTasks);
-        }
-        return Success(createdAgreement);
+    _log.info('Creating and publishing agreement');
+    // One server call creates the draft, saves options and milestones, and publishes it with the same rules as
+    // the separate calls. It replaced ~6 sequential round trips (about 6.5 s on mobile data).
+    final invited = lockPhoneE164(formData.invitedPhone);
+    // Courier details chosen on the review step go on in the same server call that creates the deal.
+    final courier = ref.read(createCourierProvider);
+    final result = await _agreementRepository.createAndPublishAgreement(
+      agreement,
+      options: {
+        'isPerishable': formData.isPerishable,
+        'feeBearer': formData.feeBearer,
+        'invitedPhone': ?invited,
+        ...destinationOptions(formData),
+        if (courier?.quote?.quoteToken != null) 'quoteToken': courier!.quote!.quoteToken,
+        if (courier?.offer != null) 'courier': Map.of(courier!.offer!)..remove('label'),
       },
-      (failure) {
-        _log.error('Error creating agreement', failure);
-        return Failure(failure);
-      },
+      milestones: formData.disbursementType == .milestones
+          ? [for (final m in formData.milestones!) (name: m.name, amount: m.amount, releaseDate: m.releaseDate!)]
+          : const [],
     );
+    final failure = result.exceptionOrNull();
+    if (failure != null) {
+      _log.error('Error creating agreement', failure);
+      if (!keepsCreateAttempt(failure)) _createAttempt = null;
+    }
+    if (result.isSuccess()) {
+      _createAttempt = null;
+      ref.read(createCourierProvider.notifier).state = null;
+    }
+    return result;
   }
 
   Future<ResultDart<Agreement, DataFailure>> getAgreement(String id) async {
@@ -357,8 +374,8 @@ class AgreementUseCase extends _$AgreementUseCase {
     }
 
     // HANDLE RECIPIENT SCENARIO (The Two-Step Tracker Requirement)
-    if (agreement.initiatorRole == InitiatorRole.recipient &&
-        agreement.status == .awaitingFunding) {
+    // v7: buyer-created agreements are now also paid from AWAITING_FUNDING (after the seller accepted).
+    if (agreement.status == .awaitingFunding) {
       // Hit the 'Funded' state so the tracker picks it up
       _log.info('Transitioning to FUNDED for status tracker');
       final fundedAgreement = agreement.copyWith(status: .funded);
@@ -448,10 +465,11 @@ class AgreementUseCase extends _$AgreementUseCase {
   }
 
   Future<ResultDart<AgreementPreview, DataFailure>> getAgreementPreview(
-    String shortCode,
-  ) async {
+    String shortCode, {
+    String? unlockCode,
+  }) async {
     _log.info('Attempting to get agreement preview');
-    final result = await _agreementRepository.getAgreementPreview(shortCode);
+    final result = await _agreementRepository.getAgreementPreview(shortCode, unlockCode: unlockCode);
     result.fold(
       (agreementPreview) {
         _log.info('Successfully retrieved agreement preview');
@@ -465,10 +483,11 @@ class AgreementUseCase extends _$AgreementUseCase {
   }
 
   Future<ResultDart<String, DataFailure>> joinAgreement(
-    String shortCode,
-  ) async {
+    String shortCode, {
+    Map<String, dynamic>? options,
+  }) async {
     _log.info('Attempting to join agreement');
-    final result = await _agreementRepository.joinAgreement(shortCode);
+    final result = await _agreementRepository.joinAgreement(shortCode, options: options);
     result.fold(
       (agreementPreview) {
         _log.info('Successfully joined agreement');
@@ -505,4 +524,25 @@ class AgreementUseCase extends _$AgreementUseCase {
     );
     return result;
   }
+}
+
+/// Where the deal lands and who checks it, as the server expects them. Only the fields for the chosen category are
+/// sent, so a destination picked before switching category never reaches the agreement, and the receiver only
+/// travels when their details are complete.
+Map<String, dynamic> destinationOptions(CreateAgreementFormData f) {
+  final goods = f.category == AgreementCategory.physicalGoods;
+  final tp = f.trustedPerson;
+  final digits = tp == null ? '' : nigerianLocalDigits(tp.phone);
+  final needsTrusted = goods
+      ? f.goodsDestination == GoodsDestination.familyOrFriendInNigeria
+      : f.serviceLocation == ServiceLocation.onSiteInNigeria;
+  return {
+    if (goods && f.goodsDestination != null) 'goodsDestination': f.goodsDestination!.name,
+    if (!goods && f.serviceLocation != null) 'serviceLocation': f.serviceLocation!.name,
+    if (needsTrusted && tp != null && tp.name.trim().isNotEmpty && digits.length == 10)
+      'trustedPerson': {'name': tp.name.trim(), 'phone': '+234$digits', 'relationship': tp.relationship},
+    // The buyer's address, for a one-off purchase of goods: the server keeps it from the seller and uses it to price delivery.
+    if (goods && f.initiatorRole == InitiatorRole.sender && f.disbursementType == DisbursementType.oneTime && f.dropoff != null) 'dropoff': f.dropoff,
+    if (goods && f.initiatorRole == InitiatorRole.sender && f.dropoff != null && f.maxDeliveryFee != null) 'maxDeliveryFee': f.maxDeliveryFee,
+  };
 }

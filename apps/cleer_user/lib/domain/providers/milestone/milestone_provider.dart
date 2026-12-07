@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -20,6 +22,7 @@ class AgreementMilestones extends _$AgreementMilestones {
 
   @override
   FutureOr<List<Milestone>> build(String agreementId) async {
+    if (ref.watch(guestModeProvider)) return const [];
     final repository = ref.watch(milestoneRepositoryProvider);
 
     ref.listenForSubscriptionRecovery(
@@ -46,6 +49,10 @@ class AgreementMilestones extends _$AgreementMilestones {
     ref.onDispose(() => _updateSub?.cancel());
 
     final result = await repository.getMilestonesByAgreement(agreementId);
+    if (ref.mounted) attachLiveRefresh(ref, () async {
+      final value = (await repository.getMilestonesByAgreement(agreementId)).getOrThrow();
+      if (ref.mounted) state = AsyncData(_sort(value));
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     return _sort(result.getOrThrow());
   }
 

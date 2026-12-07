@@ -9,6 +9,14 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'payout_destination_provider.g.dart';
 
+/// The account shop and payment-link orders are paid to: the newest one, as the backend picks it
+/// (amplify/functions/shared/seller-checkout.ts). Not simply the first row the list query happened to return.
+PayoutDestination? latestPayoutDestination(List<PayoutDestination> all) {
+  if (all.isEmpty) return null;
+  final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+  return all.reduce((a, b) => (b.createdAt ?? epoch).isAfter(a.createdAt ?? epoch) ? b : a);
+}
+
 @Riverpod(keepAlive: true, retry: noRetry)
 class UserPayoutDestinations extends _$UserPayoutDestinations {
   StreamSubscription? _createSub;
@@ -39,20 +47,27 @@ class UserPayoutDestinations extends _$UserPayoutDestinations {
       },
     );
 
-    final user = await ref.watch(userProfileProvider.future);
-    if (user == null) {
+    final userId = await ref.watch(userProfileProvider.selectAsync((user) => user?.id));
+    if (userId == null) {
       return [];
     }
 
-    _setupSubscriptions(user.id);
+    _setupSubscriptions(userId);
 
     ref.onDispose(() {
       _createSub?.cancel();
       _deleteSub?.cancel();
     });
 
-    final result = await repository.getPayoutDestinationsByUser(user.id);
+    final result = await repository.getPayoutDestinationsByUser(userId);
     return result.getOrThrow();
+  }
+
+  /// Drops an account the server has just removed, without waiting for the live delete event.
+  void removeLocal(PayoutDestination removed) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(current.where((d) => d.accountNumber != removed.accountNumber || d.bankCode != removed.bankCode).toList());
   }
 
   void _setupSubscriptions(String userId) {
@@ -74,7 +89,7 @@ class UserPayoutDestinations extends _$UserPayoutDestinations {
       final current = state.value ?? [];
       state = AsyncData(
         current
-            .where((item) => item.accountNumber != deletedItem.accountNumber)
+            .where((item) => item.accountNumber != deletedItem.accountNumber || item.bankCode != deletedItem.bankCode)
             .toList(),
       );
     }, onError: (e) => _log.error('❌ Payout Delete Subscription Error', e));

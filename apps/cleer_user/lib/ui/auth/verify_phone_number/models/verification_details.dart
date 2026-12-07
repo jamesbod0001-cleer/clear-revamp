@@ -4,11 +4,13 @@ class VerificationDetails {
   final String username;
   final String destination;
   final String deliveryMedium;
+  final bool isLoginConfirmation;
 
   const VerificationDetails({
     required this.username,
     required this.destination,
     required this.deliveryMedium,
+    this.isLoginConfirmation = false,
   });
 
   factory VerificationDetails.empty() {

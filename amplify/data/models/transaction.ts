@@ -8,6 +8,8 @@ export const Transaction = a.model({
     // The link to Flutterwave
     reference: a.string().required(), // Your unique ref: AGR_123_TIMESTAMP
     flutterwaveId: a.string().required(),
+    // Bank transfers keep their virtual account ('van_...') here once flutterwaveId becomes the charge ID, so status polls still resolve.
+    virtualAccountId: a.string(),
     // Note: During initial payment setup for 'BANK_TRANSFER', flutterwaveId is set to the Virtual Account ID ('van_...').
     // When the payment succeeds, flutterwaveId is updated to the actual Flutterwave Charge ID ('chg_...')
     // required for refunds, receipts, and dispute resolution.
@@ -26,10 +28,15 @@ export const Transaction = a.model({
     flutterwavePaymentMethodId: a.string(),
     // flutterwavePaymentMethodId will also be null when the paymentMethodType is 'BANK_TRANSFER'
 
+    // Declared explicitly: with owner access limited to read, Amplify otherwise drops `owner` from CreateTransactionInput,
+    // and every backend create (bank transfer, USSD, card) then fails. Only backend functions write it; owners can only read.
+    owner: a.string(),
+    lastUpdatedBy: a.string(),
+
     agreement: a.belongsTo('Agreement', 'agreementId'),
     refunds: a.hasMany('Refund', 'transactionId'),
 }).secondaryIndexes((index) => [
     index("flutterwaveId").queryField("transactionsByFlutterwaveId")
 ]).authorization(allow => [
-    allow.owner().identityClaim('sub'),
+    allow.owner().identityClaim('sub').to(['read']),
 ]);

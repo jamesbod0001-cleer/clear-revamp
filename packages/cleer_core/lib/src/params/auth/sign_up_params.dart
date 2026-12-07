@@ -9,6 +9,8 @@ abstract class SignUpParams with _$SignUpParams {
     required String lastName,
     required String phoneNumber,
     String? email,
+    /// SMS for phone verification. Email verification uses its own Cognito flow.
+    String? otpChannel,
     @Default('') String username,
     @Default('') String password,
   }) = _SignUpParams;

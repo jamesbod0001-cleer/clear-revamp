@@ -1,4 +1,6 @@
-import 'package:cleer/config/assets.gen.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -11,7 +13,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AgreementNumpadOverlay extends HookWidget {
   const AgreementNumpadOverlay({
@@ -61,191 +63,98 @@ class AgreementNumpadOverlay extends HookWidget {
         HomeRoute().go(context);
       },
       child: Scaffold(
-        body: Container(
-          decoration: BoxDecoration(
-            image: DecorationImage(
-              image: Assets.images.onboardingBackground.provider(),
-              fit: BoxFit.cover,
-            ),
-          ),
-          child: Column(
-            children: [
-              const SafeArea(
-                bottom: false,
-                child: AppOfflineBanner(isFullWidth: true),
-              ),
-              Expanded(
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: Dimens.of(context).edgeInsetsScreenHorizontal,
-                    child: Stack(
-                children: [
-                  Positioned(
-                    top: 29,
-                    right: 0,
-                    child: IconButton(
-                      style: IconButton.styleFrom(
-                        padding: EdgeInsets.all(Dimens.padding.p6),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        minimumSize: Size.zero,
-                      ),
-                      onPressed: () {
-                        if (isAutomaticallyOpened) {
-                          if (kIsWeb) {
-                            context.pop();
-                          }
-                          HomeRoute().go(context);
-                        } else {
-                          context.pop();
-                        }
-                      },
-                      icon: PhosphorIcon(
-                        PhosphorIcons.x(.bold),
-                        color: context.color.blue200,
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: Column(
-                      mainAxisSize: .min,
-                      crossAxisAlignment: .center,
-                      children: [
-                        Gap(Dimens.spacing.sp30),
-                        Text(
-                          type.isSend ? l10n.sendFunds : l10n.requestFunds,
-                          style: context.typo.headlineSmall.copyWith(
-                            color: context.color.blue100,
-                          ),
-                        ),
-                        Gap(Dimens.spacing.sp32),
-                        Material(
-                          color: context.color.blue1100,
-                          borderRadius: .circular(Dimens.radius.r8),
-                          child: Padding(
-                            padding: .symmetric(
-                              vertical: Dimens.padding.p8,
-                              horizontal: Dimens.padding.p12,
-                            ),
+        backgroundColor: AppColors.surfaceMuted,
+        body: Column(
+          children: [
+            const SafeArea(bottom: false, child: AppOfflineBanner(isFullWidth: true)),
+            Expanded(
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: Dimens.of(context).edgeInsetsScreenHorizontal,
+                  child: Column(
+                    crossAxisAlignment: .center,
+                    children: [
+                      Gap(Dimens.spacing.sp20),
+                      Row(
+                        children: [
+                          const SizedBox(width: 40),
+                          Expanded(
                             child: Text(
-                              l10n.enterAmountToSecure,
-                              style: context.typo.bodyMedium.copyWith(
-                                color: context.color.outline,
-                              ),
+                              type.isSend ? tr.paySomeoneTitle : tr.requestPaymentTitle,
+                              textAlign: .center,
+                              style: context.typo.titleMedium.copyWith(color: AppColors.secondary),
                             ),
                           ),
-                        ),
-                        Gap(Dimens.spacing.sp35),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: RichText(
-                                    text: TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: l10n.nairaSign,
-                                          style: context.typo.headlineLarge
-                                              .copyWith(
-                                                color: context.color.blue100,
-                                              ),
-                                        ),
-                                        TextSpan(
-                                          text: ' ',
-                                          style: context.typo.headlineMedium,
-                                        ),
-                                        TextSpan(
-                                          text: NumpadLogic.formatAmount(
-                                            amountText.value,
-                                          ),
-                                          style: context.typo.displayMedium
-                                              .copyWith(
-                                                color: amountText.value == '0'
-                                                    ? context.color.blue700
-                                                    : context.color.blue100,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Gap(Dimens.spacing.sp4),
-                              Material(
-                                color: context.color.blue900,
-                                borderRadius: .circular(Dimens.radius.r8),
-                                child: Padding(
-                                  padding: .symmetric(
-                                    vertical: Dimens.padding.p4,
-                                    horizontal: Dimens.padding.p6,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: .min,
-                                    children: [
-                                      Text(
-                                        "${l10n.minAmount}:",
-                                        style: context.typo.bodySmall.copyWith(
-                                          color: context.color.blue400,
-                                        ),
-                                      ),
-                                      Gap(Dimens.spacing.sp4),
-                                      Text(
-                                        "${l10n.nairaSign}${NumberFormat('#,###.##').format(minimumAmount)}",
-                                        style: context.typo.bodySmall.copyWith(
-                                          color: context.color.blue400,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              Gap(Dimens.spacing.sp24),
-                              Expanded(
-                                child: _NumpadGrid(
-                                  onTap: handleTap,
-                                  onBackspace: handleBackspace,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Gap(Dimens.spacing.sp40),
-                        PrimaryButton(
-                          onPressed:
-                              (amountText.value.isNotEmpty
-                                      ? double.parse(amountText.value)
-                                      : 0.0) >=
-                                  minimumAmount
-                              ? () {
-                                  String finalValue = amountText.value;
-                                  if (finalValue.endsWith('.')) {
-                                    finalValue = finalValue.substring(
-                                      0,
-                                      finalValue.length - 1,
-                                    );
+                          SizedBox(
+                            width: 40,
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              onPressed: () {
+                                if (isAutomaticallyOpened) {
+                                  if (kIsWeb) {
+                                    context.pop();
                                   }
-                                  onSubmitted.call(finalValue);
+                                  HomeRoute().go(context);
+                                } else {
                                   context.pop();
                                 }
-                              : null,
-                          child: Text(l10n.next),
+                              },
+                              icon: const PhosphorIcon(PhosphorIconsBold.x, color: AppColors.grey700),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Gap(Dimens.spacing.sp32),
+                      Text(l10n.enterAmountToSecure, style: context.typo.bodyMedium.copyWith(color: AppColors.grey700)),
+                      Gap(Dimens.spacing.sp12),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${l10n.nairaSign}${NumpadLogic.formatAmount(amountText.value)}',
+                          style: context.typo.displayMedium.copyWith(
+                            color: amountText.value == '0' ? AppColors.grey600 : AppColors.secondary,
+                          ),
                         ),
-                        Gap(Dimens.spacing.sp20),
-                      ],
-                    ),
+                      ),
+                      Gap(Dimens.spacing.sp8),
+                      Text(
+                        tr.minimumAmountLine(naira(minimumAmount)),
+                        style: context.typo.bodySmall.copyWith(color: AppColors.grey700),
+                      ),
+                      Gap(Dimens.spacing.sp24),
+                      Expanded(child: _NumpadGrid(onTap: handleTap, onBackspace: handleBackspace)),
+                      Gap(Dimens.spacing.sp24),
+                      PrimaryButton(
+                        onPressed:
+                            (amountText.value.isNotEmpty
+                                    ? double.parse(amountText.value)
+                                    : 0.0) >=
+                                minimumAmount
+                            ? () {
+                                String finalValue = amountText.value;
+                                if (finalValue.endsWith('.')) {
+                                  finalValue = finalValue.substring(
+                                    0,
+                                    finalValue.length - 1,
+                                  );
+                                }
+                                onSubmitted.call(finalValue);
+                                context.pop();
+                              }
+                            : null,
+                        child: Text(l10n.next),
+                      ),
+                      Gap(Dimens.spacing.sp20),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
-      ],
-    ),
-  ),
-),
-);
+      ),
+    );
   }
 }
 
@@ -364,7 +273,7 @@ class AgreementNumpad extends HookWidget {
                         mainAxisSize: .min,
                         children: [
                           PhosphorIcon(
-                            PhosphorIcons.numpad(.duotone),
+                            PhosphorIconsDuotone.numpad,
                             color: context.color.green900,
                             size: Dimens.size.s16,
                           ),
@@ -442,14 +351,9 @@ class _NumpadGrid extends StatelessWidget {
                 onTap: key == '<' ? onBackspace : () => onTap(key),
                 borderRadius: BorderRadius.circular(Dimens.radius.r8),
                 child: Center(
-                  child: Text(
-                    key,
-                    style: context.typo.headlineMedium.copyWith(
-                      color: context.isMobile
-                          ? context.color.blue100
-                          : context.color.secondary,
-                    ),
-                  ),
+                  child: key == '<'
+                      ? PhosphorIcon(PhosphorIconsRegular.backspace, size: 28, color: context.color.secondary)
+                      : Text(key, style: context.typo.headlineMedium.copyWith(color: context.color.secondary)),
                 ),
               ),
             );

@@ -1,3 +1,7 @@
+import 'package:cleer/domain/policies/agreement_action_policy.dart';
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -6,12 +10,10 @@ import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer/utils/riverpod_extensions.dart';
 import 'package:cleer_core/models/agreement/agreement.dart';
 import 'package:cleer_core/models/agreement/agreement_enums.dart';
-import 'package:cleer_core/models/physical_delivery_context/physical_delivery_context_enums.dart';
 import 'package:cleer_core/models/paginated_list/paginated_list.dart';
 import 'package:cleer_core/models/status_history/status_history.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer_core/utils/riverpod_extensions.dart';
-import 'package:collection/collection.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -20,11 +22,13 @@ part 'agreement_provider.g.dart';
 @Riverpod(keepAlive: true, retry: noRetry)
 class UserOngoingAgreements extends _$UserOngoingAgreements {
   StreamSubscription? _updateSub;
+  LiveRefreshController? _liveRefresh;
 
   final _log = AmplifyLogger('UserOngoingAgreements');
 
   @override
   FutureOr<List<Agreement>> build() async {
+    if (ref.watch(guestModeProvider)) return _sort(List.of(SampleData.ongoingAgreements));
     final repository = ref.watch(agreementRepositoryProvider);
 
     // The "Self-Healing" Listener MUST be at the top
@@ -39,8 +43,8 @@ class UserOngoingAgreements extends _$UserOngoingAgreements {
       },
     );
 
-    final user = await ref.watch(userProfileProvider.future);
-    if (user == null) return [];
+    final userId = await ref.watch(userProfileProvider.selectAsync((user) => user?.id));
+    if (userId == null) return [];
 
     // Initial setup
     _setupSubscription();
@@ -48,6 +52,13 @@ class UserOngoingAgreements extends _$UserOngoingAgreements {
     ref.onDispose(() => _updateSub?.cancel());
 
     final result = await repository.getUserOngoingAgreements();
+    if (ref.mounted) _liveRefresh = attachLiveRefresh(ref, () async {
+      final value = (await repository.getUserOngoingAgreements()).getOrThrow();
+      if (ref.mounted) state = AsyncData(_sort(value));
+    }, onError: (e, st) {
+      // A failed background re-read keeps the last good list on screen; the next re-read tries again.
+      if (ref.mounted && !state.hasValue) state = AsyncError(e, st);
+    });
     return _sort(result.getOrThrow());
   }
 
@@ -62,69 +73,22 @@ class UserOngoingAgreements extends _$UserOngoingAgreements {
         );
   }
 
-  Future<void> _handleUpdate(Agreement incompleteItem) async {
-    final repository = ref.read(agreementRepositoryProvider);
-    final agreementResult = await repository.getAgreement(incompleteItem.id!);
-    if (!ref.mounted) return;
-
-    if (agreementResult.isError()) return;
-    final updatedItem = agreementResult.getOrNull()!;
-
-    final currentList = state.value ?? [];
-    final oldItem = currentList.singleWhereOrNull(
-      (i) => i.id == updatedItem.id,
-    );
-
-    final isOngoing = _isOngoing(updatedItem.status);
-    final isTerminal = _isTerminal(updatedItem.status);
-
-    List<Agreement> newList;
-
-    if (oldItem == null) {
-      if (!isOngoing) return;
-      newList = [updatedItem, ...currentList];
-    } else {
-      if (isOngoing) {
-        newList = currentList
-            .map((i) => i.id == updatedItem.id ? updatedItem : i)
-            .toList();
-      } else if (isTerminal) {
-        newList = currentList.where((i) => i.id != updatedItem.id).toList();
-      } else {
-        newList = currentList;
-      }
-    }
-    state = AsyncData(_sort(newList));
-  }
+  Future<void> _handleUpdate(Agreement item) async { _liveRefresh?.notify(); }
 
   // Helpers to keep build() clean
   List<Agreement> _sort(List<Agreement> list) =>
-      list..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
-
-  bool _isOngoing(AgreementStatus? s) => const [
-    AgreementStatus.awaitingFunding,
-    AgreementStatus.awaitingRecipient,
-    AgreementStatus.funded,
-    AgreementStatus.inProgress,
-    AgreementStatus.readyForRelease,
-    AgreementStatus.processingRelease,
-    AgreementStatus.disputed,
-  ].contains(s);
-
-  bool _isTerminal(AgreementStatus? s) => const [
-    AgreementStatus.released,
-    AgreementStatus.rejected,
-    AgreementStatus.cancelled,
-  ].contains(s);
+      [...list]..sort((a, b) => (b.createdAt ?? DateTime(1970)).compareTo(a.createdAt ?? DateTime(1970)));
 }
 
 @Riverpod(keepAlive: true, retry: noRetry)
 class UserCompletedAgreements extends _$UserCompletedAgreements {
   StreamSubscription? _updateSub;
+  LiveRefreshController? _liveRefresh;
   final _log = AmplifyLogger('UserCompletedAgreements');
 
   @override
   FutureOr<PaginatedList<Agreement>> build() async {
+    if (ref.watch(guestModeProvider)) return PaginatedList(items: SampleData.completedAgreements, hasNextPage: false);
     final repository = ref.watch(agreementRepositoryProvider);
 
     ref.listenForSubscriptionRecovery(
@@ -137,14 +101,23 @@ class UserCompletedAgreements extends _$UserCompletedAgreements {
       },
     );
 
-    final user = await ref.watch(userProfileProvider.future);
-    if (user == null) return const PaginatedList(items: [], hasNextPage: false);
+    final userId = await ref.watch(userProfileProvider.selectAsync((user) => user?.id));
+    if (userId == null) return const PaginatedList(items: [], hasNextPage: false);
 
     _setupSubscription();
 
     ref.onDispose(() => _updateSub?.cancel());
 
     final result = await repository.getUserCompletedAgreements();
+    if (ref.mounted) _liveRefresh = attachLiveRefresh(ref, () async {
+      final fresh = (await repository.getUserCompletedAgreements()).getOrThrow();
+      if (!ref.mounted) return;
+      final current = state.value;
+      final byId = {for (final a in [...?current?.items, ...fresh.items]) a.id: a};
+      state = AsyncData(fresh.copyWith(items: byId.values.toList(),
+        hasNextPage: current?.hasNextPage == true || fresh.hasNextPage,
+        nextRequest: current?.nextRequest ?? fresh.nextRequest));
+    }, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 
@@ -159,72 +132,23 @@ class UserCompletedAgreements extends _$UserCompletedAgreements {
         );
   }
 
-  Future<void> _handleUpdate(Agreement incompleteItem) async {
-    final repository = ref.read(agreementRepositoryProvider);
-    final agreementResult = await repository.getAgreement(incompleteItem.id!);
-    if (!ref.mounted) return;
+  Future<void> _handleUpdate(Agreement item) async { _liveRefresh?.notify(); }
 
-    if (agreementResult.isError()) return;
-    final updatedItem = agreementResult.getOrNull()!;
-
-    final currentList = state.value;
-    if (currentList == null) return;
-
-    final isReleased = updatedItem.status == AgreementStatus.released;
-
-    if (!isReleased) {
-      // Completed agreements tab only shows released agreements.
-      // If an agreement in the list changes away from RELEASED, remove it.
-      final exists = currentList.items.any((i) => i.id == updatedItem.id);
-      if (exists) {
-        final newItems = currentList.items
-            .where((i) => i.id != updatedItem.id)
-            .toList();
-        state = AsyncData(currentList.copyWith(items: newItems));
-      }
-      return;
-    }
-
-    final exists = currentList.items.any((i) => i.id == updatedItem.id);
-    List<Agreement> newItems;
-    if (exists) {
-      newItems = currentList.items
-          .map((i) => i.id == updatedItem.id ? updatedItem : i)
-          .toList();
-    } else {
-      newItems = [updatedItem, ...currentList.items];
-    }
-
-    // Sort: Newest first
-    newItems.sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
-
-    state = AsyncData(currentList.copyWith(items: newItems));
-  }
-
+  bool _loadingMore = false;
   Future<void> loadMore() async {
     final currentList = state.value;
-    if (currentList == null ||
-        !currentList.hasNextPage ||
-        currentList.nextRequest == null) {
-      return;
-    }
-
-    final repository = ref.read(agreementRepositoryProvider);
-    final result = await repository.getUserCompletedAgreements(
-      nextRequest: currentList.nextRequest,
-    );
-
-    if (result.isSuccess()) {
+    if (_loadingMore || currentList == null || !currentList.hasNextPage || currentList.nextRequest == null) return;
+    _loadingMore = true;
+    try {
+      final result = await ref.read(agreementRepositoryProvider).getUserCompletedAgreements(nextRequest: currentList.nextRequest);
+      if (!ref.mounted) return;
       final nextPage = result.getOrThrow();
-      state = AsyncData(
-        currentList.copyWith(
-          items: [...currentList.items, ...nextPage.items],
-          hasNextPage: nextPage.hasNextPage,
-          nextRequest: nextPage.nextRequest,
-        ),
-      );
-    }
+      final latest = state.value ?? currentList;
+      final byId = {for (final item in [...latest.items, ...nextPage.items]) item.id: item};
+      state = AsyncData(latest.copyWith(items: byId.values.toList(), hasNextPage: nextPage.hasNextPage, nextRequest: nextPage.nextRequest));
+    } finally { _loadingMore = false; }
   }
+
 }
 
 @Riverpod(retry: noRetry)
@@ -234,6 +158,7 @@ class AgreementStatusHistory extends _$AgreementStatusHistory {
 
   @override
   FutureOr<List<StatusHistory>> build(String agreementId) async {
+    if (ref.watch(guestModeProvider)) return _sort(SampleData.statusHistory(agreementId));
     // Keep in memory for 5 mins of inactivity
     ref.cacheFor(const Duration(minutes: 5));
 
@@ -283,16 +208,20 @@ class AgreementStatusHistory extends _$AgreementStatusHistory {
   }
 
   List<StatusHistory> _sort(List<StatusHistory> list) =>
-      list..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
+      [...list]..sort((a, b) => (b.createdAt ?? DateTime(1970)).compareTo(a.createdAt ?? DateTime(1970)));
 }
 
 @Riverpod(retry: noRetry)
 class AgreementDetails extends _$AgreementDetails {
   StreamSubscription? _updateSub;
+  LiveRefreshController? _liveRefresh;
   final _log = AmplifyLogger('AgreementDetails');
 
   @override
   FutureOr<Agreement> build(String agreementId) async {
+    if (ref.watch(guestModeProvider)) {
+      return [...SampleData.ongoingAgreements, ...SampleData.completedAgreements].firstWhere((a) => a.id == agreementId);
+    }
     final repository = ref.watch(agreementRepositoryProvider);
 
     ref.listenForSubscriptionRecovery(
@@ -311,6 +240,10 @@ class AgreementDetails extends _$AgreementDetails {
     ref.onDispose(() => _updateSub?.cancel());
 
     final result = await repository.getAgreement(agreementId);
+    if (ref.mounted) _liveRefresh = attachLiveRefresh(ref, () async {
+      final value = (await repository.getAgreement(agreementId)).getOrThrow();
+      if (ref.mounted) state = AsyncData(value);
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 
@@ -321,16 +254,7 @@ class AgreementDetails extends _$AgreementDetails {
         .observeUserAgreementsUpdates()
         .where((a) => a.id == agreementId)
         .listen(
-          (_) async {
-            // When an update is detected, re-fetch to get the full object
-            final result = await ref
-                .read(agreementRepositoryProvider)
-                .getAgreement(agreementId);
-            if (!ref.mounted) return;
-            if (result.isSuccess()) {
-              state = AsyncData(result.getOrThrow());
-            }
-          },
+          (_) => _liveRefresh?.notify(),
           onError: (e) =>
               _log.error('❌ Agreement Details Subscription Error', e),
         );
@@ -343,52 +267,18 @@ List<Agreement> needsActionAgreements(Ref ref) {
   final currentUser = ref.watch(userProfileProvider).value;
 
   return agreements.where((agreement) {
-    final isPending =
-        agreement.status == AgreementStatus.awaitingRecipient ||
-        agreement.status == AgreementStatus.awaitingFunding;
-    final amINotInitiator = agreement.initiator?.id != currentUser?.id;
-    final isSender = agreement.sender?.id == currentUser?.id;
-    final isRecipient = agreement.recipient?.id == currentUser?.id;
+    final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
 
     // 1. Core agreement states
     bool needsAction =
-        (isPending && amINotInitiator) ||
+        pendingAgreementNeedsAction(agreement, currentUser?.id) ||
         (agreement.status == AgreementStatus.readyForRelease && isSender);
 
-    // 2. Nested states when the agreement is IN_PROGRESS
-    if (agreement.status == AgreementStatus.inProgress) {
-      // --- Physical Goods ---
-      if (agreement.category == AgreementCategory.physicalGoods &&
-          agreement.physicalDeliveryContext != null) {
-        final deliveryStatus = agreement.physicalDeliveryContext!.status;
-        if (isRecipient &&
-            (deliveryStatus ==
-                    PhysicalDeliveryContextStatus.awaitingPackaging ||
-                deliveryStatus ==
-                    PhysicalDeliveryContextStatus.awaitingDispatch)) {
-          needsAction = true;
-        } else if (isSender &&
-            deliveryStatus ==
-                PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement) {
-          needsAction = true;
-        }
-      }
-      // --- Services & Works (One-Time & Milestones) ---
-      else if (agreement.category == AgreementCategory.servicesWork) {
-        if (agreement.disbursementType == DisbursementType.oneTime) {
-          // One-Time: Vendor needs to do the work and mark it complete
-          if (isRecipient) needsAction = true;
-        } else if (agreement.disbursementType == DisbursementType.milestones) {
-          // Milestones: Cleanly check our denormalized NoSQL field!
-          final activeStatus = agreement.activeMilestoneStatus;
-          if (isRecipient && activeStatus == 'IN_PROGRESS') {
-            needsAction = true; // Vendor needs to submit active milestone
-          } else if (isSender && activeStatus == 'READY_FOR_RELEASE') {
-            needsAction =
-                true; // Client needs to approve active milestone payment
-          }
-        }
-      }
+    // 2. Nested states once the money is held
+    final sellerActs = paidAgreementSellerActs(agreement);
+    if (sellerActs != null && (sellerActs ? isRecipient : isSender)) {
+      needsAction = true;
     }
 
     return needsAction;
@@ -401,52 +291,18 @@ List<Agreement> awaitingOtherPartyAgreements(Ref ref) {
   final currentUser = ref.watch(userProfileProvider).value;
 
   return agreements.where((agreement) {
-    final isPending =
-        agreement.status == AgreementStatus.awaitingRecipient ||
-        agreement.status == AgreementStatus.awaitingFunding;
-    final amIInitiator = agreement.initiator?.id == currentUser?.id;
-    final isSender = agreement.sender?.id == currentUser?.id;
-    final isRecipient = agreement.recipient?.id == currentUser?.id;
+    final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
 
     // 1. Core agreement states
     bool isAwaiting =
-        (isPending && amIInitiator) ||
+        pendingAgreementAwaitsOtherParty(agreement, currentUser?.id) ||
         (agreement.status == AgreementStatus.readyForRelease && isRecipient);
 
-    // 2. Nested states when the agreement is IN_PROGRESS
-    if (agreement.status == AgreementStatus.inProgress) {
-      // --- Physical Goods ---
-      if (agreement.category == AgreementCategory.physicalGoods &&
-          agreement.physicalDeliveryContext != null) {
-        final deliveryStatus = agreement.physicalDeliveryContext!.status;
-        if (isSender &&
-            (deliveryStatus ==
-                    PhysicalDeliveryContextStatus.awaitingPackaging ||
-                deliveryStatus ==
-                    PhysicalDeliveryContextStatus.awaitingDispatch)) {
-          isAwaiting = true;
-        } else if (isRecipient &&
-            deliveryStatus ==
-                PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement) {
-          isAwaiting = true;
-        }
-      }
-      // --- Services & Works (One-Time & Milestones) ---
-      else if (agreement.category == AgreementCategory.servicesWork) {
-        if (agreement.disbursementType == DisbursementType.oneTime) {
-          // One-Time: Client is waiting for Vendor to finish work
-          if (isSender) isAwaiting = true;
-        } else if (agreement.disbursementType == DisbursementType.milestones) {
-          // Milestones: Cleanly check our denormalized NoSQL field!
-          final activeStatus = agreement.activeMilestoneStatus;
-          if (isSender && activeStatus == 'IN_PROGRESS') {
-            isAwaiting =
-                true; // Client waiting for Vendor to finish active milestone
-          } else if (isRecipient && activeStatus == 'READY_FOR_RELEASE') {
-            isAwaiting = true; // Vendor waiting for Client to release funds
-          }
-        }
-      }
+    // 2. Nested states once the money is held
+    final sellerActs = paidAgreementSellerActs(agreement);
+    if (sellerActs != null && (sellerActs ? isSender : isRecipient)) {
+      isAwaiting = true;
     }
 
     return isAwaiting;
@@ -456,41 +312,26 @@ List<Agreement> awaitingOtherPartyAgreements(Ref ref) {
 @riverpod
 Future<double> currentlyProtectedAmount(Ref ref) async {
   final agreements = await ref.watch(userOngoingAgreementsProvider.future);
-  final currentUser = ref.watch(userProfileProvider).value;
-
-  double totalProtected = 0.0;
-
-  for (final agreement in agreements) {
-    final isRecipient = agreement.recipient?.id == currentUser?.id;
-    if (agreement.status == AgreementStatus.awaitingFunding ||
-        (isRecipient && agreement.status == .awaitingRecipient)) {
-      continue;
-    }
-
-    if (agreement.disbursementType == .milestones) {
-      final milestones = await ref.watch(
-        agreementMilestonesProvider(agreement.id!).future,
-      );
-
-      for (final milestone in milestones) {
-        if (milestone.status != .released) {
-          totalProtected += milestone.amount;
-        }
-      }
-    } else {
-      totalProtected += agreement.amount;
-    }
-  }
-
-  return totalProtected;
+  // Awaiting acceptance/payment is not evidence that money is held.
+  final funded = agreements.where((agreement) => const [
+    AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease,
+    AgreementStatus.processingRelease, AgreementStatus.disputed,
+  ].contains(agreement.status)).toList();
+  final amounts = await Future.wait(funded.map((agreement) async {
+    if (agreement.disbursementType != DisbursementType.milestones) return agreement.amount;
+    final milestones = await ref.watch(agreementMilestonesProvider(agreement.id!).future);
+    return milestones.where((m) => m.status != .released)
+        .fold<double>(0, (total, milestone) => total + milestone.amount);
+  }));
+  return amounts.fold<double>(0, (total, amount) => total + amount);
 }
 
 @riverpod
 Future<(int count, double sent, double received)> userPerformanceStats(
   Ref ref,
 ) async {
-  final user = await ref.watch(userProfileProvider.future);
-  if (user == null) return (0, 0.0, 0.0);
+  final userId = await ref.watch(userProfileProvider.selectAsync((user) => user?.id));
+  if (userId == null) return (0, 0.0, 0.0);
 
   // TODO(aggregation): This currently calculates stats based on the local paginated list
   // to avoid a "Sync Storm" of network calls. For large datasets, these aggregates
@@ -506,10 +347,10 @@ Future<(int count, double sent, double received)> userPerformanceStats(
   for (final agreement in completedAgreements.items) {
     if (agreement.status == AgreementStatus.released) {
       successfulCount++;
-      if (agreement.sender?.id == user.id) {
+      if ((agreement.senderId ?? agreement.sender?.id) == userId) {
         totalSent += agreement.amount;
       }
-      if (agreement.recipient?.id == user.id) {
+      if ((agreement.recipientId ?? agreement.recipient?.id) == userId) {
         totalReceived += agreement.amount;
       }
     }

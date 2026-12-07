@@ -1,3 +1,5 @@
+import { fetchOutflow } from '../shared/outflow-refresh';
+import { fetchV3Charge, V3_PREFIX } from '../shared/flutterwave-v3';
 import { Amplify } from 'aws-amplify';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/flutterwave-webhook';
@@ -6,6 +8,10 @@ import { Logger } from "@aws-lambda-powertools/logger";
 import * as crypto from 'crypto';
 import * as flw from '../shared/flutterwave.client';
 import * as db from './db.utils';
+import { evaluateCharge } from '../shared/funding-check';
+import { fundingTarget } from '../shared/level-perks';
+
+const safeEqual = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); };
 
 const logger = new Logger({ logLevel: "INFO", serviceName: "flutterwave-webhook" });
 let isConfigured = false;
@@ -23,25 +29,26 @@ export const handler: Handler = async (event) => {
         ? Buffer.from(event.body, 'base64').toString()
         : event.body;
 
-    const signature = event.headers['flutterwave-signature'] || event.headers['verif-hash'];
+    if (typeof rawBody !== 'string' || !rawBody || Buffer.byteLength(rawBody) > 1_000_000) return { statusCode: 400 };
+
+    // Hosted checkout (v3) sends its own hash in verif-hash. Everything else is signed by v4.
+    const headers = Object.fromEntries(Object.entries(event.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+    const v3Hash = headers['verif-hash'];
+    const isV3Event = !!v3Hash && safeEqual(String(v3Hash), process.env.FLW_V3_WEBHOOK_HASH ?? '');
+    const signature = headers['flutterwave-signature'];
     const secretHash = env.FLW_SECRET_HASH;
 
-    if (!signature || !secretHash) {
+    if (!isV3Event && (!signature || !secretHash)) {
         logger.error('Missing signature or secret hash');
         return { statusCode: 401 };
     }
 
-    const expectedSignature = crypto
-        .createHmac('sha256', secretHash)
-        .update(rawBody)
-        .digest('base64');
-
-    if (signature !== expectedSignature) {
-        logger.error('Unauthorized. Signature match failed.', {
-            received: signature,
-            expected: expectedSignature
-        });
-        return { statusCode: 401 };
+    if (!isV3Event) {
+        const expectedSignature = crypto.createHmac('sha256', secretHash).update(rawBody).digest('base64');
+        if (!safeEqual(String(signature), expectedSignature)) {
+            logger.error('Unauthorized. Signature match failed.');
+            return { statusCode: 401 };
+        }
     }
 
     try {
@@ -52,15 +59,18 @@ export const handler: Handler = async (event) => {
 
         // Inflow (Collections / Charges / Virtual Accounts)
         if (eventType === 'charge.completed') {
-            await processCharge(payload.data);
+            await processCharge(payload.data, isV3Event);
         }
         // Outflow (Payouts / Transfers)
         else if (eventType === 'transfer.disburse') {
-            await processTransfer(payload.data);
+            const verified = await fetchOutflow('Payout', payload.data?.id, await providerToken(), env.AMPLIFY_DATA_BUSINESS_ENV!);
+            if (verified.reference !== payload.data?.reference) throw new Error('TRANSFER_REFERENCE_MISMATCH');
+            await processTransfer(verified);
         }
         // Refunds
         else if (eventType === 'refund.completed' || eventType === 'refund.succeeded' || eventType === 'refund.failed') {
-            await processRefundWebhook(payload.data, eventType);
+            const verified = isV3Event ? payload.data : await fetchOutflow('Refund', payload.data?.id, await providerToken(), env.AMPLIFY_DATA_BUSINESS_ENV!);
+            await processRefundWebhook(verified, eventType);
         }
 
         return { statusCode: 200, body: 'Webhook received' };
@@ -70,34 +80,47 @@ export const handler: Handler = async (event) => {
     }
 };
 
-async function processCharge(data: any) {
+async function processCharge(data: any, isV3Event: boolean) {
     const reference = data.tx_ref || data.reference;
 
     // Look up transaction by reference (works for Card, USSD, OPay, and Bank Transfers)
     const transaction = await db.findTransactionByRef(reference);
 
-    if (!transaction || !transaction.id || !transaction.agreementId || transaction.status === 'SUCCESSFUL' || transaction.status === 'CANCELLED') {
+    if (!transaction || !transaction.id || !transaction.agreementId) {
         logger.info('Transaction invalid, already processed, cancelled, or not found. Skipping.');
         return;
     }
 
     // 2. Query Flutterwave API to verify charge authenticity and exact amount
     const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
-    const token = await flw.getAccessToken({
-        clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!,
-        clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
-        businessEnv: businessEnv
-    });
-    const verification = await flw.verifyCharge(data.id, token, businessEnv);
+    const verification = isV3Event
+        ? { data: await fetchV3Charge(`${V3_PREFIX}${data.id}`) as any }
+        : await flw.verifyCharge(data.id, await flw.getAccessToken({
+            clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!,
+            clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
+            businessEnv: businessEnv
+        }), businessEnv);
 
     const flwStatus = verification.data?.status?.toLowerCase();
 
-    // 3. Evaluate verification status against Transaction amount (Agreement Amount + Cleer Fee)
-    if ((flwStatus === 'succeeded' || flwStatus === 'successful') && verification.data.amount >= transaction.amount) {
-        logger.info(`Charge verified successfully. Updating DB for Agreement: ${transaction.agreementId}`);
+    // 3. Evaluate the verified charge against the Agreement; the Transaction row is client-written
+    if (flwStatus === 'succeeded' || flwStatus === 'successful') {
         const agreement = await db.getAgreement(transaction.agreementId);
+        const check = agreement
+            ? evaluateCharge(verification.data, agreement, transaction.reference, fundingTarget(agreement))
+            : { ok: false as const, reason: 'AGREEMENT_NOT_FOUND' };
+        if (!agreement || !check.ok) {
+            const reason = check.ok ? 'UNKNOWN' : check.reason;
+            logger.error('FUNDING_REJECTED', { reason, transactionId: transaction.id, agreementId: transaction.agreementId });
+            // The provider holds the payer's money: raise a refund review instead of silently dropping it.
+            if (agreement) await db.flagRejectedCharge(agreement, verification.data, reason);
+            return;
+        }
+        logger.info(`Charge verified successfully. Updating DB for Agreement: ${transaction.agreementId}`);
 
-        const nextStatus = agreement?.initiatorRole === 'SENDER' ? 'AWAITING_RECIPIENT' : 'FUNDED';
+        // v7: buyer-created agreements are paid only after the seller accepts (acceptedAt) → straight to FUNDED.
+        // Legacy pay-first agreements (no acceptedAt) keep the old AWAITING_RECIPIENT step.
+        const nextStatus = agreement?.initiatorRole === 'SENDER' && !agreement?.acceptedAt ? 'AWAITING_RECIPIENT' : 'FUNDED';
 
         // Extract actual app fee from Flutterwave fees breakdown if available
         const feesList: Array<{ type: string; amount: number }> = verification.data.fees || [];
@@ -112,6 +135,8 @@ async function processCharge(data: any) {
             appFee,
             actualChargeId
         );
+        // v7: start the delivery clock (buyer can cancel for non-delivery at deliverBy + 48h).
+        // Funding clocks and milestone initialization are part of retryable settlement.
 
     } else if (flwStatus === 'failed') {
         logger.warn(`Charge verification returned failed. Marking Transaction as FAILED: ${transaction.id}`);
@@ -120,33 +145,34 @@ async function processCharge(data: any) {
         logger.warn(`Charge voided/expired. Marking Transaction as CANCELLED: ${transaction.id}`);
         await db.updateTransactionCancelled(transaction.id);
     } else {
-        logger.error('Charge verification pending or amount mismatch', {
-            expectedAmount: transaction.amount,
-            receivedAmount: verification.data?.amount,
-            status: flwStatus
-        });
+        logger.error('Charge verification pending', { status: flwStatus, transactionId: transaction.id });
     }
 }
 
 async function processTransfer(data: any) {
+    if (await db.settleReferralTransfer(data)) return;
     logger.info(`Processing transfer webhook for reference: ${data.reference}`);
 
     const payout = await db.findPayoutByRef(data.reference);
 
-    if (!payout || !payout.id || payout.status === 'SUCCESSFUL') {
+    if (!payout || !payout.id) {
         logger.info('Payout invalid, already processed, or not found. Skipping.');
         return;
     }
 
-    if (data.status === 'SUCCESSFUL') {
+    if ((payout.flutterwaveId && payout.flutterwaveId !== data.id) ||
+        !Number.isFinite(data.amount) || Math.abs(data.amount - payout.amount) > 0.005 ||
+        String(data.destination_currency ?? data.currency ?? '').toUpperCase() !== payout.currency) throw new Error('TRANSFER_DETAILS_MISMATCH');
+
+    if (String(data.status).toUpperCase() === 'SUCCESSFUL') {
         logger.info(`Transfer successful. Finalizing Payout: ${payout.id}`);
         await db.updatePayoutSuccess(
             payout.id,
             payout.agreementId,
             payout.milestoneId
         );
-    } else if (data.status === 'FAILED') {
-        logger.error(`Transfer failed by banking partner.`, { data });
+    } else if (String(data.status).toUpperCase() === 'FAILED') {
+        logger.error(`Transfer failed by banking partner.`, { reference: data.reference });
         const failureReason = 'Transfer failed at the provider or bank level.';
         await db.updatePayoutFailed(payout.id, failureReason);
     }
@@ -158,7 +184,7 @@ async function processRefundWebhook(data: any, eventType: string) {
     const status = data.status?.toLowerCase();
     logger.info(`Processing refund webhook (event: ${eventType}) for refund ID: ${refundId}, charge ID: ${chargeId}, status: ${status}`);
 
-    const refund = await db.findRefundByFlwIdOrChargeId(refundId, chargeId);
+    const refund = await db.findRefundByFlwIdOrChargeId(refundId != null ? String(refundId) : undefined, chargeId, data.amount_refunded ?? data.amount);
 
     if (!refund || !refund.id || refund.status === 'SUCCESSFUL') {
         logger.info('Refund invalid, already processed, or not found. Skipping.');
@@ -169,7 +195,12 @@ async function processRefundWebhook(data: any, eventType: string) {
         logger.info(`Refund successful. Finalizing Refund: ${refund.id}`);
         await db.updateRefundSuccess(refund.id);
     } else if (status === 'failed') {
-        logger.error(`Refund failed by Flutterwave.`, { data });
+        logger.error(`Refund failed by Flutterwave.`, { refundId });
         await db.updateRefundFailed(refund.id, 'Refund failed at provider level.');
     }
+}
+
+async function providerToken() {
+  const prod = env.AMPLIFY_DATA_BUSINESS_ENV === 'prod';
+  return flw.getAccessToken({ clientId: prod ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!, clientSecret: prod ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!, businessEnv: env.AMPLIFY_DATA_BUSINESS_ENV! });
 }

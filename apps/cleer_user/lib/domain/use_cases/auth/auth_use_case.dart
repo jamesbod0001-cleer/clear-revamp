@@ -1,3 +1,8 @@
+import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/domain/services/biometric_service.dart';
+import 'package:cleer/domain/services/email_signup_session.dart';
+import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart'
+    show sessionUnlockedProvider;
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart' hide SignedOutException;
@@ -15,7 +20,7 @@ import 'package:flutter/foundation.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
-import 'package:uuid/uuid.dart';
+import 'package:cleer/domain/services/signup_session.dart';
 
 part 'auth_use_case.g.dart';
 
@@ -26,6 +31,9 @@ class AuthUseCase extends _$AuthUseCase {
   late final FlutterwaveRepository _flutterwaveRepository;
   late final SecureStorageService _secureStorageService;
   bool _isProcessingRegistration = false;
+  SignInParams? _pendingLogin;
+  late final SignupSession _signupSession;
+  late final EmailSignupSession _emailSignup;
 
   final _log = AmplifyLogger("AuthUseCase");
 
@@ -37,6 +45,11 @@ class AuthUseCase extends _$AuthUseCase {
     _userRepository = ref.watch(userRepositoryProvider);
     _flutterwaveRepository = ref.watch(flutterwaveRepositoryProvider);
     _secureStorageService = ref.watch(secureStorageServiceProvider);
+    _signupSession = SignupSession(_authRepository, _secureStorageService);
+    _emailSignup = EmailSignupSession(
+      ref.watch(growthRepositoryProvider),
+      _secureStorageService,
+    );
 
     _initialiseAuthStatus();
     _listenToAuthStateChanges();
@@ -57,6 +70,15 @@ class AuthUseCase extends _$AuthUseCase {
     return await identityResult.fold(
       (identity) async {
         _log.info('Current user auth identity: $identity');
+        final needsPasswordSetup =
+            await _secureStorageService.getTempPassword(identity.phoneNumber) !=
+                null &&
+            await _secureStorageService.getVerifiedSignupUserId(
+                  identity.phoneNumber,
+                ) ==
+                identity.userId;
+        final registrationPending =
+            isCompilingRegistration || needsPasswordSetup;
 
         // Get (or create) the user from the DB
         final syncResult = await _userRepository.getOrCreateUserProfile(
@@ -74,41 +96,12 @@ class AuthUseCase extends _$AuthUseCase {
 
         return await syncResult.fold(
           (userFromDb) async {
-            // Check if the DB record is out of sync with Cognito
-            if (userFromDb.isEmailVerified != identity.isEmailVerified ||
-                userFromDb.email != identity.email) {
-              _log.info(
-                'DB out of sync with Cognito. Patching user profile...',
-              );
-
-              final updatedUser = userFromDb.copyWith(
-                isEmailVerified: identity.isEmailVerified,
-                email: identity.email,
-              );
-
-              // We fire this and wait for it so the UI state is perfect
-              final updateResult = await _userRepository.updateUserProfile(
-                updatedUser,
-              );
-
-              return updateResult.fold(
-                (patchedUser) => _finalizeSignIn(
-                  identity,
-                  patchedUser,
-                  isCompilingRegistration,
-                ),
-                (failure) => _finalizeSignIn(
-                  identity,
-                  userFromDb,
-                  isCompilingRegistration,
-                ), // Fallback to stale if update fails
-              );
-            }
-
+            await _keepQuickUnlockToItsOwner(identity.userId);
             return _finalizeSignIn(
               identity,
               userFromDb,
-              isCompilingRegistration,
+              registrationPending,
+              needsPasswordSetup,
             );
           },
           (failure) {
@@ -133,20 +126,44 @@ class AuthUseCase extends _$AuthUseCase {
 
           return AuthState.signedOut();
         }
-        
+
         // For network or unknown failures, throw so we can check the cache
         throw onFailure;
       },
     );
   }
 
+  Future<void> _keepQuickUnlockToItsOwner(String userId) async {
+    try {
+      if (await ref.read(biometricServiceProvider).releaseIfNotOwner(userId)) {
+        ref.invalidate(biometricEnabledProvider);
+        await ref.read(biometricEnabledProvider.future);
+      }
+    } catch (_) {
+      _log.warn('Quick unlock owner could not be checked.');
+    }
+  }
+
   AuthState _finalizeSignIn(
     AuthIdentity identity,
     User user,
     bool isCompilingRegistration,
+    bool needsPasswordSetup,
   ) {
     _log.info('Successfully synced user profile');
-    
+    unawaited(
+      _secureStorageService
+          .installationId()
+          .then((id) async {
+            await ref.read(growthRepositoryProvider).action('registerDevice', {
+              'installationId': id,
+            });
+          })
+          .catchError((_) {
+            _log.warn('Device-link signal could not be registered.');
+          }),
+    );
+
     // Save to Passport cache for offline access (Mobile only)
     if (!kIsWeb) {
       _secureStorageService.savePassport(identity);
@@ -165,6 +182,7 @@ class AuthUseCase extends _$AuthUseCase {
     return AuthState.signedIn(
       identity: identity,
       isRegistrationComplete: !isCompilingRegistration,
+      requiresPasswordSetup: needsPasswordSetup,
     );
   }
 
@@ -182,16 +200,14 @@ class AuthUseCase extends _$AuthUseCase {
 
         // 1. Try to sync with network (Fastest/Latest)
         try {
-          return await _syncUserProfile().timeout(
-            const Duration(seconds: 5),
-          );
+          return await _syncUserProfile().timeout(const Duration(seconds: 5));
         } catch (e) {
           _log.warn('Network sync timed out or failed. Checking cache...', e);
 
           // 2. Fallback to Cached Passport (Offline Access)
           if (!kIsWeb) {
-            final cachedIdentity =
-                await _secureStorageService.getCachedPassport();
+            final cachedIdentity = await _secureStorageService
+                .getCachedPassport();
             if (cachedIdentity != null) {
               _log.info('Entering app using cached Passport');
               return AuthState.signedIn(identity: cachedIdentity);
@@ -208,6 +224,9 @@ class AuthUseCase extends _$AuthUseCase {
       }
     });
   }
+
+  /// Runs the start-up check again after it failed (no connection while the profile was loading).
+  Future<void> retryStartup() => _initialiseAuthStatus();
 
   void _listenToAuthStateChanges() {
     _authStatusSub?.cancel();
@@ -252,63 +271,92 @@ class AuthUseCase extends _$AuthUseCase {
   Future<ResultDart<SignInDomainResult, AuthFailure>> signIn(
     SignInParams params,
   ) async {
-    _log.info('Attempting to sign in user: ${params.identifier}');
-    final result = await _authRepository.signInUser(params);
-    await result.fold(
-      (SignInDomainResult success) async {
-        _log.info('Successfully signed in user: ${params.identifier}');
-      },
-      (failure) {
-        _log.error('Error signing in user: ${params.identifier}', failure);
-      },
-    );
-    return result;
+    // Coordinate the Hub event with explicit login: stale enrollment data must
+    // never turn a successful password login into a new-account journey.
+    _isProcessingRegistration = true;
+    _pendingLogin = null;
+    try {
+      // An explicit login replaces any leftover session (another account, or one the app already
+      // treats as signed out); Amplify otherwise refuses the sign-in.
+      if ((await _authRepository.isSignedIn()).getOrNull() == true) {
+        await _authRepository.signOut();
+      }
+      final result = await _authRepository.signInUser(params);
+      if (result.getOrNull() is SignInConfirmationRequired) {
+        _pendingLogin = params;
+      } else if (result.getOrNull() is SignInSuccess) {
+        final identity = (await _authRepository.getAuthIdentity()).getOrThrow();
+        await _secureStorageService.deleteTempPassword(identity.phoneNumber);
+        await _secureStorageService.deleteHiddenUsername(identity.phoneNumber);
+        await _secureStorageService.clearSignupDelivery(identity.phoneNumber);
+        final signedIn = await _syncUserProfile();
+        // A correct password is proof enough for this launch; quick unlock is only a shortcut for it.
+        ref.read(sessionUnlockedProvider.notifier).unlock();
+        state = AsyncData(signedIn);
+        // Pausing promises "log in any time to resume", so a sign-in ends the pause.
+        unawaited(
+          ref
+              .read(kycRepositoryProvider)
+              .accountAction('resume', {'onSignIn': true})
+              .then<void>((_) {})
+              .catchError((_) => _log.warn('Could not check for a paused account.')),
+        );
+      }
+      return result;
+    } finally {
+      _isProcessingRegistration = false;
+    }
   }
 
   Future<ResultDart<SignUpDomainResult, AuthFailure>> signUp(
     SignUpParams params,
   ) async {
-    final tempPassword = PasswordGenerator.generateSecureTempPassword();
-    final generatedUsername = const Uuid().v4();
-
-    _log.info('Attempting to create account for user: ${params.phoneNumber}');
-    await _secureStorageService.saveTempPassword(
-      params.phoneNumber,
-      tempPassword,
+    _pendingLogin = null;
+    final result = params.otpChannel == 'EMAIL'
+        ? await _emailSignup.start(params)
+        : await _signupSession.start(params);
+    if (result.isSuccess()) {
+      await _secureStorageService.saveSignupChannel(
+        params.phoneNumber,
+        params.otpChannel ?? 'SMS',
+      );
+    }
+    if (params.otpChannel != 'WHATSAPP') return result;
+    return result.fold(
+      (r) => Success(
+        r.when(
+          success: () => const SignUpDomainResult.success(),
+          confirmationRequired: (destination, _) =>
+              SignUpDomainResult.confirmationRequired(
+                destination: destination,
+                deliveryMedium: 'WHATSAPP',
+              ),
+        ),
+      ),
+      (f) => Failure(f),
     );
-    await _secureStorageService.saveHiddenUsername(
-      params.phoneNumber,
-      generatedUsername,
-    );
-    final paramsWithAuth = params.copyWith(
-      username: generatedUsername,
-      password: tempPassword,
-    );
-    final result = await _authRepository.signUpUser(paramsWithAuth);
-    result.fold(
-      (success) {
-        _log.info(
-          'Successfully created account for user: ${params.phoneNumber}',
-        );
-      },
-      (failure) {
-        _log.error(
-          'Error creating account for user: ${params.phoneNumber}',
-          failure,
-        );
-      },
-    );
-    return result;
   }
+
+  Future<ResultDart<SignUpDomainResult, AuthFailure>>
+  confirmEmailSignupChallenge(String phone, String code, String handle) =>
+      _emailSignup.confirm(phone, code, expectedHandle: handle);
 
   Future<ResultDart<SignUpDomainResult, AuthFailure>> confirmSignUp(
     ConfirmSignUpParams params,
   ) async {
+    if (_pendingLogin?.identifier == params.identifier) {
+      return _authRepository.confirmSignUp(params);
+    }
+    if (await _secureStorageService.getSignupChannel(params.identifier) ==
+        'EMAIL') {
+      return _emailSignup.confirm(params.identifier, params.confirmationCode);
+    }
     final hiddenUsername = await _secureStorageService.getHiddenUsername(
       params.identifier,
     );
 
-    if (hiddenUsername == null) return Failure(AuthFailure.unknown());
+    if (hiddenUsername == null)
+      return const Failure(AuthFailure.unknown(code: 'SIGNUP_SESSION_EXPIRED'));
 
     _log.info('Attempting to confirm sign up for UUID: $hiddenUsername');
 
@@ -319,7 +367,7 @@ class AuthUseCase extends _$AuthUseCase {
 
     result.fold(
       (success) {
-        _secureStorageService.deleteHiddenUsername(params.identifier);
+        // Keep the hidden identity until password setup completes, so onboarding remains resumable.
         _log.info(
           'Successfully confirmed sign up for user: ${params.identifier}',
         );
@@ -337,10 +385,18 @@ class AuthUseCase extends _$AuthUseCase {
   Future<ResultDart<void, AuthFailure>> resendSignUpCode(
     String identifier,
   ) async {
+    if (_pendingLogin?.identifier == identifier) {
+      return _authRepository
+          .resendSignUpCode(identifier)
+          .then((r) => r.fold((_) => Success.unit(), (f) => Failure(f)));
+    }
+    if (await _secureStorageService.getSignupChannel(identifier) == 'EMAIL')
+      return _emailSignup.resend(identifier);
     final hiddenUsername = await _secureStorageService.getHiddenUsername(
       identifier,
     );
-    if (hiddenUsername == null) return Failure(AuthFailure.unknown());
+    if (hiddenUsername == null)
+      return const Failure(AuthFailure.unknown(code: 'SIGNUP_SESSION_EXPIRED'));
 
     _log.info('Attempting to resend sign up code to UUID: $hiddenUsername');
     final result = await _authRepository.resendSignUpCode(hiddenUsername);
@@ -358,46 +414,131 @@ class AuthUseCase extends _$AuthUseCase {
     return result;
   }
 
+  /// The OTP is confirmed before we sign in with the device-held temporary password.
+  /// This lets the protected ID/selfie step run before the customer chooses their password.
+  Future<ResultDart<void, AuthFailure>> beginVerifiedRegistration(
+    String phoneNumber,
+  ) async {
+    if (_pendingLogin?.identifier == phoneNumber) {
+      final login = _pendingLogin!;
+      final result = await signIn(login);
+      if (result.getOrNull() is SignInSuccess) return Success.unit();
+      // Still unconfirmed: Cognito has just sent a fresh code, which the screen tells the user.
+      if (result.getOrNull() is SignInConfirmationRequired) {
+        return const Failure(AuthFailure.unknown(code: 'SIGNUP_NOT_CONFIRMED'));
+      }
+      return Failure(
+        result.exceptionOrNull() ??
+            const AuthFailure.unknown(code: 'LOGIN_CONFIRMATION_INCOMPLETE'),
+      );
+    }
+    _isProcessingRegistration = true;
+    try {
+      final temporary = await _secureStorageService.getTempPassword(
+        phoneNumber,
+      );
+      if (temporary == null)
+        return Failure(AuthFailure.unknown(code: 'SIGNUP_SESSION_EXPIRED'));
+      final username =
+          await _secureStorageService.getHiddenUsername(phoneNumber) ??
+          phoneNumber;
+      // A session left over from another account (common when testing several accounts in one
+      // browser) makes Cognito refuse the new sign-in. The code is already used by now, so clear it first.
+      if ((await _authRepository.isSignedIn()).getOrNull() == true) {
+        await _authRepository.signOut();
+      }
+      final signedIn = await _authRepository.signInUser(
+        SignInParams(identifier: username, password: temporary),
+      );
+      if (signedIn.isError()) {
+        _log.error(
+          'Verified signup could not sign in',
+          signedIn.exceptionOrNull(),
+        );
+        return Failure(signedIn.exceptionOrNull()!);
+      }
+      if (signedIn.getOrNull() is! SignInSuccess) {
+        _log.error(
+          'Verified signup sign-in needs another step: ${signedIn.getOrNull()}',
+        );
+        return Failure(
+          signedIn.getOrNull() is SignInConfirmationRequired
+              ? const AuthFailure.unknown(code: 'SIGNUP_NOT_CONFIRMED')
+              : const AuthFailure.unknown(code: 'SIGNUP_SETUP_FAILED'),
+        );
+      }
+      final identity = (await _authRepository.getAuthIdentity()).getOrThrow();
+      await _secureStorageService.saveVerifiedSignupUserId(
+        phoneNumber,
+        identity.userId,
+      );
+      state = AsyncValue.data(
+        await _syncUserProfile(isCompilingRegistration: true),
+      );
+      return Success.unit();
+    } catch (e) {
+      _log.error('Verified signup setup failed', e);
+      return Failure(AuthFailure.unknown(code: 'SIGNUP_SETUP_FAILED'));
+    } finally {
+      _isProcessingRegistration = false;
+    }
+  }
+
   Future<ResultDart<void, AuthFailure>> confirmSignUpAndSetPassword({
     required String phoneNumber,
     required String password,
+    String? firstName,
+    String? lastName,
   }) async {
     try {
       _isProcessingRegistration = true;
 
       final tempPass = await _secureStorageService.getTempPassword(phoneNumber);
-      if (tempPass == null) return Failure(AuthFailure.unknown());
+      if (tempPass == null) {
+        if (_passwordStepDone()) return Success.unit();
+        return Failure(AuthFailure.unknown(code: 'PASSWORD_ALREADY_SET'));
+      }
+
+      if (firstName != null && lastName != null) {
+        final identity = (await _authRepository.getAuthIdentity()).getOrThrow();
+        final user = (await _userRepository.getUser(
+          identity.userId,
+        )).getOrThrow();
+        final update = await _userRepository.updateUserProfile(
+          user.copyWith(firstName: firstName, lastName: lastName),
+        );
+        if (update.isError())
+          return Failure(AuthFailure.unknown(code: 'PROFILE_UPDATE_FAILED'));
+      }
 
       _log.info('Attempting to confirm sign up for user: $phoneNumber');
-      final authResult = await _authRepository
-          .signInUser(SignInParams(identifier: phoneNumber, password: tempPass))
-          .flatMap(
-            (_) => _authRepository.updatePassword(
-              UpdatePasswordParams(
-                oldPassword: tempPass,
-                newPassword: password,
-              ),
-            ),
-          );
+      final authResult = await _authRepository.updatePassword(
+        UpdatePasswordParams(oldPassword: tempPass, newPassword: password),
+      );
 
       _log.info('Auth result: $authResult');
       return await authResult.fold(
         (success) async {
           await _secureStorageService.deleteTempPassword(phoneNumber);
           await _secureStorageService.deleteHiddenUsername(phoneNumber);
+          await _secureStorageService.clearSignupDelivery(phoneNumber);
 
+          try {
           final identityResult = await _authRepository.getAuthIdentity();
 
           return await identityResult.fold(
             (identity) async {
+              final verifiedUser = (await _userRepository.getUser(
+                identity.userId,
+              )).getOrNull();
               _log.info(
                 'Creating mandatory Flutterwave customer for: ${identity.userId}',
               );
               final customerResult = await _flutterwaveRepository
                   .createCustomer(
                     params: CreateCustomerParams(
-                      firstName: identity.firstName,
-                      lastName: identity.lastName,
+                      firstName: verifiedUser?.firstName ?? identity.firstName,
+                      lastName: verifiedUser?.lastName ?? identity.lastName,
                       phoneNumber: phoneNumber,
                     ),
                     userId: identity.userId,
@@ -417,20 +558,30 @@ class AuthUseCase extends _$AuthUseCase {
                   return Success.unit();
                 },
                 // Map PaymentFailure to AuthFailure if necessary
-                (paymentFailure) {
+                (paymentFailure) async {
+                  // The account is already created. The customer is created again when they first pay.
                   _log.error(
-                    'CRITICAL: Flutterwave customer creation failed. Blocking registration.',
+                    'Flutterwave customer creation failed; will retry at first payment.',
                     paymentFailure,
                   );
-                  return Failure(AuthFailure.unknown());
+                  state = AsyncValue.data(
+                    await _syncUserProfile(isCompilingRegistration: true),
+                  );
+                  return Success.unit();
                 },
               );
             },
             (failure) {
               _log.error('Error getting auth identity', failure);
-              return Failure(AuthFailure.unknown());
+              throw failure;
             },
           );
+          } catch (e) {
+            // The password is already changed, so this step is done. The profile syncs again on the next start.
+            _log.error('Profile sync failed after the password was set', e);
+            if (_passwordStepDone()) return Success.unit();
+            return Failure(AuthFailure.unknown());
+          }
         },
         (failure) {
           _log.error(
@@ -445,6 +596,13 @@ class AuthUseCase extends _$AuthUseCase {
     }
   }
 
+  bool _passwordStepDone() {
+    final current = state.value;
+    if (current is! SignedIn) return false;
+    state = AsyncValue.data(current.copyWith(requiresPasswordSetup: false));
+    return true;
+  }
+
   void completeOnboarding() {
     state.whenData((currentState) {
       if (currentState is SignedIn) {
@@ -457,10 +615,12 @@ class AuthUseCase extends _$AuthUseCase {
 
   Future<ResultDart<void, AuthFailure>> signOut() async {
     _log.info('Attempting to sign out user');
+    final previous = state;
+    final authState = previous.value;
+    ref.invalidate(sessionUnlockedProvider); // the next account starts locked
     state = const AsyncValue.loading();
 
-    // Clear device token from backend first
-    final authState = state.value;
+    // Capture identity before clearing state so token cleanup is not skipped.
     final userId = authState?.currentUserAuthIdentity?.userId;
 
     if (userId != null) {
@@ -482,7 +642,13 @@ class AuthUseCase extends _$AuthUseCase {
       }
     }
 
-    final result = await _authRepository.signOut();
+    late final ResultDart<void, AuthFailure> result;
+    try {
+      result = await _authRepository.signOut();
+    } catch (_) {
+      if (ref.mounted && state.isLoading) state = previous;
+      rethrow;
+    }
     result.fold(
       (success) {
         _log.info('Successfully signed out user');
@@ -493,6 +659,7 @@ class AuthUseCase extends _$AuthUseCase {
       },
       (failure) {
         _log.error('Error signing out user', failure);
+        if (state.isLoading) state = previous;
       },
     );
     return result;
@@ -500,41 +667,11 @@ class AuthUseCase extends _$AuthUseCase {
 
   Future<ResultDart<ResetPasswordDomainResult, AuthFailure>> resetPassword(
     String identifier,
-  ) async {
-    _log.info('Attempting to reset password for user');
-    final result = await _authRepository.resetPassword(identifier);
-    result.fold(
-      (success) {
-        _log.info('Successfully reset password for user');
-      },
-      (failure) {
-        _log.error('Error resetting password for user', failure);
-      },
-    );
-    return result;
-  }
+  ) => _authRepository.resetPassword(identifier);
 
   Future<ResultDart<ResetPasswordDomainResult, AuthFailure>>
-  confirmResetPassword(ConfirmResetPasswordParams params) async {
-    _log.info(
-      'Attempting to confirm reset password for user: ${params.identifier}',
-    );
-    final result = await _authRepository.confirmResetPassword(params);
-    result.fold(
-      (success) {
-        _log.info(
-          'Successfully confirmed reset password for user: ${params.identifier}',
-        );
-      },
-      (failure) {
-        _log.error(
-          'Error confirming reset password for user: ${params.identifier}',
-          failure,
-        );
-      },
-    );
-    return result;
-  }
+  confirmResetPassword(ConfirmResetPasswordParams params) =>
+      _authRepository.confirmResetPassword(params);
 
   Future<ResultDart<UpdatePasswordDomainResult, AuthFailure>> updatePassword(
     UpdatePasswordParams params,
@@ -586,7 +723,8 @@ class AuthUseCase extends _$AuthUseCase {
           'Successfully confirmed email verification code. Triggering sync...',
         );
 
-        await _syncUserProfile();
+        state = AsyncData(await _syncUserProfile());
+        ref.invalidate(userProfileProvider);
         return Success(success);
       },
       (failure) {
@@ -609,7 +747,8 @@ class AuthUseCase extends _$AuthUseCase {
         if (success is UpdateUserAttributeSuccess) {
           // Or whatever your success check is
           _log.info('Email updated immediately. Syncing profile...');
-          await _syncUserProfile();
+          state = AsyncData(await _syncUserProfile());
+          ref.invalidate(userProfileProvider);
         }
         _log.info('Email update result: $success');
         return Success(success);

@@ -1,0 +1,22 @@
+import { CognitoIdentityProviderClient, InitiateAuthCommand, ListUsersCommand, RespondToAuthChallengeCommand } from '@aws-sdk/client-cognito-identity-provider';
+import { fail } from './auth.utils';
+
+/** Verify the caller's current password with Cognito; never return or log credentials/tokens. */
+export async function requireReleaseAuthentication(sub: string, password: unknown, totp: unknown, cognito = new CognitoIdentityProviderClient({}), requireTotp = false) {
+  if (typeof password !== 'string' || !password || password.length > 256) fail('REAUTH_REQUIRED', 'Confirm your password to release funds.');
+  const users = await cognito.send(new ListUsersCommand({ UserPoolId: process.env.USER_POOL_ID!, Filter: `sub = "${sub}"`, Limit: 1 }));
+  const username = users.Users?.[0]?.Username;
+  if (!username) fail('REAUTH_FAILED', 'We couldn’t confirm your account.');
+  try {
+    let result: any = await cognito.send(new InitiateAuthCommand({ ClientId: process.env.USER_POOL_CLIENT_ID!, AuthFlow: 'USER_PASSWORD_AUTH', AuthParameters: { USERNAME: username, PASSWORD: password } }));
+    if (result.ChallengeName === 'SOFTWARE_TOKEN_MFA') {
+      if (typeof totp !== 'string' || !/^\d{6}$/.test(totp)) fail('MFA_REQUIRED', 'Enter the current code from your authenticator app.');
+      result = await cognito.send(new RespondToAuthChallengeCommand({ ClientId: process.env.USER_POOL_CLIENT_ID!, ChallengeName: 'SOFTWARE_TOKEN_MFA', Session: result.Session,
+        ChallengeResponses: { USERNAME: username, SOFTWARE_TOKEN_MFA_CODE: totp } }));
+    } else if (requireTotp) fail('MFA_REQUIRED', 'This operation requires a fresh authenticator-app challenge.');
+    if (!result.AuthenticationResult?.AccessToken) fail('REAUTH_FAILED', 'Additional sign-in verification is required. Sign in again before releasing.');
+  } catch (error: any) {
+    if (['MFA_REQUIRED', 'REAUTH_FAILED'].includes(error.name)) throw error;
+    fail('REAUTH_FAILED', 'Your password or verification code wasn’t accepted.');
+  }
+}

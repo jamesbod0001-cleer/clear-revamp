@@ -1,0 +1,201 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeDb } from '../../test-support/fake-backend';
+import { closeRequest, openRequests, productRequestAction, recordAsk, runRequestNudges, updateShop } from './product-requests';
+
+const H = 3_600_000;
+const t0 = new Date('2026-12-05T09:00:00.000Z');
+const at = (ms: number) => new Date(t0.getTime() + ms);
+const shop = (name: string, phone = '+2348030000001') => ({ name, phone, mapUrl: 'https://www.google.com/maps/search/?api=1&query=x' });
+
+const setup = () => {
+  const db = new FakeDb();
+  return { db, client: db.client() as any };
+};
+const notices = (db: FakeDb) => db.rows('Activity');
+
+test('asking two shops about one item keeps one request; a second item starts another', async () => {
+  const { client } = setup();
+  await recordAsk(client, 'buyer', { item: 'iPhone 13 Pro 128GB', area: 'Ikeja', shop: shop('Kemi Phones') }, t0);
+  const r = await recordAsk(client, 'buyer', { item: 'iphone 13 pro 128gb', shop: shop('Tunde Gadgets', '+2348030000002') }, t0);
+  assert.equal(r.shops.length, 2);
+  await recordAsk(client, 'buyer', { item: 'Samsung TV', shop: shop('Kemi Phones') }, t0);
+  assert.equal((await openRequests(client, 'buyer')).length, 2);
+  assert.equal((await openRequests(client, 'other')).length, 0);
+});
+
+test('only the owner can read or change a request', async () => {
+  const { client } = setup();
+  const r = await recordAsk(client, 'buyer', { item: 'iPhone 13', shop: shop('Kemi Phones') }, t0);
+  await assert.rejects(updateShop(client, 'intruder', { id: r.id, shopKey: r.shops[0].key, state: 'HAS_IT' }), /NOT_FOUND/);
+  await assert.rejects(closeRequest(client, 'intruder', { id: r.id }), /NOT_FOUND/);
+});
+
+test('a shop with no valid phone or a non-Google map link keeps neither', async () => {
+  const { client } = setup();
+  const r = await recordAsk(client, 'buyer', { item: 'Rice 50kg', shop: { name: 'Market stall', phone: '0803', mapUrl: 'https://evil.example/maps/search/' } }, t0);
+  assert.equal(r.shops[0].phone, null);
+  assert.equal(r.shops[0].mapUrl, null);
+});
+
+test('no reply after 2 hours sends one notice, once', async () => {
+  const { db, client } = setup();
+  await recordAsk(client, 'buyer', { item: 'iPhone 13', shop: shop('Kemi Phones') }, t0);
+  await runRequestNudges(client, at(1.9 * H));
+  assert.equal(notices(db).length, 0);
+  await runRequestNudges(client, at(2 * H + 1));
+  await runRequestNudges(client, at(3 * H));
+  assert.equal(notices(db).length, 1);
+  assert.match(notices(db)[0].heading, /No reply yet about iPhone 13/);
+});
+
+test('no "no reply" notice when a shop already has it', async () => {
+  const { db, client } = setup();
+  const r = await recordAsk(client, 'buyer', { item: 'iPhone 13', shop: shop('Kemi Phones') }, t0);
+  await updateShop(client, 'buyer', { id: r.id, shopKey: r.shops[0].key, state: 'HAS_IT' }, t0);
+  await runRequestNudges(client, at(5 * H));
+  assert.equal(notices(db).length, 0);
+});
+
+test('a deal not accepted in 24 hours gets one notice; accepting closes the request', async () => {
+  const { db, client } = setup();
+  db.seed('Agreement', { id: 'deal1', initiatorId: 'buyer', senderId: 'buyer', status: 'AWAITING_RECIPIENT' });
+  const r = await recordAsk(client, 'buyer', { item: 'iPhone 13', shop: shop('Kemi Phones') }, t0);
+  await updateShop(client, 'buyer', { id: r.id, shopKey: r.shops[0].key, agreementId: 'deal1' }, t0);
+  await runRequestNudges(client, at(23 * H));
+  assert.equal(notices(db).length, 0);
+  await runRequestNudges(client, at(24 * H + 1));
+  await runRequestNudges(client, at(30 * H));
+  assert.equal(notices(db).length, 1);
+  assert.equal(notices(db)[0].entityId, 'deal1');
+  db.seed('Agreement', { id: 'deal1', initiatorId: 'buyer', senderId: 'buyer', status: 'AWAITING_FUNDING' });
+  await runRequestNudges(client, at(31 * H));
+  assert.equal((await openRequests(client, 'buyer')).length, 0);
+});
+
+test('a declined deal puts the shop back to "doesn\'t have it" and keeps the request open', async () => {
+  const { db, client } = setup();
+  db.seed('Agreement', { id: 'deal2', initiatorId: 'buyer', senderId: 'buyer', status: 'AWAITING_RECIPIENT' });
+  const r = await recordAsk(client, 'buyer', { item: 'iPhone 13', shop: shop('Kemi Phones') }, t0);
+  await updateShop(client, 'buyer', { id: r.id, shopKey: r.shops[0].key, agreementId: 'deal2' }, t0);
+  db.seed('Agreement', { id: 'deal2', initiatorId: 'buyer', senderId: 'buyer', status: 'REJECTED' });
+  await runRequestNudges(client, at(H));
+  const [open] = await openRequests(client, 'buyer');
+  assert.equal(open.shops[0].state, 'NO');
+  assert.equal(open.shops[0].agreementId, null);
+});
+
+test('only the buyer\'s own deal can be linked', async () => {
+  const { db, client } = setup();
+  db.seed('Agreement', { id: 'theirs', initiatorId: 'someone', senderId: 'someone', status: 'AWAITING_RECIPIENT' });
+  const r = await recordAsk(client, 'buyer', { item: 'iPhone 13', shop: shop('Kemi Phones') }, t0);
+  await assert.rejects(updateShop(client, 'buyer', { id: r.id, shopKey: r.shops[0].key, agreementId: 'theirs' }), /NOT_FOUND/);
+});
+
+test('closed requests send nothing; requests close after 7 days and are deleted after 30', async () => {
+  const { db, client } = setup();
+  const r = await recordAsk(client, 'buyer', { item: 'iPhone 13', shop: shop('Kemi Phones') }, t0);
+  await closeRequest(client, 'buyer', { id: r.id, reason: 'FOUND' }, t0);
+  await runRequestNudges(client, at(5 * H));
+  assert.equal(notices(db).length, 0);
+  await recordAsk(client, 'buyer', { item: 'Samsung TV', shop: shop('Kemi Phones') }, t0);
+  await runRequestNudges(client, at(7 * 24 * H + 1));
+  assert.equal((await openRequests(client, 'buyer')).length, 0);
+  await runRequestNudges(client, at(31 * 24 * H));
+  assert.equal(db.rows('ProductRequest').length, 0);
+});
+
+test('asking again is a reminder: the first time asked is kept', async () => {
+  const { client } = setup();
+  const r = await recordAsk(client, 'buyer', { item: 'iPhone 13', shop: shop('Kemi Phones') }, t0);
+  const again = await productRequestAction(client, 'buyer', 'productRequestAsk', { item: 'iPhone 13', shop: shop('Kemi Phones') }) as any;
+  assert.equal(again.shops.length, 1);
+  assert.equal(again.shops[0].askedAt, r.shops[0].askedAt);
+  assert.ok(again.shops[0].remindedAt);
+});
+
+// ---- "Wanted": verified Cleer shops near the buyer answer with offers ----
+import { acceptOffer, cleanUserText, declineOffer, makeOffer, postWanted, wantedNearMe } from './product-requests';
+
+const wantedSetup = () => {
+  const { db, client } = setup();
+  const user = (id: string, extra: any = {}) => db.seed('User', { id, firstName: id[0].toUpperCase() + id.slice(1), kycTier: 'NIN', accountStatus: 'ACTIVE', ...extra });
+  user('buyer');
+  user('kemi'); user('ola'); user('unverified', { kycTier: 'PHONE' }); user('hidden', { privacyStorefrontSearch: false });
+  for (const [id, owner, city, status] of [['s1', 'kemi', 'Ikeja', 'LIVE'], ['s2', 'ola', 'ikeja', 'LIVE'], ['s3', 'unverified', 'Ikeja', 'LIVE'], ['s4', 'hidden', 'Ikeja', 'LIVE'], ['s5', 'buyer', 'Ikeja', 'LIVE']] as const) {
+    db.seed('Storefront', { id, ownerId: owner, city, status, handle: `${owner}-shop`, name: `${owner} gadgets` });
+  }
+  for (const owner of ['kemi', 'ola']) db.seed('PayoutDestination', { accountNumber: `00${owner.length}0000000`, bankCode: '044', userId: owner });
+  return { db, client };
+};
+
+test('text other people read loses phone numbers however spaced, links, emails and handles', () => {
+  assert.equal(cleanUserText('Brand new, call 0803 123 4567 or wa.me/2348031234567 kemi@mail.com @kemishop', 200), 'Brand new, call or');
+  assert.equal(cleanUserText('iPhone 13 Pro 128GB', 100), 'iPhone 13 Pro 128GB');
+});
+
+test('a Wanted post tells verified, findable shops in the area once, never the buyer’s own shop', async () => {
+  const { db, client } = wantedSetup();
+  const r: any = await postWanted(client, 'buyer', { item: 'iPhone 13 Pro', area: 'Ikeja', state: 'Lagos', budget: 450000 });
+  assert.equal(r.sellersTold, 2);
+  const told = db.rows('Activity').filter((a: any) => /wants iPhone 13 Pro/.test(a.heading)).map((a: any) => a.userId).sort();
+  assert.deepEqual(told, ['kemi', 'ola']);
+  await postWanted(client, 'buyer', { item: 'iPhone 13 Pro', area: 'Ikeja', state: 'Lagos' });
+  assert.equal(db.rows('Activity').filter((a: any) => /wants iPhone 13 Pro/.test(a.heading)).length, 2, 'posting again tells nobody twice');
+});
+
+test('a nearby shop sees the post and answers; the buyer sees the offer, but no phone number either way', async () => {
+  const { db, client } = wantedSetup();
+  const r: any = await postWanted(client, 'buyer', { item: 'iPhone 13 Pro', area: 'Ikeja', state: 'Lagos' });
+  const feed: any = await wantedNearMe(client, 'kemi');
+  assert.equal(feed.posts.length, 1);
+  assert.equal(feed.posts[0].item, 'iPhone 13 Pro');
+  assert.ok(!JSON.stringify(feed).includes('+234'));
+  await makeOffer(client, 'kemi', { id: r.id, price: 430000, note: 'Clean, with charger. 08031234567' });
+  const [mine] = await openRequests(client, 'buyer') as any[];
+  assert.equal(mine.offers.length, 1);
+  assert.equal(mine.offers[0].price, 430000);
+  assert.equal(mine.offers[0].note, 'Clean, with charger.');
+  assert.match(db.rows('Activity').find((a: any) => a.userId === 'buyer')!.heading, /kemi gadgets has iPhone 13 Pro for ₦430,000/);
+  // A shop elsewhere cannot answer.
+  db.seed('Storefront', { id: 's9', ownerId: 'ola', city: 'Abuja', status: 'LIVE', handle: 'ola-shop', name: 'ola' });
+  db.table('Storefront').delete('s2');
+  await assert.rejects(makeOffer(client, 'ola', { id: r.id, price: 400000 }), /NOT_FOUND/);
+});
+
+test('taking an offer makes a deal at the shop’s price, accepted by the shop, for the buyer to pay', async () => {
+  const { db, client } = wantedSetup();
+  const r: any = await postWanted(client, 'buyer', { item: 'iPhone 13 Pro', area: 'Ikeja' });
+  await makeOffer(client, 'kemi', { id: r.id, price: 430000 });
+  const [req] = await openRequests(client, 'buyer') as any[];
+  const { agreementId } = await acceptOffer(client, 'buyer', { id: r.id, offerId: req.offers[0].id }) as any;
+  const a: any = db.table('Agreement').get(agreementId);
+  assert.equal(a.amount, 430000);
+  assert.equal(a.status, 'AWAITING_FUNDING');
+  assert.equal(a.senderId, 'buyer');
+  assert.equal(a.recipientId, 'kemi');
+  assert.ok(a.acceptedAt && a.payBy);
+  assert.equal((await acceptOffer(client, 'buyer', { id: r.id, offerId: req.offers[0].id }) as any).agreementId, agreementId, 'tapping twice makes one deal');
+  await assert.rejects(acceptOffer(client, 'kemi', { id: r.id, offerId: req.offers[0].id }), /NOT_FOUND/);
+  // Paid: the request closes as found.
+  db.seed('Agreement', { ...a, status: 'FUNDED' });
+  await runRequestNudges(client, new Date());
+  assert.equal((await openRequests(client, 'buyer')).length, 0);
+});
+
+test('the buyer can say no thanks; the shop then cannot change that offer', async () => {
+  const { client } = wantedSetup();
+  const r: any = await postWanted(client, 'buyer', { item: 'iPhone 13 Pro', area: 'Ikeja' });
+  await makeOffer(client, 'kemi', { id: r.id, price: 430000 });
+  const [req] = await openRequests(client, 'buyer') as any[];
+  await declineOffer(client, 'buyer', { id: r.id, offerId: req.offers[0].id });
+  await assert.rejects(makeOffer(client, 'kemi', { id: r.id, price: 420000 }), /OFFER_CLOSED/);
+});
+
+test('an unverified seller or one without a payout bank cannot answer', async () => {
+  const { db, client } = wantedSetup();
+  const r: any = await postWanted(client, 'buyer', { item: 'iPhone 13 Pro', area: 'Ikeja' });
+  await assert.rejects(makeOffer(client, 'unverified', { id: r.id, price: 400000 }), /NOT_VERIFIED/);
+  db.table('PayoutDestination').clear();
+  await assert.rejects(makeOffer(client, 'kemi', { id: r.id, price: 400000 }), /SELLER_NO_PAYOUT/);
+});

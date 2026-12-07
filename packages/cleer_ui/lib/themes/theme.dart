@@ -197,7 +197,7 @@ abstract class AppTheme {
       backgroundColor: _Palette.primary,
       minimumSize: Dimens.mobile.buttonMinimumSize,
       disabledBackgroundColor: _Palette.grey200,
-      disabledForegroundColor: _Palette.grey500,
+      disabledForegroundColor: _Palette.grey600,
       textStyle: _labelMedium,
       padding: EdgeInsets.symmetric(vertical: Dimens.padding.p16),
       shape: RoundedRectangleBorder(
@@ -220,13 +220,16 @@ abstract class AppTheme {
     ),
   );
 
+  // Text buttons sit inline (Copy, Change, Try again, a row's trailing action), so they size to their label. With the
+  // full-width minimum of the other buttons they took a whole Row or ListTile and squeezed its text to one letter a line.
+  // In a stretched Column or ListView they are still full width, because the parent's tight width wins.
   static final _textButtonTheme = TextButtonThemeData(
     style: OutlinedButton.styleFrom(
       backgroundColor: _Palette.transparent,
       foregroundColor: _Palette.blue700,
-      minimumSize: Dimens.mobile.buttonMinimumSize,
+      minimumSize: Size(48, Dimens.mobile.buttonMinimumSize.height),
       textStyle: _labelMedium,
-      padding: EdgeInsets.symmetric(vertical: Dimens.padding.p16),
+      padding: EdgeInsets.symmetric(vertical: Dimens.padding.p16, horizontal: Dimens.padding.p12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Dimens.radius.r8),
       ),

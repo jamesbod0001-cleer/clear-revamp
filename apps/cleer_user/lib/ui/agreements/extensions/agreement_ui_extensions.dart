@@ -1,19 +1,29 @@
+import 'package:cleer/domain/policies/agreement_action_policy.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
-import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 extension AgreementUIExtensions on Agreement {
   bool get isDisputed =>
       status == AgreementStatus.disputed ||
       activeMilestoneStatus?.toUpperCase() == 'DISPUTED';
 
+  /// FIX (gap 01): closed states are first-class, not "Unknown".
+  bool get isClosed =>
+      status == AgreementStatus.cancelled ||
+      status == AgreementStatus.rejected ||
+      status == AgreementStatus.released;
+
+  bool get isPending =>
+      status == AgreementStatus.awaitingRecipient ||
+      status == AgreementStatus.awaitingFunding;
+
   Color getStatusPillColor(BuildContext context) {
     if (isDisputed) return context.color.errorLight;
-
     switch (status) {
       case AgreementStatus.draft:
       case AgreementStatus.awaitingRecipient:
@@ -30,14 +40,12 @@ extension AgreementUIExtensions on Agreement {
         return context.color.errorLight;
       case AgreementStatus.rejected:
       case AgreementStatus.cancelled:
-        // TODO: Update these with your actual colors when ready
         return context.color.grayComponent;
     }
   }
 
   Color getStatusTextColor(BuildContext context) {
     if (isDisputed) return context.color.error;
-
     switch (status) {
       case AgreementStatus.draft:
       case AgreementStatus.awaitingRecipient:
@@ -54,20 +62,26 @@ extension AgreementUIExtensions on Agreement {
         return context.color.error;
       case AgreementStatus.rejected:
       case AgreementStatus.cancelled:
-        // TODO: Update these with your actual colors when ready
         return context.color.grey800;
     }
   }
 
-  String getStatusText(BuildContext context) {
+  /// The status pill. Before payment it says what is being waited for: the other person's yes (by who has to give
+  /// it; "Waiting for you" when [me] is that person), then the buyer's payment.
+  String getStatusText(BuildContext context, {String? me}) {
     final l10n = AppLocalizations.of(context)!;
     if (isDisputed) return l10n.inDispute;
-
     switch (status) {
       case AgreementStatus.draft:
-      case AgreementStatus.awaitingRecipient:
-      case AgreementStatus.awaitingFunding:
         return l10n.pending;
+      case AgreementStatus.awaitingRecipient:
+        // The person who did not make the deal accepts it.
+        final sellerAccepts = initiatorRole == InitiatorRole.sender;
+        final accepter = sellerAccepts ? (recipientId ?? recipient?.id) : (senderId ?? sender?.id);
+        if (me != null && accepter == me) return l10n.waitingForYou;
+        return sellerAccepts ? l10n.statusWaitingSeller : l10n.statusWaitingBuyer;
+      case AgreementStatus.awaitingFunding:
+        return l10n.waitingForPayment;
       case AgreementStatus.funded:
       case AgreementStatus.inProgress:
       case AgreementStatus.readyForRelease:
@@ -77,152 +91,132 @@ extension AgreementUIExtensions on Agreement {
         return l10n.released;
       case AgreementStatus.disputed:
         return l10n.inDispute;
-      case AgreementStatus.rejected:
       case AgreementStatus.cancelled:
-        // TODO: Add actual l10n strings later
-        return "Unknown";
+        return l10n.cancelled; // NEW key
+      case AgreementStatus.rejected:
+        return l10n.declined; // NEW key
+    }
+  }
+
+  /// Short line explaining a closed agreement, shown on cards and details.
+  String? getClosedReason(BuildContext context, {required User? currentUser}) {
+    final l10n = AppLocalizations.of(context)!;
+    final byMe = lastUpdatedBy != null && lastUpdatedBy == currentUser?.id;
+    final peerId = isSentBy(currentUser) ? (recipientId ?? recipient?.id) : (senderId ?? sender?.id);
+    final byPeer = peerId != null && lastUpdatedBy == peerId;
+    switch (status) {
+      case AgreementStatus.cancelled:
+        return byMe ? l10n.cancelledByYou : byPeer ? l10n.cancelledByName(counterpartyName(currentUser)) : l10n.cancelled;
+      case AgreementStatus.rejected:
+        return byMe ? l10n.declinedByYou : byPeer ? l10n.declinedByName(counterpartyName(currentUser)) : l10n.declined;
+      default:
+        return null;
     }
   }
 
   String getDisplayTitle(BuildContext context, {required User? currentUser}) {
     final l10n = AppLocalizations.of(context)!;
-
-    String partnerName = "Loading...";
-    if (currentUser != null && sender != null && recipient != null) {
-      if (currentUser.id == sender?.id) {
-        partnerName = "${recipient?.firstName} ${recipient?.lastName}";
-      } else {
-        partnerName = "${sender?.firstName} ${sender?.lastName}";
-      }
-    }
-
+    final partnerName = counterpartyName(currentUser);
     switch (status) {
       case AgreementStatus.draft:
       case AgreementStatus.awaitingRecipient:
         return l10n.awaitingAcceptanceStatus(description);
       case AgreementStatus.awaitingFunding:
         return l10n.awaitingPaymentStatus(description);
-      case AgreementStatus.funded:
-      case AgreementStatus.inProgress:
-      case AgreementStatus.readyForRelease:
-      case AgreementStatus.processingRelease:
-      case AgreementStatus.released:
-      case AgreementStatus.disputed:
-      case AgreementStatus.rejected:
-      case AgreementStatus.cancelled:
-        return l10n.agreementWith(partnerName);
+      default:
+        return partnerName.isEmpty ? description : l10n.agreementWith(partnerName);
     }
   }
 
-  Widget getActionWidget(BuildContext context, {required User? currentUser}) {
-    if (currentUser == null) {
-      return const SizedBox.shrink();
-    }
+  String counterpartyName(User? user) {
+    final isBuyer = user?.id == (senderId ?? sender?.id);
+    final name = isBuyer ? (recipientName ?? recipient?.fullName) : (senderName ?? sender?.fullName);
+    if (name?.trim().isNotEmpty == true) return name!.trim();
+    final peerId = isBuyer ? (recipientId ?? recipient?.id) : (senderId ?? sender?.id);
+    return isBuyer ? (peerId == null ? 'Seller not joined yet' : 'Seller') : (peerId == null ? 'Buyer not joined yet' : 'Buyer');
+  }
 
+  User? counterparty(User? currentUser) {
+    if (currentUser == null) return null;
+    return currentUser.id == (senderId ?? sender?.id) ? recipient : sender;
+  }
+
+  bool isSentBy(User? u) => u != null && (senderId ?? sender?.id) == u.id;
+  bool isReceivedBy(User? u) => u != null && (recipientId ?? recipient?.id) == u.id;
+
+  /// Single source of truth for "Action required" (previously inline in getActionWidget).
+  bool needsActionFrom(User? currentUser) {
+    if (currentUser == null || isClosed || isDisputed) return false;
+    final isSender = isSentBy(currentUser);
+    final isRecipient = isReceivedBy(currentUser);
+
+    // The same rule Home uses: whoever must accept, or the buyer once it is time to pay (even if they started it).
+    if (pendingAgreementNeedsAction(this, currentUser.id)) return true;
+    if (status == AgreementStatus.readyForRelease && isSender) return true;
+
+    final sellerActs = paidAgreementSellerActs(this);
+    if (sellerActs != null) return sellerActs ? isRecipient : isSender;
+    return false;
+  }
+
+  bool isAwaitingResponseFor(User? currentUser) =>
+      pendingAgreementAwaitsOtherParty(this, currentUser?.id);
+
+  Widget getActionWidget(BuildContext context, {required User? currentUser}) {
+    if (currentUser == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context)!;
 
-    // 1. Establish base identity variables
-    final isPending =
-        status == AgreementStatus.awaitingRecipient ||
-        status == AgreementStatus.awaitingFunding;
-    final amIInitiator = initiator?.id == currentUser.id;
-    final isSender = sender?.id == currentUser.id;
-    final isRecipient = recipient?.id == currentUser.id;
-
-    // 2. Evaluate base "Action Required" logic
-    bool needsAction =
-        (isPending && !amIInitiator) ||
-        (status == AgreementStatus.readyForRelease && isSender);
-
-    // 3. Evaluate nested category states when IN_PROGRESS
-    if (status == AgreementStatus.inProgress) {
-      // --- Physical Goods ---
-      if (category == AgreementCategory.physicalGoods &&
-          physicalDeliveryContext != null) {
-        final deliveryStatus = physicalDeliveryContext!.status;
-        if (deliveryStatus == PhysicalDeliveryContextStatus.awaitingPackaging ||
-            deliveryStatus == PhysicalDeliveryContextStatus.awaitingDispatch) {
-          if (isRecipient) needsAction = true;
-        } else if (deliveryStatus ==
-            PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement) {
-          if (isSender) needsAction = true;
-        }
-      }
-      // --- Services & Works (One-Time & Milestones) ---
-      else if (category == AgreementCategory.servicesWork) {
-        if (disbursementType == DisbursementType.oneTime) {
-          if (isRecipient) needsAction = true; // Vendor needs to do work
-        } else if (disbursementType == DisbursementType.milestones) {
-          // Using our denormalized NoSQL field directly on the UI model!
-          if (isRecipient && activeMilestoneStatus == 'IN_PROGRESS') {
-            needsAction = true;
-          } else if (isSender && activeMilestoneStatus == 'READY_FOR_RELEASE') {
-            needsAction = true;
-          }
-        }
-      }
+    if (needsActionFrom(currentUser)) {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(
+          l10n.actionRequired,
+          style: const TextStyle(fontSize: 13, height: 1.3, color: AppColors.blue700, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted, decorationColor: AppColors.blue700),
+        ),
+        const Gap(4),
+        const PhosphorIcon(PhosphorIconsBold.arrowRight, size: 13, color: AppColors.blue700),
+      ]);
     }
 
-    // 4. Render the Action Required widget if applicable
-    if (needsAction) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            l10n.actionRequired,
-            style: context.typo.bodyLink.copyWith(
-              color: context.color.blue700,
-              decorationColor: context.color.blue700,
-            ),
-          ),
-          Gap(Dimens.spacing.sp4),
-          PhosphorIcon(
-            PhosphorIcons.arrowRight(PhosphorIconsStyle.bold),
-            size: Dimens.size.s16,
-            color: context.color.blue700,
-          ),
-        ],
-      );
+    if (isAwaitingResponseFor(currentUser)) {
+      return Text(l10n.awaitingResponse, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.warning));
     }
 
-    // 5. STRICT RULE: Render "Awaiting response" ONLY when waiting for initial acceptance/funding
-    if (isPending && amIInitiator) {
-      return Text(
-        l10n.awaitingResponse,
-        style: context.typo.labelSmall.copyWith(color: context.color.warning),
-      );
+    final closedReason = getClosedReason(context, currentUser: currentUser);
+    if (closedReason != null) {
+      return Text(closedReason,
+          style: context.typo.bodySmall.copyWith(color: context.color.grey600));
     }
-
-    // Show nothing otherwise
     return const SizedBox.shrink();
   }
 
-  DateTime? get dueDate {
-    switch (disbursementType) {
-      case DisbursementType.oneTime:
-        return expectedReleaseDate;
-      case DisbursementType.milestones:
-        return activeMilestoneExpectedReleaseDate;
-    }
+  DateTime? get dueDate => switch (disbursementType) {
+        DisbursementType.oneTime => expectedReleaseDate,
+        DisbursementType.milestones => activeMilestoneExpectedReleaseDate,
+      };
+
+  /// Time left before funds auto-release (gap 03). Null when not applicable.
+  Duration? autoReleaseRemaining(DateTime now) {
+    final at = releaseEligibleAt;
+    if (at == null || isClosed || isDisputed) return null;
+    final left = at.difference(now);
+    return left.isNegative ? Duration.zero : left;
   }
 }
 
 extension AgreementDisputeCategoryExtension on Agreement {
   DisputeReasonCategory get reportIssueCategory {
-    if (category == AgreementCategory.physicalGoods) {
-      return DisputeReasonCategory.products;
-    }
-    if (category == AgreementCategory.servicesWork &&
+    if (category == AgreementCategory.physicalGoods) return DisputeReasonCategory.products;
+    if (category.isService &&
         disbursementType == DisbursementType.milestones) {
       return DisputeReasonCategory.milestones;
     }
     return DisputeReasonCategory.services;
   }
 
-  List<DisputeReason> get availableIssueReasons {
-    return DisputeReason.forCategory(reportIssueCategory);
-  }
+  List<DisputeReason> get availableIssueReasons => DisputeReason.forCategory(reportIssueCategory);
 }
+
+// DisputeReasonUIExtension is unchanged — keep the existing implementation below this line.
 
 extension DisputeReasonUIExtension on DisputeReason {
   String getLabel(BuildContext context) {

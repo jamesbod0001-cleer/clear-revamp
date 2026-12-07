@@ -1,25 +1,28 @@
-import 'package:cleer/config/assets.gen.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/localization/user_error.dart';
+import 'package:cleer/ui/core/widgets/request_failure_view.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_ui/generated/assets.gen.dart' as ui_assets;
 import 'package:cleer_core/models/agreement/agreement.dart';
+import 'package:cleer_core/models/agreement/agreement_enums.dart';
 import 'package:cleer_core/models/charge/charge.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/accept_agreement/view_model/accept_agreement_view_model.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
-import 'package:cleer/ui/core/extensions/string_extensions.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
-import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
+import 'package:cleer_ui/widgets/status_circle_icon.dart';
 import 'package:cleer/ui/payment_orchestrator/state/payment_orchestrator_state.dart';
 import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_view_model.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/buttons.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/agreement_rejection_bottom_sheet.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/steps/choose_payment_method_step.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/steps/continue_with_opay_step.dart';
-import 'package:cleer/ui/payment_orchestrator/widgets/steps/enter_card_details_step.dart';
-import 'package:cleer/ui/payment_orchestrator/widgets/steps/enter_card_pin_step.dart';
-import 'package:cleer/ui/payment_orchestrator/widgets/steps/enter_card_otp_step.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/steps/loading_step.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/steps/authorizing_web_view.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/steps/pay_with_bank_transfer_step.dart';
@@ -28,7 +31,6 @@ import 'package:cleer/ui/payment_orchestrator/widgets/steps/payment_not_secured_
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:intl/intl.dart';
 
 class PaymentOrchestratorView extends ConsumerWidget {
   const PaymentOrchestratorView({super.key, required this.agreement});
@@ -44,7 +46,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
       if (previous?.value?.agreement.status != next.value?.agreement.status) {
         if (next.value?.agreement.status == .cancelled ||
             next.value?.agreement.status == .rejected) {
-          /// TODO: It might not go home if the user is on the web
+          // Nothing is left to pay on a cancelled or declined deal, so leave the payment page for Home.
           HomeRoute().go(context);
         }
         if (next.value?.agreement.initiatorRole == .sender &&
@@ -67,6 +69,91 @@ class PaymentOrchestratorView extends ConsumerWidget {
     final state = ref.watch(
       paymentOrchestratorViewModelProvider(agreement.id!),
     );
+    if (state.isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+    }
+    if (state.hasError) {
+      return Scaffold(
+        body: SafeArea(
+          child: RequestFailureView(
+            error: state.error!,
+            note: refusedBeforePayment(state.error!)
+                ? null
+                : tr.paymentUnconfirmedAdvice,
+            onRetry: () => ref.invalidate(
+              paymentOrchestratorViewModelProvider(agreement.id!),
+            ),
+          ),
+        ),
+      );
+    }
+    final confirmed = state.value!.agreement;
+    if (const {
+      AgreementStatus.funded,
+      AgreementStatus.inProgress,
+      AgreementStatus.readyForRelease,
+      AgreementStatus.processingRelease,
+      AgreementStatus.released,
+      AgreementStatus.disputed,
+    }.contains(confirmed.status)) {
+      final l10n = AppLocalizations.of(context)!;
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const StatusCircleIcon(type: .secured),
+                    const SizedBox(height: 24),
+                    Text(
+                      tr.paymentConfirmedTitle,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    // What the buyer was charged (item, any delivery and their share of the payment fee), then the split.
+                    Text(tr.payConfirmedYouPaid, textAlign: TextAlign.center),
+                    Text(
+                      naira(confirmed.breakdown.buyerTotal),
+                      key: const ValueKey('paid-total'),
+                      style: context.typo.headlineMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    PaymentBreakdownCard(breakdown: confirmed.breakdown),
+                    const SizedBox(height: 12),
+                    Text(
+                      tr.paymentConfirmedDetails,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: () => AgreementDetailsRoute(
+                        id: confirmed.id!,
+                        $extra: confirmed,
+                      ).go(context),
+                      child: Text(tr.viewDeal),
+                    ),
+                    TextButton(
+                      onPressed: () => HomeRoute().go(context),
+                      child: Text(l10n.home),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final paymentEnvironment = ref.watch(paymentEnvironmentProvider);
+    final paymentsReady =
+        ref.watch(paymentConfigurationProvider).value?['paymentsReady'] !=
+        false;
     final currentStep =
         state.value?.currentStep ?? PaymentOrchestratorStep.choosePaymentMethod;
 
@@ -88,7 +175,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
         canPop: false,
         child: Material(
           color: context.color.background,
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
         ),
       );
     }
@@ -98,17 +185,46 @@ class PaymentOrchestratorView extends ConsumerWidget {
         bottom: false,
         child: CustomScrollView(
           slivers: [
-            _OrchestratorHeader(agreement: agreement),
+            _OrchestratorHeader(agreement: confirmed),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: paymentEnvironment.when(
+                  // Setup not finished: say so plainly. Live: a short reminder that this is real money. Test
+                  // environment: a small, neutral note so nobody thinks money moved.
+                  data: (mode) => Text(
+                    !paymentsReady
+                        ? tr.paySetupPending
+                        : mode == 'live'
+                        ? tr.payEnvLive
+                        : tr.payEnvTest,
+                    key: const ValueKey('pay-env-note'),
+                    textAlign: TextAlign.center,
+                    style: !paymentsReady
+                        ? null
+                        : context.typo.bodySmall.copyWith(color: context.color.grey600),
+                  ),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                  error: (_, _) => TextButton(
+                    onPressed: () => ref.invalidate(paymentEnvironmentProvider),
+                    child: Text(tr.payModeCheckFailed),
+                  ),
+                ),
+              ),
+            ),
 
             SliverPadding(
               padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(
                 bottom: Dimens.spacing.sp54,
               ),
               sliver: SliverToBoxAdapter(
-                child: _StepSwitcher(
-                  step: currentStep,
-                  agreementId: agreement.id!,
-                ),
+                child: !paymentEnvironment.hasValue || !paymentsReady
+                    ? const SizedBox.shrink()
+                    : _StepSwitcher(
+                        step: currentStep,
+                        agreementId: agreement.id!,
+                      ),
               ),
             ),
 
@@ -137,66 +253,61 @@ class _OrchestratorHeader extends StatelessWidget {
   const _OrchestratorHeader({required this.agreement});
   final Agreement agreement;
 
+  /// The deal's short name, as the prototype shows it: the description up to the first comma or colon.
+  static String itemName(Agreement a) {
+    final d = a.description.trim();
+    final short = d.split(RegExp('[,:]')).first.trim();
+    return short.isEmpty ? d : short;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    // What the buyer pays: item, any delivery and their share of the payment fee. The same total as the Pay button.
+    final amount = naira(agreement.breakdown.buyerTotal);
 
     return SliverToBoxAdapter(
       child: Padding(
-        padding: Dimens.mobile.edgeInsetsScreenHorizontal,
+        padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(top: Dimens.spacing.sp24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Gap(Dimens.spacing.sp32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                CircleAvatar(
-                  backgroundColor: context.color.secondary,
-                  radius: Dimens.radius.r40,
-                  child: Padding(
-                    padding: .fromLTRB(
-                      Dimens.padding.p20,
-                      Dimens.padding.p16,
-                      20.27,
-                      Dimens.padding.p16,
-                    ),
-                    child: Assets.icons.cleerIcon.svg(fit: BoxFit.fill),
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
+            // Amount to pay on the left, what it's for on the right: the buyer's own details are never shown here.
+            Container(
+              key: const ValueKey('pay-header'),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(color: AppColors.surfaceSoft, borderRadius: BorderRadius.circular(16)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Text(tr.payAmountToPay, style: const TextStyle(fontSize: 12, color: AppColors.grey700)),
+                        Text(amount, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: AppColors.secondary, letterSpacing: -0.4)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(tr.payToEscrowFor, style: const TextStyle(fontSize: 12, color: AppColors.grey700)),
                         Text(
-                          l10n.ngn,
-                          style: context.typo.labelSmall.copyWith(
-                            color: context.color.grey600,
-                          ),
-                        ),
-                        Gap(Dimens.spacing.sp4),
-                        Text(
-                          NumberFormat('#,###.##').format(agreement.amount),
-                          style: context.typo.titleLarge.copyWith(
-                            color: context.color.grey800,
-                          ),
+                          itemName(agreement),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.secondary),
                         ),
                       ],
                     ),
-                    Text(
-                      agreement.sender?.email?.maskEmail ??
-                          agreement.sender?.phoneNumber ??
-                          '',
-                      style: context.typo.bodyMedium.copyWith(
-                        fontWeight: AppFontWeights.regular,
-                        color: context.color.grey800,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
-            Gap(Dimens.spacing.sp40),
+            Gap(Dimens.spacing.sp8),
           ],
         ),
       ),
@@ -231,18 +342,6 @@ class _StepSwitcher extends StatelessWidget {
         ),
         PaymentOrchestratorStep.payWithUSSD => PayWithUSSDStep(
           key: const ValueKey('ussd'),
-          agreementId: agreementId,
-        ),
-        PaymentOrchestratorStep.enterCardDetails => EnterCardDetailsStep(
-          key: const ValueKey('card'),
-          agreementId: agreementId,
-        ),
-        PaymentOrchestratorStep.enterCardPin => EnterCardPinStep(
-          key: const ValueKey('card_pin'),
-          agreementId: agreementId,
-        ),
-        PaymentOrchestratorStep.enterCardOtp => EnterCardOtpStep(
-          key: const ValueKey('card_otp'),
           agreementId: agreementId,
         ),
         // Note: Authorizing is handled at the top level to fill the screen
@@ -291,23 +390,36 @@ class _OrchestratorFooter extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
         if (step == PaymentOrchestratorStep.paymentNotSecured) ...[
+          // The advice is shown once, in the step above.
+          PrimaryButton(
+            onPressed: () => viewModel.retryPayment(),
+            child: Text(l10n.retryPayment),
+          ),
+          // Cancelling happens in one place, the deal screen, with its rules and warnings.
+          TextButton(
+            onPressed: () => AgreementDetailsRoute(id: agreementId).go(context),
+            child: Text(tr.viewDeal),
+          ),
+        ] else if (step == PaymentOrchestratorStep.waitingForConfirmation) ...[
           Text(
-            l10n.ifAnyAmountWasDebitedItWillBeAutomaticallyReversedByYourBank,
+            tr.payWaitingSlowBank,
             textAlign: .center,
             style: context.typo.bodyMedium.copyWith(
               color: context.color.grey600,
             ),
           ),
-          Gap(Dimens.spacing.sp32),
+          Gap(Dimens.spacing.sp24),
           PrimaryButton(
-            onPressed: () => viewModel.retryPayment(),
-            child: Text(l10n.retryPayment),
+            onPressed: () => viewModel.verifyTransaction(),
+            child: Text(tr.payCheckAgain),
           ),
           Gap(Dimens.spacing.sp12),
+          ChangePaymentMethodButton(
+            onPressed: () => viewModel.changePaymentMethod(),
+          ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: context.color.error),
-            onPressed: () => viewModel.handleRejectionFromPaymentFlow(),
-            child: Text(l10n.cancelAgreement),
+            onPressed: () => AgreementDetailsRoute(id: agreementId).go(context),
+            child: Text(tr.viewDeal),
           ),
         ] else ...[
           if (!(step == PaymentOrchestratorStep.choosePaymentMethod ||
@@ -317,7 +429,7 @@ class _OrchestratorFooter extends ConsumerWidget {
             Column(
               mainAxisSize: .min,
               children: [
-                if (!(step == PaymentOrchestratorStep.enterCardOtp)) ...[
+                ...[
                   ChangePaymentMethodButton(
                     onPressed: () => viewModel.changePaymentMethod(),
                   ),
@@ -347,7 +459,7 @@ class _OrchestratorFooter extends ConsumerWidget {
                     child: Text(
                       l10n.fundsAreHeldSecurelyUntilYouConfirmRelease,
                       style: context.typo.bodyMedium.copyWith(
-                        color: context.color.blue800,
+                        color: AppColors.secondary,
                       ),
                     ),
                   ),

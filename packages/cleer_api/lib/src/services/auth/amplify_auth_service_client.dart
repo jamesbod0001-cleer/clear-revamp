@@ -44,14 +44,23 @@ class AmplifyAuthServiceClient {
   Future<SignUpResult> signUpUser(SignUpUserRequest request) async {
     final userAttributes = {
       AuthUserAttributeKey.phoneNumber: request.phoneNumber,
-      if (request.email != null) AuthUserAttributeKey.email: request.email!,
+      if (request.email != null)
+        AuthUserAttributeKey.email: request.email!.trim().toLowerCase(),
       AuthUserAttributeKey.givenName: request.firstName,
       AuthUserAttributeKey.familyName: request.lastName,
+      if (request.otpChannel != null)
+        const CognitoUserAttributeKey.custom('otp_channel'):
+            request.otpChannel!,
     };
     final result = await _amplifyAuth.signUp(
       username: request.username,
       password: request.password,
-      options: SignUpOptions(userAttributes: userAttributes),
+      options: SignUpOptions(
+        userAttributes: userAttributes,
+        pluginOptions: CognitoSignUpPluginOptions(
+          clientMetadata: SmsConsentContext.metadata,
+        ),
+      ),
     );
     return result;
   }
@@ -64,7 +73,17 @@ class AmplifyAuthServiceClient {
   }
 
   Future<ResendSignUpCodeResult> resendSignUpCode(String username) async {
-    return await _amplifyAuth.resendSignUpCode(username: username);
+    return await _amplifyAuth.resendSignUpCode(
+      username: username,
+      options: ResendSignUpCodeOptions(
+        pluginOptions: CognitoResendSignUpCodePluginOptions(
+          clientMetadata: {
+            ...SmsConsentContext.metadata,
+            ...OtpChannelContext.metadata,
+          },
+        ),
+      ),
+    );
   }
 
   Future<UpdatePasswordResult> updatePassword(
@@ -77,7 +96,14 @@ class AmplifyAuthServiceClient {
   }
 
   Future<ResetPasswordResult> resetPassword(String username) async {
-    return await _amplifyAuth.resetPassword(username: username);
+    return await _amplifyAuth.resetPassword(
+      username: username,
+      options: ResetPasswordOptions(
+        pluginOptions: CognitoResetPasswordPluginOptions(
+          clientMetadata: SmsConsentContext.metadata,
+        ),
+      ),
+    );
   }
 
   Future<ResetPasswordResult> confirmResetPassword(
@@ -111,9 +137,12 @@ class AmplifyAuthServiceClient {
     required AuthUserAttributeKey key,
     required String value,
   }) async {
+    // Emails are kept lowercased everywhere, so one address is never two.
     return await _amplifyAuth.updateUserAttribute(
       userAttributeKey: key,
-      value: value,
+      value: key == AuthUserAttributeKey.email
+          ? value.trim().toLowerCase()
+          : value,
     );
   }
 

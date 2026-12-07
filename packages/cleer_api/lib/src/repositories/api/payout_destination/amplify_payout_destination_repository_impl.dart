@@ -1,5 +1,7 @@
 import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:cleer_api/src/exceptions/backend_exception.dart';
 import 'package:cleer_api/src/mappers/payout_destination_mappers.dart';
+import 'package:cleer_api/src/services/api/all_pages.dart';
 import 'package:cleer_api/src/services/api/amplify_payout_destination_service_client.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:fpdart/fpdart.dart';
@@ -47,9 +49,42 @@ class AmplifyPayoutDestinationRepositoryImpl
       targetId: payoutDestination.accountNumber,
       timeoutDuration: const Duration(seconds: 45), // 🔴 45s Timeout
       operation: () async {
-        final response = await _amplifyPayoutDestinationServiceClient
-            .createPayoutDestination(payoutDestination.toAmplify());
-        return response.toDomain();
+        final requested = payoutDestination.toAmplify();
+        final ownerId = payoutDestination.user?.id;
+        if (ownerId == null || ownerId.isEmpty) {
+          throw BackendException('Please sign in again before adding a bank account.', code: 'BANK_OWNER_REQUIRED');
+        }
+        PayoutDestination reuse(amplify_model.PayoutDestination existing) {
+          if (existing.user?.id != ownerId) {
+            throw BackendException(
+              'This bank account is already linked to another Cleer account. Sign in with that account or contact support.',
+              code: 'BANK_ACCOUNT_ALREADY_LINKED',
+            );
+          }
+          return existing.toDomain();
+        }
+        // Bank details are readable by their owner only, so an account linked to someone else reads as empty
+        // and the create below fails its uniqueness check.
+        BackendException linkedElsewhere() => BackendException(
+              'This bank account is already linked to another Cleer account. Sign in with that account or contact support.',
+              code: 'BANK_ACCOUNT_ALREADY_LINKED',
+            );
+        final existing = await _amplifyPayoutDestinationServiceClient
+            .queryPayoutDestination(requested.accountNumber, requested.bankCode);
+        if (existing != null) return reuse(existing);
+        try {
+          final response = await _amplifyPayoutDestinationServiceClient
+              .createPayoutDestination(requested);
+          return response.toDomain();
+        } on BackendException catch (error) {
+          // A concurrent save can win between the read and create. Never
+          // overwrite its owner, and never hide an unrelated backend failure.
+          if (!error.message.contains('ConditionalCheckFailed')) rethrow;
+          final saved = await _amplifyPayoutDestinationServiceClient
+              .queryPayoutDestination(requested.accountNumber, requested.bankCode);
+          if (saved == null) throw linkedElsewhere();
+          return reuse(saved);
+        }
       },
     );
   }
@@ -77,13 +112,12 @@ class AmplifyPayoutDestinationRepositoryImpl
       operationName: 'GetUserPayoutDestinations',
       timeoutDuration: const Duration(seconds: 45), // 🔴 45s Timeout
       operation: () async {
-        final response = await _amplifyPayoutDestinationServiceClient
-            .queryPayoutDestinationsByUser(userId);
-        log.info('Payout destinations retrieved: ${response.items.length}');
-        return response.items
-            .whereType<amplify_model.PayoutDestination>()
-            .map((e) => e.toDomain())
-            .toList();
+        final rows = await fetchAllPages<amplify_model.PayoutDestination>(
+          (nextToken) => _amplifyPayoutDestinationServiceClient
+              .queryPayoutDestinationsByUser(userId, nextToken: nextToken),
+        );
+        log.info('Payout destinations retrieved: ${rows.length}');
+        return rows.map((e) => e.toDomain()).toList();
       },
     );
   }

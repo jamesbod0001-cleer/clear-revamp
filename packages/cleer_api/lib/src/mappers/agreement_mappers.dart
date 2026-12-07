@@ -31,6 +31,7 @@ extension AgreementToDomainMapper on amplify_model.Agreement {
       activeMilestoneAmount: activeMilestoneAmount,
       activeMilestoneExpectedReleaseDate: activeMilestoneExpectedReleaseDate?.getDateTime(),
       releaseEligibleAt: releaseEligibleAt?.getDateTimeInUtc().toLocal(),
+      senderId: sender?.id, recipientId: recipient?.id, initiatorId: initiator?.id,
       initiator: initiator?.toDomain(),
       sender: sender?.toDomain(),
       recipient: recipient?.toDomain(),

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/generated/assets.gen.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
@@ -5,7 +6,7 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/utils/keys.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class SnackBarHelper {
   static OverlayEntry? _previousEntry;
@@ -32,7 +33,7 @@ class SnackBarHelper {
         backgroundColor = context.color.green000;
         iconBackgroundColor = context.color.green150;
         icon = PhosphorIcon(
-          PhosphorIcons.moneyWavy(PhosphorIconsStyle.duotone),
+          PhosphorIconsDuotone.moneyWavy,
           color: context.color.green800,
           size: Dimens.size.s16,
         );
@@ -44,9 +45,9 @@ class SnackBarHelper {
       case 'DELIVERY':
         stripeColor = context.color.warning;
         backgroundColor = context.color.warningLight;
-        iconBackgroundColor = const Color(0xFFFDF0E1);
+        iconBackgroundColor = AppColors.amberTint;
         icon = PhosphorIcon(
-          PhosphorIcons.truck(PhosphorIconsStyle.duotone),
+          PhosphorIconsDuotone.truck,
           color: context.color.warning,
           size: Dimens.size.s16,
         );
@@ -64,7 +65,7 @@ class SnackBarHelper {
         backgroundColor = context.color.blue100;
         iconBackgroundColor = context.color.infoLight;
         icon = PhosphorIcon(
-          PhosphorIcons.bellRinging(PhosphorIconsStyle.duotone),
+          PhosphorIconsDuotone.bellRinging,
           color: context.color.blue800,
           size: Dimens.size.s16,
         );
@@ -88,7 +89,7 @@ class SnackBarHelper {
       message,
       backgroundColor: context.color.success,
       foregroundColor: context.color.successLight,
-      icon: PhosphorIcons.checkCircle(.duotone),
+      icon: PhosphorIconsDuotone.checkCircle,
     );
   }
 
@@ -99,7 +100,7 @@ class SnackBarHelper {
       message,
       backgroundColor: context.color.error,
       foregroundColor: context.color.errorLight,
-      icon: PhosphorIcons.xCircle(.duotone),
+      icon: PhosphorIconsDuotone.xCircle,
     );
   }
 
@@ -376,7 +377,7 @@ class _SideNotificationWidgetState extends State<_SideNotificationWidget>
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Color(0x0D0C0C0D),
+                    color: AppColors.c0D0C0C0D,
                     blurRadius: 4,
                     offset: const Offset(0, 1),
                   ),

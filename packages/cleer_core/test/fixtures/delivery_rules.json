@@ -1,0 +1,1203 @@
+{
+  "note": "Generated from amplify/functions/shared/delivery-rules.ts by amplify/tests/delivery-rules.test.ts. Do not edit by hand.",
+  "kinds": [
+    "MEETUP",
+    "RIDER",
+    "COURIER_BOOKED",
+    "COURIER_PRACTICE",
+    "OWN_WAYBILL",
+    "BUS",
+    "UNKNOWN"
+  ],
+  "statuses": [
+    "CREATED",
+    "BOOKED",
+    "PICKED_UP",
+    "IN_TRANSIT",
+    "AT_PARK",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "CONFIRMED",
+    "ISSUE",
+    "FAILED",
+    "CANCELLED",
+    "RETURNING",
+    "RETURNED"
+  ],
+  "actions": [
+    "askCancelCourier",
+    "assignRider",
+    "attachDomesticTracking",
+    "attachInternationalTracking",
+    "bookCourier",
+    "busArrived",
+    "buyerConfirm",
+    "callRider",
+    "cancel",
+    "confirmCode",
+    "confirmParcel",
+    "declineTopUp",
+    "deliveryEstimate",
+    "extendInspection",
+    "get",
+    "itemReturned",
+    "markPickedUp",
+    "meetupCheckin",
+    "meetupChecklist",
+    "meetupLate",
+    "meetupLeave",
+    "meetupNoShow",
+    "myDropoff",
+    "myPickup",
+    "myRiders",
+    "notArrived",
+    "ownCourierAddress",
+    "paidCourierOptions",
+    "prequote",
+    "priceCheck",
+    "proposeMeetupChange",
+    "quotes",
+    "registerBus",
+    "reportIssue",
+    "requestSellerPayment",
+    "requestTopUp",
+    "resendCode",
+    "selectQuote",
+    "sellerChooseDelivery",
+    "sellerQuotes",
+    "setDropoff",
+    "setMeetup",
+    "setPickup",
+    "setRiderPickup",
+    "shareRiderLink"
+  ],
+  "usesHandoverCode": [
+    "MEETUP",
+    "RIDER"
+  ],
+  "allowed": {
+    "MEETUP/CREATED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "MEETUP/CREATED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "MEETUP/BOOKED/SELLER": [
+      "cancel",
+      "confirmCode",
+      "meetupCheckin",
+      "meetupLate",
+      "meetupLeave",
+      "meetupNoShow",
+      "paidCourierOptions",
+      "proposeMeetupChange",
+      "quotes",
+      "reportIssue"
+    ],
+    "MEETUP/BOOKED/BUYER": [
+      "buyerConfirm",
+      "cancel",
+      "declineTopUp",
+      "meetupCheckin",
+      "meetupChecklist",
+      "meetupLate",
+      "meetupLeave",
+      "meetupNoShow",
+      "reportIssue",
+      "resendCode",
+      "setMeetup"
+    ],
+    "MEETUP/PICKED_UP/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "MEETUP/PICKED_UP/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "MEETUP/IN_TRANSIT/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "MEETUP/IN_TRANSIT/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "MEETUP/AT_PARK/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "MEETUP/AT_PARK/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "MEETUP/OUT_FOR_DELIVERY/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "MEETUP/OUT_FOR_DELIVERY/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "MEETUP/DELIVERED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "MEETUP/DELIVERED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "MEETUP/CONFIRMED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "MEETUP/CONFIRMED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "MEETUP/ISSUE/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "MEETUP/ISSUE/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "MEETUP/FAILED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "MEETUP/FAILED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "MEETUP/CANCELLED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "MEETUP/CANCELLED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "MEETUP/RETURNING/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "MEETUP/RETURNING/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "MEETUP/RETURNED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "MEETUP/RETURNED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "RIDER/CREATED/SELLER": [
+      "assignRider",
+      "cancel",
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue",
+      "setRiderPickup",
+      "shareRiderLink"
+    ],
+    "RIDER/CREATED/BUYER": [
+      "assignRider",
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue",
+      "resendCode"
+    ],
+    "RIDER/BOOKED/SELLER": [
+      "callRider",
+      "cancel",
+      "markPickedUp",
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue",
+      "setRiderPickup",
+      "shareRiderLink"
+    ],
+    "RIDER/BOOKED/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue",
+      "resendCode"
+    ],
+    "RIDER/PICKED_UP/SELLER": [
+      "callRider",
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue",
+      "shareRiderLink"
+    ],
+    "RIDER/PICKED_UP/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue",
+      "resendCode"
+    ],
+    "RIDER/IN_TRANSIT/SELLER": [
+      "callRider",
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue",
+      "shareRiderLink"
+    ],
+    "RIDER/IN_TRANSIT/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue",
+      "resendCode"
+    ],
+    "RIDER/AT_PARK/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "RIDER/AT_PARK/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "RIDER/OUT_FOR_DELIVERY/SELLER": [
+      "callRider",
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue",
+      "shareRiderLink"
+    ],
+    "RIDER/OUT_FOR_DELIVERY/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue",
+      "resendCode"
+    ],
+    "RIDER/DELIVERED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "RIDER/DELIVERED/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "extendInspection",
+      "reportIssue"
+    ],
+    "RIDER/CONFIRMED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "RIDER/CONFIRMED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "RIDER/ISSUE/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "RIDER/ISSUE/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "RIDER/FAILED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "RIDER/FAILED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "RIDER/CANCELLED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "RIDER/CANCELLED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "RIDER/RETURNING/SELLER": [
+      "itemReturned",
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "RIDER/RETURNING/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "RIDER/RETURNED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "RIDER/RETURNED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "COURIER_BOOKED/CREATED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/CREATED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/BOOKED/SELLER": [
+      "askCancelCourier",
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/BOOKED/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/PICKED_UP/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/PICKED_UP/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/IN_TRANSIT/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/IN_TRANSIT/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/AT_PARK/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/AT_PARK/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/OUT_FOR_DELIVERY/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/OUT_FOR_DELIVERY/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/DELIVERED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/DELIVERED/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "extendInspection",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/CONFIRMED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "COURIER_BOOKED/CONFIRMED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "COURIER_BOOKED/ISSUE/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/ISSUE/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/FAILED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "COURIER_BOOKED/FAILED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "COURIER_BOOKED/CANCELLED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "COURIER_BOOKED/CANCELLED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "COURIER_BOOKED/RETURNING/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/RETURNING/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "COURIER_BOOKED/RETURNED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "COURIER_BOOKED/RETURNED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "COURIER_PRACTICE/CREATED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/CREATED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/BOOKED/SELLER": [
+      "cancel",
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/BOOKED/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/PICKED_UP/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/PICKED_UP/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/IN_TRANSIT/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/IN_TRANSIT/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/AT_PARK/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/AT_PARK/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/OUT_FOR_DELIVERY/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/OUT_FOR_DELIVERY/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/DELIVERED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/DELIVERED/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "extendInspection",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/CONFIRMED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "COURIER_PRACTICE/CONFIRMED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "COURIER_PRACTICE/ISSUE/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/ISSUE/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/FAILED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "COURIER_PRACTICE/FAILED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "COURIER_PRACTICE/CANCELLED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "COURIER_PRACTICE/CANCELLED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "COURIER_PRACTICE/RETURNING/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/RETURNING/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "COURIER_PRACTICE/RETURNED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "COURIER_PRACTICE/RETURNED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "OWN_WAYBILL/CREATED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/CREATED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/BOOKED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/BOOKED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/PICKED_UP/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/PICKED_UP/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/IN_TRANSIT/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/IN_TRANSIT/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/AT_PARK/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/AT_PARK/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/OUT_FOR_DELIVERY/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/OUT_FOR_DELIVERY/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/DELIVERED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/DELIVERED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/CONFIRMED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "OWN_WAYBILL/CONFIRMED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "OWN_WAYBILL/ISSUE/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/ISSUE/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/FAILED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "OWN_WAYBILL/FAILED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "OWN_WAYBILL/CANCELLED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "OWN_WAYBILL/CANCELLED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "OWN_WAYBILL/RETURNING/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/RETURNING/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "OWN_WAYBILL/RETURNED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "OWN_WAYBILL/RETURNED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "BUS/CREATED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "BUS/CREATED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "BUS/BOOKED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "BUS/BOOKED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "BUS/PICKED_UP/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "BUS/PICKED_UP/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "BUS/IN_TRANSIT/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "BUS/IN_TRANSIT/BUYER": [
+      "busArrived",
+      "buyerConfirm",
+      "declineTopUp",
+      "notArrived",
+      "reportIssue"
+    ],
+    "BUS/AT_PARK/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "BUS/AT_PARK/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "BUS/OUT_FOR_DELIVERY/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "BUS/OUT_FOR_DELIVERY/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "BUS/DELIVERED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "BUS/DELIVERED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "BUS/CONFIRMED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "BUS/CONFIRMED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "BUS/ISSUE/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "BUS/ISSUE/BUYER": [
+      "buyerConfirm",
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "BUS/FAILED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "BUS/FAILED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "BUS/CANCELLED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "BUS/CANCELLED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "BUS/RETURNING/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "BUS/RETURNING/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "BUS/RETURNED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "BUS/RETURNED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "UNKNOWN/CREATED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "UNKNOWN/CREATED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "UNKNOWN/BOOKED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "UNKNOWN/BOOKED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "UNKNOWN/PICKED_UP/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "UNKNOWN/PICKED_UP/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "UNKNOWN/IN_TRANSIT/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "UNKNOWN/IN_TRANSIT/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "UNKNOWN/AT_PARK/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "UNKNOWN/AT_PARK/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "UNKNOWN/OUT_FOR_DELIVERY/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "UNKNOWN/OUT_FOR_DELIVERY/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "UNKNOWN/DELIVERED/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "UNKNOWN/DELIVERED/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "UNKNOWN/CONFIRMED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "UNKNOWN/CONFIRMED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "UNKNOWN/ISSUE/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "UNKNOWN/ISSUE/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "UNKNOWN/FAILED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "UNKNOWN/FAILED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "UNKNOWN/CANCELLED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "UNKNOWN/CANCELLED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ],
+    "UNKNOWN/RETURNING/SELLER": [
+      "paidCourierOptions",
+      "quotes",
+      "reportIssue"
+    ],
+    "UNKNOWN/RETURNING/BUYER": [
+      "declineTopUp",
+      "reportIssue"
+    ],
+    "UNKNOWN/RETURNED/SELLER": [
+      "assignRider",
+      "attachDomesticTracking",
+      "attachInternationalTracking",
+      "bookCourier",
+      "ownCourierAddress",
+      "paidCourierOptions",
+      "quotes",
+      "registerBus",
+      "requestSellerPayment",
+      "requestTopUp"
+    ],
+    "UNKNOWN/RETURNED/BUYER": [
+      "assignRider",
+      "declineTopUp",
+      "setMeetup"
+    ]
+  }
+}

@@ -5,9 +5,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:image/image.dart' as img;
+// Large and only needed when a photo is processed, so the web app fetches these on first use.
+import 'package:image/image.dart' deferred as img;
 import 'package:path_provider/path_provider.dart';
-import 'package:blurhash_dart/blurhash_dart.dart';
+import 'package:blurhash_dart/blurhash_dart.dart' deferred as blurhash;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'media_service_client.g.dart';
@@ -121,14 +122,16 @@ class MediaServiceClient {
 
 /// Consolidated Worker: Decodes ONCE, returns Metadata + BlurHash
 /// Using a 32px width for BlurHash is significantly faster and looks the same.
-({String hash, int width, int height}) _blurHashAndMetadataWorker(
+Future<({String hash, int width, int height})> _blurHashAndMetadataWorker(
   Uint8List bytes,
-) {
+) async {
+  await img.loadLibrary();
+  await blurhash.loadLibrary();
   final image = img.decodeImage(bytes);
   if (image == null) return (hash: "", width: 0, height: 0);
 
   final tinyImage = img.copyResize(image, width: 32);
-  final hash = BlurHash.encode(tinyImage, numCompX: 4, numCompY: 3).hash;
+  final hash = blurhash.BlurHash.encode(tinyImage, numCompX: 4, numCompY: 3).hash;
 
   return (hash: hash, width: image.width, height: image.height);
 }

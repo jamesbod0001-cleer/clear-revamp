@@ -1,0 +1,170 @@
+import { timingSafeEqual } from 'node:crypto';
+import type { WhatsAppInbound } from './whatsapp-support';
+
+/** WhatsApp through Termii's device API. The key travels in the body, so it only ever goes to a termii.com host. */
+export function termiiWhatsAppConfig(source: Record<string, string | undefined> = process.env) {
+  let base: URL;
+  try { base = new URL(source.WHATSAPP_TERMII_BASE_URL ?? ''); } catch { throw new Error('WHATSAPP_NOT_READY'); }
+  if (base.protocol !== 'https:' || !/^(?:[a-z0-9-]+\.)*termii\.com$/.test(base.hostname) || base.port ||
+      base.username || base.password || base.search || base.hash || !/^\/?$/.test(base.pathname)) throw new Error('WHATSAPP_NOT_READY');
+  const key = source.WHATSAPP_API_KEY?.trim();
+  const device = source.WHATSAPP_PHONE_NUMBER_ID ?? '';
+  if (!key || key === 'not-used-in-testing' || /\s/.test(key) || !/^[A-Za-z0-9-]{8,64}$/.test(device)) throw new Error('WHATSAPP_NOT_READY');
+  return { base: base.origin, key, device, template: source.WHATSAPP_OTP_TEMPLATE ?? '' };
+}
+
+async function post(path: string, body: Record<string, unknown>, request: typeof fetch) {
+  let response: Response;
+  try {
+    response = await request(path, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch { throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED'); }
+  return response;
+}
+async function accepted(response: Response) {
+  let result: any;
+  try { result = await response.json(); } catch { throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED'); }
+  const id = result?.message_id_str ?? result?.message_id;
+  if (result?.code !== 'ok' || (typeof id !== 'string' && typeof id !== 'number') || !String(id).trim()) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
+  return { messageId: `termii:${String(id).slice(0, 200)}` }; // Accepted by Termii, not proof the phone received it.
+}
+
+/** A login code through an approved WhatsApp authentication template set up in Termii. */
+export async function sendTermiiWhatsAppOtp(to: string, code: string,
+  source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch) {
+  if (source.WHATSAPP_OTP_ENABLED !== 'true') throw new Error('WHATSAPP_NOT_READY');
+  const c = termiiWhatsAppConfig(source);
+  if (!/^[A-Za-z0-9-]{4,64}$/.test(c.template)) throw new Error('WHATSAPP_NOT_READY');
+  if (!/^\+[1-9]\d{7,14}$/.test(to) || !/^\d{6}$/.test(code)) throw new Error('WHATSAPP_OTP_INVALID');
+  const response = await post(`${c.base}/api/send/template`, {
+    api_key: c.key, device_id: c.device, template_id: c.template, phone_number: to.slice(1), data: { otp: code },
+  }, request);
+  // Do not retry automatically: a timeout can come after Termii accepted the message.
+  if (!response.ok) throw new Error(`WHATSAPP_DELIVERY_REJECTED_${response.status}`);
+  return accepted(response);
+}
+
+/** A free-text support reply. WhatsApp allows these only within 24 hours of the customer's last message. */
+export async function sendTermiiWhatsAppSupport(to: string, text: string, _callback: string,
+  source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch) {
+  if (source.WHATSAPP_SUPPORT_ENABLED !== 'true') throw new Error('WHATSAPP_SUPPORT_NOT_READY');
+  const c = termiiWhatsAppConfig(source);
+  if (!/^\+[1-9]\d{7,14}$/.test(to) || !text.trim() || text.length > 4096) throw new Error('WHATSAPP_REPLY_INVALID');
+  const response = await post(`${c.base}/api/whatsapp/freeform`,
+    { api_key: c.key, device_id: c.device, phone_number: to.slice(1), content: text, preview_url: false }, request);
+  if (!response.ok) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
+  return accepted(response);
+}
+
+/** Termii posts to the URL saved in its console, so that URL carries a long random token instead of a signature. */
+export function termiiWebhookAllowed(token: string | undefined, expected: string | undefined) {
+  if (!expected || expected.length < 32 || !token) return false;
+  const a = Buffer.from(token), b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// Termii writes times like "2026-12-01 10:09:13". Without a zone they are read as Lagos time, which can only
+// make the reply window close early, never late.
+function receivedAt(value: unknown, now: number) {
+  if (typeof value === 'string' && /^\d{10,13}$/.test(value.trim())) value = Number(value);
+  if (typeof value === 'number' && Number.isFinite(value)) value = new Date(value < 1e12 ? value * 1000 : value).toISOString();
+  if (typeof value !== 'string' || !value.trim()) return new Date(now).toISOString();
+  const text = value.trim().replace(' ', 'T');
+  const parsed = Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/.test(text) ? text : `${text}+01:00`);
+  if (!Number.isFinite(parsed)) return new Date(now).toISOString();
+  if (parsed < now - 90 * 86400000) return null;
+  return new Date(Math.min(parsed, now)).toISOString();
+}
+
+/** Only WhatsApp messages to Cleer's own device. Delivery reports and SMS are ignored. */
+export function parseTermiiEvents(payload: any, account: string, device: string, now = Date.now()) {
+  const messages: WhatsAppInbound[] = [];
+  if (!account || !/^[A-Za-z0-9-]{8,64}$/.test(device)) throw new Error('WHATSAPP_NOT_READY');
+  for (const e of Array.isArray(payload) ? payload : [payload]) {
+    if (!e || e.type !== 'inbound') continue;
+    const channel = typeof e.channel === 'string' ? e.channel.toLowerCase() : '';
+    if (!channel.includes('whatsapp') && e.receiver !== device) continue;
+    // Termii's WhatsApp events use camelCase (from, waId, messageId, receivedAt); its SMS-style docs use snake_case.
+    let digits = String(e.waId ?? e.from ?? e.sender ?? '').replace(/\D/g, '');
+    if (digits.startsWith('0')) digits = `234${digits.slice(1)}`;
+    const id = e.messageId ?? e.message_id ?? e.id;
+    const at = receivedAt(e.receivedAt ?? e.received_at, now);
+    if (!/^[1-9]\d{7,14}$/.test(digits) || (typeof id !== 'string' && typeof id !== 'number') || !String(id).trim() ||
+        String(id).length > 200 || !at) continue;
+    const raw = typeof e.message === 'string' ? e.message : e.message?.text?.body ?? e.message?.body ?? e.message?.text;
+    const choice = typeof raw === 'string' ? termiiChoice(raw) : null;
+    const said = choice ? choice.title : raw;
+    const body = typeof said === 'string' && said.trim() ? said.slice(0, 4096)
+      : '[Message without text received. Ask the customer to describe it in text; attachments are not imported.]';
+    const name = typeof e.senderName === 'string' && e.senderName.trim() ? e.senderName.trim().slice(0, 100) : 'WhatsApp customer';
+    messages.push({ id: `termii:${id}`, accountId: account, phoneId: device, address: `+${digits}`, name, text: body, at,
+      ...(choice ? { choiceId: choice.id } : {}) });
+  }
+  return { messages, statuses: [] };
+}
+
+/** Termii hands a tapped button or list row over as text: "Type: button_reply | Title: Yes | ID: wa_yes" (seen 2026-12-01). */
+export function termiiChoice(text: string): { id: string; title: string } | null {
+  const m = /^Type:\s*(?:button_reply|list_reply)\s*\|\s*Title:\s*(.*?)\s*\|\s*ID:\s*([A-Za-z0-9_:.-]{1,200})\s*(?:\||$)/.exec(text.trim());
+  return m ? { id: m[2], title: m[1].slice(0, 100) || m[2] } : null;
+}
+
+export type WhatsAppOption = { id: string; title: string; description?: string };
+/** A picture with the text as its caption, for the few messages that carry Cleer branding. */
+export type WhatsAppImage = { kind: 'image'; url: string };
+/** Buttons (up to 3) or a list (up to 10 rows), in the request shape Termii accepted on 2026-12-01. */
+export type WhatsAppInteractive =
+  | { kind: 'buttons'; body: string; header?: string; footer?: string; options: WhatsAppOption[] }
+  | { kind: 'list'; body: string; button: string; footer?: string; sections: { title: string; options: WhatsAppOption[] }[] };
+
+const cut = (s: string, n: number) => s.length > n ? `${s.slice(0, n - 1)}…` : s;
+export function termiiInteractiveBody(m: WhatsAppInteractive) {
+  if (m.kind === 'buttons') {
+    if (!m.options.length || m.options.length > 3) throw new Error('WHATSAPP_REPLY_INVALID');
+    return { type: 'interactive', interactive_type: 'button', ...(m.header ? { header_text: cut(m.header, 60) } : {}),
+      body_text: cut(m.body, 1024), ...(m.footer ? { footer_text: cut(m.footer, 60) } : {}),
+      buttons: m.options.map(o => ({ id: o.id, title: cut(o.title, 20) })) };
+  }
+  const rows = m.sections.reduce((n, s) => n + s.options.length, 0);
+  if (!rows || rows > 10) throw new Error('WHATSAPP_REPLY_INVALID');
+  return { type: 'interactive', interactive_type: 'list', body_text: cut(m.body, 1024), button_text: cut(m.button, 20),
+    ...(m.footer ? { footer_text: cut(m.footer, 60) } : {}),
+    sections: m.sections.map(s => ({ title: cut(s.title, 24), rows: s.options.map(o => ({ id: o.id, title: cut(o.title, 24),
+      ...(o.description ? { description: cut(o.description, 72) } : {}) })) })) };
+}
+
+/** A reply with buttons or a list. Same 24-hour rule and acceptance check as a text reply. */
+export async function sendTermiiWhatsAppInteractive(to: string, message: WhatsAppInteractive,
+  source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch) {
+  if (source.WHATSAPP_SUPPORT_ENABLED !== 'true') throw new Error('WHATSAPP_SUPPORT_NOT_READY');
+  const c = termiiWhatsAppConfig(source);
+  if (!/^\+[1-9]\d{7,14}$/.test(to)) throw new Error('WHATSAPP_REPLY_INVALID');
+  const response = await post(`${c.base}/api/whatsapp/freeform`,
+    { api_key: c.key, device_id: c.device, phone_number: to.slice(1), ...termiiInteractiveBody(message) }, request);
+  if (!response.ok) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
+  return accepted(response);
+}
+
+/** A branded picture with the message as its caption (links in a caption are tappable). Same rules as a text reply. */
+export async function sendTermiiWhatsAppImage(to: string, mediaUrl: string, caption: string,
+  source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch) {
+  if (source.WHATSAPP_SUPPORT_ENABLED !== 'true') throw new Error('WHATSAPP_SUPPORT_NOT_READY');
+  const c = termiiWhatsAppConfig(source);
+  if (!/^\+[1-9]\d{7,14}$/.test(to) || !/^https:\/\/[^\s]+\.(png|jpe?g)$/i.test(mediaUrl) || caption.length > 1024) throw new Error('WHATSAPP_REPLY_INVALID');
+  const response = await post(`${c.base}/api/whatsapp/freeform`,
+    { api_key: c.key, device_id: c.device, phone_number: to.slice(1), type: 'image', media_url: mediaUrl, caption }, request);
+  if (!response.ok) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
+  return accepted(response);
+}
+
+/** An approved template. The only kind of message WhatsApp allows outside the 24-hour window. */
+export async function sendTermiiWhatsAppTemplate(to: string, templateId: string, data: Record<string, string>,
+  source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch) {
+  const c = termiiWhatsAppConfig(source);
+  if (!/^\+[1-9]\d{7,14}$/.test(to) || !/^[A-Za-z0-9-]{4,64}$/.test(templateId)) throw new Error('WHATSAPP_REPLY_INVALID');
+  const clean = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v).replace(/[\n\t]+/g, ' ').replace(/ {4,}/g, '   ').slice(0, 300)]));
+  const response = await post(`${c.base}/api/send/template`,
+    { api_key: c.key, device_id: c.device, template_id: templateId, phone_number: to.slice(1), data: clean }, request);
+  if (!response.ok) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
+  return accepted(response);
+}

@@ -8,7 +8,9 @@
     "test": "test"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "typecheck:backend": "node scripts/check-backend-types.mjs",
+    "test:backend": "tsx --test amplify/functions/shared/*.test.ts && TSX_TSCONFIG_PATH=amplify/tests/tsconfig.json tsx --test amplify/tests/*.test.ts",
+    "test": "npm run typecheck:backend && npm run test:backend"
   },
   "repository": {
     "type": "git",
@@ -25,9 +27,11 @@
   "devDependencies": {
     "@aws-amplify/backend": "^1.22.0",
     "@aws-amplify/backend-cli": "^1.8.2",
+    "@aws-appsync/utils": "^2.1.1",
     "@aws-lambda-powertools/logger": "^2.33.0",
-    "@types/aws-lambda": "^8.10.161",
-    "@types/node": "^25.6.0",
+    "@types/aws-lambda": "^8.10.164",
+    "@types/node": "^25.9.9",
+    "@types/pdfkit": "^0.17.7",
     "aws-cdk-lib": "^2.250.0",
     "constructs": "^10.6.0",
     "esbuild": "^0.28.0",
@@ -35,11 +39,20 @@
     "typescript": "^6.0.3"
   },
   "dependencies": {
+    "@anthropic-ai/bedrock-sdk": "^1.1.0",
+    "@aws-crypto/client-node": "^5.0.2",
+    "@aws-sdk/client-cognito-identity-provider": "^3.1161.0",
     "@aws-sdk/client-dynamodb": "^3.1032.0",
     "@aws-sdk/client-pinpoint": "^3.1070.0",
+    "@aws-sdk/client-s3": "^3.1161.0",
+    "@aws-sdk/client-secrets-manager": "3.1050.0",
+    "@aws-sdk/client-sesv2": "^3.1161.0",
+    "@aws-sdk/client-sns": "^3.1161.0",
     "@aws-sdk/lib-dynamodb": "^3.1032.0",
+    "@aws-sdk/s3-request-presigner": "^3.1161.0",
     "@aws-sdk/util-dynamodb": "^3.996.2",
     "aws-amplify": "^6.16.4",
-    "aws-cdk": "^2.1118.2"
+    "aws-cdk": "^2.1118.2",
+    "pdfkit": "^0.20.2"
   }
 }

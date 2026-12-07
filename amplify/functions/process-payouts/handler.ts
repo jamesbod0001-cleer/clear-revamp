@@ -1,269 +1,490 @@
-// amplify/functions/process-payouts/handler.ts
+import { advanceSellerPayments } from '../shared/delivery-seller-payment';
+import { isLateBookingSettlement } from '../shared/booking-no-show';
+// amplify/functions/process-payouts/handler.ts — v5 full replacement
+// Adds: SPLIT dispute decisions (pay pct%, refund the rest), payout-name check (account must be in the seller's
+// legal/business name), and a hold after 3 failed attempts (finance retries from the admin console).
 
+import { advanceRiderFees, riderServiceDelivered } from '../shared/rider-payments';
+import { collaboratorIsVerified, collaboratorPayoutAmounts, collaboratorPayoutReference, collaboratorPayoutsComplete, isCollaboratorSettlement } from '../shared/collaborator-payouts';
+import { sellerPayoutDestination } from '../shared/seller-checkout';
+import { moneyUpdate, settleMoneyFailure, settlePayout } from '../shared/payment-settlement';
+import { reserveOutflow } from '../shared/outflow-reservations';
+import { feeShares } from '../shared/level-perks';
+import { itemAmountOf, deliveryFeeOf, deliverySpentOf, payoutSendCost, refundSendCost, refundSendCostOfSent } from '../shared/rules';
+import { advanceTopUps } from '../shared/delivery-topup';
+import { buyerChargesOf } from '../shared/delivery-charges';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/process-payouts';
 import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
-import { getAccessToken, getBaseUrl } from "../shared/flutterwave.client";
+import { getAccessToken, getBaseUrl, createRefund, resolveAccountName } from "../shared/flutterwave.client";
+import { payoutNameVerdict } from '../shared/payout-name';
+import { createActivityRecord } from '../shared/activity.utils';
+import { applyFeeRecoveries } from '../shared/cancel';
+import { formatCurrency, plainMoney } from '../shared/currency.utils';
+import { canPayOut, partiesAreDistinct, verifyAgreementFunding, type ProviderCharge } from '../shared/funding-check';
+import { createFundingDeps, listPayouts } from '../shared/funding-deps';
+import { listAll } from '../shared/list-all';
+import { isDefiniteFailure } from '../shared/payout-outcome';
 
 const logger = new Logger({ serviceName: "process-payouts-sweeper" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
-function generateReference(entityType: string, id: string, retryCount: number = 0): string {
-    const cleanId = id.replace(/[^a-zA-Z0-9]/g, '');
-    const prefix = entityType === 'MILESTONE' ? 'MLS' : 'AGR';
-    const shortId = cleanId.length > 28 ? cleanId.substring(0, 28) : cleanId;
-    const retrySuffix = retryCount > 0 ? `-R${retryCount}` : '';
-    return `${prefix}-${shortId}${retrySuffix}`;
+const MAX_ATTEMPTS = 3;
+// A refused transfer is not sent again at once: a bank or rail that is down needs time to come back.
+const RETRY_WAIT_MS = [15 * 60_000, 60 * 60_000];
+const TRANSFER_TIMEOUT_MS = 30_000;
+
+function generateReference(entityType: string, id: string, retryCount = 0): string {
+  const cleanId = id.replace(/[^a-zA-Z0-9]/g, '');
+  const prefix = entityType === 'MILESTONE' ? 'MLS' : 'AGR';
+  const shortId = cleanId.length > 28 ? cleanId.substring(0, 28) : cleanId;
+  return `${prefix}-${shortId}${retryCount > 0 ? `-R${retryCount}` : ''}`;
 }
 
-async function createAndExecutePayout(
-    entityType: 'AGREEMENT' | 'MILESTONE',
-    entityId: string,
-    agreementId: string,
-    amount: number,
-    currency: string,
-    participants: string[],
-    destination: any,
-    flwBaseUrl: string,
-    flwToken: string,
-    businessEnv: string
-) {
+import { payoutReviewGate } from '../shared/payout-review';
+import { holdForNewBank, newBankHoldEndsMs } from '../shared/new-bank-hold';
+const round2 = (n: number) => Math.round(n * 100) / 100;
+export const splitOf = (statusReason?: string | null) => {
+  const m = /^SPLIT:(\d{1,2})$/.exec(statusReason ?? '');
+  return m ? Math.min(90, Math.max(10, parseInt(m[1], 10))) : null;
+};
 
-    let existingPayouts;
-    if (entityType === 'MILESTONE') {
-        const { data } = await client.models.Payout.list({
-            filter: { milestoneId: { eq: entityId } }
-        });
-        existingPayouts = data;
-    } else {
-        const { data } = await client.models.Payout.list({
-            filter: { agreementId: { eq: agreementId } }
-        });
-        existingPayouts = data?.filter(p => !p.milestoneId);
+async function hold(agreementId: string, reason: string, summary: string, userId?: string | null, sellerText?: string) {
+  await client.models.Agreement.update({ id: agreementId, payoutHold: true, payoutHoldReason: reason, lastUpdatedBy: 'PAYOUT_SWEEPER' });
+  await client.models.ExceptionCase.create({ kind: reason === 'NAME_MISMATCH' ? 'NAME_MISMATCH' : 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId, userId, summary,
+    suggestedAction: reason === 'NAME_MISMATCH' ? 'Compare the bank’s name with the seller’s verified name on the transaction. Same person: use “Accept this bank name”. Different person: ask the seller for an account in their own name, then “Change payout account”.' : 'Check the bank/account, then press “Retry payout” on the transaction', createdAt: new Date().toISOString() });
+  if (userId) await createActivityRecord(client, userId, 'PAYMENT', reason === 'NAME_MISMATCH' ? 'Payout on hold' : 'Payout delayed',
+    sellerText ?? (reason === 'NAME_MISMATCH' ? 'Your payout account name doesn’t match your verified name. Open the deal and tap “Use another account” to choose an account in your own name (add one in Profile → Payout account first if needed).' : 'We couldn’t complete your payout. Our team is on it — your money is safe.'), agreementId);
+}
+
+const ACCOUNT_GONE_TEXT = 'The bank account for this payout is no longer saved. Open the deal and tap “Use another account” to choose where to be paid. Your money is safe.';
+
+/** Payouts must go to an account in the seller's own verified name (or verified business name). */
+async function nameAllowed(sellerId: string | null | undefined, accountName: string, destination?: any) {
+  if (!sellerId) return { ok: false, score: 0 };
+  // Keep what the bank said, so staff can compare it with the verified name and accept it if it is the same person.
+  if (destination && destination.bankResolvedName !== accountName) {
+    await client.models.PayoutDestination.update({ accountNumber: destination.accountNumber, bankCode: destination.bankCode, bankResolvedName: accountName } as any).catch(() => undefined);
+  }
+  const { data: u } = await client.models.User.get({ id: sellerId });
+  if (!u) return { ok: false, score: 0 };
+  // Staff accepted this exact bank name for this account (admin action payout.acceptName, two people). If the bank
+  // later returns a different name, the acceptance no longer applies.
+  const { ok, score } = payoutNameVerdict(u, accountName, destination?.userId === sellerId ? destination.nameAcceptedName : null);
+  return { ok, score };
+}
+
+/** The transfer may have gone through. The PENDING row stops any resend; staff get a case at once, not a day later. */
+async function flagUnknownPayout(agreement: any, reference: string, userId: string | null | undefined, detail: Record<string, unknown>) {
+  logger.error('PAYOUT_AMBIGUOUS', { reference, agreementId: agreement.id, ...detail });
+  try {
+    const made = await client.models.ExceptionCase.create({ id: `PAYOUT-UNKNOWN-${reference}`, kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId: agreement.id, userId,
+      summary: `Payout outcome unknown: ${reference}`,
+      suggestedAction: 'Look up this transfer reference in Flutterwave before doing anything: the money may have been sent. Do not send it again.', createdAt: new Date().toISOString() });
+    if (!made.errors?.length && userId) await createActivityRecord(client, userId, 'PAYMENT', 'Payout being confirmed',
+      'The bank has not confirmed your payout yet. Our team is checking it. Your money is safe.', agreement.id);
+  } catch (error) { logger.error('Could not record unknown payout outcome', { reference, error }); }
+}
+
+/** Agreement rows are client-writable, so a payout needs a provider-verified charge behind it. */
+async function fundingGate(agreement: any, amount: number, token: string, businessEnv: string, observedPayouts?: any[]): Promise<{ charge: ProviderCharge } | { blocked: string }> {
+  if (!partiesAreDistinct(agreement)) return { blocked: 'SENDER_IS_RECIPIENT' };
+  const funding = await verifyAgreementFunding(agreement, createFundingDeps(client, token, businessEnv));
+  if (!funding.ok) return { blocked: funding.reason };
+  const prior = observedPayouts ?? await listPayouts(client, agreement.id);
+  const refunds = await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: agreement.id } }, nextToken }));
+  const refunded = refunds.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((sum, r) => sum + r.amount, 0);
+  return canPayOut(amount, prior, agreement.amount, (funding.charge.amount as number) - refunded) ? { charge: funding.charge } : { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
+}
+
+/**
+ * A payout that is waiting for a safety check says so to the seller, once (a fixed id), so a silent wait never looks
+ * like lost money.
+ */
+async function tellSellerOnce(agreement: any, entityId: string, kind: string, title: string, body: string) {
+  if (!agreement.recipientId) return;
+  try {
+    await createActivityRecord(client, agreement.recipientId, 'PAYMENT', title, body, agreement.id, undefined, undefined,
+      `payout-wait-${kind}-${entityId}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120));
+  } catch { /* a notice never blocks a payout sweep */ }
+}
+
+/**
+ * When this person's payouts may start (ms; 0 = no wait). A payout account they saved in the last 24 hours holds
+ * their payouts like any other new bank: the hold is written to their account here, where payouts are sent, because
+ * the app saves a payout account with no server code in between. A hold that cannot be saved still holds this run.
+ */
+async function payoutHoldEndsMs(user: any, destination: any): Promise<number> {
+  const existing = Date.parse(user?.firstPayoutHoldUntil ?? '') || 0;
+  const fromBank = newBankHoldEndsMs(destination, user?.id);
+  if (fromBank <= existing || fromBank <= Date.now()) return existing;
+  try { return await holdForNewBank(client, user.id, fromBank, user); } catch (error) { logger.error('New bank hold not saved', { userId: user.id, error }); return fromBank; }
+}
+
+async function blockPayout(agreement: any, reason: string, milestoneId?: string) {
+  logger.error('PAYOUT_BLOCKED', { reason, agreementId: agreement.id, milestoneId });
+  await hold(agreement.id, 'PAYOUT_FAILED', `Payout blocked: ${reason}`, agreement.recipientId);
+}
+
+async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', entityId: string, agreement: any, amount: number, participants: string[], destination: any, flwBaseUrl: string, flwToken: string, businessEnv: string, verifiedChargeAmount: number, payeeId?: string, feeBase?: number) {
+  // v6 · 24h hold on the first payout to a new payout bank (bank check / bank change). Skipped this run; retried next sweep.
+  if (agreement.recipientId) {
+    const { data: seller } = await client.models.User.get({ id: agreement.recipientId });
+    const holdEnds = await payoutHoldEndsMs(seller, destination);
+    if (holdEnds > Date.now()) {
+      await tellSellerOnce(agreement, entityId, 'newbank', 'Payout waiting: new bank account',
+        `Your first payout to a new bank account waits 24 hours as a safety check. It will be sent after ${new Date(holdEnds).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', weekday: 'short', hour: 'numeric', minute: '2-digit' })}. You don't need to do anything.`);
+      return false;
     }
+    if (seller?.accountStatus === 'FROZEN' || seller?.accountStatus === 'CLOSED') { await blockPayout(agreement, `SELLER_${seller.accountStatus}`); return false; }
+  }
+  const agreementId = agreement.id;
+  // Large payouts wait for an ops check (spec money safety). Skipped this run; retried next sweep once the case is resolved.
+  if (await payoutReviewGate(client, { entityType, entityId, agreementId, amount, userId: agreement.recipientId }) === 'WAIT') {
+    await tellSellerOnce(agreement, entityId, 'review', 'Payout being checked',
+      'Large payouts get a quick safety check by the Cleer team before they are sent. Your money is safe. We will tell you as soon as it is on its way. You don\'t need to do anything.');
+    return false;
+  }
+  const all = await listPayouts(client, agreementId);
+  const relevant = entityType === 'MILESTONE' ? all.filter(p => p.milestoneId === entityId) : all.filter(p => !p.milestoneId);
+  const existing = payeeId ? relevant.filter(p => p.payeeId === payeeId) : relevant;
 
-    // If a PENDING or SUCCESSFUL payout already exists, DO NOT pay them again!
-    const alreadyProcessing = existingPayouts?.some(p => p.status === 'PENDING' || p.status === 'SUCCESSFUL');
-    if (alreadyProcessing) {
-        logger.info(`Idempotency Check: Payout already exists and is processing for ${entityType} ${entityId}. Skipping.`);
-        return true; // Return true so the loop cleanly moves on
-    }
-
-    const failedCount = existingPayouts?.filter(p => p.status === 'FAILED').length || 0;
-    const safeReference = generateReference(entityType, entityId, failedCount);
-
-    const payoutPayload: any = {
-        agreementId: agreementId,
-        reference: safeReference,
-        amount: amount,
-        currency: currency,
-        status: 'PENDING',
-        participants: participants,
-        recipientAccountNumber: destination.accountNumber,
-        recipientBankCode: destination.bankCode
-    };
-
-    if (entityType === 'MILESTONE') {
-        payoutPayload.milestoneId = entityId;
-    }
-
-    const { data: payout, errors: payoutErrors } = await client.models.Payout.create(payoutPayload);
-
-    if (payoutErrors || !payout) {
-        logger.error(`Failed to create Payout record for ${entityType}: ${entityId}`, { errors: payoutErrors });
-        return false;
-    }
-
-    // Setup Headers conditionally based on environment
-    const requestHeaders: any = {
-        'Authorization': `Bearer ${flwToken}`,
-        'Content-Type': 'application/json'
-    };
-
-    // Inject the Scenario Key to force webhooks during Sandbox testing
-    if (businessEnv !== 'prod') {
-        requestHeaders['X-Scenario-Key'] = 'scenario:successful';
-    }
-
-    const response = await fetch(`${flwBaseUrl}/direct-transfers`, {
-        method: 'POST',
-        headers: requestHeaders,
-        body: JSON.stringify({
-            action: "instant",
-            type: "bank",
-            reference: safeReference,
-            payment_instruction: {
-                source_currency: currency,
-                destination_currency: currency,
-                amount: { applies_to: "destination_currency", value: amount },
-                recipient: {
-                    bank: {
-                        account_number: destination.accountNumber,
-                        code: destination.bankCode
-                    }
-                }
-            }
-        })
-    });
-
-    const responseData = await response.json();
-
-    if (!response.ok || responseData.status === 'failed') {
-        const flwErrorCode = responseData?.error?.code || response.status.toString();
-        const flwErrorMessage = responseData?.error?.message || responseData?.message || 'Payout failed to initiate';
-
-        await client.models.Payout.update({
-            id: payout.id,
-            status: 'FAILED',
-            failureReason: `[${flwErrorCode}] ${flwErrorMessage}`
-        });
-
-        logger.error(`Flutterwave rejected transfer for ${entityType} ${entityId}: ${flwErrorMessage}`);
-        return false;
-    }
-
-    await client.models.Payout.update({
-        id: payout.id,
-        flutterwaveId: responseData.data?.id
-    });
-
-    logger.info(`Successfully initiated transfer for ${entityType}: ${entityId}`);
+  if (existing.some(p => p.status === 'PENDING' || p.status === 'SUCCESSFUL')) {
+    logger.info(`Payout already processing/complete for ${entityType} ${entityId}`);
     return true;
+  }
+  const failedCount = existing.filter(p => p.status === 'FAILED').length;
+  if (relevant.filter(p => p.status === 'FAILED').length - (agreement.payoutAttemptsBase ?? 0) >= MAX_ATTEMPTS) {
+    await hold(agreementId, 'PAYOUT_FAILED', `${MAX_ATTEMPTS} payout attempts failed: ${existing.at(-1)?.failureReason ?? 'unknown'}`, agreement.recipientId);
+    return false;
+  }
+  const failed = relevant.filter(p => p.status === 'FAILED');
+  const sinceRetry = failed.length - (agreement.payoutAttemptsBase ?? 0);
+  if (sinceRetry > 0) {
+    const lastFailedAt = Math.max(...failed.map(p => Date.parse(p.updatedAt ?? p.createdAt)).filter(Number.isFinite));
+    if (Date.now() - lastFailedAt < RETRY_WAIT_MS[Math.min(sinceRetry, RETRY_WAIT_MS.length) - 1]) return false;
+  }
+
+  // v7 · take any gateway fees Cleer refunded to buyers because this seller was at fault (shared/cancel.ts). Safe on retries.
+  // Fee sharing is based on the agreed gross amount, before recovering debts from other transactions.
+  // `feeBase` is the whole escrow when it holds a courier fee too: the seller's share of the fee is on all of it.
+  const sellerFee = payeeId ? 0 : feeShares(feeBase ?? amount, agreement.feeBearer, agreement.feeWaived).seller;
+  const recovery = payeeId && payeeId !== agreement.recipientId ? { deduct: 0, ids: [] } :
+    await applyFeeRecoveries(client, agreement.recipientId, agreementId, amount - sellerFee, `${entityType}:${entityId}`);
+  if (recovery.deduct > 0) { logger.info(`Fee recovery ₦${recovery.deduct} from ${agreementId}`, { ids: recovery.ids }); amount = Math.round((amount - recovery.deduct) * 100) / 100; }
+
+  // If the seller agreed to carry some of the gateway fee, it comes out of their payout.
+  amount = Math.round((amount - sellerFee) * 100) / 100;
+
+  // The bank's charge for sending this transfer comes out of it, so it never lands on Cleer. Each transfer actually
+  // sent carries its own charge: every stage of a staged deal and every share of a split payout.
+  const sendCost = payoutSendCost(amount);
+  if (!(amount > sendCost)) {
+    await hold(agreementId, 'PAYOUT_FAILED',
+      `Payout too small to send: ${plainMoney(Math.max(0, amount), agreement.currency)} is left after fees and money owed, and the bank transfer charge is ${plainMoney(sendCost, agreement.currency)}. Nothing was sent. Settle it with the seller by hand, or pay it with their next payout.`,
+      payeeId ?? agreement.recipientId,
+      `This payout is ${plainMoney(Math.max(0, amount), agreement.currency)}, which does not cover the ${plainMoney(sendCost, agreement.currency)} bank transfer charge, so it was not sent. Our team will contact you. Your money is safe.`);
+    return false;
+  }
+  amount = Math.round((amount - sendCost) * 100) / 100;
+
+  const reference = payeeId ? collaboratorPayoutReference(agreementId, payeeId, failedCount) :
+    generateReference(entityType, entityId, failedCount);
+  // The reference doubles as the row id: create fails if it exists, so only one run can send this payment.
+  const { data: payout, errors } = await reserveOutflow(client, 'Payout', {
+    id: reference, agreementId, reference, amount, currency: agreement.currency, status: 'PENDING', participants,
+    // The bank transfer charge taken from this payout (the seller pays it).
+    fee: sendCost,
+    lastUpdatedBy: 'SYSTEM:PAYOUT_SWEEPER',
+    recipientAccountNumber: destination.accountNumber, recipientBankCode: destination.bankCode,
+    ...(payeeId ? { payeeId } : {}),
+    ...(entityType === 'MILESTONE' ? { milestoneId: entityId } : {}),
+    narration: splitOf(agreement.statusReason) ? `Cleer split settlement ${agreement.shortCode}` : `Cleer ${agreement.shortCode}`,
+  }, verifiedChargeAmount);
+  if (errors?.includes('ALREADY_RESERVED')) return true;
+  if (errors || !payout) { logger.error('Could not claim payout, not sending', { reference, errors }); return false; }
+
+  const headers: Record<string, string> = { Authorization: `Bearer ${flwToken}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': reference };
+  if (businessEnv !== 'prod') headers['X-Scenario-Key'] = 'scenario:successful';
+  let res: Response;
+  let body: any;
+  try {
+    res = await fetch(`${flwBaseUrl}/direct-transfers`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ action: 'instant', type: 'bank', reference, payment_instruction: {
+        source_currency: agreement.currency, destination_currency: agreement.currency,
+        amount: { applies_to: 'destination_currency', value: amount },
+        recipient: { bank: { account_number: destination.accountNumber, code: destination.bankCode } },
+      } }),
+      signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
+    });
+    body = await res.json().catch(() => null);
+  } catch (error) {
+    await flagUnknownPayout(agreement, reference, payeeId ?? agreement.recipientId, { error });
+    return false;
+  }
+  if (!res.ok || body?.status === 'failed') {
+    if (!isDefiniteFailure(res.status, body)) {
+      await flagUnknownPayout(agreement, reference, payeeId ?? agreement.recipientId, { httpStatus: res.status });
+      return false;
+    }
+    const code = body?.error?.code || String(res.status), msg = body?.error?.message || body?.message || 'Payout failed to initiate';
+    await settleMoneyFailure(client, 'Payout', payout.id, 'FAILED', `[${code}] ${msg}`, 'SYSTEM:PAYOUT_SWEEPER');
+    logger.error(`Transfer rejected for ${entityType} ${entityId}: ${msg}`);
+    return false;
+  }
+  if (typeof body?.data?.id !== 'string') { await flagUnknownPayout(agreement, reference, payeeId ?? agreement.recipientId, { httpStatus: res.status }); return false; }
+  const linked = await client.models.Payout.update({ id: payout.id, flutterwaveId: body.data.id });
+  if (linked.errors?.length) throw new Error('Provider transfer ID could not be saved');
+  // The seller sees what was sent and what the bank charge was. A fixed id, so a repeat run says it once.
+  const paidTo = payeeId ?? agreement.recipientId;
+  if (paidTo && sendCost > 0) {
+    try {
+      await createActivityRecord(client, paidTo, 'PAYMENT', 'Payout sent',
+        `${plainMoney(amount, agreement.currency)} sent to your bank account. ${plainMoney(sendCost, agreement.currency)} bank transfer charge taken.`,
+        agreementId, formatCurrency(amount, agreement.currency), agreement.description ?? undefined,
+        `payout-sent-${reference}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120));
+    } catch { /* a notice never fails a payout that was sent */ }
+  }
+  return true;
+}
+
+async function payCollaborators(a: any, prior: any[], flwBaseUrl: string, token: string, businessEnv: string) {
+  if (collaboratorPayoutsComplete(a, prior)) {
+    await settlePayout(client, prior.find(p => p.payeeId && p.status === 'SUCCESSFUL').id, 'SYSTEM:PAYOUT_SWEEPER');
+    return;
+  }
+  if (prior.some(p => p.status === 'PENDING')) return;
+  const unpaid = collaboratorPayoutAmounts(a).filter(part =>
+    !prior.some(p => p.payeeId === part.id && p.status === 'SUCCESSFUL'));
+  const ready: Array<{ part: typeof unpaid[number]; destination: any }> = [];
+  for (const part of unpaid) {
+    const isSeller = part.id === a.recipientId;
+    const { data: payee, errors } = await client.models.User.get({ id: part.id });
+    if (errors?.length) throw new Error('Payout recipient lookup failed');
+    const destination = isSeller
+      ? (await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode })).data
+      : await sellerPayoutDestination(client, part.id);
+    if (await payoutHoldEndsMs(payee, destination) > Date.now()) return;
+    if (!part.meetsMinimum || !destination || destination.currency !== 'NGN' || destination.userId !== part.id ||
+      (!isSeller && !collaboratorIsVerified(payee))) {
+      await blockPayout(a, 'SPLIT_PAYEE_NOT_READY');
+      return;
+    }
+    const bankName = await resolveAccountName(destination.accountNumber, destination.bankCode, token, businessEnv);
+    if (!(await nameAllowed(part.id, bankName, destination)).ok) {
+      await hold(a.id, 'NAME_MISMATCH', isSeller ? 'The seller’s payout bank name does not match.' :
+        'A collaborator’s payout bank name does not match. Check their latest payout account before retrying.', part.id);
+      return;
+    }
+    ready.push({ part, destination });
+  }
+  if (!ready.length) return;
+  const gate = await fundingGate(a, round2(unpaid.reduce((sum, part) => sum + part.amount, 0)), token, businessEnv, prior);
+  if ('blocked' in gate) { await blockPayout(a, gate.blocked); return; }
+  // Wait for each provider confirmation before sending the next share. Retrying one payee never resends a settled share.
+  const { part, destination } = ready[0];
+  await createAndExecutePayout('AGREEMENT', a.id, a, part.amount,
+    part.id === a.recipientId ? a.participants : [part.id],
+    destination, flwBaseUrl, token, businessEnv, gate.charge.amount as number, part.id);
+}
+
+/**
+ * Settles what is owed back to the buyer at release: their share of a SPLIT decision, or a courier fee that was held
+ * and never used, less any courier charges they owe and the bank's charge for sending it (the same tiers as a payout).
+ * The refund amount is fixed by the first attempt, so a later sweep can never work out a different figure. The buyer's
+ * side counts as settled, and the charges kept from it as taken, in one write once the provider has the refund.
+ * Returns the courier charges kept in this settlement, or null while the seller must not be paid yet.
+ */
+async function settleBuyerSide(agreement: any, owedToBuyer: number, charge: ProviderCharge, flwToken: string, businessEnv: string, reasonText?: string): Promise<{ chargesTaken: number } | null> {
+  const prefix = `REF-${agreement.id}-SPLIT`;
+  const rows = (await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: agreement.id } }, nextToken })))
+    .filter(r => String(r.id).startsWith(prefix));
+  const charges = buyerChargesOf(agreement);
+  let chargesTaken = 0, amount = 0, sendCost = 0;
+  if (rows.length) {
+    amount = Number(rows[0].amount);
+    sendCost = refundSendCostOfSent(amount);
+    if (!agreement.splitRefundDone) chargesTaken = Math.min(charges, owedToBuyer, Math.max(0, round2(owedToBuyer - amount - sendCost)));
+  } else if (!agreement.splitRefundDone) {
+    chargesTaken = Math.min(owedToBuyer, charges);
+    sendCost = refundSendCost(round2(owedToBuyer - chargesTaken));
+    amount = Math.max(0, round2(owedToBuyer - chargesTaken - sendCost));
+  }
+  const settled = async () => {
+    if (agreement.splitRefundDone) return { chargesTaken: 0 };
+    const saved = await client.models.Agreement.update({ id: agreement.id, splitRefundDone: true, deliveryChargesTaken: round2(Number(agreement.deliveryChargesTaken ?? 0) + chargesTaken) } as any);
+    if (saved.errors?.length) throw new Error('Buyer settlement could not be saved');
+    return { chargesTaken };
+  };
+  if (rows.some(r => r.status === 'SUCCESSFUL' || (r.status === 'PENDING' && (r.flutterwaveRefundId || agreement.splitRefundDone)))) return settled();
+  if (rows.some(r => r.status === 'PENDING')) {
+    // Sent with no answer. The seller is not paid until the buyer's refund is known to be with the provider.
+    await hold(agreement.id, 'PAYOUT_FAILED', 'Buyer refund outcome unknown: check Flutterwave for this charge. The seller is not paid until the refund is confirmed.', agreement.recipientId);
+    return null;
+  }
+  if (!(amount > 0)) return settled();
+  const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: agreement.id }, status: { eq: 'SUCCESSFUL' } }, nextToken }));
+  const tx = txs[0], chargeId = charge.id;
+  if (!tx || !chargeId) { await blockPayout(agreement, 'SPLIT_NO_CHARGE'); return null; }
+  let reserved: Awaited<ReturnType<typeof reserveOutflow>>;
+  try {
+    reserved = await reserveOutflow(client, 'Refund', { id: rows.length ? `${prefix}-R${rows.length}` : prefix, agreementId: agreement.id, transactionId: tx.id, chargeId, amount, currency: agreement.currency,
+      reason: reasonText ?? (isLateBookingSettlement(agreement) ? 'Late booking cancellation (70% of booking price)' : `Dispute split (${100 - (splitOf(agreement.statusReason) ?? 0)}% to buyer)`), status: 'PENDING', participants: agreement.participants, lastUpdatedBy: 'SYSTEM:PAYOUT_SWEEPER' }, charge.amount as number);
+  } catch (error: any) {
+    if (/conflicted/.test(String(error?.message))) throw error;
+    await blockPayout(agreement, `BUYER_REFUND_${String(error?.message ?? 'NOT_RESERVED')}`);
+    return null;
+  }
+  const { data: claim, errors } = reserved;
+  if (errors || !claim) { logger.error('REFUND_BLOCKED', { reason: 'CLAIM_FAILED', agreementId: agreement.id, errors }); return null; }
+  let r: any;
+  try {
+    r = await createRefund({ chargeId, amount, reason: 'requested_by_customer', accessToken: flwToken, businessEnv, idempotencyKey: claim.id });
+  } catch (error: any) {
+    const http = Number(/status (\d{3})/.exec(String(error?.message))?.[1] ?? 0);
+    if (isDefiniteFailure(http, null)) {
+      // A clear refusal: nothing moved. The row is closed so that "Retry payout" sends a new refund, not the seller's share alone.
+      await moneyUpdate(client, 'Refund', { id: claim.id, status: 'FAILED', failureReason: 'Refused by Flutterwave', lastUpdatedBy: 'SYSTEM:PAYOUT_SWEEPER' }, { status: { eq: 'PENDING' } });
+      logger.error('REFUND_BLOCKED', { reason: 'REFUSED', agreementId: agreement.id, httpStatus: http });
+      await hold(agreement.id, 'PAYOUT_FAILED', `Buyer refund refused by Flutterwave (HTTP ${http}). Nothing was sent to the buyer or the seller.`, agreement.recipientId);
+      return null;
+    }
+    logger.error('REFUND_AMBIGUOUS', { agreementId: agreement.id, error });
+    await hold(agreement.id, 'PAYOUT_FAILED', 'Split refund outcome unknown: check Flutterwave before retrying', agreement.recipientId);
+    return null;
+  }
+  const st = r.data?.status?.toLowerCase();
+  const updatedRefund = await client.models.Refund.update({ id: claim.id, flutterwaveRefundId: r.data?.id, status: st === 'succeeded' || st === 'completed' ? 'SUCCESSFUL' : 'PENDING', lastUpdatedBy: 'SYSTEM:PAYOUT_SWEEPER' });
+  if (updatedRefund.errors?.length || !updatedRefund.data) throw new Error('Split refund status could not be saved');
+  const done = await settled();
+  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'PAYMENT', 'Partial refund started',
+    `${plainMoney(amount, agreement.currency)} is on its way back to you.${sendCost > 0 ? ` ${plainMoney(sendCost, agreement.currency)} bank transfer charge taken.` : ''}`, agreement.id);
+  return done;
 }
 
 export const handler = async (_event: any) => {
-    logger.info("Starting CRON Sweeper for Escrow Payouts");
+  logger.info('Starting CRON Sweeper for Escrow Payouts');
+  const now = new Date();
+  const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
+  const flwBaseUrl = getBaseUrl(businessEnv);
+  let flwToken: string | null = null;
+  const ensureToken = async () => flwToken ??= await getAccessToken({
+    clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!,
+    clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
+    businessEnv,
+  });
 
-    const now = new Date();
-    const businessEnv = env.AMPLIFY_DATA_BUSINESS_ENV!;
-    const flwBaseUrl = getBaseUrl(businessEnv);
-
-    let flwToken: string | null = null;
-
-    const ensureToken = async () => {
-        if (flwToken) return flwToken;
-
-        try {
-            logger.info("Payouts detected! Fetching Flutterwave Token...");
-            flwToken = await getAccessToken({
-                clientId: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_ID! : env.FLW_SANDBOX_CLIENT_ID!,
-                clientSecret: businessEnv === 'prod' ? env.FLW_PROD_CLIENT_SECRET! : env.FLW_SANDBOX_CLIENT_SECRET!,
-                businessEnv: businessEnv
-            });
-            return flwToken;
-        } catch (error) {
-            logger.error("Failed to authenticate with Flutterwave. Aborting sweep.", { error });
-            throw error;
+  try {
+    // Rider-fee bookkeeping must never block seller payouts in the same run.
+    try { await advanceRiderFees(client); } catch (error) { logger.error('Rider fee sweep failed', { error }); }
+    try { await advanceTopUps(client); } catch (error) { logger.error('Delivery top-up sweep failed', { error }); }
+    await advanceSellerPayments(client).catch((error: unknown) => logger.error('seller courier payments failed', { error }));
+    // 1. One-time agreements (incl. SPLIT decisions)
+    const agreements = await listAll<any>((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'PROCESSING_RELEASE' }, { nextToken }));
+    for (const a of agreements) {
+      try {
+        if (!a.releaseEligibleAt || new Date(a.releaseEligibleAt) > now || a.payoutHold || a.autoReleaseBlocked) continue;
+        if (!await riderServiceDelivered(client, a)) continue;
+        const payouts = await listPayouts(client, a.id);
+        const prior = payouts.filter(p => !p.milestoneId);
+        const split = isCollaboratorSettlement(a);
+        if (prior.some(p => !!p.payeeId !== split && ['PENDING', 'SUCCESSFUL'].includes(p.status))) {
+          if (a.collaboratorPayoutPlan) await blockPayout(a, 'PAYOUT_PLAN_CHANGED_AFTER_TRANSFER');
+          continue;
         }
-    };
-
-    try {
-        // ==========================================
-        // 1. PROCESS ONE-TIME AGREEMENTS
-        // ==========================================
-        const { data: pendingAgreements } = await client.models.Agreement.agreementsByStatus({
-            status: "PROCESSING_RELEASE",
-        });
-
-        for (const agreement of pendingAgreements) {
-            try {
-                if (!agreement.releaseEligibleAt) continue;
-                const eligibleTime = new Date(agreement.releaseEligibleAt);
-
-                if (eligibleTime <= now) {
-                    logger.info(`Initiating payout for Agreement: ${agreement.id}`);
-
-                    const token = await ensureToken();
-
-                    const { data: destination, errors: destErrors } = await client.models.PayoutDestination.get({
-                        accountNumber: agreement.recipientAccountNumber,
-                        bankCode: agreement.recipientBankCode
-                    });
-
-                    if (destErrors || !destination) {
-                        logger.error("Payout destination is missing.", { agreementId: agreement.id, destErrors });
-                        continue;
-                    }
-
-                    await createAndExecutePayout(
-                        'AGREEMENT',
-                        agreement.id,
-                        agreement.id,
-                        agreement.amount,
-                        agreement.currency,
-                        agreement.participants as string[],
-                        destination,
-                        flwBaseUrl,
-                        token,
-                        businessEnv
-                    );
-                }
-            } catch (error) {
-                logger.error(`Unexpected error processing Agreement: ${agreement.id}`, { error });
-            }
+        if (split) {
+          await payCollaborators(a, prior, flwBaseUrl, await ensureToken(), businessEnv);
+          continue;
         }
-
-        // ==========================================
-        // 2. PROCESS MILESTONES
-        // ==========================================
-        const { data: pendingMilestones } = await client.models.Milestone.milestonesByStatus({
-            status: "PROCESSING_RELEASE",
-        });
-
-        for (const milestone of pendingMilestones) {
-            try {
-                if (!milestone.releaseEligibleAt) continue;
-                const eligibleTime = new Date(milestone.releaseEligibleAt);
-
-                if (eligibleTime <= now) {
-                    logger.info(`Initiating payout for Milestone: ${milestone.id}`);
-
-                    const token = await ensureToken();
-
-                    const { data: agreement } = await milestone.agreement();
-                    if (!agreement) {
-                        logger.error("Parent agreement is missing.", { milestoneId: milestone.id });
-                        continue;
-                    }
-
-                    // FIX: Direct Query via composite keys from parent agreement
-                    const { data: destination, errors: destErrors } = await client.models.PayoutDestination.get({
-                        accountNumber: agreement.recipientAccountNumber,
-                        bankCode: agreement.recipientBankCode
-                    });
-
-                    if (destErrors || !destination) {
-                        logger.error("Payout destination is missing.", { milestoneId: milestone.id, destErrors });
-                        continue;
-                    }
-
-                    await createAndExecutePayout(
-                        'MILESTONE',
-                        milestone.id,
-                        agreement.id,
-                        milestone.amount,
-                        agreement.currency,
-                        milestone.participants as string[],
-                        destination,
-                        flwBaseUrl,
-                        token,
-                        businessEnv
-                    );
-                }
-            } catch (error) {
-                logger.error(`Unexpected error processing Milestone: ${milestone.id}`, { error });
-            }
+        if (prior.some(p => ['PENDING', 'SUCCESSFUL'].includes(p.status))) continue;
+        const { data: dest } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
+        if (!dest || dest.userId !== a.recipientId) { await hold(a.id, 'PAYOUT_FAILED', 'Payout destination missing', a.recipientId, ACCOUNT_GONE_TEXT); continue; }
+        const token = await ensureToken();
+        const bankName = await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv);
+        const nm = await nameAllowed(a.recipientId, bankName, dest);
+        if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${bankName}” doesn’t match the seller (score ${nm.score.toFixed(2)})`, a.recipientId); continue; }
+        const pct = splitOf(a.statusReason);
+        // The seller is paid from the item price only. A courier fee held with it goes to the courier if one was
+        // booked, and back to the buyer if not: it is never the seller's and never Cleer's.
+        // A decision on a milestone deal covers only what earlier milestones have not already paid out.
+        const milestonePayouts = payouts.filter(p => p.milestoneId && ['PENDING', 'SUCCESSFUL'].includes(p.status));
+        if (milestonePayouts.some(p => p.status === 'PENDING')) continue;
+        const milestonesPaid = await milestoneTotal(milestonePayouts.map(p => p.milestoneId));
+        const item = round2(itemAmountOf(a) - milestonesPaid), delivery = deliveryFeeOf(a);
+        // A carrier price the seller entered and paid themselves (a parcel sent abroad) is theirs once the deal releases.
+        // Only once the parcel was actually sent (the seller added the carrier's tracking): otherwise it was never spent
+        // and goes back to the buyer like any unused delivery fee.
+        const sellerShipping = a.deliveryFeeState === 'SELLER_SHIPS' && a.activeShipmentId ? delivery : 0;
+        const unusedDelivery = a.deliveryFeeState === 'RETURNED' ? 0 : round2(delivery - deliverySpentOf(a) - sellerShipping);
+        if (milestonesPaid > 0 && item <= 0) { await blockPayout(a, 'NOTHING_LEFT_AFTER_MILESTONES'); continue; }
+        const itemShare = pct ? round2(item * pct / 100) : item;
+        const sellerAmount = round2(itemShare + sellerShipping);
+        const gate = await fundingGate(a, sellerAmount, token, businessEnv);
+        if ('blocked' in gate) { await blockPayout(a, gate.blocked); continue; }
+        // Sending money back costs a bank charge, and the buyer may owe courier charges. Both come out of what
+        // returns to them, so neither lands on Cleer. Anything the buyer still owes after that stays as their debt.
+        const owedToBuyer = round2((pct ? item - itemShare : 0) + unusedDelivery);
+        const charges = buyerChargesOf(a);
+        let chargesTaken = 0;
+        if (owedToBuyer > 0) {
+          const buyerSide = await settleBuyerSide(a, owedToBuyer, gate.charge, token, businessEnv, pct ? undefined : 'Delivery fee not used');
+          if (!buyerSide) continue;
+          chargesTaken = buyerSide.chargesTaken;
         }
-
-    } catch (error) {
-        logger.error("CRON Sweeper experienced a critical failure", { error });
-        return { success: false, reason: "Critical failure" };
+        if (unusedDelivery > 0 && a.deliveryFeeState !== 'RETURNED') await client.models.Agreement.update({ id: a.id, deliveryFeeState: 'RETURNED' } as any);
+        const stillOwed = round2(charges - chargesTaken);
+        if (stillOwed > 0 && a.senderId) {
+          // A fixed id, so a repeat sweep cannot record the debt twice.
+          const debt = await client.models.FeeRecovery.create({ id: `DCB-${a.id}`, sellerId: a.senderId, sellerIds: [a.senderId], agreementId: a.id, amount: stillOwed, reason: 'DELIVERY_CHARGE_BUYER', status: 'OPEN', createdAt: new Date().toISOString() } as any);
+          if (!debt.errors?.length) await client.models.Agreement.update({ id: a.id, deliveryChargesTaken: round2(Number(a.deliveryChargesTaken ?? 0) + charges) } as any);
+          else if (!(await client.models.FeeRecovery.get({ id: `DCB-${a.id}` })).data) {
+            // Never pay out with the buyer's courier charge unrecorded: stop here and try again on the next run.
+            throw new Error(`Buyer courier charge could not be recorded for ${a.id}`);
+          }
+        }
+        await createAndExecutePayout('AGREEMENT', a.id, a, sellerAmount, a.participants as string[], dest, flwBaseUrl, token, businessEnv, gate.charge.amount as number, undefined, pct || !delivery ? undefined : round2(a.amount - milestonesPaid));
+      } catch (error) { logger.error(`Agreement ${a.id} failed`, { error }); }
     }
 
-    return { success: true };
+    // 2. Milestones
+    const milestones = await listAll<any>((nextToken) => client.models.Milestone.milestonesByStatus({ status: 'PROCESSING_RELEASE' }, { nextToken }));
+    for (const m of milestones) {
+      try {
+        if (!m.releaseEligibleAt || new Date(m.releaseEligibleAt) > now) continue;
+        const { data: a } = await m.agreement();
+        if (!a || a.payoutHold || !['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status)) continue;
+        if ((await listPayouts(client, a.id)).some(p => p.milestoneId === m.id && ['PENDING', 'SUCCESSFUL'].includes(p.status))) continue;
+        const { data: dest } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
+        if (!dest || dest.userId !== a.recipientId) { await hold(a.id, 'PAYOUT_FAILED', 'Payout destination missing', a.recipientId, ACCOUNT_GONE_TEXT); continue; }
+        const token = await ensureToken();
+        const bankName = await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv);
+        const nm = await nameAllowed(a.recipientId, bankName, dest);
+        if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${bankName}” doesn’t match the seller`, a.recipientId); continue; }
+        const gate = await fundingGate(a, m.amount, token, businessEnv);
+        if ('blocked' in gate) { await blockPayout(a, gate.blocked, m.id); continue; }
+        await createAndExecutePayout('MILESTONE', m.id, a, m.amount, m.participants as string[], dest, flwBaseUrl, token, businessEnv, gate.charge.amount as number);
+      } catch (error) { logger.error(`Milestone ${m.id} failed`, { error }); }
+    }
+  } catch (error) {
+    logger.error('CRON Sweeper critical failure', { error });
+    return { success: false, reason: 'Critical failure' };
+  }
+  return { success: true };
 };
+
+/** The agreed amounts of milestones that have already been paid out (payout rows hold the figure after fees). */
+async function milestoneTotal(ids: string[]): Promise<number> {
+  let total = 0;
+  for (const id of new Set(ids)) {
+    const { data: m, errors } = await client.models.Milestone.get({ id });
+    if (errors?.length || !m || !Number.isFinite(m.amount)) throw new Error('Paid milestone could not be read');
+    total += m.amount;
+  }
+  return round2(total);
+}

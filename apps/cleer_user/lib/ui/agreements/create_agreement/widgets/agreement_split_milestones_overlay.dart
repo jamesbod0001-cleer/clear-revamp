@@ -1,3 +1,6 @@
+import 'package:cleer/ui/core/format/lagos_date.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
@@ -13,7 +16,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
   const AgreementSplitMilestonesOverlay({super.key, required this.type});
@@ -28,8 +31,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
     final viewModel = ref.read(createAgreementViewModelProvider(type).notifier);
     final formData = state.value?.formData;
 
-    final String amount =
-        '${l10n.nairaSign} ${NumberFormat('#,###.##').format(double.parse(formData?.amount ?? '0'))}';
+    final String amount = naira(double.tryParse(formData?.amount ?? '0') ?? 0);
 
     final milestones = useState<List<MilestoneDraft>>(
       formData?.milestones ??
@@ -95,7 +97,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                 context.pop();
               },
               icon: PhosphorIcon(
-                PhosphorIcons.x(.bold),
+                PhosphorIconsBold.x,
                 color: context.color.grey600,
               ),
             ),
@@ -114,7 +116,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                 ),
                 Gap(Dimens.spacing.sp4),
                 Material(
-                  color: context.color.blue100,
+                  color: context.color.infoLight,
                   borderRadius: .circular(Dimens.radius.r40),
                   child: Padding(
                     padding: .symmetric(
@@ -122,7 +124,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                       vertical: Dimens.padding.p2,
                     ),
                     child: Text(
-                      "${l10n.nairaSign} ${NumberFormat('#,###.##').format(remainingAmount)}",
+                      naira(remainingAmount),
                       style: context.typo.bodyMedium.copyWith(
                         color: context.color.grey800,
                       ),
@@ -205,7 +207,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                       mainAxisSize: .min,
                       children: [
                         PhosphorIcon(
-                          PhosphorIcons.plus(),
+                          PhosphorIconsRegular.plus,
                           color: context.color.blue700,
                           size: Dimens.size.s20,
                         ),
@@ -239,7 +241,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                       child: Row(
                         children: [
                           PhosphorIcon(
-                            PhosphorIcons.warning(.duotone),
+                            PhosphorIconsDuotone.warning,
                             color: context.color.error,
                             size: Dimens.size.s16,
                           ),
@@ -281,6 +283,9 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
 }
 }
 
+/// "Fri, 12 Dec"; the year is added only when it is not this year.
+String _stageDate(DateTime d) => DateFormat(d.year == DateTime.now().year ? 'EEE, d MMM' : 'EEE, d MMM yyyy').format(d);
+
 class MilestoneItemCard extends HookWidget {
   const MilestoneItemCard({
     super.key,
@@ -307,8 +312,7 @@ class MilestoneItemCard extends HookWidget {
     final ValueNotifier<DateTime?> selectedReleaseDate = useState<DateTime?>(
       milestone.releaseDate,
     );
-    String formatDateTime(DateTime? date) =>
-        date != null ? DateFormat('dd-MM-yyyy').format(date) : '';
+    String formatDateTime(DateTime? date) => date != null ? _stageDate(date) : '';
 
     final TextEditingController releaseDateController =
         useTextEditingController(
@@ -343,7 +347,7 @@ class MilestoneItemCard extends HookWidget {
           CustomTextFormField(
             controller: nameController,
             labelText: l10n.milestoneName,
-            validator: context.commonValidator('Milestone Name'),
+            validator: context.commonValidator(tr.milestoneName),
           ),
           Gap(Dimens.spacing.sp16),
           Row(
@@ -396,7 +400,7 @@ class MilestoneItemCard extends HookWidget {
                           dateFieldKey,
                         ),
                         icon: PhosphorIcon(
-                          PhosphorIcons.calendarDot(.duotone),
+                          PhosphorIconsDuotone.calendarDot,
                           color: context.color.blue700,
                         ),
                       ),
@@ -410,7 +414,7 @@ class MilestoneItemCard extends HookWidget {
                       validator: (value) {
                         final date = selectedReleaseDate.value;
                         if (date == null) {
-                          return l10n.fieldRequired('release date');
+                          return l10n.fieldRequired(tr.releaseDate54ec8);
                         }
 
                         if (previousMilestone?.releaseDate != null) {
@@ -421,12 +425,6 @@ class MilestoneItemCard extends HookWidget {
                         }
                         return null;
                       },
-                    ),
-                    Text(
-                      l10n.expectedFundsReleaseDeadline,
-                      style: context.typo.bodySmall.copyWith(
-                        color: context.color.grey600,
-                      ),
                     ),
                   ],
                 ),
@@ -451,7 +449,7 @@ class MilestoneItemCard extends HookWidget {
               mainAxisSize: .min,
               children: [
                 PhosphorIcon(
-                  PhosphorIcons.trash(.duotone),
+                  PhosphorIconsDuotone.trash,
                   size: Dimens.size.s16,
                 ),
                 Gap(Dimens.spacing.sp5),
@@ -476,15 +474,15 @@ class MilestoneItemCard extends HookWidget {
       showCancelIcon: true,
       child: DatePickerDialog(
         insetPadding: EdgeInsets.only(bottom: Dimens.padding.p24),
-        firstDate: DateTime.now(),
-        lastDate: DateTime.now().add(const Duration(days: 60)),
-        initialDate: state.value ?? DateTime.now(),
+        firstDate: lagosToday(),
+        lastDate: lagosToday().add(const Duration(days: 60)),
+        initialDate: notBeforeLagosToday(state.value),
       ),
     );
 
     if (picked != null) {
       state.value = picked;
-      controller.text = DateFormat('dd-MM-yyyy').format(picked);
+      controller.text = _stageDate(picked);
 
       // Explicitly notify parent since Form.onChanged doesn't always
       // detect controller.text changes made programmatically

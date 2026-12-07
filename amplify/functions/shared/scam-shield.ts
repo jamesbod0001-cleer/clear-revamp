@@ -1,0 +1,111 @@
+import { createHash } from 'node:crypto';
+import { discoverableByPhone } from './contact-verification';
+import { maskedPayeeName } from './collaborator-payouts';
+import { withinRateLimit } from './rate-limit';
+
+/**
+ * Scam shield checker: look up a phone number, bank account number or shop handle before paying or shipping.
+ * Shows only what Cleer already shows a payer (a masked name, verification, completed deals) plus scam reports
+ * from other users. Reports never show who made them.
+ */
+const fail = (code: string, msg?: string): never => { const e = new Error(msg ? `${code}|${msg}` : code); e.name = code; throw e; };
+const DAY = 86_400_000;
+export const SCAM = { reportWindowDays: 90, badAt: 3, checksPerHour: 30, checksPerIpHour: 10, reportsPerDay: 5, freshDays: 14 } as const;
+
+export type Subject = { type: 'PHONE' | 'ACCOUNT' | 'HANDLE'; value: string; key: string };
+
+/** What the person typed, as a phone number, a 10-digit account number or a shop handle. */
+export function parseSubject(input: unknown): Subject | null {
+  const raw = String(input ?? '').trim();
+  if (!raw || raw.length > 60) return null;
+  const digits = raw.replace(/[\s().-]/g, '');
+  const key = (type: Subject['type'], value: string): Subject => ({ type, value, key: `${type}:${value}` });
+  if (/^\+?234[789]\d{9}$/.test(digits)) return key('PHONE', '+' + digits.replace(/^\+/, ''));
+  if (/^0[789]\d{9}$/.test(digits)) return key('PHONE', '+234' + digits.slice(1));
+  // An account number, even when a bank name follows it ("0123456789 · OPay").
+  const account = /^(\d{10})(?:\D.*)?$/.exec(raw.replace(/[\s-]/g, ''));
+  if (account) return key('ACCOUNT', account[1]);
+  const handle = raw.replace(/^@/, '').toLowerCase();
+  if (/^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$/.test(handle)) return key('HANDLE', handle);
+  return null;
+}
+
+const reportId = (subjectKey: string, reporterId: string) => createHash('sha256').update(`${subjectKey}|${reporterId}`).digest('hex').slice(0, 40);
+
+async function subjectUser(client: any, s: Subject) {
+  if (s.type === 'PHONE') {
+    const { data } = await client.models.User.userByPhone({ phoneNumber: s.value });
+    return (data ?? []).find(discoverableByPhone) ?? null;
+  }
+  if (s.type === 'HANDLE') {
+    const { data } = await client.models.Storefront.storefrontByHandle({ handle: s.value.replace(/[._]/g, '-') });
+    const store = data?.[0];
+    return store ? (await client.models.User.get({ id: store.ownerId })).data ?? null : null;
+  }
+  const { data } = await client.models.PayoutDestination.list({ accountNumber: s.value, filter: { accountNumber: { eq: s.value } }, limit: 5 });
+  const dest = (data ?? []).find((d: any) => d.accountNumber === s.value);
+  return dest?.userId ? (await client.models.User.get({ id: dest.userId })).data ?? null : null;
+}
+
+async function recentReports(client: any, subjectKey: string, now: number) {
+  const since = new Date(now - SCAM.reportWindowDays * DAY).toISOString();
+  const { data } = await client.models.ScamReport.reportsBySubject({ subjectKey }, { sortDirection: 'DESC', limit: 200 });
+  const rows = (data ?? []).filter((r: any) => !r.removedAt && r.createdAt >= since);
+  return { count: new Set(rows.map((r: any) => r.reporterId)).size, last: rows[0]?.createdAt ?? null };
+}
+
+const monthYear = (iso?: string | null) => iso ? new Date(iso).toLocaleDateString('en-NG', { month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' }) : '—';
+const dayMonthYear = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' });
+
+export async function scamCheck(client: any, who: { sub?: string; ip?: string | null }, q: unknown, now = Date.now(), limit = withinRateLimit) {
+  const s = parseSubject(q);
+  if (!s) fail('INVALID_QUERY', 'Enter a phone number, a 10-digit account number or a shop @handle.');
+  const allowed = who.sub ? await limit('scamCheck', who.sub, SCAM.checksPerHour, 3600) : !!who.ip && await limit('scamCheckIp', who.ip, SCAM.checksPerIpHour, 3600);
+  if (!allowed) fail('TOO_MANY', 'Too many checks. Try again in an hour.');
+  const [user, reports] = await Promise.all([subjectUser(client, s!), recentReports(client, s!.key, now)]);
+  const restricted = !!user && ['FROZEN', 'CLOSED', 'SUSPENDED'].includes(user.accountStatus ?? '');
+  const verified = !!user && (user.kycTier === 'NIN' || user.kycTier === 'BUSINESS');
+  const completed = user?.completedCount ?? 0;
+  const joinedDays = user?.createdAt ? (now - Date.parse(user.createdAt)) / DAY : null;
+  const reportRow: [string, string] = ['Scam reports', reports.count ? `${reports.count} in the last ${SCAM.reportWindowDays} days` : '0'];
+  const who_rows: [string, string][] = user ? [
+    ['Name on Cleer', maskedPayeeName(user)],
+    ['On Cleer since', monthYear(user.createdAt)],
+    ['ID', verified ? 'Verified' : 'Not verified'],
+    ['Completed', `${completed} transaction${completed === 1 ? '' : 's'}`],
+  ] : [['On Cleer', 'No account found']];
+  const rows = [...who_rows, reportRow, ...(reports.last ? [['Last reported', dayMonthYear(reports.last)] as [string, string]] : [])];
+
+  if (restricted || reports.count >= SCAM.badAt) {
+    return { kind: 'bad', title: restricted && !reports.count ? 'Restricted by Cleer' : `${reports.count} scam report${reports.count === 1 ? '' : 's'}`,
+      body: 'Do not pay or ship to this person outside Cleer. If they send a Cleer link, check it in Verify a link first.',
+      rows: [...rows, ...(restricted ? [['Cleer status', 'Restricted'] as [string, string]] : [])], subject: s!.type };
+  }
+  if (reports.count > 0) {
+    return { kind: 'fresh', title: `Reported ${reports.count} time${reports.count === 1 ? '' : 's'}`, body: 'Other users reported this. Be careful: pay only through Cleer and inspect before you release.', rows, subject: s!.type };
+  }
+  if (!user) {
+    return { kind: 'fresh', title: 'Not on Cleer · no history', body: 'We have no record of this. Ask them to send a Cleer link, so your money is held until you have what you paid for.', rows, subject: s!.type };
+  }
+  if (!verified || completed === 0 || (joinedDays != null && joinedDays < SCAM.freshDays)) {
+    return { kind: 'fresh', title: 'New, no history yet', body: `${verified ? 'ID verified, but' : 'ID not verified and'} ${completed === 0 ? 'no completed sales' : 'only a short history'}. Use escrow and inspect before you release.`, rows, subject: s!.type };
+  }
+  return { kind: 'clean', title: 'No reports found', body: 'ID verified with completed deals on Cleer. Still pay only through Cleer.', rows, subject: s!.type };
+}
+
+/** One report per person per subject. The reporter is never shown to anyone but Cleer staff. */
+export async function addScamReport(client: any, sub: string, p: any, now = Date.now(), limit = withinRateLimit) {
+  const s = parseSubject(p?.q);
+  if (!s) fail('INVALID_QUERY', 'Enter a phone number, a 10-digit account number or a shop @handle.');
+  const note = String(p?.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const target = await subjectUser(client, s!);
+  if (target?.id === sub) fail('SELF', 'You can’t report yourself.');
+  const id = reportId(s!.key, sub);
+  const existing = await client.models.ScamReport.get({ id });
+  if (existing.data && !existing.data.removedAt) return { ok: true, already: true };
+  if (!(await limit('scamReport', sub, SCAM.reportsPerDay, 86_400))) fail('TOO_MANY', 'You’ve sent several reports today. Contact support if you need to report more.');
+  const row = { id, subjectKey: s!.key, subjectType: s!.type, reporterId: sub, reportedUserId: target?.id ?? null, note: note || null, createdAt: new Date(now).toISOString() };
+  const saved = existing.data ? await client.models.ScamReport.update({ ...row, removedAt: null }) : await client.models.ScamReport.create(row);
+  if (saved.errors?.length) fail('SAVE_FAILED', 'We couldn’t save your report. Try again.');
+  return { ok: true, already: false };
+}

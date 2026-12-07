@@ -6,34 +6,46 @@
   "searchNotFound": "Search not found",
   "expiredCodeExceptionMessage": "Invalid OTP code.",
   "phoneNumber": "Phone Number",
-  "youAreOfflineCheckYourInternetConnection": "You're offline. Check your internet connection",
+  "youAreOfflineCheckYourInternetConnection": "You’re offline · tap to see what still works",
   "didntGetTheCode": "Didn’t get the code?",
   "resend": "Resend",
   "resendIn": "Resend in",
   "fieldRequired": "Please enter your {fieldName}",
   "@fieldRequired": {
     "placeholders": {
-      "fieldName": { "type": "String" }
+      "fieldName": {
+        "type": "String"
+      }
     }
   },
   "fieldTooShort": "{fieldName} must be at least {count} characters long",
   "@fieldTooShort": {
     "placeholders": {
-      "fieldName": { "type": "String" },
-      "count": { "type": "int" }
+      "fieldName": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
     }
   },
   "fieldTooLong": "{fieldName} cannot exceed {count} characters",
   "@fieldTooLong": {
     "placeholders": {
-      "fieldName": { "type": "String" },
-      "count": { "type": "int" }
+      "fieldName": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
     }
   },
   "invalidCharacters": "{fieldName} contains invalid characters",
   "@invalidCharacters": {
     "placeholders": {
-      "fieldName": { "type": "String" }
+      "fieldName": {
+        "type": "String"
+      }
     }
   },
   "invalidEmailAddress": "Please enter a valid email address",
@@ -68,5 +80,16 @@
   "passwordMustContainAtLeastOneSpecialCharacter": "Password must contain at least one special character.",
   "passwordDoesNotMatch": "Password does not match.",
   "retry": "Retry",
-  "refresh": "Refresh"
+  "refresh": "Refresh",
+  "offlineWhatStillWorks": "What each main screen shows with no connection. Nothing that moves money is allowed while offline.",
+  "offlineScreenHome": "Home",
+  "offlineScreenSendFunds": "Send funds",
+  "offlineScreenAgreements": "Agreements",
+  "offlineScreenAgreementDetail": "Agreement detail",
+  "offlineScreenProfile": "Profile",
+  "offlineLineHome": "Please check your internet connection and try again.",
+  "offlineLineSendFunds": "You can’t start a payment while offline. Your amount is kept. Reconnect to continue.",
+  "offlineLineAgreements": "Please check your internet connection and try again.",
+  "offlineLineAgreementDetail": "Saved details stay readable offline. Status updates when you reconnect.",
+  "offlineLineProfile": "Adding a bank account needs a connection."
 }

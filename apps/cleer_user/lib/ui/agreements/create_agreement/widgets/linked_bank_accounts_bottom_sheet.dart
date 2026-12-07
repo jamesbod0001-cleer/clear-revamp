@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -10,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class LinkedBankAccountsBottomSheet extends HookConsumerWidget {
   const LinkedBankAccountsBottomSheet({super.key});
@@ -82,7 +83,7 @@ class LinkedBankAccountsBottomSheet extends HookConsumerWidget {
                     Padding(
                       padding: EdgeInsets.only(top: 3),
                       child: PhosphorIcon(
-                        PhosphorIcons.info(),
+                        PhosphorIconsRegular.info,
                         color: context.color.grey800,
                       ),
                     ),
@@ -107,7 +108,7 @@ class LinkedBankAccountsBottomSheet extends HookConsumerWidget {
           child: Positioned.fill(
             child: Material(
               color: context.color.background,
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
             ),
           ),
         ),

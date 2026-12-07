@@ -1,10 +1,11 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/generated/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 class ActivityCard extends StatelessWidget {
@@ -12,13 +13,15 @@ class ActivityCard extends StatelessWidget {
     super.key,
     required this.activity,
     this.showDayContext = false,
+    this.onTap,
   });
   final Activity activity;
   final bool showDayContext;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return InkWell(onTap: onTap, child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Skeleton.leaf(child: _buildAvatar(context)),
@@ -55,6 +58,17 @@ class ActivityCard extends StatelessWidget {
             ],
           ),
         ),
+        if (activity.isRead != true) ...[
+          Gap(Dimens.spacing.sp8),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: context.color.primaryBlue),
+            ),
+          ),
+        ],
         if (context.isAtLeastTablet) ...[
           Gap(Dimens.spacing.sp24),
           Text(
@@ -65,7 +79,7 @@ class ActivityCard extends StatelessWidget {
           ),
         ],
       ],
-    );
+    ));
   }
 
   Widget _buildAvatar(BuildContext context) {
@@ -82,14 +96,14 @@ class ActivityCard extends StatelessWidget {
       case ActivityType.payment:
         color = context.color.successLight;
         icon = PhosphorIcon(
-          PhosphorIcons.moneyWavy(PhosphorIconsStyle.duotone),
+          PhosphorIconsDuotone.moneyWavy,
           color: context.color.success,
           size: Dimens.size.s24,
         );
       case ActivityType.delivery:
-        color = const Color(0xFFFDF0E1);
+        color = AppColors.amberTint;
         icon = PhosphorIcon(
-          PhosphorIcons.truck(PhosphorIconsStyle.duotone),
+          PhosphorIconsDuotone.truck,
           color: context.color.warning,
           size: Dimens.size.s24,
         );

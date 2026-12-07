@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/models/update_user_attribute_result/update_user_attribute_result.dart';
@@ -7,7 +8,7 @@ part 'add_email_address_view_model.g.dart';
 
 @riverpod
 class AddEmailAddressViewModel extends _$AddEmailAddressViewModel {
-  final _log = AmplifyLogger('AddEmailAddressViewModel');
+  final _log = AmplifyLogger(tr.addemailaddressviewmodel);
 
   @override
   FutureOr<UpdateUserAttributeDomainResult?> build() {

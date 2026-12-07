@@ -1,3 +1,4 @@
+import 'package:cleer_api/src/services/api/client_write.dart' show sendClientWriteForResult;
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -40,6 +41,15 @@ class StorageUseCase extends _$StorageUseCase {
     }
 
     _log.info("Fetching fresh signed URL for: $key");
+    // Proof files open through a short-lived server link, which checks this user may see them.
+    if (RegExp(r'^(agreements|deliveries|disputes)/').hasMatch(key)) {
+      try {
+        final proof = await sendClientWriteForResult(Amplify.API, 'proofUrl', {'key': key});
+        return Success(Uri.parse(proof['url'] as String));
+      } catch (e) {
+        _log.error('Could not open proof file', e);
+      }
+    }
     final result = await _storageRepository.getUrl(key);
 
     return result.fold((url) {

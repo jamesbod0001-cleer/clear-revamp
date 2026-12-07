@@ -1,3 +1,5 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/photo_viewer_dialog.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/review_photo_thumbnail.dart';
@@ -18,7 +20,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 enum StepState {
@@ -85,10 +87,10 @@ class _StepperItem extends StatelessWidget {
               ),
               PhosphorIcon(
                 step.state.isCompleted
-                    ? PhosphorIcons.checkCircle(.fill)
+                    ? PhosphorIconsFill.checkCircle
                     : step.state.isSkipped
-                    ? PhosphorIcons.minusCircle(.fill)
-                    : PhosphorIcons.circle(),
+                    ? PhosphorIconsFill.minusCircle
+                    : PhosphorIconsRegular.circle,
                 size: Dimens.size.s20,
                 color: step.state.isCompleted
                     ? context.color.green800
@@ -263,8 +265,8 @@ class _MilestoneTimelineTile extends HookConsumerWidget {
         onExpansionChanged: (value) => isExpanded.value = value,
         trailing: PhosphorIcon(
           isExpanded.value
-              ? PhosphorIcons.caretUp()
-              : PhosphorIcons.caretDown(),
+              ? PhosphorIconsRegular.caretUp
+              : PhosphorIconsRegular.caretDown,
           color: context.color.blue700,
         ),
         title: Row(
@@ -276,8 +278,8 @@ class _MilestoneTimelineTile extends HookConsumerWidget {
                   : EdgeInsets.only(top: Dimens.padding.p2),
               child: PhosphorIcon(
                 milestone.status == .released
-                    ? PhosphorIcons.checkCircle(.fill)
-                    : PhosphorIcons.circleDashed(.bold),
+                    ? PhosphorIconsFill.checkCircle
+                    : PhosphorIconsBold.circleDashed,
                 size: Dimens.size.s20,
                 color: context.color.green800,
               ),
@@ -463,23 +465,15 @@ class _StandardTimeline extends ConsumerWidget {
       steps.add(
         Step(
           title: l10n.agreementInitiated,
-          subtitle: l10n.initiatedBy(agreement.initiator!.firstName),
+          subtitle: l10n.initiatedBy((agreement.initiatorName ?? agreement.initiator?.firstName ?? '').split(' ').first),
           state: StepState.completed,
           date: agreement.createdAt,
         ),
       );
-      final fundsLockedDate = statusDates[AgreementStatus.awaitingRecipient];
-      steps.add(
-        Step(
-          title: l10n.fundsLocked,
-          subtitle: l10n.fundsAreSecurelyHeld,
-          state: fundsLockedDate != null
-              ? StepState.completed
-              : StepState.pending,
-          date: fundsLockedDate,
-        ),
-      );
+      // A buyer's offer is accepted by the seller first (AWAITING_FUNDING); funds are only held once the
+      // payment is confirmed. Showing "Funds Locked" at creation told buyers unpaid money was protected.
       final agreementAcceptedDate =
+          statusDates[AgreementStatus.awaitingFunding] ??
           statusDates[AgreementStatus.funded] ??
           statusDates[AgreementStatus.inProgress];
       steps.add(
@@ -490,6 +484,19 @@ class _StandardTimeline extends ConsumerWidget {
               ? StepState.completed
               : StepState.pending,
           date: agreementAcceptedDate,
+        ),
+      );
+      final fundsLockedDate =
+          statusDates[AgreementStatus.funded] ??
+          statusDates[AgreementStatus.inProgress];
+      steps.add(
+        Step(
+          title: l10n.fundsLocked,
+          subtitle: l10n.fundsAreSecurelyHeld,
+          state: fundsLockedDate != null
+              ? StepState.completed
+              : StepState.pending,
+          date: fundsLockedDate,
         ),
       );
       if (agreement.disbursementType == .oneTime) {
@@ -532,7 +539,7 @@ class _StandardTimeline extends ConsumerWidget {
       steps.add(
         Step(
           title: l10n.agreementInitiated,
-          subtitle: l10n.initiatedBy(agreement.initiator!.firstName),
+          subtitle: l10n.initiatedBy((agreement.initiatorName ?? agreement.initiator?.firstName ?? '').split(' ').first),
           state: StepState.completed,
           date: agreement.createdAt,
         ),
@@ -698,7 +705,7 @@ class _StandardTimeline extends ConsumerWidget {
     return Milestone(
       id: 'dummy',
       order: 1,
-      name: 'Loading Milestone...',
+      name: tr.loadingMilestone,
       amount: 50000,
       status: MilestoneStatus.pending,
       expectedReleaseDate: DateTime.now(),
@@ -741,7 +748,7 @@ class _PhysicalGoodsTimeline extends HookConsumerWidget {
     }, [calculatedCurrentStep]);
 
     final user = ref.watch(userProfileProvider).value;
-    final isRecipient = agreement.recipient?.id == user?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == user?.id;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -828,23 +835,15 @@ class _PhysicalGoodsTimeline extends HookConsumerWidget {
         microSteps.add(
           Step(
             title: l10n.agreementInitiated,
-            subtitle: l10n.initiatedBy(agreement.initiator!.firstName),
+            subtitle: l10n.initiatedBy((agreement.initiatorName ?? agreement.initiator?.firstName ?? '').split(' ').first),
             state: StepState.completed,
             date: agreement.createdAt,
           ),
         );
-        final fundsLockedDate = statusDates[AgreementStatus.awaitingRecipient];
-        microSteps.add(
-          Step(
-            title: l10n.fundsLocked,
-            subtitle: l10n.fundsAreSecurelyHeld,
-            state: fundsLockedDate != null
-                ? StepState.completed
-                : StepState.pending,
-            date: fundsLockedDate,
-          ),
-        );
+        // A buyer's offer is accepted by the seller first (AWAITING_FUNDING); funds are only held once the
+        // payment is confirmed. Showing "Funds Locked" at creation told buyers unpaid money was protected.
         final agreementAcceptedDate =
+            statusDates[AgreementStatus.awaitingFunding] ??
             statusDates[AgreementStatus.funded] ??
             statusDates[AgreementStatus.inProgress];
         microSteps.add(
@@ -857,11 +856,24 @@ class _PhysicalGoodsTimeline extends HookConsumerWidget {
             date: agreementAcceptedDate,
           ),
         );
+        final fundsLockedDate =
+            statusDates[AgreementStatus.funded] ??
+            statusDates[AgreementStatus.inProgress];
+        microSteps.add(
+          Step(
+            title: l10n.fundsLocked,
+            subtitle: l10n.fundsAreSecurelyHeld,
+            state: fundsLockedDate != null
+                ? StepState.completed
+                : StepState.pending,
+            date: fundsLockedDate,
+          ),
+        );
       } else {
         microSteps.add(
           Step(
             title: l10n.agreementInitiated,
-            subtitle: l10n.initiatedBy(agreement.initiator!.firstName),
+            subtitle: l10n.initiatedBy((agreement.initiatorName ?? agreement.initiator?.firstName ?? '').split(' ').first),
             state: StepState.completed,
             date: agreement.createdAt,
           ),
@@ -1019,7 +1031,7 @@ class _PhysicalGoodsTimeline extends HookConsumerWidget {
       microSteps.add(
         Step(
           title: l10n.confirmItemReceived,
-          subtitle: l10n.buyerHasReceivedAndInspectedTheGoods,
+          subtitle: processingDate != null ? l10n.buyerHasReceivedAndInspectedTheGoods : l10n.buyerMustInspectBeforeRelease,
           state: processingDate != null
               ? StepState.completed
               : StepState.pending,
@@ -1108,7 +1120,7 @@ class _ProgressNode extends StatelessWidget {
                 strokeAlign: BorderSide.strokeAlignInside,
               ),
               boxShadow: const [
-                BoxShadow(color: Color(0x1E050857), spreadRadius: 4),
+                BoxShadow(color: AppColors.c1E050857, spreadRadius: 4),
               ],
             ),
           ),
@@ -1132,7 +1144,7 @@ class _ProgressNode extends StatelessWidget {
             ),
             child: Center(
               child: PhosphorIcon(
-                PhosphorIcons.check(.bold),
+                PhosphorIconsBold.check,
                 size: Dimens.size.s14,
                 color: context.color.white,
               ),
@@ -1186,7 +1198,7 @@ class AgreementProgressCard extends StatelessWidget {
             children: [
               Text(l10n.whereThisAgreementIs, style: context.typo.bodyMedium),
               Text(
-                'Step $currentStep of $totalSteps',
+                tr.stepOf('${currentStep}', '${totalSteps}'),
                 style: context.typo.bodySmall.copyWith(
                   color: context.color.grey600,
                 ),

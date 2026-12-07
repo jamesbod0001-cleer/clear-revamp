@@ -25,13 +25,13 @@ class ReviewPackagePhotosCard extends ConsumerWidget {
         children: [
           Text(
             l10n.packagePhotosReady,
-            style: context.typo.titleSmall.copyWith(color: context.color.white),
+            style: context.typo.titleSmall.copyWith(color: context.color.grey1000),
           ),
           Gap(Dimens.spacing.sp4),
           Text(
             l10n.theVendorHasUploadedPhotosShowingTheItemBeforeShipmentReviewThemSoYouKnowExactlyWhatWasSent,
             style: context.typo.bodySmall.copyWith(
-              color: context.color.blue200,
+              color: context.color.grey700,
             ),
           ),
           Gap(Dimens.spacing.sp12),

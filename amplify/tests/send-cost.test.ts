@@ -1,0 +1,320 @@
+import test, { beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { marshall } from '@aws-sdk/util-dynamodb';
+import { FakeDb, installFlutterwave } from '../test-support/fake-backend';
+
+// Owner's rule: Cleer absorbs no fee. The bank's charge for sending money out is paid by whoever the money is sent
+// to (the seller's payout; unused money going back to a buyer), a payment fee nobody else covers is carried by the
+// seller who caused the refund or else by the buyer, and every new payout bank waits 24 hours.
+
+const db = new FakeDb();
+(globalThis as any).__fakeClient = db.client();
+
+const { handler: payouts } = await import('../functions/process-payouts/handler');
+const { handler: refunds } = await import('../functions/process-refund/handler');
+const { cancelAction } = await import('../functions/shared/cancel');
+const { RULES, FEE_POLICY, payoutSendCost, refundSendCost, refundSendCostOfSent, refundBreakdown, gatewayFeeFor } = await import('../functions/shared/rules');
+const { feeShares, collectTotal } = await import('../functions/shared/level-perks');
+const { committedPayouts } = await import('../functions/shared/funding-check');
+const { holdForNewBank, newBankHoldEndsMs, NEW_BANK_HOLD_FROM_MS } = await import('../functions/shared/new-bank-hold');
+
+const ID = 'abcd1234-ffff', REF = 'abcd1234-ref';
+const past = new Date(Date.now() - 60_000).toISOString();
+const charge = (amount: number) => ({ id: 'chg_1', status: 'succeeded', amount, currency: 'NGN', reference: REF, meta: { cleer_agreement_id: ID } });
+
+/** A deal of `amount` the buyer paid for (with the 2% payment fee on top), released and ready to pay out. */
+function seed(amount = 10_000, agreement: Record<string, unknown> = {}) {
+  db.tables.clear();
+  const paid = amount + gatewayFeeFor(amount);
+  const a = db.seed('Agreement', {
+    id: ID, shortCode: 'AAAA-BBBB', amount, currency: 'NGN', status: 'PROCESSING_RELEASE', releaseEligibleAt: past, senderId: 'buyer', recipientId: 'seller', description: 'Logo design',
+    initiatorRole: 'SENDER', initiatorId: 'buyer', participants: ['buyer', 'seller'], recipientAccountNumber: '0123456789', recipientBankCode: '058', disbursementType: 'ONE_TIME', ...agreement,
+  });
+  db.seed('Transaction', { id: 't1', agreementId: ID, reference: REF, flutterwaveId: 'chg_1', status: 'SUCCESSFUL', amount: paid, gatewayFee: gatewayFeeFor(amount), owner: 'buyer' });
+  db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE' });
+  db.seed('User', { id: 'buyer', firstName: 'Buyer', lastName: 'Person', phoneNumber: '+234' });
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', accountName: 'Seller Person', userId: 'seller', currency: 'NGN' });
+  return { a, flw: installFlutterwave({ charges: { chg_1: charge(paid) } }) };
+}
+const sent = (flw: any) => flw.transfers.map((t: any) => t.payment_instruction.amount.value);
+const stream = (o: Record<string, unknown>, n: Record<string, unknown>) => { db.seed('Agreement', n); return ({ Records: [{ eventName: 'MODIFY', dynamodb: { SequenceNumber: '1', OldImage: marshall(o, { removeUndefinedValues: true }), NewImage: marshall(n, { removeUndefinedValues: true }) } }] }) as any; };
+
+beforeEach(() => {
+  db.tables.clear();
+  delete process.env.PAYOUT_SEND_COST_NGN;
+  delete process.env.REFUND_SEND_COST_NGN;
+});
+
+// ---------------------------------------------------------------- 1 · the seller pays the bank's charge on a payout
+
+test('the bank transfer charge follows the published tiers, by the amount actually sent', () => {
+  assert.deepEqual(RULES.payouts.sendCost, { tiers: [{ upTo: 5_000, cost: 10 }, { upTo: 50_000, cost: 25 }], above: 50 });
+  for (const [amount, cost] of [[0, 0], [-1, 0], [NaN, 0], [100, 10], [5_000, 10], [5_010, 10], [5_010.01, 25], [20_000, 25], [50_000, 25], [50_025, 25], [50_025.01, 50], [2_000_000, 50]]) {
+    assert.equal(payoutSendCost(amount), cost, `payout of ${amount}`);
+    assert.equal(refundSendCost(amount), cost, `refund of ${amount}`);
+  }
+  // Nobody pays a tier the transfer never reached: ₦5,005 is sent as ₦4,995, which the bank charges ₦10 for.
+  assert.equal(5_005 - payoutSendCost(5_005), 4_995);
+  // Read back from what was sent, the charge is the same one.
+  // (Just above a tier edge the bank's own charge is the lower one; the higher is taken so Cleer is never short.)
+  for (const amount of [100, 5_000, 5_010, 20_000, 50_025, 400_000]) assert.equal(refundSendCostOfSent(amount - refundSendCost(amount)), refundSendCost(amount), `${amount}`);
+});
+
+test('one env value replaces the tiers with a flat charge; a bad value falls back to the tiers', () => {
+  process.env.PAYOUT_SEND_COST_NGN = '35';
+  assert.deepEqual([payoutSendCost(1_000), payoutSendCost(20_000), payoutSendCost(900_000)], [35, 35, 35]);
+  assert.equal(refundSendCost(20_000), 25, 'the payout value does not change what a refund costs');
+  process.env.PAYOUT_SEND_COST_NGN = '0';
+  assert.equal(payoutSendCost(20_000), 0);
+  for (const bad of ['', '  ', 'abc', '-5', '5000']) { process.env.PAYOUT_SEND_COST_NGN = bad; assert.equal(payoutSendCost(20_000), 25, `"${bad}"`); }
+  process.env.REFUND_SEND_COST_NGN = '50';
+  assert.deepEqual([refundSendCost(2_500), refundSendCostOfSent(2_450)], [50, 50]);
+});
+
+test('a payout is the seller’s money less the bank transfer charge, which is recorded and shown to the seller', async () => {
+  const { flw } = seed(10_000);
+  await payouts({});
+  await payouts({});
+  assert.deepEqual(sent(flw), [9_975], '₦10,000 less the ₦25 charge for a transfer of that size');
+  const [row] = db.rows('Payout');
+  assert.deepEqual([row.amount, row.fee], [9_975, 25]);
+  const notes = db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout sent');
+  assert.deepEqual(notes.map(n => n.supportingText), ['₦9,975 sent to your bank account. ₦25 bank transfer charge taken.']);
+  assert.equal(db.rows('Activity').filter(r => r.userId === 'buyer' && /bank transfer charge/.test(r.supportingText)).length, 0, 'the buyer is not charged or told');
+  // The charge left the held money with the transfer, so it counts as paid out when anything else is worked out.
+  assert.equal(committedPayouts(db.rows('Payout') as any), 10_000);
+});
+
+test('the charge comes after the seller’s fee share and any money the seller owes', async () => {
+  const { flw } = seed(10_000, { feeBearer: 'RECIPIENT' });
+  db.seed('Transaction', { ...db.table('Transaction').get('t1')!, amount: 10_000 });
+  installFlutterwave({ charges: { chg_1: charge(10_000) } });
+  db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 300, status: 'OPEN' });
+  const flw2 = installFlutterwave({ charges: { chg_1: charge(10_000) } });
+  await payouts({});
+  assert.deepEqual(sent(flw2), [10_000 - 200 - 300 - 25]);
+  assert.equal(flw.transfers.length, 0);
+});
+
+test('the flat env charge is what is taken when it is set', async () => {
+  process.env.PAYOUT_SEND_COST_NGN = '40';
+  const { flw } = seed(3_000);
+  await payouts({});
+  assert.deepEqual(sent(flw), [2_960]);
+  assert.equal(db.rows('Payout')[0].fee, 40);
+});
+
+test('a payout that does not cover the bank transfer charge is held for staff, never sent as ₦0', async () => {
+  process.env.PAYOUT_SEND_COST_NGN = '150';
+  const { flw } = seed(120);
+  await payouts({});
+  await payouts({});
+  assert.equal(flw.transfers.length, 0);
+  assert.equal(db.rows('Payout').length, 0);
+  const a = db.table('Agreement').get(ID)!;
+  assert.deepEqual([a.payoutHold, a.payoutHoldReason, a.status], [true, 'PAYOUT_FAILED', 'PROCESSING_RELEASE']);
+  const cases = db.rows('ExceptionCase');
+  assert.equal(cases.length, 1);
+  assert.match(cases[0].summary, /^Payout too small to send: ₦120 is left after fees and money owed, and the bank transfer charge is ₦150\. Nothing was sent\./);
+  assert.match(db.rows('Activity').find(r => r.userId === 'seller')!.supportingText, /does not cover the ₦150 bank transfer charge, so it was not sent\. Our team will contact you\. Your money is safe\./);
+});
+
+test('each stage of a staged deal carries the charge of its own transfer', async () => {
+  const { a, flw } = seed(60_000, { status: 'IN_PROGRESS', disbursementType: 'MILESTONES' });
+  for (const [id, amount] of [['m1', 4_000], ['m2', 56_000]] as const) db.seed('Milestone', {
+    id, agreementId: ID, amount, status: 'PROCESSING_RELEASE', releaseEligibleAt: past, participants: ['buyer', 'seller'], agreement: async () => ({ data: a }),
+  });
+  await payouts({});
+  assert.deepEqual(sent(flw).sort((x: number, y: number) => x - y), [3_990, 55_950], '₦10 on the small stage, ₦50 on the large one');
+  assert.deepEqual(db.rows('Payout').map(p => p.fee).sort((x, y) => x - y), [10, 50]);
+});
+
+test('each share of a split payout carries the charge of its own transfer', async () => {
+  const { settlePayout } = await import('../functions/shared/payment-settlement');
+  const { flw } = seed(100_000, { collaboratorPayoutPlan: JSON.stringify([{ id: 'partner', name: 'Amaka P.', percent: 4 }]) });
+  db.seed('User', { id: 'partner', phoneNumber: '+2348011111111', isPhoneVerified: true, kycTier: 'NIN', firstName: 'Amaka', lastName: 'Person', legalFirstName: 'Amaka', legalLastName: 'Person', accountStatus: 'ACTIVE' });
+  db.seed('PayoutDestination', { accountNumber: '1111111111', bankCode: '058', accountName: 'Amaka Person', userId: 'partner', currency: 'NGN' });
+  const provider = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    if (!String(url).includes('/banks/account-resolve')) return provider(url, init);
+    const no = JSON.parse(String(init?.body)).account.number;
+    return new Response(JSON.stringify({ data: { account_name: no === '1111111111' ? 'Amaka Person' : 'Seller Person' } }));
+  }) as typeof fetch;
+  await payouts({});
+  await settlePayout(db.client(), db.rows('Payout').find(p => p.payeeId === 'seller')!.id);
+  await payouts({});
+  assert.deepEqual(sent(flw), [96_000 - 50, 4_000 - 10]);
+  assert.equal(db.rows('Activity').filter(r => r.heading === 'Payout sent').map(r => r.userId).sort().join(), 'partner,seller', 'each person is told about their own transfer');
+});
+
+test('the buyer’s figures do not move with the seller’s bank transfer charge', () => {
+  const figures = () => JSON.stringify([
+    collectTotal({ amount: 10_000, feeBearer: 'SENDER' }), collectTotal({ amount: 10_000, feeBearer: 'SPLIT' }), feeShares(10_000, 'SENDER'), feeShares(10_000, 'RECIPIENT'),
+    refundBreakdown({ paid: 10_200, gatewayFee: 200, reason: 'MUTUAL' }), refundBreakdown({ paid: 10_200, gatewayFee: 200, reason: 'SELLER_CANCEL' }),
+  ]);
+  const withTiers = figures();
+  process.env.PAYOUT_SEND_COST_NGN = '500';
+  assert.equal(figures(), withTiers);
+  assert.equal(collectTotal({ amount: 10_000, feeBearer: 'SENDER' }), 10_200);
+  assert.equal(refundBreakdown({ paid: 10_200, gatewayFee: 200, reason: 'MUTUAL' }).refund, 10_000);
+});
+
+// ---------------------------------------------------------------- 8 · unused money going back to a buyer
+
+test('unused delivery money goes back to the buyer less the bank transfer charge, and the buyer is told', async () => {
+  const { flw } = seed(12_500, { deliveryFee: 2_500, deliveryFeeState: 'QUOTED', category: 'physical_goods' });
+  await payouts({});
+  await payouts({});
+  assert.deepEqual(flw.refunds.map((r: any) => r.amount), [2_490], '₦2,500 less the ₦10 charge for a transfer of that size');
+  assert.deepEqual(sent(flw), [9_975], 'the seller is paid the item, less the charge on their own transfer');
+  const note = db.rows('Activity').find(r => r.userId === 'buyer' && r.heading === 'Partial refund started')!;
+  assert.equal(note.supportingText, '₦2,490 is on its way back to you. ₦10 bank transfer charge taken.');
+});
+
+test('the refund charge can be set flat, or to nothing, by its env value', async () => {
+  process.env.REFUND_SEND_COST_NGN = '0';
+  const { flw } = seed(12_500, { deliveryFee: 2_500, deliveryFeeState: 'QUOTED', category: 'physical_goods' });
+  await payouts({});
+  assert.deepEqual(flw.refunds.map((r: any) => r.amount), [2_500]);
+  assert.equal(db.rows('Activity').find(r => r.userId === 'buyer' && r.heading === 'Partial refund started')!.supportingText, '₦2,500 is on its way back to you.');
+});
+
+test('unused money smaller than the charge for sending it is not sent', async () => {
+  const { flw } = seed(12_500, { deliveryFee: 2_500, deliveryFeeState: 'BOOKED', deliveryBookedPrice: 2_492, category: 'physical_goods' }); // ₦8 left over
+  await payouts({});
+  assert.equal(flw.refunds.length, 0);
+  assert.deepEqual(sent(flw), [9_975]);
+});
+
+// ---------------------------------------------------------------- 3 · a payment fee nobody covered
+
+test('who carries the payment fee on each refund: the seller who caused it, or else the buyer; never Cleer', () => {
+  const b = (reason: any) => { const r = refundBreakdown({ paid: 5_100, gatewayFee: 100, reason }); return [r.refund, r.feeKept, r.recoverFromSeller]; };
+  // The seller's doing: the buyer is made whole and the fee is taken from the seller's later payouts.
+  assert.deepEqual(b('SELLER_DECLINED'), [5_100, 0, 100]);
+  assert.deepEqual(b('STOCK_UNAVAILABLE'), [5_100, 0, 100]);
+  // Nobody's fault, or the buyer's timing: the fee is not returned, the same as the buyer's own cancellation.
+  assert.deepEqual(b('NOT_ACCEPTED'), [5_000, 100, 0]);
+  assert.deepEqual(b('BOOKING_EXPIRED'), [5_000, 100, 0]);
+  assert.deepEqual(b('RETAINER_EXPIRED'), [5_000, 100, 0]);
+  assert.deepEqual(b('NOT_ACCEPTED'), b('BUYER_BEFORE_ACCEPT'));
+  assert.deepEqual(b('NOT_ACCEPTED'), b('MUTUAL'));
+  // No reason is left where the buyer gets the fee back and nobody pays for it.
+  for (const [reason, pol] of Object.entries(FEE_POLICY)) if (reason !== 'ADMIN') assert.ok(!pol.feeToBuyer || pol.recoverFromSeller, reason);
+  // A deal paid under a retired fee-free promo had no fee collected, so there is none to keep or to recover.
+  const waived = refundBreakdown({ paid: 5_000, gatewayFee: 100, reason: 'NOT_ACCEPTED', feeWaived: true });
+  assert.deepEqual([waived.refund, waived.feeKept], [5_000, 0]);
+});
+
+test('a seller who declines a deal the buyer had paid for owes the payment fee, and is told', async () => {
+  // With the reason written by the server, and for an older build that only wrote the status.
+  for (const cancelReason of ['SELLER_DECLINED', undefined]) {
+    const { a, flw } = seed(5_000, { status: 'AWAITING_RECIPIENT' });
+    const declined = { ...a, status: 'REJECTED', ...(cancelReason ? { cancelReason } : {}), lastUpdatedBy: 'seller' };
+    await refunds(stream(a, declined), {} as any, () => {});
+    await refunds(stream(a, declined), {} as any, () => {});
+    assert.deepEqual(flw.refunds.map((r: any) => r.amount), [5_100], 'the buyer gets everything back, payment fee included');
+    assert.deepEqual(db.rows('FeeRecovery').map(r => [r.id, r.sellerId, r.amount, r.reason, r.status]), [[`FEE-${ID}`, 'seller', 100, 'SELLER_DECLINED', 'OPEN']]);
+    assert.deepEqual(db.rows('Activity').filter(r => r.userId === 'seller').map(r => r.supportingText),
+      ['The buyer gets all their money back. The ₦100 payment fee will be taken from your next payout.']);
+  }
+});
+
+test('the cancel preview shows the same figures the refund is worked out with', async () => {
+  seed(5_000, { status: 'FUNDED' });
+  const options: any = await cancelAction(db.client(), 'buyer', 'cancelOptions', { agreementId: ID });
+  for (const reason of ['MUTUAL', 'SELLER_CANCEL', 'SELLER_NO_DELIVERY', 'BUYER_BEFORE_ACCEPT', 'SELLER_DECLINED'] as const) {
+    assert.deepEqual(options.refundPreview[reason], refundBreakdown({ paid: 5_100, gatewayFee: 100, reason, feeWaived: undefined, deliverySpent: 0, buyerCharges: 0, creditedBack: 0 }), reason);
+  }
+  assert.deepEqual([options.refundPreview.SELLER_DECLINED.refund, options.refundPreview.SELLER_DECLINED.recoverFromSeller], [5_100, 100]);
+  assert.deepEqual([options.refundPreview.BUYER_BEFORE_ACCEPT.refund, options.refundPreview.BUYER_BEFORE_ACCEPT.feeKept], [5_000, 100]);
+});
+
+test('a shop that took a paid order for an item it no longer had owes the payment fee', async () => {
+  const { a, flw } = seed(5_000, { status: 'AWAITING_FUNDING' });
+  const cancelled = { ...a, status: 'CANCELLED', cancelReason: 'STOCK_UNAVAILABLE' };
+  await refunds(stream(a, cancelled), {} as any, () => {});
+  await refunds(stream(a, cancelled), {} as any, () => {});
+  assert.deepEqual(flw.refunds.map((r: any) => r.amount), [5_100]);
+  assert.deepEqual(db.rows('FeeRecovery').map(r => [r.sellerId, r.amount, r.reason]), [['seller', 100, 'STOCK_UNAVAILABLE']]);
+});
+
+test('the fee a seller owes comes out of their next payout through the existing recovery', async () => {
+  const { flw } = seed(10_000);
+  db.seed('FeeRecovery', { id: 'FEE-other', sellerId: 'seller', sellerIds: ['seller'], agreementId: 'other', amount: 100, reason: 'SELLER_DECLINED', status: 'OPEN' });
+  await payouts({});
+  assert.deepEqual(sent(flw), [10_000 - 100 - 25]);
+  assert.equal(db.table('FeeRecovery').get('FEE-other')!.status, 'RECOVERED');
+});
+
+for (const reason of ['NOT_ACCEPTED', 'BOOKING_EXPIRED', 'RETAINER_EXPIRED'] as const) {
+  test(`${reason}: the refund is what was paid less the payment fee, and no seller is charged`, async () => {
+    const { a, flw } = seed(5_000, { status: reason === 'NOT_ACCEPTED' ? 'AWAITING_RECIPIENT' : 'AWAITING_FUNDING' });
+    const cancelled = { ...a, status: 'CANCELLED', cancelReason: reason };
+    await refunds(stream(a, cancelled), {} as any, () => {});
+    assert.deepEqual(flw.refunds.map((r: any) => r.amount), [5_000]);
+    assert.equal(db.rows('FeeRecovery').length, 0);
+    assert.equal(db.rows('Refund')[0].feeKept, 100);
+    assert.match(db.rows('Activity').find(r => r.userId === 'buyer' && /^Refund/.test(r.heading))!.supportingText, /The ₦ 100\.00 payment fee isn’t refundable\.$/);
+  });
+}
+
+// ---------------------------------------------------------------- 5 · every new payout bank waits 24 hours
+
+test('a payout bank saved in the app in the last 24 hours holds the payout, and the seller is told once', async () => {
+  const { flw } = seed(10_000);
+  const savedAt = Date.now() - 3_600_000;
+  db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt: new Date(savedAt).toISOString() });
+  await payouts({});
+  await payouts({});
+  assert.equal(flw.transfers.length, 0);
+  assert.equal(Date.parse(db.table('User').get('seller')!.firstPayoutHoldUntil), savedAt + RULES.payouts.newBankHoldMs, 'the hold is written to the account');
+  const notes = db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout waiting: new bank account');
+  assert.equal(notes.length, 1);
+  assert.match(notes[0].supportingText, /^Your first payout to a new bank account waits 24 hours as a safety check\./);
+  // A day after the bank was saved, the payout goes.
+  db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt: new Date(Date.now() - 25 * 3_600_000).toISOString() });
+  db.seed('User', { ...db.table('User').get('seller')!, firstPayoutHoldUntil: new Date(Date.now() - 1000).toISOString() });
+  await payouts({});
+  assert.deepEqual(sent(flw), [9_975]);
+});
+
+test('a bank added before this rule, or more than a day ago, is not held', async () => {
+  for (const createdAt of [undefined, new Date(NEW_BANK_HOLD_FROM_MS - 1000).toISOString(), new Date(Date.now() - 25 * 3_600_000).toISOString()]) {
+    const { flw } = seed(10_000);
+    db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt });
+    await payouts({});
+    assert.equal(flw.transfers.length, 1, String(createdAt));
+    assert.equal(db.table('User').get('seller')!.firstPayoutHoldUntil, undefined);
+  }
+  const now = new Date().toISOString();
+  assert.equal(newBankHoldEndsMs({ userId: 'seller', createdAt: now }, 'seller'), Date.parse(now) + RULES.payouts.newBankHoldMs);
+  assert.equal(newBankHoldEndsMs({ userId: 'someone-else', createdAt: now }, 'seller'), 0, 'only the owner of the account is held by it');
+  assert.equal(newBankHoldEndsMs(null, 'seller'), 0);
+});
+
+test('a new bank never shortens a hold that already ends later', async () => {
+  const { flw } = seed(10_000);
+  const later = new Date(Date.now() + 40 * 3_600_000).toISOString();
+  db.seed('User', { ...db.table('User').get('seller')!, firstPayoutHoldUntil: later });
+  db.seed('PayoutDestination', { ...db.rows('PayoutDestination')[0], createdAt: new Date().toISOString() });
+  await payouts({});
+  assert.equal(flw.transfers.length, 0);
+  assert.equal(db.table('User').get('seller')!.firstPayoutHoldUntil, later);
+  assert.equal(await holdForNewBank(db.client(), 'seller'), Date.parse(later));
+  assert.equal(db.table('User').get('seller')!.firstPayoutHoldUntil, later);
+  // With no hold, or an earlier one, it is set to 24 hours from now.
+  db.seed('User', { ...db.table('User').get('seller')!, firstPayoutHoldUntil: new Date(Date.now() + 3_600_000).toISOString() });
+  const until = await holdForNewBank(db.client(), 'seller');
+  assert.ok(Math.abs(until - (Date.now() + RULES.payouts.newBankHoldMs)) < 5_000);
+  assert.equal(Date.parse(db.table('User').get('seller')!.firstPayoutHoldUntil), until);
+});
+
+test('a collaborator’s new bank holds the split payout too', async () => {
+  const { flw } = seed(100_000, { collaboratorPayoutPlan: JSON.stringify([{ id: 'partner', name: 'Amaka P.', percent: 4 }]) });
+  db.seed('User', { id: 'partner', phoneNumber: '+2348011111111', isPhoneVerified: true, kycTier: 'NIN', firstName: 'Amaka', lastName: 'Person', legalFirstName: 'Amaka', legalLastName: 'Person', accountStatus: 'ACTIVE' });
+  db.seed('PayoutDestination', { accountNumber: '1111111111', bankCode: '058', accountName: 'Amaka Person', userId: 'partner', currency: 'NGN', createdAt: new Date().toISOString() });
+  await payouts({});
+  assert.equal(flw.transfers.length, 0);
+  assert.ok(Date.parse(db.table('User').get('partner')!.firstPayoutHoldUntil) > Date.now());
+});

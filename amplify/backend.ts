@@ -1,213 +1,514 @@
+import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
+import { verificationTemplate } from './functions/shared/message-branding';
+import { Key } from 'aws-cdk-lib/aws-kms';
+import { AttributeType, BillingMode, TableEncryption } from 'aws-cdk-lib/aws-dynamodb';
+import { paymentWebhookGateway } from './functions/payment-webhook-gateway/resource';
+import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from 'aws-cdk-lib/custom-resources';
+import { Table } from 'aws-cdk-lib/aws-dynamodb';
+import { publishLiveChange } from './functions/publish-live-change/resource';
+import { cognitoCustomSms } from './functions/cognito-custom-sms/resource';
+import { whatsappWebhook } from './functions/whatsapp-webhook/resource';
+import { whatsappAssistant } from './functions/whatsapp-assistant/resource';
 import { defineBackend } from '@aws-amplify/backend';
 import { auth } from './auth/resource';
 import { data } from './data/resource';
-import { storage } from "./storage/resource";
-
-import { flutterwaveWebhook } from "./functions/flutterwave-webhook/resource";
-
-// CDK imports for DynamoDB Streams
-import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
-import { StartingPosition, FilterCriteria, FilterRule } from 'aws-cdk-lib/aws-lambda';
+import { storage } from './storage/resource';
+import { flutterwaveWebhook } from './functions/flutterwave-webhook/resource';
+import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
+import { DynamoEventSource, SqsDlq } from 'aws-cdk-lib/aws-lambda-event-sources';
+import { StartingPosition, FilterCriteria, FilterRule, FunctionUrlAuthType, HttpMethod, type Function as LambdaFn } from 'aws-cdk-lib/aws-lambda';
 import { StreamViewType } from 'aws-cdk-lib/aws-dynamodb';
-
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
-
-import { Rule, Schedule } from 'aws-cdk-lib/aws-events';
+import { Rule, Schedule, RuleTargetInput } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
-import { Duration } from 'aws-cdk-lib/core';
-
-import { FunctionUrlAuthType, HttpMethod } from 'aws-cdk-lib/aws-lambda';
-import { previewAgreement } from "./functions/preview-agreement/resource";
-import { logAgreementStatus } from "./functions/log-agreement-status/resource";
-import { logMilestoneStatus } from "./functions/log-milestone-status/resource";
-import { logDisputeStatus } from "./functions/log-dispute-status/resource";
-import { generateAgreementActivity } from "./functions/generate-agreement-activity/resource";
-import { dispatchActivityNotification } from "./functions/dispatch-activity-notification/resource";
-import {syncMilestoneToAgreement} from "./functions/sync-milestone-to-agreement/resource";
-import {processPayouts} from "./functions/process-payouts/resource";
-import {processRefund} from "./functions/process-refund/resource";
-import {evaluateDeadlines} from "./functions/evaluate-deadlines/resource";
+import { Duration, RemovalPolicy } from 'aws-cdk-lib/core';
+import { previewAgreement } from './functions/preview-agreement/resource';
+import { logAgreementStatus } from './functions/log-agreement-status/resource';
+import { logMilestoneStatus } from './functions/log-milestone-status/resource';
+import { logDisputeStatus } from './functions/log-dispute-status/resource';
+import { logMoneyStatus } from './functions/log-money-status/resource';
+import { backfillMoneyStatus } from './functions/backfill-money-status/resource';
+import { generateAgreementActivity } from './functions/generate-agreement-activity/resource';
+import { dispatchActivityNotification } from './functions/dispatch-activity-notification/resource';
+import { syncMilestoneToAgreement } from './functions/sync-milestone-to-agreement/resource';
+import { processPayouts } from './functions/process-payouts/resource';
+import { processRefund } from './functions/process-refund/resource';
+import { evaluateDeadlines } from './functions/evaluate-deadlines/resource';
+import { supportAiAgent } from './functions/support-ai-agent/resource';
+import { monthlyStatements } from './functions/monthly-statements/resource'; // v6 F7
+// v5
+import { verifyIdentity } from './functions/verify-identity/resource';
+import { verifyBusiness } from './functions/verify-business/resource';
+import { getAccountLimit } from './functions/get-account-limit/resource';
+import { trackAccountVolume } from './functions/track-account-volume/resource';
+import { deliveryAction } from './functions/delivery-action/resource';
+import { courierWebhook } from './functions/courier-webhook/resource';
+import { riderGateway } from './functions/rider-gateway/resource';
+import { disputeAction } from './functions/dispute-action/resource';
+import { scanChatMessage } from './functions/scan-chat-message/resource';
+import { storefrontAction } from './functions/storefront-action/resource';
+import { adminAction } from './functions/admin-action/resource';
+import { adminQuery } from './functions/admin-query/resource';
+import { accountAction } from './functions/account-action/resource';
+import { growthAction } from './functions/growth-action/resource';
+import { publicLookup } from './functions/public-lookup/resource';
+import { flutterwaveProxy } from './functions/flutterwave-proxy/resource';
+import { trustedLink } from './functions/trusted-link/resource';
+import { walletAction } from './functions/wallet-action/resource';
+import { clientWrite } from './functions/client-write/resource';
+import { reconcileLedger } from './functions/reconcile-ledger/resource';
+import { bankCheckWebhook } from './functions/bank-check-webhook/resource';
+import { installWriteGuard } from './data/write-guard/wire';
+import { Alarm, ComparisonOperator, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
+import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
+import { FilterPattern, MetricFilter } from 'aws-cdk-lib/aws-logs';
+import { Topic } from 'aws-cdk-lib/aws-sns';
+import { CfnOutput, Stack } from 'aws-cdk-lib';
+import { pinpointAppId, pushEnabled } from './config';
+import { CfnWebACL, CfnWebACLAssociation } from 'aws-cdk-lib/aws-wafv2';
 
 const backend = defineBackend({
-    auth,
-    data,
-    storage,
-    logAgreementStatus,
-    logMilestoneStatus,
-    logDisputeStatus,
-    flutterwaveWebhook,
-    previewAgreement,
-    generateAgreementActivity,
-    dispatchActivityNotification,
-    syncMilestoneToAgreement,
-    processPayouts,
-    processRefund,
-    evaluateDeadlines
+  auth, data, storage, publishLiveChange, paymentWebhookGateway, whatsappWebhook, whatsappAssistant,
+  logAgreementStatus, logMilestoneStatus, logDisputeStatus, logMoneyStatus, backfillMoneyStatus, flutterwaveWebhook, previewAgreement,
+  generateAgreementActivity, dispatchActivityNotification, syncMilestoneToAgreement, processPayouts, processRefund,
+  evaluateDeadlines, supportAiAgent,
+  verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway,
+  disputeAction, scanChatMessage, storefrontAction, adminAction, adminQuery, accountAction, growthAction, publicLookup,
+  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms,
 });
 
-// --- Auth Overrides ---
+if (process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID) {
+  for (const fn of [backend.verifyIdentity, backend.verifyBusiness, backend.riderGateway]) {
+    const lambda = fn.resources.lambda as LambdaFn;
+    const id = process.env.DOJAH_SECRET_ID;
+    const credential = id.startsWith('arn:')
+      ? Secret.fromSecretCompleteArn(lambda, 'DojahCredential', id)
+      : Secret.fromSecretNameV2(lambda, 'DojahCredential', id);
+    credential.grantRead(lambda);
+  }
+}
+
+if (process.env.GOOGLE_PLACES_SECRET_ID) {
+  const id = process.env.GOOGLE_PLACES_SECRET_ID;
+  for (const fn of [backend.publicLookup, backend.growthAction]) {
+    const lambda = fn.resources.lambda as LambdaFn;
+    const credential = id.startsWith('arn:')
+      ? Secret.fromSecretCompleteArn(lambda, 'GooglePlacesCredential', id)
+      : Secret.fromSecretNameV2(lambda, 'GooglePlacesCredential', id);
+    credential.grantRead(lambda);
+    lambda.addEnvironment('GOOGLE_PLACES_SECRET_ID', id);
+  }
+}
+
+// Meetup venue search uses the Stadia Maps key from Secrets Manager (never a web build). Unset: search is off and the
+// buyer types the place or drops a pin.
+if (process.env.STADIA_SECRET_ID) {
+  const id = process.env.STADIA_SECRET_ID;
+  const lambda = backend.deliveryAction.resources.lambda as LambdaFn;
+  const credential = id.startsWith('arn:')
+    ? Secret.fromSecretCompleteArn(lambda, 'StadiaCredential', id)
+    : Secret.fromSecretNameV2(lambda, 'StadiaCredential', id);
+  credential.grantRead(lambda);
+  lambda.addEnvironment('STADIA_SECRET_ID', id);
+}
+
+// --- Auth overrides (unchanged) ---
 const { cfnUserPool } = backend.auth.resources.cfnResources;
-cfnUserPool.policies = {
-    passwordPolicy: {
-        minimumLength: 8,
-        requireLowercase: true,
-        requireNumbers: true,
-        requireSymbols: false,
-        requireUppercase: true,
-    },
-};
+cfnUserPool.policies = { passwordPolicy: { minimumLength: 8, requireLowercase: true, requireNumbers: true, requireSymbols: false, requireUppercase: true } };
 cfnUserPool.usernameAttributes = [];
-cfnUserPool.aliasAttributes = ['phone_number','email'];
-
-// --- Webhook Configuration ---
-const webhookLambda = backend.flutterwaveWebhook.resources.lambda;
-webhookLambda.addFunctionUrl({
-    authType: FunctionUrlAuthType.NONE,
-    cors: {
-        allowedOrigins: ['*'],
-        allowedMethods: [HttpMethod.POST],
-        allowedHeaders: ['*'],
-    },
+cfnUserPool.deviceConfiguration = { challengeRequiredOnNewDevice: false, deviceOnlyRememberedOnUserPrompt: true };
+backend.auth.resources.cfnResources.cfnUserPoolClient.explicitAuthFlows = ['ALLOW_USER_SRP_AUTH', 'ALLOW_USER_PASSWORD_AUTH', 'ALLOW_REFRESH_TOKEN_AUTH'];
+// Phone verification uses SNS only. Email verification is a separate Cognito flow.
+const otpSender = backend.cognitoCustomSms.resources.lambda as LambdaFn;
+const senderKmsKey = otpSender.stack.node.findAll().find(c => c.node.id.endsWith('CustomSenderKey')) as { keyArn: string } | undefined;
+if (senderKmsKey) otpSender.addEnvironment('KMS_KEY_ARN', senderKmsKey.keyArn);
+if (process.env.OTP_DELIVERY === 'aws') {
+  otpSender.addToRolePolicy(new PolicyStatement({ actions: ['sns:Publish'], notResources: ['arn:aws:sns:*:*:*'] }));
+}
+// Codes sent are counted per number and per day (shared/otp-send-limits.ts). The counters live beside the sender
+// so the auth stack needs nothing from the data stacks.
+const otpLimits = new Table(otpSender.stack, 'OtpSendLimits', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.DESTROY });
+otpLimits.grantReadWriteData(otpSender);
+otpSender.addEnvironment('OTP_LIMIT_TABLE', otpLimits.tableName);
+// Sign-up, resend and reset need no sign-in, so one address is held to a few of them; everything else on the
+// sign-in service gets a loose ceiling. Limits count per address over 5 minutes.
+const authAcl = new CfnWebACL(otpSender.stack, 'AuthRateLimit', {
+  scope: 'REGIONAL',
+  defaultAction: { allow: {} },
+  visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-auth', sampledRequestsEnabled: true },
+  rules: [{
+    name: 'code-requests-per-ip', priority: 0, action: { block: {} },
+    statement: { rateBasedStatement: { limit: 30, aggregateKeyType: 'IP', scopeDownStatement: { orStatement: { statements: ['SignUp', 'ResendConfirmationCode', 'ForgotPassword'].map(operation => ({
+      byteMatchStatement: { searchString: operation, fieldToMatch: { singleHeader: { Name: 'x-amzn-cognito-operation-name' } }, positionalConstraint: 'EXACTLY', textTransformations: [{ priority: 0, type: 'NONE' }] },
+    })) } } } },
+    visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-auth-codes', sampledRequestsEnabled: true },
+  }, {
+    name: 'per-ip-rate', priority: 1, action: { block: {} },
+    statement: { rateBasedStatement: { limit: 1500, aggregateKeyType: 'IP' } },
+    visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-auth-rate', sampledRequestsEnabled: true },
+  }],
 });
-
-// --- DynamoDB Stream Configuration (Status Tracker) ---
-const { cfnResources } = backend.data.resources;
-cfnResources.amplifyDynamoDbTables['Agreement'].streamSpecification = {
-    streamViewType: StreamViewType.NEW_AND_OLD_IMAGES,
+new CfnWebACLAssociation(otpSender.stack, 'AuthRateLimitAssociation', { resourceArn: backend.auth.resources.userPool.userPoolArn, webAclArn: authAcl.attrArn });
+cfnUserPool.aliasAttributes = ['phone_number', 'email'];
+// Code placeholders are body-only for signup, attribute verification and password reset.
+cfnUserPool.verificationMessageTemplate = verificationTemplate;
+cfnUserPool.smsAuthenticationMessage = 'Cleer: Your sign-in code is {####}. Never share this code.';
+cfnUserPool.adminCreateUserConfig = {
+  ...cfnUserPool.adminCreateUserConfig,
+  inviteMessageTemplate: {
+    emailSubject: 'Cleer account invitation',
+    emailMessage: '<h2>Cleer</h2><p>Your username is {username}.</p><p>Your temporary password is {####}.</p><p>Sign in to Cleer and change it. Never share it with anyone.</p>',
+    smsMessage: 'Cleer: Your username is {username}. Your temporary password is {####}. Change it when you sign in.',
+  },
 };
-cfnResources.amplifyDynamoDbTables['Milestone'].streamSpecification = {
-    streamViewType: StreamViewType.NEW_AND_OLD_IMAGES,
-};
-cfnResources.amplifyDynamoDbTables['Dispute'].streamSpecification = {
-    streamViewType: StreamViewType.NEW_AND_OLD_IMAGES,
-};
+// Use a custom FROM only after SES production access is approved.
+// COGNITO_DEFAULT rejects a custom display-name FROM and must keep working signup delivery.
+if (process.env.CLEER_AUTH_EMAIL_MODE === 'DEVELOPER' && process.env.CLEER_AUTH_FROM_EMAIL && process.env.CLEER_AUTH_EMAIL_SOURCE_ARN) {
+  cfnUserPool.emailConfiguration = {
+    emailSendingAccount: 'DEVELOPER',
+    from: `Cleer <${process.env.CLEER_AUTH_FROM_EMAIL}>`,
+    sourceArn: process.env.CLEER_AUTH_EMAIL_SOURCE_ARN,
+  };
+}
 
-const agreementTable = backend.data.resources.tables['Agreement'];
-const milestoneTable = backend.data.resources.tables['Milestone'];
-const disputeTable = backend.data.resources.tables['Dispute'];
 
-// Simplified filter: Just wake up on any modification.
-// The Lambdas will diff the old and new images to see thr actual change.
-const anyModificationFilter = FilterCriteria.filter({
-    eventName: FilterRule.or('INSERT', 'MODIFY')
+// Email signup uses Cognito's native email-attribute challenge, never a phone challenge sent to email.
+// Pending server-only access tokens and credentials are application-encrypted and expire after 10 minutes.
+const emailSignupLambda = backend.publicLookup.resources.lambda as LambdaFn;
+const emailSignupKey = new Key(Stack.of(emailSignupLambda), 'EmailSignupEncryptionKey', { enableKeyRotation: true });
+const emailSignupTable = new Table(Stack.of(emailSignupLambda), 'EmailSignupSessions', {
+  partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST,
+  encryption: TableEncryption.CUSTOMER_MANAGED, encryptionKey: emailSignupKey, timeToLiveAttribute: 'expiresAt', stream: StreamViewType.NEW_AND_OLD_IMAGES,
 });
-
-backend.logAgreementStatus.resources.lambda.addEventSource(
-    new DynamoEventSource(agreementTable, {
-        startingPosition: StartingPosition.LATEST,
-        filters: [anyModificationFilter],
-    })
-);
-
-backend.logMilestoneStatus.resources.lambda.addEventSource(
-    new DynamoEventSource(milestoneTable, {
-        startingPosition: StartingPosition.LATEST,
-        filters: [anyModificationFilter],
-    })
-);
-
-backend.logDisputeStatus.resources.lambda.addEventSource(
-    new DynamoEventSource(disputeTable, {
-        startingPosition: StartingPosition.LATEST,
-        filters: [anyModificationFilter],
-    })
-);
-
-
-backend.generateAgreementActivity.resources.lambda.addEventSource(
-    new DynamoEventSource(agreementTable, {
-        startingPosition: StartingPosition.LATEST,
-        filters: [anyModificationFilter],
-    })
-);
-
-backend.processRefund.resources.lambda.addEventSource(
-    new DynamoEventSource(agreementTable, {
-        startingPosition: StartingPosition.LATEST,
-        filters: [anyModificationFilter],
-    })
-);
-
-backend.syncMilestoneToAgreement.resources.lambda.addEventSource(
-    new DynamoEventSource(milestoneTable, {
-        startingPosition: StartingPosition.LATEST,
-        filters: [anyModificationFilter],
-    })
-);
-
-
-// --- Activity Notification Dispatcher ---
-const activityTable = backend.data.resources.tables['Activity'];
-const userTable = backend.data.resources.tables['User'];
-
-// 1. Maintain stream configuration active
-cfnResources.amplifyDynamoDbTables['Activity'].streamSpecification = {
-    streamViewType: StreamViewType.NEW_IMAGE,
-};
-
-// 2. Grant permissions and inject table name safely
-userTable.grantReadData(backend.dispatchActivityNotification.resources.lambda);
-(backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('USER_TABLE_NAME', userTable.tableName);
-
-backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({
-    actions: ['mobiletargeting:SendMessages'],
-    resources: [`arn:aws:mobiletargeting:eu-west-1:682718097244:apps/eb6ecf886702464f8200538bee04719b/*`]
+emailSignupTable.grantReadWriteData(emailSignupLambda);
+emailSignupKey.grantEncryptDecrypt(emailSignupLambda);
+emailSignupLambda.addEnvironment('EMAIL_SIGNUP_TABLE', emailSignupTable.tableName);
+emailSignupLambda.addEnvironment('EMAIL_SIGNUP_KEY_ARN', emailSignupKey.keyArn);
+emailSignupLambda.addEnvironment('EMAIL_SIGNUP_POOL_ID', backend.auth.resources.userPool.userPoolId);
+emailSignupLambda.addEnvironment('EMAIL_SIGNUP_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
+emailSignupLambda.addToRolePolicy(new PolicyStatement({
+  actions: ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminSetUserPassword', 'cognito-idp:AdminDeleteUser'],
+  resources: [backend.auth.resources.userPool.userPoolArn],
+}));
+const emailSignupCleanupFailures = new Queue(Stack.of(emailSignupLambda), 'EmailSignupCleanupFailures', { enforceSSL: true, encryption: QueueEncryption.SQS_MANAGED, retentionPeriod: Duration.days(14) });
+emailSignupLambda.addEventSource(new DynamoEventSource(emailSignupTable, {
+  startingPosition: StartingPosition.LATEST, filters: [FilterCriteria.filter({ eventName: ['REMOVE'] })],
+  bisectBatchOnError: true, retryAttempts: 3, onFailure: new SqsDlq(emailSignupCleanupFailures),
 }));
 
-// 3. Connect standard event trigger mapping onto the live stream
-backend.dispatchActivityNotification.resources.lambda.addEventSource(
-    new DynamoEventSource(activityTable, {
-        startingPosition: StartingPosition.LATEST,
-        filters: [
-            FilterCriteria.filter({
-                eventName: ['INSERT']
-            })
-        ],
-    })
-);
+// --- Public function URLs (webhooks) ---
+const publicUrl = (fn: any, methods = [HttpMethod.POST]) => fn.resources.lambda.addFunctionUrl({ authType: FunctionUrlAuthType.NONE, cors: { allowedOrigins: ['*'], allowedMethods: methods, allowedHeaders: ['*'] } });
+const flutterwaveUrl = publicUrl(backend.flutterwaveWebhook);
+const paymentGatewayUrl = publicUrl(backend.paymentWebhookGateway);
+(backend.paymentWebhookGateway.resources.lambda as LambdaFn).addEnvironment('TESTING_WEBHOOK_URL', flutterwaveUrl.url);
+const courierUrl = publicUrl(backend.courierWebhook);
+const riderUrl = publicUrl(backend.riderGateway, [HttpMethod.GET, HttpMethod.POST]);
+(backend.deliveryAction.resources.lambda as any).addEnvironment('RIDER_GATEWAY_URL', riderUrl.url);
+const bankCheckUrl = publicUrl(backend.bankCheckWebhook);
+const whatsappUrl = publicUrl(backend.whatsappWebhook, [HttpMethod.GET, HttpMethod.POST]);
+backend.addOutput({ custom: { whatsappWebhookUrl: whatsappUrl.url } });
+// The webhook hands each stored message to the assistant; growthAction asks it to greet a newly linked number.
+for (const caller of [backend.whatsappWebhook, backend.growthAction]) {
+  (caller.resources.lambda as LambdaFn).addEnvironment('WHATSAPP_ASSISTANT_FUNCTION', backend.whatsappAssistant.resources.lambda.functionName);
+  backend.whatsappAssistant.resources.lambda.grantInvoke(caller.resources.lambda);
+}
+// The assistant creates deals through the app's own createAgreement, as the linked customer.
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('CLIENT_WRITE_FUNCTION', backend.clientWrite.resources.lambda.functionName);
+backend.clientWrite.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
+// Sign-up in chat (shared/wa-signup.ts): an unverified account whose number Cognito then proves with a texted code.
+// Never sets phone/email verified administratively. The profile comes from client-write syncProfile.
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('USER_POOL_ID', backend.auth.resources.userPool.userPoolId);
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('IDENTITY_POOL_ID', backend.auth.resources.cfnResources.cfnIdentityPool.ref);
+backend.whatsappAssistant.resources.lambda.addToRolePolicy(new PolicyStatement({
+  actions: ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminSetUserPassword', 'cognito-idp:AdminDeleteUser'],
+  resources: [backend.auth.resources.userPool.userPoolArn],
+}));
+backend.addOutput({ custom: { paymentWebhookGatewayUrl: paymentGatewayUrl.url, courierWebhookUrl: courierUrl.url, riderGatewayUrl: riderUrl.url, bankCheckWebhookUrl: bankCheckUrl.url } });
 
-
-// --- Push Notifications Output Mapping ---
-backend.addOutput({
-    notifications: {
-        amazon_pinpoint_app_id: "eb6ecf886702464f8200538bee04719b",
-        aws_region: "eu-west-1",
-        channels: ["FCM", "APNS"],
-    },
+// --- Streams ---
+const { cfnResources } = backend.data.resources;
+// Nobody outside needs the list of every query and action; the apps carry their own copy of the schema.
+cfnResources.cfnGraphqlApi.introspectionConfig = 'DISABLED';
+for (const t of ['Agreement', 'Milestone', 'Dispute', 'AgreementMessage']) {
+  cfnResources.amplifyDynamoDbTables[t].streamSpecification = { streamViewType: StreamViewType.NEW_AND_OLD_IMAGES };
+}
+const tables = backend.data.resources.tables;
+for (const [kind, model] of [['THREAD', 'SupportThread'], ['MESSAGE', 'SupportMessage']]) {
+  for (const worker of [backend.whatsappWebhook, backend.adminAction, backend.whatsappAssistant]) {
+    (worker.resources.lambda as LambdaFn).addEnvironment(`WHATSAPP_${kind}_TABLE`, tables[model].tableName);
+    tables[model].grantReadWriteData(worker.resources.lambda);
+  }
+}
+installWriteGuard({ apiId: backend.data.apiId, resolvers: cfnResources.cfnResolvers, tables });
+// Amplify's custom-table output can retain a disabled ARN after a stream-format change.
+// Resolve Activity's active ARN from DynamoDB, without rotating its existing stream.
+const currentActivityStream = new AwsCustomResource(Stack.of(backend.data.resources.graphqlApi), 'CurrentActivityStream', {
+  onUpdate: { service: 'DynamoDB', action: 'describeTable', parameters: { TableName: tables['Activity'].tableName }, physicalResourceId: PhysicalResourceId.of('CurrentActivityStream-v1') },
+  policy: AwsCustomResourcePolicy.fromSdkCalls({ resources: [tables['Activity'].tableArn] }), installLatestAwsSdk: false,
 });
-
-// --- Push Notification IAM Permissions ---
-const pinpointStatement = new PolicyStatement({
-    actions: [
-        "mobiletargeting:UpdateEndpoint",
-        "mobiletargeting:PutEvents"
-    ],
-    resources: [
-        "arn:aws:mobiletargeting:eu-west-1:682718097244:apps/eb6ecf886702464f8200538bee04719b",
-        "arn:aws:mobiletargeting:eu-west-1:682718097244:apps/eb6ecf886702464f8200538bee04719b/*"
-    ]
+const activityStreamTable = Table.fromTableAttributes(Stack.of(backend.data.resources.graphqlApi), 'CurrentActivityStreamTable', {
+  tableArn: tables['Activity'].tableArn, tableStreamArn: currentActivityStream.getResponseField('Table.LatestStreamArn'),
 });
+// Outflow claims and their agreement revision commit atomically; no provider call precedes the claim.
+for (const worker of [backend.processPayouts, backend.processRefund]) {
+  for (const name of ['Agreement', 'Payout', 'Refund', 'Milestone', 'Shipment']) {
+    (worker.resources.lambda as LambdaFn).addEnvironment(`MONEY_${name.toUpperCase()}_TABLE_NAME`, tables[name].tableName);
+    tables[name].grantReadWriteData(worker.resources.lambda);
+  }
+  (worker.resources.lambda as LambdaFn).addEnvironment('MONEY_USER_TABLE_NAME', tables['User'].tableName);
+  tables['User'].grantReadData(worker.resources.lambda);
+}
+(backend.processPayouts.resources.lambda as LambdaFn).addEnvironment('MONEY_PAYOUTDESTINATION_TABLE_NAME', tables.PayoutDestination.tableName);
+tables.PayoutDestination.grantReadData(backend.processPayouts.resources.lambda);
+// Paid storefront stock and the funding projection are committed together.
+for (const worker of [backend.flutterwaveWebhook, backend.clientWrite, backend.reconcileLedger, backend.logAgreementStatus, backend.processRefund]) {
+  for (const model of ['Agreement', 'Listing']) {
+    (worker.resources.lambda as LambdaFn).addEnvironment(`STOCK_${model.toUpperCase()}_TABLE_NAME`, tables[model].tableName);
+    tables[model].grantReadWriteData(worker.resources.lambda);
+  }
+}
+(backend.verifyIdentity.resources.lambda as LambdaFn).addEnvironment('IDENTITY_VERIFICATION_TABLE_NAME', tables.IdentityVerification.tableName);
+tables.IdentityVerification.grantReadData(backend.verifyIdentity.resources.lambda);
+const anyModification = FilterCriteria.filter({ eventName: FilterRule.or('INSERT', 'MODIFY') });
+const moneyStreamFailures = new Queue(Stack.of(backend.data.resources.graphqlApi), 'MoneyStreamFailures', { retentionPeriod: Duration.days(14), enforceSSL: true, encryption: QueueEncryption.SQS_MANAGED });
+const onStream = (fn: any, table: any, filters = [anyModification]) =>
+  fn.resources.lambda.addEventSource(new DynamoEventSource(table === tables['Activity'] ? activityStreamTable : table, { startingPosition: StartingPosition.LATEST, filters, bisectBatchOnError: true, retryAttempts: 5, reportBatchItemFailures: true, ...([backend.processRefund, backend.trackAccountVolume, backend.logMoneyStatus, backend.logAgreementStatus].includes(fn) ? { onFailure: new SqsDlq(moneyStreamFailures) } : {}) }));
 
-backend.auth.resources.authenticatedUserIamRole.addToPrincipalPolicy(pinpointStatement);
-backend.auth.resources.unauthenticatedUserIamRole.addToPrincipalPolicy(pinpointStatement);
+// Publish scoped invalidations from committed table changes, including conditional/IAM writes.
+const liveKinds = ['RiskAssessment', 'RiskLabel', 'RiskLabelReview', 'StatusHistory', 'Agreement', 'Milestone', 'Shipment', 'DeliveryEvent', 'Dispute', 'DisputeEvidence', 'DisputeMessage', 'AgreementMessage', 'Transaction', 'Payout', 'Refund', 'Activity', 'IdentityVerification', 'BusinessVerification', 'User', 'FeeRecovery', 'ExceptionCase', 'StaffMember', 'ApprovalRequest', 'StaffAccessGrant', 'StaffSecurityPolicy', 'SupportThread', 'SupportMessage', 'Referral', 'ReferralWithdrawal', 'CashbackCredit'];
+const syncTables: Record<string, string> = {};
+for (const kind of liveKinds) {
+  cfnResources.amplifyDynamoDbTables[kind].streamSpecification = { streamViewType: kind === 'Activity' ? StreamViewType.NEW_IMAGE : StreamViewType.NEW_AND_OLD_IMAGES };
+  syncTables[tables[kind].tableName] = kind;
+  onStream(backend.publishLiveChange, tables[kind], [FilterCriteria.filter({ eventName: kind === 'Activity' ? FilterRule.or('INSERT', 'MODIFY') : FilterRule.or('INSERT', 'MODIFY', 'REMOVE') })]);
+}
+(backend.publishLiveChange.resources.lambda as LambdaFn).addEnvironment('SYNC_TABLE_KINDS', JSON.stringify(syncTables));
+cfnResources.amplifyDynamoDbTables['AvaRequest'].timeToLiveAttribute = { attributeName: 'expiresAt', enabled: true };
+cfnResources.amplifyDynamoDbTables['LiveChange'].timeToLiveAttribute = { attributeName: 'expiresAt', enabled: true };
 
+onStream(backend.logAgreementStatus, tables['Agreement']);
+onStream(backend.generateAgreementActivity, tables['Agreement']);
+onStream(backend.processRefund, tables['Agreement']);
+onStream(backend.processRefund, tables['Refund'], [FilterCriteria.filter({
+  eventName: FilterRule.or('INSERT', 'MODIFY'), dynamodb: { NewImage: { status: { S: FilterRule.isEqual('SUCCESSFUL') } } },
+})]);
+onStream(backend.trackAccountVolume, tables['Agreement']);
+onStream(backend.logMilestoneStatus, tables['Milestone']);
+onStream(backend.syncMilestoneToAgreement, tables['Milestone']);
+onStream(backend.logDisputeStatus, tables['Dispute']);
+for (const model of ['Transaction', 'Payout', 'Refund']) onStream(backend.logMoneyStatus, tables[model]);
+onStream(backend.scanChatMessage, tables['AgreementMessage'], [FilterCriteria.filter({ eventName: ['INSERT'] })]);
 
-const payoutLambda = backend.processPayouts.resources.lambda;
-// Create the EventBridge Rule for the 5-Minute CRON Schedule
-const customResourceStack = backend.createStack('CustomInfrastructureStack');
+// track-account-volume writes User + VolumeLedger atomically (DynamoDB transaction)
+for (const fn of [backend.trackAccountVolume, backend.clientWrite, backend.flutterwaveProxy]) {
+  const vol = fn.resources.lambda as any;
+  tables['User'].grantReadWriteData(vol);
+  tables['VolumeLedger'].grantReadWriteData(vol);
+  vol.addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
+  vol.addEnvironment('VOLUME_TABLE_NAME', tables['VolumeLedger'].tableName);
+}
 
-const cronRule = new Rule(customResourceStack, 'ProcessPayoutsSweeperSchedule', {
-    // Wakes the Lambda up every 5 minutes
-    schedule: Schedule.rate(Duration.minutes(5)),
+// Referral credits and withdrawal debits use atomic ledger transactions.
+for (const fn of [backend.logAgreementStatus, backend.growthAction, backend.flutterwaveWebhook]) {
+  for (const [key, model] of Object.entries({ USER: 'User', REFERRAL: 'Referral', CASHBACK: 'CashbackCredit', WITHDRAWAL: 'ReferralWithdrawal' })) {
+    tables[model].grantReadWriteData(fn.resources.lambda);
+    (fn.resources.lambda as LambdaFn).addEnvironment(`${key}_TABLE_NAME`, tables[model].tableName);
+  }
+}
+
+// Boosts are paid from the rewards balance: the purchase, the debit and the listing's boost date commit together.
+for (const [key, model] of Object.entries({ USER: 'User', BOOST: 'ListingBoost', LISTING: 'Listing' })) {
+  tables[model].grantReadWriteData(backend.storefrontAction.resources.lambda);
+  (backend.storefrontAction.resources.lambda as LambdaFn).addEnvironment(`${key}_TABLE_NAME`, tables[model].tableName);
+}
+
+// --- Activity notifications ---
+const pinpointId = pinpointAppId();
+const { region, account } = Stack.of(backend.data.resources.graphqlApi);
+cfnResources.amplifyDynamoDbTables['Activity'].streamSpecification = { streamViewType: StreamViewType.NEW_IMAGE };
+tables['User'].grantReadData(backend.dispatchActivityNotification.resources.lambda);
+(backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
+tables['NotificationDelivery'].grantReadWriteData(backend.dispatchActivityNotification.resources.lambda);
+(backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('DELIVERY_TABLE_NAME', tables['NotificationDelivery'].tableName);
+if (process.env.NOTIFICATION_FROM_EMAIL) backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
+// The receiver of a parcel sent abroad is emailed their tracking link (delivery-action inviteAbroadRecipient).
+if (process.env.NOTIFICATION_FROM_EMAIL) backend.deliveryAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
+if (pushEnabled()) {
+  backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({
+    actions: ['mobiletargeting:SendMessages'],
+    resources: [`arn:aws:mobiletargeting:${region}:${account}:apps/${pinpointId}/*`],
+  }));
+}
+onStream(backend.dispatchActivityNotification, tables['Activity'], [FilterCriteria.filter({ eventName: ['INSERT'] })]);
+
+if (pushEnabled()) {
+backend.addOutput({ notifications: { amazon_pinpoint_app_id: pinpointId, aws_region: region, channels: ['FCM', 'APNS'] } });
+const pinpoint = new PolicyStatement({
+  actions: ['mobiletargeting:UpdateEndpoint', 'mobiletargeting:PutEvents'],
+  resources: [`arn:aws:mobiletargeting:${region}:${account}:apps/${pinpointId}`, `arn:aws:mobiletargeting:${region}:${account}:apps/${pinpointId}/*`],
 });
+backend.auth.resources.authenticatedUserIamRole.addToPrincipalPolicy(pinpoint);
+}
 
-cronRule.addTarget(new LambdaFunction(payoutLambda));
+// --- S3 access for functions (IAM, not storage allow.resource → avoids data↔storage cycle) ---
+const bucket = backend.storage.resources.bucket;
+const s3Read = (fn: any, prefixes: string[], write = false) => {
+  const l = fn.resources.lambda as any;
+  l.addEnvironment('VAULT_BUCKET', bucket.bucketName);
+  l.addToRolePolicy(new PolicyStatement({ actions: ['s3:GetObject', ...(write ? ['s3:PutObject'] : [])], resources: prefixes.map(p => `${bucket.bucketArn}/${p}*`) }));
+};
+s3Read(backend.verifyIdentity, ['kyc/']);
+s3Read(backend.verifyBusiness, ['kyb/']);
+s3Read(backend.deliveryAction, ['deliveries/'], true);
+s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
+s3Read(backend.adminAction, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'exports/'], true);
+s3Read(backend.adminQuery, ['disputes/', 'deliveries/', 'kyc/', 'kyb/', 'agreements/']);
+s3Read(backend.trustedLink, ['trusted/'], true);
+s3Read(backend.storefrontAction, ['storefronts/']); // HEAD checks on listing videos
+s3Read(backend.riderGateway, ['riders/'], true); // rider payee selfie evidence
+s3Read(backend.clientWrite, ['agreements/', 'deliveries/', 'disputes/']);
 
+// --- Cognito admin APIs for admin-action ---
+const pool = backend.auth.resources.userPool;
+(backend.adminQuery.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
+backend.adminQuery.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:ListUsersInGroup', 'cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
+(backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
+(backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
+backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers'], resources: [pool.userPoolArn] }));
+(backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
+(backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
+backend.adminAction.resources.lambda.addToRolePolicy(new PolicyStatement({
+  actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminCreateUser', 'cognito-idp:AdminAddUserToGroup', 'cognito-idp:AdminRemoveUserFromGroup', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminEnableUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminResetUserPassword', 'cognito-idp:AdminSetUserMFAPreference'],
+  resources: [pool.userPoolArn],
+}));
 
-const deadlinesLambda = backend.evaluateDeadlines.resources.lambda;
+(backend.accountAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
+backend.accountAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser'], resources: [pool.userPoolArn] }));
 
-const dailyCronRule = new Rule(customResourceStack, 'EvaluateDeadlinesSchedule', {
-    // 8:00 AM UTC translates to 9:00 AM WAT (Lagos)
-    schedule: Schedule.expression('cron(0 8 * * ? *)'),
+// Compact cost-control records live separately from customer/financial source tables.
+const costStack = backend.createStack('CostControlsStack');
+const overviewProjection = new Table(costStack, 'OverviewProjection', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.RETAIN });
+const overviewAggregate = new Table(costStack, 'OverviewAggregate', { partitionKey: { name: 'scope', type: AttributeType.STRING }, sortKey: { name: 'bucket', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, removalPolicy: RemovalPolicy.RETAIN });
+const aiBudget = new Table(costStack, 'AiAllowance', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.RETAIN });
+for (const fn of [backend.publishLiveChange, backend.adminQuery]) {
+  (fn.resources.lambda as LambdaFn).addEnvironment('OVERVIEW_PROJECTION_TABLE', overviewProjection.tableName);
+  (fn.resources.lambda as LambdaFn).addEnvironment('OVERVIEW_AGGREGATE_TABLE', overviewAggregate.tableName);
+  overviewProjection.grantReadWriteData(fn.resources.lambda);
+}
+overviewAggregate.grantReadWriteData(backend.publishLiveChange.resources.lambda);
+overviewAggregate.grantReadData(backend.adminQuery.resources.lambda);
+// Public "Cleer in numbers" page reads the same totals, read-only.
+(backend.publicLookup.resources.lambda as LambdaFn).addEnvironment('OVERVIEW_AGGREGATE_TABLE', overviewAggregate.tableName);
+overviewAggregate.grantReadData(backend.publicLookup.resources.lambda);
+// Buyers checking courier prices before paying are rate limited through the same table.
+aiBudget.grantReadWriteData(backend.deliveryAction.resources.lambda);
+(backend.deliveryAction.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+// Perk limits (same-person deals toward levels, monthly cashback allowance) are counted in the shared rate table.
+aiBudget.grantReadWriteData(backend.logAgreementStatus.resources.lambda);
+(backend.logAgreementStatus.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+// Upload slots for trusted-person links are counted in the shared rate table.
+aiBudget.grantReadWriteData(backend.trustedLink.resources.lambda);
+(backend.trustedLink.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+for (const fn of [backend.supportAiAgent, backend.adminQuery, backend.growthAction, backend.storefrontAction, backend.publicLookup, backend.previewAgreement, backend.whatsappAssistant]) {
+  aiBudget.grantReadWriteData(fn.resources.lambda);
+  (fn.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+  (fn.resources.lambda as LambdaFn).addEnvironment('AI_DAILY_BUDGET_USD', '5');
+  (fn.resources.lambda as LambdaFn).addEnvironment('AI_SIMPLE_MODEL_ID', 'eu.anthropic.claude-haiku-4-5-20251001-v1:0');
+  (fn.resources.lambda as LambdaFn).addEnvironment('AI_COMPLEX_MODEL_ID', 'eu.anthropic.claude-sonnet-4-6');
+}
+new CfnOutput(costStack, 'OverviewProjectionTable', { value: overviewProjection.tableName });
+new CfnOutput(costStack, 'OverviewAggregateTable', { value: overviewAggregate.tableName });
+new CfnOutput(costStack, 'AiAllowanceTable', { value: aiBudget.tableName });
+// Notifications read which WhatsApp number a customer connected (shared/wa-bot/store.ts).
+aiBudget.grantReadData(backend.dispatchActivityNotification.resources.lambda);
+(backend.dispatchActivityNotification.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+
+// --- Schedules ---
+const stack = backend.createStack('CustomInfrastructureStack');
+// Speech to text for the mic (shared/speech.ts): Voxtral, in this Region only.
+for (const fn of [backend.growthAction, backend.storefrontAction, backend.publicLookup]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/mistral.voxtral-small-24b-2507'] }));
+for (const fn of [backend.growthAction, backend.storefrontAction]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0', `arn:aws:bedrock:*:${stack.account}:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0`] }));
+new Rule(stack, 'ProcessPayoutsSweeperSchedule', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(new LambdaFunction(backend.processPayouts.resources.lambda));
+new Rule(stack, 'EvaluateDeadlinesSchedule', { schedule: Schedule.expression('cron(0 8 * * ? *)') }).addTarget(new LambdaFunction(backend.evaluateDeadlines.resources.lambda));
+// v6: every 5 minutes — 2h perishable windows and the 15m reminder need fine-grained checks. evaluate-deadlines checks event.mode to skip the daily nudges.
+new Rule(stack, 'SuspensionExpiryHourly', { schedule: Schedule.rate(Duration.hours(1)) }).addTarget(new LambdaFunction(backend.adminAction.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'expireSuspensions' }) }));
+new Rule(stack, 'AutoReleaseHourly', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(new LambdaFunction(backend.evaluateDeadlines.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'autoRelease' }) }));
+
+// Couriers Cleer polls for status (Fez sends no webhooks; Shipbubble's are backed up by polling).
+if (process.env.COURIER_PROVIDERS?.split(',').some(name => ['shipbubble', 'fez'].includes(name.trim()))) {
+  new Rule(stack, 'CourierTrackingSchedule', { schedule: Schedule.rate(Duration.minutes(15)) }).addTarget(
+    new LambdaFunction(backend.evaluateDeadlines.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'courierTracking' }) }));
+}
+
+new Rule(stack, 'RetainerRemindersSchedule', { schedule: Schedule.expression('cron(0 8 * * ? *)') }).addTarget(
+  new LambdaFunction(backend.evaluateDeadlines.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'retainerReminders' }) }));
+
+new Rule(stack, 'RestockAlertsSchedule', { schedule: Schedule.rate(Duration.minutes(30)) }).addTarget(new LambdaFunction(backend.evaluateDeadlines.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'restock' }) }));
+
+new Rule(stack, 'ReconcileLedgerDaily', { schedule: Schedule.expression('cron(0 5 * * ? *)') }).addTarget(new LambdaFunction(backend.reconcileLedger.resources.lambda));
+
+// v6 F7 · monthly statement email — 07:00 Lagos (06:00 UTC) on the 1st of every month.
+const ms = backend.monthlyStatements.resources.lambda;
+new Rule(stack, 'MonthlyStatementsSchedule', { schedule: Schedule.expression('cron(0 6 1 * ? *)') })
+  .addTarget(new LambdaFunction(ms, { event: RuleTargetInput.fromObject({ mode: 'run' }), retryAttempts: 2 }));
+ms.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail', 'ses:SendRawEmail'], resources: ['*'] }));
+ms.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [`arn:aws:lambda:${stack.region}:${stack.account}:function:*monthly-statements*`] })); // self-continuation across pages
+// "Email me this statement" from the app
+(backend.growthAction.resources.lambda as any).addEnvironment('MONTHLY_STATEMENTS_FN', ms.functionName);
+ms.grantInvoke(backend.growthAction.resources.lambda);
+
+// --- AVA on Bedrock ---
+backend.supportAiAgent.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.*', `arn:aws:bedrock:*:${stack.account}:inference-profile/*`] }));
+backend.adminQuery.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.*', `arn:aws:bedrock:*:${stack.account}:inference-profile/*`] }));
+
+// --- Money alerts ---
+const alertsTopic = new Topic(stack, 'MoneyAlerts');
+new Alarm(stack, 'MoneyStreamFailureAlarm', { metric: moneyStreamFailures.metricApproximateNumberOfMessagesVisible(), threshold: 1, evaluationPeriods: 1, treatMissingData: TreatMissingData.NOT_BREACHING }).addAlarmAction(new SnsAction(alertsTopic));
+new CfnOutput(stack, 'MoneyStreamFailuresQueueUrl', { value: moneyStreamFailures.queueUrl });
+new CfnOutput(stack, 'MoneyAlertsTopicArn', { value: alertsTopic.topicArn });
+for (const [message, fn] of [
+  ['PAYOUT_BLOCKED', backend.processPayouts], ['PAYOUT_AMBIGUOUS', backend.processPayouts],
+  ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
+  ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
+  ['SUPPORT_AI_FAILED', backend.supportAiAgent], ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines], ['DEADLINE_STEP_FAILED', backend.evaluateDeadlines],
+  ['IDENTITY_LIVENESS_RISK_WRITE_FAILED', backend.verifyIdentity], ['DOJAH_CONFIGURATION_ERROR', backend.verifyIdentity], ['DOJAH_WALLET_LOW', backend.verifyIdentity],
+  ['KYB_DOJAH_CONFIGURATION_ERROR', backend.verifyBusiness], ['KYB_DOJAH_WALLET_LOW', backend.verifyBusiness],
+  ['FUNDING_REJECTED', backend.flutterwaveWebhook], ['PROXY_FORBIDDEN', backend.flutterwaveProxy],
+  // A deal write that failed for a reason other than losing a race (schema mismatch after a deploy, throttling).
+  ['WRITE_ERROR', backend.evaluateDeadlines], ['WRITE_ERROR_GROWTH', backend.growthAction], ['WRITE_ERROR_DELIVERY', backend.deliveryAction],
+  ['WRITE_ERROR_CLIENT', backend.clientWrite], ['WRITE_ERROR_DISPUTE', backend.disputeAction],
+] as const) {
+  const filter = new MetricFilter(stack, `${message}Filter`, {
+    logGroup: (fn.resources.lambda as LambdaFn).logGroup, metricNamespace: 'Cleer/Money', metricName: message,
+    filterPattern: FilterPattern.stringValue('$.message', '=', message.replace('_SPLIT', '').replace(/^KYB_/, '').replace(/^WRITE_ERROR_.*/, 'WRITE_ERROR')), metricValue: '1',
+  });
+  new Alarm(stack, `${message}Alarm`, {
+    metric: filter.metric({ statistic: 'Sum', period: Duration.minutes(5) }), threshold: 1, evaluationPeriods: 1,
+    comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treatMissingData: TreatMissingData.NOT_BREACHING,
+  }).addAlarmAction(new SnsAction(alertsTopic));
+}
+
+// --- Recovery and evidence ---
+for (const table of Object.values(cfnResources.amplifyDynamoDbTables)) table.pointInTimeRecoveryEnabled = true;
+backend.storage.resources.cfnResources.cfnBucket.versioningConfiguration = { status: 'Enabled' }; // a re-upload can't erase evidence
+
+// --- Public edge: rate limit per IP in front of the API ---
+const apiAcl = new CfnWebACL(stack, 'ApiRateLimit', {
+  scope: 'REGIONAL',
+  defaultAction: { allow: {} },
+  visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-api', sampledRequestsEnabled: true },
+  rules: [{
+    name: 'per-ip-rate', priority: 0, action: { block: {} },
+    statement: { rateBasedStatement: { limit: 2000, aggregateKeyType: 'IP' } },
+    visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-api-rate', sampledRequestsEnabled: true },
+  }],
 });
-dailyCronRule.addTarget(new LambdaFunction(deadlinesLambda));
+new CfnWebACLAssociation(stack, 'ApiRateLimitAssociation', { resourceArn: backend.data.resources.graphqlApi.arn, webAclArn: apiAcl.attrArn });
+
+// CloudFormation rejects templates over 1 MB, and the data stack reached it. Writing every template without
+// indentation saves about 30% and changes nothing about what is deployed. (CDK reads this when it writes templates;
+// Amplify creates the stacks, so the usual constructor option isn't available here.)
+for (const construct of stack.node.root.node.findAll()) {
+  if (Stack.isStack(construct)) (construct as unknown as { _suppressTemplateIndentation: boolean })._suppressTemplateIndentation = true;
+}

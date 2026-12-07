@@ -1,54 +1,13 @@
-import 'package:cleer/ui/agreements/agreement_details/view_model/release_funds_view_model.dart';
-import 'package:cleer/ui/agreements/agreement_details/widgets/emphasized_action_card.dart';
-import 'package:cleer/ui/agreements/agreement_details/widgets/release_funds_bottom_sheet.dart';
-import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/delivered_item_card.dart';
 import 'package:cleer_core/cleer_core.dart';
-import 'package:cleer_ui/cleer_ui.dart';
-import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/material.dart';
-import 'package:gap/gap.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class ConfirmItemReceivedCard extends ConsumerWidget {
-  const ConfirmItemReceivedCard({super.key, required this.agreement});
+/// v6 · kept for existing call sites (agreement.getActionWidget). Delegates to the urgency card.
+class ConfirmItemReceivedCard extends StatelessWidget {
+  const ConfirmItemReceivedCard({super.key, required this.agreement, this.sellerFirstName});
   final Agreement agreement;
+  final String? sellerFirstName;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-
-    final state = ref.watch(releaseFundsViewModelProvider(agreement.id!));
-
-    return EmphasizedActionCard(
-      child: Column(
-        crossAxisAlignment: .start,
-        children: [
-          Text(
-            l10n.confirmItemReceived,
-            style: context.typo.titleSmall.copyWith(color: context.color.white),
-          ),
-          Gap(Dimens.spacing.sp4),
-          Text(
-            l10n.ifYouHaveReceivedYourItemConfirmItNowYouWillBeAbleToReportAnyIssuesWithin2HoursOfDelivery,
-            style: context.typo.bodySmall.copyWith(
-              color: context.color.blue200,
-            ),
-          ),
-          Gap(Dimens.spacing.sp12),
-
-          if (state.isLoading)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: Dimens.padding.p20),
-              child: const Center(child: CircularProgressIndicator()),
-            )
-          else
-            PrimaryButton(
-              onPressed: () =>
-                  ReleaseFundsBottomSheet.show(context, agreement: agreement),
-              child: Text(l10n.confirmReceipt),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => DeliveredItemCard(agreement: agreement, sellerFirstName: sellerFirstName);
 }

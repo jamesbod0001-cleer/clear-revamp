@@ -1,0 +1,45 @@
+# Amplify Hosting headers. AASA must be served as JSON though it has no extension.
+customHeaders:
+  - pattern: '/.well-known/apple-app-site-association'
+    headers:
+      - key: Content-Type
+        value: application/json
+  # Data costs: these files rarely change and are revalidated cheaply (ETag) after expiry.
+  # Rethink Sans never changes. Images may be cached for a day. Icon fonts and main.dart.js stay
+  # uncached because a deploy can change their contents under the same name.
+  - pattern: '/assets/packages/cleer_ui/assets/fonts/**'
+    headers:
+      - key: Cache-Control
+        value: public, max-age=2592000
+  - pattern: '/assets/assets/images/**'
+    headers:
+      - key: Cache-Control
+        value: public, max-age=86400, stale-while-revalidate=604800
+  - pattern: '/assets/packages/cleer_ui/assets/images/**'
+    headers:
+      - key: Cache-Control
+        value: public, max-age=86400, stale-while-revalidate=604800
+  # "Pay safely with Cleer" button for seller websites: loaded from other sites, so cache it for an hour.
+  - pattern: '/button.js'
+    headers:
+      - key: Cache-Control
+        value: public, max-age=3600, stale-while-revalidate=86400
+  - pattern: '/pay-with-cleer.*'
+    headers:
+      - key: Cache-Control
+        value: public, max-age=86400, stale-while-revalidate=604800
+  - pattern: '**/*'
+    headers:
+      - key: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - key: X-Content-Type-Options
+        value: nosniff
+      - key: Content-Security-Policy
+        value: "frame-ancestors 'none'"
+      - key: X-Frame-Options
+        value: DENY
+      - key: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      # Camera: identity selfies and proof photos. Microphone: voice search. Location: nearby shops. Nothing else.
+      - key: Permissions-Policy
+        value: camera=(self), microphone=(self), geolocation=(self), usb=(), serial=(), bluetooth=(), midi=()

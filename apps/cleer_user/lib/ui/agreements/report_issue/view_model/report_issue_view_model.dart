@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -15,7 +16,7 @@ part 'report_issue_view_model.g.dart';
 
 @riverpod
 class ReportIssueViewModel extends _$ReportIssueViewModel {
-  final _log = AmplifyLogger("ReportIssueViewModel");
+  final _log = AmplifyLogger(tr.reportissueviewmodel);
 
   late Command<int, void> pickEvidenceFilesCommand;
 
@@ -161,7 +162,7 @@ class ReportIssueViewModel extends _$ReportIssueViewModel {
           final index = entry.key + 1;
           final file = entry.value;
           final path =
-              'agreements/${agreement!.id}/disputes/${formData.disputeId}/evidence/${DateTime.now().millisecondsSinceEpoch}_${index}_${file.name}';
+              'disputes/${user.identityId}/${agreement!.id}/${formData.disputeId}/evidence/${DateTime.now().millisecondsSinceEpoch}_${index}_${file.name}';
 
           final uploadResult = await ref
               .read(storageUseCaseProvider.notifier)

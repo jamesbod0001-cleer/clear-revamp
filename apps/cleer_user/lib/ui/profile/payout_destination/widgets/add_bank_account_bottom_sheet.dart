@@ -1,3 +1,6 @@
+import 'package:cleer/ui/core/localization/user_error.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/cleer_core.dart';
@@ -8,15 +11,13 @@ import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:cleer_ui/widgets/form_error.dart';
 import 'package:cleer/ui/profile/payout_destination/view_model/payout_destination_view_model.dart';
-import 'package:command_it/command_it.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AddBankAccountBottomSheet extends HookConsumerWidget {
   const AddBankAccountBottomSheet({super.key});
@@ -31,7 +32,6 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    ProviderListenable;
     ref.watch(getBanksProvider(CountryCode.NG));
 
     ref.watch(payoutDestinationViewModelProvider);
@@ -49,36 +49,24 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
     final TextEditingController accountNumberController =
         useTextEditingController();
     useListenable(accountNumberController);
+    useListenable(resolveAccountCommand.isRunning);
 
     bool isFormValid =
         (selectedBank.value != null) &&
         (accountNumberController.text.length == 10);
 
     useEffect(() {
-      createPayoutDestinationCommand.listen((
-        PayoutDestination? payoutDestination,
-        _,
-      ) {
-        if (payoutDestination != null) {
-          if (context.mounted) {
-            context.pop(payoutDestination);
-          }
-        }
-      });
-      createPayoutDestinationCommand.errors.listen((error, _) {
-        if (error != null) {
-          debugPrint(
-            "Command Error: ${createPayoutDestinationCommand.errors.value?.error}",
-          );
-          if (context.mounted) {
-            context.pop();
-          }
-        }
-      });
-      return null;
+      void onCreated() {
+        final destination = createPayoutDestinationCommand.value;
+        if (destination != null && context.mounted) context.pop(destination);
+      }
+
+      createPayoutDestinationCommand.addListener(onCreated);
+      return () => createPayoutDestinationCommand.removeListener(onCreated);
     }, [createPayoutDestinationCommand]);
 
     useEffect(() {
+      createPayoutDestinationCommand.clearErrors();
       // Feed the live text to the ViewModel so the loop knows what to look for
       viewModel.updateResolutionTargets(
         selectedBank.value?.code,
@@ -87,6 +75,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
 
       if (isFormValid) {
         resolveAccountCommand.clearErrors();
+        resolveAccountCommand.value = '';
         // The loop inside handles the 500ms delay, so we run instantly here
         resolveAccountCommand.run(
           ResolveAccountParams(
@@ -128,6 +117,22 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
             crossAxisAlignment: .start,
             children: [
               Text(l10n.addBankAccount, style: context.typo.headlineSmall),
+              ValueListenableBuilder(
+                valueListenable: createPayoutDestinationCommand.errors,
+                builder: (context, error, _) => FormError(
+                  hasError: error != null,
+                  errorMessage: error == null
+                      ? null
+                       : userErrorText(
+                          error.error,
+                          message: switch (error.error) {
+                            UnknownDataFailure(:final code, :final message)
+                                when code == 'BANK_ACCOUNT_ALREADY_LINKED' || code == 'BANK_OWNER_REQUIRED' => message,
+                            _ => null,
+                          },
+                        ),
+                ),
+              ),
               Gap(Dimens.spacing.sp24),
               ValueListenableBuilder(
                 valueListenable:
@@ -135,11 +140,31 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                 builder: (BuildContext context, error, Widget? child) {
                   final isOffline = ref.watch(isOfflineProvider);
                   if (isOffline) return const SizedBox.shrink();
-                  return FormError(
-                    hasError: error != null,
-                    errorMessage: (error?.error is UnknownDataFailure)
-                        ? (error?.error as UnknownDataFailure).message
-                        : error?.error.toString(),
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FormError(
+                        hasError: error != null,
+                        errorMessage: error == null ? null : userErrorText(error.error),
+                      ),
+                      if (error != null && isFormValid && !resolveAccountCommand.isRunning.value)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: () {
+                              resolveAccountCommand.clearErrors();
+                              resolveAccountCommand.run(
+                                ResolveAccountParams(
+                                  bankCode: selectedBank.value!.code,
+                                  accountNumber: accountNumberController.text,
+                                ),
+                              );
+                            },
+                            child: Text(l10n.tryAgain),
+                          ),
+                        ),
+                    ],
                   );
                 },
               ),
@@ -159,7 +184,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                     bankController,
                   ),
                   icon: PhosphorIcon(
-                    PhosphorIcons.caretDown(),
+                    PhosphorIconsRegular.caretDown,
                     color: context.color.blue700,
                   ),
                 ),
@@ -175,7 +200,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                 textInputType: .number,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return l10n.fieldRequired('account number');
+                    return l10n.fieldRequired(tr.accountNumbera2910);
                   }
                   if (value.length != 10) {
                     return l10n.enterAValid10DigitsAccountNumber;
@@ -209,7 +234,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                   if (isRunning) {
                     return Padding(
                       padding: EdgeInsets.only(top: Dimens.padding.p16),
-                      child: Center(child: CircularProgressIndicator()),
+                      child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                     );
                   }
                   return ValueListenableBuilder(
@@ -234,8 +259,8 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                                       top: Dimens.padding.p2,
                                     ),
                                     child: PhosphorIcon(
-                                      PhosphorIcons.checkCircle(.fill),
-                                      color: Color(0xFF1A8244),
+                                      PhosphorIconsFill.checkCircle,
+                                      color: AppColors.cFF1A8244,
                                       size: Dimens.size.s16,
                                     ),
                                   ),
@@ -267,7 +292,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                     Padding(
                       padding: EdgeInsets.only(top: Dimens.padding.p3),
                       child: PhosphorIcon(
-                        PhosphorIcons.info(),
+                        PhosphorIconsRegular.info,
                         color: context.color.grey800,
                       ),
                     ),
@@ -294,9 +319,9 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                     ) {
                       return PrimaryButton(
                         onPressed:
-                            (AppConfig.isLive
-                                ? (isFormValid && resolveAccountName.isNotEmpty)
-                                : (isFormValid && resolveAccountName.isEmpty))
+                            (isFormValid &&
+                                resolveAccountName.isNotEmpty &&
+                                !resolveAccountCommand.isRunning.value)
                             ? () => createPayoutDestinationCommand.run(
                                 PayoutDestination(
                                   accountNumber: accountNumberController.text,
@@ -321,7 +346,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
               return Positioned.fill(
                 child: Material(
                   color: context.color.background,
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                 ),
               );
             }
@@ -337,7 +362,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                       return Positioned.fill(
                         child: Material(
                           color: context.color.background,
-                          child: Center(child: CircularProgressIndicator()),
+                          child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                         ),
                       );
                     }

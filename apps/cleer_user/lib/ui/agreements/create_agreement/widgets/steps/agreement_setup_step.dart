@@ -1,3 +1,10 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer_core/utils/fee_calculator.dart';
+import 'package:cleer/ui/agreements/bank_account/bank_account_deal_screen.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
@@ -27,7 +34,8 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AgreementSetupStep extends HookConsumerWidget {
   const AgreementSetupStep({super.key, required this.type});
@@ -88,19 +96,6 @@ class AgreementSetupStep extends HookConsumerWidget {
       return null;
     }, [selectedCategory.value]);
 
-    useEffect(() {
-      if (amountController.text == '' && context.isMobile) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _showAgreementNumpadOverlay(
-            context,
-            amountController,
-            isAutomaticallyOpened: true,
-            ref: ref,
-          );
-        });
-      }
-      return null;
-    }, [amountController]);
 
     useEffect(
       () {
@@ -184,10 +179,12 @@ class AgreementSetupStep extends HookConsumerWidget {
         AgreementType.send =>
           ((formData?.amount.isNotEmpty ?? false) &&
                   double.parse(formData?.amount ?? '0') >= 1500) &&
-              (formData?.recipientAccountNumber.length == 10) &&
-              (formData?.recipientBank != null) &&
+              ((formData?.payToBank ?? false)
+                  ? (formData?.recipientAccountNumber.length == 10) &&
+                      (formData?.recipientBank != null) &&
+                      (resolution != null)
+                  : RegExp(r'^\+234\d{10}$').hasMatch(formData?.invitedPhone ?? '')) &&
               (formData?.disbursementType != null) &&
-              (resolution != null) &&
               (formData?.category != null) &&
               (formData?.category == .physicalGoods
                   ? formData?.disbursementType == .oneTime
@@ -226,45 +223,70 @@ class AgreementSetupStep extends HookConsumerWidget {
           );
         },
         child: ResponsiveLayout(
-          mobile: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: Dimens.of(context).edgeInsetsScreenHorizontal,
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    Gap(Dimens.spacing.sp12),
-                    CustomTextFormField(
-                      controller: amountController,
-                      labelText: l10n.amount,
-                      readOnly: true,
-                      onTap: () => _showAgreementNumpadOverlay(
-                        context,
-                        amountController,
-                        ref: ref,
+          mobile: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: Dimens.of(context).edgeInsetsScreenHorizontal.copyWith(top: 16, bottom: 16),
+                  children: [
+                    if (viewModel.prefill?.cleanItem case final item?) ...[
+                      _PrefillNote(item: item, phone: viewModel.prefill!.cleanPhone),
+                      const Gap(16),
+                    ],
+                    Row(children: [
+                      _CategoryCard(
+                        icon: PhosphorIconsDuotone.package,
+                        label: tr.physicalGoodsLabel,
+                        example: tr.electronicsFashion,
+                        selected: selectedCategory.value == AgreementCategory.physicalGoods,
+                        onTap: () => selectedCategory.value = AgreementCategory.physicalGoods,
                       ),
-                      prefixIcon: Padding(
-                        padding: EdgeInsets.only(right: Dimens.padding.p8),
-                        child: Text(
-                          l10n.nairaSign,
-                          style: context.typo.bodyLarge.copyWith(
-                            color: context.color.grey600,
+                      const Gap(8),
+                      _CategoryCard(
+                        icon: PhosphorIconsDuotone.briefcase,
+                        label: tr.servicesWorkLabel,
+                        example: tr.freelanceRepairs,
+                        selected: selectedCategory.value == AgreementCategory.servicesWork,
+                        onTap: () => selectedCategory.value = AgreementCategory.servicesWork,
+                      ),
+                    ]),
+                    const Gap(22),
+                    InkWell(
+                      onTap: () => _showAgreementNumpadOverlay(context, amountController, ref: ref),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Column(children: [
+                        Text(type.isSend ? tr.howMuchAreYouSending : tr.howMuchAreYouRequesting,
+                            style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                        const Gap(8),
+                        Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${l10n.nairaSign}${amountController.text.isEmpty ? '0' : amountController.text}',
+                                style: context.typo.displayMedium.copyWith(
+                                    fontSize: 52, fontWeight: FontWeight.w600, letterSpacing: -1.5, color: context.color.secondary),
+                              ),
+                            ),
+                          ),
+                          const Gap(4),
+                          Container(width: 3, height: 48, decoration: BoxDecoration(color: context.color.primaryBlue, borderRadius: BorderRadius.circular(2))),
+                        ]),
+                        const Gap(10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(color: context.color.grayComponent, borderRadius: BorderRadius.circular(20)),
+                          child: Text(
+                            // The buyer-pays figure, to the kobo, exactly as the review step shows it.
+                            tr.paymentFeeChip(naira(
+                              PaymentBreakdown.of(item: double.tryParse(amountController.text.replaceAll(',', '')) ?? 0).buyerFee,
+                            )),
+                            style: context.typo.bodySmall.copyWith(color: context.color.grey800),
                           ),
                         ),
-                      ),
-                      suffixIcon: IconButton(
-                        onPressed: () => _showAgreementNumpadOverlay(
-                          context,
-                          amountController,
-                          ref: ref,
-                        ),
-                        icon: PhosphorIcon(
-                          PhosphorIcons.numpad(),
-                          color: context.color.blue700,
-                        ),
-                      ),
+                      ]),
                     ),
-                    Gap(Dimens.spacing.sp40),
-
+                    const Gap(24),
                     _PaymentDestinationSection(
                       type: type,
                       formData: formData,
@@ -273,71 +295,21 @@ class AgreementSetupStep extends HookConsumerWidget {
                       selectedBank: selectedBank,
                       selectedPayoutDestination: selectedPayoutDestination,
                     ),
-                    Gap(Dimens.spacing.sp40),
-
-                    CustomTextFormField(
-                      controller: categoryController,
-                      labelText: l10n.paymentCategory,
-                      readOnly: true,
-                      onTap: () => _showCategoryPickerBottomSheet(
-                        context,
-                        selectedCategory,
-                      ),
-                      suffixIcon: IconButton(
-                        onPressed: () => _showCategoryPickerBottomSheet(
-                          context,
-                          selectedCategory,
-                        ),
-                        icon: PhosphorIcon(
-                          PhosphorIcons.caretDown(),
-                          color: context.color.blue700,
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return l10n.fieldRequired('payment category');
-                        }
-                        return null;
-                      },
-                    ),
-                    if (selectedCategory.value != null &&
-                        selectedCategory.value != .physicalGoods) ...[
-                      Gap(Dimens.spacing.sp40),
+                    if (selectedCategory.value != null && selectedCategory.value != .physicalGoods) ...[
+                      const Gap(16),
                       _DisbursementTypeSection(
                         selectedType: selectedDisbursementType.value,
-                        onChanged: (value) {
-                          selectedDisbursementType.value = value;
-                          viewModel.onFormChanged(
-                            state.value!.formData.copyWith(
-                              disbursementType: value,
-                            ),
-                          );
-                        },
+                        onChanged: (v) => selectedDisbursementType.value = v,
                       ),
                     ],
-                  ]),
+                  ],
                 ),
               ),
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(
-                    bottom: MediaQuery.of(context).padding.bottom,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: .end,
-                    children: [
-                      Gap(Dimens.spacing.sp30),
-                      PrimaryButton(
-                        onPressed: isFormCompleteAndValid()
-                            ? () =>
-                                  _handleNextStep(context, viewModel, formData)
-                            : null,
-                        child: Text(l10n.next),
-                      ),
-                      Gap(Dimens.spacing.sp20),
-                    ],
-                  ),
+              Padding(
+                padding: Dimens.of(context).edgeInsetsScreenHorizontal.copyWith(top: 10, bottom: 20),
+                child: PrimaryButton(
+                  onPressed: isFormCompleteAndValid() ? () => _handleNextStep(context, viewModel, formData) : null,
+                  child: Text(tr.continueText),
                 ),
               ),
             ],
@@ -361,7 +333,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                         mainAxisSize: .min,
                         children: [
                           PhosphorIcon(
-                            PhosphorIcons.arrowLeft(),
+                            PhosphorIconsRegular.arrowLeft,
                             color: context.color.blue700,
                             size: Dimens.size.s20,
                           ),
@@ -467,13 +439,13 @@ class AgreementSetupStep extends HookConsumerWidget {
                                   selectedCategory,
                                 ),
                                 icon: PhosphorIcon(
-                                  PhosphorIcons.caretDown(),
+                                  PhosphorIconsRegular.caretDown,
                                   color: context.color.blue700,
                                 ),
                               ),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
-                                  return l10n.fieldRequired('payment category');
+                                  return l10n.fieldRequired(tr.paymentCategory0e92b);
                                 }
                                 return null;
                               },
@@ -682,6 +654,22 @@ class _PaymentDestinationSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
 
+    final vm = ref.read(createAgreementViewModelProvider(type).notifier);
+    if (type == AgreementType.send && !(formData?.payToBank ?? false)) {
+      return _PhoneRecipient(
+        initial: formData?.invitedPhone ?? '',
+        onChanged: (e164) => vm.onFormChanged(ref.read(createAgreementViewModelProvider(type)).value!.formData.copyWith(invitedPhone: e164)),
+        // Paying a bank account is its own server-checked flow: the wizard cannot save someone else's account.
+        onUseBank: () {
+          final form = ref.read(createAgreementViewModelProvider(type)).value?.formData;
+          final amount = double.tryParse(form?.amount ?? '') ?? 0;
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => BankAccountDealScreen(
+            initialAmount: amount > 0 ? form!.amount : null,
+            initialDescription: form?.description,
+          )));
+        },
+      );
+    }
     return Column(
       crossAxisAlignment: .stretch,
       children: [
@@ -764,7 +752,7 @@ class _PaymentDestinationSection extends ConsumerWidget {
                 error: (Object error, StackTrace stackTrace) {
                   return const SizedBox.shrink();
                 },
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
               );
             },
           ),
@@ -780,7 +768,7 @@ class _PaymentDestinationSection extends ConsumerWidget {
                   onPressed: () =>
                       _showBankPickerBottomSheet(context, selectedBank),
                   icon: PhosphorIcon(
-                    PhosphorIcons.caretDown(),
+                    PhosphorIconsRegular.caretDown,
                     color: context.color.blue700,
                   ),
                 ),
@@ -796,7 +784,7 @@ class _PaymentDestinationSection extends ConsumerWidget {
                 textInputType: TextInputType.number,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return l10n.fieldRequired('account number');
+                    return l10n.fieldRequired(tr.accountNumbera2910);
                   }
                   if (value.length != 10) {
                     return l10n.enterAValid10DigitsAccountNumber;
@@ -805,6 +793,13 @@ class _PaymentDestinationSection extends ConsumerWidget {
                 },
               ),
               RecipientIdentityTile(type: type),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => vm.onFormChanged(ref.read(createAgreementViewModelProvider(type)).value!.formData.copyWith(payToBank: false)),
+                  child: Text(tr.useAPhoneNumberInstead),
+                ),
+              ),
             ],
           ),
         ),
@@ -874,4 +869,170 @@ class _DisbursementTypeSection extends StatelessWidget {
       ],
     );
   }
+}
+
+
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({required this.icon, required this.label, required this.example, required this.selected, required this.onTap});
+  final PhosphorIconData icon;
+  final String label, example;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: context.color.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: selected ? context.color.secondary : context.color.outline, width: 2),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                PhosphorIcon(icon, size: 20, color: selected ? context.color.secondary : context.color.grey600),
+                const Spacer(),
+                if (selected) PhosphorIcon(PhosphorIconsFill.checkCircle, size: 18, color: context.color.secondary),
+              ]),
+              const Gap(6),
+              Text(label, style: context.typo.labelMedium),
+              Text(example, style: context.typo.bodySmall.copyWith(color: context.color.grey600, fontSize: 11)),
+            ]),
+          ),
+        ),
+      );
+}
+
+
+/// Prototype step 2: find the person by number; anyone not on Cleer gets an invite link.
+class _PhoneRecipient extends HookConsumerWidget {
+  const _PhoneRecipient({required this.initial, required this.onChanged, required this.onUseBank});
+  final String initial;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onUseBank;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phone = useTextEditingController(text: initial.replaceFirst('+234', ''));
+    useListenable(phone);
+    final national = phone.text.replaceAll(' ', '').replaceFirst(RegExp(r'^0'), '');
+    final valid = national.length == 10;
+    final result = useState<Map<String, dynamic>?>(null);
+    final error = useState<String?>(null);
+    useEffect(() {
+      result.value = null;
+      error.value = null;
+      if (!valid) {
+        Future.microtask(() => onChanged(''));
+        return null;
+      }
+      var live = true;
+      () async {
+        try {
+          final r = await runGrowth(ref.read(growthRepositoryProvider), 'lookupRecipient', {'phone': '+234$national'});
+          if (!live) return;
+          result.value = Map<String, dynamic>.from(r as Map);
+          onChanged('+234$national');
+        } catch (e) {
+          if (!live) return;
+          error.value = failureText(e);
+          onChanged('');
+        }
+      }();
+      return () => live = false;
+    }, [national]);
+    final c = context.color;
+    final r = result.value;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(tr.whoAreYouPaying, style: context.typo.labelMedium.copyWith(color: c.grey800)),
+      const Gap(6),
+      TextField(
+        controller: phone,
+        keyboardType: TextInputType.phone,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)],
+        decoration: InputDecoration(
+          prefix: null,
+          prefixIcon: Padding(padding: const EdgeInsets.fromLTRB(14, 14, 8, 14), child: Text('+234', style: context.typo.bodyLarge)),
+          prefixIconConstraints: const BoxConstraints(),
+          hintText: tr.phoneNumberLabel,
+        ),
+      ),
+      if (error.value != null) ...[
+        const Gap(8),
+        Text(error.value!, style: context.typo.bodySmall.copyWith(color: c.error)),
+      ],
+      if (r != null) ...[
+        const Gap(8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: r['found'] == true ? c.successLight : c.infoLight,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(children: [
+            PhosphorIcon(
+              r['found'] == true ? PhosphorIconsFill.sealCheck : PhosphorIconsDuotone.paperPlaneTilt,
+              size: 20,
+              color: r['found'] == true ? c.success : c.secondary,
+            ),
+            const Gap(10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(r['found'] == true ? '${r['name']}' : tr.notOnCleerYet, style: context.typo.labelMedium),
+                Text(
+                  r['found'] == true ? tr.trustedBy('${r['trustScore'] ?? '—'}', '${r['completedCount'] ?? 0}') : tr.weWillGiveYouALink,
+                  style: context.typo.bodySmall.copyWith(color: c.grey800),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ],
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(onPressed: onUseBank, child: Text(tr.useABankAccountInstead)),
+      ),
+    ]);
+  }
+}
+
+/// Opened from Find a product: what is being bought, and a reminder to agree the price with the shop first.
+class _PrefillNote extends StatelessWidget {
+  const _PrefillNote({required this.item, required this.phone});
+  final String item;
+  final String? phone;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text.rich(TextSpan(style: const TextStyle(fontSize: 14, height: 1.4, color: AppColors.grey1000), children: [
+            const TextSpan(text: 'Buying '),
+            TextSpan(text: item, style: const TextStyle(fontWeight: FontWeight.w700)),
+          ])),
+          const Gap(4),
+          const Text('Agreed a price with the shop? Enter it below. Not sure? Call them first.',
+              style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey700)),
+          if (phone != null) ...[
+            const Gap(8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                try {
+                  if (await launchUrl(Uri(scheme: 'tel', path: phone))) return;
+                } catch (_) {
+                  // Desktop browsers and some devices cannot place calls.
+                }
+                await Clipboard.setData(ClipboardData(text: phone!));
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Number copied: $phone')));
+              },
+              icon: const PhosphorIcon(PhosphorIconsBold.phone, size: 14),
+              label: const Text('Call the shop'),
+            ),
+          ],
+        ]),
+      );
 }

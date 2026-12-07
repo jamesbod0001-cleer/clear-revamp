@@ -1,4 +1,5 @@
 import 'package:cleer/domain/providers/dispute/dispute_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/approve_service_payment_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/confirm_item_received_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/dispute_notice_card.dart';
@@ -9,14 +10,15 @@ import 'package:cleer/ui/agreements/agreement_details/widgets/review_package_pho
 import 'package:cleer/ui/agreements/agreement_details/widgets/share_delivery_information_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/upload_package_photos_card.dart';
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
-import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 // ============================================================================
@@ -40,11 +42,13 @@ class DynamicAgreementHeader extends ConsumerWidget {
         activeAgreementDisputeProvider(agreement.id!),
       );
       final dispute = disputeState.value;
+      final disputeLoading = disputeState.isLoading && !disputeState.isReloading;
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const DisputeNoticeCard(),
+          if (dispute != null || disputeLoading) ...[
           Gap(Dimens.spacing.sp20),
           Skeletonizer(
             enabled: disputeState.isLoading && !disputeState.isReloading,
@@ -58,6 +62,7 @@ class DynamicAgreementHeader extends ConsumerWidget {
                   ),
             ),
           ),
+          ],
         ],
       );
     }
@@ -69,11 +74,17 @@ class DynamicAgreementHeader extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final isSender = agreement.sender?.id == currentUser?.id;
-    final isRecipient = agreement.recipient?.id == currentUser?.id;
+    final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
+    final legacySteps = legacyDeliveryStepsApply(
+      agreement,
+      agreement.category == AgreementCategory.physicalGoods && agreement.physicalDeliveryContext != null && agreement.id != null
+          ? ref.watch(agreementDeliveryProvider(agreement.id!))
+          : null,
+    );
 
     // STEP 1: Attempt to get a high-priority action card
-    final actionCard = _getActionCard(isSender, isRecipient);
+    final actionCard = _getActionCard(isSender, isRecipient, legacySteps);
     if (actionCard != null) {
       return actionCard;
     }
@@ -88,15 +99,26 @@ class DynamicAgreementHeader extends ConsumerWidget {
     return AgreementActionBanner(
       agreement: agreement,
       currentUser: currentUser,
+      legacyDeliverySteps: legacySteps,
     );
+  }
+
+  /// Whether one of the old delivery-step cards (package photos, delivery details, confirm) is this person's step
+  /// now. That card then carries the page's one main button; [legacySteps] is [legacyDeliveryStepsApply].
+  bool showsLegacyDeliveryCard(bool legacySteps) {
+    if (!legacySteps || agreement.isDisputed || agreement.category != AgreementCategory.physicalGoods) return false;
+    return _getPhysicalGoodsAction(
+          (agreement.senderId ?? agreement.sender?.id) == currentUser?.id,
+          (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id,
+        ) != null;
   }
 
   // --- HELPER DELEGATES ---
 
-  Widget? _getActionCard(bool isSender, bool isRecipient) {
+  Widget? _getActionCard(bool isSender, bool isRecipient, bool legacySteps) {
     if (agreement.category == AgreementCategory.physicalGoods) {
-      return _getPhysicalGoodsAction(isSender, isRecipient);
-    } else if (agreement.category == AgreementCategory.servicesWork) {
+      return legacySteps ? _getPhysicalGoodsAction(isSender, isRecipient) : null;
+    } else if (agreement.category.isService) {
       return _getServicesAction(isSender, isRecipient);
     }
     return null;
@@ -165,17 +187,33 @@ class DynamicAgreementHeader extends ConsumerWidget {
   }
 }
 
+/// Old deals carry a delivery-steps field (physicalDeliveryContext: package photos, then delivery details). Its
+/// cards and banners only describe the deal while no real delivery has been set up. Once there is a shipment
+/// (meetup, rider, courier or bus), a delivery choice, or a booked delivery, the delivery itself and the next-step card
+/// say what happens, so the old steps (such as "Waiting for package images") never show. While the delivery is still
+/// loading they stay hidden too, so a stale step never flashes up.
+bool legacyDeliveryStepsApply(Agreement agreement, AsyncValue<DeliveryState>? delivery) {
+  if (agreement.physicalDeliveryContext == null) return false;
+  if (agreement.deliveryChoice != null || agreement.shipmentBooked) return false;
+  if (delivery == null) return true;
+  if (!delivery.hasValue) return false;
+  return delivery.value!.shipment == null;
+}
+
 // ============================================================================
 // BANNER DATA CLASS & WIDGET
 // ============================================================================
 
 class _BannerData {
   final IconData icon;
-  final String statusLabel;
+  /// The state, in bold: "Tolu is preparing your item".
   final String title;
+  /// The small line above it: whether this person has anything to do.
+  final String label;
+  /// One more line under the title, or empty.
   final String description;
 
-  _BannerData(this.icon, this.statusLabel, this.title, this.description);
+  _BannerData(this.icon, this.title, this.label, [this.description = '']);
 }
 
 class AgreementActionBanner extends StatelessWidget {
@@ -183,10 +221,13 @@ class AgreementActionBanner extends StatelessWidget {
     super.key,
     required this.agreement,
     required this.currentUser,
+    this.legacyDeliverySteps = true,
   });
 
   final Agreement agreement;
   final User? currentUser;
+  /// Whether the old package-photo / delivery-details steps still describe this deal ([legacyDeliveryStepsApply]).
+  final bool legacyDeliverySteps;
 
   @override
   Widget build(BuildContext context) {
@@ -199,8 +240,9 @@ class AgreementActionBanner extends StatelessWidget {
         vertical: Dimens.padding.p8,
       ),
       decoration: BoxDecoration(
-        color: context.color.outline,
-        borderRadius: BorderRadius.circular(Dimens.radius.r8),
+        color: Colors.white,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(Dimens.radius.r12),
       ),
       child: Row(
         children: [
@@ -210,14 +252,14 @@ class AgreementActionBanner extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: context.color.grayComponent,
+                color: AppColors.border,
                 width: Dimens.size.s2,
               ),
             ),
             child: Center(
               child: PhosphorIcon(
                 data.icon,
-                color: context.color.blue800,
+                color: AppColors.secondary,
                 size: Dimens.size.s16,
               ),
             ),
@@ -229,20 +271,22 @@ class AgreementActionBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  data.statusLabel,
+                  data.label,
                   style: context.typo.bodySmall.copyWith(
-                    color: context.color.grey600,
+                    color: context.color.grey700,
                   ),
                 ),
-                Gap(Dimens.spacing.sp4),
-                Text(data.title, style: context.typo.titleSmall),
-                Gap(Dimens.spacing.sp4),
-                Text(
-                  data.description,
-                  style: context.typo.bodySmall.copyWith(
-                    color: context.color.grey600,
+                Gap(Dimens.spacing.sp2),
+                Text(data.title, style: context.typo.titleSmall.copyWith(color: AppColors.grey1000)),
+                if (data.description.isNotEmpty) ...[
+                  Gap(Dimens.spacing.sp4),
+                  Text(
+                    data.description,
+                    style: context.typo.bodySmall.copyWith(
+                      color: context.color.grey700,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -254,176 +298,105 @@ class AgreementActionBanner extends StatelessWidget {
   // --- LOGIC EXTRACTOR ---
 
   _BannerData? _getBannerData(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final amIInitiator = agreement.initiator?.id == currentUser?.id;
-    final isSender = agreement.sender?.id == currentUser?.id;
-    final isRecipient = agreement.recipient?.id == currentUser?.id;
+    final isSender = (agreement.senderId ?? agreement.sender?.id) == currentUser?.id;
+    final isRecipient = (agreement.recipientId ?? agreement.recipient?.id) == currentUser?.id;
+    // First names, or "The seller" / "The buyer" when the other person has no name yet.
+    String first(String? name, String fallback) => name == null || name.trim().isEmpty ? fallback : name.trim().split(' ').first;
+    final seller = first(agreement.recipientName ?? agreement.recipient?.firstName, tr.bnTheSeller);
+    final buyer = first(agreement.senderName ?? agreement.sender?.firstName, tr.bnTheBuyer);
+    final milestones = agreement.disbursementType == DisbursementType.milestones;
 
     final activeStatus = agreement.activeMilestoneStatus;
 
     switch (agreement.status) {
       case AgreementStatus.awaitingRecipient:
-        if (amIInitiator) {
-          return _BannerData(
-            PhosphorIcons.handshake(PhosphorIconsStyle.duotone),
-            agreement.recipient != null
-                ? l10n.waitingOnUser(agreement.recipient!.firstName)
-                : l10n.waitingForAcceptance,
-            l10n.noActionNeededFromYouRightNow,
-            agreement.recipient != null
-                ? l10n.notifyWhenUserAccepts(agreement.recipient!.firstName)
-                : l10n.wellNotifyYouTheMomentTheAgreementHasBeenAccepted,
-          );
-        }
+        // The deal's maker sees one waiting card (AwaitingResponseCard, with the reminder and the link); a banner
+        // saying the same again was noise.
         break;
 
       case AgreementStatus.awaitingFunding:
-        if (amIInitiator) {
-          return _BannerData(
-            PhosphorIcons.handshake(PhosphorIconsStyle.duotone),
-            agreement.sender != null
-                ? l10n.waitingOnUser(agreement.sender!.firstName)
-                : l10n.waitingForPayment,
-            l10n.noActionNeededFromYouRightNow,
-            agreement.sender != null
-                ? l10n.notifyWhenUserDepositsFunds(agreement.sender!.firstName)
-                : l10n.wellNotifyYouTheMomentTheFundsHaveBeenDeposited,
-          );
-        }
+        // The seller already sees one "waiting for the buyer to pay" card (with the pay-by time and a reminder button);
+        // a second banner saying the same thing was noise.
         break;
 
       case AgreementStatus.funded:
       case AgreementStatus.inProgress:
         if (agreement.category == AgreementCategory.physicalGoods) {
+          if (!legacyDeliverySteps) break;
           if (isSender) {
             if (agreement.physicalDeliveryContext?.status ==
                 PhysicalDeliveryContextStatus.awaitingPackaging) {
-              return _BannerData(
-                PhosphorIcons.images(PhosphorIconsStyle.duotone),
-                l10n.waitingForPackageImages,
-                l10n.noActionNeededFromYouRightNow,
-                l10n.theVendorIsPreparingYourItemAndUploadingPackagePhotosBeforeShipment,
-              );
+              return _BannerData(PhosphorIconsDuotone.images, tr.bnPreparingTitle(seller), tr.bnNoAction, tr.bnPreparingBody);
             } else if (agreement.physicalDeliveryContext?.status ==
                     PhysicalDeliveryContextStatus.awaitingDispatch &&
                 agreement.physicalDeliveryContext?.packagingPhotos == null) {
-              return _BannerData(
-                PhosphorIcons.truck(PhosphorIconsStyle.duotone),
-                l10n.waitingForDeliveryInformation,
-                l10n.noActionNeededFromYouRightNow,
-                l10n.theVendorIsSharingDeliveryDetailsSoYouKnowWhoWillBeDeliveringYourItem,
-              );
+              return _BannerData(PhosphorIconsDuotone.truck, tr.bnArrangingTitle(seller), tr.bnNoAction, tr.bnArrangingBody);
             }
           } else if (isRecipient) {
             if (agreement.physicalDeliveryContext?.status ==
                 PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement) {
-              return _BannerData(
-                PhosphorIcons.truck(PhosphorIconsStyle.duotone),
-                l10n.waitingForBuyerConfirmation,
-                l10n.noActionNeededFromYouRightNow,
-                l10n.theBuyerIsReviewingTheDeliveryDetailsYouShared,
-              );
+              return _BannerData(PhosphorIconsDuotone.truck, tr.bnCheckingDeliveryTitle(buyer), tr.bnNoAction);
             }
           }
-        } else if (agreement.category == AgreementCategory.servicesWork) {
-          if (agreement.disbursementType == DisbursementType.milestones &&
-              activeStatus == 'PROCESSING_RELEASE') {
+        } else if (agreement.category.isService) {
+          if (milestones && activeStatus == 'PROCESSING_RELEASE') {
             if (isRecipient) {
-              return _BannerData(
-                PhosphorIcons.hourglass(PhosphorIconsStyle.duotone),
-                l10n.releaseProcessing,
-                l10n.fundsAreOnTheWay,
-                l10n.theClientHasApprovedTheReleaseTheFundsWillArriveInYourRegisteredPayoutDestinationWithin2Hours,
-              );
+              return _BannerData(PhosphorIconsDuotone.hourglass, tr.bnMoneyOnWayTitle, tr.bnNoAction, tr.bnMoneyOnWayBody(buyer));
             } else if (isSender) {
-              return _BannerData(
-                PhosphorIcons.checkCircle(PhosphorIconsStyle.duotone),
-                l10n.releaseProcessing,
-                l10n.paymentReleased,
-                l10n.youHaveSuccessfullyApprovedThisPaymentTheFundsAreCurrentlyBeingRoutedToTheProvider,
-              );
+              return _BannerData(PhosphorIconsDuotone.checkCircle, tr.bnPayingTitle(seller), tr.bnNoAction, tr.bnPayingBody);
             }
           }
 
           if (isSender) {
             return _BannerData(
-              PhosphorIcons.gear(PhosphorIconsStyle.duotone),
-              agreement.disbursementType == DisbursementType.milestones
-                  ? l10n.milestoneInProgress
-                  : l10n.serviceInProgress,
-              l10n.noActionNeededFromYouRightNow,
-              agreement.disbursementType == DisbursementType.milestones
-                  ? l10n.thisMilestoneIsNowActiveYouWillBeNotifiedOnceTheProviderMarksItAsCompleted
-                  : l10n.theAgreementIsNowActiveYouWillBeNotifiedWhenTheProviderMarksTheServiceAsCompleted,
+              PhosphorIconsDuotone.gear,
+              milestones ? tr.bnWorkingStageTitle(seller) : tr.bnWorkingTitle(seller),
+              tr.bnNoAction,
+              tr.bnWorkingBody,
             );
           } else if (isRecipient && activeStatus == 'READY_FOR_RELEASE') {
-            return _BannerData(
-              PhosphorIcons.hourglass(PhosphorIconsStyle.duotone),
-              l10n.waitingForMilestonePayment,
-              l10n.noActionNeededFromYouRightNow,
-              l10n.yourClientHasBeenNotifiedThatThisMilestoneIsCompleteAndCanNowReleasePayment,
-            );
+            return _BannerData(PhosphorIconsDuotone.hourglass, tr.bnWaitStageReleaseTitle(buyer), tr.bnNoAction, tr.bnWaitReleaseBody);
           } else if (isRecipient &&
               agreement.status == AgreementStatus.funded) {
-            return _BannerData(
-              PhosphorIcons.gear(PhosphorIconsStyle.duotone),
-              l10n.completeAgreedService,
-              l10n.noActionNeededFromYouRightNow,
-              l10n.onceYouHaveCompletedTheAgreedWorkNotifyYourClientSoTheyCanReleasePayment,
-            );
+            // The seller's own step: this is not "no action needed".
+            return _BannerData(PhosphorIconsDuotone.gear, tr.bnDoWorkTitle, tr.bnYourTurn, tr.bnDoWorkBody(buyer));
           }
         }
         break;
 
       case AgreementStatus.readyForRelease:
         if (agreement.category == AgreementCategory.physicalGoods) {
-          if (agreement.physicalDeliveryContext?.status ==
+          if (legacyDeliverySteps && agreement.physicalDeliveryContext?.status ==
               PhysicalDeliveryContextStatus.inTransit) {
-            return _BannerData(
-              PhosphorIcons.truck(PhosphorIconsStyle.duotone),
-              l10n.waitingForBuyerVerification,
-              l10n.noActionNeededFromYouRightNow,
-              l10n.theBuyerHasNotYetVerifiedPickup,
-            );
+            return _BannerData(PhosphorIconsDuotone.truck, tr.bnWaitConfirmTitle(buyer), tr.bnNoAction);
           }
-        } else if (agreement.category == AgreementCategory.servicesWork &&
+        } else if (agreement.category.isService &&
             isRecipient) {
-          return _BannerData(
-            PhosphorIcons.hourglass(PhosphorIconsStyle.duotone),
-            l10n.waitingForPayment,
-            l10n.noActionNeededFromYouRightNow,
-            l10n.yourClientHasBeenNotifiedThatTheServiceIsCompleteAndCanNowReleasePayment,
-          );
+          return _BannerData(PhosphorIconsDuotone.hourglass, tr.bnWaitReleaseTitle(buyer), tr.bnNoAction, tr.bnWaitReleaseBody);
         }
         break;
 
       case AgreementStatus.processingRelease:
         if (isRecipient) {
-          return _BannerData(
-            PhosphorIcons.hourglass(PhosphorIconsStyle.duotone),
-            l10n.releaseProcessing,
-            l10n.fundsAreOnTheWay,
-            l10n.theClientHasApprovedTheReleaseTheFundsWillArriveInYourRegisteredPayoutDestinationWithin2Hours,
-          );
+          return _BannerData(PhosphorIconsDuotone.hourglass, tr.bnMoneyOnWayTitle, tr.bnNoAction, tr.bnMoneyOnWayBody(buyer));
         } else if (isSender) {
-          return _BannerData(
-            PhosphorIcons.checkCircle(PhosphorIconsStyle.duotone),
-            l10n.releaseProcessing,
-            l10n.paymentReleased,
-            l10n.youHaveSuccessfullyApprovedThisPaymentTheFundsAreCurrentlyBeingRoutedToTheProvider,
-          );
+          return _BannerData(PhosphorIconsDuotone.checkCircle, tr.bnPayingTitle(seller), tr.bnNoAction, tr.bnPayingBody);
         }
         break;
+
+      case AgreementStatus.cancelled:
+      case AgreementStatus.rejected:
+        return _BannerData(
+          PhosphorIconsDuotone.xCircle,
+          agreement.status == AgreementStatus.cancelled ? tr.bnDealCancelled : tr.bnDealDeclined,
+          tr.closedLabel,
+          tr.thisAgreementIsClosed,
+        );
 
       default:
         break;
     }
 
-    return _BannerData(
-      PhosphorIcons.info(PhosphorIconsStyle.duotone),
-      kEmpty,
-      kEmpty,
-      kEmpty,
-    );
+    return null;
   }
 }

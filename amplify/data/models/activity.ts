@@ -1,5 +1,11 @@
 import {a} from "@aws-amplify/backend"
 
+/** One claim per activity/channel prevents stream retries from repeating successful sends. */
+export const NotificationDelivery = a.model({
+    id: a.id().required(), activityId: a.id().required(), channel: a.string().required(),
+    status: a.enum(['PENDING', 'SENT', 'FAILED']), createdAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
+
 export const Activity = a.model({
     userId: a.id().required(),
     type: a.enum(['AGREEMENT', 'PAYMENT', 'DELIVERY', 'DISPUTE']),

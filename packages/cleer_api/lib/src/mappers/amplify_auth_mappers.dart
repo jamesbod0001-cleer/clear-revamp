@@ -56,14 +56,10 @@ extension SignInMapper on SignInResult {
       case AuthSignInStep.continueSignInWithEmailMfaSetup:
         return const SignInDomainResult.continueWithEmailMfaSetup();
       case AuthSignInStep.continueSignInWithFirstFactorSelection:
-        // TODO: Handle this case.
-        throw UnimplementedError();
       case AuthSignInStep.confirmSignInWithOtp:
-        // TODO: Handle this case.
-        throw UnimplementedError();
       case AuthSignInStep.confirmSignInWithPassword:
-        // TODO: Handle this case.
-        throw UnimplementedError();
+        // The app has no screen for these steps. An auth error is caught and shown; anything else would crash sign-in.
+        throw const UnknownException('This sign-in step is not supported.');
     }
   }
 }
@@ -161,6 +157,7 @@ extension UserAttributeExtractor on List<AuthUserAttribute> {
       firstName: firstName,
       lastName: lastName,
       phoneNumber: phoneNumber,
+      isPhoneVerified: firstWhereOrNull((attr) => attr.userAttributeKey == AuthUserAttributeKey.phoneNumberVerified)?.value == 'true',
       email: email,
       isEmailVerified: isEmailVerified == null
           ? null

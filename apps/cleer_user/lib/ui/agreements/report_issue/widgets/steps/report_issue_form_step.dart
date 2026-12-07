@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class ReportIssueFormStep extends HookConsumerWidget {
   const ReportIssueFormStep({
@@ -129,7 +129,7 @@ class ReportIssueFormStep extends HookConsumerWidget {
                   suffixIcon: IconButton(
                     onPressed: openReasonPicker,
                     icon: PhosphorIcon(
-                      PhosphorIcons.caretDown(),
+                      PhosphorIconsRegular.caretDown,
                       color: context.color.blue700,
                     ),
                   ),
@@ -248,7 +248,7 @@ class ReportIssueFormStep extends HookConsumerWidget {
                                           constraints: const BoxConstraints(),
                                           padding: EdgeInsets.zero,
                                           icon: PhosphorIcon(
-                                            PhosphorIcons.x(),
+                                            PhosphorIconsRegular.x,
                                             size: Dimens.size.s16,
                                             color: context.color.grey600,
                                           ),
@@ -330,7 +330,7 @@ class ReportIssueFormStep extends HookConsumerWidget {
                       Padding(
                         padding: EdgeInsets.only(top: Dimens.padding.p1),
                         child: PhosphorIcon(
-                          PhosphorIcons.info(),
+                          PhosphorIconsRegular.info,
                           size: Dimens.size.s20,
                           color: context.color.info,
                         ),
@@ -346,8 +346,8 @@ class ReportIssueFormStep extends HookConsumerWidget {
                   ),
                   trailing: PhosphorIcon(
                     isExpanded.value
-                        ? PhosphorIcons.caretUp()
-                        : PhosphorIcons.caretDown(),
+                        ? PhosphorIconsRegular.caretUp
+                        : PhosphorIconsRegular.caretDown,
                     color: context.color.blue700,
                   ),
                   children: [

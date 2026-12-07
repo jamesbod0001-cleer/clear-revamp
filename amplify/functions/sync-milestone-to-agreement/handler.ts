@@ -6,6 +6,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/sync-milestone-to-agreement';
 import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
+import { listAll } from '../shared/list-all';
 
 const logger = new Logger({ serviceName: "sync-milestone-to-agreement" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -41,16 +42,11 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                 // ============================================================
                 // 1. CALCULATE THE ACTIVE MILESTONE
                 // ============================================================
-                const { data: milestones, errors: fetchErrors } = await client.models.Milestone.list({
-                    filter: { agreementId: { eq: agreementId } }
-                });
-
-                // Handle fetch errors safely without terminating the rest of the batch
-                if (fetchErrors) {
-                    logger.error('Failed to fetch milestones for agreement due to AppSync errors', { fetchErrors });
-                    if (sequenceNumber) batchItemFailures.push({ itemIdentifier: sequenceNumber });
-                    continue;
-                }
+                // Every page: a filtered list reads one scan page at a time, so one call can miss this deal's milestones.
+                // A failed page throws and the record is retried by the catch below.
+                const milestones = await listAll<any>(nextToken => client.models.Milestone.list({
+                    filter: { agreementId: { eq: agreementId } }, nextToken
+                }));
 
                 if (!milestones || milestones.length === 0) {
                     logger.warn(`No milestones found for Agreement ${agreementId}. Skipping.`);

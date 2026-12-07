@@ -13,6 +13,7 @@ abstract class AuthIdentity with _$AuthIdentity {
     required String phoneNumber,
     String? email,
     bool? isEmailVerified,
+    @Default(false) bool isPhoneVerified,
   }) = _AuthIdentity;
 
   factory AuthIdentity.fromJson(Map<String, dynamic> json) =>

@@ -1,0 +1,153 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+
+/**
+ * WhatsApp assistant records, kept in the small key-value table that link codes and rate limits already use.
+ *   WALINK#NUM#<+number>  → which Cleer account a WhatsApp number acts for (no expiry)
+ *   WALINK#USER#<userId>  → the number linked to an account, so it can be shown and disconnected
+ *   WATOKEN#<sha256>      → a one-time "connect" link, 15 minutes, single use
+ *   WASESSION#<+number>   → where the conversation is (current step, draft deal), 30 minutes
+ *   WABOT#<messageId>     → claim, so a webhook retry never runs an action twice
+ *   WAPIN#<sha256>        → a one-time link to the secure PIN page for one money step on one deal, 10 minutes
+ *   WASIGNUP#<userId>     → this account was created in WhatsApp (it has no password the customer knows)
+ */
+type Db = { send(command: any): Promise<any> };
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+export const LINK_TOKEN_TTL_SEC = 15 * 60;
+export const SESSION_TTL_SEC = 30 * 60;
+export const PIN_TOKEN_TTL_SEC = 10 * 60;
+export const PIN_TOKEN_TRIES = 5;
+export type PinAction = 'release';
+export type PinToken = { number: string; userId: string; action: PinAction; dealId: string; tries: number };
+
+export type WaSession = { step: string; draft?: Record<string, any>; options?: string[]; dealIds?: string[] };
+export type WaLink = { userId: string; linkedAt: string };
+
+export class WaStore {
+  constructor(private db: Db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } }),
+    private table = process.env.AI_BUDGET_TABLE, private clock = () => Date.now()) {}
+  private name() { if (!this.table) throw new Error('WHATSAPP_ASSISTANT_NOT_READY'); return this.table; }
+  private now() { return Math.floor(this.clock() / 1000); }
+  private async get(id: string) { return (await this.db.send(new GetCommand({ TableName: this.name(), Key: { id }, ConsistentRead: true }))).Item; }
+
+  /** True the first time a message id is seen. */
+  async claim(messageId: string) {
+    try {
+      await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WABOT#${sha(messageId)}`, expiresAt: this.now() + 2 * 86400 },
+        ConditionExpression: 'attribute_not_exists(id)' }));
+      return true;
+    } catch (e: any) { if (e?.name === 'ConditionalCheckFailedException') return false; throw e; }
+  }
+
+  async link(number: string): Promise<WaLink | null> {
+    const row = await this.get(`WALINK#NUM#${number}`);
+    return row?.status === 'ACTIVE' && typeof row.userId === 'string' ? { userId: row.userId, linkedAt: row.linkedAt } : null;
+  }
+  async linkedNumber(userId: string): Promise<string | null> {
+    const row = await this.get(`WALINK#USER#${userId}`);
+    if (typeof row?.number !== 'string') return null;
+    return (await this.link(row.number))?.userId === userId ? row.number : null;
+  }
+
+  /** A new one-time connect link for this number. Only the hash is stored. */
+  async newLinkToken(number: string) {
+    const token = randomBytes(16).toString('base64url');
+    await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WATOKEN#${sha(token)}`, number,
+      expiresAt: this.now() + LINK_TOKEN_TTL_SEC } }));
+    return token;
+  }
+  /** The number a valid, unused token was sent to, without using it up. */
+  async peekLinkToken(token: string): Promise<string | null> {
+    if (!/^[A-Za-z0-9_-]{20,60}$/.test(token)) return null;
+    const row = await this.get(`WATOKEN#${sha(token)}`);
+    return row && !row.usedAt && row.expiresAt > this.now() && typeof row.number === 'string' ? row.number : null;
+  }
+  /** Uses the token up (once only) and links its number to this account, replacing any earlier link of either. */
+  async useLinkToken(token: string, userId: string): Promise<string | null> {
+    if (!/^[A-Za-z0-9_-]{20,60}$/.test(token)) return null;
+    let number: string;
+    try {
+      const r = await this.db.send(new UpdateCommand({ TableName: this.name(), Key: { id: `WATOKEN#${sha(token)}` },
+        UpdateExpression: 'SET usedAt = :now, usedBy = :u',
+        ConditionExpression: 'attribute_exists(id) AND attribute_not_exists(usedAt) AND expiresAt > :t',
+        ExpressionAttributeValues: { ':now': new Date(this.clock()).toISOString(), ':u': userId, ':t': this.now() }, ReturnValues: 'ALL_NEW' }));
+      number = r.Attributes.number;
+    } catch (e: any) { if (e?.name === 'ConditionalCheckFailedException') return null; throw e; }
+    return this.linkNumber(number, userId);
+  }
+  /** Links a number to an account, replacing any earlier link of either. Only after the number is proved (connect link, or sign-up code). */
+  async linkNumber(number: string, userId: string): Promise<string> {
+    const previous = await this.get(`WALINK#USER#${userId}`);
+    if (previous?.number && previous.number !== number) await this.unlinkNumber(previous.number);
+    const linkedAt = new Date(this.clock()).toISOString();
+    await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WALINK#NUM#${number}`, userId, status: 'ACTIVE', linkedAt } }));
+    await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WALINK#USER#${userId}`, number, linkedAt } }));
+    await this.clearSession(number);
+    return number;
+  }
+  async unlinkNumber(number: string) {
+    const row = await this.get(`WALINK#NUM#${number}`);
+    await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `WALINK#NUM#${number}` } }));
+    if (typeof row?.userId === 'string') {
+      const mine = await this.get(`WALINK#USER#${row.userId}`);
+      if (mine?.number === number) await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `WALINK#USER#${row.userId}` } }));
+    }
+    await this.clearSession(number);
+  }
+  async unlinkUser(userId: string) {
+    const number = await this.linkedNumber(userId);
+    if (number) await this.unlinkNumber(number);
+    else await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `WALINK#USER#${userId}` } }));
+  }
+
+  /** A one-time link to the secure PIN page, bound to this number, account, step and deal. Only the hash is stored. */
+  async newPinToken(number: string, userId: string, action: PinAction, dealId: string) {
+    const token = randomBytes(18).toString('base64url');
+    await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WAPIN#${sha(token)}`, number, userId, action, dealId, tries: 0,
+      expiresAt: this.now() + PIN_TOKEN_TTL_SEC } }));
+    return token;
+  }
+  /** The step a valid, unused PIN-page link is for. */
+  async pinToken(token: string): Promise<PinToken | null> {
+    if (!/^[A-Za-z0-9_-]{20,60}$/.test(token)) return null;
+    const row = await this.get(`WAPIN#${sha(token)}`);
+    if (!row || row.usedAt || !(row.expiresAt > this.now()) || (row.tries ?? 0) >= PIN_TOKEN_TRIES) return null;
+    return { number: row.number, userId: row.userId, action: row.action, dealId: row.dealId, tries: row.tries ?? 0 };
+  }
+  /** Counts a refused PIN on this link, atomically; after five the link stops working (the account's own PIN lock still applies). */
+  async pinTokenTry(token: string) {
+    try {
+      await this.db.send(new UpdateCommand({ TableName: this.name(), Key: { id: `WAPIN#${sha(token)}` },
+        UpdateExpression: 'ADD tries :one', ConditionExpression: 'attribute_exists(id)', ExpressionAttributeValues: { ':one': 1 } }));
+    } catch (e: any) { if (e?.name !== 'ConditionalCheckFailedException') throw e; }
+  }
+  /** Uses the link up once the step went through. */
+  async usePinToken(token: string, userId: string) {
+    try {
+      await this.db.send(new UpdateCommand({ TableName: this.name(), Key: { id: `WAPIN#${sha(token)}` },
+        UpdateExpression: 'SET usedAt = :now, usedBy = :u',
+        ConditionExpression: 'attribute_exists(id) AND attribute_not_exists(usedAt) AND expiresAt > :t',
+        ExpressionAttributeValues: { ':now': new Date(this.clock()).toISOString(), ':u': userId, ':t': this.now() } }));
+      return true;
+    } catch (e: any) { if (e?.name === 'ConditionalCheckFailedException') return false; throw e; }
+  }
+  /** Accounts made in chat set their first PIN from a WhatsApp link: they have no password to confirm with. */
+  async markChatAccount(userId: string) {
+    await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WASIGNUP#${userId}`, createdAt: new Date(this.clock()).toISOString() } }));
+  }
+  async isChatAccount(userId: string) { return !!(await this.get(`WASIGNUP#${userId}`)); }
+
+  async session(number: string): Promise<WaSession | null> {
+    const row = await this.get(`WASESSION#${number}`);
+    return row && row.expiresAt > this.now() ? { step: row.step, draft: row.draft, options: row.options, dealIds: row.dealIds } : null;
+  }
+  async saveSession(number: string, s: WaSession) {
+    await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WASESSION#${number}`, ...s, expiresAt: this.now() + SESSION_TTL_SEC } }));
+  }
+  async clearSession(number: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.name(), Key: { id: `WASESSION#${number}` } }));
+  }
+}
+
+export const maskNumber = (n: string) => n.length > 8 ? `${n.slice(0, n.startsWith('+234') ? 6 : 5)}•••${n.slice(-2)}` : '••••';

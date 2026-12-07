@@ -1,10 +1,51 @@
-import 'package:cleer/ui/agreements/report_issue/widgets/report_issue_screen.dart';
+import 'package:cleer/ui/support/widgets/ava_button.dart' show PopupCountObserver;
+import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart';
+import 'package:cleer/ui/whatsapp/whatsapp_pin_screen.dart';
+import 'dart:async';
+import 'package:cleer/ui/badge/widgets/seller_badge_screen.dart';
+import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
+import 'package:cleer/ui/trust/trust_screens.dart';
+import 'package:cleer/ui/business/widgets/business_books_screen.dart';
+import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
+import 'package:cleer/ui/home/activity_timeline/widgets/activity_details_screen.dart';
+import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
+import 'package:cleer/domain/providers/v6/v6_providers.dart';
+import 'package:cleer/ui/auth/abroad/abroad_signup_screens.dart';
+import 'package:cleer/ui/profile/account_security/widgets/signed_in_devices_screen.dart';
+import 'package:cleer/ui/policies/policy_screens.dart';
+import 'package:cleer/ui/statements/statement_screens.dart';
+import 'package:cleer/ui/trusted/trusted_person_screens.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
+import 'package:cleer/ui/chat/widgets/agreement_chat_screen.dart';
+import 'package:cleer/ui/delivery/widgets/delivery_screen.dart';
+import 'package:cleer/ui/disputes/widgets/dispute_screen.dart';
 import 'package:cleer/ui/home/activity_timeline/widgets/activity_timeline_screen.dart';
+import 'package:cleer/ui/kyb/widgets/business_verification_screen.dart';
+import 'package:cleer/ui/kyc/widgets/verify_identity_screen.dart';
+import 'package:cleer/ui/levels/widgets/levels_screen.dart';
+import 'package:cleer/ui/payment_links/checkout/payment_link_checkout_screen.dart';
+import 'package:cleer/ui/payment/rider_escrow_confirmation_screen.dart';
+import 'package:cleer/ui/payment_links/widgets/payment_link_detail_screen.dart';
+import 'package:cleer/ui/payment_links/widgets/payment_links_screen.dart';
+import 'package:cleer/ui/storefront/widgets/wanted_near_you_screen.dart';
+import 'package:cleer/ui/preview/preview_intro_screen.dart';
+import 'package:cleer/ui/referrals/widgets/referrals_screen.dart';
+import 'package:cleer/ui/security/verify_link/verify_link_screen.dart';
+import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart';
+import 'package:cleer/routing/safe_path.dart';
+import 'package:cleer/ui/storefront/widgets/find_product_bar.dart';
+import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart';
+import 'package:cleer/ui/security/scam_shield/scam_shield_screen.dart';
+import 'package:cleer/ui/storefront/widgets/public_storefront_screen.dart';
+import 'package:cleer/ui/support/widgets/support_chat_screen.dart';
+import 'package:cleer/ui/wallet/widgets/wallet_screen.dart';
 import 'package:cleer_core/models/agreement/agreement.dart';
 import 'package:cleer/ui/agreements/accept_agreement/widgets/accept_agreement_screen.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/agreement_details_screen.dart';
 import 'package:cleer/ui/agreements/agreements/widgets/agreements_screen.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
+import 'package:cleer/ui/agreements/create_agreement/models/create_agreement_prefill.dart';
 import 'package:cleer/ui/agreements/create_agreement/widgets/create_agreement_screen.dart';
 import 'package:cleer/ui/auth/add_email_address/widgets/add_email_address_screen.dart';
 import 'package:cleer/ui/auth/change_password/widgets/change_password_screen.dart';
@@ -21,220 +62,366 @@ import 'package:cleer/ui/core/navigation/navigation_config.dart';
 import 'package:cleer/ui/home/home/widgets/home_screen.dart';
 import 'package:cleer/ui/onboarding/widgets/onboarding_screen.dart';
 import 'package:cleer/ui/profile/account_security/widgets/account_security_screen.dart';
-import 'package:cleer/ui/profile/data_privacy/widgets/data_privacy_screen.dart';
-import 'package:cleer/ui/profile/help_support/widgets/help_support_screen.dart';
 import 'package:cleer/ui/profile/manage_notifications/widgets/manage_notifications_screen.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/payout_destination_screen.dart';
 import 'package:cleer/ui/profile/profile/widgets/profile_screen.dart';
-import 'package:cleer/ui/profile/terms_and_policies/widgets/terms_and_policies_screen.dart';
 import 'package:cleer/ui/splash/widgets/splash_screen.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 part 'routes.g.dart';
 
-// --- PUBLIC ROUTES ---
+/// v5 full replacement. Consolidates v2–v5 route additions. Every screen in the package is reachable from here.
+/// Public paths (see router.dart isPublicPath): /onboarding /login /create_account /verify_phone /create_password
+///   /a/:code /p/:handle/:slug /s/:handle /preview /unlock /verify_link
+
+// ---------------- PUBLIC ----------------
 
 @TypedGoRoute<SplashRoute>(path: '/')
 class SplashRoute extends GoRouteData with $SplashRoute {
   final String? redirectTo;
-
   const SplashRoute({this.redirectTo});
-
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const SplashScreen();
+  Widget build(BuildContext context, GoRouterState state) => SplashScreen(redirectTo: safeInternalPath(redirectTo));
 }
 
 @TypedGoRoute<OnboardingRoute>(path: '/onboarding')
 class OnboardingRoute extends GoRouteData with $OnboardingRoute {
   const OnboardingRoute();
-
   @override
-  String? redirect(BuildContext context, GoRouterState state) {
-    final width = MediaQuery.sizeOf(context).width;
-    if (width >= Breakpoints.tablet) {
-      return CreateAccountRoute().location;
-    }
-    return null;
-  }
-
+  String? redirect(BuildContext context, GoRouterState state) => MediaQuery.sizeOf(context).width >= Breakpoints.tablet ? CreateAccountRoute().location : null;
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const OnboardingScreen();
+  Widget build(BuildContext context, GoRouterState state) => const OnboardingScreen();
 }
 
-@TypedGoRoute<LoginRoute>(
-  path: '/login',
-  routes: [TypedGoRoute<ForgotPasswordRoute>(path: 'forgot_password')],
-)
+// ---------------- v6 public routes ----------------
+@TypedGoRoute<PolicyRoute>(path: '/policy/:docKey')
+class PolicyRoute extends GoRouteData with $PolicyRoute {
+  final String docKey;
+  const PolicyRoute({required this.docKey});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => PolicyReaderScreen(docKey: docKey);
+}
+
+@TypedGoRoute<TrustedLinkRoute>(path: '/t/:token')
+class TrustedLinkRoute extends GoRouteData with $TrustedLinkRoute {
+  final String token;
+  const TrustedLinkRoute({required this.token});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => TrustedLinkScreen(token: token);
+}
+
+// The secure PIN page for WhatsApp customers: a one-time link for one money step. Public (no sign-in).
+@TypedGoRoute<WhatsAppPinRoute>(path: '/w/pin/:token')
+class WhatsAppPinRoute extends GoRouteData with $WhatsAppPinRoute {
+  final String token;
+  const WhatsAppPinRoute({required this.token});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => WhatsAppPinScreen(token: token);
+}
+
+// One-tap link sent on WhatsApp to connect that number to a Cleer account.
+@TypedGoRoute<ConnectWhatsAppRoute>(path: '/w/:token')
+class ConnectWhatsAppRoute extends GoRouteData with $ConnectWhatsAppRoute {
+  final String token;
+  const ConnectWhatsAppRoute({required this.token});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => ConnectWhatsAppScreen(token: token);
+}
+
+@TypedGoRoute<AbroadSignupRoute>(path: '/signup/abroad', routes: [
+  TypedGoRoute<BankCheckRoute>(path: 'bank'),
+  TypedGoRoute<SecureDeviceRoute>(path: 'secure'),
+])
+class AbroadSignupRoute extends GoRouteData with $AbroadSignupRoute {
+  const AbroadSignupRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => AbroadDetailsScreen(
+        // Abroad: password step signs up with abroadSignupProvider.cognitoAttributes (see HANDOFF v6 F4).
+        onContinue: () => CreatePasswordRoute(phoneNumber: ProviderScope.containerOf(context).read(abroadSignupProvider)!.e164).push(context),
+        onUseNigerianNumber: () => context.pop(),
+      );
+}
+
+class BankCheckRoute extends GoRouteData with $BankCheckRoute {
+  const BankCheckRoute({this.redirectTo});
+  final String? redirectTo;
+  @override
+  Widget build(BuildContext context, GoRouterState state) => BankCheckScreen(onDone: () => SecureDeviceRoute(redirectTo: redirectTo).go(context));
+}
+
+class SecureDeviceRoute extends GoRouteData with $SecureDeviceRoute {
+  const SecureDeviceRoute({this.redirectTo});
+  final String? redirectTo;
+  @override
+  Widget build(BuildContext context, GoRouterState state) => SecureDeviceScreen(onDone: () => CreatePasswordRoute(
+    phoneNumber: ProviderScope.containerOf(context).read(abroadSignupProvider)!.e164, redirectTo: redirectTo).go(context));
+}
+
+@TypedGoRoute<SignupVerifyIdentityRoute>(path: '/signup/verify_id')
+class SignupVerifyIdentityRoute extends GoRouteData with $SignupVerifyIdentityRoute {
+  final String? redirectTo;
+  const SignupVerifyIdentityRoute({this.redirectTo});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => VerifyIdentityScreen(signup: true, redirectTo: redirectTo);
+}
+
+@TypedGoRoute<PreviewRoute>(path: '/preview')
+class PreviewRoute extends GoRouteData with $PreviewRoute {
+  const PreviewRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const PreviewIntroScreen();
+}
+
+@TypedGoRoute<QuickUnlockRoute>(path: '/unlock')
+class QuickUnlockRoute extends GoRouteData with $QuickUnlockRoute {
+  final String? redirectTo;
+  const QuickUnlockRoute({this.redirectTo});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => QuickUnlockScreen(redirectTo: redirectTo);
+}
+
+@TypedGoRoute<LoginRoute>(path: '/login', routes: [TypedGoRoute<ForgotPasswordRoute>(path: 'forgot_password')])
 class LoginRoute extends GoRouteData with $LoginRoute {
   final String? redirectTo;
-
   LoginRoute({this.redirectTo});
-
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      LoginScreen(redirectTo: redirectTo);
+  Widget build(BuildContext context, GoRouterState state) => LoginScreen(redirectTo: redirectTo);
 }
 
 class ForgotPasswordRoute extends GoRouteData with $ForgotPasswordRoute {
   ForgotPasswordRoute();
-
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      ForgotPasswordScreen();
+  Page<void> buildPage(BuildContext context, GoRouterState state) => MaterialPage<void>(
+    key: state.pageKey,
+    restorationId: state.pageKey.value,
+    child: const ForgotPasswordScreen(),
+  );
 }
 
 @TypedGoRoute<CreateAccountRoute>(path: '/create_account')
 class CreateAccountRoute extends GoRouteData with $CreateAccountRoute {
   final String? redirectTo;
-
   CreateAccountRoute({this.redirectTo});
-
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      CreateAccountScreen(redirectTo: redirectTo);
+  Widget build(BuildContext context, GoRouterState state) => CreateAccountScreen(redirectTo: redirectTo);
 }
 
 @TypedGoRoute<VerifyPhoneRoute>(path: '/verify_phone')
 class VerifyPhoneRoute extends GoRouteData with $VerifyPhoneRoute {
   final VerificationDetails $extra;
   final String? redirectTo;
-
   VerifyPhoneRoute({required this.$extra, this.redirectTo});
-
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      VerifyPhoneNumberScreen(details: $extra, redirectTo: redirectTo);
+  Widget build(BuildContext context, GoRouterState state) => VerifyPhoneNumberScreen(details: $extra, redirectTo: redirectTo);
 }
 
 @TypedGoRoute<CreatePasswordRoute>(path: '/create_password')
 class CreatePasswordRoute extends GoRouteData with $CreatePasswordRoute {
   final String phoneNumber;
   final String? redirectTo;
-
   CreatePasswordRoute({required this.phoneNumber, this.redirectTo});
-
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      CreatePasswordScreen(phoneNumber: phoneNumber, redirectTo: redirectTo);
+  Widget build(BuildContext context, GoRouterState state) => CreatePasswordScreen(phoneNumber: phoneNumber, redirectTo: redirectTo);
 }
 
 @TypedGoRoute<RegistrationSuccessRoute>(path: '/registration_success')
-class RegistrationSuccessRoute extends GoRouteData
-    with $RegistrationSuccessRoute {
+class RegistrationSuccessRoute extends GoRouteData with $RegistrationSuccessRoute {
   final String? redirectTo;
-
   const RegistrationSuccessRoute({this.redirectTo});
-
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const RegistrationSuccessScreen();
+  Widget build(BuildContext context, GoRouterState state) => const RegistrationSuccessScreen();
 }
 
 @TypedGoRoute<ChangePasswordRoute>(path: '/change_password')
 class ChangePasswordRoute extends GoRouteData with $ChangePasswordRoute {
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const ChangePasswordScreen();
+  Widget build(BuildContext context, GoRouterState state) => const ChangePasswordScreen();
 }
 
 @TypedGoRoute<AddEmailRoute>(path: '/add_email')
 class AddEmailRoute extends GoRouteData with $AddEmailRoute {
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const AddEmailAddressScreen();
+  Widget build(BuildContext context, GoRouterState state) => const AddEmailAddressScreen();
 }
 
 @TypedGoRoute<VerifyEmailRoute>(path: '/verify_email')
 class VerifyEmailRoute extends GoRouteData with $VerifyEmailRoute {
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const VerifyEmailAddressScreen();
+  Widget build(BuildContext context, GoRouterState state) => const VerifyEmailAddressScreen();
 }
 
 @TypedGoRoute<AcceptAgreementRoute>(path: '/a/:shortCode')
 class AcceptAgreementRoute extends GoRouteData with $AcceptAgreementRoute {
   final String shortCode;
   final String? action;
-
   const AcceptAgreementRoute({required this.shortCode, this.action});
-
   @override
-  Widget build(BuildContext context, GoRouterState state) {
-    return AcceptAgreementScreen(shortCode: shortCode, action: action);
-  }
+  Widget build(BuildContext context, GoRouterState state) => AcceptAgreementScreen(shortCode: shortCode, action: action);
 }
 
-// --- PROTECTED SHELL ROUTES ---
+@TypedGoRoute<PaymentLinkCheckoutRoute>(path: '/p/:handle/:slug')
+class PaymentLinkCheckoutRoute extends GoRouteData with $PaymentLinkCheckoutRoute {
+  final String handle;
+  final String slug;
+  const PaymentLinkCheckoutRoute({required this.handle, required this.slug});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => PaymentLinkCheckoutScreen(handle: handle, slug: slug);
+}
+
+@TypedGoRoute<RiderEscrowConfirmationRoute>(path: '/pod/:shortCode')
+class RiderEscrowConfirmationRoute extends GoRouteData with $RiderEscrowConfirmationRoute {
+  final String shortCode;
+  const RiderEscrowConfirmationRoute({required this.shortCode});
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      RiderEscrowConfirmationScreen(shortCode: shortCode);
+}
+
+@TypedGoRoute<PublicStorefrontRoute>(path: '/s/:handle')
+class PublicStorefrontRoute extends GoRouteData with $PublicStorefrontRoute {
+  final String handle;
+  const PublicStorefrontRoute({required this.handle});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => PublicStorefrontScreen(
+        handle: handle,
+        fromBadge: state.uri.queryParameters['from'] == 'badge',
+        listingId: state.uri.queryParameters['listing'],
+      );
+}
+
+@TypedGoRoute<NearbyStorefrontsRoute>(path: '/nearby')
+class NearbyStorefrontsRoute extends GoRouteData with $NearbyStorefrontsRoute {
+  const NearbyStorefrontsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => NearbyStorefrontsScreen(
+        initialQuery: state.uri.queryParameters['q'],
+        startVoice: state.extra == FindProductBar.voiceExtra,
+      );
+}
+
+/// cleerpayments.com/r/:code — remember the referral code, then sign up (or go home if already signed in).
+@TypedGoRoute<ReferralLinkRoute>(path: '/r/:code')
+class ReferralLinkRoute extends GoRouteData with $ReferralLinkRoute {
+  final String code;
+  const ReferralLinkRoute({required this.code});
+  @override
+  String? redirect(BuildContext context, GoRouterState state) {
+    ProviderScope.containerOf(context).read(pendingReferralCodeProvider.notifier).set(code.toUpperCase());
+    return CreateAccountRoute().location;
+  }
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const SizedBox.shrink();
+}
+
+/// Scam shield: check a person, payment alerts, always-on protection.
+@TypedGoRoute<ScamShieldRoute>(path: '/shield')
+class ScamShieldRoute extends GoRouteData with $ScamShieldRoute {
+  const ScamShieldRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ScamShieldScreen();
+}
+
+/// Kept for old links. Buying from abroad is the normal Send funds flow, pre-set for a buyer abroad; no separate product.
+@TypedGoRoute<AbroadBuyingRoute>(path: '/abroad')
+class AbroadBuyingRoute extends GoRouteData with $AbroadBuyingRoute {
+  const AbroadBuyingRoute();
+  @override
+  FutureOr<String?> redirect(BuildContext context, GoRouterState state) =>
+      CreateAgreementRoute(type: AgreementType.send, abroad: true).location;
+}
+
+/// The free checker anyone can open without an account (shared as cleer.ng/check).
+@TypedGoRoute<ScamCheckRoute>(path: '/check')
+class ScamCheckRoute extends GoRouteData with $ScamCheckRoute {
+  const ScamCheckRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ScamShieldScreen(publicChecker: true);
+}
+
+@TypedGoRoute<VerifyLinkRoute>(path: '/verify_link')
+class VerifyLinkRoute extends GoRouteData with $VerifyLinkRoute {
+  const VerifyLinkRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const VerifyLinkScreen();
+}
+
+// ---------------- SHELL ----------------
 
 @TypedStatefulShellRoute<ShellRouteData>(
   branches: [
-    TypedStatefulShellBranch<HomeBranch>(
-      routes: [
-        TypedGoRoute<HomeRoute>(
-          path: '/home',
-          routes: [
-            TypedGoRoute<ActivityTimelineRoute>(path: 'activity_timeline'),
-          ],
+    TypedStatefulShellBranch<HomeBranch>(routes: [
+      TypedGoRoute<HomeRoute>(path: '/home', routes: [TypedGoRoute<ActivityTimelineRoute>(path: 'activity_timeline'), TypedGoRoute<ActivityDetailRoute>(path: 'activity/:id')]),
+    ]),
+    TypedStatefulShellBranch<AgreementsBranch>(routes: [
+      TypedGoRoute<AgreementsRoute>(path: '/agreements', routes: [
+        TypedGoRoute<CreateAgreementRoute>(path: 'create_agreement/:type'),
+        TypedGoRoute<AgreementDetailsRoute>(path: 'details/:id', routes: [
+          TypedGoRoute<ReportIssueRoute>(path: 'report_issue'),
+          TypedGoRoute<DeliveryRoute>(path: 'delivery'),
+          TypedGoRoute<DisputeRoute>(path: 'dispute'),
+          TypedGoRoute<AgreementChatRoute>(path: 'chat'),
+          TypedGoRoute<TrustedPersonRoute>(path: 'trusted'), // v6 F6
+          TypedGoRoute<ReceiptRoute>(path: 'receipt'),       // v6 F7
+        ]),
+      ]),
+    ]),
+    TypedStatefulShellBranch<ProfileBranch>(routes: [
+      TypedGoRoute<ProfileRoute>(path: '/profile', routes: [
+        TypedGoRoute<PayoutDestinationRoute>(path: 'payout_destination'),
+        TypedGoRoute<AccountSecurityRoute>(path: 'account_security'),
+        TypedGoRoute<SignedInDevicesRoute>(path: 'devices'),
+        TypedGoRoute<ManageNotificationsRoute>(path: 'manage_notifications'),
+        TypedGoRoute<TermsAndPoliciesRoute>(path: 'terms_and_policies'),
+        TypedGoRoute<DataPrivacyRoute>(path: 'data_privacy'),
+        TypedGoRoute<HelpSupportRoute>(path: 'help_support'),
+        TypedGoRoute<ReferralsRoute>(path: 'referrals'),
+        TypedGoRoute<PaymentLinksRoute>(path: 'payment_links', routes: [TypedGoRoute<PaymentLinkDetailRoute>(path: ':linkId')]),
+        TypedGoRoute<WalletRoute>(path: 'wallet'),
+        TypedGoRoute<LevelsRoute>(path: 'levels'),
+        TypedGoRoute<WhereMoneyIsRoute>(path: 'money_safety'),
+        TypedGoRoute<FeesDeadlinesRoute>(path: 'fees'),
+        TypedGoRoute<ComplaintRoute>(path: 'complaint'),
+        TypedGoRoute<SellerBadgeRoute>(path: 'badge'),
+        TypedGoRoute<VerifyIdentityRoute>(path: 'verify_id'),
+        TypedGoRoute<BusinessVerificationRoute>(path: 'verify_business'),
+        TypedGoRoute<StorefrontRoute>(path: 'storefront'),
+        TypedGoRoute<WantedNearYouRoute>(path: 'wanted'),
+        TypedGoRoute<BusinessToolsRoute>(
+          path: 'business',
+          routes: [TypedGoRoute<BusinessBooksRoute>(path: 'books')],
         ),
-      ],
-    ),
-    TypedStatefulShellBranch<AgreementsBranch>(
-      routes: [
-        TypedGoRoute<AgreementsRoute>(
-          path: '/agreements',
-          routes: [
-            TypedGoRoute<CreateAgreementRoute>(path: 'create_agreement/:type'),
-            TypedGoRoute<AgreementDetailsRoute>(path: 'details/:id', routes: [
-              TypedGoRoute<ReportIssueRoute>(path: 'report_issue'),
-            ]),
-          ],
-        ),
-      ],
-    ),
-    TypedStatefulShellBranch<ProfileBranch>(
-      routes: [
-        TypedGoRoute<ProfileRoute>(
-          path: '/profile',
-          routes: [
-            TypedGoRoute<PayoutDestinationRoute>(path: 'payout_destination'),
-            TypedGoRoute<AccountSecurityRoute>(path: 'account_security'),
-            TypedGoRoute<ManageNotificationsRoute>(
-              path: 'manage_notifications',
-            ),
-            TypedGoRoute<TermsAndPoliciesRoute>(path: 'terms_and_policies'),
-            TypedGoRoute<DataPrivacyRoute>(path: 'data_privacy'),
-            TypedGoRoute<HelpSupportRoute>(path: 'help_support'),
-          ],
-        ),
-      ],
-    ),
-    TypedStatefulShellBranch<ActivityBranch>(
-      routes: [TypedGoRoute<ActivityTabRoute>(path: '/activity')],
-    ),
+        TypedGoRoute<StatementsRoute>(path: 'statements', routes: [TypedGoRoute<StatementRoute>(path: ':month')]), // v6 F7
+      ]),
+    ]),
+    TypedStatefulShellBranch<ActivityBranch>(routes: [TypedGoRoute<ActivityTabRoute>(path: '/activity')]),
   ],
 )
 class ShellRouteData extends StatefulShellRouteData {
   const ShellRouteData();
-
   @override
-  Widget builder(
-    BuildContext context,
-    GoRouterState state,
-    StatefulNavigationShell navigationShell,
-  ) {
-    return AppNavigationShell(
-      navigationShell: navigationShell,
-      destinations: NavigationConfig.getDestinations(context),
-    );
-  }
+  Widget builder(BuildContext context, GoRouterState state, StatefulNavigationShell navigationShell) =>
+      AppNavigationShell(navigationShell: navigationShell, destinations: NavigationConfig.getDestinations(context));
 }
 
 class HomeBranch extends StatefulShellBranchData {
   const HomeBranch();
+  static final List<NavigatorObserver> $observers = [PopupCountObserver()];
+}
+class AgreementsBranch extends StatefulShellBranchData {
+  const AgreementsBranch();
+  static final List<NavigatorObserver> $observers = [PopupCountObserver()];
+}
+class ProfileBranch extends StatefulShellBranchData {
+  const ProfileBranch();
+  static final List<NavigatorObserver> $observers = [PopupCountObserver()];
+}
+class ActivityBranch extends StatefulShellBranchData {
+  const ActivityBranch();
+  static final List<NavigatorObserver> $observers = [PopupCountObserver()];
 }
 
 class HomeRoute extends GoRouteData with $HomeRoute {
@@ -244,107 +431,276 @@ class HomeRoute extends GoRouteData with $HomeRoute {
 
 class ActivityTimelineRoute extends GoRouteData with $ActivityTimelineRoute {
   const ActivityTimelineRoute();
-
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const ActivityTimelineScreen();
+  Widget build(BuildContext context, GoRouterState state) => const ActivityTimelineScreen();
 }
 
-class AgreementsBranch extends StatefulShellBranchData {
-  const AgreementsBranch();
+class ActivityTabRoute extends GoRouteData with $ActivityTabRoute {
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ActivityTimelineScreen();
 }
 
 class AgreementsRoute extends GoRouteData with $AgreementsRoute {
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const AgreementsScreen();
+  Widget build(BuildContext context, GoRouterState state) => const AgreementsScreen();
 }
 
 class CreateAgreementRoute extends GoRouteData with $CreateAgreementRoute {
   final AgreementType type;
 
-  CreateAgreementRoute({required this.type});
+  /// True from "Buying at home from abroad?": the receiver-in-Nigeria choice is pre-set.
+  final bool abroad;
 
+  /// From Find a product, "They have it, set up payment": the item and the shop's (public, Google) number are filled
+  /// in, and [req] / [shop] link the deal back to the buyer's request so its reminders follow the deal.
+  final String? item;
+  final String? to;
+  final String? req;
+  final String? shop;
+  CreateAgreementRoute({required this.type, this.abroad = false, this.item, this.to, this.req, this.shop});
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      CreateAgreementScreen(type: type);
+  Widget build(BuildContext context, GoRouterState state) => CreateAgreementScreen(
+      type: type, abroad: abroad,
+      prefill: item == null && to == null ? null : CreateAgreementPrefill(item: item, phone: to, requestId: req, shopKey: shop));
 }
 
 class AgreementDetailsRoute extends GoRouteData with $AgreementDetailsRoute {
   final String id;
   final Agreement? $extra;
-
-  AgreementDetailsRoute({required this.id, this.$extra});
-
+  /// From links sent outside the app (WhatsApp): `pay`, `release` or `receipt` opens that step once; `tab=delivery` opens tracking.
+  final String? action;
+  final String? tab;
+  AgreementDetailsRoute({required this.id, this.$extra, this.action, this.tab});
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AgreementDetailsScreen(agreementId: id, initialAgreement: $extra);
+  Widget build(BuildContext context, GoRouterState state) => AgreementDetailsScreen(
+      agreementId: id, initialAgreement: $extra, linkAction: action, linkTab: tab, linkVisit: state.pageKey.value);
 }
 
 class ReportIssueRoute extends GoRouteData with $ReportIssueRoute {
   final String id;
   final Agreement? $extra;
-
   const ReportIssueRoute({required this.id, this.$extra});
-
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      ReportIssueScreen(agreementId: id, initialAgreement: $extra);
+  // v5: every "Report issue" entry now opens the dispute flow (server sets respondent, 48h deadline, release block).
+  Widget build(BuildContext context, GoRouterState state) => DisputeScreen(agreementId: id);
 }
 
-class ProfileBranch extends StatefulShellBranchData {
-  const ProfileBranch();
+class DeliveryRoute extends GoRouteData with $DeliveryRoute {
+  final String id;
+  const DeliveryRoute({required this.id});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => DeliveryScreen(agreementId: id);
+}
+
+
+class DisputeRoute extends GoRouteData with $DisputeRoute {
+  final String id;
+  const DisputeRoute({required this.id});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => DisputeScreen(agreementId: id);
+}
+
+class AgreementChatRoute extends GoRouteData with $AgreementChatRoute {
+  final String id;
+  const AgreementChatRoute({required this.id});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => AgreementChatScreen(agreementId: id);
+}
+
+// ---------------- v6 nested routes ----------------
+class TrustedPersonRoute extends GoRouteData with $TrustedPersonRoute {
+  final String id;
+  final Agreement $extra;
+  const TrustedPersonRoute({required this.id, required this.$extra});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => TrustedPersonSetupScreen(agreement: $extra);
+}
+
+class ReceiptRoute extends GoRouteData with $ReceiptRoute {
+  final String id;
+  final String counterparty;
+  const ReceiptRoute({required this.id, this.counterparty = ''});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => ReceiptScreen(agreementId: id, counterpartyName: counterparty);
+}
+
+class StatementsRoute extends GoRouteData with $StatementsRoute {
+  const StatementsRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => StatementsScreen(onOpenMonth: (m) => StatementRoute(month: m).push(context));
+}
+
+class StatementRoute extends GoRouteData with $StatementRoute {
+  final String month;
+  const StatementRoute({required this.month});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => StatementScreen(month: month);
 }
 
 class ProfileRoute extends GoRouteData with $ProfileRoute {
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const ProfileScreen();
-}
-
-class ActivityBranch extends StatefulShellBranchData {
-  const ActivityBranch();
-}
-
-class ActivityTabRoute extends GoRouteData with $ActivityTabRoute {
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const ActivityTimelineScreen();
+  Widget build(BuildContext context, GoRouterState state) => const ProfileScreen();
 }
 
 class PayoutDestinationRoute extends GoRouteData with $PayoutDestinationRoute {
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      PayoutDestinationScreen();
+  Widget build(BuildContext context, GoRouterState state) => PayoutDestinationScreen();
 }
 
 class AccountSecurityRoute extends GoRouteData with $AccountSecurityRoute {
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      AccountSecurityScreen();
+  Widget build(BuildContext context, GoRouterState state) => AccountSecurityScreen();
 }
 
-class ManageNotificationsRoute extends GoRouteData
-    with $ManageNotificationsRoute {
+class SignedInDevicesRoute extends GoRouteData with $SignedInDevicesRoute {
+  const SignedInDevicesRoute();
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      ManageNotificationsScreen();
+  Widget build(BuildContext context, GoRouterState state) => const SignedInDevicesScreen();
+}
+
+class ManageNotificationsRoute extends GoRouteData with $ManageNotificationsRoute {
+  @override
+  Widget build(BuildContext context, GoRouterState state) => ManageNotificationsScreen();
 }
 
 class TermsAndPoliciesRoute extends GoRouteData with $TermsAndPoliciesRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      TermsAndPoliciesScreen();
+      PoliciesListScreen(onOpen: (k) => PolicyRoute(docKey: k).push(context)); // v6 F8
 }
 
 class DataPrivacyRoute extends GoRouteData with $DataPrivacyRoute {
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      DataPrivacyScreen();
+  Widget build(BuildContext context, GoRouterState state) => Consumer( // v6 F8
+        builder: (context, ref, _) => PrivacyRouteBody(
+          onReadPolicy: () => PolicyRoute(docKey: 'privacy').push(context),
+          // Opens the same exit survey as Profile, right here.
+          onCloseAccount: () => showCloseAccountSheet(context, ref),
+        ),
+      );
 }
 
+/// v2: Help & support opens the AVA chat (FAQs stay reachable from its app bar).
 class HelpSupportRoute extends GoRouteData with $HelpSupportRoute {
   @override
+  Widget build(BuildContext context, GoRouterState state) => const SupportChatScreen();
+}
+
+class ReferralsRoute extends GoRouteData with $ReferralsRoute {
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ReferralsScreen();
+}
+
+class PaymentLinksRoute extends GoRouteData with $PaymentLinksRoute {
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const PaymentLinksScreen();
+}
+
+class PaymentLinkDetailRoute extends GoRouteData with $PaymentLinkDetailRoute {
+  final String linkId;
+  final PaymentLink? $extra;
+  const PaymentLinkDetailRoute({required this.linkId, this.$extra});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => $extra != null
+      ? PaymentLinkDetailScreen(link: $extra!)
+      // Deep link / refresh without $extra: look the link up from the user's list.
+      : PaymentLinkDetailLoader(linkId: linkId);
+}
+
+class WalletRoute extends GoRouteData with $WalletRoute {
+  @override
+  Widget build(BuildContext context, GoRouterState state) => kWalletEnabled
+      ? const WalletScreen()
+      : const WalletComingSoonScreen();
+}
+
+class WhereMoneyIsRoute extends GoRouteData with $WhereMoneyIsRoute {
+  const WhereMoneyIsRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const WhereMoneyIsScreen();
+}
+
+class FeesDeadlinesRoute extends GoRouteData with $FeesDeadlinesRoute {
+  const FeesDeadlinesRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const FeesDeadlinesScreen();
+}
+
+class ComplaintRoute extends GoRouteData with $ComplaintRoute {
+  const ComplaintRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ComplaintScreen();
+}
+
+class LevelsRoute extends GoRouteData with $LevelsRoute {
+  @override
+  Widget build(BuildContext context, GoRouterState state) => Consumer(builder: (context, ref, _) {
+        final eligibility = ref.watch(storefrontEligibilityProvider).value;
+        final current = cleerLevelOf(eligibility, ref.watch(accountLimitProvider).value?.tier);
+        return LevelsScreen(current: current, completed: eligibility?.completedCount ?? 0);
+      });
+}
+
+class SellerBadgeRoute extends GoRouteData with $SellerBadgeRoute {
+  @override
+  Widget build(BuildContext context, GoRouterState state) => Consumer(builder: (context, ref, _) {
+        final s = ref.watch(myStorefrontProvider).value;
+        if (s == null) return const MyStorefrontScreen();
+        final initials = s.name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
+        final profile = ref.watch(sellerProfileProvider(s.handle)).value;
+        return SellerBadgeScreen(
+          storeName: s.name,
+          initials: initials,
+          storeUrl: s.url,
+          trust: profile?.trust,
+          completed: profile?.completed ?? 0,
+          storeViews: s.views,
+        );
+      });
+}
+
+class VerifyIdentityRoute extends GoRouteData with $VerifyIdentityRoute {
+  final String? redirectTo;
+  VerifyIdentityRoute({this.redirectTo});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => VerifyIdentityScreen(redirectTo: redirectTo);
+}
+
+class BusinessVerificationRoute extends GoRouteData with $BusinessVerificationRoute {
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const BusinessVerificationScreen();
+}
+
+class BusinessBooksRoute extends GoRouteData with $BusinessBooksRoute {
+  const BusinessBooksRoute();
+
+  @override
   Widget build(BuildContext context, GoRouterState state) =>
-      HelpSupportScreen();
+      const BusinessBooksScreen();
+}
+
+class BusinessToolsRoute extends GoRouteData with $BusinessToolsRoute {
+  const BusinessToolsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BusinessToolsScreen();
+}
+
+/// For a seller: what buyers near their shop posted on Find a product, to answer with a price.
+class WantedNearYouRoute extends GoRouteData with $WantedNearYouRoute {
+  const WantedNearYouRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const WantedNearYouScreen();
+}
+
+class StorefrontRoute extends GoRouteData with $StorefrontRoute {
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const MyStorefrontScreen();
+}
+
+class ActivityDetailRoute extends GoRouteData with $ActivityDetailRoute {
+  const ActivityDetailRoute({required this.id});
+  final String id;
+  @override Widget build(BuildContext context, GoRouterState state) => ActivityDetailsScreen(id: id);
 }

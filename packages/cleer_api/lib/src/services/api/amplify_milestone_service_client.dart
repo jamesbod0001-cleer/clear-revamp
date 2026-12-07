@@ -1,3 +1,4 @@
+import 'client_write.dart';
 import 'dart:convert';
 
 import 'package:amplify_api/amplify_api.dart';
@@ -32,11 +33,12 @@ class AmplifyMilestoneServiceClient with ApiErrorChecker {
 
 
   Future<PaginatedResult<Milestone>> queryMilestonesByAgreement(
-    String agreementId,
-  ) async {
+    String agreementId, {
+    String? nextToken,
+  }) async {
     const String document = '''
-      query ListMilestonesByAgreement(\$agreementId: ID!, \$limit: Int) {
-        listMilestones(filter: { agreementId: { eq: \$agreementId } }, limit: \$limit) {
+      query ListMilestonesByAgreement(\$agreementId: ID!, \$limit: Int, \$nextToken: String) {
+        listMilestones(filter: { agreementId: { eq: \$agreementId } }, limit: \$limit, nextToken: \$nextToken) {
           items {
             id
             agreementId
@@ -135,7 +137,8 @@ class AmplifyMilestoneServiceClient with ApiErrorChecker {
       document: document,
       variables: {
         'agreementId': agreementId,
-        'limit': 100,
+        'limit': 1000,
+        'nextToken': ?nextToken,
       },
       authorizationMode: APIAuthorizationType.userPools,
       modelType: const PaginatedModelType(Milestone.classType),
@@ -208,8 +211,8 @@ class AmplifyMilestoneServiceClient with ApiErrorChecker {
       milestone,
       authorizationMode: APIAuthorizationType.userPools,
     );
-    final response = await _amplifyAPI.mutate(request: request).response;
-    return validateRequiredResponse(response);
+    final input = Map<String, dynamic>.from(request.variables['input'] as Map? ?? const {});
+    return queryMilestone(await sendClientWrite(_amplifyAPI, 'createMilestone', input));
   }
 
   Future<Milestone> updateMilestone(Milestone milestone) async {
@@ -217,8 +220,8 @@ class AmplifyMilestoneServiceClient with ApiErrorChecker {
       milestone,
       authorizationMode: APIAuthorizationType.userPools,
     );
-    final response = await _amplifyAPI.mutate(request: request).response;
-    return validateRequiredResponse(response);
+    final input = Map<String, dynamic>.from(request.variables['input'] as Map? ?? const {});
+    return queryMilestone(await sendClientWrite(_amplifyAPI, 'updateMilestone', input));
   }
 
   /// Fetches the authoritative AWS Server Time

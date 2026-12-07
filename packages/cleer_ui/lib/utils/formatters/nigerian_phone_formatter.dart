@@ -9,6 +9,13 @@ class NigerianPhoneFormatter extends TextInputFormatter {
     // 1. Remove all spaces and non-numeric characters
     String text = newValue.text.replaceAll(RegExp(r'\D'), '');
 
+    // A pasted or autofilled number often carries the country code (+234, 234 or 00234); the field shows +234 already.
+    if (text.startsWith('00234')) {
+      text = text.substring(5);
+    } else if (text.startsWith('234') && text.length > 10) {
+      text = text.substring(3);
+    }
+
     // 2. Handle the leading '0'
     // If they type 080... it becomes 80...
     if (text.startsWith('0')) {

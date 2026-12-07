@@ -1,139 +1,153 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/routing/routes.dart';
-import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
-class QuickActionsSection extends StatelessWidget {
+/// "Start a transaction": clean white cards + Payment link / Refer & earn tiles.
+class QuickActionsSection extends ConsumerWidget {
   const QuickActionsSection({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l10n.startATransaction,
-          style:
-              (context.isMobile
-                      ? context.typo.titleSmall
-                      : context.typo.titleMedium)
-                  .copyWith(color: context.color.grey800),
-        ),
-        Gap(context.isMobile ? Dimens.spacing.sp12 : Dimens.spacing.sp8),
-        IntrinsicHeight(
-          child: Row(
-            children: [
-              Expanded(
-                child: _QuickActionCard(
-                  title: l10n.sendFunds,
-                  subtitle: l10n.yourMoneyIsHeldSafelyUntilYouConfirm,
-                  backgroundColor: context.color.green400,
-                  contentColor: context.color.green1000,
-                  subtitleColor: context.color.green900,
-                  icon: PhosphorIcons.arrowUpRight(),
-                  onTap: () => _handleSendFunds(context),
-                ),
-              ),
-              Gap(context.isMobile ? Dimens.spacing.sp8 : Dimens.spacing.sp20),
-              Expanded(
-                child: _QuickActionCard(
-                  title: l10n.requestPayment,
-                  subtitle: l10n.fundsAreSecuredUntilTheDealIsComplete,
-                  backgroundColor: context.color.primaryBlueLight,
-                  contentColor: context.color.secondary,
-                  subtitleColor: context.color.secondary,
-                  icon: PhosphorIcons.arrowDownLeft(),
-                  onTap: () => _handleRequestPayment(context),
-                ),
-              ),
-            ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(tr.startATransactionTitle, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
+      const Gap(12),
+      IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: _ActionCard(
+              icon: PhosphorIconsBold.arrowUpRight,
+              iconBg: AppColors.primary,
+              title: tr.paySomeoneTitle,
+              subtitle: tr.heldUntilYouConfirmDelivery,
+              pill: tr.youReTheBuyer,
+              pillBg: AppColors.successLight,
+              pillFg: AppColors.success,
+              tag: tr.worksFromAbroad,
+              onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .send).push(context)),
+            ),
           ),
+          const Gap(10),
+          Expanded(
+            child: _ActionCard(
+              icon: PhosphorIconsBold.arrowDownLeft,
+              iconBg: AppColors.primaryBlue,
+              title: tr.requestPaymentTitle,
+              subtitle: tr.securedBeforeYouDeliver,
+              pill: tr.youReTheSeller,
+              pillBg: AppColors.infoLight,
+              pillFg: AppColors.blue800,
+              onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .request).push(context)),
+            ),
+          ),
+        ]),
+      ),
+      const Gap(12),
+      Material(
+        color: context.color.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.border)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          child: Row(children: [
+            _Link(icon: PhosphorIconsDuotone.linkSimple, label: tr.paymentLink, onTap: () => guestGuard(context, ref, () => PaymentLinksRoute().push(context))),
+            _Link(icon: PhosphorIconsDuotone.gift, label: tr.referEarn, onTap: () => guestGuard(context, ref, () => ReferralsRoute().push(context))),
+            _Link(icon: PhosphorIconsDuotone.shieldCheck, label: tr.verifyLink, onTap: () => VerifyLinkRoute().push(context)),
+            _Link(icon: PhosphorIconsDuotone.sealCheck, label: tr.sellerBadge, onTap: () => guestGuard(context, ref, () => SellerBadgeRoute().push(context))),
+          ]),
         ),
-      ],
-    );
+      ),
+    ]);
   }
-
-  void _handleSendFunds(BuildContext context) =>
-      CreateAgreementRoute(type: .send).push(context);
-  void _handleRequestPayment(BuildContext context) =>
-      CreateAgreementRoute(type: .request).push(context);
 }
 
-class _QuickActionCard extends StatelessWidget {
-  const _QuickActionCard({
-    required this.title,
-    required this.subtitle,
-    required this.backgroundColor,
-    required this.contentColor,
-    required this.subtitleColor,
-    required this.icon,
-    required this.onTap,
-  });
+class _Link extends StatelessWidget {
+  const _Link({required this.icon, required this.label, required this.onTap});
+  final PhosphorIconData icon;
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
+              child: Center(child: PhosphorIcon(icon, size: 20, color: AppColors.secondary)),
+            ),
+            const Gap(6),
+            Text(label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.typo.labelSmall.copyWith(color: AppColors.grey800, fontSize: 11, fontWeight: FontWeight.w600, height: 1.2)),
+          ]),
+        ),
+      );
+}
 
+class _ActionCard extends StatelessWidget {
+  const _ActionCard({required this.icon, required this.iconBg, required this.title, required this.subtitle, required this.onTap, this.pill, this.pillBg, this.pillFg, this.tag});
+  final String? pill;
+  final Color? pillBg, pillFg;
+
+  /// A second, quiet pill such as "Works from abroad".
+  final String? tag;
+  final PhosphorIconData icon;
+  final Color iconBg;
   final String title;
   final String subtitle;
-  final Color backgroundColor;
-  final Color contentColor;
-  final Color subtitleColor;
-  final PhosphorIconData icon;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Dimens.radius.r8),
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: context.isMobile ? Dimens.padding.p8 : Dimens.padding.p16,
-          vertical: context.isMobile ? Dimens.padding.p12 : Dimens.padding.p16,
-        ),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(
-            context.isMobile ? Dimens.radius.r8 : Dimens.radius.r12,
+  Widget build(BuildContext context) => Material(
+        color: context.color.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.border)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(12)),
+                child: Center(child: PhosphorIcon(icon, color: AppColors.secondary, size: 20)),
+              ),
+              const Gap(14),
+              Text(title, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
+              const Gap(3),
+              Text(subtitle, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.45, color: AppColors.grey600)),
+              if (pill != null || tag != null) ...[
+                const Gap(14),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  if (pill != null) _Pill(pill!, bg: pillBg ?? AppColors.surfaceSoft, fg: pillFg ?? AppColors.grey800),
+                  if (tag != null) _Pill(tag!, bg: AppColors.surfaceSoft, fg: AppColors.grey800),
+                ]),
+              ],
+            ]),
           ),
         ),
-        child: Stack(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Gap(context.isMobile ? Dimens.spacing.sp44 : Dimens.spacing.sp45), // Space for the floating icon
-                Text(
-                  context.isMobile ? title.replaceAll(' ', '\n') : title,
-                  style:
-                      (context.isMobile
-                              ? context.typo.titleLarge
-                              : context.typo.headlineSmall)
-                          .copyWith(color: contentColor),
-                ),
-                Gap(Dimens.spacing.sp8),
-                Text(
-                  subtitle,
-                  style: context.typo.bodyMedium.copyWith(
-                    color: subtitleColor,
-                    fontWeight: AppFontWeights.regular,
-                  ),
-                ),
-              ],
-            ),
-            Positioned(
-              top: context.isMobile ? 0 : -4,
-              right: context.isMobile ? 4 : -4,
-              child: PhosphorIcon(
-                icon,
-                color: context.color.secondary,
-                size: Dimens.size.s44,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+      );
+}
+
+
+class _Pill extends StatelessWidget {
+  const _Pill(this.text, {required this.bg, required this.fg});
+  final String text;
+  final Color bg, fg;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+        child: Text(text, style: context.typo.labelSmall.copyWith(color: fg, fontSize: 11, fontWeight: FontWeight.w600)),
+      );
 }

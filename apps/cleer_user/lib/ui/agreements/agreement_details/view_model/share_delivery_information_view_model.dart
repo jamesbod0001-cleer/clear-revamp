@@ -1,4 +1,6 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer/domain/use_cases/storage/storage_use_case.dart';
 import 'package:cleer/ui/agreements/agreement_details/state/share_delivery_information_state.dart';
@@ -15,7 +17,10 @@ part 'share_delivery_information_view_model.g.dart';
 @riverpod
 class ShareDeliveryInformationViewModel
     extends _$ShareDeliveryInformationViewModel {
-  final _log = AmplifyLogger("ShareDeliveryInformationViewModel");
+  final _log = AmplifyLogger(tr.sharedeliveryinformationviewmodel);
+
+  ShareDeliveryInformationState? _lastState;
+  ShareDeliveryInformationState get _current => state.value ?? _lastState ?? ShareDeliveryInformationState(formData: ShareDeliveryInformationFormData.empty());
 
   @override
   FutureOr<ShareDeliveryInformationState> build(String agreementId) {
@@ -80,10 +85,10 @@ class ShareDeliveryInformationViewModel
     }
 
     state = AsyncData(
-      state.requireValue.copyWith(
-        formData: state.requireValue.formData.copyWith(
+      _current.copyWith(
+        formData: _current.formData.copyWith(
           evidenceImages: [
-            ...state.requireValue.formData.evidenceImages,
+            ..._current.formData.evidenceImages,
             ...processedImages,
           ],
         ),
@@ -93,12 +98,12 @@ class ShareDeliveryInformationViewModel
 
   void removeImage(int index) {
     List<ProcessImageDomainResult> selectedImages = [
-      ...state.requireValue.formData.evidenceImages,
+      ..._current.formData.evidenceImages,
     ];
     selectedImages.removeAt(index);
     state = AsyncValue.data(
-      state.requireValue.copyWith(
-        formData: state.requireValue.formData.copyWith(
+      _current.copyWith(
+        formData: _current.formData.copyWith(
           evidenceImages: selectedImages,
         ),
       ),
@@ -110,10 +115,12 @@ class ShareDeliveryInformationViewModel
       'Attempting to save sharing delivery details for agreement: $agreementId',
     );
 
-    final formData = state.requireValue.formData;
+    final formData = _current.formData;
 
     final keepAliveLink = ref.keepAlive();
 
+    if (state.isLoading) return;
+    _lastState = _current;
     state = const AsyncValue.loading();
 
     try {
@@ -129,6 +136,9 @@ class ShareDeliveryInformationViewModel
       final agreement = agreementResult.getOrNull()!;
       _log.info('Successfully retrieved agreement $agreementId');
 
+      // Photos go in the uploader's own storage folder, under this agreement, so nobody else can write over them.
+      final identityId = (await ref.read(userProfileProvider.future))?.identityId;
+      if (identityId == null) throw DataFailure.notFound();
       List<UploadImageResult>? uploadResults;
       if (formData.evidenceImages.isNotEmpty) {
         final uploadTasks = formData.evidenceImages
@@ -138,13 +148,13 @@ class ShareDeliveryInformationViewModel
               final index = entry.key + 1;
               final processedImage = entry.value;
               final String fullPath =
-                  'agreements/${agreement.id}/delivery/${DateTime.now().millisecondsSinceEpoch}_${index}_${processedImage.file.name}';
+                  'deliveries/$identityId/${agreement.id}/delivery/${DateTime.now().millisecondsSinceEpoch}_${index}_${processedImage.file.name}';
               final uploadImageResult = await ref
                   .read(storageUseCaseProvider.notifier)
                   .uploadImage(
                     processedImageResult: processedImage,
                     fullPath: fullPath,
-                    altText: 'Delivery Photo $index',
+                    altText: tr.deliveryPhoto('${index}'),
                   );
               if (uploadImageResult.isError()) {
                 _log.error(
@@ -186,6 +196,7 @@ class ShareDeliveryInformationViewModel
 
       updateAgreementResult.fold(
         (updatedAgreement) {
+          state = AsyncData(_current);
           _log.info(
             'Successfully updated agreement $agreementId with sharing delivery details',
           );
@@ -209,6 +220,8 @@ class ShareDeliveryInformationViewModel
 
     // Prevent premature disposal when the parent widget unmounts this card
     final keepAliveLink = ref.keepAlive();
+    if (state.isLoading) return;
+    _lastState = _current;
     state = const AsyncValue.loading();
 
     try {
@@ -240,6 +253,7 @@ class ShareDeliveryInformationViewModel
 
       updateAgreementResult.fold(
         (updatedAgreement) {
+          state = AsyncData(_current);
           _log.info(
             'Successfully skipped sharing delivery details for agreement $agreementId',
           );
@@ -262,9 +276,9 @@ class ShareDeliveryInformationViewModel
   }
 
   void onFormChanged(ShareDeliveryInformationFormData formData) {
-    if (state.hasValue) {
+    if (!state.isLoading) {
       _log.info('ShareDeliveryInformation form changed: $formData');
-      state = AsyncValue.data(state.value!.copyWith(formData: formData));
+      state = AsyncValue.data(_current.copyWith(formData: formData));
     }
   }
 }

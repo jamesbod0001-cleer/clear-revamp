@@ -1,7 +1,10 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
+import 'package:cleer/ui/agreements/create_agreement/models/create_agreement_prefill.dart';
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
 import 'package:cleer/ui/agreements/create_agreement/widgets/steps/additional_details_step.dart';
@@ -13,18 +16,24 @@ import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
 import 'package:cleer/ui/core/widgets/user_profile_pill.dart';
 import 'package:cleer_ui/cleer_ui.dart';
-import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
-import 'package:cleer_ui/widgets/step_progress_indicator.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/payment_orchestrator_view.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class CreateAgreementScreen extends ConsumerWidget {
-  const CreateAgreementScreen({super.key, required this.type});
+  const CreateAgreementScreen({super.key, required this.type, this.abroad = false, this.prefill});
 
   final AgreementType type;
+
+  /// Opened from "Buying at home from abroad?": someone in Nigeria receives and checks the goods.
+  final bool abroad;
+
+  /// From Find a product: the item and the shop's number, filled in before the first step shows.
+  final CreateAgreementPrefill? prefill;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,7 +44,19 @@ class CreateAgreementScreen extends ConsumerWidget {
     ref.watch(userPayoutDestinationsProvider);
     final state = ref.watch(createAgreementViewModelProvider(type));
     final viewModel = ref.read(createAgreementViewModelProvider(type).notifier);
+    if (abroad && state.value != null && !state.value!.buyerAbroad) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.presetForBuyerAbroad());
+    }
 
+    // The first step reads the form once when it opens, so the pre-fill goes in before it is shown.
+    if (prefill != null && state.value != null && viewModel.prefill == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.applyPrefill(prefill!));
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+    }
+    if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+    if (state.hasError) return Scaffold(body: SafeArea(child: RequestFailureView(
+      error: state.error!, onRetry: () => ref.invalidate(createAgreementViewModelProvider(type)),
+    )));
     final currentStep = state.value?.currentStep ?? CreateAgreementStep.setup;
     final bool isFirstStep = currentStep == CreateAgreementStep.setup;
 
@@ -79,9 +100,7 @@ class CreateAgreementScreen extends ConsumerWidget {
 
     return AppOfflineBannerWrapper(
       child: Scaffold(
-      backgroundColor: currentStep == .agreementCreated
-          ? context.color.green900
-          : null,
+      backgroundColor: currentStep == .agreementCreated ? Colors.white : null,
       appBar:
           state.isLoading ||
               currentStep == .payment ||
@@ -95,30 +114,55 @@ class CreateAgreementScreen extends ConsumerWidget {
               titleTextStyle: context.typo.headlineSmall,
               automaticallyImplyLeading: false,
               title: context.isMobile
-                  ? Column(
-                      crossAxisAlignment: .start,
-                      children: [
-                        Gap(Dimens.spacing.sp4),
-                        Row(
-                          mainAxisAlignment: .spaceBetween,
-                          children: [
-                            AppBackButton(onPressed: () => handleBack()),
-                            StepProgressIndicator(
-                              currentStep: state.value!.currentStep.index + 1,
-                            ),
-                          ],
-                        ),
-                        Gap(Dimens.spacing.sp24),
-                        Text(
-                          type.isSend
-                              ? (currentStep == .review
-                                    ? l10n.reviewDetails
-                                    : l10n.sendFunds)
-                              : l10n.requestFunds,
-                          style: context.typo.headlineSmall,
-                        ),
-                      ],
-                    )
+                  ? Builder(builder: (context) {
+                      final stepNo = (state.value!.currentStep.index + 1).clamp(1, 3);
+                      return Column(
+                        crossAxisAlignment: .start,
+                        children: [
+                          Gap(Dimens.spacing.sp4),
+                          Row(
+                            children: [
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                onPressed: handleBack,
+                                icon: PhosphorIcon(
+                                    isFirstStep ? PhosphorIconsRegular.x : PhosphorIconsRegular.arrowLeft, size: 22),
+                              ),
+                              Expanded(
+                                child: Center(
+                                  child: Text(
+                                    currentStep == .review
+                                        ? tr.reviewTitle
+                                        : type.isSend
+                                            ? tr.paySomeoneTitle
+                                            : tr.requestPaymentTitle,
+                                    style: context.typo.titleMedium,
+                                  ),
+                                ),
+                              ),
+                              Text(tr.stepNOf3('$stepNo'),
+                                  style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                            ],
+                          ),
+                          Gap(Dimens.spacing.sp12),
+                          Row(children: [
+                            for (var i = 1; i <= 3; i++) ...[
+                              if (i > 1) const Gap(4),
+                              Expanded(
+                                child: Container(
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: i <= stepNo ? context.color.secondary : context.color.outline,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ]),
+                        ],
+                      );
+                    })
                   : Container(
                       width: double.infinity,
                       height: Dimens.size.s72,
@@ -138,7 +182,7 @@ class CreateAgreementScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-              toolbarHeight: context.isMobile ? 110 : Dimens.size.s72,
+              toolbarHeight: context.isMobile ? 72 : Dimens.size.s72,
             ),
       body: SafeArea(
         bottom: false,
@@ -148,7 +192,7 @@ class CreateAgreementScreen extends ConsumerWidget {
             if (state.isLoading)
               Positioned.fill(
                 child: Material(
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                 ),
               ),
           ],

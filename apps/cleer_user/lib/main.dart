@@ -1,6 +1,9 @@
+import 'package:cleer/config/app_version_gate.dart';
 import 'package:cleer/app.dart';
+import 'package:cleer/ui/core/localization/app_language.dart';
 import 'package:cleer/config/amplify_setup.dart';
 import 'package:cleer/config/push_notifications_config.dart';
+import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:flutter/material.dart';
@@ -14,30 +17,32 @@ Future<void> main() async {
   GoRouter.optionURLReflectsImperativeAPIs = true;
   usePathUrlStrategy();
   await configureAmplify();
+  if (await isUpdateRequired()) {
+    runApp(const UpdateRequiredApp());
+    return;
+  }
   registerBackgroundNotificationHandler();
+  await loadSavedLanguage();
   await SentryFlutter.init((options) {
-    options.dsn =
-        'https://7a63c35003e90d5bc01370b5cb432677@o4510894890090496.ingest.de.sentry.io/4510894892122192';
-    // Adds request headers and IP for users, for more info visit:
-    // https://docs.sentry.io/platforms/dart/guides/flutter/data-management/data-collected/
-    options.sendDefaultPii = true;
-    options.enableLogs = true;
-    // Set tracesSampleRate to 1.0 to capture 100% of transactions for tracing.
-    // We recommend adjusting this value in production.
-    options.tracesSampleRate = 1.0;
-    // The sampling rate for profiling is relative to tracesSampleRate
-    // Setting to 1.0 will profile 100% of sampled transactions:
-    options.profilesSampleRate = 1.0;
-    // Configure Session Replay
-    options.replay.sessionSampleRate = 0.1;
-    options.replay.onErrorSampleRate = 1.0;
-    options.attachScreenshot = true;
+    options.dsn = const String.fromEnvironment('SENTRY_DSN'); // Empty turns reporting off.
+    // Payment app: no user data, screenshots or session replay leave the device.
+    options.sendDefaultPii = false;
+    options.attachScreenshot = false;
+    options.attachViewHierarchy = false;
+    options.enableLogs = false;
+    options.replay.sessionSampleRate = 0;
+    options.replay.onErrorSampleRate = 0;
+    options.tracesSampleRate = 0.05;
+    options.profilesSampleRate = 0;
     options.environment = AppConfig.environment;
   });
+  // v5: warm biometric flag so the first router redirect can send to /unlock.
+  final container = ProviderContainer(observers: [CleerSentryObserver()]);
+  await container.read(biometricEnabledProvider.future).catchError((_) => false);
   runApp(
     SentryWidget(
-      child: ProviderScope(
-        observers: [CleerSentryObserver()],
+      child: UncontrolledProviderScope(
+        container: container,
         child: MainApp(),
       ),
     ),

@@ -1,0 +1,91 @@
+import 'package:cleer_admin/ui/pages/customers_page.dart';
+import 'package:cleer_admin/data/admin_api.dart';
+import 'package:cleer_admin/data/staff_rules.dart';
+import 'package:cleer_admin/ui/pages/cancellations_page.dart';
+import 'package:cleer_admin/ui/pages/access_security_page.dart';
+import 'package:cleer_admin/ui/pages/deliveries_page.dart';
+import 'package:cleer_admin/ui/pages/disputes_page.dart';
+import 'package:cleer_admin/ui/pages/exceptions_page.dart';
+import 'package:cleer_admin/ui/pages/overview_page.dart';
+import 'package:cleer_admin/ui/pages/risk_page.dart';
+import 'package:cleer_admin/ui/pages/support_page.dart';
+import 'package:cleer_admin/ui/pages/team_page.dart';
+import 'package:cleer_admin/ui/pages/transactions_page.dart';
+import 'package:cleer_admin/ui/pages/verification_page.dart';
+import 'package:cleer_admin/ui/shell.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+/// Nav item → path → permission needed to see it. Server enforces the same permissions on every call.
+/// [group] is the small heading the item sits under in the side menu.
+class NavItem {
+  NavItem(this.path, this.label, this.icon, this.permission, {this.group = ''});
+  final String path, label, group;
+  final IconData icon;
+  final String? permission; // null = every staff member
+
+  bool visibleTo(StaffSession session) => switch (path) {
+    '/disputes' => ['support.reply', 'dispute.decide', 'refund.issue', 'risk.manage'].any(session.can),
+    '/deliveries' => ['delivery.manage', 'risk.manage'].any(session.can),
+    '/team' => ['team.manage', 'audit.read'].any(session.can),
+    _ => permission == null || session.can(permission!),
+  };
+}
+
+/// The side menu, in the order it is shown. Items with the same [NavItem.group] sit under one heading.
+final navItems = [
+  NavItem('/overview', 'Overview', Icons.space_dashboard_outlined, null, group: 'Today'),
+  NavItem('/customers', 'Customers', Icons.people_outline, 'customers.read', group: 'Customers'),
+  NavItem('/support', 'Support', Icons.support_agent, 'support.reply', group: 'Customers'),
+  NavItem('/disputes', 'Disputes', Icons.gavel_outlined, 'support.reply', group: 'Customers'),
+  NavItem('/transactions', 'Transactions', Icons.swap_horiz, null, group: 'Money & deals'),
+  NavItem('/cancellations', 'Cancellations', Icons.undo, 'refund.issue', group: 'Money & deals'),
+  NavItem('/verification', 'ID & business checks', Icons.badge_outlined, 'kyc.review', group: 'Checks & deliveries'),
+  NavItem('/deliveries', 'Deliveries', Icons.local_shipping_outlined, 'delivery.manage', group: 'Checks & deliveries'),
+  NavItem('/risk', 'Risk & links', Icons.shield_outlined, 'risk.manage', group: 'Risk'),
+  NavItem('/exceptions', 'Problems to fix', Icons.report_gmailerrorred, null, group: 'Risk'),
+  NavItem('/team', 'Team', Icons.groups_outlined, 'team.manage', group: 'Admin'),
+  NavItem('/access', 'My access & security', Icons.admin_panel_settings_outlined, null, group: 'Admin'),
+];
+
+final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
+      initialLocation: '/overview',
+      redirect: (context, state) {
+        final s = ref.read(sessionProvider).value;
+        if (s == null) return null;
+        final item = navItems.where((n) => state.uri.path.startsWith(n.path)).firstOrNull;
+        return redirectFor(s, state.uri.path, menuAllows: item?.visibleTo(s));
+      },
+      routes: [
+        ShellRoute(
+          builder: (context, state, child) => AdminShell(location: state.uri.path, child: child),
+          routes: [
+            GoRoute(path: '/overview', builder: (_, __) => OverviewPage()),
+            GoRoute(path: '/customers', builder: (_, __) => const CustomersPage(), routes: [
+              GoRoute(path: ':id', builder: (_, s) => CustomerJourneyPage(id: s.pathParameters['id']!)),
+            ]),
+            GoRoute(path: '/access', builder: (_, __) => const AccessSecurityPage()),
+            GoRoute(path: '/transactions', builder: (_, __) => TransactionsPage(), routes: [
+              GoRoute(path: ':id', builder: (_, s) => TransactionDetailPage(id: s.pathParameters['id']!)),
+            ]),
+            GoRoute(path: '/disputes', builder: (_, __) => DisputesPage(), routes: [
+              GoRoute(path: ':id', builder: (_, s) => DisputeDetailPage(id: s.pathParameters['id']!)),
+            ]),
+            GoRoute(path: '/cancellations', builder: (_, __) => CancellationsPage()),
+            GoRoute(path: '/verification', builder: (_, __) => VerificationPage()),
+            GoRoute(path: '/support', builder: (_, __) => SupportPage(), routes: [
+              GoRoute(path: ':id', builder: (_, s) => SupportThreadPage(id: s.pathParameters['id']!)),
+            ]),
+            GoRoute(path: '/deliveries', builder: (_, __) => DeliveriesPage(), routes: [
+              GoRoute(path: ':id', builder: (_, s) => ShipmentDetailPage(id: s.pathParameters['id']!)),
+            ]),
+            GoRoute(path: '/risk', builder: (_, __) => RiskPage(), routes: [
+              GoRoute(path: 'user/:id', builder: (_, s) => UserDetailPage(id: s.pathParameters['id']!)),
+            ]),
+            GoRoute(path: '/exceptions', builder: (_, __) => ExceptionsPage()),
+            GoRoute(path: '/team', builder: (_, __) => TeamPage()),
+          ],
+        ),
+      ],
+    ));

@@ -1,17 +1,45 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
-import 'package:cleer/domain/use_cases/flutterwave/flutterwave_use_case.dart';
 import 'package:cleer/domain/use_cases/payout_destination/payout_destination_use_case.dart';
 import 'package:cleer_core/cleer_core.dart';
+import 'package:cleer_api/src/services/api/client_write.dart' show sendClientWriteForResult;
 import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:command_it/command_it.dart';
-import 'package:result_dart/result_dart.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart' show Provider;
+
 
 part 'payout_destination_view_model.g.dart';
 
+/// Asks the server whether an account may be paid into: it looks up the bank's own name and applies the payout name
+/// rule. Returns `{ok, bankName (only when ok), expected}`. A provider so tests can answer without a server.
+final payoutAccountCheckProvider = Provider<Future<Map<String, dynamic>> Function(String accountNumber, String bankCode)>(
+  (ref) => (accountNumber, bankCode) => sendClientWriteForResult(Amplify.API, 'checkPayoutAccount', {'accountNumber': accountNumber, 'bankCode': bankCode}),
+);
+
+/// Removes a saved payout account through the server, which refuses while a deal not yet paid out still pays to it.
+/// With [moveTo], those deals are first moved to that account. Returns `{removed, openDeals, amount}`.
+final payoutAccountRemoveProvider = Provider<Future<Map<String, dynamic>> Function(PayoutDestination account, PayoutDestination? moveTo)>(
+  (ref) => (account, moveTo) => sendClientWriteForResult(Amplify.API, 'removePayoutAccount', {
+    'accountNumber': account.accountNumber, 'bankCode': account.bankCode,
+    if (moveTo != null) ...{'moveToAccountNumber': moveTo.accountNumber, 'moveToBankCode': moveTo.bankCode},
+  }),
+);
+
+/// The account still pays out on deals that aren't finished, so it was kept.
+class PayoutAccountInUse implements Exception {
+  const PayoutAccountInUse(this.openDeals, this.amount);
+  final int openDeals;
+  final double amount;
+}
+
+/// What "Remove account" sends: the account, and optionally where to move its open deals first.
+typedef RemovePayoutAccountParams = ({PayoutDestination account, PayoutDestination? moveTo});
+
 @riverpod
 class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
-  final _log = AmplifyLogger("PayoutDestinationViewModel");
+  final _log = AmplifyLogger(tr.payoutdestinationviewmodel);
 
   // 1. ADD THESE TO TRACK LIVE INPUT
   String? _targetBankCode;
@@ -37,7 +65,7 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
           initialValue: null,
         );
     deletePayoutDestinationCommand =
-        Command.createAsync<PayoutDestination, PayoutDestination?>(
+        Command.createAsync<RemovePayoutAccountParams, PayoutDestination?>(
           _deletePayoutDestination,
           errorFilter: const LocalErrorFilter(),
           initialValue: null,
@@ -48,7 +76,7 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
   resolveAccountForPayoutDestinationCommand;
   late Command<PayoutDestination, PayoutDestination?>
   createPayoutDestinationCommand;
-  late Command<PayoutDestination, PayoutDestination?>
+  late Command<RemovePayoutAccountParams, PayoutDestination?>
   deletePayoutDestinationCommand;
 
   Future<String> _resolveAccountForPayoutDestination(
@@ -79,15 +107,16 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
         continue;
       }
 
-      // Hit the API using the safely captured variables
-      final result = await ref
-          .read(flutterwaveUseCaseProvider.notifier)
-          .resolveAccount(
-            ResolveAccountParams(
-              bankCode: bankCode,
-              accountNumber: accountNumber,
-            ),
-          );
+      // The server looks up the bank's own name and checks it with the same rule payouts use (legal or business
+      // name), so an account that would be held at payout is refused here instead.
+      final Map<String, dynamic> check;
+      try {
+        check = await ref.read(payoutAccountCheckProvider)(accountNumber, bankCode);
+      } catch (e) {
+        if (_targetBankCode != bankCode || _targetAccountNumber != accountNumber) continue;
+        _log.error('Error checking account: $e');
+        rethrow;
+      }
 
       // Did the user type a new number while the API was loading?
       if (_targetBankCode != bankCode ||
@@ -96,35 +125,14 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
         continue;
       }
 
-      // 4. Safe to process and return
-      return result.fold(
-        (resolveAccountName) {
-          final fullName = "${user.firstName} ${user.lastName}";
-          final isMatch = IdentityUtils.isNameMatch(
-            userName: fullName,
-            bankAccountName: resolveAccountName,
-          );
-
-          if (!isMatch) {
-            _log.warn(
-              "Name Mismatch: App ($fullName) vs Bank ($resolveAccountName)",
-            );
-            throw DataFailure.unknown(
-              message:
-                  "The resolved account name '$resolveAccountName' does not match your profile name. Please use an account in your name.",
-            );
-          }
-
-          _log.info("Account verified: $resolveAccountName");
-          return resolveAccountName;
-        },
-        (failure) {
-          _log.error("Error resolving account: $failure");
-          throw failure;
-        },
-      );
+      if (check['ok'] != true) {
+        // Never show the holder's name: it may be a stranger's account.
+        throw DataFailure.unknown(message: tr.theResolvedAccountNameDoesNot);
+      }
+      return '${check['bankName'] ?? ''}';
     }
   }
+
 
   // Future<String> _resolveAccountForPayoutDestination(
   //   ResolveAccountParams params,
@@ -170,21 +178,9 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
     final user = ref.read(userProfileProvider).value;
     if (user == null) throw DataFailure.notFound();
     _log.info("Creating payout destination");
-    late ResultDart<PayoutDestination, DataFailure> result;
-    if (AppConfig.isLive) {
-      result = await ref
-          .read(payoutDestinationUseCaseProvider.notifier)
-          .createPayoutDestination(payoutDestination.copyWith(user: user));
-    } else {
-      result = await ref
-          .read(payoutDestinationUseCaseProvider.notifier)
-          .createPayoutDestination(
-            payoutDestination.copyWith(
-              user: user,
-              accountName: '${user.firstName} ${user.lastName}',
-            ),
-          );
-    }
+    final result = await ref
+        .read(payoutDestinationUseCaseProvider.notifier)
+        .createPayoutDestination(payoutDestination.copyWith(user: user));
 
     return result.fold(
       (payoutDestination) {
@@ -199,21 +195,15 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
   }
 
   Future<PayoutDestination?> _deletePayoutDestination(
-    PayoutDestination payoutDestination,
+    RemovePayoutAccountParams params,
   ) async {
-    _log.info("Deleting payout destination");
-    final result = await ref
-        .read(payoutDestinationUseCaseProvider.notifier)
-        .deletePayoutDestination(payoutDestination);
-    return result.fold(
-      (payoutDestination) {
-        _log.info("Payout destination deleted: $payoutDestination");
-        return payoutDestination;
-      },
-      (failure) {
-        _log.error("Error deleting payout destination: $failure");
-        throw failure;
-      },
-    );
+    _log.info("Removing payout destination");
+    final out = await ref.read(payoutAccountRemoveProvider)(params.account, params.moveTo);
+    if (out['removed'] != true) {
+      throw PayoutAccountInUse((out['openDeals'] as num?)?.toInt() ?? 0, (out['amount'] as num?)?.toDouble() ?? 0);
+    }
+    // The server deleted it; drop it from the list now rather than wait for the live update.
+    ref.read(userPayoutDestinationsProvider.notifier).removeLocal(params.account);
+    return params.account;
   }
 }

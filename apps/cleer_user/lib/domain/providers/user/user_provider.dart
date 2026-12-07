@@ -1,3 +1,7 @@
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -18,8 +22,10 @@ class UserProfile extends _$UserProfile {
 
   @override
   FutureOr<User?> build() async {
-    final authState = ref.watch(authUseCaseProvider).value;
-    final userId = authState?.currentUserAuthIdentity?.userId;
+    if (ref.watch(guestModeProvider)) return SampleData.guestUser;
+    final userId = ref.watch(authUseCaseProvider.select(
+      (auth) => auth.value?.currentUserAuthIdentity?.userId,
+    ));
 
     if (userId == null) return null;
 
@@ -48,6 +54,10 @@ class UserProfile extends _$UserProfile {
 
     // Initial Fetch
     final result = await repository.getUser(userId);
+    if (ref.mounted) attachLiveRefresh(ref, () async {
+      final value = (await repository.getUser(userId)).getOrThrow();
+      if (ref.mounted) state = AsyncData(value);
+    }, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 

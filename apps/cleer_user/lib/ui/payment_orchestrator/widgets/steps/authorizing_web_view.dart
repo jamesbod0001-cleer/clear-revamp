@@ -1,7 +1,10 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:gap/gap.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_view_model.dart';
@@ -47,6 +50,8 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
     // Listen to PostMessage (Standard)
     _webMessageSubscription = html.window.onMessage.listen((event) async {
       try {
+        // Only our own close_payment page may tell us to start verifying.
+        if (event.origin != html.window.location.origin) return;
         final data = event.data;
         if (data != null && data is Map && data['type'] == 'payment_status') {
           final String status = data['status']?.toString() ?? '';
@@ -73,8 +78,16 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
       }
     });
 
-    // Launch the Flutterwave payment gateway using HTML directly
-    html.window.open(widget.url, 'FlutterwaveCheckout');
+    // Browsers may block a window that is not opened by a tap, so the page always offers a button too.
+    _openPaymentPage();
+  }
+
+  void _openPaymentPage() {
+    try {
+      html.window.open(widget.url, tr.flutterwavecheckout);
+    } catch (_) {
+      /* Blocked pop-up: the button on the page opens it from a tap. */
+    }
   }
 
   // Helper method so we don't duplicate logic
@@ -94,21 +107,17 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
         NavigationDelegate(
           onNavigationRequest: (NavigationRequest request) async {
             final String url = request.url;
-            debugPrint('Navigation request to: $url');
 
             await _handleUrlNavigation(url);
 
             // Silently prevent non-HTTP/HTTPS schemes (e.g. btravel://, opay://) so WebView doesn't crash
-            if (!url.startsWith('http://') && !url.startsWith('https://')) {
-              debugPrint('Silently preventing non-HTTP scheme: $url');
-              return NavigationDecision.prevent;
-            }
+            // Banks' 3-D Secure pages vary, so hosts can't be listed, but plain http and app schemes never load here.
+            if (!url.startsWith('https://')) return NavigationDecision.prevent;
 
             return NavigationDecision.navigate;
           },
           onUrlChange: (UrlChange change) async {
             final url = change.url ?? '';
-            debugPrint('URL changed to $url');
             await _handleUrlNavigation(url);
           },
           onPageFinished: (String url) {
@@ -122,7 +131,6 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
   }
 
   Future<void> _handleUrlNavigation(String url) async {
-    debugPrint('Checking navigation URL: $url');
 
     // 1. Check for explicit cancellation/failure in queryParameters response JSON
     try {
@@ -147,7 +155,8 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
 
     // Fallback string checks for cancellation
     final lowerUrl = url.toLowerCase();
-    if (lowerUrl.contains('status=cancelled') ||
+    if (lowerUrl.contains('status=failed') ||
+        lowerUrl.contains('status=cancelled') ||
         lowerUrl.contains('payment+cancelled') ||
         lowerUrl.contains('cancelled+by+the+customer')) {
       debugPrint('Explicit cancellation detected in URL string. Cancelling transaction...');
@@ -199,14 +208,45 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
     // Web Layout UI
     if (kIsWeb) {
       return Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircularProgressIndicator(),
-              Gap(Dimens.spacing.sp16),
-              Text('Please complete your payment in the opened tab...'),
-            ],
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Padding(
+                padding: Dimens.mobile.edgeInsetsScreenHorizontal,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                    Gap(Dimens.spacing.sp16),
+                    Text(
+                      tr.payCardWebInstruction,
+                      textAlign: TextAlign.center,
+                    ),
+                    Gap(Dimens.spacing.sp24),
+                    PrimaryButton(
+                      onPressed: _openPaymentPage,
+                      child: Text(tr.payOpenSecurePage),
+                    ),
+                    Gap(Dimens.spacing.sp12),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: context.color.grey800,
+                        minimumSize: Size(double.infinity, Dimens.size.s48),
+                      ),
+                      onPressed: _triggerVerification,
+                      child: Text(tr.payIvePaidCheckNow),
+                    ),
+                    Gap(Dimens.spacing.sp12),
+                    TextButton(
+                      onPressed: _handleCancellation,
+                      child: Text(tr.cancelTryAgain),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -238,7 +278,7 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
                   minimumSize: Size(double.infinity, Dimens.size.s48),
                 ),
                 onPressed: () => _handleCancellation(),
-                child: const Text('Cancel & Try Again'),
+                child: Text(tr.cancelTryAgain),
               ),
             ),
           ),

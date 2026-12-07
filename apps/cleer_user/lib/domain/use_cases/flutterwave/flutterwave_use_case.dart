@@ -1,3 +1,5 @@
+import 'package:cleer_api/src/services/api/client_write.dart' show sendClientWriteForResult;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:amplify_flutter/amplify_flutter.dart' hide SignedOutException;
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/cleer_core.dart';
@@ -29,8 +31,12 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
   }
 
   Future<ResultDart<String, DataFailure>> _ensureCustomerId(User user) async {
-    if (user.flutterwaveCustomerId.isNotEmpty) {
-      return Success(user.flutterwaveCustomerId);
+    try {
+      final customer = await sendClientWriteForResult(Amplify.API, 'paymentCustomer', {});
+      final id = customer['id'] as String?;
+      if (id != null && id.isNotEmpty) return Success(id);
+    } catch (_) {
+      return Failure(DataFailure.unknown(message: 'Could not check your payment profile. Please try again.'));
     }
     _log.info('Flutterwave customer ID is empty for user: ${user.id}. Creating customer...');
     final createCustomerResult = await _flutterwaveRepository.createCustomer(
@@ -41,18 +47,19 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
       ),
       userId: user.id,
     );
-    return createCustomerResult.fold(
-      (customer) async {
-        _log.info('Successfully created customer with ID: ${customer.id}');
-        final updatedUser = user.copyWith(flutterwaveCustomerId: customer.id);
-        await _userRepository.updateUserProfile(updatedUser);
-        return Success(customer.id);
-      },
-      (failure) {
-        _log.error('Failed to create customer for user: ${user.id}', failure);
-        return Failure(failure);
-      },
-    );
+    // The proxy has already recorded the provider ID in the correct environment.
+    // A second profile write is unnecessary and can overwrite unrelated fields.
+    if (createCustomerResult.isSuccess()) {
+      return Success(createCustomerResult.getOrThrow().id);
+    }
+    // A response can fail after the server saved the ID. Re-read it instead of
+    // creating another provider profile or asking the customer to pay again.
+    try {
+      final customer = await sendClientWriteForResult(Amplify.API, 'paymentCustomer', {});
+      final id = customer['id'] as String?;
+      if (id != null && id.isNotEmpty) return Success(id);
+    } catch (_) {}
+    return Failure(createCustomerResult.exceptionOrNull()!);
   }
 
   Future<ResultDart<PaymentMethod, DataFailure>> createPaymentMethod(
@@ -159,9 +166,10 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
     }
     final customerId = customerIdResult.getOrThrow();
 
-    // Calculate fee breakdown
+    // The buyer sends the deal amount plus their share of the payment fee: the same total as by card, and the
+    // one the server requires (anything else is refused as PRICE_CHANGED).
     final cleerFee = FeeCalculator.calculateCleerFee(agreement.amount);
-    final chargeAmount = FeeCalculator.calculateChargeAmount(agreement.amount);
+    final chargeAmount = agreement.breakdown.buyerTotal;
 
     _log.info('Attempting to create virtual account');
     final createVirtualAccountResult = await _flutterwaveRepository
@@ -179,7 +187,7 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
             // Derive gatewayFee from the gross amount Flutterwave returned
             final gatewayFee = (virtualAccount.amount > chargeAmount)
                 ? virtualAccount.amount - chargeAmount
-                : FeeCalculator.calculateGatewayFee(chargeAmount);
+                : FeeCalculator.calculateGatewayFee(agreement.amount);
         _log.info('Successfully created virtual account');
         final transactionResult = await _transactionRepository
             .createTransaction(
@@ -188,7 +196,7 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
             paymentMethodType: PaymentMethodType.bankTransfer,
             reference: virtualAccount.reference,
             flutterwaveId: virtualAccount.id,
-            amount: chargeAmount,  // Base requested: ₦10,000 (matches settlement & webhook)
+            amount: chargeAmount,  // What the buyer sends: deal amount + their payment fee
             cleerFee: cleerFee,    // ₦0
             gatewayFee: gatewayFee,// ₦200 (exact fee added by Flutterwave)
             status: .pending,
@@ -212,12 +220,37 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
     );
   }
 
+  /// [expectedTotal] is the total the buyer reviewed: the server refuses if the deal's price changed meanwhile.
+  /// [foreignCard] adds the higher fee for a card issued outside Nigeria, which the buyer pays.
+  Future<ResultDart<Charge, DataFailure>> startHostedCheckout(Agreement agreement, {double? expectedTotal, bool foreignCard = false}) async {
+    try {
+      final checkout = await sendClientWriteForResult(Amplify.API, 'startHostedCheckout', {
+        'agreementId': agreement.id,
+        'redirectUrl': _getPaymentRedirectUrl(),
+        'expectedTotal': ?expectedTotal,
+        if (foreignCard) 'foreignCard': true,
+      });
+      return Success(Charge(
+        id: checkout['id'] as String,
+        agreementId: agreement.id!,
+        reference: checkout['reference'] as String,
+        amount: (checkout['amount'] as num).toDouble(),
+        currency: agreement.currency,
+        status: ChargeStatus.pending,
+        action: ChargeAction.redirect(checkout['link'] as String),
+      ));
+    } catch (e) {
+      _log.error('Could not start hosted checkout', e);
+      return Failure(DataFailure.unknown(message: failureText(e)));
+    }
+  }
+
   String _getPaymentRedirectUrl() {
     if (kIsWeb) {
       return '${html.window.location.origin}/close_payment.html';
     }
 
-    return '${AppConfig.baseUrl}/close_payment.html';
+    return '${AppConfig.appBaseUrl}/close_payment.html';
   }
 
   Future<ResultDart<Charge, DataFailure>> createCharge({
@@ -236,10 +269,10 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
     }
     final customerId = customerIdResult.getOrThrow();
 
-    // Calculate fee breakdown
+    // USSD and OPay collect the same total as card and bank transfer: deal amount + the buyer's payment fee.
     final cleerFee = FeeCalculator.calculateCleerFee(agreement.amount);
-    final chargeAmount = FeeCalculator.calculateChargeAmount(agreement.amount);
-    final gatewayFee = FeeCalculator.calculateGatewayFee(chargeAmount);
+    final chargeAmount = agreement.breakdown.buyerTotal;
+    final gatewayFee = FeeCalculator.calculateGatewayFee(agreement.amount);
 
     _log.info('Attempting to create charge');
 

@@ -1,3 +1,8 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/domain/providers/v7/cancel_providers.dart';
+import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
+import 'package:cleer/ui/core/widgets/request_failure_view.dart';
+import 'package:cleer/ui/agreements/accept_agreement/widgets/link_locked_view.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/accept_agreement/state/accept_agreement_state.dart';
 import 'package:cleer/ui/agreements/accept_agreement/view_model/accept_agreement_view_model.dart';
@@ -23,6 +28,15 @@ class AcceptAgreementScreen extends ConsumerWidget {
     final state = ref.watch(acceptAgreementViewModelProvider((shortCode)));
 
     ref.listen(acceptAgreementViewModelProvider((shortCode)), (previous, next) {
+      if (previous?.value?.currentStep != AcceptAgreementStep.success &&
+          next.value?.currentStep == AcceptAgreementStep.success) {
+        ref.invalidate(userOngoingAgreementsProvider);
+        final id = next.value?.agreement?.id;
+        if (id != null) {
+          ref.invalidate(agreementDetailsProvider(id));
+          ref.invalidate(cancelOptionsProvider(id));
+        }
+      }
       if (previous?.value?.agreement?.status != next.value?.agreement?.status) {
         if (next.value?.agreement?.status == .rejected) {
           HomeRoute().go(context);
@@ -51,6 +65,14 @@ class AcceptAgreementScreen extends ConsumerWidget {
       };
     }
 
+    final blocked = state.hasError ? linkBlockReasonFrom(state.error!) : null;
+    if (blocked != null) return Scaffold(body: SafeArea(child: LinkLockedView(reason: blocked)));
+
+    if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+    if (state.hasError) return Scaffold(body: SafeArea(child: RequestFailureView(
+      error: state.error!, onRetry: () => ref.invalidate(acceptAgreementViewModelProvider(shortCode)),
+    )));
+
     return AppOfflineBannerWrapper(
       child: Scaffold(
       body: SafeArea(
@@ -61,7 +83,7 @@ class AcceptAgreementScreen extends ConsumerWidget {
             if (state.isLoading)
               Positioned.fill(
                 child: Material(
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                 ),
               ),
           ],

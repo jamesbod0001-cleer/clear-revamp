@@ -3,7 +3,7 @@
 // import 'package:cleer_ui/themes/theme_utils.dart';
 // import 'package:flutter/material.dart';
 // import 'package:gap/gap.dart';
-// import 'package:phosphor_flutter/phosphor_flutter.dart';
+// import 'package:cleer_ui/icons/cleer_icons.dart';
 //
 // class OfflineWarningBanner extends StatelessWidget { // Changed to StatelessWidget
 //   const OfflineWarningBanner({
@@ -36,7 +36,7 @@
 //         child: Row(
 //           children: [
 //             PhosphorIcon(
-//               PhosphorIcons.cloudSlash(.bold),
+//               PhosphorIconsBold.cloudSlash,
 //               size: Dimens.size.s16,
 //               color: context.color.warning,
 //             ),
@@ -62,7 +62,8 @@ import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class OfflineWarningBanner extends StatelessWidget {
   const OfflineWarningBanner({
@@ -86,7 +87,9 @@ class OfflineWarningBanner extends StatelessWidget {
         switchInCurve: Curves.easeInOut,
         switchOutCurve: Curves.easeInOut,
         child: isDisconnected
-            ? Container(
+            ? GestureDetector(
+                onTap: () => showOfflineWhatWorks(context),
+                child: Container(
                 key: const ValueKey('offline_banner'),
                 width: double.infinity,
                 decoration: BoxDecoration(
@@ -105,7 +108,7 @@ class OfflineWarningBanner extends StatelessWidget {
                 child: Row(
                   children: [
                     PhosphorIcon(
-                      PhosphorIcons.cloudSlash(.bold),
+                      PhosphorIconsBold.cloudSlash,
                       size: Dimens.size.s16,
                       color: context.color.warning,
                     ),
@@ -122,9 +125,41 @@ class OfflineWarningBanner extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
               )
             : const SizedBox.shrink(),
       ),
     );
   }
+}
+
+/// Tap on the offline banner: what each main screen shows with no connection (prototype wording).
+Future<void> showOfflineWhatWorks(BuildContext context) {
+  final l10n = UiLocalizations.of(context)!;
+  Widget screen(String name, String line) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(line, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
+        ]),
+      );
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l10n.offlineWhatStillWorks, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey800)),
+          const SizedBox(height: 16),
+          screen(l10n.offlineScreenHome, l10n.offlineLineHome),
+          screen(l10n.offlineScreenSendFunds, l10n.offlineLineSendFunds),
+          screen(l10n.offlineScreenAgreements, l10n.offlineLineAgreements),
+          screen(l10n.offlineScreenAgreementDetail, l10n.offlineLineAgreementDetail),
+          screen(l10n.offlineScreenProfile, l10n.offlineLineProfile),
+        ]),
+      ),
+    ),
+  );
 }

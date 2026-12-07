@@ -3,7 +3,7 @@ import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class MenuActionTile extends StatelessWidget {
   final String title;
@@ -57,7 +57,7 @@ class MenuActionTile extends StatelessWidget {
               ),
               Gap(Dimens.spacing.sp8),
               PhosphorIcon(
-                PhosphorIcons.caretRight(),
+                PhosphorIconsRegular.caretRight,
                 size: Dimens.size.s20,
                 color: context.color.blue700,
               ),

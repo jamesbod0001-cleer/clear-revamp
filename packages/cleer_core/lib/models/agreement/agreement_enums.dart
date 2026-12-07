@@ -12,12 +12,15 @@ enum AgreementCategory {
     'service_work',
     'Services & Work',
     'E.g. Freelance, Repairs, Consulting, Digital services, etc.',
-  );
+  ),
+  riderDelivery('RIDER_DELIVERY', 'Rider delivery', 'Delivery fee paid by the ride requester');
 
   final String id;
   final String label;
   final String examples;
   const AgreementCategory(this.id, this.label, this.examples);
+
+  bool get isService => this == servicesWork || this == riderDelivery;
 
   /// Helper to convert string from database back to enum
   static AgreementCategory fromId(String id) {

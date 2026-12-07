@@ -74,12 +74,8 @@ class _DisbursementTypeTile extends StatelessWidget {
         duration: Duration(milliseconds: 300),
         padding: EdgeInsets.all(Dimens.padding.p12),
         decoration: BoxDecoration(
-          color: isSelected
-              ? context.color.blue100
-              : context.color.grayComponent,
-          borderRadius: BorderRadius.circular(
-            isSelected ? Dimens.radius.r12 : Dimens.radius.r8,
-          ),
+          color: isSelected ? context.color.infoLight : Colors.white,
+          borderRadius: BorderRadius.circular(Dimens.radius.r12),
           border: Border.all(
             color: isSelected ? context.color.blue700 : context.color.outline,
           ),
@@ -105,7 +101,7 @@ class _DisbursementTypeTile extends StatelessWidget {
                 mainAxisSize: .min,
                 children: [
                   Text(title, style: context.typo.bodyLarge),
-                  Gap(Dimens.spacing.sp4),
+                  Gap(Dimens.spacing.sp2),
                   Text(
                     subtitle,
                     style: context.typo.bodyMedium.copyWith(

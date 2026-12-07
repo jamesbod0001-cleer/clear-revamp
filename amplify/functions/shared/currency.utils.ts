@@ -14,3 +14,9 @@ export function formatCurrency(amount: number, currencyCode: string): string {
 
     return `${symbol} ${formattedAmount}`;
 }
+
+/** An amount in plain words for a sentence: ₦1,500 (kobo only when there are any). */
+export function plainMoney(amount: number, currencyCode: string): string {
+    if (currencyCode !== 'NGN') return formatCurrency(amount, currencyCode);
+    return `₦${amount.toLocaleString('en-NG', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`;
+}

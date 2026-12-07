@@ -12,6 +12,12 @@ export const Refund = a.model({
     amount: a.float().required(),
     currency: a.string().required().default('NGN'),
     reason: a.string(),
+    // v7 — fee handling (see shared/rules.ts FEE_POLICY)
+    cancelReason: a.string(),
+    paidAmount: a.float(),
+    feeKept: a.float(),
+    feeRefunded: a.boolean(),
+    createdAt: a.datetime(),
 
     // Lifecycle Status ('PENDING', 'SUCCESSFUL', 'FAILED')
     status: a.enum(['PENDING', 'SUCCESSFUL', 'FAILED']),
@@ -19,10 +25,11 @@ export const Refund = a.model({
 
     // Audit Metadata
     participants: a.string().array(),
+    lastUpdatedBy: a.string(),
 
     // Relations
     agreement: a.belongsTo('Agreement', 'agreementId'),
     transaction: a.belongsTo('Transaction', 'transactionId'),
 }).authorization(allow => [
-    allow.ownersDefinedIn('participants').identityClaim('sub'),
+    allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
 ]);

@@ -1,3 +1,5 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/storage/file_url_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
@@ -11,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -62,7 +64,7 @@ class DisputeReportCard extends ConsumerWidget {
                       builder: (BuildContext context) {
                         if (reporter?.profilePicture == null) {
                           return Material(
-                            color: const Color(0xFFF97316),
+                            color: AppColors.cFFF97316,
                             child: Center(
                               child: Text(
                                 initials,
@@ -86,7 +88,7 @@ class DisputeReportCard extends ConsumerWidget {
                             hash: reporter.profilePicture!.blurHash ?? '',
                           ),
                           error: (_, _) => Center(
-                            child: PhosphorIcon(PhosphorIcons.imageBroken()),
+                            child: PhosphorIcon(PhosphorIconsRegular.imageBroken),
                           ),
                         );
                       },
@@ -101,7 +103,7 @@ class DisputeReportCard extends ConsumerWidget {
                   Text(
                     reporter?.id == user?.id
                         ? l10n.yourReport
-                        : l10n.usersReport(firstName.isNotEmpty ? firstName : 'User'),
+                        : l10n.usersReport(firstName.isNotEmpty ? firstName : tr.user),
                     style: context.typo.labelMedium,
                   ),
                   if (formattedDate.isNotEmpty)
@@ -164,7 +166,7 @@ class DisputeReportCard extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   PhosphorIcon(
-                    PhosphorIcons.eye(.bold),
+                    PhosphorIconsBold.eye,
                     size: Dimens.size.s14,
                     color: context.color.success,
                   ),
@@ -236,7 +238,7 @@ class EvidenceTileCard extends ConsumerWidget {
       case EvidenceFileType.doc:
         return context.color.infoLight;
       case EvidenceFileType.video:
-        return const Color(0xFF1E293B);
+        return AppColors.cFF1E293B;
       case EvidenceFileType.image:
       case EvidenceFileType.unknown:
         return context.color.grey200;
@@ -255,7 +257,7 @@ class EvidenceTileCard extends ConsumerWidget {
             if (url.isEmpty) {
               return Center(
                 child: PhosphorIcon(
-                  PhosphorIcons.image(),
+                  PhosphorIconsRegular.image,
                   color: context.color.grey600,
                   size: Dimens.size.s24,
                 ),
@@ -266,7 +268,7 @@ class EvidenceTileCard extends ConsumerWidget {
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => Center(
                 child: PhosphorIcon(
-                  PhosphorIcons.imageBroken(),
+                  PhosphorIconsRegular.imageBroken,
                   color: context.color.grey600,
                   size: Dimens.size.s24,
                 ),
@@ -276,12 +278,12 @@ class EvidenceTileCard extends ConsumerWidget {
           loading: () => Center(
             child: SizedBox.square(
               dimension: Dimens.size.s16,
-              child: const CircularProgressIndicator(strokeWidth: 2),
+              child: const CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
             ),
           ),
           error: (_, _) => Center(
             child: PhosphorIcon(
-              PhosphorIcons.imageBroken(),
+              PhosphorIconsRegular.imageBroken,
               color: context.color.grey600,
               size: Dimens.size.s24,
             ),
@@ -293,7 +295,7 @@ class EvidenceTileCard extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             PhosphorIcon(
-              PhosphorIcons.filePdf(),
+              PhosphorIconsRegular.filePdf,
               color: context.color.error,
               size: Dimens.size.s28,
             ),
@@ -313,7 +315,7 @@ class EvidenceTileCard extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             PhosphorIcon(
-              PhosphorIcons.fileDoc(),
+              PhosphorIconsRegular.fileDoc,
               color: context.color.blue700,
               size: Dimens.size.s28,
             ),
@@ -333,7 +335,7 @@ class EvidenceTileCard extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             PhosphorIcon(
-              PhosphorIcons.playCircle(PhosphorIconsStyle.fill),
+              PhosphorIconsFill.playCircle,
               color: Colors.white,
               size: Dimens.size.s28,
             ),
@@ -353,7 +355,7 @@ class EvidenceTileCard extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             PhosphorIcon(
-              PhosphorIcons.file(),
+              PhosphorIconsRegular.file,
               color: context.color.grey600,
               size: Dimens.size.s28,
             ),

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/update_password_result/update_password_result.dart';
 import 'package:cleer/ui/auth/change_password/view_model/change_password_view_model.dart';
@@ -55,7 +56,7 @@ class ChangePasswordScreen extends HookConsumerWidget {
     useListenable(confirmNewPasswordController);
 
     if (state.isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator()));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
     }
 
     return AppOfflineBannerWrapper(

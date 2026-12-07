@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer/domain/use_cases/milestone/milestone_use_case.dart';
@@ -8,7 +9,7 @@ part 'mark_service_completed_view_model.g.dart';
 
 @riverpod
 class MarkServiceCompletedViewModel extends _$MarkServiceCompletedViewModel {
-  final _log = AmplifyLogger("MarkServiceCompletedViewModel");
+  final _log = AmplifyLogger(tr.markservicecompletedviewmodel);
 
   @override
   FutureOr<void> build(String agreementId) {}

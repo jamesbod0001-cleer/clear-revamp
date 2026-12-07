@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -6,7 +7,7 @@ import 'package:dotted_line/dotted_line.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class IssueStatusTimeline extends StatelessWidget {
   const IssueStatusTimeline({
@@ -48,7 +49,7 @@ class IssueStatusTimeline extends StatelessWidget {
         dispute.status == DisputeStatus.resolved ||
         dispute.status == DisputeStatus.dismissed;
 
-    final reporterName = dispute.raisedBy?.firstName ?? 'User';
+    final reporterName = dispute.raisedBy?.firstName ?? tr.user;
 
     final steps = [
       _DisputeStep(
@@ -147,8 +148,8 @@ class _DisputeStepperItem extends StatelessWidget {
               ),
               PhosphorIcon(
                 step.isCompleted
-                    ? PhosphorIcons.checkCircle(PhosphorIconsStyle.fill)
-                    : PhosphorIcons.circle(),
+                    ? PhosphorIconsFill.checkCircle
+                    : PhosphorIconsRegular.circle,
                 size: Dimens.size.s20,
                 color: step.isCompleted
                     ? context.color.green800

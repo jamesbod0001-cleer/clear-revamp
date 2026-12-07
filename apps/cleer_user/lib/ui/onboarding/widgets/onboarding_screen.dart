@@ -2,9 +2,9 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/onboarding/widgets/onboarding_carousel.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -15,40 +15,38 @@ class OnboardingScreen extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final background = context.color.background;
 
     return Scaffold(
-      backgroundColor: context.color.transparent,
+      backgroundColor: context.color.secondary,
       body: OnboardingCarousel(
         footer: Padding(
           padding: Dimens.of(context).edgeInsetsScreenHorizontal,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PrimaryButton(
-                onPressed: () => CreateAccountRoute().push(context),
-                child: Text(l10n.getStarted),
-              ),
-              Gap(Dimens.spacing.sp12),
-              RichText(
-                text: TextSpan(
-                  children: [
-                    TextSpan(
-                      text: l10n.alreadyHaveAnAccount,
-                      style: context.typo.bodyMedium.copyWith(
-                        color: context.color.outline,
-                      ),
-                    ),
-                    TextSpan(text: ' '),
-                    TextSpan(
-                      text: l10n.logIn,
-                      style: context.typo.bodyLink.copyWith(
-                        color: context.color.primaryBlue,
-                      ),
-                      recognizer: TapGestureRecognizer()
-                        ..onTap = () => LoginRoute().push(context),
-                    ),
-                  ],
+              SizedBox(
+                height: 52,
+                child: PrimaryButton(
+                  onPressed: () => CreateAccountRoute().push(context),
+                  child: Text(l10n.createAnAccount),
                 ),
               ),
+              const Gap(10),
+              SizedBox(
+                height: 52,
+                child: OutlinedButton(
+                  onPressed: () => LoginRoute().push(context),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: background,
+                    side: const BorderSide(color: AppColors.whiteA60),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    textStyle: context.typo.titleMedium,
+                  ),
+                  child: Text(l10n.iAlreadyHaveAnAccount),
+                ),
+              ),
+              Gap(Dimens.spacing.sp12),
             ],
           ),
         ),

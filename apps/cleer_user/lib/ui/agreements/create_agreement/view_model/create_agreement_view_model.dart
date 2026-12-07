@@ -1,8 +1,14 @@
+import 'dart:async';
+
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer_core/models/recipient_resolution/recipient_resolution.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
+import 'package:cleer/ui/agreements/create_agreement/models/create_agreement_prefill.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
 import 'package:command_it/command_it.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -11,7 +17,7 @@ part 'create_agreement_view_model.g.dart';
 
 @riverpod
 class CreateAgreementViewModel extends _$CreateAgreementViewModel {
-  final _log = AmplifyLogger("CreateAgreementViewModel");
+  final _log = AmplifyLogger(tr.createagreementviewmodel);
 
   @override
   FutureOr<CreateAgreementState> build(AgreementType type) {
@@ -155,11 +161,13 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
   //   );
   // }
 
-  Future<void> initiateAgreement() async {
+  /// Returns a message when the agreement could not be created.
+  Future<String?> initiateAgreement() async {
     _log.info('Initiating agreement');
     final currentState = state.value;
-    if (currentState == null) return;
-    final formData = state.value!.formData;
+    if (currentState == null) return null;
+    String? error;
+    final formData = currentState.formData;
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       final result = await ref
@@ -169,19 +177,26 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
       return await result.fold(
         (agreement) {
           _log.info('Agreement initiated successfully');
-          return state.value!.copyWith(
+          unawaited(_linkToRequest(agreement));
+          return currentState.copyWith(
             agreement: agreement,
-            currentStep: formData.initiatorRole == .sender
-                ? CreateAgreementStep.payment
-                : CreateAgreementStep.agreementCreated,
+            // v7: nobody pays until both sides agree. Buyer-created agreements go to the seller first;
+            // the buyer pays from Agreement details once the seller accepts (48h window).
+            currentStep: CreateAgreementStep.agreementCreated,
           );
         },
         (failure) {
           _log.error('Error initiating agreement', failure);
-          return state.value!.copyWith(agreement: null);
+          error = failureText(failure);
+          return currentState.copyWith(agreement: null);
         },
       );
     });
+    if (state.hasError) {
+      error = failureText(state.error!);
+      state = AsyncData(currentState);
+    }
+    return error;
   }
 
   void onFormChanged(CreateAgreementFormData formData) {
@@ -199,6 +214,51 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
       } else {
         state = AsyncValue.data(state.value!.copyWith(formData: formData));
       }
+    }
+  }
+
+  /// "Buying at home from abroad?" is the same Send funds flow with family or a friend in Nigeria set to receive and
+  /// check the goods. The buyer can still change it on the details step.
+  void presetForBuyerAbroad() {
+    final current = state.value;
+    if (current == null || current.buyerAbroad) return;
+    state = AsyncValue.data(
+      current.copyWith(
+        buyerAbroad: true,
+        formData: current.formData.copyWith(
+          goodsDestination: current.formData.goodsDestination ?? GoodsDestination.familyOrFriendInNigeria,
+        ),
+      ),
+    );
+  }
+
+  /// Set once when opened from Find a product ("They have it, set up payment"); null otherwise.
+  CreateAgreementPrefill? prefill;
+
+  /// Fills in the item, the shop's number and "physical goods". The buyer still types the price and checks it all.
+  void applyPrefill(CreateAgreementPrefill p) {
+    final current = state.value;
+    if (current == null || prefill != null) return;
+    prefill = p;
+    state = AsyncValue.data(current.copyWith(
+      formData: current.formData.copyWith(
+        description: p.cleanItem ?? current.formData.description,
+        invitedPhone: p.cleanPhone ?? current.formData.invitedPhone,
+        payToBank: false,
+        category: current.formData.category ?? AgreementCategory.physicalGoods,
+      ),
+    ));
+  }
+
+  /// Links the new deal to the buyer's request, so "not accepted yet" reminders follow it. Best effort: the deal
+  /// itself is already made.
+  Future<void> _linkToRequest(Agreement agreement) async {
+    final p = prefill;
+    if (p?.requestId == null || p?.shopKey == null || agreement.id == null) return;
+    try {
+      await runGrowth(ref.read(growthRepositoryProvider), 'productRequestShop', {'id': p!.requestId, 'shopKey': p.shopKey, 'agreementId': agreement.id});
+    } catch (e) {
+      _log.warn('Could not link the deal to the product request: $e');
     }
   }
 

@@ -1,3 +1,5 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/auth/widgets/biometric_unlock_tile.dart';
 import 'package:cleer/domain/providers/storage/file_url_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/routing/routes.dart';
@@ -18,7 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AccountSecurityScreen extends HookConsumerWidget {
   const AccountSecurityScreen({super.key});
@@ -33,12 +35,11 @@ class AccountSecurityScreen extends HookConsumerWidget {
 
     final uploadProfilePictureCommand = viewModel.uploadProfilePicture;
     useEffect(() {
+      // A failed photo upload says so; closing the picker without choosing is not an error.
       void listener() {
-        if (uploadProfilePictureCommand.errors.value != null) {
-          debugPrint(
-            "Command Error: ${uploadProfilePictureCommand.errors.value?.error}",
-          );
-        }
+        final e = uploadProfilePictureCommand.errors.value?.error;
+        if (e == null || e is CanceledStorageFailure) return;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.profilePhotoUploadFailed)));
       }
 
       uploadProfilePictureCommand.errors.addListener(listener);
@@ -82,6 +83,8 @@ class AccountSecurityScreen extends HookConsumerWidget {
                       Gap(Dimens.spacing.sp40),
                       ProfilePicture(),
                       Gap(Dimens.spacing.sp40),
+                      const BiometricUnlockTile(),
+                      Gap(Dimens.spacing.sp24),
                       MenuSectionHeader(title: l10n.personalInformation),
                       Row(
                         mainAxisAlignment: .spaceBetween,
@@ -214,7 +217,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                                       ),
                                     ),
                                     PhosphorIcon(
-                                      PhosphorIcons.caretRight(),
+                                      PhosphorIconsRegular.caretRight,
                                       size: Dimens.size.s20,
                                       color: context.color.blue700,
                                     ),
@@ -256,7 +259,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                                         ),
                                       ),
                                       PhosphorIcon(
-                                        PhosphorIcons.caretRight(),
+                                        PhosphorIconsRegular.caretRight,
                                         size: Dimens.size.s20,
                                         color: context.color.blue700,
                                       ),
@@ -278,7 +281,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                         child: Row(
                           children: [
                             PhosphorIcon(
-                              PhosphorIcons.info(),
+                              PhosphorIconsRegular.info,
                               color: context.color.grey800,
                             ),
                             Gap(Dimens.spacing.sp12),
@@ -303,7 +306,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                           child: Row(
                             children: [
                               PhosphorIcon(
-                                PhosphorIcons.password(.duotone),
+                                PhosphorIconsDuotone.password,
                                 color: context.color.blue700,
                               ),
                               Gap(Dimens.spacing.sp12),
@@ -317,7 +320,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                               ),
                               Gap(Dimens.spacing.sp8),
                               PhosphorIcon(
-                                PhosphorIcons.caretRight(),
+                                PhosphorIconsRegular.caretRight,
                                 size: Dimens.size.s20,
                                 color: context.color.blue700,
                               ),
@@ -338,7 +341,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
               ref.invalidate(userProfileProvider);
             },
           ),
-          loading: () => Center(child: CircularProgressIndicator()),
+          loading: () => Center(child: CircularProgressIndicator(color: AppColors.secondary)),
         ),
       ),
     );
@@ -387,7 +390,7 @@ class ProfilePicture extends ConsumerWidget {
                   if (user?.profilePicture == null) {
                     return Center(
                       child: PhosphorIcon(
-                        PhosphorIcons.user(),
+                        PhosphorIconsRegular.user,
                         size: Dimens.size.s32,
                         color: context.color.grey400,
                       ),
@@ -409,7 +412,7 @@ class ProfilePicture extends ConsumerWidget {
                       hash: user.profilePicture!.blurHash ?? '',
                     ),
                     error: (_, _) => Center(
-                      child: PhosphorIcon(PhosphorIcons.imageBroken()),
+                      child: PhosphorIcon(PhosphorIconsRegular.imageBroken),
                     ),
                   );
                 },

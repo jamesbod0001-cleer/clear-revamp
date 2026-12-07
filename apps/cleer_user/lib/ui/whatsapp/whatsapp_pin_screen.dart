@@ -1,0 +1,237 @@
+import 'dart:convert';
+
+import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/widgets/dead_end.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// The PIN page's one call: whatsAppPinAction (API key, no sign-in). The server checks the one-time link and passes
+/// the PIN to the app's own release action as that customer (amplify/functions/shared/wa-bot/pin-page.ts).
+class WhatsAppPinApi {
+  static const _doc =
+      r'mutation P($token: String!, $action: String!, $payload: AWSJSON) { whatsAppPinAction(token: $token, action: $action, payload: $payload) }';
+
+  static Future<Map<String, dynamic>> call(String token, String action, [Map<String, dynamic> payload = const {}]) async {
+    final res = await Amplify.API
+        .mutate(
+          request: GraphQLRequest<String>(
+            document: _doc,
+            variables: {'token': token, 'action': action, 'payload': jsonEncode(payload)},
+            authorizationMode: APIAuthorizationType.apiKey,
+          ),
+        )
+        .response;
+    if (res.hasErrors) {
+      final msg = res.errors.first.message;
+      throw WhatsAppPinError(msg.contains('|') ? msg.split('|').last : tr.somethingWentWrongPleaseTryAgain, msg.contains('|') ? msg.split('|').first : 'ERROR');
+    }
+    final raw = (jsonDecode(res.data!) as Map<String, dynamic>)['whatsAppPinAction'];
+    return Map<String, dynamic>.from((raw is String ? jsonDecode(raw) : raw) as Map);
+  }
+}
+
+class WhatsAppPinError implements Exception {
+  WhatsAppPinError(this.message, this.code);
+  final String message, code;
+  @override
+  String toString() => message;
+}
+
+/// Public route /w/pin/:token. Opened from WhatsApp by customers who use Cleer only in chat: the PIN is typed here,
+/// never in the chat. Works in WhatsApp's own browser, signed in or not.
+class WhatsAppPinScreen extends HookWidget {
+  const WhatsAppPinScreen({super.key, required this.token});
+  final String token;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = useState<Map<String, dynamic>?>(null);
+    final error = useState<String?>(null);
+    final deadLink = useState(false);
+    final busy = useState(false);
+    final pin = useTextEditingController();
+    final confirm = useTextEditingController();
+    final password = useTextEditingController();
+    useListenable(pin);
+    useListenable(confirm);
+    useListenable(password);
+
+    Future<void> run(String action, [Map<String, dynamic> p = const {}]) async {
+      busy.value = true;
+      error.value = null;
+      try {
+        view.value = await WhatsAppPinApi.call(token, action, p);
+      } on WhatsAppPinError catch (e) {
+        error.value = e.message;
+        deadLink.value = const {'EXPIRED', 'NOT_AVAILABLE'}.contains(e.code);
+        if (e.code == 'PIN_WRONG' || e.code == 'PIN_MISMATCH' || e.code == 'REAUTH_FAILED') { pin.clear(); confirm.clear(); password.clear(); }
+      } catch (_) {
+        error.value = tr.somethingWentWrongPleaseTryAgain;
+      } finally {
+        busy.value = false;
+      }
+    }
+
+    useEffect(() { run('view'); return null; }, const []);
+
+    final v = view.value;
+    final step = v?['step'] as String?;
+    final chatLink = v?['chatLink'] as String?;
+
+    Widget digits(TextEditingController c, String? label, {bool autofocus = false, bool enabled = true, Key? key}) => TextField(
+          key: key,
+          controller: c,
+          enabled: enabled,
+          autofocus: autofocus,
+          obscureText: true,
+          enableSuggestions: false,
+          autocorrect: false,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          maxLength: 6,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          autofillHints: const [],
+          style: const TextStyle(fontSize: 26, letterSpacing: 14, fontWeight: FontWeight.w600),
+          decoration: InputDecoration(labelText: label, counterText: '', filled: true, fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+        );
+
+    Widget body;
+    if (v == null) {
+      body = Center(
+        child: error.value == null
+            ? const CircularProgressIndicator(color: AppColors.secondary)
+            : Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(error.value!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  if (deadLink.value) Text(tr.waPinLinkDead, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey600)),
+                  const SizedBox(height: 16),
+                  if (!deadLink.value) ...[DeadEndAction(label: tr.tryAgain, filled: true, onPressed: () => run('view')), const SizedBox(height: 6)],
+                  const GoToCleerButton(),
+                ]),
+              ),
+      );
+    } else if (step == 'done') {
+      body = ListView(padding: const EdgeInsets.fromLTRB(20, 48, 20, 28), children: [
+        const Center(child: PhosphorIcon(PhosphorIconsFill.checkCircle, size: 64, color: AppColors.green700)),
+        const SizedBox(height: 16),
+        Text(tr.waPinDoneTitle, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Text('${v['shortCode']} · ${v['amount']}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: AppColors.grey700)),
+        const SizedBox(height: 8),
+        Text(tr.waPinDoneBody, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey800)),
+        const SizedBox(height: 24),
+        if (chatLink != null)
+          FilledButton.icon(
+            key: const ValueKey('wa-pin-back'),
+            onPressed: () => launchUrl(Uri.parse(chatLink), mode: LaunchMode.externalApplication),
+            icon: const PhosphorIcon(PhosphorIconsFill.whatsappLogo, size: 20),
+            label: Text(tr.waPinBackToWhatsApp),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.whatsapp, foregroundColor: Colors.white, minimumSize: const Size(0, 52)),
+          )
+        else
+          Text(tr.waPinCloseHint, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.grey600)),
+      ]);
+    } else {
+      final locked = v['locked'] == true && step == 'enter';
+      final ready = switch (step) {
+        'create' => pin.text.length == 6 && confirm.text.length == 6,
+        'password' => password.text.isNotEmpty,
+        _ => pin.text.length == 6,
+      };
+      void submit() {
+        if (!ready || busy.value || locked) return;
+        run('release', step == 'password' ? {'password': password.text} : {'pin': pin.text, if (step == 'create') 'confirm': confirm.text});
+      }
+
+      body = ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 28), children: [
+        Row(children: [
+          const PhosphorIcon(PhosphorIconsFill.lockKey, size: 14, color: AppColors.success),
+          const SizedBox(width: 6),
+          Text(tr.waPinSecurePage, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.success)),
+        ]),
+        const SizedBox(height: 6),
+        Text(tr.waPinTitle, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 14),
+        _Card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${v['item']}'.isEmpty ? tr.waPinDeal('${v['shortCode']}') : '${v['item']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(tr.waPinDeal('${v['shortCode']}'), style: const TextStyle(fontSize: 13, color: AppColors.grey600)),
+          const SizedBox(height: 12),
+          Text(tr.waPinReleaseTo('${v['amount']}'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.secondary)),
+          const SizedBox(height: 6),
+          Text(tr.waPinOnlyIf, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
+        ])),
+        const SizedBox(height: 16),
+        if (step == 'create') ...[
+          Text(tr.waPinCreate, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(tr.waPinCreateHelp, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
+          const SizedBox(height: 12),
+          digits(pin, tr.waPinCreate, autofocus: true, key: const ValueKey('wa-pin-new')),
+          const SizedBox(height: 10),
+          digits(confirm, tr.waPinConfirm, key: const ValueKey('wa-pin-confirm')),
+        ] else if (step == 'password') ...[
+          Text(tr.waPinPassword, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(tr.waPinPasswordHelp, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('wa-pin-password'),
+            controller: password, obscureText: true, autofocus: true, autocorrect: false, enableSuggestions: false,
+            autofillHints: const [AutofillHints.password],
+            onSubmitted: (_) => submit(),
+            decoration: InputDecoration(labelText: tr.waPinPassword, filled: true, fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+          ),
+        ] else ...[
+          Text(tr.waPinEnter, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          digits(pin, null, autofocus: !locked, enabled: !locked, key: const ValueKey('wa-pin-enter')),
+          if (locked) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr.waPinLocked, style: const TextStyle(color: AppColors.error))),
+        ],
+        if (error.value != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error.value!, style: const TextStyle(color: AppColors.error))),
+        const SizedBox(height: 16),
+        FilledButton(
+          key: const ValueKey('wa-pin-release'),
+          onPressed: ready && !busy.value && !locked ? submit : null,
+          style: FilledButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white, minimumSize: const Size(0, 52)),
+          child: busy.value
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+              : Text(tr.waPinReleaseButton('${v['amount']}')),
+        ),
+        if (step == 'password' && v['appLink'] is String)
+          TextButton(onPressed: () => launchUrl(Uri.parse(v['appLink'] as String), webOnlyWindowName: '_self'), child: Text(tr.waPinUseApp)),
+        const SizedBox(height: 18),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const PhosphorIcon(PhosphorIconsBold.shieldCheck, size: 16, color: AppColors.grey600),
+          const SizedBox(width: 8),
+          Expanded(child: Text(tr.waPinNeverAsk, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey600))),
+        ]),
+      ]);
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.surfaceMuted,
+      body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: body))),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+        child: child,
+      );
+}

@@ -1,118 +1,203 @@
+import 'package:cleer/ui/core/widgets/dead_end.dart';
+import 'package:cleer/routing/safe_path.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/go_router_refresh_notifier.dart';
 import 'package:cleer/routing/pending_route_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
+import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
+import 'package:cleer/ui/auth/verify_phone_number/models/verification_details.dart';
 import 'package:cleer_ui/utils/keys.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/domain/providers/v6/v6_providers.dart';
+import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'router.g.dart';
 
+/// v5 full replacement. Adds: guest preview, quick unlock, public /p /s /verify_link deep links.
 @riverpod
 GoRouter router(Ref ref) {
   final authNotifier = ref.watch(goRouterRefreshProvider);
 
-  return GoRouter(
+  late final GoRouter router;
+  return router = GoRouter(
+    restorationScopeId: 'cleer-router',
     navigatorKey: cleerNavigatorKey,
     observers: [SentryNavigatorObserver()],
     initialLocation: const SplashRoute().location,
     refreshListenable: authNotifier,
-    debugLogDiagnostics: true,
-    routes: $appRoutes,
+    debugLogDiagnostics: kDebugMode,
+    routes: [...$appRoutes, GoRoute(path: NotFoundScreen.path, builder: (context, state) => const NotFoundScreen())],
     onException: (context, state, router) {
-      if (state.uri.path.contains('close_payment.html')) {
-        return;
-      }
-      router.go(HomeRoute().location);
+      if (state.uri.path.contains('close_payment.html')) return;
+      // Only an address the app doesn't have gets the not-found page; any other routing error goes Home as before.
+      final unknown = '${state.error}'.contains('no routes for location');
+      router.go(unknown ? NotFoundScreen.path : HomeRoute().location);
     },
     redirect: (context, state) {
       final authStateValue = ref.read(authUseCaseProvider);
       final authState = authStateValue.value;
-      final currentPath = state.uri.path;
-      final String? intentPath =
-          state.uri.queryParameters['redirect-to'] ??
-          state.uri.queryParameters['redirectTo'];
-
-      final pendingRoute = ref.read(pendingRouteProvider);
-
-      final onboardingPath = const OnboardingRoute().location;
-      final createPasswordPath = '/create_password';
-      final successPath = '/registration_success';
-
-      bool isPublicPath(String path) {
-        return path == onboardingPath ||
-            path.startsWith('/login') ||
-            path.startsWith('/create_account') ||
-            path.startsWith('/verify_phone') ||
-            path.startsWith(createPasswordPath) ||
-            path.startsWith('/a/');
+      final path = state.uri.path;
+      // A mistyped address says so in every sign-in state, instead of quietly landing on onboarding or Home.
+      if (path != NotFoundScreen.path && router.configuration.findMatch(state.uri).isError) return NotFoundScreen.path;
+      final intentPath = safeInternalPath(
+        state.uri.queryParameters['redirect-to'] ??
+            state.uri.queryParameters['redirectTo'],
+      );
+      // The code page is handed its details in memory. After a reload or a direct visit they are gone, so start again
+      // from Create account rather than open a page that cannot be built.
+      if (path.startsWith('/verify_phone') && state.extra is! VerificationDetails) {
+        return CreateAccountRoute(redirectTo: intentPath).location;
       }
+      final pendingRoute = ref.read(pendingRouteProvider);
+      final guest = ref.read(guestModeProvider);
 
-      // --- APP INITIALIZING ---
+      const onboardingPath = '/onboarding';
+      const createPasswordPath = '/create_password';
+      const successPath = '/registration_success';
+
+      // v6: /policy/:key and /t/:token (trusted person) are public in every auth state.
+      bool isDeepLink(String p) =>
+          p.startsWith('/a/') ||
+          p.startsWith('/pod/') ||
+          p.startsWith('/p/') ||
+          p.startsWith('/s/') ||
+          p.startsWith('/r/') ||
+          p == '/verify_link' ||
+          p == '/nearby' ||
+          p == '/check' ||
+          p == NotFoundScreen.path ||
+          p.startsWith('/policy/') ||
+          p.startsWith('/t/') ||
+          // The connect-WhatsApp page asks a signed-out visitor to sign in and comes back to itself.
+          p.startsWith('/w/');
+      // v6: abroad sign-up. /signup/abroad is public; its bank + secure steps run after sign-in (need a verified ID).
+      bool isAbroadSetup(String p) => p.startsWith('/signup/abroad/');
+      bool isPublicPath(String p) =>
+          p == onboardingPath ||
+          p == '/unlock' ||
+          p.startsWith('/login') ||
+          p.startsWith('/create_account') ||
+          p.startsWith('/verify_phone') ||
+          p.startsWith(createPasswordPath) ||
+          p == '/signup/abroad' ||
+          isDeepLink(p);
+      bool isShellPath(String p) =>
+          p.startsWith('/home') ||
+          p.startsWith('/agreements') ||
+          p.startsWith('/profile') ||
+          p.startsWith('/activity');
+
+      // --- initialising ---
       if (authStateValue.isLoading ||
           authState == null ||
           authState is Unknown) {
-        // ONLY let deep links bypass the Splash screen during loading!
-        // This prevents the "Onboarding Flash" if the app remembers an old route.
-        if (currentPath.startsWith('/a/')) return null;
-
-        // Force everything else (including onboarding) to wait safely on the Splash screen
-        return currentPath == const SplashRoute().location
-            ? null
-            : const SplashRoute().location;
+        // Preserve public URLs across the initial authentication check.
+        if (isDeepLink(path) || (isPublicPath(path) && path != '/unlock'))
+          return null;
+        if (path == const SplashRoute().location) return null;
+        // Remember where a reload or direct link was heading, so a signed-in user returns there and not to Home.
+        return Uri(
+          path: const SplashRoute().location,
+          queryParameters: {'redirect-to': state.uri.toString()},
+        ).toString();
       }
 
       final isAuthenticated = authState.isAuthenticated;
       final isReadyForHome = authState.isFullyAuthenticated;
 
-      // --- LOGIC FOR UNAUTHENTICATED USERS ---
+      // --- signed out ---
       if (!isAuthenticated) {
-        if (isPublicPath(currentPath)) {
-          return null;
+        if (isPublicPath(path)) return null;
+        // A link to one deal (from WhatsApp, an email or a notification) signs in and comes back to that deal, with its
+        // ?action=pay|release|receipt or ?tab=delivery kept. Also after the splash check on a fresh page load.
+        final dealLink = path == const SplashRoute().location ? intentPath : state.uri.toString();
+        if (!guest && dealLink != null && dealLink.startsWith('/agreements/details/')) {
+          return LoginRoute(redirectTo: dealLink).location;
         }
+        if (guest && (path == const BusinessToolsRoute().location ||
+            path == const BusinessBooksRoute().location)) {
+          return ProfileRoute().location;
+        }
+        if (guest && isShellPath(path))
+          return null; // look-around mode with sample data
         return onboardingPath;
       }
 
-      // --- LOGIC FOR PARTIALLY AUTHENTICATED USERS (Creating Account) ---
-      if (isAuthenticated && !isReadyForHome) {
-        if (currentPath == createPasswordPath || currentPath == successPath) {
+      // --- creating account ---
+      if (!isReadyForHome) {
+        const verifyIdPath = '/signup/verify_id';
+        // The ID check compares the ID with the name on the account, which is only entered with the password.
+        final nameNotEntered = authState is SignedIn && authState.requiresPasswordSetup;
+        if ((path == verifyIdPath && !nameNotEntered) || isAbroadSetup(path)) return null;
+        // The terms and privacy policy are linked from the Create password page and must open from it.
+        if (path.startsWith('/policy/')) return null;
+        // Identity verification may be deferred for accounts below the cumulative PHONE limit.
+        final tier = ref.read(accountLimitProvider).value?.tier;
+        final idDone = tier != null && tier != KycTier.phone;
+        if (nameNotEntered) {
+          if (path == createPasswordPath) return null;
+          if (ref.read(abroadSignupProvider) != null)
+            return BankCheckRoute(redirectTo: intentPath).location;
+          final phone = authState.identity?.phoneNumber ?? '';
+          return CreatePasswordRoute(
+            phoneNumber: phone,
+            redirectTo: intentPath,
+          ).location;
+        }
+        if (authState is SignedIn &&
+            !authState.requiresPasswordSetup &&
+            path == successPath)
           return null;
-        }
-
-        if (intentPath != null && intentPath.isNotEmpty) {
-          return '$successPath?redirectTo=${Uri.encodeComponent(intentPath)}';
-        }
-        return successPath;
+        // Abroad sign-up continues with the ₦50 bank check and device lock after the ID step.
+        final passwordDone =
+            authState is SignedIn && !authState.requiresPasswordSetup;
+        final next = idDone || passwordDone ? successPath : verifyIdPath;
+        if (intentPath != null && intentPath.isNotEmpty)
+          return '$next?redirectTo=${Uri.encodeComponent(intentPath)}';
+        return next;
       }
 
-      // --- LOGIC FOR FULLY AUTHENTICATED USERS ---
-      if (isReadyForHome) {
-        if (pendingRoute != null) {
-          Future.microtask(
-            () => ref.read(pendingRouteProvider.notifier).consume(),
-          );
-          return pendingRoute;
-        }
-
-        if (currentPath.startsWith('/a/')) {
-          return null;
-        }
-
-        final isOnGuestPage =
-            currentPath == const SplashRoute().location ||
-            isPublicPath(currentPath) ||
-            currentPath == successPath;
-
-        if (isOnGuestPage) {
-          if (intentPath != null && intentPath.isNotEmpty) {
-            return intentPath;
-          }
-          return HomeRoute().location;
-        }
+      // --- signed in: biometric quick unlock once per launch ---
+      // If the setting can't be read, stay locked: the unlock screen always offers a password sign-in.
+      final bioSetting = ref.read(biometricEnabledProvider);
+      final bioOn = bioSetting.hasError || (bioSetting.value ?? false);
+      if (bioOn && !ref.read(sessionUnlockedProvider) && path != '/unlock') {
+        // The way out of a failed fingerprint: password sign-in and password reset stay open while locked.
+        if (path.startsWith('/login')) return null;
+        return QuickUnlockRoute(
+          redirectTo: path == const SplashRoute().location
+              ? null
+              : state.uri.toString(),
+        ).location;
       }
 
+      if (pendingRoute != null) {
+        Future.microtask(
+          () => ref.read(pendingRouteProvider.notifier).consume(),
+        );
+        return pendingRoute;
+      }
+      if (isDeepLink(path) || isAbroadSetup(path)) return null;
+      if (guest)
+        Future.microtask(() => ref.read(guestModeProvider.notifier).exit());
+
+      // The look-around intro is for visitors only; signed in, it would switch sample data on for a moment.
+      final onGuestPage =
+          path == const SplashRoute().location ||
+          path == const PreviewRoute().location ||
+          (isPublicPath(path) && path != '/unlock') ||
+          path == successPath;
+      if (onGuestPage)
+        return (intentPath != null && intentPath.isNotEmpty)
+            ? intentPath
+            : HomeRoute().location;
       return null;
     },
   );

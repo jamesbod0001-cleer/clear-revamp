@@ -24,6 +24,10 @@ extension ApiSubscriptionReconnection on Ref {
     var wasHardwareOffline =
         read(connectionStatusProvider).value?.isDisconnected ?? false;
 
+    // The first handshake happens while the provider is doing its initial fetch; syncing then just downloads
+    // the same data twice. Only later handshakes (after a drop) can have missed updates.
+    var handshakes = (read(apiSubscriptionStatusProvider).value?.isConnected ?? false) ? 1 : 0;
+
     // PROTOCOL WATCHER (Amplify Hub)
     listen(apiSubscriptionStatusProvider, (previous, next) {
       final currentStatus = next.value ?? ApiSubscriptionStatus.unknown;
@@ -31,7 +35,7 @@ extension ApiSubscriptionReconnection on Ref {
       final isHandshakeComplete =
           prevApiStatus.isConnecting && currentStatus.isConnected;
 
-      if (isHandshakeComplete) {
+      if (isHandshakeComplete && handshakes++ > 0) {
         onSyncRequired();
       }
       prevApiStatus = currentStatus;

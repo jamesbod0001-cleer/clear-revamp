@@ -21,6 +21,27 @@ class AmplifyAgreementRepositoryImpl
     required AmplifyAgreementServiceClient amplifyAgreementServiceClient,
   }) : _amplifyAgreementServiceClient = amplifyAgreementServiceClient;
 
+  Future<List<Agreement>> _withContext(List<Agreement> agreements) async {
+    final result = <Agreement>[];
+    for (var offset = 0; offset < agreements.length; offset += 100) {
+      final batch = agreements.skip(offset).take(100).toList();
+      final ids = batch.map((a) => a.id).whereType<String>().toList();
+      if (ids.isEmpty) { result.addAll(batch); continue; }
+      final context = await _amplifyAgreementServiceClient.agreementContext(ids);
+      for (final agreement in batch) {
+        final c = context[agreement.id] as Map? ?? const {};
+        result.add(agreement.copyWith(senderId: c['senderId'], recipientId: c['recipientId'], initiatorId: c['initiatorId'],
+          senderName: c['senderName'], recipientName: c['recipientName'], initiatorName: c['initiatorName'], chatAccepted: c['chatAccepted'] == true, canSendChat: c['canSendChat'] == true,
+          feeBearer: c['feeBearer'] as String? ?? agreement.feeBearer, feeWaived: c['feeWaived'] == true, deliveryFee: (c['deliveryFee'] as num?)?.toDouble(), shopOrder: c['shopOrder'] == true,
+          courierAvailable: c['courierAvailable'] == true, courierRemovable: c['courierRemovable'] == true, canOfferCourier: c['canOfferCourier'] == true, courierOffered: c['courierOffered'] == true, shipmentBooked: c['shipmentBooked'] == true, parcelToConfirmKg: (c['parcelToConfirmKg'] as num?)?.toDouble(),
+          deliveryChoice: c['deliveryChoice'] as String?, deliveryArea: c['deliveryArea'] as String?, hasDeliveryAddress: c['hasDeliveryAddress'] == true,
+          needsDeliveryAddress: c['needsDeliveryAddress'] == true, sellerMustChooseDelivery: c['sellerMustChooseDelivery'] == true, payoutNameHold: c['payoutNameHold'] == true, payoutAccountMissing: c['payoutAccountMissing'] == true,
+          deliveryChoiceSummary: c['deliveryChoiceSummary'] is Map ? Map<String, dynamic>.from(c['deliveryChoiceSummary'] as Map) : null));
+      }
+    }
+    return result;
+  }
+
   @override
   AmplifyLogger get log => AmplifyLogger('AmplifyAgreementRepositoryImpl');
 
@@ -38,15 +59,17 @@ class AmplifyAgreementRepositoryImpl
             'Checking shortCode uniqueness: $currentCode (Attempt ${attempts + 1})',
           );
 
-          // Check if the code is already taken
-          final existing = await _amplifyAgreementServiceClient
+          // Check the code and fetch the server time together: one round trip less on slow networks.
+          final existingFuture = _amplifyAgreementServiceClient
               .queryAgreementByShortCode(currentCode);
+          final serverTimeFuture = _amplifyAgreementServiceClient
+              .getServerTime();
+          final existing = await existingFuture;
 
           if (existing != null && existing.items.isEmpty) {
             log.info('ShortCode is unique. Proceeding with creation.');
 
-            final serverTime = await _amplifyAgreementServiceClient
-                .getServerTime();
+            final serverTime = await serverTimeFuture;
             // Map and Create
             final response = await _amplifyAgreementServiceClient
                 .createAgreement(
@@ -55,9 +78,9 @@ class AmplifyAgreementRepositoryImpl
                       .toAmplify()
                       .copyWith(createdAt: serverTime),
                 );
-            return (await _amplifyAgreementServiceClient.queryAgreement(
+            return (await _withContext([(await _amplifyAgreementServiceClient.queryAgreement(
               response.id,
-            )).toDomain();
+            )).toDomain()])).single;
           }
 
           // Collision logic
@@ -81,13 +104,38 @@ class AmplifyAgreementRepositoryImpl
   }
 
   @override
+  Future<ResultDart<Agreement, DataFailure>> createAndPublishAgreement(
+    Agreement agreement, {
+    required Map<String, dynamic> options,
+    List<({String name, double amount, DateTime releaseDate})> milestones = const [],
+  }) async {
+    return await performDataOperation<Agreement>(
+      operation: () async {
+        final result = await _amplifyAgreementServiceClient.createAndPublishAgreement(
+          agreement.toAmplify(),
+          options: options,
+          milestones: [
+            for (final m in milestones)
+              {'name': m.name, 'amount': m.amount, 'expectedReleaseDate': TemporalDate(m.releaseDate).format()},
+          ],
+        );
+        final status = result['status'] == 'AWAITING_FUNDING' ? AgreementStatus.awaitingFunding : AgreementStatus.awaitingRecipient;
+        return agreement.copyWith(id: result['id'] as String, shortCode: result['shortCode'] as String, status: status);
+      },
+      operationName: 'CreateAndPublishAgreement',
+      targetId: agreement.shortCode,
+      timeoutDuration: const Duration(seconds: 45),
+    );
+  }
+
+  @override
   Future<ResultDart<Agreement, DataFailure>> getAgreement(String id) async {
     return await performDataOperation<Agreement>(
       operation: () async {
         final response = await _amplifyAgreementServiceClient.queryAgreement(
           id,
         );
-        return response.toDomain();
+        return (await _withContext([response.toDomain()])).single;
       },
       operationName: 'GetAgreement',
       targetId: id,
@@ -98,6 +146,7 @@ class AmplifyAgreementRepositoryImpl
   Future<ResultDart<Agreement, DataFailure>> updateAgreement(
     Agreement agreement, {
     required String currentUserId,
+    bool readBack = true,
   }) async {
     return await performDataOperation<Agreement>(
       operation: () async {
@@ -106,9 +155,10 @@ class AmplifyAgreementRepositoryImpl
           agreement.copyWith(lastUpdatedBy: currentUserId).toAmplify(),
         );
         log.info(response.createdAt.toString());
-        return (await _amplifyAgreementServiceClient.queryAgreement(
+        if (!readBack) return agreement.copyWith(lastUpdatedBy: currentUserId);
+        return (await _withContext([(await _amplifyAgreementServiceClient.queryAgreement(
           response.id,
-        )).toDomain();
+        )).toDomain()])).single;
       },
       operationName: 'UpdateAgreement',
       targetId: agreement.id,
@@ -120,22 +170,33 @@ class AmplifyAgreementRepositoryImpl
   getUserCompletedAgreements({dynamic nextRequest}) async {
     return await performDataOperation<PaginatedList<Agreement>>(
       operation: () async {
-        final response = await _amplifyAgreementServiceClient
+        // The closed list is a filtered scan, so a page can be empty while later pages hold this customer's rows.
+        var response = await _amplifyAgreementServiceClient
             .queryUserAgreementsByStatus(
               status: amplify_model.AgreementStatus.RELEASED,
-              limit: 100,
+              closed: true,
+              limit: 1000,
               nextRequest: nextRequest,
             );
+        final rows = <amplify_model.Agreement>[];
+        while (true) {
+          rows.addAll(response.items.whereType<amplify_model.Agreement>());
+          final next = response.requestForNextResult;
+          if (next == null) break;
+          response = await _amplifyAgreementServiceClient.queryUserAgreementsByStatus(
+            status: amplify_model.AgreementStatus.RELEASED,
+            closed: true,
+            limit: 1000,
+            nextRequest: next,
+          );
+        }
         return PaginatedList(
-          items: response.items
-              .whereType<amplify_model.Agreement>()
-              .map((e) => e.toDomain())
-              .toList(),
-          hasNextPage: response.hasNextResult,
-          nextRequest: response.requestForNextResult,
+          items: await _withContext({for (final row in rows) row.id: row}.values.map((e) => e.toDomain()).toList()),
+          hasNextPage: false,
         );
       },
       operationName: 'GetUserCompletedAgreements',
+      timeoutDuration: const Duration(seconds: 45),
     );
   }
 
@@ -145,9 +206,10 @@ class AmplifyAgreementRepositoryImpl
     /// TODO: Come and update here when needed to add the other states that fall under on going
     return await performDataOperation<List<Agreement>>(
       operation: () async {
-        final response = await _amplifyAgreementServiceClient
+        var response = await _amplifyAgreementServiceClient
             .queryUserAgreements(
               PaginatedRequest(
+                limit: 1000,
                 where: amplify_model.Agreement.STATUS
                     .eq(amplify_model.AgreementStatus.AWAITING_RECIPIENT)
                     .or(
@@ -181,13 +243,16 @@ class AmplifyAgreementRepositoryImpl
                     ),
               ),
             );
-        log.info(response.items.length.toString());
-        return response.items
-            .whereType<amplify_model.Agreement>()
-            .map((e) => e.toDomain())
-            .toList();
+        final rows = <amplify_model.Agreement>[];
+        while (true) {
+          rows.addAll(response.items.whereType<amplify_model.Agreement>());
+          if (!response.hasNextResult || response.requestForNextResult == null) break;
+          response = await _amplifyAgreementServiceClient.queryUserAgreements(PaginatedRequest(nextRequest: response.requestForNextResult));
+        }
+        return _withContext({for (final row in rows) row.id: row}.values.map((e) => e.toDomain()).toList());
       },
       operationName: 'GetUserOngoingAgreements',
+      timeoutDuration: const Duration(seconds: 45),
     );
   }
 
@@ -205,13 +270,36 @@ class AmplifyAgreementRepositoryImpl
 
   @override
   Future<ResultDart<AgreementPreview, DataFailure>> getAgreementPreview(
-    String shortCode,
-  ) async {
+    String shortCode, {
+    String? unlockCode,
+  }) async {
     return await performDataOperation<AgreementPreview>(
       operation: () async {
         final response = await _amplifyAgreementServiceClient
-            .getAgreementPreviewData(shortCode);
-        return response.toDomain();
+            .getAgreementPreviewData(shortCode, unlockCode: unlockCode);
+        final extra = _amplifyAgreementServiceClient.lastPreviewJson;
+        return response.toDomain().copyWith(
+          amountRange: extra['amountRange'] as String?,
+          lockedToMasked: extra['lockedToMasked'] as String?,
+          isInvitee: extra['isInvitee'] == true,
+          initiatorTrust: (extra['initiatorTrust'] as num?)?.toInt(),
+          initiatorCompleted: (extra['initiatorCompleted'] as num?)?.toInt(),
+          initiatorRating: (extra['initiatorRating'] as num?)?.toDouble(),
+          initiatorRatings: (extra['initiatorRatings'] as num?)?.toInt(),
+          initiatorVerified: extra['initiatorVerified'] == true,
+          proposedAmount: (extra['proposedAmount'] as num?)?.toDouble(),
+          proposedByMe: extra['proposedByMe'] == true,
+          priceAgreed: extra['priceAgreed'] == true,
+          fundsSecured: extra['fundsSecured'] == true,
+          feeBearer: extra['feeBearer'] as String?,
+          feeWaived: extra['feeWaived'] == true,
+          deliveryFee: (extra['deliveryFee'] as num?)?.toDouble(),
+          courierAvailable: extra['courierAvailable'] == true,
+          deliveryParcelKg: (extra['deliveryParcelKg'] as num?)?.toDouble(),
+          deliveryArea: extra['deliveryArea'] as String?,
+          deliveryAddressGiven: extra['deliveryAddressGiven'] == true,
+          goodsDestination: extra['goodsDestination'] as String?,
+        );
       },
       operationName: 'GetAgreementPreviewData',
       targetId: shortCode,
@@ -220,12 +308,14 @@ class AmplifyAgreementRepositoryImpl
 
   @override
   Future<ResultDart<String, DataFailure>> joinAgreement(
-    String shortCode,
-  ) async {
+    String shortCode, {
+    Map<String, dynamic>? options,
+  }) async {
     return await performDataOperation<String>(
       operation: () async {
         final response = await _amplifyAgreementServiceClient.joinAgreement(
           shortCode,
+          options: options,
         );
         return response;
       },
@@ -262,9 +352,9 @@ class AmplifyAgreementRepositoryImpl
                     )
                     .toAmplify(),
               );
-          return (await _amplifyAgreementServiceClient.queryAgreement(
+          return (await _withContext([(await _amplifyAgreementServiceClient.queryAgreement(
             updatedResponse.id,
-          )).toDomain();
+          )).toDomain()])).single;
         } else {
           throw BackendException(
             'This function is only meant to be called for agreements with one time disbursement type.',

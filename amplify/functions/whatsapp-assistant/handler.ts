@@ -1,0 +1,180 @@
+import type { Handler } from 'aws-lambda';
+import { Amplify } from 'aws-amplify';
+import { generateClient } from 'aws-amplify/data';
+import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
+import { env } from '$amplify/env/whatsapp-assistant';
+import type { Schema } from '../../data/resource';
+import { WhatsAppAssistant, type Incoming } from '../shared/wa-bot/assistant';
+import { WaStore } from '../shared/wa-bot/store';
+import { dealsFor, roleOf } from '../shared/wa-bot/deals';
+import { WhatsAppSupportStore } from '../shared/whatsapp-support-store';
+import { waThreadId } from '../shared/whatsapp-support';
+import { withinRateLimit } from '../shared/rate-limit';
+import { cancelAction } from '../shared/cancel';
+import { sendPendingAgreementReminder } from '../shared/agreement-reminder';
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
+import { listAll } from '../shared/list-all';
+import { nigerianBanks } from '../shared/banks';
+import { bankRecipientLookup } from '../shared/bank-recipient';
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
+import { waSignup } from '../shared/wa-signup';
+import { waPinAction } from '../shared/wa-bot/pin-page';
+import { pinStatus } from '../shared/pin';
+
+const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
+Amplify.configure(resourceConfig, libraryOptions);
+const client = generateClient<Schema>() as any;
+
+// Only the public Cleer site for this environment; links in chat never point anywhere else.
+const webBase = () => {
+  const allowed = process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' && process.env.PUBLIC_WEB_BASE === 'https://cleerpayments.com'
+    ? 'https://cleerpayments.com' : 'https://testing.cleerpayments.com';
+  if (process.env.PUBLIC_WEB_BASE !== allowed) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+  return allowed;
+};
+
+/** Exported for tests only (amplify/tests/whatsapp-decline.test.ts). */
+export async function act(userId: string, action: 'accept' | 'decline' | 'remind', deal: any) {
+  const role = roleOf(deal, userId);
+  if (action === 'accept') {
+    if (role === 'seller') await cancelAction(client, userId, 'acceptAsSeller', { agreementId: deal.id });
+    else await cancelAction(client, userId, 'acceptBuyerInvitation', { shortCode: deal.shortCode });
+    return role === 'seller'
+      ? `✅ You accepted ${deal.shortCode}. We’ll tell you on WhatsApp when the buyer pays. Don’t send the item before then.`
+      : `✅ You accepted ${deal.shortCode}. Next, pay to lock it in: reply MENU → My deals → ${deal.shortCode} → Pay now.`;
+  }
+  if (action === 'decline') {
+    // An invitation this person hasn't accepted yet is declined without joining it (same as the app); anything else is cancelled.
+    if (deal.status === 'AWAITING_RECIPIENT' && deal.initiatorId !== userId) {
+      await cancelAction(client, userId, 'declineInvitation', { shortCode: deal.shortCode, reason: 'Declined on WhatsApp' });
+      return `Deal ${deal.shortCode} was declined. We’ve told the other person. No money moved.`;
+    }
+    await cancelAction(client, userId, 'cancelNow', { agreementId: deal.id, decline: role === 'seller', reason: 'Declined on WhatsApp' });
+    return `Deal ${deal.shortCode} was ${role === 'seller' ? 'declined' : 'cancelled'}. If any money was paid, it’s coming back.`;
+  }
+  const { data: me } = await client.models.User.get({ id: userId });
+  await sendPendingAgreementReminder(client, userId, deal.id, me?.firstName ?? 'Your Cleer contact');
+  return `Reminder sent for ${deal.shortCode}.`;
+}
+
+type Linked = { kind: 'linked'; number: string; userId: string };
+const lambda = new LambdaClient({});
+/**
+ * Runs the app's own createAgreement (client-write) as the linked customer, so every rule is the app's. Only this
+ * action is ever sent; the customer was proved by the one-time connect link (shared/wa-bot/link-actions.ts).
+ */
+async function clientWrite(payload: Record<string, any>) {
+  const fn = process.env.CLIENT_WRITE_FUNCTION;
+  if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+  const r = await lambda.send(new InvokeCommand({ FunctionName: fn, InvocationType: 'RequestResponse', Payload: Buffer.from(JSON.stringify(payload)) }));
+  const body = JSON.parse(Buffer.from(r.Payload ?? []).toString('utf8') || 'null');
+  if (r.FunctionError) throw new Error(typeof body?.errorMessage === 'string' ? body.errorMessage : 'CREATE_FAILED');
+  return typeof body === 'string' ? JSON.parse(body) : body;
+}
+async function createAsUser(userId: string, request: Record<string, any>) {
+  const result = await clientWrite({ identity: { sub: userId, claims: { sub: userId }, groups: [] }, arguments: { action: 'createAgreement', input: JSON.stringify(request) },
+    info: { fieldName: 'clientWrite' }, source: 'whatsapp-assistant' });
+  if (typeof result?.id !== 'string' || typeof result?.shortCode !== 'string') throw new Error('CREATE_FAILED');
+  return result as { id: string; shortCode: string; status: string };
+}
+
+const create = {
+  payouts: async (userId: string) => (await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: userId } }, nextToken })))
+    .filter(r => r.userId === userId && r.accountNumber && r.bankCode)
+    .sort((a, b) => String(b.updatedAt ?? b.createdAt ?? '').localeCompare(String(a.updatedAt ?? a.createdAt ?? '')))
+    .map(r => ({ accountNumber: r.accountNumber, bankCode: r.bankCode, bankName: r.bankName, accountName: r.accountName })),
+  banks: () => nigerianBanks(),
+  lookup: (userId: string, accountNumber: string, bankCode: string) => bankRecipientLookup(client, userId, { accountNumber, bankCode }),
+  create: createAsUser,
+};
+
+/**
+ * Sign-up in chat (WHATSAPP_SIGNUP_ENABLED). Cognito proves the number with a texted code; the profile comes from the
+ * app's own syncProfile, called with the new account's token. At most 3 sign-ups started per number per day.
+ */
+const accounts = waSignup(new CognitoIdentityProviderClient({}), () => {
+  const c = { pool: process.env.USER_POOL_ID ?? '', client: process.env.USER_POOL_CLIENT_ID ?? '', identityPool: process.env.IDENTITY_POOL_ID ?? '', region: process.env.AWS_REGION ?? 'eu-west-1' };
+  if (!c.pool || !c.client || !c.identityPool) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+  return c;
+}, clientWrite);
+const store = new WaStore();
+const signup = {
+  taken: async (phone: string) => {
+    const r = await client.models.User.userByPhone({ phoneNumber: phone });
+    if (r.errors?.length) throw new Error('PROFILE_LOOKUP_FAILED');
+    return (r.data ?? []).length > 0;
+  },
+  start: async (input: { phone: string; firstName: string; lastName: string; email?: string }) => {
+    if (!(await withinRateLimit('waSignup', input.phone, 3, 86400))) throw new Error('SIGNUP_LIMITED|You’ve started too many sign-ups today. Please try again tomorrow, or reply AGENT.');
+    return accounts.start(input);
+  },
+  resend: accounts.resend, discard: accounts.discard,
+  finish: async (username: string, phone: string, code: string) => {
+    const sub = await accounts.finish(username, phone, code);
+    // It has no password the customer knows, so its first PIN may be set from a WhatsApp link (pin-page.ts).
+    await store.markChatAccount(sub);
+    return sub;
+  },
+};
+
+/** Any client-write action as this customer (the PIN page uses setPin and releaseFunds only). */
+async function asUser(userId: string, action: string, input: Record<string, unknown>) {
+  return clientWrite({ identity: { sub: userId, claims: { sub: userId }, groups: [] }, arguments: { action, input: JSON.stringify(input) },
+    info: { fieldName: 'clientWrite' }, source: 'whatsapp-assistant' });
+}
+type PinEvent = { arguments: { token: string; action: string; payload?: unknown }; info: { fieldName: 'whatsAppPinAction' } };
+const threadOf = (number: string) => waThreadId(process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '', process.env.WHATSAPP_PHONE_NUMBER_ID ?? '', number);
+
+export const handler: Handler<Incoming | Linked | PinEvent> = async event => {
+  // The public PIN page (AppSync, API key). Refusals reach the page as "CODE|message".
+  if ((event as PinEvent).info?.fieldName === 'whatsAppPinAction') {
+    if (process.env.WHATSAPP_ASSISTANT_ENABLED !== 'true' || process.env.WHATSAPP_PIN_PAGE_ENABLED !== 'true') throw new Error('EXPIRED|This link no longer works. Go back to WhatsApp.');
+    const { token, action, payload } = (event as PinEvent).arguments;
+    let p: any = payload;
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch { p = {}; } }
+    const result = await waPinAction(String(token ?? ''), String(action ?? ''), p ?? {}, {
+      store, deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
+      pin: userId => pinStatus(client, userId), asUser, limit: withinRateLimit, webBase: webBase(),
+      chatNumber: process.env.WHATSAPP_CHAT_NUMBER ?? '',
+      done: async (number, _userId, deal) => { await assistantFor().released(threadOf(number), number, deal); },
+    }).catch((e: any) => {
+      const message = String(e?.message ?? '');
+      if (/^[A-Z_]+\|.{1,200}$/.test(message)) throw e;
+      // Never the internals on a public page.
+      console.error('WhatsApp PIN page failed', { reason: message.split('|')[0].slice(0, 80) });
+      throw new Error('TRY_AGAIN|That didn’t go through. Try again.');
+    });
+    return JSON.stringify(result);
+  }
+  if (process.env.WHATSAPP_ASSISTANT_ENABLED !== 'true') return { result: 'disabled' };
+  const assistant = assistantFor();
+  try {
+    if ('kind' in event && event.kind === 'linked') {
+      const { data: me } = await client.models.User.get({ id: event.userId });
+      return { result: await assistant.welcome(threadOf(event.number), event.number, event.userId, me?.firstName ?? '') };
+    }
+    return { result: await assistant.handle(event as Incoming) };
+  } catch (e: any) {
+    // No text or numbers logged. The chat is queued for staff so the customer is not left without an answer.
+    console.error('WhatsApp assistant failed', { reason: String(e?.message ?? e).split('|')[0].slice(0, 80) });
+    if (!('kind' in event)) {
+      try { await assistant.passToStaff(event as Incoming); }
+      catch (again: any) { console.error('WhatsApp handover to staff failed', { reason: String(again?.message ?? again).split('|')[0].slice(0, 80) }); }
+    }
+    return { result: 'failed' };
+  }
+};
+
+function assistantFor() {
+  return new WhatsAppAssistant({
+    store, threads: new WhatsAppSupportStore(),
+    deals: userId => dealsFor(client, userId),
+    deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
+    act, limit: withinRateLimit, webBase: webBase(), create,
+    signup: process.env.WHATSAPP_SIGNUP_ENABLED === 'true' ? signup : undefined,
+    pinPage: process.env.WHATSAPP_PIN_PAGE_ENABLED === 'true',
+    firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
+    // Branded cards only from this environment's own site.
+    mediaBase: process.env.WHATSAPP_MEDIA_BASE === `${webBase()}/wa` ? process.env.WHATSAPP_MEDIA_BASE : '',
+  });
+}

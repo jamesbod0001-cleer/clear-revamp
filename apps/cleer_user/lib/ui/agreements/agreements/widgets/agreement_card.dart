@@ -1,10 +1,13 @@
+import 'package:cleer/domain/policies/agreement_action_policy.dart';
+import 'package:cleer/ui/agreements/agreements/widgets/agreement_milestone_progress.dart';
 import 'package:cleer_core/models/agreement/agreement.dart';
 import 'package:cleer_core/models/agreement/agreement_enums.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
-import 'package:cleer_ui/generated/assets.gen.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
@@ -34,22 +37,23 @@ class AgreementCard extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Skeleton.replace(
-          replacement: Bone.circle(size: Dimens.size.s48),
-          child: Ink(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: context.color.infoLight,
-            ),
-            child: SizedBox.square(
-              dimension: Dimens.size.s48,
-              child: Center(
-                child: Assets.images.handshake.image(
-                  height: Dimens.size.s18,
-                  width: Dimens.size.s28,
-                ),
+          replacement: const Bone.circle(size: 44),
+          child: Builder(builder: (context) {
+            // One clear icon per state: dispute, closed, completed, otherwise goods or services.
+            final (icon, bg, fg) = switch (agreement.status) {
+              AgreementStatus.disputed => (PhosphorIconsDuotone.flag, AppColors.errorLight, AppColors.error),
+              AgreementStatus.cancelled || AgreementStatus.rejected => (PhosphorIconsDuotone.prohibit, AppColors.grayComponent, AppColors.grey600),
+              AgreementStatus.released => (PhosphorIconsDuotone.checkCircle, AppColors.successLight, AppColors.success),
+              _ => (agreement.category == AgreementCategory.physicalGoods ? PhosphorIconsDuotone.package : PhosphorIconsDuotone.briefcase, AppColors.infoLight, AppColors.secondary),
+            };
+            return Ink(
+              decoration: BoxDecoration(shape: BoxShape.circle, color: bg),
+              child: SizedBox.square(
+                dimension: 44,
+                child: Center(child: PhosphorIcon(icon, size: 20, color: fg)),
               ),
-            ),
-          ),
+            );
+          }),
         ),
         Gap(Dimens.spacing.sp10),
         Expanded(
@@ -64,36 +68,28 @@ class AgreementCard extends ConsumerWidget {
                     children: [
                       Text(
                         agreement.getDisplayTitle(context, currentUser: user),
-                        style: context.typo.bodyMedium.copyWith(
-                          color: context.color.grey800,
-                        ),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.3, color: AppColors.grey800),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Gap(Dimens.spacing.sp4),
-                      Text(
-                        l10n.dueDate(
-                          agreement.dueDate != null
-                              ? DateFormat('d MMM').format(agreement.dueDate!)
-                              : '',
-                        ),
-                        style: context.typo.bodySmall.copyWith(
-                          color: context.color.grey600,
-                        ),
+                      if (agreement.dueDate != null) Text(
+                        l10n.dueDate(DateFormat('d MMM').format(agreement.dueDate!)),
+                        style: const TextStyle(fontSize: 12, height: 1.3, color: AppColors.grey600),
                       ),
                       Gap(Dimens.spacing.sp4),
                       agreement.getActionWidget(context, currentUser: user),
                     ],
                   ),
                 ),
-                Gap(Dimens.spacing.sp24),
+                const Gap(8),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       '${l10n.nairaSign}${NumberFormat('#,###.##').format(agreement.amount)}',
-                      style: context.typo.titleMedium,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000),
                     ),
                     Skeleton.replace(
                       replacement: Bone(
@@ -108,15 +104,10 @@ class AgreementCard extends ConsumerWidget {
                             Dimens.radius.r20,
                           ),
                         ),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: Dimens.padding.p6,
-                          vertical: Dimens.padding.p3,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         child: Text(
-                          agreement.getStatusText(context),
-                          style: context.typo.bodySmall.copyWith(
-                            color: agreement.getStatusTextColor(context),
-                          ),
+                          agreement.getStatusText(context, me: user?.id),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.3, color: agreement.getStatusTextColor(context)),
                         ),
                       ),
                     ),
@@ -129,52 +120,32 @@ class AgreementCard extends ConsumerWidget {
       ],
     );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Material(
-          color: useCardStyle ? context.color.white : context.color.transparent,
-          borderRadius: BorderRadius.circular(Dimens.radius.r8),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              if ((agreement.status == AgreementStatus.awaitingRecipient ||
-                      agreement.status == AgreementStatus.awaitingFunding) &&
-                  agreement.initiator?.id != user?.id) {
-                AcceptAgreementRoute(
-                  shortCode: agreement.shortCode,
-                ).push(context);
-              } else {
-                AgreementDetailsRoute(
-                  id: agreement.id!,
-                  $extra: agreement,
-                ).go(context);
-              }
-            },
-            child: Padding(
-              padding: useCardStyle
-                  ? EdgeInsets.all(Dimens.padding.p12)
-                  : EdgeInsets.zero,
-              child: content,
-            ),
-          ),
-        ),
-        if (!isLast) ...[
-          Gap(Dimens.spacing.sp16),
-          Row(
-            children: [
-              Gap(Dimens.spacing.sp58),
-              Expanded(
-                child: Divider(
-                  color: context.color.outline,
-                  thickness: Dimens.size.s1,
-                  height: Dimens.size.s1,
-                ),
-              ),
+    void open() {
+      if (agreementUsesAcceptanceRoute(agreement, user?.id)) {
+        AcceptAgreementRoute(shortCode: agreement.shortCode).push(context);
+      } else {
+        AgreementDetailsRoute(id: agreement.id!, $extra: agreement).go(context);
+      }
+    }
+
+    // Prototype card: white, 12px radius, hairline border, progress inside the card.
+    return Material(
+      color: context.color.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: AppColors.surfaceSoft)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            content,
+            if (agreement.disbursementType == DisbursementType.milestones) ...[
+              const Gap(10),
+              AgreementMilestoneProgress(agreement: agreement, compact: true),
             ],
-          ),
-        ],
-      ],
+          ]),
+        ),
+      ),
     );
   }
 }

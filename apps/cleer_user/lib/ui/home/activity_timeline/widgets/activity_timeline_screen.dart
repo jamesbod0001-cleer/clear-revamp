@@ -1,3 +1,9 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/activity/activity_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -14,15 +20,46 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 
-class ActivityTimelineScreen extends ConsumerWidget {
+class ActivityTimelineScreen extends HookConsumerWidget {
   const ActivityTimelineScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final guest = ref.watch(guestModeProvider);
+    // Opening a preview must not attempt authenticated read-status mutations.
+    useEffect(() {
+      if (guest) return null;
+      markActivitiesRead(
+        ref.read(growthRepositoryProvider),
+      ).then((_) => ref.invalidate(userActivitiesProvider)).catchError((_) {});
+      return null;
+    }, [guest]);
 
     final user = ref.watch(userProfileProvider).value;
     final activitiesState = ref.watch(userActivitiesProvider);
+    final loadMoreFailed = useState(false);
+    Future<void> loadMore() async {
+      final loaded = await ref.read(userActivitiesProvider.notifier).loadMore();
+      if (context.mounted) loadMoreFailed.value = !loaded;
+    }
+
+    Future<void> markAllRead() async {
+      try {
+        await markActivitiesRead(ref.read(growthRepositoryProvider));
+        ref.invalidate(userActivitiesProvider);
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      }
+    }
+
+    final markAllReadAction = GestureDetector(
+      onTap: guest ? null : markAllRead,
+      child: Text(
+        tr.markAllRead,
+        style: context.typo.labelMedium.copyWith(color: context.color.blue700),
+      ),
+    );
 
     return AppOfflineBannerWrapper(
       child: Scaffold(
@@ -37,9 +74,20 @@ class ActivityTimelineScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Gap(Dimens.spacing.sp12),
-                    const AppBackButton(),
-                    Gap(Dimens.spacing.sp24),
-                    Text(l10n.activityTimeline),
+                    Row(
+                      children: [
+                        const AppBackButton(),
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              tr.activityTitle,
+                              style: context.typo.titleMedium,
+                            ),
+                          ),
+                        ),
+                        markAllReadAction,
+                      ],
+                    ),
                   ],
                 )
               : Container(
@@ -58,14 +106,21 @@ class ActivityTimelineScreen extends ConsumerWidget {
                             ? l10n.activityTimeline
                             : l10n.activity,
                       ),
-                      UserProfilePill(
-                        profile: user,
-                        // onTap: () => ProfileRoute().go(context),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          markAllReadAction,
+                          Gap(Dimens.spacing.sp12),
+                          UserProfilePill(
+                            profile: user,
+                            // onTap: () => ProfileRoute().go(context),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-          toolbarHeight: context.isMobile ? 102 : Dimens.size.s72,
+          toolbarHeight: context.isMobile ? 68 : Dimens.size.s72,
         ),
         body: activitiesState.when(
           skipLoadingOnReload: true,
@@ -107,9 +162,10 @@ class ActivityTimelineScreen extends ConsumerWidget {
 
             return NotificationListener<ScrollNotification>(
               onNotification: (ScrollNotification scrollInfo) {
-                if (scrollInfo.metrics.pixels >=
-                    scrollInfo.metrics.maxScrollExtent - 200) {
-                  ref.read(userActivitiesProvider.notifier).loadMore();
+                if (!loadMoreFailed.value &&
+                    scrollInfo.metrics.pixels >=
+                        scrollInfo.metrics.maxScrollExtent - 200) {
+                  loadMore();
                 }
                 return false;
               },
@@ -118,9 +174,7 @@ class ActivityTimelineScreen extends ConsumerWidget {
                   SliverPadding(
                     padding: Dimens.of(context).edgeInsetsScreenHorizontal
                         .copyWith(
-                          top: context.isMobile
-                              ? Dimens.padding.p36
-                              : Dimens.padding.p32,
+                          top: Dimens.padding.p16,
                           bottom: Dimens.padding.p20,
                         ),
                     sliver: MultiSliver(
@@ -129,7 +183,17 @@ class ActivityTimelineScreen extends ConsumerWidget {
 
                         if (activitiesState.value?.hasNextPage == true)
                           SliverToBoxAdapter(
-                            child: ActivityCardSkeletonList(itemCount: 2),
+                            child: loadMoreFailed.value
+                                ? Center(
+                                    child: TextButton(
+                                      onPressed: () {
+                                        loadMoreFailed.value = false;
+                                        loadMore();
+                                      },
+                                      child: Text(tr.activityLoadMoreFailed),
+                                    ),
+                                  )
+                                : ActivityCardSkeletonList(itemCount: 2),
                           ),
                       ],
                     ),
@@ -178,15 +242,15 @@ class ActivityTimelineScreen extends ConsumerWidget {
 
   /// Determines the string to use for the section header
   String _getDateHeader(DateTime? date) {
-    if (date == null) return 'Unknown';
+    if (date == null) return tr.unknown;
 
     final now = DateTime.now();
     final todayMidnight = DateTime(now.year, now.month, now.day);
     final activityMidnight = DateTime(date.year, date.month, date.day);
     final daysDifference = todayMidnight.difference(activityMidnight).inDays;
 
-    if (daysDifference == 0) return 'Today';
-    if (daysDifference == 1) return 'Yesterday';
+    if (daysDifference == 0) return tr.today;
+    if (daysDifference == 1) return tr.yesterday;
     if (now.year == date.year) {
       return DateFormat('MMM d').format(date); // e.g., "Oct 12"
     }
@@ -208,13 +272,15 @@ class ActivityTimelineScreen extends ConsumerWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.only(
-              top: slivers.isEmpty ? 0 : Dimens.padding.p40,
+              top: slivers.isEmpty ? 0 : Dimens.padding.p16,
               bottom: Dimens.padding.p16,
             ),
             child: Text(
-              groupName,
-              style: context.typo.titleSmall.copyWith(
-                color: context.color.grey600,
+              groupName.toUpperCase(),
+              style: context.typo.labelSmall.copyWith(
+                color: context.color.grey500,
+                letterSpacing: .8,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -225,8 +291,13 @@ class ActivityTimelineScreen extends ConsumerWidget {
         SliverList(
           delegate: SliverChildBuilderDelegate((context, index) {
             return Padding(
-              padding: EdgeInsets.only(bottom: Dimens.padding.p28),
-              child: ActivityCard(activity: groupItems[index]),
+              padding: EdgeInsets.only(bottom: Dimens.padding.p20),
+              child: ActivityCard(
+                activity: groupItems[index],
+                onTap: () => ActivityDetailRoute(
+                  id: groupItems[index].id!,
+                ).push(context),
+              ),
             );
           }, childCount: groupItems.length),
         ),

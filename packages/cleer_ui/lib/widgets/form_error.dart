@@ -3,7 +3,7 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_core/utils/constants.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class FormError extends StatelessWidget {
   const FormError({
@@ -32,7 +32,7 @@ class FormError extends StatelessWidget {
               child: Row(
                 children: [
                   PhosphorIcon(
-                    PhosphorIcons.warning(.bold),
+                    PhosphorIconsBold.warning,
                     color: context.color.error,
                     size: Dimens.size.s16,
                   ),

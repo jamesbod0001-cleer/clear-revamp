@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:amplify_storage_s3/amplify_storage_s3.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -20,7 +21,11 @@ class AmplifyStorageServiceClient {
 
   Future<String> uploadFile(UploadFileRequest request) async {
     final uploadOperation = _amplifyStorage.uploadFile(
-      localFile: AWSFile.fromPath(request.file.path),
+      // A browser has no file path (an XFile there is a blob URL), so web uploads must send the bytes. KYC always does,
+      // as before; the phone app reads other files from disk, which avoids loading large videos into memory.
+      localFile: kIsWeb || request.path.startsWith('kyc/')
+          ? AWSFile.fromData(await request.file.readAsBytes(), name: request.file.name, contentType: request.file.mimeType)
+          : AWSFile.fromPath(request.file.path),
       path: StoragePath.fromString(request.path),
       onProgress: (progress) =>
           request.onProgress?.call(progress.fractionCompleted),
