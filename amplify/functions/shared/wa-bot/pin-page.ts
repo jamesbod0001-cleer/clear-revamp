@@ -10,9 +10,12 @@ import type { WaStore } from './store';
  */
 type Row = Record<string, any>;
 export interface PinPageDeps {
-  store: Pick<WaStore, 'pinToken' | 'pinTokenTry' | 'usePinToken' | 'isChatAccount'>;
+  store: Pick<WaStore, 'pinToken' | 'pinTokenTry' | 'usePinToken' | 'isChatAccount' | 'newPinCode' | 'usePinCode'>;
   deal(id: string): Promise<Row | null>;
   pin(userId: string): Promise<{ hasPin: boolean; locked: boolean }>;
+  /** The phone number on the Cleer account (E.164), where the code for a first PIN is texted. */
+  phone(userId: string): Promise<string | null>;
+  sms(to: string, text: string): Promise<void>;
   /** Runs a client-write action as the customer. Throws "CODE|message" on refusal, as in the app. */
   asUser(userId: string, action: 'setPin' | 'releaseFunds', input: Record<string, unknown>): Promise<unknown>;
   /** Tells the customer in WhatsApp that it went through. */
@@ -28,7 +31,11 @@ const EXPIRED = 'This link has expired or was already used.';
 const DONE = new Set(['PROCESSING_RELEASE', 'RELEASED']);
 
 export type PinView = { action: 'release'; shortCode: string; item: string; amount: string; step: 'enter' | 'create' | 'password' | 'done';
-  locked?: boolean; appLink?: string; chatLink?: string };
+  locked?: boolean; appLink?: string; chatLink?: string; codeTo?: string; codeSent?: boolean };
+
+/** Texts sent for a first PIN, per account per hour. */
+export const PIN_CODE_SENDS_PER_HOUR = 3;
+const masked = (p: string) => (p.length > 7 ? `${p.slice(0, 7)} ••• ${p.slice(-4)}` : '••••');
 
 export async function waPinAction(token: string, action: string, payload: Row, d: PinPageDeps): Promise<PinView> {
   if (!(await d.limit('waPinPage', createHash('sha256').update(String(token)).digest('hex').slice(0, 32), 30, 600))) fail('TOO_MANY', 'Too many tries. Please wait a few minutes.');
@@ -42,12 +49,24 @@ export async function waPinAction(token: string, action: string, payload: Row, d
   if (deal!.status !== 'READY_FOR_RELEASE') fail('NOT_AVAILABLE', 'This payment can’t be released right now. Go back to WhatsApp to see the deal.');
 
   const pin = await d.pin(t!.userId);
-  // Accounts made in chat have no password, so their first PIN is set here. Any other account without a PIN confirms
-  // with its Cleer password, exactly as the app's release does (a WhatsApp link alone never gives it a first PIN).
+  // Accounts made in chat have no password, so their first PIN is set here, with a code texted to the account's phone:
+  // someone who has only the WhatsApp chat (say a WhatsApp Web session left open) can't set it. Any other account
+  // without a PIN confirms with its Cleer password, exactly as the app's release does (a WhatsApp link alone never
+  // gives it a first PIN).
   const step = pin.hasPin ? 'enter' : await d.store.isChatAccount(t!.userId) ? 'create' : 'password';
+  const phone = step === 'create' ? await d.phone(t!.userId) : null;
   const view: PinView = { ...base, step, locked: pin.locked,
-    ...(step === 'password' ? { appLink: new URL(`/agreements/details/${deal!.id}?action=release`, d.webBase).href } : {}) };
+    ...(step === 'password' ? { appLink: new URL(`/agreements/details/${deal!.id}?action=release`, d.webBase).href } : {}),
+    ...(phone ? { codeTo: masked(phone) } : {}) };
   if (action === 'view') return view;
+  if (action === 'sendCode') {
+    if (step !== 'create') fail('UNKNOWN_ACTION', 'Refresh the page and try again.');
+    if (!phone) fail('NO_PHONE', 'There’s no phone number on your Cleer account. Go back to WhatsApp and reply AGENT.');
+    if (!(await d.limit('waPinCode', t!.userId, PIN_CODE_SENDS_PER_HOUR, 3600))) fail('TOO_MANY', 'Too many codes. Try again in an hour.');
+    const code = await d.store.newPinCode(t!.userId);
+    await d.sms(phone!, `Your Cleer code is ${code}. Use it to set your Cleer PIN. It expires in 10 minutes. Never share it, not even with Cleer staff.`);
+    return { ...view, codeSent: true };
+  }
   if (action !== 'release') fail('UNKNOWN_ACTION', 'Refresh the page and try again.');
 
   const proof: Record<string, unknown> = {};
@@ -60,6 +79,12 @@ export async function waPinAction(token: string, action: string, payload: Row, d
     if (!/^\d{6}$/.test(entered)) fail('PIN_INVALID', 'Enter your 6-digit Cleer PIN.');
     if (step === 'create') {
       if (payload?.confirm !== entered) fail('PIN_MISMATCH', 'The two PINs don’t match. Try again.');
+      const code = typeof payload?.code === 'string' ? payload.code : '';
+      if (!/^\d{6}$/.test(code)) fail('CODE_REQUIRED', 'Enter the 6-digit code we texted you.');
+      if (!(await d.store.usePinCode(t!.userId, code))) {
+        await d.store.pinTokenTry(String(token));
+        fail('CODE_WRONG', 'That code isn’t right or has expired. Check the text, or send a new code.');
+      }
       await d.asUser(t!.userId, 'setPin', { pin: entered });
     }
     proof.pin = entered;

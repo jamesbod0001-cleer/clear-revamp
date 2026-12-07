@@ -15,7 +15,10 @@ function fakeDb() {
   return { rows, async send(c: any) {
     const i = c.input;
     if (c instanceof GetCommand) return { Item: rows.get(i.Key.id) };
-    if (c instanceof DeleteCommand) { rows.delete(i.Key.id); return {}; }
+    if (c instanceof DeleteCommand) {
+      if (i.ConditionExpression === 'codeHash = :h' && rows.get(i.Key.id)?.codeHash !== i.ExpressionAttributeValues[':h']) throw conditionFails();
+      rows.delete(i.Key.id); return {};
+    }
     if (c instanceof PutCommand) {
       if (i.ConditionExpression === 'attribute_not_exists(id)' && rows.has(i.Item.id)) throw conditionFails();
       rows.set(i.Item.id, { ...i.Item }); return {};
@@ -23,6 +26,11 @@ function fakeDb() {
     if (c instanceof UpdateCommand) {
       const old = rows.get(i.Key.id);
       if (i.UpdateExpression === 'ADD tries :one') { if (!old) throw conditionFails(); old.tries = (old.tries ?? 0) + 1; return {}; }
+      if (i.UpdateExpression === 'ADD attempts :one') {
+        const v = i.ExpressionAttributeValues;
+        if (!old?.codeHash || !(old.attempts < v[':max']) || !(old.expiresAt > v[':t'])) throw conditionFails();
+        old.attempts += 1; return {};
+      }
       if (!old || old.usedAt || !(old.expiresAt > i.ExpressionAttributeValues[':t'])) throw conditionFails();
       const next = { ...old, usedAt: i.ExpressionAttributeValues[':now'], usedBy: i.ExpressionAttributeValues[':u'] };
       rows.set(i.Key.id, next); return { Attributes: next };
@@ -432,14 +440,16 @@ test('with the PIN page on, Confirm & release sends a one-time /w/pin link bound
   assert.equal(await h.store.pinToken(token!), null, '10 minutes only');
 });
 
+const ACCOUNT_PHONE = '+2348031234567';
 function pinPage(over: { hasPin?: boolean; chat?: boolean; status?: string; buyer?: string } = {}) {
   const h = harness();
   const d = deal({ status: over.status ?? 'READY_FOR_RELEASE', senderId: over.buyer ?? USER });
-  const calls: any[] = []; const done: any[] = [];
+  const calls: any[] = []; const done: any[] = []; const texts: [string, string][] = [];
   let hasPin = over.hasPin ?? true; const PIN = '482913';
   const deps: PinPageDeps = {
     store: h.store, deal: async id => id === d.id ? d : null,
     pin: async () => ({ hasPin, locked: false }),
+    phone: async u => (u === USER ? ACCOUNT_PHONE : null), sms: async (to, text) => { texts.push([to, text]); },
     asUser: async (u, action, input) => {
       calls.push([u, action, input]);
       if (action === 'setPin') { if (hasPin) throw new Error('PIN_CURRENT_REQUIRED|Enter your current PIN to change it.'); hasPin = true; return { set: true }; }
@@ -450,7 +460,8 @@ function pinPage(over: { hasPin?: boolean; chat?: boolean; status?: string; buye
     webBase: 'https://testing.cleerpayments.com', chatNumber: '2348000000001',
   };
   const mk = async () => { if (over.chat) await h.store.markChatAccount(USER); return h.store.newPinToken(NUMBER, USER, 'release', d.id); };
-  return { h, d, deps, calls, done, mk, PIN };
+  const lastCode = () => texts.at(-1)?.[1].match(/\b(\d{6})\b/)?.[1] ?? '';
+  return { h, d, deps, calls, done, mk, PIN, texts, lastCode };
 }
 
 test('PIN page: the PIN goes to the app’s own releaseFunds as the customer; the link works once and wrong PINs use it up', async () => {
@@ -475,9 +486,12 @@ test('PIN page: the PIN goes to the app’s own releaseFunds as the customer; th
 test('PIN page: a chat-made account sets its first PIN here; any other account without a PIN confirms with its password, as in the app', async () => {
   const chat = pinPage({ hasPin: false, chat: true });
   const token = await chat.mk();
-  assert.equal((await waPinAction(token, 'view', {}, chat.deps)).step, 'create');
+  const first = await waPinAction(token, 'view', {}, chat.deps);
+  assert.equal(first.step, 'create');
+  assert.equal(first.codeTo, '+234803 ••• 4567');
   await assert.rejects(waPinAction(token, 'release', { pin: chat.PIN, confirm: '000000' }, chat.deps), /PIN_MISMATCH/);
-  assert.equal((await waPinAction(token, 'release', { pin: chat.PIN, confirm: chat.PIN }, chat.deps)).step, 'done');
+  assert.equal((await waPinAction(token, 'sendCode', {}, chat.deps)).codeSent, true);
+  assert.equal((await waPinAction(token, 'release', { pin: chat.PIN, confirm: chat.PIN, code: chat.lastCode() }, chat.deps)).step, 'done');
   assert.deepEqual(chat.calls.map(c => c[1]), ['setPin', 'releaseFunds']);
 
   const app = pinPage({ hasPin: false });
@@ -489,6 +503,47 @@ test('PIN page: a chat-made account sets its first PIN here; any other account w
   assert.equal(app.calls.length, 0, 'a WhatsApp link never gives an existing account its first PIN');
   await waPinAction(t2, 'release', { password: 'hunter2!' }, { ...app.deps, asUser: async (u, a, i) => { app.calls.push([u, a, i]); return {}; } });
   assert.deepEqual(app.calls, [[USER, 'releaseFunds', { agreementId: app.d.id, password: 'hunter2!' }]]);
+});
+
+test('PIN page: a first PIN needs the code texted to the account’s phone, so the WhatsApp chat alone can’t set it', async () => {
+  const p = pinPage({ hasPin: false, chat: true });
+  const token = await p.mk();
+  await assert.rejects(waPinAction(token, 'release', { pin: p.PIN, confirm: p.PIN }, p.deps), /CODE_REQUIRED/);
+  await waPinAction(token, 'sendCode', {}, p.deps);
+  assert.equal(p.texts.length, 1);
+  assert.equal(p.texts[0][0], ACCOUNT_PHONE, 'texted to the phone on the account, by SMS, not to the chat');
+  assert.match(p.texts[0][1], /^Your Cleer code is \d{6}\. .*Never share it/);
+  const wrong = p.lastCode() === '000000' ? '000001' : '000000';
+  await assert.rejects(waPinAction(token, 'release', { pin: p.PIN, confirm: p.PIN, code: wrong }, p.deps), /CODE_WRONG/);
+  assert.equal(p.calls.length, 0, 'no PIN is set on a wrong code');
+  assert.equal((await p.h.store.pinToken(token))?.tries, 1, 'a wrong code uses up a try on the link');
+  // A newer code replaces the old one.
+  const old = p.lastCode();
+  await waPinAction(token, 'sendCode', {}, p.deps);
+  if (old !== p.lastCode()) await assert.rejects(waPinAction(token, 'release', { pin: p.PIN, confirm: p.PIN, code: old }, p.deps), /CODE_WRONG/);
+  const good = p.lastCode();
+  assert.equal((await waPinAction(token, 'release', { pin: p.PIN, confirm: p.PIN, code: good }, p.deps)).step, 'done');
+  assert.equal(await p.h.store.usePinCode(USER, good), false, 'a code works once');
+
+  // Five wrong codes spend it even if the right one comes next; codes expire after 10 minutes.
+  const q = pinPage({ hasPin: false, chat: true });
+  const code = await q.h.store.newPinCode(USER);
+  const miss = code === '111111' ? '222222' : '111111';
+  for (let i = 0; i < 5; i++) assert.equal(await q.h.store.usePinCode(USER, miss), false);
+  assert.equal(await q.h.store.usePinCode(USER, code), false);
+  const late = await q.h.store.newPinCode(USER);
+  q.h.tick(601);
+  assert.equal(await q.h.store.usePinCode(USER, late), false);
+
+  // Sends are limited, and only the first-PIN step sends at all.
+  const r = pinPage({ hasPin: false, chat: true });
+  const t3 = await r.mk();
+  await assert.rejects(waPinAction(t3, 'sendCode', {}, { ...r.deps, limit: async () => false }), /TOO_MANY/);
+  assert.equal(r.texts.length, 0);
+  await assert.rejects(waPinAction(t3, 'sendCode', {}, { ...r.deps, phone: async () => null }), /NO_PHONE/);
+  const e = pinPage();
+  await assert.rejects(waPinAction(await e.mk(), 'sendCode', {}, e.deps), /UNKNOWN_ACTION/);
+  assert.equal(e.texts.length, 0);
 });
 
 test('PIN page: only the buyer, only while the payment is ready to release', async () => {

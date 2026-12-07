@@ -19,6 +19,12 @@ export const whatsappAssistant = defineFunction({
     WHATSAPP_PIN_PAGE_ENABLED: process.env.WHATSAPP_PIN_PAGE_ENABLED ?? 'false',
     // The Cleer WhatsApp number (digits), for the PIN page's "Back to WhatsApp" button.
     WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_CHAT_NUMBER ?? '',
+    // SMS, for the code that must come with a first PIN set on the PIN page (texted, so the chat alone can't set it).
+    MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
+    MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
+    MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
+    MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
+    MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
     WHATSAPP_SUPPORT_ENABLED: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? 'true' : 'false',
     WHATSAPP_API_KEY: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('WHATSAPP_API_KEY') : '',
     PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE ?? '',

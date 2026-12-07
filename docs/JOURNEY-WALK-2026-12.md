@@ -146,3 +146,20 @@ Run on testing after the backend deploy: 69 checks passed and 2 failed, across c
 - **Core: "Buyer dispute blocks release and assigns seller" failed.** The buyer opens a dispute, but the reply no longer includes who must respond. This arrived with another session's privacy change in the same deploy (each person now reads only their own account record). That session has been told. Disputes were not changed in this pass.
 - **Delivery fee: "Send funds: priced while creating the deal…" failed** with "Your account can transact ₦10,000 in total and has ₦5,000 left." The test buyer is an unverified account and ran out of its limit partway through the run. The cause is not confirmed: it may be the test using more of the limit than before, or a real change in how the limit counts. It needs a look before launch.
 - The price-rise check now passes under the new rule: the buyer is never asked for more.
+
+## Update, 7 December 2026: "fix all"
+
+On testing: backend 17:38 UTC, web job 123. Tested on this computer first (all suites, a local backend build, and a signed-in walk of the locally built app). Automated journeys on testing after the deploy: **75 passed, 0 failed** (core 28, delivery 14, rider payments 9, delivery fee 19, payout name 5). Both failures from 6 December are gone: the dispute reply was fixed by the session that caused it, and the delivery-fee failure was the test using up an unverified account's limit (the test now verifies its buyer first; no counting fault).
+
+Added in this update:
+- **Payout bank charge** taken from the seller's payout (₦10 up to ₦5,000 sent, ₦25 up to ₦50,000, ₦50 above), shown as its own row so "You receive" is what arrives. A payout too small to cover it is held for staff.
+- **Fee on refunds:** the seller's doing (declined a paid deal, sold out) means a full refund to the buyer and the fee taken from the seller's next payout. Otherwise the refund is less the payment fee.
+- **Services and stages** are no longer paid by date alone. The timer starts when the seller marks the work done; a passed date sends each side one note.
+- **New-bank hold** of 24 hours for every payout bank added from 7 December 2026.
+- **Unused delivery money** returned to a buyer is net of the bank charge.
+- **Screens:** gap under the deal header fixed; status pill says "Waiting for payment / seller / buyer / you"; payout-bank chooser hidden until the deal is open; Ava hidden on the pay page; "On its way" in the timeline; old package cards checked.
+- **Languages:** Yoruba, Igbo, Hausa and Pidgin updated to the new wording (about 440 strings each, 98 in Pidgin). Not yet checked by a native speaker.
+
+Judgement calls made, open to change: the bank-charge tier is by the amount sent; the charge also comes off a buyer's share of a split dispute; "sold out" is charged to the seller; the new-bank hold starts from 7 December.
+
+Still open: the compliance check on "held by Cleer"; Flutterwave's real rates and caps; foreign cards through the normal card option; chargebacks; a native-speaker check of the four languages; the own-rider label on the seller's price card (needs the delivery choice added to the link preview); referral withdrawals and the ₦50 bank-check return still carry no bank charge.

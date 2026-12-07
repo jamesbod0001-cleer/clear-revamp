@@ -57,6 +57,8 @@ class WhatsAppPinScreen extends HookWidget {
     final pin = useTextEditingController();
     final confirm = useTextEditingController();
     final password = useTextEditingController();
+    final code = useTextEditingController();
+    useListenable(code);
     useListenable(pin);
     useListenable(confirm);
     useListenable(password);
@@ -70,6 +72,7 @@ class WhatsAppPinScreen extends HookWidget {
         error.value = e.message;
         deadLink.value = const {'EXPIRED', 'NOT_AVAILABLE'}.contains(e.code);
         if (e.code == 'PIN_WRONG' || e.code == 'PIN_MISMATCH' || e.code == 'REAUTH_FAILED') { pin.clear(); confirm.clear(); password.clear(); }
+        if (e.code == 'CODE_WRONG') code.clear();
       } catch (_) {
         error.value = tr.somethingWentWrongPleaseTryAgain;
       } finally {
@@ -82,20 +85,24 @@ class WhatsAppPinScreen extends HookWidget {
     final v = view.value;
     final step = v?['step'] as String?;
     final chatLink = v?['chatLink'] as String?;
+    // Kept once a code is sent, so a later refusal (which leaves the view as it was) still shows "Send a new code".
+    final codeSent = useState(false);
+    if (v?['codeSent'] == true) codeSent.value = true;
 
-    Widget digits(TextEditingController c, String? label, {bool autofocus = false, bool enabled = true, Key? key}) => TextField(
+    // A PIN is hidden and never autofilled; the texted code is shown and may be filled from the SMS.
+    Widget digits(TextEditingController c, String? label, {bool autofocus = false, bool enabled = true, Key? key, bool oneTimeCode = false}) => TextField(
           key: key,
           controller: c,
           enabled: enabled,
           autofocus: autofocus,
-          obscureText: true,
+          obscureText: !oneTimeCode,
           enableSuggestions: false,
           autocorrect: false,
           keyboardType: TextInputType.number,
           textAlign: TextAlign.center,
           maxLength: 6,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          autofillHints: const [],
+          autofillHints: oneTimeCode ? const [AutofillHints.oneTimeCode] : const [],
           style: const TextStyle(fontSize: 26, letterSpacing: 14, fontWeight: FontWeight.w600),
           decoration: InputDecoration(labelText: label, counterText: '', filled: true, fillColor: Colors.white,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
@@ -142,13 +149,13 @@ class WhatsAppPinScreen extends HookWidget {
     } else {
       final locked = v['locked'] == true && step == 'enter';
       final ready = switch (step) {
-        'create' => pin.text.length == 6 && confirm.text.length == 6,
+        'create' => pin.text.length == 6 && confirm.text.length == 6 && code.text.length == 6,
         'password' => password.text.isNotEmpty,
         _ => pin.text.length == 6,
       };
       void submit() {
         if (!ready || busy.value || locked) return;
-        run('release', step == 'password' ? {'password': password.text} : {'pin': pin.text, if (step == 'create') 'confirm': confirm.text});
+        run('release', step == 'password' ? {'password': password.text} : {'pin': pin.text, if (step == 'create') ...{'confirm': confirm.text, 'code': code.text}});
       }
 
       body = ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 28), children: [
@@ -178,6 +185,25 @@ class WhatsAppPinScreen extends HookWidget {
           digits(pin, tr.waPinCreate, autofocus: true, key: const ValueKey('wa-pin-new')),
           const SizedBox(height: 10),
           digits(confirm, tr.waPinConfirm, key: const ValueKey('wa-pin-confirm')),
+          const SizedBox(height: 20),
+          Text(tr.waPinCodeTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(v['codeTo'] is String ? tr.waPinCodeHelp(v['codeTo'] as String) : tr.waPinCodeHelpNoPhone,
+              style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const ValueKey('wa-pin-send-code'),
+            onPressed: busy.value ? null : () => run('sendCode'),
+            icon: const PhosphorIcon(PhosphorIconsBold.chatText, size: 18),
+            label: Text(codeSent.value ? tr.waPinResendCode : tr.waPinSendCode),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+          ),
+          if (codeSent.value) ...[
+            const SizedBox(height: 6),
+            Text(tr.waPinCodeSent, style: const TextStyle(fontSize: 12, color: AppColors.success)),
+            const SizedBox(height: 10),
+            digits(code, tr.waPinCodeLabel, key: const ValueKey('wa-pin-code'), oneTimeCode: true),
+          ],
         ] else if (step == 'password') ...[
           Text(tr.waPinPassword, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
