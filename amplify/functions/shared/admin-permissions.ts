@@ -1,21 +1,27 @@
 /** Server-side source of truth for admin roles. The admin console mirrors this for UI only. */
 export type Role = 'SUPER_ADMIN' | 'SUPERVISOR' | 'SUPPORT_AGENT' | 'RISK_ANALYST' | 'FINANCE_OPS';
 export type Permission =
-  | 'customers.read' | 'support.reply' | 'account.actions' | 'kyc.review' | 'dispute.decide' | 'refund.issue' | 'payout.retry'
+  | 'customers.read' | 'account.access' | 'support.reply' | 'account.actions' | 'kyc.review' | 'dispute.decide' | 'refund.issue' | 'payout.retry'
   | 'risk.manage' | 'delivery.manage' | 'team.manage' | 'role.change' | 'data.export' | 'pii.reveal' | 'audit.read' | 'access.request';
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  SUPER_ADMIN: ['customers.read', 'support.reply', 'account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'payout.retry', 'risk.manage', 'delivery.manage', 'team.manage', 'role.change', 'data.export', 'pii.reveal', 'audit.read'],
-  SUPERVISOR: ['customers.read', 'support.reply', 'account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'delivery.manage', 'team.manage', 'pii.reveal', 'audit.read'],
-  SUPPORT_AGENT: ['customers.read', 'support.reply', 'delivery.manage'],
-  RISK_ANALYST: ['customers.read', 'account.actions', 'kyc.review', 'risk.manage', 'pii.reveal'],
+  SUPER_ADMIN: ['customers.read', 'account.access', 'support.reply', 'account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'payout.retry', 'risk.manage', 'delivery.manage', 'team.manage', 'role.change', 'data.export', 'pii.reveal', 'audit.read'],
+  SUPERVISOR: ['customers.read', 'account.access', 'support.reply', 'account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'delivery.manage', 'team.manage', 'pii.reveal', 'audit.read'],
+  SUPPORT_AGENT: ['customers.read', 'account.access', 'support.reply', 'delivery.manage'],
+  RISK_ANALYST: ['customers.read', 'account.access', 'account.actions', 'kyc.review', 'risk.manage', 'pii.reveal'],
   FINANCE_OPS: ['customers.read', 'refund.issue', 'payout.retry', 'data.export'],
 };
 
 /** Actions that always require a second admin's approval (four-eyes), regardless of role. */
 export const DUAL_APPROVAL = new Set(['staff.role.change', 'staff.permission.override', 'data.export', 'user.unfreeze', 'staff.deactivate']);
 DUAL_APPROVAL.add('security.configure');
+// Clearing two-step sign-in or removing a verified identity are account-takeover and fraud paths: always four-eyes.
+DUAL_APPROVAL.add('access.clearMfa');
+DUAL_APPROVAL.add('identity.revoke');
+DUAL_APPROVAL.add('kyb.revoke');
 DUAL_APPROVAL.add('staff.linkCustomer');
+// Accepting a bank name that failed the automatic check decides who is paid: always four-eyes.
+DUAL_APPROVAL.add('payout.acceptName');
 DUAL_APPROVAL.add('dataExport.fulfil');
 
 export function roleOf(groups: string[]): Role | null {

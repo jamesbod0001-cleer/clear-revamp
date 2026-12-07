@@ -66,13 +66,20 @@ export function isSilent(wav: Buffer): boolean {
   return spread / mean < 0.15;
 }
 
+/** Words spoken in the recording, or '' when nothing was heard. See hearSpeech. */
+export async function transcribeSpeech(audio: unknown, who: { sub?: string; ip?: string | null }, transcribe: Transcriber = voxtral, limit = withinRateLimit): Promise<string> {
+  return (await hearSpeech(audio, who, transcribe, limit)).text;
+}
+
 /**
  * Words spoken in the recording. `who` is the signed-in user, or an IP for signed-out visitors.
  * Limits: per person, per IP, and a daily total, so the mic can't be used to run up a bill.
+ * When the two wordings disagree the best guess still comes back, marked unsure, so the person can correct it
+ * instead of being told nothing was heard. Real voices with accents and background noise disagree often.
  */
-export async function transcribeSpeech(audio: unknown, who: { sub?: string; ip?: string | null }, transcribe: Transcriber = voxtral, limit = withinRateLimit): Promise<string> {
+export async function hearSpeech(audio: unknown, who: { sub?: string; ip?: string | null }, transcribe: Transcriber = voxtral, limit = withinRateLimit): Promise<{ text: string; unsure: boolean }> {
   const wav = decodeWav(audio);
-  if (isSilent(wav)) return '';
+  if (isSilent(wav)) return { text: '', unsure: false };
   const allowed = who.sub
     ? await limit('speechUser', who.sub, SPEECH.perUserDay, 86_400)
     : !!who.ip && await limit('speechIp', who.ip, SPEECH.perIpHour, 3600);
@@ -86,8 +93,10 @@ export async function transcribeSpeech(audio: unknown, who: { sub?: string; ip?:
     fail('VOICE_UNAVAILABLE', 'We couldn’t hear that. Try again or type instead.');
   }
   const [first, second] = heard.map(tidyTranscript);
-  if (!first || !second || !sameWords(first, second)) return '';
-  return first;
+  if (first && second && sameWords(first, second)) return { text: first, unsure: false };
+  // Invented text from noise tends to be a long sentence, while a search is a few words, so the shorter one is the guess.
+  const guesses = [first, second].filter(Boolean).sort((a, b) => a.split(' ').length - b.split(' ').length);
+  return { text: guesses[0] ?? '', unsure: !!guesses[0] };
 }
 
 /** The transcript as plain text, or '' when the reply is the model talking and not the speaker. */

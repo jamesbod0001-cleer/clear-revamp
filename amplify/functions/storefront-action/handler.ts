@@ -1,3 +1,5 @@
+import { cleanPickup } from '../shared/courier-quote';
+import { quoteCommitFields, storedPlace } from '../shared/delivery-commit';
 import { approximateNearbyLocation, geoCellOf } from '../shared/nearby-storefronts';
 import { publicSeller } from '../shared/public-seller';
 import { storefrontCustomers, storefrontSalesFunnel } from '../shared/storefront-customers';
@@ -12,6 +14,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/storefront-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
+import { withinRateLimit } from '../shared/rate-limit';
 import { askQuestion, answerQuestion, hideQuestion, sellerQuestions } from '../shared/listing-questions';
 import { upsertBundle, assertBundleAvailable } from '../shared/storefront-bundles';
 import { bundlePartsOf } from '../shared/storefront-stock';
@@ -21,7 +24,7 @@ import { warmLeads, nudgeLead } from '../shared/warm-leads';
 import { boostInfo, boostListing } from '../shared/listing-boost';
 import { draftListingFromVoice } from '../shared/voice-listing';
 import { transcribeSpeech } from '../shared/speech';
-import { STAFF_STORE_ACTIONS, activeStaff, staffList, staffInvite, staffRemove, myStaffShops, staffRespond, staffOrders } from '../shared/store-staff';
+import { STAFF_STORE_ACTIONS, STAFF_ROLE_REFUSAL, activeStaff, formerStaff, shopForStaff, staffList, staffInvite, staffRemove, staffSetRole, staffLeave, myStaffShops, staffRespond, staffOrders } from '../shared/store-staff';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -51,6 +54,8 @@ async function eligibility(sub: string) {
   return { user: u, r: { eligible: missing.length === 0, ninVerified, completedCount, trustScore, lostDisputes, missing } };
 }
 
+// City is an index key, and the table refuses an empty text for one: a blank city is stored as no city.
+const cityOf = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 60) : '') || null;
 const promoCodeOf = (value: unknown) => String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 /** The live promo for a shop if the buyer typed its code; null otherwise. Never reveals the code. */
 async function livePromo(storefrontId: string, typed: unknown, now: string) {
@@ -77,10 +82,14 @@ export const handler = async (event: any) => {
   let owner = sub;
   if (p.asStoreId) {
     const staff = await activeStaff(client, sub, String(p.asStoreId));
-    if (!staff) fail('FORBIDDEN', 'You’re not on this shop’s team.');
-    if (!STAFF_STORE_ACTIONS[staff.role as 'LISTINGS' | 'SHIPPING']?.has(action)) fail('FORBIDDEN', 'Your role on this shop can’t do this.');
+    if (!staff) {
+      if (['FROZEN', 'CLOSED'].includes(user.accountStatus ?? '')) fail('ACCOUNT_RESTRICTED', 'Your Cleer account is restricted, so you can’t act for a shop right now.');
+      fail('FORBIDDEN', await formerStaff(client, sub, String(p.asStoreId)) ? 'You’re no longer on this shop’s team.' : 'You’re not on this shop’s team.');
+    }
+    if (!STAFF_STORE_ACTIONS[staff.role as 'LISTINGS' | 'SHIPPING']?.has(action)) fail('FORBIDDEN', STAFF_ROLE_REFUSAL);
     const { data: shop } = await client.models.Storefront.get({ id: staff.storefrontId });
-    if (!shop || shop.status === 'SUSPENDED') fail('UNAVAILABLE');
+    if (!shop) fail('NOT_FOUND', 'This shop is no longer on Cleer.');
+    if (shop.status === 'SUSPENDED') fail('SHOP_SUSPENDED', 'Cleer has paused this shop, so its team can’t make changes right now.');
     store = shop as any;
     owner = shop.ownerId;
   }
@@ -90,10 +99,13 @@ export const handler = async (event: any) => {
     case 'staffList': return JSON.stringify(await staffList(client, store));
     case 'staffInvite': return JSON.stringify(await staffInvite(client, sub, store, p, now));
     case 'staffRemove': return JSON.stringify(await staffRemove(client, sub, p));
+    case 'staffSetRole': return JSON.stringify(await staffSetRole(client, sub, p));
+    case 'staffLeave': return JSON.stringify(await staffLeave(client, sub, p));
     case 'myStaffShops': return JSON.stringify(await myStaffShops(client, sub));
     case 'staffRespond': return JSON.stringify(await staffRespond(client, sub, p, now));
     case 'staffOrders': if (owner === sub) fail('FORBIDDEN'); return JSON.stringify(await staffOrders(client, owner));
-    case 'staffShop': if (owner === sub || !store) fail('FORBIDDEN'); return JSON.stringify({ store, listings: (await client.models.Listing.listingsByStorefront({ storefrontId: store.id }, { limit: 200 })).data });
+    // Products staff see the shop's items and only its public details: never the pickup address, map position or counts.
+    case 'staffShop': if (owner === sub || !store) fail('FORBIDDEN'); return JSON.stringify({ store: shopForStaff(store), listings: (await client.models.Listing.listingsByStorefront({ storefrontId: store.id }, { limit: 200 })).data });
     case 'draftListingFromVoice': {
       // A recording is turned into words first; older app versions send the words themselves.
       const text = p.audio ? await transcribeSpeech(p.audio, { sub }) : p.text;
@@ -132,8 +144,10 @@ export const handler = async (event: any) => {
       if (!HANDLE.test(handle) || RESERVED.has(handle)) fail('INVALID_HANDLE', '3–24 letters, numbers or dashes.');
       const { data: taken } = await client.models.Storefront.storefrontByHandle({ handle });
       if (taken.length) fail('HANDLE_TAKEN');
-      const { data } = await client.models.Storefront.create({ ownerId: sub, handle, name: p.name ?? `${user.legalFirstName}'s store`, bio: p.bio, city: p.city, whatsapp: p.whatsapp, instagram: p.instagram, status: 'LIVE', isRegisteredBusiness: user.kycTier === 'BUSINESS', createdAt: now });
-      return JSON.stringify(data);
+      const city = cityOf(p.city);
+      const created = await client.models.Storefront.create({ ownerId: sub, handle, name: p.name ?? `${user.legalFirstName}'s store`, bio: p.bio, ...(city ? { city } : {}), whatsapp: p.whatsapp, instagram: p.instagram, status: 'LIVE', isRegisteredBusiness: user.kycTier === 'BUSINESS', createdAt: now });
+      if (created.errors?.length || !created.data) fail('SAVE_FAILED', 'We could not create your storefront. Please try again.');
+      return JSON.stringify(created.data);
     }
     case 'update': {
       if (!store) fail('NOT_FOUND');
@@ -142,14 +156,26 @@ export const handler = async (event: any) => {
       for (const k of ['deliveryInfo', 'returnsInfo', 'hours', 'bio']) {
         if (typeof patch[k] === 'string') patch[k] = patch[k].trim().slice(0, k === 'bio' ? 500 : 140) || null;
       }
+      if (Object.hasOwn(patch, 'city')) patch.city = cityOf(patch.city);
       if (Object.hasOwn(patch, 'whatsapp')) {
         // Buyers open a WhatsApp chat with this number, so it must be a real international number or nothing.
         const digits = String(patch.whatsapp ?? '').replace(/\D/g, '').replace(/^0/, '234');
         if (digits && !/^[1-9]\d{9,14}$/.test(digits)) fail('INVALID_WHATSAPP', 'Enter your WhatsApp number with the country code.');
         patch.whatsapp = digits ? `+${digits}` : null;
       }
-      const { data } = await client.models.Storefront.update({ id: store.id, ...patch });
-      return JSON.stringify(data);
+      if (Object.hasOwn(p, 'pickupPlace')) {
+        // Couriers collect from here and buyers are quoted from it, so it needs a street, a state and a phone that works.
+        if (p.pickupPlace == null) { patch.pickupPlace = null; patch.courierReady = false; }
+        else {
+          const place = cleanPickup(p.pickupPlace); // the same check couriers need at booking
+          patch.pickupPlace = JSON.stringify(place); patch.courierReady = true;
+          // Also their default for deals outside the shop, so a buyer paying them can be shown a courier price.
+          await client.models.User.update({ id: sub, courierPickup: JSON.stringify(place) } as any);
+        }
+      }
+      const updated = await client.models.Storefront.update({ id: store.id, ...patch });
+      if (updated.errors?.length || !updated.data) fail('SAVE_FAILED', 'We could not save your storefront. Please try again.');
+      return JSON.stringify(updated.data);
     }
     case 'setNearbyLocation': {
       if (!store || store.ownerId !== sub) fail('NOT_FOUND');
@@ -167,8 +193,9 @@ export const handler = async (event: any) => {
       if (!store) fail('NOT_FOUND');
       if (store.status === 'SUSPENDED') fail('SUSPENDED', 'Your storefront was suspended by Cleer. Contact support.');
       if (p.status === 'LIVE' && !r.eligible) fail('NOT_ELIGIBLE', r.missing.join(' · '));
-      const { data } = await client.models.Storefront.update({ id: store.id, status: p.status === 'LIVE' ? 'LIVE' : 'PAUSED' });
-      return JSON.stringify(data);
+      const updated = await client.models.Storefront.update({ id: store.id, status: p.status === 'LIVE' ? 'LIVE' : 'PAUSED' });
+      if (updated.errors?.length || !updated.data) fail('SAVE_FAILED', 'We could not update your storefront. Please try again.');
+      return JSON.stringify(updated.data);
     }
     case 'upsertListing': {
       if (!store) fail('NOT_FOUND');
@@ -212,7 +239,7 @@ export const handler = async (event: any) => {
       await assertListingMedia(client, sub, Array.isArray(p.photos) ? p.photos.map((x: any) => x?.key).filter((k: unknown) => !kept.has(k)) : p.photos);
       const video = Object.hasOwn(p, 'videoKey') ? { videoKey: await checkListingVideo(client, sub, p.videoKey) } : {};
       const fields = { title: p.title, description: p.description, price: p.price, category: p.category ?? 'physical_goods', photos: p.photos, deliveryMethods: p.deliveryMethods ?? ['COURIER', 'MEETUP'],
-        ...(Object.hasOwn(p, 'collection') ? { collection: label(p.collection) } : {}), ...(Object.hasOwn(p, 'tag') ? { tag: label(p.tag) } : {}), ...video };
+        ...(Object.hasOwn(p, 'collection') ? { collection: label(p.collection) } : {}), ...(Object.hasOwn(p, 'tag') ? { tag: label(p.tag) } : {}), ...video, ...parcelFields(p) };
       if (listing) {
         const priceChanged = p.price !== listing.price;
         const categoryChanged = fields.category !== listing.category;
@@ -259,12 +286,24 @@ export const handler = async (event: any) => {
         return JSON.stringify(result.data);
       }
       const { data, errors } = await client.models.Listing.create({
-        ...(startsAt ? { id: `BOOKING-${createHash('sha256').update(`${sub}:${startsAt}`).digest('hex')}`, bookingStartsAt: startsAt } : {}),
+        ...(startsAt ? { id: `BOOKING-${createHash('sha256').update(`${owner}:${startsAt}`).digest('hex')}`, bookingStartsAt: startsAt } : {}),
         storefrontId: store.id, ownerId: owner, ...fields, stock, preOrderDeliveryDate: date,
         active: p.active ?? true, soldCount: 0, createdAt: now,
       });
       if (errors?.length || !data) {
         if (startsAt && errors?.some(e => e.errorType?.includes('ConditionalCheckFailed'))) {
+          // A slot the seller removed and nobody booked is put back, so the time is not lost for good.
+          const id = `BOOKING-${createHash('sha256').update(`${owner}:${startsAt}`).digest('hex')}`;
+          const { data: old } = await client.models.Listing.get({ id });
+          if (old && old.ownerId === owner && old.active === false && old.stock === 1 && !(old.soldCount ?? 0)) {
+            try {
+              await moneyUpdate(client, 'Listing', { id, storefrontId: store.id, ...fields, active: true },
+                { and: [{ active: { eq: false } }, unchanged('stock', 1)] });
+            } catch {
+              fail('SAVE_FAILED', 'We could not save this item. Please try again.');
+            }
+            return JSON.stringify({ ...old, ...fields, active: true });
+          }
           fail('BOOKING_ALREADY_LISTED', 'You already listed an appointment for this time.');
         }
         fail('SAVE_FAILED', 'We could not save this item. Please try again.');
@@ -336,6 +375,8 @@ export const handler = async (event: any) => {
       return JSON.stringify({ ok: true });
     }
     case 'promoCheck': {
+      // The answer says whether a code is real, so guesses are capped.
+      if (!(await withinRateLimit('promoCheck', sub, 30, 3600))) fail('TOO_MANY', 'Too many codes tried. Try again in an hour.');
       const { data: l } = await client.models.Listing.get({ id: p.listingId });
       if (!l || !l.active) fail('UNAVAILABLE');
       if (dropIsLive(l, now)) return JSON.stringify({ valid: false, reason: 'ON_SALE' });
@@ -344,7 +385,8 @@ export const handler = async (event: any) => {
     }
     case 'deleteListing': {
       await mustOwnListing(p.id);
-      await client.models.Listing.update({ id: p.id, active: false });
+      const removed = await client.models.Listing.update({ id: p.id, active: false });
+      if (removed.errors?.length || !removed.data) fail('SAVE_FAILED', 'We could not remove this item. Please try again.');
       return JSON.stringify({ ok: true });
     }
     /** Buyer taps "Buy safely" on a listing → AWAITING_FUNDING agreement. Price is read from the DB, never the client. */
@@ -398,8 +440,14 @@ export const handler = async (event: any) => {
         if (batchDeadline < accepted.payBy) accepted.payBy = batchDeadline;
       }
       const code = crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase();
+      const itemNgn = Math.round(payPrice * quantity * 100) / 100;
+      // A courier price the buyer chose goes on in this same write. If it has expired, no deal is made.
+      const courier = p.quoteToken == null ? {} : quoteCommitFields(env.HANDOVER_CODE_KEY, p.quoteToken, {
+        contexts: [{ k: 'listing', id: l.id, n: quantity }], buyer: sub, seller: l.ownerId, pickup: storedPlace((s as any).pickupPlace), itemNgn,
+        weightKg: Math.round(Number((l as any).weightKg) * quantity * 100) / 100,
+      }).fields;
       const { data: a, errors } = await client.models.Agreement.create({
-        shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: Math.round(payPrice * quantity * 100) / 100, currency: 'NGN', disbursementType: 'ONE_TIME',
+        shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: itemNgn, ...courier, currency: 'NGN', disbursementType: 'ONE_TIME',
         category: l.category,
         description: startsAt
           ? [`${l.title.slice(0, 120)} · ${new Date(startsAt).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' })} WAT`,
@@ -410,7 +458,7 @@ export const handler = async (event: any) => {
         status: 'AWAITING_FUNDING', ...accepted, expectedReleaseDate: deliveryDate ?? undefined,
         // Only set for a booking: the booking index rejects an empty start time, which made every ordinary purchase fail.
         ...(startsAt ? { bookingStartsAt: startsAt } : {}), bookingNoShowPercent: noShowPercent, ...(lateCancelAccepted ? { bookingLateCancelAccepted: true } : {}), storefrontListingId: l.id, storefrontQuantity: quantity, lastUpdatedBy: sub, createdAt: now,
-      });
+      } as any);
       // Logged without personal details, so a failed checkout can be diagnosed.
       if (errors?.length || !a) console.warn('CHECKOUT_CREATE_FAILED', JSON.stringify((errors ?? []).map((e: any) => ({ type: e.errorType, message: String(e.message ?? '').slice(0, 300), path: e.path }))));
       if (errors?.length || !a) fail('CHECKOUT_UNAVAILABLE', 'We could not open checkout. Try again.');
@@ -421,3 +469,20 @@ export const handler = async (event: any) => {
     default: fail('UNKNOWN_ACTION');
   }
 };
+
+/** Packed size of one unit, so a courier can be priced before the buyer pays. Left alone when the form does not send it. */
+function parcelFields(p: any): Record<string, number | null> {
+  const out: Record<string, number | null> = {};
+  if (Object.hasOwn(p, 'weightKg')) {
+    if (p.weightKg == null) out.weightKg = null;
+    else if (typeof p.weightKg !== 'number' || !(p.weightKg >= 0.1 && p.weightKg <= 50)) fail('INVALID_PARCEL', 'Enter the packed weight in kilograms, between 0.1 and 50.');
+    else out.weightKg = Math.round(p.weightKg * 100) / 100;
+  }
+  for (const k of ['lengthCm', 'widthCm', 'heightCm']) {
+    if (!Object.hasOwn(p, k)) continue;
+    if (p[k] == null) out[k] = null;
+    else if (typeof p[k] !== 'number' || !(p[k] >= 1 && p[k] <= 200)) fail('INVALID_PARCEL', 'Enter the parcel length, width and height in centimetres, between 1 and 200.');
+    else out[k] = Math.round(p[k]);
+  }
+  return out;
+}

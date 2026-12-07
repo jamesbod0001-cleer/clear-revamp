@@ -42,7 +42,7 @@ export async function businessBooks(client: any, ownerId: string, month: unknown
     const agreement = agreements.get(p.agreementId);
     const at = p.settledAt ?? p.createdAt;
     const amountKobo = Math.round(Number(p.amount) * 100);
-    if (!agreement || (p.payeeId ?? agreement.recipientId) !== ownerId || agreement.serviceKind === 'RIDER_DELIVERY' ||
+    if (!agreement || (p.payeeId ?? agreement.recipientId) !== ownerId || !!agreement.serviceKind ||
       typeof at !== 'string' || at < from || at >= to || !Number.isSafeInteger(amountKobo) || amountKobo <= 0) return [];
     return [{ at, title: p.payeeId && p.payeeId !== agreement.recipientId ? 'Split payout' : agreement.description || agreement.shortCode, note: agreement.shortCode,
       amount: amountKobo / 100, fee: 0, dateEstimated: !p.settledAt }];

@@ -2,9 +2,9 @@ import { a } from "@aws-amplify/backend"
 
 export const StatusHistory = a.model({
     entityId: a.id().required(),
-    entityType: a.string().required(), // 'AGREEMENT' or 'MILESTONE'
+    entityType: a.string().required(), // Entity whose status changed.
 
-    context: a.string().required(), // 'CORE_STATUS' or 'DELIVERY_STATUS'
+    context: a.string().required(), // Core, delivery, or explicitly labeled legacy snapshot.
 
     oldStatus: a.string(),
     newStatus: a.string().required(),

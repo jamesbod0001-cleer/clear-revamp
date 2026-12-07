@@ -84,3 +84,10 @@ test('caller IP comes from the AWS-appended hop, and the daily cap is configurab
   assert.equal(emailDailyCap({ EMAIL_SIGNUP_DAILY_CAP: '500' }), 500);
   assert.equal(emailDailyCap({ EMAIL_SIGNUP_DAILY_CAP: 'lots' }), 40);
 });
+test('each send reserves the caller address as well as the shared allowance, in one all-or-nothing request', async () => {
+  const f = fixture(), seen: string[][] = [];
+  f.d.reserve = async keys => { seen.push(keys.map(k => k.key.split(':')[0])); };
+  await emailSignup(f.d, 'start', input, '203.0.113.9');
+  const delivery = seen.find(keys => keys.includes('delivery-global-day'))!;
+  assert.ok(delivery.includes('delivery-ip-hour') && delivery.includes('delivery-ip-day'));
+});

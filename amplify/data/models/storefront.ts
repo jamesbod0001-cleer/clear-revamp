@@ -18,6 +18,9 @@ export const Storefront = a.model({
   whatsapp: a.string(),
   instagram: a.string(),
   deliveryInfo: a.string(),   // About tab: how the shop delivers
+  // Where couriers collect from, used to price delivery for buyers. Owner only: never published.
+  pickupPlace: a.json().authorization((allow) => [allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read'])]),
+  courierReady: a.boolean(),  // public: a pickup address is saved, so buyers can be shown courier prices
   returnsInfo: a.string(),
   hours: a.string(),
   status: a.enum(['DRAFT', 'LIVE', 'PAUSED', 'SUSPENDED']),
@@ -65,6 +68,11 @@ export const Listing = a.model({
   preOrderDeliveryDate: a.date(),
   bookingStartsAt: a.datetime(),
   deliveryMethods: a.string().array(),// COURIER | RIDER | BUS | MEETUP
+  // Packed parcel for one unit: needed to price courier delivery before the buyer pays.
+  weightKg: a.float(),
+  lengthCm: a.float(),
+  widthCm: a.float(),
+  heightCm: a.float(),
   active: a.boolean().default(true),
   soldCount: a.integer().default(0),
   createdAt: a.datetime(),
@@ -96,6 +104,34 @@ export const RestockWatch = a.model({
   index('listingId').sortKeys(['requestedAt']).queryField('restockWatchesByListing'),
 ]).authorization(allow => [
   allow.ownerDefinedIn('buyerId').identityClaim('sub').to(['read']),
+]).disableOperations(['subscriptions']);
+
+// "Your requests" on Find a product: the shops (from Google) a buyer asked about an item from their own WhatsApp or
+// phone, and what each answered. Written only by growth-action and the deadline job; the owner may read it.
+export const ProductRequest = a.model({
+  ownerId: a.id().required(),
+  item: a.string().required(),
+  area: a.string(),
+  shops: a.json(),            // [{ key, name, phone, mapUrl, askedAt, state, remindedAt, agreementId, dealAt, dealNudgedAt }]
+  status: a.string().required(), // OPEN | CLOSED
+  closedReason: a.string(),   // FOUND | STOPPED | EXPIRED
+  openedAt: a.datetime().required(),
+  closedAt: a.datetime(),
+  nudgedAt: a.datetime(),
+  version: a.integer(),       // every write checks it, so the buyer and the deadline job never overwrite each other
+  // "Wanted": posted to verified Cleer shops in the buyer's city or state; they answer with offers.
+  wanted: a.boolean(),
+  city: a.string(),
+  state: a.string(),
+  budget: a.integer(),
+  postedAt: a.datetime(),
+  sellersTold: a.integer(),
+  offers: a.json(),           // [{ id, sellerId, storeName, handle, price, note, at, state, agreementId, sellerVerified, sellerCompleted }]
+}).secondaryIndexes(index => [
+  index('ownerId').sortKeys(['openedAt']).queryField('productRequestsByOwner'),
+  index('status').sortKeys(['openedAt']).queryField('productRequestsByStatus'),
+]).authorization(allow => [
+  allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read']),
 ]).disableOperations(['subscriptions']);
 
 // One shop-wide promo code. Kept out of the public Storefront row so only the owner can read it;

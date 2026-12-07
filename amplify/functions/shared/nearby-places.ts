@@ -10,7 +10,8 @@ type PlacesResult = { externalStatus: 'ready' | 'unavailable' | 'disabled' | 'un
 export type PlacesOptions = { location?: { latitude: number; longitude: number } | null; radiusKm?: number | null };
 /** The prototype shows shops outside Cleer when fewer than three Cleer sellers have the item. */
 export const CLEER_SELLERS_ENOUGH = 3;
-const MAX_BUSINESSES = 3;
+// One request to Google costs the same however many shops it returns, so show the buyer a useful number.
+const MAX_BUSINESSES = 10;
 let credential: { id: string; value: string; expires: number } | undefined;
 
 async function placesKey(id: string) {
@@ -22,6 +23,13 @@ async function placesKey(id: string) {
   credential = { id, value, expires: Date.now() + 60_000 };
   return value;
 }
+
+// Google writes Nigerian addresses as "..., Ikeja, Lagos" or "..., Lagos 101233, Ogun State", not always ending in "Nigeria".
+const NIGERIAN_STATES = new Set(['abia', 'adamawa', 'akwa ibom', 'anambra', 'bauchi', 'bayelsa', 'benue', 'borno', 'cross river', 'delta', 'ebonyi', 'edo', 'ekiti', 'enugu', 'gombe', 'imo', 'jigawa', 'kaduna', 'kano', 'katsina', 'kebbi', 'kogi', 'kwara', 'lagos', 'nasarawa', 'niger', 'ogun', 'ondo', 'osun', 'oyo', 'plateau', 'rivers', 'sokoto', 'taraba', 'yobe', 'zamfara', 'fct', 'abuja', 'abuja fct', 'federal capital territory']);
+export const inNigeria = (address: string) => {
+  const last = address.split(',').pop()?.replace(/\d+/g, '').replace(/\bstate\b/gi, '').trim().toLowerCase() ?? '';
+  return last === 'nigeria' || NIGERIAN_STATES.has(last);
+};
 
 const finite = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : null;
 // Nigerian numbers only, so a tel: or WhatsApp link from the app can never dial a premium or foreign line.
@@ -37,7 +45,14 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
   if (sellers.length >= CLEER_SELLERS_ENOUGH) return { externalStatus: 'unneeded', businesses: [] };
   if (!key) return { externalStatus: 'disabled', businesses: [] };
   const location = options.location ?? null;
-  const radiusM = Math.min(50_000, Math.max(1_000, (options.radiusKm ?? 10) * 1000));
+  const radiusKm = location && options.radiusKm ? options.radiusKm : null;
+  // With a radius, Google may only answer from the square around the buyer; shops in its corners are dropped below.
+  const dLat = (radiusKm ?? 0) / 111.2, dLng = location ? dLat / Math.cos(location.latitude * Math.PI / 180) : 0;
+  const area = !location ? {}
+    : radiusKm ? { locationRestriction: { rectangle: {
+        low: { latitude: location.latitude - dLat, longitude: location.longitude - dLng },
+        high: { latitude: location.latitude + dLat, longitude: location.longitude + dLng } } } }
+    : { locationBias: { circle: { center: location, radius: 10_000 } } };
   try {
     const response = await request('https://places.googleapis.com/v1/places:searchText', {
       method: 'POST',
@@ -50,9 +65,10 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
         'X-Goog-FieldMask': 'places.id,places.displayName.text,places.formattedAddress,places.businessStatus,places.location,places.rating,places.userRatingCount,places.currentOpeningHours.openNow,places.internationalPhoneNumber',
       },
       body: JSON.stringify({
-        // A buyer far from any named place sends a location but no city.
-        textQuery: city ? `${product} shops in ${city}, Nigeria` : `${product} shops in Nigeria`, regionCode: 'NG', pageSize: 8,
-        ...(location ? { locationBias: { circle: { center: location, radius: radiusM } } } : {}),
+        // Around a location the place name stays out of the words: it is only the nearest place we know, and naming it
+        // pulled results towards that town instead of where the buyer is.
+        textQuery: location ? `${product} shops` : city ? `${product} shops in ${city}, Nigeria` : `${product} shops in Nigeria`,
+        regionCode: 'NG', pageSize: 20, ...area,
       }),
     });
     if (!response.ok) return { externalStatus: 'unavailable', businesses: [] };
@@ -62,7 +78,7 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
     for (const place of Array.isArray(payload?.places) ? payload.places : []) {
       if (place?.businessStatus !== 'OPERATIONAL' || typeof place.id !== 'string' ||
           typeof place.displayName?.text !== 'string' || typeof place.formattedAddress !== 'string' ||
-          !/\bNigeria\s*$/i.test(place.formattedAddress)) continue;
+          !inNigeria(place.formattedAddress)) continue;
       const name = place.displayName.text.trim();
       const normalized = name.toLowerCase();
       if (!name || seenNames.has(normalized)) continue;
@@ -72,6 +88,7 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
       const latitude = finite(place.location?.latitude), longitude = finite(place.location?.longitude);
       const distance = location && latitude != null && longitude != null
         ? Math.round(distanceKm(location, { latitude, longitude }) * 10) / 10 : null;
+      if (radiusKm != null && (distance == null || distance > radiusKm)) continue;
       businesses.push({
         name, address: place.formattedAddress, mapUrl: maps.toString(),
         phone: phoneOf(place.internationalPhoneNumber),
@@ -79,10 +96,10 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
         openNow: typeof place.currentOpeningHours?.openNow === 'boolean' ? place.currentOpeningHours.openNow : null,
         distanceKm: distance,
       });
-      if (businesses.length >= MAX_BUSINESSES) break;
     }
+    // Closest first, then cut: cutting first could drop a closer shop that Google listed later.
     if (location) businesses.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
-    return { externalStatus: 'ready', businesses };
+    return { externalStatus: 'ready', businesses: businesses.slice(0, MAX_BUSINESSES) };
   } catch {
     return { externalStatus: 'unavailable', businesses: [] };
   }

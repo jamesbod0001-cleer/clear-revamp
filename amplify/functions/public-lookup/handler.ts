@@ -5,13 +5,18 @@ import { publicQuestions } from '../shared/listing-questions';
 import { startLinkOtp } from '../shared/link-otp';
 import { sellerCardFigures } from '../shared/seller-card';
 import { scamCheck } from '../shared/scam-shield';
-import { transcribeSpeech } from '../shared/speech';
+import { hearSpeech } from '../shared/speech';
 import { splitSpokenSearch } from '../shared/voice-search';
 import { runEmailSignup, cleanupEmailSignup } from './email-signup-adapter';
 import { callerIp } from '../shared/email-signup';
+import { withinRateLimit } from '../shared/rate-limit';
 import { retainerPeriod } from '../shared/retainer-period';
 import { signupOtpCapabilities } from '../shared/otp-routing';
 import { paymentCapabilities } from '../shared/payment-capabilities';
+import { riderPodLinkStatus } from '../shared/rider-pod';
+import { usersWithReferralCode } from '../shared/referral-code';
+import { contactHolder } from '../shared/contact-claims';
+import { createHash } from 'node:crypto';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -27,7 +32,7 @@ const fail = (code: string, msg: string): never => { const e = new Error(`${code
 /**
  * publicLookup(kind, params) — API-key query for signed-out pages. Returns only non-sensitive fields.
  *  paymentLink {handle, slug} → link + seller preview (first name + last initial, verified, trust, completed)
- *  verifyLink  {url}          → GENUINE | EXPIRED | REVOKED | NOT_FOUND | NOT_CLEER
+ *  verifyLink  {url}          → GENUINE | EXPIRED | REVOKED | NOT_FOUND | NOT_CLEER (/a /p /s /pod /t /r links)
  * Protect with the WAF rate rule (see HANDOFF v3).
  */
 let numbersCache: { at: number; value: unknown } | null = null;
@@ -44,7 +49,8 @@ export const handler = async (event: any): Promise<string | undefined> => {
       if (!emailMutation) fail('UNKNOWN_KIND', 'Use the email signup mutation.');
       const action = ({ emailSignupStart: 'start', emailSignupConfirm: 'confirm', emailSignupResend: 'resend' } as const)[kind as 'emailSignupStart'];
       const ip = callerIp(event.request?.headers?.['x-forwarded-for']);
-      return JSON.stringify(await runEmailSignup(action, p, ip));
+      return JSON.stringify(await runEmailSignup(action, p, ip, async (email, phone) =>
+        !!(await contactHolder(client, 'EMAIL', email)) || !!(await contactHolder(client, 'PHONE', phone))));
     }
     case 'appConfig':
       return JSON.stringify({ minAppBuild: Number(process.env.MIN_APP_BUILD ?? 0), paymentEnvironment: process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' ? 'live' : 'sandbox', ...paymentCapabilities(), ...signupOtpCapabilities(), paymentsReady: process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod' || process.env.FLW_PAYMENTS_READY === 'true' });
@@ -53,9 +59,16 @@ export const handler = async (event: any): Promise<string | undefined> => {
       if (!numbersCache || numbersCache.at < Date.now() - 5 * 60_000) numbersCache = { at: Date.now(), value: await readPublicNumbers() };
       return JSON.stringify(numbersCache.value);
     }
-    case 'nearbyStorefronts':
+    case 'nearbyStorefronts': {
+      // Each search can cost a paid places lookup and many table reads, and signed-out visitors can call it.
+      const who = event.identity?.sub ?? callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown';
+      if (!(await withinRateLimit('nearbySearch', String(who), 120, 3600))) fail('TOO_MANY', 'Too many searches. Try again in a little while.');
       return JSON.stringify(await nearbySearch(client, p, false));
+    }
+    // storeView counts each open of a live shop page; badgeVisit only those that came from the seller's badge.
+    case 'storeView':
     case 'badgeVisit': {
+      const field = kind === 'storeView' ? 'views' : 'badgeVisits';
       const handle = typeof p.handle === 'string' ? p.handle.toLowerCase() : '';
       if (!/^[a-z0-9-]{3,24}$/.test(handle)) return JSON.stringify({ recorded: false });
       const result = await client.models.Storefront.storefrontByHandle({ handle });
@@ -63,27 +76,27 @@ export const handler = async (event: any): Promise<string | undefined> => {
       if (result.errors?.length || result.data.length !== 1 || store?.status !== 'LIVE') {
         return JSON.stringify({ recorded: false });
       }
-      let count = store.badgeVisits;
+      let count = store[field];
       for (let attempt = 0; attempt < 3; attempt++) {
         const update = await client.graphql({
           query: 'mutation CountBadgeVisit($input: UpdateStorefrontInput!, $condition: ModelStorefrontConditionInput) { updateStorefront(input: $input, condition: $condition) { id } }',
           variables: {
-            input: { id: store.id, badgeVisits: (count ?? 0) + 1 },
+            input: { id: store.id, [field]: (count ?? 0) + 1 },
             condition: { and: [{ status: { eq: 'LIVE' } }, count == null
-              ? { or: [{ badgeVisits: { attributeExists: false } }, { badgeVisits: { attributeType: '_null' } }] }
-              : { badgeVisits: { eq: count } }] },
+              ? { or: [{ [field]: { attributeExists: false } }, { [field]: { attributeType: '_null' } }] }
+              : { [field]: { eq: count } }] },
           },
         }) as any;
         if (update.data?.updateStorefront && !update.errors?.length) return JSON.stringify({ recorded: true });
         const current = await client.models.Storefront.get({ id: store.id });
-        if (current.errors?.length || current.data?.status !== 'LIVE' || current.data.badgeVisits === count) break;
-        count = current.data.badgeVisits;
+        if (current.errors?.length || current.data?.status !== 'LIVE' || current.data[field] === count) break;
+        count = current.data[field];
       }
       return JSON.stringify({ recorded: false });
     }
     case 'voiceSearch': {
-      const text = await transcribeSpeech(p.audio, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null });
-      return JSON.stringify(text.length < 2 ? { text: '', product: '', city: null } : { text, ...splitSpokenSearch(text) });
+      const { text, unsure } = await hearSpeech(p.audio, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null });
+      return JSON.stringify(text.length < 2 ? { text: '', product: '', city: null, unsure: false } : { text, unsure, ...splitSpokenSearch(text) });
     }
     // The free checker at /check, no sign-up.
     case 'scamCheck': return JSON.stringify(await scamCheck(client, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null }, p.q));
@@ -107,8 +120,8 @@ export const handler = async (event: any): Promise<string | undefined> => {
         const who = publicSeller(rater.data)?.name || 'Cleer buyer';
         return { stars: r.stars, tags: (r.tags ?? []).filter(Boolean).slice(0, 4), comment: (r.comment ?? '').slice(0, 280), name: who, date: r.createdAt ? r.createdAt.slice(0, 10) : null };
       }));
-      // Seller card figures. A failure here must not take the shop page down.
-      const card = profile?.active ? await sellerCardFigures(client, store.data[0].ownerId).catch(() => null) : null;
+      // Seller card figures read a year of deals, so only the seller card asks for them. A failure here must not take the page down.
+      const card = p.card === true && profile?.active ? await sellerCardFigures(client, store.data[0].ownerId).catch(() => null) : null;
       return JSON.stringify({
         card,
         profile, available: store.data[0].status === 'LIVE' && profile?.verified === true,
@@ -130,6 +143,8 @@ export const handler = async (event: any): Promise<string | undefined> => {
       if (owner.errors?.length) fail('PROFILE_UNAVAILABLE', 'This seller profile could not be checked.');
       return JSON.stringify({
         id: l.id, title: l.title, slug: l.slug, handle: l.handle, amount: l.amount, monthlyRetainer: l.monthlyRetainer === true,
+        // Only that courier delivery is offered: never the pickup address.
+        deliveryEnabled: (l as any).deliveryEnabled === true && l.amount != null,
         retainerMonth: l.monthlyRetainer === true ? retainerPeriod(new Date().toISOString()).month : null,
         active: l.active && sellerMayAcceptOrders(owner.data), views: l.views, paidCount: l.paidCount,
         seller: publicSeller(owner.data),
@@ -150,8 +165,33 @@ export const handler = async (event: any): Promise<string | undefined> => {
       const path = /^(?:https:\/\/)?[^/?#]+(\/[^?#]*)(?:[?#].*)?$/i.exec(rawLink)?.[1];
       if (url.protocol !== 'https:' || url.username || url.password ||
         (url.host !== host && url.host !== `www.${host}`) || path !== url.pathname) return notCleer();
-      const m = /^\/(a|p|s)\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?$/i.exec(url.pathname);
-      if (!m || !['a', 'p', 's'].includes(m[1]) || (m[1] === 'p') !== !!m[3]) return notCleer();
+      // A trusted-person or abroad-receiver link: /t/<token>. The token is a secret, so only its state is told, never
+      // whose delivery it is.
+      const trusted = /^\/t\/([A-Za-z0-9_-]{16,64})$/.exec(url.pathname);
+      if (trusted) {
+        const { data, errors } = await client.models.TrustedPerson.trustedPersonByToken({ tokenHash: createHash('sha256').update(trusted[1]).digest('hex') });
+        if (errors?.length) fail('LINK_CHECK_UNAVAILABLE', 'We could not check the link right now.');
+        const tp = data?.[0];
+        if (!tp) return JSON.stringify({ status: 'NOT_FOUND' });
+        if (tp.status === 'REVOKED') return JSON.stringify({ status: 'REVOKED' });
+        if (tp.status === 'EXPIRED' || !(Date.parse(tp.linkExpiresAt) > Date.now())) return JSON.stringify({ status: 'EXPIRED' });
+        const ag = await client.models.Agreement.get({ id: tp.agreementId });
+        if (ag.errors?.length) fail('LINK_CHECK_UNAVAILABLE', 'We could not check the link right now.');
+        if (!ag.data || ag.data.trustedPersonId !== tp.id) return JSON.stringify({ status: 'REVOKED' });
+        return JSON.stringify({ status: 'GENUINE', createdAt: tp.createdAt });
+      }
+      // A friend's invite: /r/<referral code>. Finding a code reads many accounts, so it is limited per visitor.
+      const referral = /^\/r\/([A-Za-z0-9]{4,32})$/.exec(url.pathname);
+      if (referral) {
+        const who = callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown';
+        if (!(await withinRateLimit('verifyReferralLink', String(who), 30, 3600))) fail('TOO_MANY', 'Too many checks. Try again in a little while.');
+        const owners = await usersWithReferralCode(client, referral[1].toUpperCase());
+        if (!owners.length) return JSON.stringify({ status: 'NOT_FOUND' });
+        const open = owners.some((u: any) => !['FROZEN', 'CLOSED'].includes(u.accountStatus ?? ''));
+        return JSON.stringify({ status: open ? 'GENUINE' : 'REVOKED' });
+      }
+      const m = /^\/(a|p|s|pod)\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?$/i.exec(url.pathname);
+      if (!m || !['a', 'p', 's', 'pod'].includes(m[1]) || (m[1] === 'p') !== !!m[3]) return notCleer();
       const [, kind, rest, slug] = m;
       if (kind === 'a') {
         const { data, errors } = await client.models.Agreement.listAgreementByShortCode({ shortCode: rest.toUpperCase() });
@@ -169,6 +209,14 @@ export const handler = async (event: any): Promise<string | undefined> => {
         const owner = await client.models.User.get({ id: data[0].ownerId });
         if (owner.errors?.length) fail('LINK_CHECK_UNAVAILABLE', 'We could not check the link right now.');
         return JSON.stringify({ status: data[0].active && sellerMayAcceptOrders(owner.data) ? 'GENUINE' : 'REVOKED', createdAt: data[0].createdAt });
+      }
+      if (kind === 'pod') {
+        const { data, errors } = await client.models.Agreement.listAgreementByShortCode({ shortCode: rest.toUpperCase() });
+        if (errors?.length) fail('LINK_CHECK_UNAVAILABLE', 'We could not check the link right now.');
+        const ag = data[0];
+        if (!ag) return JSON.stringify({ status: 'NOT_FOUND' });
+        const status = await riderPodLinkStatus(client, ag);
+        return JSON.stringify({ status, createdAt: ag.createdAt });
       }
       const { data, errors } = await client.models.Storefront.storefrontByHandle({ handle: rest.toLowerCase() });
       if (errors?.length) fail('LINK_CHECK_UNAVAILABLE', 'We could not check the link right now.');

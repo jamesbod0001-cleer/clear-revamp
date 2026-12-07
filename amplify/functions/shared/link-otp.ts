@@ -45,9 +45,16 @@ export async function startLinkOtp(client: any, shortCode: unknown, ip: string |
 export async function checkLinkOtp(agreementId: string, code: unknown, opts: { store?: any; table?: string; now?: number } = {}) {
   const { store = db, table = process.env.AI_BUDGET_TABLE, now = Date.now() } = opts;
   if (!table || !/^\d{6}$/.test(String(code ?? ''))) return false;
+  // The attempt is taken before the code is compared, in one conditional write, so a burst of
+  // parallel guesses cannot all slip in under the cap.
+  try {
+    await store.send(new UpdateCommand({ TableName: table, Key: key(agreementId), UpdateExpression: 'ADD attempts :one',
+      ConditionExpression: 'attribute_exists(codeHash) AND attempts < :max', ExpressionAttributeValues: { ':one': 1, ':max': LINK_OTP.maxAttempts } }));
+  } catch { return false; }
   const item = (await store.send(new GetCommand({ TableName: table, Key: key(agreementId), ConsistentRead: true })))?.Item;
-  if (!item || item.expiresAt * 1000 < now || item.attempts >= LINK_OTP.maxAttempts) return false;
-  if (item.codeHash === hash(agreementId, String(code))) return true;
-  await store.send(new UpdateCommand({ TableName: table, Key: key(agreementId), UpdateExpression: 'ADD attempts :one', ExpressionAttributeValues: { ':one': 1 } })).catch(() => undefined);
-  return false;
+  if (!item || item.expiresAt * 1000 < now || item.attempts > LINK_OTP.maxAttempts) return false;
+  if (item.codeHash !== hash(agreementId, String(code))) return false;
+  // A right code gives its attempt back, so the invited person can reopen the link while the code lasts.
+  await store.send(new UpdateCommand({ TableName: table, Key: key(agreementId), UpdateExpression: 'ADD attempts :back', ExpressionAttributeValues: { ':back': -1 } })).catch(() => undefined);
+  return true;
 }

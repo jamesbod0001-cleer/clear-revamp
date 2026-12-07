@@ -28,5 +28,23 @@ export const AgreementPreview = a.customType({
     isInvitee: a.boolean(),
     initiatorTrust: a.integer(),
     initiatorCompleted: a.integer(),
+    initiatorRating: a.float(),
+    initiatorRatings: a.integer(),
+    // The creator has proved their identity (NIN or business): shown on the link so a shop can tell a real buyer.
+    initiatorVerified: a.boolean(),
+    // The invited seller's own price proposal, while the buyer has not answered; and whether the buyer agreed a new price.
+    proposedAmount: a.float(),
+    proposedByMe: a.boolean(),
+    priceAgreed: a.boolean(),
     fundsSecured: a.boolean(),
+    // Shown to the invited person so the price breakdown before paying matches what will be charged.
+    feeBearer: a.string(),
+    feeWaived: a.boolean(),
+    deliveryFee: a.float(),
+    courierAvailable: a.boolean(),
+    deliveryParcelKg: a.float(),
+    // The buyer gave a delivery address: the seller chooses delivery (sees only this area) before accepting.
+    deliveryArea: a.string(),
+    deliveryAddressGiven: a.boolean(),
+    goodsDestination: a.string(),
 });

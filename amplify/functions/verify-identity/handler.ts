@@ -32,6 +32,6 @@ export const handler: Schema['verifyIdentity']['functionHandler'] = async (event
       TableName: process.env.IDENTITY_VERIFICATION_TABLE_NAME!, Key: { id }, ConsistentRead: true,
     }))).Item,
     provider: getIdentityProvider,
-    alert: (code, status) => logger.error(code, { status }),
+    alert: (code, status, detail) => logger.error(code, { status, detail }),
   });
 };

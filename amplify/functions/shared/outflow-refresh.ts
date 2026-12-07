@@ -21,7 +21,7 @@ export async function refreshOutflow(client: any, kind: 'Payout' | 'Refund', row
   } else if (data.charge_id !== row.chargeId || !Number.isFinite(data.amount_refunded) || Math.abs(data.amount_refunded - row.amount) > 0.005) throw new Error('Provider refund does not match reservation');
   const status = String(data.status).toLowerCase();
   if (['successful', 'succeeded', 'completed'].includes(status)) {
-    if (kind === 'Payout') await settlePayout(client, row.id);
-    else if (row.status !== 'SUCCESSFUL') await moneyUpdate(client, 'Refund', { id: row.id, status: 'SUCCESSFUL' }, { status: { eq: row.status } });
-  } else if (status === 'failed') await settleMoneyFailure(client, kind, row.id, 'FAILED', 'Provider-verified failure');
+    if (kind === 'Payout') await settlePayout(client, row.id, 'SYSTEM:PROVIDER_REFRESH');
+    else if (row.status !== 'SUCCESSFUL') await moneyUpdate(client, 'Refund', { id: row.id, status: 'SUCCESSFUL', lastUpdatedBy: 'SYSTEM:PROVIDER_REFRESH' }, { status: { eq: row.status } });
+  } else if (status === 'failed') await settleMoneyFailure(client, kind, row.id, 'FAILED', 'Provider-verified failure', 'SYSTEM:PROVIDER_REFRESH');
 }

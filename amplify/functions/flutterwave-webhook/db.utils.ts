@@ -1,5 +1,3 @@
-import { awardCashback } from '../shared/referral-money';
-import { waivedFeeRefund } from '../shared/rules';
 import { flagFundingReview as flagLatePayment, flagRejectedFunding } from '../shared/collection-refresh';
 import { createActivityRecord } from '../shared/activity.utils';
 import { formatCurrency } from '../shared/currency.utils';
@@ -22,8 +20,8 @@ export async function updatePaymentSuccess(transactionId: string, _agreementId: 
   if (result.late) await flagLatePayment(client, result.agreement, await moneyRecord(client, 'Transaction', transactionId));
 }
 export const flagRejectedCharge = (agreement: any, charge: any, reason: string) => flagRejectedFunding(client, agreement, charge, reason);
-export const updateTransactionFailed = (id: string) => settleMoneyFailure(client, 'Transaction', id, 'FAILED');
-export const updateTransactionCancelled = (id: string) => settleMoneyFailure(client, 'Transaction', id, 'CANCELLED');
+export const updateTransactionFailed = (id: string) => settleMoneyFailure(client, 'Transaction', id, 'FAILED', undefined, 'FLUTTERWAVE_WEBHOOK');
+export const updateTransactionCancelled = (id: string) => settleMoneyFailure(client, 'Transaction', id, 'CANCELLED', undefined, 'FLUTTERWAVE_WEBHOOK');
 export async function findPayoutByRef(reference: string) {
   if (typeof reference !== 'string' || !reference) throw new Error('Invalid transfer reference');
   const rows = await listAll<any>(nextToken => client.models.Payout.list({ filter: { reference: { eq: reference } }, nextToken }));
@@ -31,7 +29,7 @@ export async function findPayoutByRef(reference: string) {
   return rows[0];
 }
 export const updatePayoutSuccess = (id: string, _agreementId: string, _milestoneId?: string | null) => settlePayout(client, id);
-export const updatePayoutFailed = (id: string, reason: string) => settleMoneyFailure(client, 'Payout', id, 'FAILED', reason);
+export const updatePayoutFailed = (id: string, reason: string) => settleMoneyFailure(client, 'Payout', id, 'FAILED', reason, 'FLUTTERWAVE_WEBHOOK');
 /** Never guess among partial refunds sharing a charge. A matching amount permits the create-response race. */
 export async function findRefundByFlwIdOrChargeId(id?: string, chargeId?: string, amount?: number) {
   if (!id) throw new Error('Refund event has no provider ID');
@@ -52,12 +50,12 @@ export async function findRefundByFlwIdOrChargeId(id?: string, chargeId?: string
 export async function updateRefundSuccess(id: string) {
   const r = await moneyRecord(client, 'Refund', id);
   if (r.status !== 'SUCCESSFUL') {
-    await moneyUpdate(client, 'Refund', { id, status: 'SUCCESSFUL' }, { status: { eq: r.status } });
+    await moneyUpdate(client, 'Refund', { id, status: 'SUCCESSFUL', lastUpdatedBy: 'FLUTTERWAVE_WEBHOOK' }, { status: { eq: r.status } });
     const a = await moneyRecord(client, 'Agreement', r.agreementId);
     try { await createActivityRecord(client, a.senderId ?? a.initiatorId, 'PAYMENT', 'Refund completed', 'Your refund has been processed to the original payment method.', a.id, formatCurrency(r.amount, r.currency), a.description); } catch { /* notification cannot reverse settlement */ }
   }
 }
-export const updateRefundFailed = (id: string, reason: string) => settleMoneyFailure(client, 'Refund', id, 'FAILED', reason);
+export const updateRefundFailed = (id: string, reason: string) => settleMoneyFailure(client, 'Refund', id, 'FAILED', reason, 'FLUTTERWAVE_WEBHOOK');
 export async function settleReferralTransfer(data: any) {
     if (typeof data?.reference !== 'string' || !data.reference.startsWith('REF-')) return false;
     const rows = await listAll((nextToken) => client.models.ReferralWithdrawal.referralWithdrawalByReference({ reference: data.reference }, { nextToken }));
@@ -71,22 +69,3 @@ export async function settleReferralTransfer(data: any) {
     return true;
 }
 
-/**
- * A fee-free deal must cost the buyer nothing extra. Card checkout already charges only the deal amount, but a bank
- * transfer can carry the provider's fee on top. Whatever the buyer paid above the deal amount comes back to their
- * withdrawable balance, once per agreement (retries are idempotent), and never more than a plausible fee.
- */
-export async function refundWaivedFee(agreement: any, paidAmount: unknown): Promise<number> {
-    if (!agreement?.feeWaived || !agreement.senderId) return 0;
-    const amount = waivedFeeRefund(agreement, paidAmount);
-    if (amount <= 0) return 0;
-    const credited = await awardCashback(client, {
-        id: `FEEBACK-${agreement.id}`, userId: agreement.senderId, agreementId: agreement.id, amount, level: 'PROMO',
-        participants: [agreement.senderId], createdAt: new Date().toISOString(),
-    });
-    if (credited) {
-        await createActivityRecord(client, agreement.senderId, 'PAYMENT', 'Fee refunded',
-            `${formatCurrency(amount, agreement.currency ?? 'NGN')} payment fee refunded for your fee-free deal. Withdraw it from Referrals.`, agreement.id);
-    }
-    return credited ? amount : 0;
-}

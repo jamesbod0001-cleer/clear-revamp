@@ -1,4 +1,18 @@
 // The generated client's model.update ignores conditions, so this calls the mutation directly.
+
+/**
+ * A failed condition means someone else changed the row first: the caller treats that as "changed" and moves on.
+ * Anything else (a schema mismatch after a deploy, throttling, a permission error) is a real fault. It is still
+ * reported to the caller as "not written", but logged so the WRITE_ERROR alarm fires instead of work silently stopping.
+ */
+function reportWriteError(what: string, input: Record<string, unknown>, errors: any[] | undefined, thrown?: unknown) {
+    const list = errors ?? [];
+    if (!thrown && list.length && list.every(e => /ConditionalCheckFailed/i.test(String(e?.errorType ?? e?.message ?? '')))) return;
+    if (!thrown && !list.length) return;
+    console.error(JSON.stringify({ level: 'ERROR', message: 'WRITE_ERROR', what, id: input?.id ?? null,
+        errors: list.map(e => ({ type: e?.errorType ?? null, message: String(e?.message ?? '').slice(0, 300) })),
+        thrown: thrown ? String((thrown as any)?.message ?? thrown).slice(0, 300) : null }));
+}
 const UPDATE_IF = /* GraphQL */ `mutation UpdateAgreementIf($input: UpdateAgreementInput!, $condition: ModelAgreementConditionInput) {
   updateAgreement(input: $input, condition: $condition) { id status participants updatedAt }
 }`;
@@ -7,8 +21,10 @@ const UPDATE_IF = /* GraphQL */ `mutation UpdateAgreementIf($input: UpdateAgreem
 export async function updateAgreementIfStatus(client: any, input: Record<string, unknown>, expectedStatus: string): Promise<boolean> {
     try {
         const result = await client.graphql({ query: UPDATE_IF, variables: { input, condition: { status: { eq: expectedStatus } } } });
+        if (result.errors?.length) reportWriteError('Agreement', input, result.errors);
         return !result.errors?.length && !!result.data?.updateAgreement;
-    } catch {
+    } catch (error: any) {
+        reportWriteError('Agreement', input, error?.errors, error?.errors ? undefined : error);
         return false;
     }
 }
@@ -31,8 +47,10 @@ export async function debitReferralBalance(client: any, userId: string, amount: 
 export async function updateAgreementIf(client: any, input: Record<string, unknown>, condition: Record<string, unknown>): Promise<boolean> {
     try {
         const result = await client.graphql({ query: UPDATE_IF, variables: { input, condition } });
+        if (result.errors?.length) reportWriteError('Agreement', input, result.errors);
         return !result.errors?.length && !!result.data?.updateAgreement;
-    } catch {
+    } catch (error: any) {
+        reportWriteError('Agreement', input, error?.errors, error?.errors ? undefined : error);
         return false;
     }
 }

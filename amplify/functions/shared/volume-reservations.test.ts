@@ -54,3 +54,11 @@ test('legacy ledger rows remain counted and verified accounts allow their exact 
   db.seed('User', { id: 'buyer', kycTier: 'NIN', lifetimeVolume: 996000 });
   await assertWithinLimit(db.client(), 'buyer', 4000);
 });
+test('the limit message names the next step for the account’s own tier', async () => {
+  const { db } = setup(9000);
+  await assert.rejects(assertWithinLimit(db.client(), 'buyer', 4000), /₦1,000 left\. Verify your NIN to continue\./);
+  db.seed('User', { id: 'buyer', kycTier: 'NIN', lifetimeVolume: 999000 });
+  await assert.rejects(assertWithinLimit(db.client(), 'buyer', 4000), (e: Error) => /Verify your business to continue\./.test(e.message) && !/NIN/.test(e.message));
+  db.seed('User', { id: 'buyer', kycTier: 'BUSINESS', lifetimeVolume: 19999000 });
+  await assert.rejects(assertWithinLimit(db.client(), 'buyer', 4000), (e: Error) => /Contact Cleer Support to continue\./.test(e.message) && !/Verify/.test(e.message));
+});

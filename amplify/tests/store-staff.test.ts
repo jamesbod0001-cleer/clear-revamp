@@ -47,3 +47,60 @@ test('shipping staff see paid shop orders without amounts, and cannot edit produ
   assert.equal(JSON.stringify(orders).includes('300000'), false);
   await assert.rejects(call('upsertListing', { asStoreId: 'shop', title: 'X', price: 5000 }, 'sam'), /FORBIDDEN/);
 });
+
+const activities = (userId: string) => db.rows('Activity').filter((a: any) => a.userId === userId).map((a: any) => a.heading);
+
+test('the invite points at Business tools, and the owner hears when it is accepted or declined', async () => {
+  const { id } = await call('staffInvite', { phone: '08030000002', role: 'SHIPPING' }, 'owner');
+  const invite = db.rows('Activity').find((a: any) => a.userId === 'kemi')!;
+  assert.equal(invite.entityId, 'staff-invite');
+  await call('staffRespond', { id, accept: true }, 'kemi');
+  assert.deepEqual(activities('owner'), ['Staff invite accepted']);
+  // A second tap on an answered invite says so plainly.
+  await assert.rejects(call('staffRespond', { id, accept: true }, 'kemi'), /This invite is no longer open/);
+  const second = await call('staffInvite', { phone: '08030000003', role: 'LISTINGS' }, 'owner');
+  await call('staffRespond', { id: second.id, accept: false }, 'sam');
+  assert.ok(activities('owner').includes('Staff invite declined'));
+});
+
+test('the owner moves staff between roles; the new role applies at once', async () => {
+  const { id } = await call('staffInvite', { phone: '08030000002', role: 'LISTINGS' }, 'owner');
+  await call('staffRespond', { id, accept: true }, 'kemi');
+  await call('upsertListing', { asStoreId: 'shop', title: 'Case', price: 5000, category: 'physical_goods' }, 'kemi');
+  await assert.rejects(call('staffSetRole', { id, role: 'SHIPPING' }, 'kemi'), /no longer on your team/, 'staff cannot change their own role');
+  await call('staffSetRole', { id, role: 'SHIPPING' }, 'owner');
+  assert.equal((await call('staffList', {}, 'owner')).staff[0].role, 'SHIPPING');
+  assert.ok(activities('kemi').includes('Your shop role changed'));
+  await assert.rejects(call('upsertListing', { asStoreId: 'shop', title: 'Case 2', price: 5000 }, 'kemi'), /You don’t have access to this as staff/);
+  assert.deepEqual((await call('staffOrders', { asStoreId: 'shop' }, 'kemi')).orders, []);
+});
+
+test('staff can leave a team; removed or departed staff are told plainly, not "not found"', async () => {
+  const { id } = await call('staffInvite', { phone: '08030000002', role: 'LISTINGS' }, 'owner');
+  await call('staffRespond', { id, accept: true }, 'kemi');
+  await call('staffLeave', { id }, 'kemi');
+  assert.deepEqual((await call('myStaffShops', {}, 'kemi')).shops, []);
+  assert.ok(activities('owner').includes('Staff left your team'));
+  await assert.rejects(call('staffShop', { asStoreId: 'shop' }, 'kemi'), /You’re no longer on this shop’s team/);
+  await assert.rejects(call('staffShop', { asStoreId: 'shop' }, 'sam'), /You’re not on this shop’s team/);
+  await assert.rejects(call('staffLeave', { id }, 'kemi'), /no longer on this shop’s team/);
+});
+
+test('a restricted staff account cannot act for the shop, and a paused shop says why', async () => {
+  const { id } = await call('staffInvite', { phone: '08030000002', role: 'LISTINGS' }, 'owner');
+  await call('staffRespond', { id, accept: true }, 'kemi');
+  db.seed('User', { ...db.table('User').get('kemi')!, accountStatus: 'FROZEN' });
+  await assert.rejects(call('staffShop', { asStoreId: 'shop' }, 'kemi'), /account is restricted/);
+  db.seed('User', { ...db.table('User').get('kemi')!, accountStatus: 'ACTIVE' });
+  db.seed('Storefront', { ...db.table('Storefront').get('shop')!, status: 'SUSPENDED' });
+  await assert.rejects(call('upsertListing', { asStoreId: 'shop', title: 'Case', price: 5000 }, 'kemi'), /Cleer has paused this shop/);
+});
+
+test('products staff see the shop’s public details only, never its pickup address or map position', async () => {
+  db.seed('Storefront', { ...db.table('Storefront').get('shop')!, pickupPlace: JSON.stringify({ address: '12 Allen Avenue', phone: '+2348011111111' }), nearbyLatitude: 6.6, nearbyLongitude: 3.3, geoCell: 'x', badgeVisits: 9 });
+  const { id } = await call('staffInvite', { phone: '08030000002', role: 'LISTINGS' }, 'owner');
+  await call('staffRespond', { id, accept: true }, 'kemi');
+  const { store } = await call('staffShop', { asStoreId: 'shop' }, 'kemi');
+  assert.equal(store.name, 'Tunde Gadgets');
+  for (const k of ['pickupPlace', 'nearbyLatitude', 'nearbyLongitude', 'geoCell', 'badgeVisits', 'ownerId']) assert.equal(k in store, false, k);
+});

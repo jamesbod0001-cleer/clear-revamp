@@ -19,6 +19,8 @@ import { beginCollection, bindCollectionResponse } from '../shared/collection-at
 import { createHash } from 'node:crypto';
 import { listAll } from '../shared/list-all';
 import { assertPayable } from '../shared/payment-eligibility';
+import { collectTotal } from '../shared/level-perks';
+import { dropUnpaidWaiver } from '../shared/promo-use';
 
 const FUNDING = /^\/(charges|virtual-accounts)(\?|$)/;
 const fail = (code: string, msg: string): never => { const e = new Error(`${code}|${msg}`); e.name = code; throw e; };
@@ -35,10 +37,14 @@ export async function guardFunding(method: string, endpoint: string, headersStr:
     if (headerId && metaId && headerId !== metaId) fail('AGREEMENT_REQUIRED', 'Agreement reference mismatch.');
     const agreementId = headerId ?? metaId;
     if (!agreementId) fail('AGREEMENT_REQUIRED', 'Missing agreement reference.');
-    const { data: a, errors } = await client.models.Agreement.get({ id: agreementId! });
+    const { data: found, errors } = await client.models.Agreement.get({ id: agreementId! });
     if (errors?.length) fail('LOOKUP_FAILED', 'Payment details could not be checked.');
+    // A waiver left on an unpaid deal by a retired fee-free promo comes off first: the buyer pays the fee like anyone.
+    const a = found ? await dropUnpaidWaiver(client, found).catch(() => fail('LOOKUP_FAILED', 'Payment details could not be checked.')) : found;
     const body = JSON.parse(payloadStr ?? '{}');
-    if (!a || !Number.isFinite(body.amount) || body.amount !== a.amount || (body.currency && body.currency !== a.currency) || (endpoint === '/virtual-accounts' && body.account_type !== 'dynamic')) fail('INVALID_PAYMENT', 'Payment amount, currency or account type does not match the agreement.');
+    if (!a || !Number.isFinite(body.amount) || (body.currency && body.currency !== a.currency) || (endpoint === '/virtual-accounts' && body.account_type !== 'dynamic')) fail('INVALID_PAYMENT', 'Payment amount, currency or account type does not match the agreement.');
+    // The buyer pays the deal amount plus their share of the payment fee, the same total as by card.
+    if (Math.round(body.amount * 100) !== Math.round(collectTotal(a!) * 100)) fail('PRICE_CHANGED', 'The total to pay has changed. Check the new total before paying.');
     if (endpoint === '/charges' && (typeof body.payment_method_id !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(body.payment_method_id))) fail('INVALID_PAYMENT', 'A valid payment method is required.');
     await assertCustomer(identity.sub, body.customer_id);
     await assertPayable(client, a, identity?.sub);

@@ -19,6 +19,8 @@ export function redactAdmin(value: any, reveal: boolean, key = ''): any {
   if (reveal) return value;
   if (LOCATION.test(key)) return undefined;
   if (/^(?:selfieKey|documentKeys|profilePicture|ip|ninHash|canonicalHash)$/i.test(key)) return undefined;
+  // A yes/no flag such as phoneVerified carries no number.
+  if (typeof value === 'boolean') return value;
   if (PHONE.test(key) || ACCOUNT.test(key)) return typeof value === 'string' ? `••••${value.replace(/\D/g, '').slice(-4)}` : undefined;
   if (NAME.test(key) && typeof value === 'string') return value.trim() ? `${value.trim()[0]}.` : '';
   if (/email/i.test(key) && typeof value === 'string') return '[email hidden]';

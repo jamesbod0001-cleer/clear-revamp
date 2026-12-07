@@ -18,6 +18,8 @@ test('AI interprets the request and a Cleer vendor prevents Google lookup', asyn
     });
   assert.equal(result.sellers[0].name, 'Phone store');
   assert.equal(result.externalStatus, 'unneeded');
+  // What the buyer sees and sends to shops: the product in their own casing, without the filler.
+  assert.equal(result.understood, 'iPhone 13');
 });
 
 test('Google is queried server-side after no vendor matches and AI cannot change the product model', async () => {

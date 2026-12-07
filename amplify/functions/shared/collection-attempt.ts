@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { listAll } from './list-all';
 import { moneyRecord, moneyUpdate } from './payment-settlement';
 import { gatewayFeeFor } from './rules';
+import { collectTotal } from './level-perks';
 
 /** Persist intent before the provider can collect. The reference also recovers a lost response. */
 export async function beginCollection(client: any, sub: string, endpoint: string, body: any, businessEnv: string) {
@@ -14,7 +15,7 @@ export async function beginCollection(client: any, sub: string, endpoint: string
     return old.data;
   }
   const input = { id, agreementId: a.id, owner: sub, reference: body.reference, flutterwaveId: `requested_${body.reference}`,
-    amount: a.amount, currency: a.currency, cleerFee: 0, gatewayFee: gatewayFeeFor(a.amount), status: 'PENDING',
+    amount: collectTotal(a), currency: a.currency, cleerFee: 0, gatewayFee: gatewayFeeFor(a.amount), status: 'PENDING', lastUpdatedBy: sub,
     paymentMethodType: endpoint === '/virtual-accounts' ? 'BANK_TRANSFER' : 'USSD', flutterwavePaymentMethodId: body.payment_method_id };
   const r = await client.models.Transaction.create(input);
   if (!r.errors?.length && r.data) return r.data;

@@ -11,6 +11,7 @@ import { PayoutDestination } from "./models/payout-destination";
 import { Transaction } from "./models/transaction";
 import { Milestone } from "./models/milestone";
 import { StatusHistory } from "./models/status-history";
+import { TrustEvent } from "./models/trust-event";
 import { Photo } from "./custom-types/photo";
 import { previewAgreement } from "../functions/preview-agreement/resource";
 import { UserPreview } from "./custom-types/user-preview";
@@ -32,6 +33,8 @@ import { Refund } from "./models/refund";
 import { Dispute, DisputeEvidence, DisputeMessage } from "./models/dispute";
 import { evaluateDeadlines } from "../functions/evaluate-deadlines/resource";
 import { logDisputeStatus } from "../functions/log-dispute-status/resource";
+import { logMoneyStatus } from "../functions/log-money-status/resource";
+import { backfillMoneyStatus } from "../functions/backfill-money-status/resource";
 // v1–v4
 import { Rating } from "./models/rating";
 import { Referral } from "./models/referral";
@@ -42,8 +45,8 @@ import { CashbackCredit, Promo, ExitSurvey, ScamReport } from "./models/growth";
 import { supportAiAgent } from "../functions/support-ai-agent/resource";
 // v5
 import { IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup } from "./models/kyc";
-import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote } from "./models/delivery";
-import { Storefront, Listing, StorefrontEligibility, RestockWatch, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost } from "./models/storefront";
+import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay } from "./models/delivery";
+import { Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost } from "./models/storefront";
 import { AgreementMessage } from "./models/chat";
 import { StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult } from "./models/admin";
 import { verifyIdentity } from "../functions/verify-identity/resource";
@@ -60,6 +63,7 @@ import { adminAction } from "../functions/admin-action/resource";
 import { adminQuery } from "../functions/admin-query/resource";
 import { accountAction } from "../functions/account-action/resource";
 import { growthAction } from "../functions/growth-action/resource";
+import { whatsappAssistant } from "../functions/whatsapp-assistant/resource";
 import { publicLookup } from "../functions/public-lookup/resource";
 import { trustedLink } from "../functions/trusted-link/resource";
 import { walletAction } from "../functions/wallet-action/resource";
@@ -73,13 +77,13 @@ import { monthlyStatements } from "../functions/monthly-statements/resource";
 
 const schema = a.schema({
   LiveChange, AvaRequest, RiskAssessment, RiskLabel, RiskLabelReview,
-  User, Agreement, ServiceKind, PayoutDestination, Milestone, Transaction, Photo, StatusHistory, Activity, NotificationDelivery,
+  User, Agreement, ServiceKind, PayoutDestination, Milestone, Transaction, Photo, StatusHistory, TrustEvent, Activity, NotificationDelivery,
   Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
   Rating, Referral, PaymentLink, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,
   IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup,
-  HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote,
-  Storefront, Listing, StorefrontEligibility, RestockWatch, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, BusinessExpense,
+  HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay,
+  Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, BusinessExpense,
   AgreementMessage,
   StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult,
   TrustedPerson, BankCheck, DataExportRequest, StatementEmail, FeeRecovery, TrustedLinkView, // v6
@@ -90,6 +94,14 @@ const schema = a.schema({
     .authorization(allow => [allow.publicApiKey()])
     .handler(a.handler.function(trustedLink)),
 
+  // The secure PIN page (/w/pin/:token) for WhatsApp customers: a one-time link sent to their connected number. The
+  // PIN goes to the app's own releaseFunds, run as that customer (shared/wa-bot/pin-page.ts).
+  whatsAppPinAction: a.mutation()
+    .arguments({ token: a.string().required(), action: a.string().required(), payload: a.json() })
+    .returns(a.json())
+    .authorization(allow => [allow.publicApiKey()])
+    .handler(a.handler.function(whatsappAssistant)),
+
   getServerTime: a.query().returns(a.datetime())
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.custom({ entry: './resolvers/get-server-time.js' })),
@@ -97,7 +109,7 @@ const schema = a.schema({
     .returns(a.ref('AgreementPreview'))
     .authorization(allow => [allow.publicApiKey(), allow.authenticated()])
     .handler(a.handler.function(previewAgreement)),
-  joinAgreement: a.mutation().arguments({ shortCode: a.string().required() })
+  joinAgreement: a.mutation().arguments({ shortCode: a.string().required(), options: a.json() })
     .returns(a.string())
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(joinAgreement)),
@@ -200,7 +212,7 @@ const schema = a.schema({
     .authorization(allow => [allow.groups(['ADMIN'])])
     .handler(a.handler.function(adminQuery)),
 }).authorization(allow => [
-  allow.resource(publishLiveChange), allow.resource(logAgreementStatus), allow.resource(logMilestoneStatus), allow.resource(logDisputeStatus),
+  allow.resource(publishLiveChange), allow.resource(logAgreementStatus), allow.resource(logMilestoneStatus), allow.resource(logDisputeStatus), allow.resource(logMoneyStatus), allow.resource(backfillMoneyStatus),
   allow.resource(flutterwaveWebhook), allow.resource(flutterwaveProxy), allow.resource(previewAgreement), allow.resource(joinAgreement),
   allow.resource(generateAgreementActivity), allow.resource(syncMilestoneToAgreement), allow.resource(processPayouts),
   allow.resource(monthlyStatements), // v6 F7
@@ -208,7 +220,7 @@ const schema = a.schema({
   allow.resource(walletAction), allow.resource(clientWrite), allow.resource(reconcileLedger), allow.resource(trustedLink), allow.resource(bankCheckWebhook),
   allow.resource(verifyIdentity), allow.resource(verifyBusiness), allow.resource(getAccountLimit), allow.resource(trackAccountVolume),
   allow.resource(deliveryAction), allow.resource(courierWebhook), allow.resource(riderGateway), allow.resource(disputeAction),
-  allow.resource(scanChatMessage), allow.resource(storefrontAction), allow.resource(adminAction), allow.resource(adminQuery), allow.resource(accountAction), allow.resource(growthAction), allow.resource(publicLookup),
+  allow.resource(scanChatMessage), allow.resource(storefrontAction), allow.resource(adminAction), allow.resource(adminQuery), allow.resource(accountAction), allow.resource(growthAction), allow.resource(whatsappAssistant), allow.resource(publicLookup),
 ]);
 
 export type Schema = ClientSchema<typeof schema>;

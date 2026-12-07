@@ -2,7 +2,7 @@ import { withSponsored } from './listing-boost';
 import { fail } from './auth.utils';
 import { publicSeller } from './public-seller';
 
-const clean = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '')
+export const clean = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '')
   .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 // Split letters and digits consistently so "iPhone13" and "iPhone 13" match,
@@ -26,17 +26,22 @@ export function approximateNearbyLocation(latitude: unknown, longitude: unknown)
   return { latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100 };
 }
 
-/** Map cells are 0.25° squares (about 27 km). A 25 km radius never reaches past the eight cells around the buyer's. */
+/** Map cells are 0.25° squares (about 27 km a side in Nigeria). A 25 km radius never reaches past the eight cells
+ * around the buyer's; each further 27 km of radius needs one more ring of cells (50 km: two rings, 100 km: four). */
 const CELL = 0.25;
+const CELL_KM = 27;
 export const geoCellOf = (latitude: number, longitude: number) => `${Math.floor(latitude / CELL)}:${Math.floor(longitude / CELL)}`;
-export function geoCellsAround(latitude: number, longitude: number): string[] {
+export function geoCellsAround(latitude: number, longitude: number, radiusKm: number | null = null): string[] {
+  const rings = Math.max(1, Math.ceil((radiusKm ?? 25) / CELL_KM));
   const cells: string[] = [];
-  for (const dLat of [-CELL, 0, CELL]) for (const dLng of [-CELL, 0, CELL]) cells.push(geoCellOf(latitude + dLat, longitude + dLng));
+  for (let dLat = -rings; dLat <= rings; dLat++) for (let dLng = -rings; dLng <= rings; dLng++) {
+    cells.push(geoCellOf(latitude + dLat * CELL, longitude + dLng * CELL));
+  }
   return [...new Set(cells)];
 }
 
 /** The radius chips in the app. Anything else means "no radius" so an old app keeps working. */
-export const NEARBY_RADII_KM = [5, 10, 25] as const;
+export const NEARBY_RADII_KM = [5, 10, 25, 50, 100] as const;
 export const nearbyRadius = (value: unknown) =>
   (NEARBY_RADII_KM as readonly number[]).includes(value as number) ? (value as number) : null;
 
@@ -61,11 +66,20 @@ async function readSearchPages(query: (nextToken?: string) => Promise<{ data: an
   return rows;
 }
 
-export type NearbySearchInput = { city?: unknown; product?: unknown; latitude?: unknown; longitude?: unknown; radiusKm?: unknown };
+export type NearbySearchInput = { city?: unknown; state?: unknown; product?: unknown; latitude?: unknown; longitude?: unknown; radiusKm?: unknown };
+
+const titled = (key: string) => key.replace(/\b\p{L}/gu, letter => letter.toUpperCase());
+/** Every way a seller may have typed a place the buyer named: as typed, "Ikeja", "ikeja" and "IKEJA". */
+export const cityVariants = (raw: string) => {
+  const key = clean(raw);
+  return key ? [raw, titled(key), key, key.toUpperCase()] : [];
+};
 
 export async function searchNearbyStorefronts(client: any, input: NearbySearchInput) {
   const city = typeof input?.city === 'string' ? input.city.trim() : '';
   const product = typeof input?.product === 'string' ? input.product.trim() : '';
+  // The state or city the buyer's area sits in ("Lagos" for Ikeja), so a shop that only says "Lagos" is still found.
+  const state = typeof input?.state === 'string' && input.state.trim().length <= 60 ? input.state.trim().replace(/^FCT\s+/i, '') : '';
   if (city.length > 60 || product.length > 100) fail('INVALID_SEARCH', 'Enter a shorter city or product name.');
   const cityKey = clean(city);
   const productKey = clean(product).replace(/^(?:i (?:dey|de|day|they) find|i am looking for|i m looking for|looking for|i want to buy)\s+/, '');
@@ -77,13 +91,12 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
   const now = Date.now();
   // A radius only means something once the buyer shares a location.
   const radiusKm = location ? nearbyRadius(input?.radiusKm) : null;
-  const titleCity = cityKey.replace(/\b\p{L}/gu, letter => letter.toUpperCase());
   const pages = await Promise.all([
-    ...(cityKey ? [...new Set([city, titleCity, cityKey])].map(value =>
+    ...(cityKey ? [...new Set([...cityVariants(city), ...cityVariants(state)])].map(value =>
       readSearchPages(nextToken =>
         client.models.Storefront.storefrontsByCity({ city: value }, { limit: 10, nextToken }))) : []),
     // Shops that shared their area, in the map cells around the buyer.
-    ...(location ? geoCellsAround(location.latitude, location.longitude).map(cell =>
+    ...(location ? geoCellsAround(location.latitude, location.longitude, radiusKm).map(cell =>
       readSearchPages(nextToken =>
         client.models.Storefront.storefrontsByGeoCell({ geoCell: cell }, { limit: 20, nextToken }))) : []),
   ]);

@@ -1,3 +1,6 @@
+import { getMessaging } from './providers/messaging-provider';
+import { riderText } from './rider-texts';
+import { issueRiderLink } from './rider-link';
 import { createHash } from 'node:crypto';
 import { fail } from './auth.utils';
 import { moneyKobo } from './outflow-reservations';
@@ -46,16 +49,44 @@ export async function createRiderFee(client: any, parent: any, shipment: any, pa
   if (r.errors?.length || !r.data) fail('FEE_CREATE_FAILED');
   return r.data;
 }
-export async function acceptRiderFee(client: any, shipment: any, payeeId: string, accountNumber: string, bankCode: string) {
+/**
+ * The rider accepts the fee with one tap: no ID or bank yet. The fee can then be paid and the rider can pick up.
+ * Identity and a bank account in the rider's own name are asked after delivery, before any payout (setRiderFeeBank).
+ */
+export async function acceptRiderFeeOnly(client: any, shipment: any) {
+  const fee = (await client.models.Agreement.get({ id: shipment.riderFeeAgreementId })).data;
+  if (!fee || fee.serviceKind !== 'RIDER_DELIVERY' || fee.deliveryShipmentId !== shipment.id || fee.recipientId !== shipment.riderUserId) fail('NO_RIDER_PAYMENT');
+  const payee = shipment.riderUserId ? (await client.models.User.get({ id: shipment.riderUserId })).data : null;
+  if (payee && ['FROZEN', 'CLOSED'].includes(payee.accountStatus)) fail('ACCOUNT_RESTRICTED');
+  if (fee.acceptedAt) return fee;
+  if (fee.status !== 'AWAITING_RECIPIENT') fail('FEE_LOCKED');
+  const now = new Date().toISOString();
+  if (!await moveAgreement(client, fee, 'AWAITING_FUNDING', { acceptedAt: now, payBy: new Date(Date.now()+48*3600000).toISOString() }, shipment.riderUserId)) fail('CHANGED');
+  return { ...fee, status: 'AWAITING_FUNDING', acceptedAt: now };
+}
+/** Fee states in which the rider may still add (or, before payment, set) the bank the fee is paid to. */
+export const BANK_OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'];
+export const needsRiderBank = (fee: any) => !!fee && fee.serviceKind === 'RIDER_DELIVERY' && !/^\d{10}$/.test(fee.recipientAccountNumber ?? '');
+/**
+ * Points the fee at a verified bank account of the rider's own. Before acceptance this also accepts the fee (the old
+ * one-step flow). Afterwards it fills in the account once, while the fee is unpaid: never re-points a set account.
+ */
+export async function setRiderFeeBank(client: any, shipment: any, payeeId: string, accountNumber: string, bankCode: string) {
   const fee = (await client.models.Agreement.get({ id: shipment.riderFeeAgreementId })).data;
   const user = (await client.models.User.get({ id: payeeId })).data;
   const destination = (await client.models.PayoutDestination.get({ accountNumber, bankCode })).data;
   if (!fee || fee.recipientId !== payeeId || !user || !['NIN', 'BUSINESS'].includes(user.kycTier) || ['FROZEN', 'CLOSED'].includes(user.accountStatus) || !destination || destination.userId !== payeeId) fail('RIDER_VERIFICATION_REQUIRED');
-  if (fee.status === 'AWAITING_FUNDING' && fee.acceptedAt) return fee;
-  if (fee.status !== 'AWAITING_RECIPIENT') fail('FEE_LOCKED');
-  const now = new Date().toISOString();
-  if (!await moveAgreement(client, fee, 'AWAITING_FUNDING', { acceptedAt: now, payBy: new Date(Date.now()+48*3600000).toISOString(), recipientAccountNumber: accountNumber, recipientBankCode: bankCode }, payeeId)) fail('CHANGED');
-  return { ...fee, status: 'AWAITING_FUNDING', acceptedAt: now };
+  if (fee.recipientAccountNumber === accountNumber && fee.recipientBankCode === bankCode) return fee;
+  if (!needsRiderBank(fee) || !BANK_OPEN.includes(fee.status)) fail('PAYEE_LOCKED');
+  if (fee.status === 'AWAITING_RECIPIENT') {
+    const now = new Date().toISOString();
+    if (!await moveAgreement(client, fee, 'AWAITING_FUNDING', { acceptedAt: now, payBy: new Date(Date.now()+48*3600000).toISOString(), recipientAccountNumber: accountNumber, recipientBankCode: bankCode }, payeeId)) fail('CHANGED');
+    return { ...fee, status: 'AWAITING_FUNDING', acceptedAt: now, recipientAccountNumber: accountNumber, recipientBankCode: bankCode };
+  }
+  const ok = await updateAgreementIf(client, { id: fee.id, recipientAccountNumber: accountNumber, recipientBankCode: bankCode, lastUpdatedBy: payeeId },
+    { recipientAccountNumber: { eq: fee.recipientAccountNumber ?? 'PENDING' }, status: { eq: fee.status } });
+  if (!ok) fail('CHANGED');
+  return { ...fee, recipientAccountNumber: accountNumber, recipientBankCode: bankCode };
 }
 export async function riderFeeFunded(client: any, shipment: any) {
   if (!shipment.riderFeeAgreementId) return true; // Existing unpaid/manual arrangements retain their original behavior.
@@ -88,10 +119,20 @@ export async function riderServiceDelivered(client: any, fee: any) {
   const a = await client.models.Agreement.get({ id: fee.deliveryParentAgreementId });
   if (s.errors?.length || a.errors?.length) fail('LOOKUP_FAILED');
   const shipment = s.data, parent = a.data;
-  if (!shipment || !parent || shipment.riderFeeAgreementId !== fee.id || shipment.riderUserId !== fee.recipientId || shipment.orderedById !== fee.senderId || parent.activeShipmentId !== shipment.id || shipment.agreementId !== parent.id || !['DELIVERED','CONFIRMED'].includes(shipment.status) || parent.status === 'DISPUTED' || parent.autoReleaseBlocked || parent.payoutHold) return false;
+  if (!shipment || !parent || shipment.riderFeeAgreementId !== fee.id || shipment.riderUserId !== fee.recipientId || shipment.orderedById !== fee.senderId || shipment.agreementId !== parent.id) return false;
+  // A rider who couldn't deliver and brought the parcel back to the seller did the trip: they are paid. Who ends up
+  // carrying that cost (the buyer for an avoidable failure, else the seller who ordered the rider) is settled between
+  // buyer and seller on the item deal; never by holding back the rider's pay, and never by Cleer.
+  if (shipment.status === 'RETURNED') return true;
+  if (parent.activeShipmentId !== shipment.id || !['DELIVERED','CONFIRMED'].includes(shipment.status)) return false;
   const events = await listAll<any>(nextToken => client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: shipment.id }, { nextToken }));
-  return events.some(e => e.agreementId === parent.id && (e.type === 'CODE_CONFIRMED'
-    || e.type === 'BUYER_CONFIRMED' && (e.actorId === parent.senderId || !!parent.trustedPersonId && e.source === 'TRUSTED_PERSON' && e.actorId === `TRUSTED:${parent.trustedPersonId}`)));
+  // The buyer's code typed at the door proves the rider did the job. A later dispute about the item, or a hold on the
+  // seller's payout, is between buyer and seller: the rider is paid regardless.
+  if (events.some(e => e.agreementId === parent.id && e.type === 'CODE_CONFIRMED')) return true;
+  // Without the code, the buyer's own confirmation counts, but only while nothing about the deal is in question.
+  if (parent.status === 'DISPUTED' || parent.autoReleaseBlocked || parent.payoutHold) return false;
+  return events.some(e => e.agreementId === parent.id
+    && e.type === 'BUYER_CONFIRMED' && (e.actorId === parent.senderId || !!parent.trustedPersonId && e.source === 'TRUSTED_PERSON' && e.actorId === `TRUSTED:${parent.trustedPersonId}`));
 }
 /** A rider shipment waits in CREATED until its fee is accepted and funded; only then can the rider record pickup. */
 export async function bookFundedRiderShipment(client: any, shipment: any) {
@@ -105,6 +146,8 @@ export async function bookFundedRiderShipment(client: any, shipment: any) {
     if (!latest) fail('LOOKUP_FAILED');
     return latest;
   }
+  // The rider no longer waits in silence: they are told the fee is secured and they can go and collect.
+  try { await getMessaging().sendSms(shipment.riderPhone, riderText(shipment.riderLang, 'secured', { ref: shipment.riderRef ?? '' })); } catch { /* the page shows it too */ }
   return { ...shipment, status: 'BOOKED' };
 }
 /** True once the rider has collected the item, judged from the proof chain rather than the (possibly cancelled) status. */
@@ -152,7 +195,38 @@ export async function advanceRiderFees(client: any) {
     } catch { /* retried on the next sweep */ }
   }
   for (const fee of ready) if (!fee.autoReleaseBlocked && !fee.payoutHold) {
-    try { if (await riderServiceDelivered(client, fee)) await updateAgreementIf(client, { id: fee.id, status: 'PROCESSING_RELEASE', lastUpdatedBy: 'RIDER_DELIVERY' }, { status: { eq: 'READY_FOR_RELEASE' } }); }
+    try {
+      if (!await riderServiceDelivered(client, fee)) continue;
+      // Earned, but the rider hasn't added a bank yet: the fee waits for them (it is theirs, never the payer's or Cleer's).
+      if (needsRiderBank(fee)) { await chaseRiderBank(client, fee); continue; }
+      await updateAgreementIf(client, { id: fee.id, status: 'PROCESSING_RELEASE', lastUpdatedBy: 'RIDER_DELIVERY' }, { status: { eq: 'READY_FOR_RELEASE' } });
+    }
     catch { /* retried on the next sweep */ }
   }
+}
+
+const DAY = 86_400_000;
+/** Reminders to a rider who earned a fee but hasn't added a bank: at once, after 3 days and after 14; staff after 30. */
+const BANK_CHASE: [string, number][] = [['RIDER_BANK_0', 0], ['RIDER_BANK_3', 3], ['RIDER_BANK_14', 14]];
+export async function chaseRiderBank(client: any, fee: any, now = Date.now()) {
+  const since = Date.parse(fee.releaseEligibleAt ?? '') || now;
+  const sent: string[] = Array.isArray(fee.remindersSent) ? [...fee.remindersSent] : [];
+  const due = BANK_CHASE.filter(([key, days]) => !sent.includes(key) && now - since >= days * DAY).map(([key]) => key);
+  const staff = !sent.includes('RIDER_BANK_STAFF') && now - since >= 30 * DAY;
+  if (!due.length && !staff) return;
+  // Record the reminders first: the payout run is one at a time, so a reminder is never sent twice.
+  const claimed = [...sent, ...due, ...(staff ? ['RIDER_BANK_STAFF'] : [])];
+  if (!await updateAgreementIf(client, { id: fee.id, remindersSent: claimed }, { status: { eq: fee.status } })) return;
+  const s = (await client.models.Shipment.get({ id: fee.deliveryShipmentId })).data;
+  if (!s?.riderPhone) return;
+  if (due.length) {
+    try {
+      const link = await issueRiderLink(client, s);
+      await getMessaging().sendSms(s.riderPhone, riderText(s.riderLang, 'bank', { ref: s.riderRef ?? '', fee: `₦${Number(fee.amount).toLocaleString('en-NG')}`, link }));
+    } catch { /* the page asks too; the next reminder tries again */ }
+  }
+  if (staff) await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'LOW', status: 'OPEN', agreementId: fee.id, userId: fee.recipientId,
+    summary: `Rider ${s.riderRef ?? ''} delivered but hasn’t added a bank for 30 days (fee ₦${fee.amount})`,
+    suggestedAction: 'Call the rider and help them add a bank account in their own name on their link. The fee stays theirs; it is never returned to the payer for this reason.',
+    createdAt: new Date(now).toISOString() });
 }

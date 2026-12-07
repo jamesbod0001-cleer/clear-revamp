@@ -2,11 +2,22 @@ import { listAll } from './list-all';
 import { appendDeliveryEvent } from './proof-chain';
 import { startInspection } from './inspection';
 import { holdRelease } from './dispute-holds';
+import { kindOf, canMove, courierName } from './delivery-rules';
+import { createActivityRecord } from './activity.utils';
 import type { CourierUpdate } from './providers/courier-provider';
 import { ShipbubbleCourier } from './providers/shipbubble';
 
 const open = ['BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'];
-const order = [...open, 'DELIVERED'];
+/**
+ * A "delivered" scan is not the end: until the money is released the courier can still report a failed or returned
+ * delivery, and that must stop the release. Delivered parcels are followed for this long after the scan.
+ */
+export const FOLLOW_AFTER_DELIVERY_MS = 14 * 86_400_000;
+/** A courier's delivered record gives the buyer at least this long to check the item, whatever the seller's level. */
+export const COURIER_RECORD_MIN_WINDOW_MS = 12 * 3_600_000;
+const polled = (now = Date.now()) => [...open.map(status => ({ status })), { status: 'DELIVERED', since: new Date(now - FOLLOW_AFTER_DELIVERY_MS).toISOString() },
+  // A failed parcel is followed back to the seller (createdAt is the best date every shipment has).
+  { status: 'FAILED', since: new Date(now - FOLLOW_RETURN_MS).toISOString() }];
 const eventFor: Record<string, string> = { PICKED_UP: 'PICKED_UP', IN_TRANSIT: 'LOCATION', OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
   DELIVERED: 'DELIVERED', FAILED: 'FAILED', CANCELLED: 'CANCELLED' };
 
@@ -15,21 +26,27 @@ export async function applyCourierStatus(client: any, shipment: any, provider: s
   const ref = await client.models.Shipment.get({ id: shipment.id });
   if (ref.errors?.length) throw new Error('Shipment lookup failed');
   const s = ref.data;
-  if (!s || s.provider !== provider || s.providerRef !== update.providerRef || s.externalTracking ||
-      s.method !== 'COURIER' || ![...open, 'DELIVERED'].includes(s.status)) return;
+  // Only deliveries Cleer booked with this courier take its updates; a seller's own waybill never does.
+  const kind = kindOf(s);
+  if (s && s.status === 'FAILED' && s.provider === provider && s.providerRef === update.providerRef) return followReturn(client, s, update);
+  if (!s || s.provider !== provider || s.providerRef !== update.providerRef || (kind !== 'COURIER_BOOKED' && kind !== 'COURIER_PRACTICE') ||
+      ![...open, 'DELIVERED'].includes(s.status)) return;
   const terminal = ['CANCELLED', 'FAILED'].includes(update.status);
-  if (terminal ? s.status === 'DELIVERED' : order.indexOf(update.status) < order.indexOf(s.status)) return;
+  // Same rules as every other writer: statuses only move forward, and only the way this kind allows. For a courier
+  // booked through Cleer that includes a failed or returned report after a "delivered" scan.
+  if (s.status !== update.status && !canMove(kind, s.status, update.status)) return;
   const ag = await client.models.Agreement.get({ id: s.agreementId });
   if (ag.errors?.length) throw new Error('Shipment agreement lookup failed');
   const agreement = ag.data;
-  if (!agreement || agreement.activeShipmentId !== s.id ||
-      !['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED'].includes(agreement.status)) return;
+  // A failure still counts while the release is being processed: the payout step honours the hold until it has paid.
+  const open_ = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', ...(terminal ? ['PROCESSING_RELEASE'] : [])];
+  if (!agreement || agreement.activeShipmentId !== s.id || !open_.includes(agreement.status)) return;
   if (terminal) {
     await holdRelease(client, agreement, 'COURIER_FAILED', `COURIER:${provider}`);
     const id = `courier-exception-${s.id}`;
     const r = await client.models.ExceptionCase.create({ id, kind: 'COURIER_LOST', severity: 'HIGH', status: 'OPEN',
       agreementId: agreement.id, summary: `${provider} reported ${update.status.toLowerCase()}`,
-      suggestedAction: 'Check the courier record and contact both parties before moving funds.', createdAt: new Date().toISOString() });
+      suggestedAction: 'Check the courier record and contact both parties before moving funds. The delivery money still counts as spent: once the courier’s refund has actually arrived, close the delivery with “courier refunded” so the buyer’s or seller’s courier payment is given back and a rebook doesn’t charge them twice.', createdAt: new Date().toISOString() });
     if (r.errors?.length) {
       const old = await client.models.ExceptionCase.get({ id });
       if (old.errors?.length || !old.data) throw new Error('Courier exception could not be saved');
@@ -50,35 +67,78 @@ export async function applyCourierStatus(client: any, shipment: any, provider: s
     }
     await appendDeliveryEvent(client, s, { type: eventFor[update.status], source: 'COURIER_API', note: update.note,
       lat: update.lat, lng: update.lng, occurredAt: update.occurredAt });
+    await tellCourierStatus(client, agreement, s, update.status);
   }
+  // Runs on every check of a delivered parcel, so a "delivered" that arrived while the deal was held or in dispute
+  // starts the buyer's full check period once that is over (startInspection only moves a deal that is IN_PROGRESS).
   if (update.status === 'DELIVERED' && agreement.status === 'IN_PROGRESS' && !agreement.autoReleaseBlocked) {
-    await startInspection(client, agreement, `COURIER:${provider}`, { deliveryMethod: 'COURIER' });
+    const started = await startInspection(client, agreement, `COURIER:${provider}`, { deliveryMethod: 'COURIER', minWindowMs: kind === 'COURIER_BOOKED' ? COURIER_RECORD_MIN_WINDOW_MS : 0 });
+    if (started.releaseEligibleAt && kind === 'COURIER_BOOKED' && agreement.recipientId) {
+      await createActivityRecord(client, agreement.recipientId, 'DELIVERY', 'Courier delivered the item',
+        `${courierName(s) ?? 'The courier'} recorded the delivery. You are paid when the buyer confirms, or when their check time ends, unless the courier reports a failed delivery or the buyer reports a problem.`, agreement.id).catch(() => undefined);
+    }
   }
 }
 
-export async function syncShipbubbleTracking(client: any, courier: Pick<ShipbubbleCourier, 'trackMany'>) {
-  const failures: unknown[] = [];
-  const seen = new Set<string>();
-  for (const status of open) {
-    const shipments = await listAll<any>(nextToken => client.models.Shipment.shipmentsByStatus({ status }, {
-      filter: { provider: { eq: 'shipbubble' }, providerRef: { attributeExists: true } }, nextToken,
+/** How long a failed parcel is followed until the courier reports it back with the seller. */
+export const FOLLOW_RETURN_MS = 30 * 86_400_000;
+/**
+ * A failed parcel on its way back: once the courier says it reached the seller, both sides hear it once and staff see
+ * it on the case. Nothing moves money: the courier cost stays spent until a confirmed courier refund or a staff close.
+ */
+async function followReturn(client: any, s: any, update: CourierUpdate) {
+  if (!update.returned || s.returnedAt) return;
+  const at = update.occurredAt || new Date().toISOString();
+  const written = await client.graphql({
+    query: 'mutation CourierReturned($input: UpdateShipmentInput!, $condition: ModelShipmentConditionInput) { updateShipment(input: $input, condition: $condition) { id } }',
+    variables: { input: { id: s.id, returnedAt: at }, condition: { status: { eq: 'FAILED' }, returnedAt: { attributeExists: false } } },
+  });
+  if (written.errors?.length || !written.data?.updateShipment?.id) return;
+  await appendDeliveryEvent(client, s, { type: 'RETURNED', source: 'COURIER_API', note: update.note ?? 'Returned to the seller', occurredAt: at });
+  const agreement = (await client.models.Agreement.get({ id: s.agreementId })).data;
+  if (!agreement) return;
+  const name = courierName(s) ?? 'The courier';
+  if (agreement.recipientId) await createActivityRecord(client, agreement.recipientId, 'DELIVERY', 'Parcel back with you',
+    `${name} says the parcel is back with you. Check it, then send it again or agree a cancellation with the buyer. Cleer is handling the courier cost.`, agreement.id).catch(() => undefined);
+  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Parcel went back to the seller',
+    `${name} returned the parcel to the seller. Your money stays held. The seller can send it again, or you can agree to cancel.`, agreement.id).catch(() => undefined);
+  const caseId = `courier-exception-${s.id}`;
+  const old = (await client.models.ExceptionCase.get({ id: caseId })).data;
+  if (old) await client.models.ExceptionCase.update({ id: caseId, summary: `${old.summary ?? ''} · back with the seller ${at.slice(0, 10)}`.slice(0, 500) }).catch(() => undefined);
+}
+
+/** Notes when Cleer last asked the courier, so the next run asks about the longest-waiting parcels first. */
+const markPolled = (client: any, s: any) => client.models.Shipment.update({ id: s.id, lastPolledAt: new Date().toISOString() } as any).catch(() => undefined);
+/** Parcels to ask a courier about: open ones, and delivered ones still within the follow-up time. Longest-waiting first. */
+async function dueFor(client: any, providerName: string, kind = 'COURIER_BOOKED') {
+  const due: any[] = [];
+  for (const q of polled()) {
+    const shipments = await listAll<any>(nextToken => client.models.Shipment.shipmentsByStatus({ status: q.status }, {
+      filter: { provider: { eq: providerName }, providerRef: { attributeExists: true } }, nextToken,
     }));
-    const eligible = shipments.filter(s => s.provider === 'shipbubble' && typeof s.providerRef === 'string' && !s.externalTracking && !seen.has(s.id));
-    for (const s of eligible) seen.add(s.id);
-    for (let i = 0; i < eligible.length; i += 50) {
-      const batch = eligible.slice(i, i + 50);
-      try {
-        const updates = await courier.trackMany([...new Set<string>(batch.map(s => s.providerRef))]);
-        for (const s of batch) {
-          const update = updates.find(u => u.providerRef === s.providerRef);
-          if (update) {
-            try { await applyCourierStatus(client, s, 'shipbubble', update); }
-            catch (error) { failures.push(error); }
-          }
+    due.push(...shipments.filter(s => s.provider === providerName && typeof s.providerRef === 'string' && !s.externalTracking &&
+      kindOf(s) === kind && !(s.status === 'FAILED' && s.returnedAt) && (!('since' in q) || String(s.deliveredAt ?? s.createdAt ?? '') >= q.since!)));
+  }
+  return due.sort((a, b) => String(a.lastPolledAt ?? '').localeCompare(String(b.lastPolledAt ?? '')));
+}
+
+export async function syncShipbubbleTracking(client: any, courier: Pick<ShipbubbleCourier, 'trackMany'>, maxPerRun = 500) {
+  const failures: unknown[] = [];
+  const due = (await dueFor(client, 'shipbubble')).slice(0, maxPerRun);
+  for (let i = 0; i < due.length; i += 50) {
+    const batch = due.slice(i, i + 50);
+    try {
+      const updates = await courier.trackMany([...new Set<string>(batch.map(s => s.providerRef))]);
+      for (const s of batch) {
+        await markPolled(client, s);
+        const update = updates.find(u => u.providerRef === s.providerRef);
+        if (update) {
+          try { await applyCourierStatus(client, s, 'shipbubble', update); }
+          catch (error) { failures.push(error); }
         }
-      } catch (error) {
-        failures.push(error);
       }
+    } catch (error) {
+      failures.push(error);
     }
   }
   if (failures.length) throw new AggregateError(failures, 'Some courier tracking updates failed');
@@ -86,20 +146,13 @@ export async function syncShipbubbleTracking(client: any, courier: Pick<Shipbubb
 
 /**
  * Polls couriers that have no batch endpoint or reliable webhooks (Fez sends none in sandbox), one shipment at a time.
- * Capped per run so the scheduled job stays short; the oldest open shipments are checked first.
+ * Capped per run so the scheduled job stays short; the parcels asked about longest ago go first, so none is starved.
  */
-export async function syncTrackedShipments(client: any, providerName: string, courier: { track(ref: string): Promise<CourierUpdate | null> }, maxPerRun = 100) {
+export async function syncTrackedShipments(client: any, providerName: string, courier: { track(ref: string): Promise<CourierUpdate | null> }, maxPerRun = 100, kind = 'COURIER_BOOKED') {
   const failures: unknown[] = [];
-  const due: any[] = [];
-  for (const status of open) {
-    const shipments = await listAll<any>(nextToken => client.models.Shipment.shipmentsByStatus({ status }, {
-      filter: { provider: { eq: providerName }, providerRef: { attributeExists: true } }, nextToken,
-    }));
-    due.push(...shipments.filter(s => s.provider === providerName && typeof s.providerRef === 'string' && !s.externalTracking));
-  }
-  due.sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')));
-  for (const s of due.slice(0, maxPerRun)) {
+  for (const s of (await dueFor(client, providerName, kind)).slice(0, maxPerRun)) {
     try {
+      await markPolled(client, s);
       const update = await courier.track(s.providerRef);
       if (update && update.providerRef === s.providerRef) await applyCourierStatus(client, s, providerName, update);
     } catch (error) {
@@ -107,4 +160,20 @@ export async function syncTrackedShipments(client: any, providerName: string, co
     }
   }
   if (failures.length) throw new AggregateError(failures, `Some ${providerName} tracking updates failed`);
+}
+
+/** Both sides hear the courier's milestones in Cleer. A notice that cannot be sent never undoes the update. */
+async function tellCourierStatus(client: any, agreement: any, s: any, status: string) {
+  const name = courierName(s) ?? 'The courier';
+  const notes: Record<string, [string, string, string, string] | undefined> = {
+    PICKED_UP: ['Courier collected the parcel', `${name} has collected the item from the seller.`, 'Courier collected the parcel', `${name} has collected the item.`],
+    OUT_FOR_DELIVERY: ['Out for delivery', `${name} is bringing your item today. Check it when it arrives.`, 'Out for delivery', `${name} is delivering the item to the buyer.`],
+    FAILED: ['Delivery failed', `${name} reported that the delivery failed. The money stays held while Cleer checks with the courier.`, 'Delivery failed', `${name} reported that the delivery failed. The money stays held while Cleer checks. Cleer will contact you.`],
+    CANCELLED: ['Delivery cancelled by the courier', `${name} cancelled this delivery. The money stays held while Cleer checks.`, 'Delivery cancelled by the courier', `${name} cancelled this delivery. Cleer will contact you about what happens next.`],
+  };
+  const n = notes[status];
+  if (!n) return; // "delivered" has its own notice when the check period starts
+  for (const [userId, heading, text] of [[agreement.senderId, n[0], n[1]], [agreement.recipientId, n[2], n[3]]] as const) {
+    if (userId) await createActivityRecord(client, userId, 'DELIVERY', heading, text, agreement.id).catch(() => undefined);
+  }
 }

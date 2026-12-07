@@ -118,8 +118,10 @@ export async function getIdentityProvider(): Promise<IdentityProvider> {
   if (name === 'dojah') {
     const config = dojahConfiguration();
     const secretId = process.env.DOJAH_SECRET_ID;
-    if (!secretId && config.base === 'https://sandbox.dojah.io' && process.env.IDENTITY_SANDBOX !== 'true') throw new DojahError(401);
+    if (!secretId && config.base === 'https://sandbox.dojah.io' && process.env.IDENTITY_SANDBOX !== 'true') throw new DojahError(401, 'sandbox_needs_DOJAH_SECRET_ID');
     return new DojahIdentityProvider(config.base, secretId ? await dojahKey(secretId) : config.key, config.appId);
   }
-  return new HttpIdentityProvider(name, process.env.IDENTITY_BASE_URL!, process.env.IDENTITY_API_KEY!, process.env.IDENTITY_APP_ID);
+  // Any other name is the generic HTTP vendor. A mistyped name lands here too, so it must be fully configured.
+  if (!process.env.IDENTITY_BASE_URL || !process.env.IDENTITY_API_KEY) throw new Error(`Identity provider "${name}" is not configured`);
+  return new HttpIdentityProvider(name, process.env.IDENTITY_BASE_URL, process.env.IDENTITY_API_KEY, process.env.IDENTITY_APP_ID);
 }

@@ -18,9 +18,16 @@ export function describeLimit(user: { kycTier?: string | null; lifetimeVolume?: 
   return { tier, limit, used, remaining: Math.max(0, limit - used), nextTier: next, nextLimit: next ? TIER_LIMITS[next] : null };
 }
 
+/** What the account holder can do next, by tier. The top tier has no further check to pass. */
+const NEXT_STEP: Record<Tier, string> = {
+  PHONE: 'Verify your NIN to continue.',
+  NIN: 'Verify your business to continue.',
+  BUSINESS: 'Contact Cleer Support to continue.',
+};
+
 export class LimitExceededError extends Error {
   constructor(public userId: string, public tier: Tier, public remaining: number) {
-    super(`LIMIT_EXCEEDED|${tier} accounts can transact ₦${TIER_LIMITS[tier].toLocaleString('en-NG')} in total. Remaining ₦${remaining.toLocaleString('en-NG')}. Verify your NIN to continue.`);
+    super(`LIMIT_EXCEEDED|Your account can transact ₦${TIER_LIMITS[tier].toLocaleString('en-NG')} in total and has ₦${remaining.toLocaleString('en-NG')} left. ${NEXT_STEP[tier]}`);
     this.name = 'LIMIT_EXCEEDED';
   }
 }

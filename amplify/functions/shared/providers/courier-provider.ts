@@ -3,11 +3,28 @@
  * Each adapter maps the vendor's API to these 4 calls + webhook parsing. 'mock' simulates a courier for sandbox.
  */
 export type ShipStatus = 'BOOKED' | 'PICKED_UP' | 'IN_TRANSIT' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'FAILED' | 'CANCELLED';
-export interface Addr { name: string; address?: string; state?: string; lat?: number; lng?: number; phone?: string; contactName?: string }
+/** country is ISO-2 and set only for an address outside Nigeria; city and postcode are used abroad. */
+export interface Addr { name: string; address?: string; state?: string; lat?: number; lng?: number; phone?: string; contactName?: string; country?: string; city?: string; postcode?: string; email?: string; altPhone?: string }
 export interface Quote { provider: string; serviceName: string; price: number; etaHours?: number; quoteId: string; expiresAt?: string }
 export interface ParcelDimensions { length: number; width: number; height: number }
 export interface Booking { providerRef: string; trackingUrl?: string; eta?: string }
-export interface CourierUpdate { providerRef: string; status: ShipStatus; lat?: number; lng?: number; note?: string; occurredAt: string; podPhotoUrl?: string }
+export interface CourierUpdate { providerRef: string; status: ShipStatus; lat?: number; lng?: number; note?: string; occurredAt: string; podPhotoUrl?: string;
+  /** The courier says the parcel went back to the sender (reported as FAILED, with this set). */
+  returned?: boolean }
+/** Minutes between the practice courier's steps on testing: booked → collected → on the way → out for delivery → delivered. */
+export const PRACTICE_STEP_MIN = 10;
+const PRACTICE_STEPS: ShipStatus[] = ['BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+/** Where a practice parcel booked at `bookedAt` is now. A ref ending in "R" is one that fails and comes back. */
+export function practiceTrack(ref: string, now = Date.now()): CourierUpdate | null {
+  const m = /^MOCK(\d{10,})(R?)$/.exec(ref);
+  if (!m) return null;
+  const booked = Number(m[1]), step = Math.floor((now - booked) / (PRACTICE_STEP_MIN * 60_000));
+  if (step < 1) return null;
+  const at = (n: number) => new Date(booked + n * PRACTICE_STEP_MIN * 60_000).toISOString();
+  if (m[2] === 'R' && step >= 3) return { providerRef: ref, status: 'FAILED', returned: step >= 5, note: step >= 5 ? 'Returned to sender' : 'Delivery attempt failed', occurredAt: at(Math.min(step, 5)) };
+  const i = Math.min(step, PRACTICE_STEPS.length - 1);
+  return { providerRef: ref, status: PRACTICE_STEPS[i], occurredAt: at(i) };
+}
 
 /**
  * What a courier can promise. Unknown values stay undefined and the router treats them cautiously:
@@ -49,6 +66,13 @@ export interface CourierProvider {
   parseWebhook(headers: Record<string, string | undefined>, rawBody: string): CourierUpdate[];
 }
 
+/** The practice courier asks for what real couriers ask for, so tests and testing meet the same refusals. */
+const practiceRefusal = (p: Addr, d: Addr) => {
+  const phone = (v?: string) => /^0[789]\d{9}$/.test(String(v ?? '').replace(/[^\d+]/g, '').replace(/^\+?234/, '0'));
+  if (!phone(p.phone) || !phone(d.phone)) return 'A valid Nigerian phone number is needed for pickup and delivery';
+  return null;
+};
+
 class MockCourier implements CourierProvider {
   name = 'mock';
   capabilities: CourierCapabilities = { sameDay: true, handoverCode: true, podPhoto: true, liabilityCapNgn: 500_000, podType: 'PHOTO' };
@@ -56,9 +80,16 @@ class MockCourier implements CourierProvider {
     return [{ provider: this.name, serviceName: 'Same-day bike', price: 2500 + Math.round(w * 300), etaHours: 4, quoteId: `mq_${Date.now()}` },
             { provider: this.name, serviceName: 'Next-day van', price: 1800 + Math.round(w * 200), etaHours: 24, quoteId: `mq_${Date.now() + 1}` }];
   }
-  async book(): Promise<Booking> { const ref = `MOCK${Date.now()}`; return { providerRef: ref, trackingUrl: `https://example.invalid/track/${ref}` }; }
+  async book(_q: string, p: Addr, d: Addr): Promise<Booking> {
+    const refused = practiceRefusal(p, d);
+    if (refused) throw Object.assign(new Error(refused), { name: 'COURIER_REJECTED' });
+    // A practice drop-off named "return test" fails and comes back, to try the return path on testing.
+    const back = /return test/i.test(`${d.name ?? ''} ${d.contactName ?? ''}`);
+    const ref = `MOCK${Date.now()}${back ? 'R' : ''}`; return { providerRef: ref, trackingUrl: `https://example.invalid/track/${ref}` };
+  }
   async cancel() {}
-  async track() { return null; }
+  // Steps on by itself (every PRACTICE_STEP_MIN minutes), so practice deals on testing don't stall at "booked".
+  async track(ref: string) { return practiceTrack(ref); }
   parseWebhook(h: Record<string, string | undefined>, raw: string): CourierUpdate[] {
     if (!process.env.COURIER_MOCK_SECRET || h['x-mock-signature'] !== process.env.COURIER_MOCK_SECRET) throw new Error('BAD_SIGNATURE');
     const b = JSON.parse(raw); return [{ providerRef: b.ref, status: b.status, lat: b.lat, lng: b.lng, occurredAt: b.at ?? new Date().toISOString() }];

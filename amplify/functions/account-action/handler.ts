@@ -6,17 +6,19 @@ import { CognitoIdentityProviderClient, ListUsersCommand, AdminUserGlobalSignOut
 import { env } from '$amplify/env/account-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
+import { resumeAccount } from '../shared/account-resume';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 const cognito = new CognitoIdentityProviderClient({});
+const DISPUTE_REVIEW = 'Senior review of a dispute requested';
 const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'DISPUTED'];
 
 /**
  * accountAction(action, payload) — self-service from the exit survey.
  *   survey      {reason}                 → ExitSurvey row
- *   claimOffer  {reason}                 → EXIT_OFFER promo (next fee waived, 30 days), once per account
+ *   claimOffer  {reason}                 → retired (it waived a fee); older apps are told it has ended
  *   pause       {reason}                 → accountStatus PAUSED (no marketing; log in to resume)
  *   resume      {}                       → ACTIVE
  *   close       {reason}                 → blocked while any agreement is open; CLOSED + signed out + disabled
@@ -29,13 +31,9 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
   const survey = (outcome: 'CLAIMED_OFFER' | 'PAUSED' | 'CONTACTED_SUPPORT' | 'CLOSED') => client.models.ExitSurvey.create({ userId: sub, reason, outcome, createdAt: now });
 
   switch (event.arguments.action) {
-    case 'claimOffer': {
-      const { data: promos } = await client.models.Promo.promosByUser({ userId: sub });
-      if (promos.some(x => x.kind === 'EXIT_OFFER')) fail('ALREADY_CLAIMED', 'You’ve already used this offer.');
-      await client.models.Promo.create({ userId: sub, kind: 'EXIT_OFFER', label: 'Your next transaction is fee-free', maxAmount: 1_000_000, usesLeft: 1, expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), participants: [sub] });
-      await survey('CLAIMED_OFFER');
-      return JSON.stringify({ ok: true, message: 'Offer applied — your next transaction is fee-free (30 days).' });
-    }
+    case 'claimOffer':
+      // The exit offer waived the next deal's fee, which left Cleer paying it. It has ended; pausing is still offered.
+      return fail('OFFER_ENDED', 'This offer has ended. You can pause your account instead, or close it.');
     case 'pause': {
       const { data: current } = await client.models.User.get({ id: sub });
       if (current?.accountStatus === 'FROZEN' || current?.accountStatus === 'CLOSED') fail('NOT_ALLOWED', 'Contact support about your account.');
@@ -43,16 +41,41 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       await survey('PAUSED');
       return JSON.stringify({ ok: true, message: 'Account paused. Log in any time to resume.' });
     }
-    case 'resume': {
-      // Only undoes the user's own pause: a staff freeze or a closed account stays as it is.
-      const { data: me } = await client.models.User.get({ id: sub });
-      if (me?.accountStatus !== 'PAUSED') fail('NOT_PAUSED', 'Your account isn’t paused. Contact support if you need help.');
-      await client.models.User.update({ id: sub, accountStatus: 'ACTIVE' });
-      return JSON.stringify({ ok: true, message: 'Welcome back.' });
-    }
+    case 'resume':
+      return JSON.stringify(await resumeAccount(client, sub, p.onSignIn === true));
     case 'contactSupport':
       await survey('CONTACTED_SUPPORT');
       return JSON.stringify({ ok: true });
+    // "I had a bad dispute experience": a real review request staff see. The customer's chat goes to the team queue
+    // with their request in it, and a case is opened for a senior case manager. Asking twice doesn't open a second case.
+    case 'requestDisputeReview': {
+      const { data: me } = await client.models.User.get({ id: sub });
+      const threads = (await listAll<any>((nextToken) => client.models.SupportThread.list({ filter: { userId: { eq: sub } }, nextToken })))
+        .filter(x => x.userId === sub && x.channel !== 'WHATSAPP' && !x.archivedAt)
+        .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+      let thread = threads.find(x => x.status !== 'RESOLVED') ?? null;
+      if (thread) {
+        const moved = await client.models.SupportThread.update({ id: thread.id, status: 'WAITING_HUMAN', archivedAt: null });
+        if (moved.errors?.length) fail('REQUEST_FAILED', 'We couldn’t send your request. Try again.');
+      } else {
+        const made = await client.models.SupportThread.create({ userId: sub, status: 'WAITING_HUMAN', subject: 'Dispute review request', channel: 'IN_APP', participants: [sub], createdAt: now });
+        if (made.errors?.length || !made.data) fail('REQUEST_FAILED', 'We couldn’t send your request. Try again.');
+        thread = made.data;
+      }
+      const open = await listAll<any>((nextToken) => client.models.ExceptionCase.list({ filter: { userId: { eq: sub } }, nextToken }));
+      const already = open.some(c => c.userId === sub && c.status !== 'RESOLVED' && c.summary?.startsWith(DISPUTE_REVIEW));
+      if (!already) {
+        await client.models.SupportMessage.create({ threadId: thread!.id, sender: 'USER', senderName: me?.firstName ?? undefined, participants: thread!.participants, createdAt: now,
+          text: 'I had a bad dispute experience and was about to close my account. Please ask a senior case manager to review it.' });
+        await client.models.SupportMessage.create({ threadId: thread!.id, sender: 'SYSTEM', participants: thread!.participants, createdAt: new Date(Date.parse(now) + 1).toISOString(),
+          text: 'Your review request is with our team. A senior case manager will reply in this chat within 24 hours.' });
+        await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'MEDIUM', status: 'OPEN', userId: sub, createdAt: now,
+          summary: `${DISPUTE_REVIEW}: the customer had a bad dispute experience and nearly closed their account`,
+          suggestedAction: 'A senior case manager reviews the customer’s recent dispute and replies in their support chat within 24 hours.' });
+      }
+      await survey('CONTACTED_SUPPORT');
+      return JSON.stringify({ ok: true, threadId: thread!.id, alreadyRequested: already });
+    }
     case 'close': {
       const [sent, received, closing] = await Promise.all([
         listAll<any>((nextToken) => client.models.Agreement.list({ filter: { senderId: { eq: sub } }, limit: 1000, nextToken })),

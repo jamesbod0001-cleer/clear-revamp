@@ -16,7 +16,7 @@ export const riderGateway = defineFunction({
     MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
     MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
     MESSAGING_VOICE_NUMBER: process.env.MESSAGING_VOICE_NUMBER || '',
-    USSD_CODE: process.env.USSD_CODE || '*347*123#',
+    USSD_CODE: process.env.USSD_CODE || '*347*2536#',
     MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
     MESSAGING_INBOUND_SECRET: secret('MESSAGING_INBOUND_SECRET'),
     // Rider payee verification (identity + bank account name) on the rider link page.

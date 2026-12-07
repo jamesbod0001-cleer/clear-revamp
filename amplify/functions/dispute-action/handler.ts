@@ -13,6 +13,7 @@ import { isLateClaim } from '../evaluate-deadlines/auto-release';
 import { moveAgreement } from '../shared/agreement-state';
 import { updateAgreementIf } from '../shared/conditional-update';
 import { moveAfterDispute, restoredDisputeHold } from '../shared/dispute-holds';
+import { agreedCancelReason, needsCancelReview, sendAgreedCancelToReview, closeAgreedCancelReview, CANCEL_NOT_ANSWERED, isShipped } from '../shared/cancel';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -25,6 +26,11 @@ async function contentHash(key: string) {
   return createHash('sha256').update(await object.Body!.transformToByteArray()).digest('hex');
 }
 
+/** Only the case that is holding the agreement's money may move it. */
+function requireActiveCase(a: any, d: any) {
+  if (a?.status !== 'DISPUTED' || (a.activeDisputeId && a.activeDisputeId !== d.id)) fail('CHANGED', 'This dispute is no longer open on the agreement. Pull to refresh.');
+}
+
 /**
  * disputeAction(disputeId, action, payload) — user side of disputes.
  *   open      (disputeId = "new", payload {agreementId, reason, description, milestoneId?})
@@ -34,6 +40,13 @@ async function contentHash(key: string) {
  *   withdraw  {}                           raiser withdraws → agreement back to READY_FOR_RELEASE
  * Admin decisions live in admin-action ('dispute.decide').
  */
+/** Whether the item had been sent (or delivered/confirmed) before the dispute opened. */
+async function itemWasSent(client: any, a: any) {
+  if (a?.releaseEligibleAt) return true;
+  const before = a?.preDisputeStatus ?? a?.status;
+  return isShipped(client, { ...a, status: before });
+}
+
 export const handler: Schema['disputeAction']['functionHandler'] = async (event) => {
   const { sub } = caller(event);
   const p = typeof event.arguments.payload === 'string' ? JSON.parse(event.arguments.payload) : (event.arguments.payload ?? {});
@@ -85,10 +98,15 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
     }
     const late = pending.isLateClaim, respondentId = pending.respondentId;
     const shipment = a.activeShipmentId ? (await client.models.Shipment.get({ id: a.activeShipmentId })).data : null;
-    const created = await client.models.Dispute.create({ ...pending, status: 'OPEN', stage: 'AWAITING_RESPONSE',
+    const input = { ...pending, status: 'OPEN', stage: 'AWAITING_RESPONSE',
       respondBy: new Date(Date.now() + RESPOND_HOURS * 3_600_000).toISOString(),
-      priority: late || a.amount >= 500_000 ? 'HIGH' : 'NORMAL', lastUpdatedBy: sub });
-    let d = created.data;
+      priority: late || a.amount >= 500_000 ? 'HIGH' : 'NORMAL', lastUpdatedBy: sub };
+    const created = await client.models.Dispute.create(input as any);
+    // Dispute has field-level rules (raisedBy is private), so AppSync returns only the fields that carry their own
+    // rule from a create; the rest come back null. Answer with what was saved, filled in by what came back.
+    let d: any = created.data
+      ? { ...input, ...Object.fromEntries(Object.entries(created.data).filter(([, v]) => v != null)) }
+      : null;
     if (created.errors?.length || !d) {
       const existing = await client.models.Dispute.get({ id: pending.id });
       if (existing.errors?.length || !existing.data) fail('CASE_RETRY_REQUIRED', 'Funds are held. Retry opening this case to finish saving it.');
@@ -96,7 +114,7 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
     }
     if (shipment) await client.models.DisputeEvidence.create({ disputeId: d!.id, agreementId: a.id, submittedById: 'SYSTEM', side: 'SYSTEM', kind: 'DELIVERY_PROOF', note: `Shipment ${shipment.id} · ${shipment.method} · ${shipment.status}${shipment.packingVideoKey ? ' · packing video on file' : ''}`, participants: a.participants, createdAt: new Date().toISOString() });
     if (late) await client.models.ExceptionCase.create({ kind: 'LATE_CLAIM', severity: 'HIGH', status: 'OPEN', agreementId: a.id, userId: sub, summary: 'Dispute raised after delivery confirmation / release window', suggestedAction: shipment?.packingVideoKey ? 'Seller has a packing video — compare with buyer evidence' : 'No packing video. Weigh photos, GPS and waybill; ask seller for more proof', createdAt: new Date().toISOString() });
-    if (respondentId) await createActivityRecord(client, respondentId, 'DISPUTE', 'A problem was reported', `Respond within ${RESPOND_HOURS} hours with your side and any proof. Funds stay in escrow.`, a.id);
+    if (respondentId) await createActivityRecord(client, respondentId, 'DISPUTE', 'A problem was reported', `Respond within ${RESPOND_HOURS} hours with your side and any proof. Funds stay held by Cleer.`, a.id);
     return JSON.stringify(d);
   }
 
@@ -122,12 +140,35 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
     }
     case 'respond': {
       if (sub !== d.respondentId) fail('FORBIDDEN');
+      requireActiveCase(a, d);
       if (p.body) await client.models.DisputeMessage.create({ disputeId: d.id, senderId: sub, senderRole: side, body: p.body, participants: d.participants, createdAt: now });
-      if (p.accept && d.reason !== bookingNoShowReason) {
+      // An unanswered cancel request: accepting agrees to the cancellation, whichever side asked for it.
+      const agreedCancel = d.reason === CANCEL_NOT_ANSWERED;
+      const accept = p.accept && d.reason !== bookingNoShowReason;
+      const requestMatches = (a as any).cancelRequestedById === d.raisedById;
+      if (accept && agreedCancel && (!requestMatches || await needsCancelReview(client, a))) {
+        // Larger agreed cancellations are checked by Cleer first, so no money moves here. Staff get a review case that
+        // marks the agreement as agreed, so their refund decision uses the agreed terms.
+        if (requestMatches) await sendAgreedCancelToReview(client, a, d);
+        await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', lastUpdatedBy: sub });
+        return JSON.stringify({ ok: true, outcome: 'REVIEW' });
+      }
+      if (accept) {
         // Respondent agrees with the claim. Seller accepting = refund buyer; buyer accepting seller's counter-claim = release.
-        const decision = side === 'SELLER' ? 'REFUND_BUYER' : 'RELEASE_TO_SELLER';
-        if (!(await moveAfterDispute(client, a!, decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE', { ...restoredDisputeHold(a, d), activeDisputeId: null, pendingDispute: null, statusReason: `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason: 'DISPUTE_BUYER', cancelledAt: now } : {}), releaseEligibleAt: now }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
-        await client.models.Dispute.update({ id: d.id, status: 'RESOLVED', stage: 'DECIDED', decision, decidedById: sub, decidedAt: now, decisionNote: 'Accepted by respondent', lastUpdatedBy: sub });
+        const decision = agreedCancel || side === 'SELLER' ? 'REFUND_BUYER' : 'RELEASE_TO_SELLER';
+        // Once the item was sent, a refund needs the item back first: staff decide and arrange the return, so the buyer
+        // can't end up with both the item and the money (and the courier cost isn't left on Cleer).
+        if (decision === 'REFUND_BUYER' && await itemWasSent(client, a)) {
+          await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', lastUpdatedBy: sub });
+          await client.models.ExceptionCase.create({ kind: 'RETURN_REVIEW', severity: (a as any).amount >= 500_000 ? 'HIGH' : 'MEDIUM', status: 'OPEN', agreementId: a!.id, userId: d.raisedById,
+            summary: `Seller agreed to refund after the item was sent · dispute ${d.id}`,
+            suggestedAction: 'Arrange the item’s return (or confirm the buyer keeps it), take any courier cost from the held money, then decide the dispute', createdAt: now });
+          return JSON.stringify({ ok: true, outcome: 'REVIEW' });
+        }
+        const cancelReason = agreedCancel ? agreedCancelReason(a) : 'DISPUTE_BUYER';
+        if (!(await moveAfterDispute(client, a!, decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE', { ...restoredDisputeHold(a, d), activeDisputeId: null, pendingDispute: null, statusReason: `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason, cancelledAt: now } : {}), releaseEligibleAt: now }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+        await client.models.Dispute.update({ id: d.id, status: 'RESOLVED', stage: 'DECIDED', decision, decidedById: sub, decidedAt: now, decisionNote: agreedCancel ? 'Cancellation agreed by respondent' : 'Accepted by respondent', lastUpdatedBy: sub });
+        return JSON.stringify({ ok: true, outcome: decision });
       } else {
         await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', lastUpdatedBy: sub });
       }
@@ -135,10 +176,12 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
     }
     case 'withdraw': {
       if (sub !== d.raisedById) fail('FORBIDDEN');
+      requireActiveCase(a, d);
       // Back to where it was, with the same release time: withdrawing must never speed up a payout.
       const back = (a as any)?.preDisputeStatus ?? 'IN_PROGRESS';
       if (!(await moveAfterDispute(client, a!, back, { ...restoredDisputeHold(a, d), preDisputeStatus: null, pendingDispute: null, activeDisputeId: null }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
       await client.models.Dispute.update({ id: d.id, status: 'DISMISSED', stage: 'DECIDED', decisionNote: 'Withdrawn by raiser', decidedAt: now, lastUpdatedBy: sub });
+      await closeAgreedCancelReview(client, d, 'Dispute withdrawn by the person who asked to cancel');
       return JSON.stringify({ ok: true });
     }
     default: fail('UNKNOWN_ACTION');

@@ -1,0 +1,31 @@
+import { defineFunction, secret } from '@aws-amplify/backend';
+import { resolveBusinessEnv } from '../shared/business-env';
+
+/** Answers customers on WhatsApp. Invoked by whatsapp-webhook after each stored message; off unless switched on. */
+export const whatsappAssistant = defineFunction({
+  name: 'whatsapp-assistant', entry: './handler.ts', runtime: 24, timeoutSeconds: 30, memoryMB: 512, resourceGroupName: 'data',
+  environment: {
+    AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
+    WHATSAPP_ASSISTANT_ENABLED: process.env.WHATSAPP_ASSISTANT_ENABLED ?? 'false',
+    WHATSAPP_PROVIDER: process.env.WHATSAPP_PROVIDER ?? 'meta',
+    WHATSAPP_TERMII_BASE_URL: process.env.WHATSAPP_TERMII_BASE_URL ?? '',
+    WHATSAPP_BUSINESS_ACCOUNT_ID: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '',
+    WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+    WHATSAPP_OTP_URL: process.env.WHATSAPP_OTP_URL ?? '',
+    WHATSAPP_MEDIA_BASE: process.env.WHATSAPP_MEDIA_BASE ?? '',
+    // Creating a Cleer account in chat (shared/wa-bot/signup-flow.ts). Off unless set to true.
+    WHATSAPP_SIGNUP_ENABLED: process.env.WHATSAPP_SIGNUP_ENABLED ?? 'false',
+    // Money steps on the secure PIN page /w/pin/:token (shared/wa-bot/pin-page.ts). Off unless set to true.
+    WHATSAPP_PIN_PAGE_ENABLED: process.env.WHATSAPP_PIN_PAGE_ENABLED ?? 'false',
+    // The Cleer WhatsApp number (digits), for the PIN page's "Back to WhatsApp" button.
+    WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_CHAT_NUMBER ?? '',
+    WHATSAPP_SUPPORT_ENABLED: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? 'true' : 'false',
+    WHATSAPP_API_KEY: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('WHATSAPP_API_KEY') : '',
+    PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE ?? '',
+    // Bank list and the account-name check for buyers naming a seller's account (shared/bank-recipient.ts).
+    FLW_PROD_CLIENT_ID: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('FLW_PROD_CLIENT_ID') : '',
+    FLW_PROD_CLIENT_SECRET: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('FLW_PROD_CLIENT_SECRET') : '',
+    FLW_SANDBOX_CLIENT_ID: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('FLW_SANDBOX_CLIENT_ID') : '',
+    FLW_SANDBOX_CLIENT_SECRET: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('FLW_SANDBOX_CLIENT_SECRET') : '',
+  },
+});

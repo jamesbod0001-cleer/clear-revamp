@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { envLiabilityCap, type Addr, type Booking, type CourierCapabilities, type CourierProvider, type CourierUpdate, type ParcelDimensions, type Quote, type ShipStatus } from './courier-provider';
+import { countryName } from '../courier-quote';
 
 /**
  * Shipbubble aggregator adapter (https://docs.shipbubble.com) — one integration for GIG, Kwik, Sendbox-network
@@ -35,32 +36,51 @@ export class ShipbubbleCourier implements CourierProvider {
     const res = await fetch(`${this.baseUrl}${path}`, { method, signal: AbortSignal.timeout(12_000), headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok || json.status === 'failed') {
-      const e = new Error(Array.isArray(json.errors) ? json.errors.join('; ') : json.message ?? `Shipbubble HTTP ${res.status}`);
-      e.name = 'COURIER_ERROR';
+      const message = Array.isArray(json.errors) ? json.errors.join('; ') : json.message ?? `Shipbubble HTTP ${res.status}`;
+      const e = new Error(message);
+      e.name = shipbubbleErrorKind(res.status, message);
       throw e;
     }
     return json.data;
   }
 
+  private category: number | undefined;
+  /**
+   * The package category Shipbubble prices against. Uses SHIPBUBBLE_CATEGORY_ID when it is set; otherwise asks
+   * Shipbubble for its list once and takes its general category, so a missing setting does not stop every quote.
+   */
+  private async categoryId(): Promise<number> {
+    const set = Number(process.env.SHIPBUBBLE_CATEGORY_ID ?? 0);
+    if (Number.isInteger(set) && set > 0) return set;
+    if (this.category) return this.category;
+    const list: any[] = await this.call('GET', '/v1/shipping/labels/categories');
+    const usable = (Array.isArray(list) ? list : []).filter(c => Number.isInteger(Number(c?.category_id)) && Number(c.category_id) > 0);
+    const pick = usable.find(c => /other|general|misc/i.test(String(c.category ?? ''))) ?? usable[0];
+    if (!pick) throw new Error('Shipbubble returned no package categories');
+    return (this.category = Number(pick.category_id));
+  }
+
   private async addressCode(a: Addr, fallbackName: string) {
     const d = await this.call('POST', '/v1/shipping/address/validate', {
-      name: a.contactName ?? a.name ?? fallbackName,
-      email: `deliveries+${Date.now()}@${process.env.SHIPBUBBLE_CONTACT_DOMAIN}`, // Shipbubble requires an email; Cleer is the shipper of record
-      phone: a.phone ?? process.env.CLEER_SUPPORT_PHONE ?? '+2340000000000',
-      address: a.address ?? a.name,
+      name: personName(a.contactName ?? a.name, fallbackName),
+      email: `deliveries+${Date.now()}@${process.env.SHIPBUBBLE_CONTACT_DOMAIN || 'cleerpayments.com'}`, // Shipbubble requires an email; Cleer is the shipper of record
+      phone: a.phone || process.env.CLEER_SUPPORT_PHONE || '+2340000000000',
+      address: fullAddress(a),
       ...(a.lat != null && a.lng != null ? { latitude: a.lat, longitude: a.lng } : {}),
     });
     return d.address_code as number;
   }
 
-  async quote(pickup: Addr, dropoff: Addr, weightKg: number, valueNgn: number, dimensions: ParcelDimensions = { length: 30, width: 20, height: 15 }): Promise<Quote[]> {
+  async quote(pickup: Addr, dropoff: Addr, weightKg: number, valueNgn: number, size?: ParcelDimensions | null): Promise<Quote[]> {
+    // Shipbubble refuses a price without a parcel size, so a typical carton stands in when none was given.
+    const dimensions = size ?? { length: 30, width: 20, height: 15 };
     const [from, to] = await Promise.all([this.addressCode(pickup, 'Cleer seller'), this.addressCode(dropoff, 'Cleer buyer')]);
     const lagos = new Date(Date.now() + 3_600_000);
     if (lagos.getUTCHours() >= 18) lagos.setUTCDate(lagos.getUTCDate() + 1);
     const codes = process.env.SHIPBUBBLE_SERVICE_CODES ? `/${process.env.SHIPBUBBLE_SERVICE_CODES}` : '';
     const d = await this.call('POST', `/v1/shipping/fetch_rates${codes}`, {
       sender_address_code: from, reciever_address_code: to, pickup_date: lagos.toISOString().slice(0, 10),
-      category_id: Number(process.env.SHIPBUBBLE_CATEGORY_ID ?? 0),
+      category_id: await this.categoryId(),
       package_items: [{ name: 'Cleer order', description: 'Escrow-protected order', unit_weight: String(Math.max(0.1, weightKg)), unit_amount: String(Math.round(valueNgn)), quantity: '1' }],
       package_dimension: dimensions,
     });
@@ -118,7 +138,7 @@ export class ShipbubbleCourier implements CourierProvider {
       ? `${stamped.replace(' ', 'T')}+01:00` : stamped;
     const at = Date.parse(normalized);
     const note = b.courier?.tracking_message ?? last?.status;
-    return { providerRef: b.order_id, status, note: typeof note === 'string' ? note.slice(0, 300) : undefined,
+    return { providerRef: b.order_id, status, ...(String(b.status ?? '').toLowerCase() === 'returned' ? { returned: true } : {}), note: typeof note === 'string' ? note.slice(0, 300) : undefined,
       occurredAt: Number.isFinite(at) ? new Date(at).toISOString() : new Date().toISOString() };
   }
 
@@ -131,4 +151,38 @@ export class ShipbubbleCourier implements CourierProvider {
     const update = this.toUpdate(b);
     return update ? [update] : [];
   }
+}
+
+/** Shipbubble only accepts an address that names the state and the country, which people rarely type. */
+export function fullAddress(a: Addr): string {
+  const parts = [(a.address ?? a.name).trim().replace(/[,\s]+$/, '')];
+  const has = (word: string) => new RegExp(`(^|[^a-z])${word.toLowerCase().replace(/[.\s-]+/g, '[.\\s-]*')}([^a-z]|$)`).test(parts[0].toLowerCase());
+  // An address abroad names its own town, postcode and country.
+  if (a.country && a.country !== 'NG') {
+    for (const p of [a.city, a.state !== a.city ? a.state : undefined, a.postcode, countryName(a.country)]) if (p && !has(p)) parts.push(p);
+    return parts.join(', ');
+  }
+  if (a.state && !has(a.state)) parts.push(a.state);
+  if (!has('nigeria')) parts.push('Nigeria');
+  return parts.join(', ');
+}
+
+/** Shipbubble wants a person's full name in letters only ("John Doe"). A shop name or an address typed as the name is refused. */
+export function personName(raw: string | undefined, fallback: string): string {
+  const words = (raw ?? '').replace(/[^\p{L}\s'-]/gu, ' ').split(/\s+/).filter(w => w.length > 1);
+  return words.length >= 2 ? words.slice(0, 4).join(' ') : fallback;
+}
+
+/**
+ * What a Shipbubble refusal means for a booking. Only answers that mean no label can exist free the deal's delivery
+ * slot; anything else (a server error, a timeout, an unknown reply) may have booked, so staff check before rebooking.
+ *  - WALLET_LOW: Cleer's Shipbubble wallet is empty ("Insufficient wallet balance", seen in the sandbox, 26 Nov 2026).
+ *  - REJECTED: the request itself was refused (bad key, or invalid, missing or expired details).
+ */
+export function shipbubbleErrorKind(httpStatus: number, message: string): 'COURIER_WALLET_LOW' | 'COURIER_REJECTED' | 'COURIER_ERROR' {
+  if (httpStatus >= 500) return 'COURIER_ERROR';
+  if (/insufficient|wallet balance|fund your wallet/i.test(message)) return 'COURIER_WALLET_LOW';
+  if (httpStatus === 401 || httpStatus === 403) return 'COURIER_REJECTED';
+  if ((httpStatus === 400 || httpStatus === 422) && /invalid|required|expired|not found|must be|not valid/i.test(message)) return 'COURIER_REJECTED';
+  return 'COURIER_ERROR';
 }

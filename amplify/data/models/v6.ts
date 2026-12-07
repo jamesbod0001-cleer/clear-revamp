@@ -10,7 +10,7 @@ export const TrustedPerson = a.model({
   ownerId: a.id().required(),
   agreementId: a.id().required(),
   name: a.string().required(),
-  phoneE164: a.string().required(),          // +234XXXXXXXXXX only
+  phoneE164: a.string().required(),          // +234XXXXXXXXXX for a trusted person; any E.164 for an ABROAD_RECIPIENT
   relationship: a.enum(['PARENT', 'SIBLING', 'SPOUSE', 'FRIEND', 'OTHER']),
   canReport: a.boolean().default(true),
   canRelease: a.boolean().default(false),
@@ -19,11 +19,15 @@ export const TrustedPerson = a.model({
   status: a.enum(['INVITED', 'OPENED', 'APPROVED', 'REPORTED', 'REVOKED', 'EXPIRED']),
   checks: a.string().array(),                // ticked check keys
   codeRevealedAt: a.datetime(),
-  handoverCode: a.string(),                  // 6-digit code issued to the trusted person on reveal (owner can read it too)
+  handoverCode: a.string(),                  // 6-digit code issued to the trusted person on reveal; only the buyer (owner) can read the row
   reportReason: a.string(),
   reportPhotoKeys: a.string().array(),
   actedAt: a.datetime(),
   participants: a.string().array(),
+  // ABROAD_RECIPIENT: the person a parcel sent abroad is for (any country's number). They see tracking, confirm it
+  // arrived or report a problem; they never see the price or the seller, and never release money themselves.
+  role: a.string(),
+  email: a.string(),
 }).secondaryIndexes(i => [
   i('agreementId').queryField('trustedPeopleByAgreement'),
   i('tokenHash').queryField('trustedPersonByToken'),
@@ -62,7 +66,7 @@ export const DataExportRequest = a.model({
   sentAt: a.datetime(),
   participants: a.string().array(),
 }).secondaryIndexes(i => [i('userId').queryField('dataExportsByUser')])
-  .authorization(allow => [allow.ownersDefinedIn('participants').to(['read']), allow.groups(['ADMIN'])]).disableOperations(['subscriptions']);
+  .authorization(allow => [allow.ownersDefinedIn('participants').to(['read']), allow.groups(['ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 /** Public shape returned to the trusted person's SMS page (no owner bank, balance or other agreements). */
 export const TrustedLinkView = a.customType({

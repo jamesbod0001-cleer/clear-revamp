@@ -14,6 +14,9 @@ export function canRateCompletedDeal(agreement: any, userId: string) {
 }
 
 export const ratingTags = ['ON_TIME', 'AS_DESCRIBED', 'GOOD_COMMUNICATION', 'PAID_PROMPTLY'];
+/** Tags this person may give: only the seller rates how the buyer paid. */
+export const ratingTagsFor = (agreement: any, raterId: string) =>
+  ratingTags.filter(tag => tag !== 'PAID_PROMPTLY' || agreement?.recipientId === raterId);
 const day = 86_400_000;
 export const completedDealRatingDeadline = (agreement: any) =>
   Date.parse(agreement.releasedAt ?? agreement.completionCountedAt ?? '') + 7 * day;
@@ -68,4 +71,26 @@ export async function sendCompletionFollowup(client: any, agreement: any) {
     if (saved.errors?.length || !saved.data?.id) throw new Error('Receipt notification could not be saved');
   }
   return true;
+}
+
+export const ratingReminderId = (agreementId: string, userId: string) => 'rate-reminder-' + digest(agreementId, userId);
+
+/**
+ * Like a ride app: once a deal is completed, both people are asked to rate each other (once each, retry-safe).
+ * The app also opens the rating card the first time either of them opens the completed deal.
+ */
+export async function sendRatingReminders(client: any, agreement: any) {
+  for (const [me, otherId] of [[agreement.senderId, agreement.recipientId], [agreement.recipientId, agreement.senderId]] as [string, string][]) {
+    if (!me || !otherId || !canRateCompletedDeal(agreement, me)) continue;
+    const { data: other } = await client.models.User.get({ id: otherId });
+    const name = String(other?.firstName ?? '').trim() || 'the other person';
+    const id = ratingReminderId(agreement.id, me);
+    const { data: seen } = await client.models.Activity.get({ id });
+    if (seen) continue;
+    await client.models.Activity.create({
+      id, userId: me, entityId: agreement.id, type: 'AGREEMENT', heading: `How was trading with ${name}?`,
+      supportingText: 'Rate them in Cleer. It takes a few seconds, and they only see it once they rate you too.',
+      isRead: false, createdAt: new Date().toISOString(),
+    });
+  }
 }

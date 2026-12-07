@@ -13,7 +13,16 @@ function matches(row: Row, filter?: Row): boolean {
     if (rule?.ne !== undefined) return row[field] !== rule.ne;
     if (rule?.le !== undefined) return row[field] !== undefined && row[field] <= rule.le;
     if (rule?.ge !== undefined) return (row[field] ?? '') >= rule.ge;
-    return true;
+    if (rule?.lt !== undefined) return row[field] !== undefined && row[field] !== null && row[field] < rule.lt;
+    if (rule?.gt !== undefined) return row[field] !== undefined && row[field] !== null && row[field] > rule.gt;
+    if (rule?.beginsWith !== undefined) return typeof row[field] === 'string' && row[field].startsWith(rule.beginsWith);
+    if (rule?.contains !== undefined) return Array.isArray(row[field]) || typeof row[field] === 'string' ? row[field].includes(rule.contains) : false;
+    if (rule?.between !== undefined) return row[field] >= rule.between[0] && row[field] <= rule.between[1];
+    if (rule?.size !== undefined) return true;
+    if (field === 'not') return !matches(row, rule);
+    // The real data API refuses any other operator (for example `in`) with a validation error, so a condition using
+    // one never passes there. Fail loudly here instead of quietly treating it as true.
+    throw new Error(`Unsupported filter or condition on ${field}: ${JSON.stringify(rule)}`);
   });
 }
 

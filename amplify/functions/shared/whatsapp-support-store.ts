@@ -1,6 +1,7 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
-import { sendMetaWhatsAppSupport, metaWhatsAppConfig } from './meta-whatsapp';
+import { sendWhatsAppReply, whatsappSender } from './whatsapp-provider';
+import type { WhatsAppImage, WhatsAppInteractive } from './termii-whatsapp';
 import { waHash, waThreadId, waReplyId, requireWhatsAppReply, whatsappDeliveryRank, WHATSAPP_SEND_FUNDS_ACTOR, type WhatsAppInbound, type WhatsAppStatus } from './whatsapp-support';
 
 type Row = Record<string, any>;
@@ -12,7 +13,7 @@ const condition = (old: Row | undefined) => old ? { ConditionExpression: 'channe
 export class WhatsAppSupportStore {
   constructor(private db: Db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } }),
     private source: Record<string, string | undefined> = process.env,
-    private deliver = sendMetaWhatsAppSupport, private clock = () => Date.now()) {}
+    private deliver: (to: string, text: string, callback: string, source: Record<string, string | undefined>, interactive?: WhatsAppInteractive | WhatsAppImage) => Promise<{ messageId: string }> = sendWhatsAppReply, private clock = () => Date.now()) {}
   private table(kind: 'THREAD' | 'MESSAGE') {
     const name = this.source[`WHATSAPP_${kind}_TABLE`];
     if (!name) throw new Error('WHATSAPP_STORAGE_NOT_READY');
@@ -30,11 +31,13 @@ export class WhatsAppSupportStore {
       if (await this.get('MESSAGE', id)) return; // Retries never reopen resolved threads.
       const old = await this.get('THREAD', threadId), now = new Date(this.clock()).toISOString();
       const fresh = !old || m.at >= old.lastInboundAt;
-      const thread = { ...old, id: threadId, __typename: 'SupportThread', userId: 'external-whatsapp',
+      const thread = { ...old, id: threadId, __typename: 'SupportThread', userId: old?.userId ?? 'external-whatsapp',
         channel: 'WHATSAPP', channelAddress: m.address, channelAccountId: m.accountId, channelPhoneNumberId: m.phoneId,
         channelRevision: (old?.channelRevision ?? 0) + 1, participants: [],
         subject: `WhatsApp · ${m.name}`, status: fresh && old?.status === 'RESOLVED' ? 'WAITING_HUMAN' : old?.status ?? 'WAITING_HUMAN',
-        lastInboundAt: fresh ? m.at : old.lastInboundAt, createdAt: old?.createdAt ?? now, updatedAt: now };
+        lastInboundAt: fresh ? m.at : old.lastInboundAt, createdAt: old?.createdAt ?? now, updatedAt: now,
+        // A reopened conversation starts fresh: an old handoff to staff no longer keeps the assistant quiet.
+        assistantHandoffAt: fresh && old?.status === 'RESOLVED' ? undefined : old?.assistantHandoffAt };
       const message = { id, __typename: 'SupportMessage', threadId, channel: 'WHATSAPP', channelAddress: m.address,
         channelPhoneNumberId: m.phoneId, channelRevision: 1, sender: 'USER', senderName: m.name, text: m.text,
         providerMessageId: m.id, participants: [], createdAt: m.at, updatedAt: now };
@@ -58,7 +61,7 @@ export class WhatsAppSupportStore {
     }
     throw new Error('WHATSAPP_STATUS_RETRY');
   }
-  async reply(input: { threadId: string; requestId: string; text: string; actor: string; name: string; resolve: boolean }) {
+  async reply(input: { threadId: string; requestId: string; text: string; actor: string; name: string; resolve: boolean; interactive?: WhatsAppInteractive | WhatsAppImage }) {
     if (!/^wa_[a-f0-9]{64}$/.test(input.threadId) || !/^[a-f0-9]{32}$/.test(input.requestId) ||
         !input.text.trim() || input.text.length > 4096) throw new Error('Invalid WhatsApp reply.');
     const id = waReplyId(input.threadId, input.requestId);
@@ -66,8 +69,7 @@ export class WhatsAppSupportStore {
     if (existing) return this.previous(existing, input);
     const original = await this.get('THREAD', input.threadId);
     requireWhatsAppReply(original, this.clock(), this.source);
-    const config = metaWhatsAppConfig(this.source);
-    if (!config.url.includes(`/${original!.channelPhoneNumberId}/messages`)) throw new Error('WhatsApp sender mismatch.');
+    if (whatsappSender(this.source) !== original!.channelPhoneNumberId) throw new Error('WhatsApp sender mismatch.');
     const now = new Date(this.clock()).toISOString();
     const row: Row = { id, __typename: 'SupportMessage', threadId: input.threadId, sender: 'ADMIN', senderName: input.name,
       text: input.text, participants: [], channel: 'WHATSAPP', channelAddress: original!.channelAddress,
@@ -83,7 +85,7 @@ export class WhatsAppSupportStore {
       throw new Error('Conversation changed before sending. Refresh and try again.');
     }
     let accepted: { messageId: string };
-    try { accepted = await this.deliver(original!.channelAddress, input.text, id, this.source); }
+    try { accepted = await this.deliver(original!.channelAddress, input.text, id, this.source, input.interactive); }
     catch {
       await this.markUnknown(id);
       throw new Error('WhatsApp acceptance is unconfirmed. Check delivery status before sending another message; this request will not be sent twice.');
@@ -94,7 +96,8 @@ export class WhatsAppSupportStore {
       if (message.providerMessageId && message.providerMessageId !== accepted.messageId) throw new Error('WHATSAPP_MESSAGE_ID_MISMATCH');
       const next = { ...message, providerMessageId: accepted.messageId, channelRevision: message.channelRevision + 1,
         deliveryStatus: message.deliveryRank > 1 ? message.deliveryStatus : 'ACCEPTED', deliveryRank: Math.max(message.deliveryRank ?? 0, 1), updatedAt: now };
-      const automated = input.actor === WHATSAPP_SEND_FUNDS_ACTOR;
+      // System senders (Send Funds, the WhatsApp assistant) never take a conversation over from staff.
+      const automated = input.actor === WHATSAPP_SEND_FUNDS_ACTOR || input.actor.startsWith('system:');
       const updated = { ...thread, ...(automated ? {} : {
         status: input.resolve && thread.channelRevision === original!.channelRevision ? 'RESOLVED' : 'HUMAN',
         assignedAdminId: input.actor, assignedAdminName: input.name,
@@ -117,6 +120,22 @@ export class WhatsAppSupportStore {
     if (!old || old.deliveryRank > 0) return;
     try { await this.db.send(new PutCommand({ TableName: this.table('MESSAGE'), Item: { ...old, deliveryStatus: 'UNKNOWN',
       channelRevision: old.channelRevision + 1 }, ...condition(old) })); } catch (e) { if (!conflict(e)) throw e; }
+  }
+  async thread(threadId: string) { return this.get('THREAD', threadId); }
+  /** The assistant marks a thread it is handling (AI) or hands it to staff (WAITING_HUMAN), and records the linked account. */
+  async setAssistantState(threadId: string, status: 'AI' | 'WAITING_HUMAN', userId?: string, force = false) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const old = await this.get('THREAD', threadId);
+      if (!old || old.channel !== 'WHATSAPP') return;
+      if (status === 'AI' && !force && (old.status === 'HUMAN' || old.status === 'WAITING_HUMAN' && old.assistantHandoffAt)) return;
+      // The linked account is noted for staff only; participants stay empty so the thread never shows in the app.
+      const linked = userId ? { userId } : {};
+      try {
+        await this.db.send(new PutCommand({ TableName: this.table('THREAD'), Item: { ...old, ...linked, status,
+          assistantHandoffAt: status === 'WAITING_HUMAN' ? new Date(this.clock()).toISOString() : undefined,
+          channelRevision: old.channelRevision + 1, updatedAt: new Date(this.clock()).toISOString() }, ...condition(old) })); return;
+      } catch (e) { if (!conflict(e)) throw e; }
+    }
   }
   async resolve(threadId: string, actor: string, name: string) {
     for (let attempt = 0; attempt < 5; attempt++) {

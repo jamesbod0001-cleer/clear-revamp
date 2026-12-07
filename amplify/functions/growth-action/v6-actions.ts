@@ -1,15 +1,21 @@
 import { retainerAlertTarget } from '../shared/retainer-reminders';
 import { completionFollowupId } from '../shared/completed-deal-followup';
 import { restockStorefrontHandle } from '../shared/restock-watch';
+import { STAFF_INVITE_TARGET } from '../shared/store-staff';
 import { businessBooks, saveBusinessExpense } from '../shared/business-books';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { createActivityRecord } from '../shared/activity.utils';
 import { fail, isParticipant } from '../shared/auth.utils';
-import { RULES } from '../shared/rules';
+import { withinRateLimit } from '../shared/rate-limit';
+import { RULES, gatewayFeeFor, itemAmountOf, deliveryFeeOf } from '../shared/rules';
+import { feeShares } from '../shared/level-perks';
 import { nigerianBanks } from '../shared/banks';
 import { buildStatement } from '../shared/statement';
-import { cancelAction } from '../shared/cancel';
+import { cancelAction, successfulCharge } from '../shared/cancel';
+import { answerPriceProposal, linkTarget, proposePrice } from '../shared/price-proposal';
+import { listAll } from '../shared/list-all';
 import { notificationPreferences, notificationAvailability } from '../shared/notification-preferences';
+import { whatsAppLinkAction } from '../shared/wa-bot/link-actions';
 
 /**
  * v6 growthAction actions. Wire from growth-action/handler.ts `default:` branch:
@@ -24,7 +30,9 @@ import { notificationPreferences, notificationAvailability } from '../shared/not
 export async function v6Action(client: any, me: any, sub: string, action: string, p: any): Promise<unknown> {
   const now = new Date();
   // v7 · cancellation & refunds (shared/cancel.ts)
-  if (['acceptBuyerInvitation', 'acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
+  if (['acceptBuyerInvitation', 'declineInvitation', 'acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
+  if (action === 'proposePrice') return proposePrice(client, sub, p);
+  if (action === 'answerPriceProposal') return answerPriceProposal(client, sub, p);
   switch (action) {
     case 'activityDetails': {
       const r = await client.models.Activity.get({ id: p.id });
@@ -39,6 +47,15 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (retainer) return { activity: { ...activity, isRead: true }, retainer };
       const storefrontHandle = restockStorefrontHandle(activity.entityId);
       if (storefrontHandle) return { activity: { ...activity, isRead: true }, storefrontHandle };
+      // A shop team invite is answered in Business tools.
+      if (activity.entityId === STAFF_INVITE_TARGET) return { activity: { ...activity, isRead: true }, agreementId: null, businessTools: true };
+      // A seller not yet on a deal: the notice opens the link they were sent.
+      const shortCode = linkTarget(activity.entityId);
+      if (shortCode) return { activity: { ...activity, isRead: true }, agreementId: null, linkShortCode: shortCode };
+      // Find a product: the buyer's requests; a seller's "buyers looking near you"; a new seller's first steps.
+      if (activity.entityId === 'find:requests') return { activity: { ...activity, isRead: true }, agreementId: null, findRequests: true };
+      if (typeof activity.entityId === 'string' && activity.entityId.startsWith('wanted:')) return { activity: { ...activity, isRead: true }, agreementId: null, wantedNearYou: true };
+      if (activity.entityId === 'sell:start') return { activity: { ...activity, isRead: true }, agreementId: null, sellerStart: true };
       let agreementId: string | null = null;
       if (activity.entityId) {
         const a = await client.models.Agreement.get({ id: activity.entityId });
@@ -85,6 +102,8 @@ export async function v6Action(client: any, me: any, sub: string, action: string
     }
     case 'recipientTrust': {
       if (!/^\d{10}$/.test(p.accountNumber ?? '') || !/^[A-Za-z0-9_-]{2,12}$/.test(p.bankCode ?? '')) fail('INVALID_ACCOUNT');
+      // Says whether an account belongs to a Cleer user, so it is capped to stop account numbers being walked.
+      if (!(await withinRateLimit('recipientTrust', sub, 30, 3600))) fail('TOO_MANY', 'Too many checks. Try again in an hour.');
       const destination = await client.models.PayoutDestination.get({ accountNumber: p.accountNumber, bankCode: p.bankCode });
       if (destination.errors?.length) fail('LOOKUP_FAILED');
       if (!destination.data?.userId) return { registered: false, trustScore: null, joinedAt: null };
@@ -106,8 +125,10 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (!phone) fail('INVALID_PHONE', 'Add their 10-digit Nigerian number.');
       const rel = ['PARENT', 'SIBLING', 'SPOUSE', 'FRIEND', 'OTHER'].includes(p.relationship) ? p.relationship : 'OTHER';
       const token = randomBytes(18).toString('base64url');
+      // Only goods have a handover to witness; on other agreements the link never releases money.
+      const goods = ag.category === 'physical_goods' || ag.category === 'PHYSICAL_GOODS' || !!ag.activeShipmentId;
       const fields = {
-        name, phoneE164: phone, relationship: rel, canReport: p.canReport !== false, canRelease: !!p.canRelease,
+        name, phoneE164: phone, relationship: rel, canReport: p.canReport !== false, canRelease: goods && !!p.canRelease,
         tokenHash: sha(token), linkExpiresAt: new Date(now.getTime() + 21 * 86_400_000).toISOString(), status: 'INVITED' as const,
         checks: [], codeRevealedAt: null, reportReason: null, reportPhotoKeys: [], actedAt: null,
       };
@@ -117,7 +138,9 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       await client.models.Agreement.update({ id: ag.id, trustedPersonId: tp.id, lastUpdatedBy: sub });
       const link = `${process.env.PUBLIC_WEB_BASE ?? 'https://cleerpayments.com'}/t/${token}`;
       const { getMessaging } = await import('../shared/providers/messaging-provider');
-      await getMessaging().sendSms(phone, `Cleer: ${me.firstName} asked you to receive and check a delivery for them. Open ${link} . Only give the rider the code after you have checked the item.`);
+      await getMessaging().sendSms(phone, goods
+        ? `Cleer: ${me.firstName} asked you to receive and check a delivery for them. Open ${link} . Only give the rider the code after you have checked the item.`
+        : `Cleer: ${me.firstName} asked you to check a job on site for them and confirm or report each stage. Open ${link}`);
       return { trustedPerson: publicTp(tp) };
     }
     case 'trustedRevoke': {
@@ -153,32 +176,47 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (bc.status === 'PENDING' && Date.parse(bc.expiresAt) < now.getTime()) {
         await client.models.BankCheck.update({ id: bc.id, status: 'EXPIRED' }); return { status: 'EXPIRED' };
       }
-      return { status: bc.status, senderAccountName: bc.senderAccountName, last4: bc.senderAccountLast4, bankName: bc.bankName };
+      // A name that matched but was still refused means the bank account belongs to another Cleer account.
+      const inUse = bc.status === 'MISMATCH' && (bc.nameScore ?? 0) >= RULES.payouts.nameMatchMin;
+      return { status: bc.status, senderAccountName: bc.senderAccountName, last4: bc.senderAccountLast4, bankName: bc.bankName, ...(inUse ? { reason: 'ACCOUNT_IN_USE' } : {}) };
     }
 
     // ---------------- F7 receipts + statements ----------------
     case 'receipt': {
       const ag = await ownedAgreement(client, sub, p.agreementId);
       if (!['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'RELEASED', 'DISPUTED', 'CANCELLED', 'REJECTED'].includes(ag.status)) fail('NO_RECEIPT', 'A receipt is available once the agreement is funded.');
-      const { data: tx } = await client.models.Transaction.list({ filter: { agreementId: { eq: ag.id } }, limit: 50 });
-      const charge = tx.find((t: any) => t.type === 'CHARGE' && t.status === 'SUCCESSFUL');
+      const charge = await successfulCharge(client, ag.id);
+      // A deal that ended before anyone paid has nothing to show a receipt for.
+      if (['CANCELLED', 'REJECTED'].includes(ag.status) && !charge && !ag.fundedAt) fail('NO_RECEIPT', 'No money was paid on this deal, so there’s no receipt.');
       const out = ag.senderId === sub;
-      const fee = Math.round(ag.amount * RULES.fees.gatewayRate);
-      const feePaidByMe = ag.feeWaived ? false : (ag.feeBearer ?? 'SENDER') === (out ? 'SENDER' : 'RECIPIENT') || ag.feeBearer === 'SPLIT';
+      // The same figures the buyer was charged and the seller is paid from (to the kobo, on item plus delivery).
+      const fee = gatewayFeeFor(ag.amount), shares = feeShares(ag.amount, ag.feeBearer, ag.feeWaived);
+      // Once the deal has ended the seller's total is what was really paid out to them: nothing on a cancelled deal,
+      // and their own share when the payout was split or a fee was recovered. Until then it is the expected figure.
+      let sellerTotal = itemAmountOf(ag as any) - shares.seller;
+      if (!out && ['RELEASED', 'CANCELLED', 'REJECTED'].includes(ag.status)) {
+        const mine = (await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: ag.id } }, nextToken })))
+          .filter((x: any) => x.agreementId === ag.id && (x.payeeId ?? ag.recipientId) === sub && x.status !== 'FAILED');
+        const paid = mine.filter((x: any) => x.status === 'SUCCESSFUL').reduce((n: number, x: any) => n + (x.amount ?? 0), 0);
+        if (ag.status !== 'RELEASED') sellerTotal = paid;
+        else if (mine.length && mine.every((x: any) => x.status === 'SUCCESSFUL')) sellerTotal = paid;
+      }
       return {
         code: ag.shortCode, item: ag.description, amount: ag.amount, direction: out ? 'OUT' : 'IN', status: ag.status,
-        fundedAt: charge?.createdAt ?? ag.createdAt, paidWith: charge?.paymentMethod ?? null,
+        fundedAt: ag.fundedAt ?? charge?.createdAt ?? ag.createdAt, paidWith: PAID_WITH[charge?.paymentMethodType ?? ''] ?? null,
         gatewayFee: ag.feeWaived ? 0 : fee, feeBearer: ag.feeWaived ? 'WAIVED' : (ag.feeBearer ?? 'SENDER'), cleerFee: 0,
-        total: out ? ag.amount + (feePaidByMe ? (ag.feeBearer === 'SPLIT' ? fee / 2 : fee) : 0) : ag.amount,
+        itemAmount: itemAmountOf(ag as any), deliveryFee: deliveryFeeOf(ag as any) || null,
+        total: Math.round((out ? ag.amount + shares.buyer : sellerTotal) * 100) / 100,
         deliveryMethod: ag.deliveryMethod ?? null, milestones: ag.disbursementType === 'MILESTONES',
         // v7 — refund lines for cancelled agreements
         cancelReason: ag.cancelReason ?? null,
-        refunds: ['CANCELLED', 'REJECTED'].includes(ag.status) ? (await client.models.Refund.list({ filter: { agreementId: { eq: ag.id } } })).data.map((r: any) => ({ amount: r.amount, status: r.status, feeKept: r.feeKept ?? 0, feeRefunded: !!r.feeRefunded, createdAt: r.createdAt })) : [],
+        refunds: ['CANCELLED', 'REJECTED'].includes(ag.status) ? (await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: ag.id } }, nextToken }))).filter((r: any) => r.agreementId === ag.id).map((r: any) => ({ amount: r.amount, status: r.status, feeKept: r.feeKept ?? 0, feeRefunded: !!r.feeRefunded, createdAt: r.createdAt })) : [],
       };
     }
     case 'statement': {
       if (!/^\d{4}-\d{2}$/.test(String(p.month ?? ''))) fail('INVALID_MONTH', 'Use YYYY-MM.');
-      return buildStatement(client, sub, String(p.month)); // shared with the monthly email job
+      try { return await buildStatement(client, sub, String(p.month)); } // shared with the monthly email job
+      catch (e) { console.error('statement failed', e); fail('STATEMENT_UNAVAILABLE', 'We could not load this statement. Try again.'); }
     }
     case 'businessBooks':
       return businessBooks(client, sub, p.month);
@@ -200,6 +238,8 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       return { enabled: !!p.enabled };
     case 'statementEmailSendNow': {
       if (!me.email) fail('NO_EMAIL', 'Add an email in Profile first.');
+      // An address nobody has proved they own must not receive money records.
+      if (me.isEmailVerified !== true) fail('EMAIL_NOT_VERIFIED', 'Confirm your email in Profile first.');
       const month = /^\d{4}-\d{2}$/.test(String(p.month ?? '')) ? String(p.month) : null;
       if (!month) fail('INVALID_MONTH', 'Use YYYY-MM.');
       const last = me.lastStatementSendAt ? Date.parse(me.lastStatementSendAt) : 0;
@@ -209,6 +249,10 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       await new LambdaClient({}).send(new InvokeCommand({ FunctionName: process.env.MONTHLY_STATEMENTS_FN!, InvocationType: 'Event', Payload: Buffer.from(JSON.stringify({ mode: 'single', userId: sub, month })) }));
       return { ok: true, email: me.email };
     }
+
+    // ---------------- WhatsApp account link ----------------
+    case 'whatsAppLinkPreview': case 'linkWhatsApp': case 'whatsAppStatus': case 'unlinkWhatsApp':
+      return whatsAppLinkAction(client, me, sub, action, p);
 
     // ---------------- F8 privacy ----------------
     case 'privacyGet':
@@ -221,6 +265,8 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       return { ok: true };
     }
     case 'dataExport': {
+      // The archive holds everything on the account, so it only goes to an email the owner has confirmed.
+      if (!me.email || me.isEmailVerified !== true) fail('EMAIL_NOT_VERIFIED', 'Confirm your email in Profile first, so we know where to send your data.');
       const { data: prev } = await client.models.DataExportRequest.dataExportsByUser({ userId: sub });
       const open = prev.find((r: any) => r.status === 'REQUESTED' || r.status === 'PROCESSING');
       if (open) return { status: 'REQUESTED', requestedAt: open.requestedAt };
@@ -233,6 +279,7 @@ export async function v6Action(client: any, me: any, sub: string, action: string
   return undefined;
 }
 
+const PAID_WITH: Record<string, string> = { CARD: 'Card', USSD: 'USSD', BANK_TRANSFER: 'Bank transfer', OPAY: 'OPay' };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 export const toNgE164 = (raw: unknown): string | null => {
   const d = String(raw ?? '').replace(/\D/g, '');

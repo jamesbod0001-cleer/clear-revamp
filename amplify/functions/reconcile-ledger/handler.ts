@@ -21,7 +21,7 @@ const LOOKBACK_MS = 3 * 86_400_000;
 const STUCK_AFTER_MS = 6 * 3_600_000;
 
 async function raise(agreementId: string, summary: string, suggestedAction: string) {
-  const { data: open } = await client.models.ExceptionCase.list({ filter: { agreementId: { eq: agreementId }, kind: { eq: 'PAYOUT_FAILED' }, status: { ne: 'RESOLVED' }, summary: { eq: summary } } });
+  const open = await listAll<any>(nextToken => client.models.ExceptionCase.list({ filter: { agreementId: { eq: agreementId }, kind: { eq: 'PAYOUT_FAILED' }, status: { ne: 'RESOLVED' }, summary: { eq: summary } }, nextToken }));
   if (open.length) return;
   await client.models.ExceptionCase.create({ kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId, summary, suggestedAction, createdAt: new Date().toISOString() });
 }

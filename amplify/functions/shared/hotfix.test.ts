@@ -233,6 +233,7 @@ test('level perks, fee sharing and deadlines', async () => {
     assert.deepEqual(feeShares(1000, null), { buyer: 20, seller: 0 });
     assert.deepEqual(feeShares(1000, 'RECIPIENT'), { buyer: 0, seller: 20 });
     assert.deepEqual(feeShares(1000, 'SPLIT'), { buyer: 10, seller: 10 });
+    // Only a deal already paid under a retired fee-free promo still carries feeWaived; its figures stay as collected.
     assert.deepEqual(feeShares(1000, 'SENDER', true), { buyer: 0, seller: 0 });
     assert.deepEqual(feeShares(1000, 'RECIPIENT', true), { buyer: 0, seller: 0 });
     assert.deepEqual(feeShares(1000, 'SENDER', false), { buyer: 20, seller: 0 });
@@ -288,24 +289,11 @@ test('charge list filters cannot be duplicated or combined to bypass ownership c
     denied('GET', '/charges?reference=mine&virtual_account_id=van_someone');
 });
 
-test('win-back offer: only for quiet customers with a completed deal, once a quarter', async () => {
-    const { winbackOffer } = await import('./rules');
-    const now = '2026-11-26T10:00:00.000Z';
-    assert.equal(winbackOffer({ id: 'u1', completedCount: 0, lastDealAt: '2026-01-01T00:00:00.000Z' }, now), null);
-    assert.equal(winbackOffer({ id: 'u1', completedCount: 3, lastDealAt: '2026-11-10T00:00:00.000Z' }, now), null);
-    const offer = winbackOffer({ id: 'u1', completedCount: 3, lastDealAt: '2026-09-01T00:00:00.000Z' }, now);
-    assert.equal(offer?.id, 'WINBACK-u1-2026Q4');
-    assert.equal(offer?.maxAmount, 50_000);
-    assert.equal(offer?.expiresAt, '2026-12-10T10:00:00.000Z');
-});
-
-test('fee-free deals refund whatever the buyer paid above the deal amount, capped', async () => {
-    const { waivedFeeRefund } = await import('./rules');
-    assert.equal(waivedFeeRefund({ feeWaived: false, amount: 100000 }, 102000), 0);
-    assert.equal(waivedFeeRefund({ feeWaived: true, amount: 100000 }, 100000), 0);
-    assert.equal(waivedFeeRefund({ feeWaived: true, amount: 100000 }, 102000), 2000);
-    assert.equal(waivedFeeRefund({ feeWaived: true, amount: 100000 }, 150000), 3000);
-    assert.equal(waivedFeeRefund({ feeWaived: true, amount: 100000 }, 'x'), 0);
+test('fee waivers are retired: no win-back offer, and a buyer is never paid back a fee outside a refund', async () => {
+    const rules: any = await import('./rules');
+    assert.equal(rules.winbackOffer, undefined);
+    assert.equal(rules.waivedFeeRefund, undefined);
+    assert.equal(rules.RULES.winback, undefined);
 });
 
 test('meetup check-ins count within 50 m; no location never blocks', async () => {

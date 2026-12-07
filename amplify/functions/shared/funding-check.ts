@@ -47,13 +47,17 @@ export function isChargeBoundToAgreement(charge: ProviderCharge, agreementId: st
 export function evaluateCharge(
     charge: ProviderCharge | null | undefined,
     agreement: Pick<FundingAgreement, 'id' | 'amount' | 'currency'>,
-    txReference: string
+    txReference: string,
+    /** What must have been collected. When a deal is being funded this is the deal amount plus the buyer's share of the
+     *  payment fee, so a transfer that leaves the fee out never funds it. Checks on deals already funded use the deal amount. */
+    mustCover: number = agreement.amount
 ): CheckResult {
     if (!charge) return { ok: false, reason: 'CHARGE_NOT_FOUND' };
     if (!isChargeSuccessful(charge)) return { ok: false, reason: 'CHARGE_NOT_SUCCESSFUL' };
     if (!isChargeBoundToAgreement(charge, agreement.id, txReference)) return { ok: false, reason: 'CHARGE_NOT_BOUND_TO_AGREEMENT' };
     if (String(charge.currency ?? '').toUpperCase() !== String(agreement.currency ?? '').toUpperCase()) return { ok: false, reason: 'CURRENCY_MISMATCH' };
-    if (!Number.isFinite(charge.amount) || !Number.isFinite(agreement.amount) || !(agreement.amount > 0) || (charge.amount as number) < agreement.amount) return { ok: false, reason: 'UNDERPAID' };
+    if (!Number.isFinite(charge.amount) || !Number.isFinite(agreement.amount) || !(agreement.amount > 0) || !Number.isFinite(mustCover)
+        || Math.round((charge.amount as number) * 100) < Math.round(Math.max(agreement.amount, mustCover) * 100)) return { ok: false, reason: 'UNDERPAID' };
     return { ok: true, charge };
 }
 
@@ -91,12 +95,13 @@ export async function verifyAgreementFunding(agreement: FundingAgreement, deps: 
     return { ok: false, reason };
 }
 
-export interface PriorPayout { status?: string | null; amount: number }
+export interface PriorPayout { status?: string | null; amount: number; fee?: number | null }
 
 export function committedPayouts(payouts: PriorPayout[]): number {
     return payouts
         .filter((p) => p.status === 'PENDING' || p.status === 'SUCCESSFUL')
-        .reduce((sum, p) => sum + p.amount, 0);
+        // `fee` is the bank transfer charge taken from that payout: it left the held money with the transfer.
+        .reduce((sum, p) => sum + p.amount + Math.max(0, Number(p.fee ?? 0) || 0), 0);
 }
 
 export function canPayOut(amount: number, priorPayouts: PriorPayout[], agreementAmount: number, chargedAmount: number): boolean {

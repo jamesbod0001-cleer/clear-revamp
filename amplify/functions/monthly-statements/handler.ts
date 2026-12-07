@@ -82,6 +82,8 @@ export const handler = async (event: Ev = {}) => {
 
 async function sendFor(u: any, month: string, force: boolean): Promise<{ ok: boolean; reason?: string }> {
   if (!u.email) return { ok: false, reason: 'NO_EMAIL' };
+  // Money records only go to an address the owner has confirmed.
+  if (u.isEmailVerified !== true) return { ok: false, reason: 'EMAIL_NOT_VERIFIED' };
   if (!force && u.statementEmail === false) return { ok: false, reason: 'OPTED_OUT' };
   const id = `${u.id}#${month}`;
   const { data: prev } = await client.models.StatementEmail.get({ id });

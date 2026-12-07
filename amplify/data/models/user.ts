@@ -26,6 +26,12 @@ export const User = a.model({
   deviceInstallationHash: a.string().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
 
   // v5 — identity + limits
+  // Where couriers collect from by default, so a buyer paying this person can be shown a courier price. Owner only.
+  courierPickup: a.json().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  // Riders this seller used before ([{ name, phone, phoneType, lang }], newest first, at most 5): one tap to reuse.
+  // The buyer's last delivery address, sealed like the one on a deal: prefilled next time, shown only to them.
+  savedDropoff: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  savedRiders: a.json().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   kycTier: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]), // PHONE | NIN | BUSINESS (null = PHONE)
   legalFirstName: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   legalLastName: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
@@ -61,6 +67,15 @@ export const User = a.model({
   // When this person last completed a deal. Drives the win-back offer for people who have gone quiet.
   lastDealAt: a.datetime().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   lostDisputes: a.integer().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  // Star rating others gave this person (revealed ratings, one per rater; see shared/rating-summary.ts). Server-written.
+  ratingAvg: a.float().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  ratingCount: a.integer().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  /** Running total of Trust Score penalties and bonuses that the base formula does not cover (e.g. -5 for cancelling an accepted, unfunded agreement). Written only by server functions. */
+  trustAdjust: a.integer().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  /** 30-day admin suspension: set by user.suspend, cleared by the hourly expiry sweep. */
+  suspendedUntil: a.datetime(),
+  suspendCategory: a.string(),
+  suspendReason: a.string(),
   level: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]), // BRONZE | SILVER | GOLD | PLATINUM
 
   // v2 — referrals
@@ -69,6 +84,8 @@ export const User = a.model({
   referredByCode: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   referralRewardedId: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   referralBalance: a.float().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  // This email or phone was on an account that has since closed: no sign-up offer or referral a second time. Server-written.
+  returningContact: a.boolean().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
 
   initiatedAgreements: a.hasMany('Agreement', 'initiatorId'),
   sentAgreements: a.hasMany('Agreement', 'senderId'),
@@ -77,6 +94,8 @@ export const User = a.model({
   disputes: a.hasMany('Dispute', 'raisedById'),
 }).identifier(['id']).secondaryIndexes((index) => [
   index("phoneNumber").queryField("userByPhone"),
+  // One storage identity belongs to one account (checked when a profile is first created).
+  index("identityId").queryField("userByIdentityId"),
 ]).authorization(allow => [
   allow.ownerDefinedIn('id').identityClaim('sub'),
 ]);

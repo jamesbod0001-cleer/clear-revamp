@@ -1,3 +1,4 @@
+import { shownRating } from './rating-summary';
 export const sellerMayAcceptOrders = (user: any) => !!user &&
   !['FROZEN', 'CLOSED', 'PAUSED', 'SUSPENDED'].includes(user.accountStatus);
 
@@ -14,5 +15,6 @@ export function publicSeller(user: any) {
     business: level === 'BUSINESS' ? user.businessName ?? null : null,
     completed: active ? user.completedCount ?? 0 : 0,
     trust: active ? user.trustScore ?? null : null,
+    ...(active ? shownRating(user) : { rating: null, ratings: 0 }),
   };
 }

@@ -1,9 +1,14 @@
 import { Amplify } from 'aws-amplify';
+import { shownRating } from '../shared/rating-summary';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/preview-agreement';
 import type { Schema } from '../../data/resource';
 import { checkLinkOtp, linkOtpEligible } from '../shared/link-otp';
+import { riderPodLinkStatus } from '../shared/rider-pod';
+import { callerIp } from '../shared/email-signup';
+import { withinRateLimit } from '../shared/rate-limit';
+import { waiverStands } from '../shared/level-perks';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -36,11 +41,13 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   // Same message for "not found" and "unavailable" so codes can't be probed.
   const unavailable = () => { throw new Error('This link is no longer available.'); };
   if (!item) return unavailable();
-  if (item.paymentLinkId && item.acceptBy && !(callerId && item.participants?.includes(callerId))) return unavailable();
+  const isParticipant = !!callerId && !!item.participants?.includes(callerId);
+  const publicRiderPod = !callerId && await riderPodLinkStatus(client, item) === 'GENUINE';
+  if (item.paymentLinkId && item.acceptBy && !isParticipant) return unavailable();
   if (item.linkRevokedAt) return unavailable();
-  if (item.linkExpiresAt && new Date(item.linkExpiresAt) < new Date()) return unavailable();
+  if (!publicRiderPod && item.linkExpiresAt && new Date(item.linkExpiresAt) < new Date()) return unavailable();
   if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(item.status ?? '')) {
-    if (!(callerId && item.participants?.includes(callerId))) return unavailable();
+    if (!isParticipant && !publicRiderPod) return unavailable();
   }
 
   let callerPhone: string | null = null;
@@ -50,7 +57,7 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   }
   // Locked means locked to a number: a link with no invited number is open to whoever has it.
   const forwardableBuyerInvite = item.initiatorRole === 'SENDER' && item.status === 'AWAITING_RECIPIENT' && !item.acceptedAt;
-  let isInvitee = (forwardableBuyerInvite && !!callerId) || !item.linkLocked || !item.invitedPhone || (!!callerPhone && callerPhone === item.invitedPhone) || !!item.participants?.includes(callerId ?? '');
+  let isInvitee = !publicRiderPod && ((forwardableBuyerInvite && !!callerId) || !item.linkLocked || !item.invitedPhone || (!!callerPhone && callerPhone === item.invitedPhone) || isParticipant);
   // A code texted to the invited number unlocks the invitee's view in the page, signed in or not.
   const unlockCode = (event.arguments as any).unlockCode;
   if (!isInvitee && unlockCode != null) {
@@ -58,17 +65,39 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
     isInvitee = true;
   }
 
-  await client.models.Agreement.update({ id: item.id, linkOpenCount: (item.linkOpenCount ?? 0) + 1 });
-  await client.models.LinkEvent.create({
-    agreementId: item.id, type: isInvitee ? 'OPENED' : callerId ? 'BLOCKED_WRONG_NUMBER' : 'OPENED',
-    actorId: callerId, participants: item.participants ?? [], createdAt: new Date().toISOString(),
-  });
+  // Anyone holding the link can load this page, so one visitor may only add a few rows an hour to a live deal.
+  const visitor = callerId ?? callerIp((event as any).request?.headers?.['x-forwarded-for']) ?? 'unknown';
+  if (await withinRateLimit('linkOpen', `${item.id}:${visitor}`, 12, 3600).catch(() => false)) {
+    await client.models.Agreement.update({ id: item.id, linkOpenCount: (item.linkOpenCount ?? 0) + 1 });
+    await client.models.LinkEvent.create({
+      agreementId: item.id, type: isInvitee ? 'OPENED' : callerId ? 'BLOCKED_WRONG_NUMBER' : 'OPENED',
+      actorId: callerId, participants: item.participants ?? [], createdAt: new Date().toISOString(),
+    });
+  }
+
+  if (publicRiderPod) {
+    return {
+      shortCode: item.shortCode,
+      amount: 0,
+      currency: item.currency,
+      description: '',
+      category: item.category,
+      status: item.status,
+      initiatorRole: item.initiatorRole,
+      disbursementType: item.disbursementType,
+      isInvitee: false,
+      fundsSecured: true,
+    } as any;
+  }
 
   const { data: initiator } = await client.models.User.get({ id: item.initiatorId });
   const initiatorPreview = initiator ? { id: initiator.id, firstName: initiator.firstName, lastName: (initiator.lastName ?? '').slice(0, 1) + '.' } : null;
 
   const active = initiator && !['FROZEN', 'CLOSED', 'PAUSED', 'SUSPENDED'].includes(initiator.accountStatus ?? '');
+  const stars = active ? shownRating(initiator) : { rating: null, ratings: null };
   const trustFacts = { initiatorTrust: active ? initiator.trustScore ?? null : null, initiatorCompleted: active ? initiator.completedCount ?? 0 : null,
+    initiatorRating: stars.rating, initiatorRatings: stars.ratings,
+    initiatorVerified: !!active && ['NIN', 'BUSINESS'].includes(initiator.kycTier ?? ''),
     fundsSecured: ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(item.status ?? '') || (item.initiatorRole === 'SENDER' && item.status === 'AWAITING_RECIPIENT' && !!item.fundedAt) };
   if (!isInvitee) {
     // A signed-in wrong number is told so; someone signed out must log in before seeing any details.
@@ -93,12 +122,26 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   }
   return {
     shortCode: item.shortCode, amount: item.amount, currency: item.currency, category: item.category,
+    feeBearer: item.feeBearer ?? 'SENDER', feeWaived: waiverStands(item), deliveryFee: (item as any).deliveryFee ?? null,
+    // The seller has said where a courier collects from, so the invited buyer can see a price before accepting.
+    deliveryParcelKg: parcelKg((item as any).deliveryParcel),
+    courierAvailable: item.initiatorRole === 'RECIPIENT' && !!(item as any).deliveryPickup && !(item as any).deliveryFeeState,
+    deliveryArea: (item as any).deliveryDropoffArea ?? null, deliveryAddressGiven: !!(item as any).deliveryDropoff, goodsDestination: item.goodsDestination ?? null,
     description: item.description, status: item.status, initiatorRole: item.initiatorRole,
     disbursementType: item.disbursementType, expectedReleaseDate: item.expectedReleaseDate,
     initiator: initiatorPreview,
     recipientBankName: bank.bankName ?? null, recipientAccountName: bank.accountName ?? null,
     recipientAccountNumber: item.recipientAccountNumber === 'PENDING' ? 'PENDING' : bank.last4 ? '••••' + bank.last4 : null, // never the full number
     milestones,
+    // A price the invited seller proposed and the buyer has not answered yet; or a new price the buyer agreed to.
+    proposedAmount: (item as any).proposedAmount != null && !item.acceptedAt && !!callerId && (item as any).proposedById === callerId ? Number((item as any).proposedAmount) : null,
+    proposedByMe: !!callerId && (item as any).proposedById === callerId && !item.acceptedAt,
+    priceAgreed: !!(item as any).priceAgreedAt && !item.acceptedAt,
     lockedToMasked: mask(item.invitedPhone), isInvitee: true, ...trustFacts,
   } as any;
 };
+
+/** The parcel weight the buyer's courier price was worked out for, so the seller can confirm it when accepting. */
+function parcelKg(raw: unknown): number | null {
+  try { const p = typeof raw === 'string' ? JSON.parse(raw) : raw; return p && (p as any).weightKg > 0 ? (p as any).weightKg : null; } catch { return null; }
+}

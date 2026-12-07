@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { canonicalEmail, isThrowawayEmail } from './contact-claims';
 
 export interface EmailSignupPayload {
   username: string; email: string; phone: string; privatePassword: string; bootstrapPassword: string; accessToken?: string;
@@ -19,6 +20,8 @@ export interface EmailSignupDeps {
   sendCode(accessToken: string): Promise<void>;
   verifyEmail(accessToken: string, email: string, code: string): Promise<void>;
   handoff(username: string, password: string): Promise<void>;
+  /** True when this email (in any Gmail/+tag spelling) or this phone is already on a live account. */
+  contactTaken?(email: string, phone: string): Promise<boolean>;
 }
 export const signupHash = (s: string) => createHash('sha256').update(s).digest('hex');
 function fail(code: string): never { throw new Error(code); }
@@ -35,6 +38,8 @@ export async function emailSignup(d: EmailSignupDeps, action: string, input: any
   if (action === 'start') {
     const email = String(input.email ?? '').trim().toLowerCase(), phone = String(input.phone ?? '');
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\+[1-9]\d{7,14}$/.test(phone)) fail('SIGNUP_CONTACT_INVALID');
+    if (isThrowawayEmail(email)) fail('SIGNUP_EMAIL_THROWAWAY');
+    if (!row && d.contactTaken && await d.contactTaken(email, phone)) fail('SIGNUP_CONTACT_REGISTERED');
     if (!row) {
       const p: EmailSignupPayload = { username: `email-${randomUUID()}`, email, phone, privatePassword: password(), bootstrapPassword: password() };
       row = { id, revision: 0, state: 'CREATING', cipher: await d.seal(p, id), expiresAt: Math.floor(now / 1000) + 600, attempts: 0, lastSentAt: 0, leaseUntil: now + 45_000 };
@@ -54,7 +59,7 @@ export async function emailSignup(d: EmailSignupDeps, action: string, input: any
       row = await d.save(row, { state: 'CREATING', leaseUntil: now + 45_000 });
     }
     const p = await d.open(row.cipher, id);
-    await deliveryBudget(d, p);
+    await deliveryBudget(d, p, ip);
     const accessToken = await d.provision(p);
     const payload = { ...p, accessToken };
     // Store the server-only token before sending, so a failed response can be retried safely.
@@ -71,7 +76,7 @@ export async function emailSignup(d: EmailSignupDeps, action: string, input: any
   if (action === 'resend') {
     if (row.attempts >= 5) fail('SIGNUP_ATTEMPTS_EXCEEDED');
     if (now - row.lastSentAt < 45_000) fail('SIGNUP_RESEND_COOLDOWN');
-    await deliveryBudget(d, p);
+    await deliveryBudget(d, p, ip);
     row = await d.save(row, { state: 'SENDING', leaseUntil: now + 45_000 });
     try {
       await d.sendCode(p.accessToken);
@@ -105,9 +110,14 @@ export function callerIp(header: unknown) {
   const hops = String(header ?? '').split(',').map(s => s.trim()).filter(Boolean);
   return (hops.at(-1) ?? 'unknown').slice(0, 64);
 }
-async function deliveryBudget(d: EmailSignupDeps, p: EmailSignupPayload) {
+async function deliveryBudget(d: EmailSignupDeps, p: EmailSignupPayload, ip: string) {
   await d.reserve([
-    { key: `email:${signupHash(p.email)}`, limit: 5, seconds: 3600 },
+    // One network address cannot use up the shared daily allowance below. reserve() is all-or-nothing, so a refused
+    // address takes nothing from the shared counters.
+    { key: `delivery-ip-hour:${signupHash(ip)}`, limit: 4, seconds: 3600 },
+    { key: `delivery-ip-day:${signupHash(ip)}`, limit: 8, seconds: 86400 },
+    // Counted on the canonical address, so Gmail dots and +tags share one allowance.
+    { key: `email:${signupHash(canonicalEmail(p.email) ?? p.email)}`, limit: 5, seconds: 3600 },
     { key: `phone:${signupHash(p.phone)}`, limit: 5, seconds: 3600 },
     { key: 'delivery-global-minute', limit: 10, seconds: 60 },
     // Cognito's default email sender allows ~50/day; raise EMAIL_SIGNUP_DAILY_CAP only after configuring SES.

@@ -1,6 +1,11 @@
+import { quoteCommitFields, storedPlace } from '../shared/delivery-commit';
+import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
+import { courierName } from '../shared/delivery-rules';
 import { callerContact } from '../shared/caller-contact';
+import { computeTrust, computeLevel, recordTrustMove } from '../shared/trust';
 import { contactRefresh, profileFromClaims } from '../shared/contact-verification';
-import { hostedCardsEnabled } from '../shared/payment-capabilities';
+import { claimNewProfileContacts, claimRefreshedContacts } from '../shared/contact-claims';
+import { hostedCardsEnabled, paymentCapabilities } from '../shared/payment-capabilities';
 import { chatAccepted, canSendChat } from '../shared/chat-policy';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -12,20 +17,26 @@ import { refreshCollection } from '../shared/collection-refresh';
 import { randomUUID, createHash } from 'node:crypto';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { agreementForKey, isProofKey, ownerFolderOf } from '../shared/proof-access';
+import { agreementForKey, isProofKey, ownerFolderOf, partyUploadForDeal } from '../shared/proof-access';
 import { caller, fail, isBuyer, isParticipant, isSeller } from '../shared/auth.utils';
 import { assertPayable } from '../shared/payment-eligibility';
 import { createHostedLink, HOSTED_PREFIX } from '../shared/flutterwave-v3';
-import { feeShares } from '../shared/level-perks';
-import { gatewayFeeFor, inspectionWindowMs } from '../shared/rules';
+import { feeShares, waiverStands } from '../shared/level-perks';
+import { dropUnpaidWaiver } from '../shared/promo-use';
+import { gatewayFeeFor, inspectionWindowMs, RULES } from '../shared/rules';
+import { payoutNameVerdict, destinationName } from '../shared/payout-name';
+import { failedPayoutCount, openDealsOnAccount, payoutAccountMissing } from '../shared/payout-hold';
+import { withinRateLimit } from '../shared/rate-limit';
+import { assertWithinLimit } from '../shared/limits';
 import { checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from '../shared/write-guard-rules';
 import { agreementPatch, deliveryRoleRefusal, milestoneCreateInput, milestonePatch, needsVerifiedFunding, transactionCreateInput } from '../shared/client-write-rules';
 import { moveAgreement } from '../shared/agreement-state';
+import { listAll } from '../shared/list-all';
 import { notifyInvitee } from '../shared/agreement-invite';
-import { agreementOptionsPatch, buildDraft, newShortCode } from '../shared/agreement-create';
+import { agreementOptionsPatch, buildDraft, newShortCode, sameAccountName, BANK_DEAL_ACCEPT_MS } from '../shared/agreement-create';
 import { verifyAgreementFunding } from '../shared/funding-check';
 import { createFundingDeps } from '../shared/funding-deps';
-import { getAccessToken } from '../shared/flutterwave.client';
+import { getAccessToken, resolveAccountName } from '../shared/flutterwave.client';
 import { sellerSplitPayout } from '../shared/collaborator-payouts';
 import { adoptLegacyCustomer } from '../shared/payment-customer';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
@@ -40,7 +51,12 @@ const token = () => getAccessToken({
   businessEnv: env.AMPLIFY_DATA_BUSINESS_ENV!,
 });
 
-const refuse = (reason: string | null) => { if (reason) fail(reason, 'This action isn’t allowed right now. Pull to refresh.'); };
+const REFUSAL_TEXT: Record<string, string> = {
+  DATE_IN_PAST: 'That date has already passed in Nigeria. Choose today or a later date.',
+  INVALID_DATE: 'Choose a valid date.',
+  USE_DELIVERY_FLOW: 'Mark it delivered from the delivery screen, so the buyer gets proof of delivery.',
+};
+const refuse = (reason: string | null) => { if (reason) fail(reason, REFUSAL_TEXT[reason] ?? 'This action isn’t allowed right now. Pull to refresh.'); };
 
 /**
  * clientWrite(action, input): the app's only way to change money records once direct writes are locked.
@@ -58,7 +74,17 @@ export const handler = async (event: any): Promise<string> => {
       let profile = existing;
       if (!profile) {
         const inputProfile = profileFromClaims(sub, await callerContact(event, sub), input.identityId);
-        const created = await client.models.User.create(inputProfile);
+        // The storage id arrives from the app. Another account's id would hand over that person's file folders
+        // (identity selfie, business papers, evidence), so an id already on a profile is refused.
+        const holders = await client.models.User.userByIdentityId({ identityId: inputProfile.identityId });
+        if (holders.errors?.length) fail('PROFILE_LOOKUP_FAILED');
+        if (holders.data.some((u: any) => u.id !== sub)) fail('INVALID_IDENTITY', 'We couldn’t set up your account. Sign out and sign in again.');
+        // One confirmed phone and one email per live account, compared in canonical form (Gmail dots and +tags ignored).
+        const contacts = await claimNewProfileContacts(client, sub, inputProfile);
+        if ('inUse' in contacts) fail('CONTACT_IN_USE', contacts.inUse === 'PHONE'
+          ? 'This phone number is already on another Cleer account. Sign in to that account instead.'
+          : 'This email address is already on another Cleer account. Sign in to that account instead.');
+        const created = await client.models.User.create({ ...inputProfile, ...(contacts.returning ? { returningContact: true } : {}) });
         profile = created.data;
         if (created.errors?.length || !profile) {
           const retry = await client.models.User.get({ id: sub });
@@ -70,10 +96,22 @@ export const handler = async (event: any): Promise<string> => {
         // Cognito is authoritative; if it can't be read, sign-in continues with the stored profile.
         let claims: Record<string, any> | null = null;
         try { claims = await callerContact(event, sub); } catch { claims = null; }
-        const patch = claims ? contactRefresh(profile, claims) : {};
+        let patch: Record<string, any> = claims ? contactRefresh(profile, claims) : {};
         if (Object.keys(patch).length) {
-          const updated = await client.models.User.update({ id: sub, ...patch } as any);
-          if (!updated.errors?.length && updated.data) profile = updated.data;
+          // A newly confirmed phone or email that another live account holds stays off this profile.
+          const contacts = await claimRefreshedContacts(client, sub, profile, patch);
+          if (contacts.refused.length) console.warn('CONTACT_IN_USE_ON_REFRESH', { sub, refused: contacts.refused });
+          patch = { ...contacts.patch, ...(contacts.returning ? { returningContact: true } : {}) };
+        }
+        if (Object.keys(patch).length) {
+          // The Trust Score counts a verified email, so the stored score and its history move with the profile.
+          const next = { ...profile, ...patch };
+          const before = computeTrust(profile), after = computeTrust(next);
+          const updated = await client.models.User.update({ id: sub, ...patch, trustScore: after, level: computeLevel(next) } as any);
+          if (!updated.errors?.length && updated.data) {
+            profile = updated.data;
+            if (patch.isEmailVerified === true) await recordTrustMove(client, sub, before, after, 'Verified your email address');
+          }
         }
       }
       return JSON.stringify(profile);
@@ -108,7 +146,33 @@ export const handler = async (event: any): Promise<string> => {
         if (!a || !isParticipant(a, sub)) fail('NOT_FOUND');
         result[id] = { senderId: a.senderId, recipientId: a.recipientId, initiatorId: a.initiatorId,
           senderName: await name(a.senderId), recipientName: await name(a.recipientId), initiatorName: await name(a.initiatorId),
-          chatAccepted: chatAccepted(a), canSendChat: canSendChat(a) };
+          chatAccepted: chatAccepted(a), canSendChat: canSendChat(a),
+          // What the app needs to show the same fee figures the server charges.
+          feeBearer: a.feeBearer ?? 'SENDER', feeWaived: waiverStands(a), deliveryFee: (a as any).deliveryFee ?? null, shopOrder: !!a.storefrontListingId && !a.serviceKind,
+          // The buyer can add a courier price before paying; the seller can offer one on a one-off sale of goods.
+          courierAvailable: !a.serviceKind && (!!a.storefrontListingId || !!(a as any).deliveryPickup),
+          canOfferCourier: !a.serviceKind && !a.storefrontListingId && a.disbursementType === 'ONE_TIME' && a.currency === 'NGN' && String(a.category ?? '').toLowerCase() === 'physical_goods'
+            && ['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(a.status ?? '') && (a.initiatorRole === 'RECIPIENT' ? a.initiatorId : a.recipientId) === sub && !(a as any).deliveryFeeState,
+          courierOffered: !!(a as any).deliveryPickup,
+          // Once the seller has accepted a deal with courier delivery, the buyer can only take it out if the seller
+          // changed the price afterwards (the same rule delivery-action applies).
+          courierRemovable: !!(a as any).deliveryFee && (!a.acceptedAt || (() => { try { return JSON.parse((a as any).deliveryQuote ?? 'null')?.changedBySeller === true; } catch { return false; } })()),
+          shipmentBooked: !!a.activeShipmentId,
+          // The new order of things for a person-to-person sale: the buyer's address (hidden from the seller), the
+          // seller's choice of delivery, then the buyer reviews the total and pays.
+          deliveryChoice: (a as any).deliveryChoice ?? null, deliveryArea: (a as any).deliveryDropoffArea ?? null,
+          hasDeliveryAddress: !!(a as any).deliveryDropoff,
+          needsDeliveryAddress: a.senderId === sub && !a.storefrontListingId && !a.paymentLinkId && String(a.category ?? '').toLowerCase() === 'physical_goods' && a.disbursementType === 'ONE_TIME'
+            && ['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(a.status ?? '') && !(a as any).deliveryDropoff && (!!(a as any).deliveryPickup || a.goodsDestination === 'shippedAbroad'),
+          // The seller's payout is held because the account name doesn't match their verified name: they can move it.
+          payoutNameHold: isSeller(a, sub) && !!(a as any).payoutHold && (a as any).payoutHoldReason === 'NAME_MISMATCH',
+          // The deal's payout account was removed: the seller picks another one the same way.
+          payoutAccountMissing: isSeller(a, sub) && await payoutAccountMissing(client, a),
+          sellerMustChooseDelivery: !!(a as any).deliveryDropoff && !(a as any).deliveryChoice && !a.storefrontListingId && !a.paymentLinkId && ['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(a.status ?? ''),
+          deliveryChoiceSummary: deliverySummary(a),
+          // The buyer's courier price was worked out for a parcel they guessed: the seller still has to confirm it.
+          parcelToConfirmKg: a.recipientId === sub && a.status === 'AWAITING_FUNDING' && (a as any).deliveryFeeState === 'QUOTED' && (a as any).deliveryParcelConfirmed === false
+            ? (() => { try { return JSON.parse((a as any).deliveryParcel)?.weightKg ?? null; } catch { return null; } })() : null };
       }
       return JSON.stringify(result);
     }
@@ -147,13 +211,44 @@ export const handler = async (event: any): Promise<string> => {
     case 'createAgreement': {
       // One round trip for create → draft options → milestones → publish. Every step runs the same rule as the
       // separate calls (checkStatic for create and milestones, applyAgreementUpdate for publishing).
+      // The app sends one id per attempt at a form. A retry after a lost reply gets the first agreement back, never a second one.
+      const requestId = typeof input.requestId === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.requestId) ? input.requestId.toLowerCase() : undefined;
+      const alreadyCreated = async () => {
+        if (!requestId) return null;
+        const { data: prior } = await client.models.Agreement.get({ id: requestId });
+        if (!prior) return null;
+        if (prior.initiatorId !== sub) fail('CREATE_FAILED', 'We couldn’t create this agreement. Please try again.');
+        if (prior.status === 'DRAFT') {
+          if (now - Date.parse(prior.createdAt ?? '') < 2 * 60 * 1000) fail('CREATE_IN_PROGRESS', 'This agreement is still being created. Wait a moment, then check your agreements before trying again.');
+          // Never create again under this id while the abandoned draft or any of its stages is still stored:
+          // the stages would attach to the new agreement next to the new ones.
+          if (!(await discardUnpublishedDraft(requestId))) fail('CREATE_FAILED', 'We couldn’t finish creating this agreement. Please try again.');
+          return null;
+        }
+        // Only a retry gets the first answer back: the agreement must be new and still waiting, as a fresh create would be.
+        const recent = now - Date.parse(prior.createdAt ?? '') < REPEAT_CREATE_WINDOW_MS;
+        if (!recent || !['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(prior.status as string)) fail('ALREADY_CREATED', 'This agreement has already been created. You’ll find it in your agreements.');
+        return JSON.stringify({ id: prior.id, shortCode: prior.shortCode, status: prior.status });
+      };
+      const repeated = await alreadyCreated();
+      if (repeated) return repeated;
       const built = buildDraft(input.agreement ?? {}, input.milestones, sub, now);
       if ('refusal' in built) refuse(built.refusal);
       const { draft, milestones, publishTo } = built as Exclude<typeof built, { refusal: string }>;
+      // The creator learns now if the deal is over their limit, not after days of waiting at the pay step. Only the
+      // item price counts (delivery passes through to the courier).
+      await assertWithinLimit(client, sub, Number(draft.amount));
       if (draft.initiatorRole === 'RECIPIENT') {
         // A seller can only be paid into an account they own.
         const { data: payout } = await client.models.PayoutDestination.get({ accountNumber: draft.recipientAccountNumber, bankCode: draft.recipientBankCode });
         if (!payout || payout.userId !== sub) fail('PAYOUT_NOT_YOURS', 'Choose one of your own payout accounts.');
+      }
+      if (draft.payoutLocked) {
+        // The name the buyer reviewed must be the bank's name for this exact account, never just what the app sent.
+        const bankName = await token().then(t => resolveAccountName(draft.recipientAccountNumber, draft.recipientBankCode, t, env.AMPLIFY_DATA_BUSINESS_ENV!))
+          .catch(() => fail('ACCOUNT_LOOKUP_FAILED', 'We couldn’t confirm the name on this account. Check the account number and bank, then try again.'));
+        if (!sameAccountName(bankName, draft.expectedRecipientName)) fail('ACCOUNT_NAME_CHANGED', 'The account name doesn’t match this account number. Look up the account again before you continue.');
+        draft.expectedRecipientName = bankName.trim().slice(0, 120);
       }
       let shortCode = typeof input.agreement?.shortCode === 'string' && /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(input.agreement.shortCode) ? input.agreement.shortCode : newShortCode();
       for (let i = 0; ; i++) {
@@ -162,23 +257,34 @@ export const handler = async (event: any): Promise<string> => {
         if (i >= 4) fail('CODE_UNAVAILABLE', 'Please try again.');
         shortCode = newShortCode();
       }
-      const create = { ...draft, shortCode, ...agreementOptionsPatch(input.options ?? {}) };
+      // Bank-account deals expire 48 hours after they are published if nobody accepts them.
+      const create = { ...draft, shortCode, ...agreementOptionsPatch(input.options ?? {}), ...(draft.payoutLocked ? { acceptBy: new Date(now + BANK_DEAL_ACCEPT_MS).toISOString() } : {}) };
       refuse(checkStatic('createAgreement', { input: create }, sub));
-      const created = await client.models.Agreement.create(create as any);
+      const created = await client.models.Agreement.create({ ...(requestId ? { id: requestId } : {}), ...create, ...(await courierAtCreate(create, input.options ?? {}, sub)) } as any);
       if (created.errors?.length || !created.data) {
+        const raced = await alreadyCreated();
+        if (raced) return raced;
         console.error('CREATE_AGREEMENT_FAILED', JSON.stringify(created.errors ?? []).slice(0, 2000));
         fail('CREATE_FAILED', 'We couldn’t create this agreement. Please try again.');
       }
       const id = created.data!.id;
-      const results = await Promise.all(milestones.map(async (m) => {
-        const mInput = { ...m, agreementId: id, status: 'PENDING' };
-        refuse(checkStatic('createMilestone', { input: mInput }, sub));
-        const r = await client.models.Milestone.create(milestoneCreateInput(mInput, draft.participants) as any);
-        return !r.errors?.length && !!r.data;
-      }));
-      // The draft stays unpublished if any milestone failed: never publish a milestone deal with missing milestones.
-      if (results.some(ok => !ok)) fail('CREATE_FAILED', 'We couldn’t save the milestones. Please try again.');
-      await applyAgreementUpdate({ id, status: publishTo }, sub, now);
+      const writtenMilestones: string[] = [];
+      try {
+        // Check every milestone before writing any, so a refused one leaves nothing behind.
+        const inputs = milestones.map(m => ({ ...m, agreementId: id, status: 'PENDING' }));
+        for (const mInput of inputs) refuse(checkStatic('createMilestone', { input: mInput }, sub));
+        const results = await Promise.all(inputs.map(async (mInput) => {
+          const r = await client.models.Milestone.create(milestoneCreateInput(mInput, draft.participants) as any);
+          if (r.data?.id) writtenMilestones.push(r.data.id);
+          return !r.errors?.length && !!r.data;
+        }));
+        // Never publish a milestone deal with missing milestones.
+        if (results.some(ok => !ok)) fail('CREATE_FAILED', 'We couldn’t save the milestones. Please try again.');
+        await applyAgreementUpdate({ id, status: publishTo }, sub, now);
+      } catch (error) {
+        await discardUnpublishedDraft(id, writtenMilestones);
+        throw error;
+      }
       return JSON.stringify({ id, shortCode, status: publishTo });
     }
     case 'updateMilestone': {
@@ -195,6 +301,7 @@ export const handler = async (event: any): Promise<string> => {
       refuse(checkStatic('createMilestone', { input: { ...input, status: input.status ?? 'PENDING' } }, sub));
       const { data: parent } = await client.models.Agreement.get({ id: input.agreementId });
       if (!parent || parent.initiatorId !== sub || parent.status !== 'DRAFT') fail('NOT_ALLOWED', 'Milestones are set when the agreement is created.');
+      if (typeof input.amount !== 'number' || !Number.isFinite(input.amount) || input.amount <= 0 || input.amount > parent!.amount) fail('INVALID_AMOUNT', 'Each stage needs an amount above zero and no more than the deal.');
       const { data, errors } = await client.models.Milestone.create(milestoneCreateInput(input, parent!.participants as string[]) as any);
       if (errors?.length || !data) fail('CREATE_FAILED');
       return JSON.stringify({ id: data!.id });
@@ -217,7 +324,7 @@ export const handler = async (event: any): Promise<string> => {
         return JSON.stringify({ id: registered.id });
       }
       await assertPayable(client, parent, sub);
-      if (typeof input.reference !== 'string' || !/^[A-Za-z0-9_-]{8,100}$/.test(input.reference) || typeof input.flutterwaveId !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(input.flutterwaveId)) fail('INVALID_PAYMENT');
+      if (typeof input.flutterwaveId !== 'string' || !/^[A-Za-z0-9_-]{1,150}$/.test(input.flutterwaveId)) fail('INVALID_PAYMENT');
       const id = `TX-${createHash('sha256').update(`${env.AMPLIFY_DATA_BUSINESS_ENV}:${input.flutterwaveId}:${input.reference}`).digest('hex')}`;
       const existing = await client.models.Transaction.get({ id });
       if (existing.errors?.length) fail('LOOKUP_FAILED');
@@ -243,7 +350,7 @@ export const handler = async (event: any): Promise<string> => {
       const key = String(input.key ?? '');
       if (!isProofKey(key)) fail('INVALID_KEY');
       const { data: me } = await client.models.User.get({ id: sub });
-      if (ownerFolderOf(key) !== me?.identityId) {
+      if (ownerFolderOf(key) !== me?.identityId && !(await partyUploadForDeal(client, key, sub))) {
         const agreementId = await agreementForKey(client, key);
         const { data: a } = agreementId ? await client.models.Agreement.get({ id: agreementId }) : { data: null };
         if (!a || !isParticipant(a, sub)) fail('NOT_FOUND');
@@ -251,32 +358,152 @@ export const handler = async (event: any): Promise<string> => {
       const url = await getSignedUrl(new S3Client({}), new GetObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key }), { expiresIn: 300 });
       return JSON.stringify({ id: key, url });
     }
+    // The name rule payouts use, run when a seller adds a bank account: they learn now, not after delivering, that an
+    // account won't be paid. The bank's own name is looked up here; what the app shows is never trusted.
+    case 'checkPayoutAccount': {
+      const accountNumber = String(input.accountNumber ?? ''), bankCode = String(input.bankCode ?? '');
+      if (!/^\d{10}$/.test(accountNumber) || !/^[A-Za-z0-9]{2,10}$/.test(bankCode)) fail('INVALID_REQUEST', 'Enter a 10-digit account number and choose the bank.');
+      if (!await withinRateLimit('payout-name-check', sub, 20, 86_400)) fail('RATE_LIMITED', 'Too many account checks today. Try again tomorrow.');
+      const bankName = await token().then(t => resolveAccountName(accountNumber, bankCode, t, env.AMPLIFY_DATA_BUSINESS_ENV!))
+        .catch(() => fail('ACCOUNT_LOOKUP_FAILED', 'We couldn’t confirm the name on this account. Check the account number and bank, then try again.'));
+      const { data: me } = await client.models.User.get({ id: sub });
+      const v = payoutNameVerdict(me, bankName);
+      // The bank's name is returned only when it is the caller's own: a stranger's name is never shown.
+      return JSON.stringify({ ok: v.ok, bankName: v.ok ? bankName : null, expected: v.expected });
+    }
+    // The seller moves this deal's payout to another of their own saved accounts, up to the moment it is sent. An
+    // account that passes the name rule also lifts a name-mismatch hold, so the seller needn't wait for staff.
+    case 'useAnotherPayoutAccount': {
+      const { data: a } = await client.models.Agreement.get({ id: String(input.agreementId ?? '') });
+      if (!a || !isSeller(a, sub)) fail('NOT_FOUND');
+      const d = await ownPayoutAccount(sub, input.accountNumber, input.bankCode);
+      const holdLifted = await moveDealPayout(a, d, sub);
+      return JSON.stringify({ ok: true, holdLifted });
+    }
+    // Removing a saved payout account. Refused while a deal not yet paid out still pays to it, so no payout is left
+    // with nowhere to go. With moveTo (another of the seller's own accounts) those deals are moved first, then it goes.
+    case 'removePayoutAccount': {
+      const accountNumber = String(input.accountNumber ?? ''), bankCode = String(input.bankCode ?? '');
+      const { data: d } = await client.models.PayoutDestination.get({ accountNumber, bankCode });
+      if (!d || d.userId !== sub) fail('NOT_FOUND');
+      let open = await openDealsOnAccount(client, sub, accountNumber, bankCode);
+      if (open.count > 0 && input.moveToAccountNumber != null) {
+        if (String(input.moveToAccountNumber) === accountNumber && String(input.moveToBankCode ?? '') === bankCode) fail('INVALID_REQUEST', 'Choose a different account to move these deals to.');
+        const to = await ownPayoutAccount(sub, input.moveToAccountNumber, input.moveToBankCode);
+        // A deal whose payout is already on its way can't move: it stays counted below and the account is kept.
+        for (const deal of open.deals) await moveDealPayout(deal, to, sub).catch(() => false);
+        open = await openDealsOnAccount(client, sub, accountNumber, bankCode);
+      }
+      if (open.count > 0) return JSON.stringify({ removed: false, reason: 'ACCOUNT_IN_USE', openDeals: open.count, amount: open.amount, currency: open.currency });
+      const { errors } = await client.models.PayoutDestination.delete({ accountNumber, bankCode });
+      if (errors?.length) fail('DELETE_FAILED');
+      return JSON.stringify({ removed: true, accountNumber, bankCode });
+    }
     case 'startHostedCheckout': {
       if (!hostedCardsEnabled()) fail('PAYMENT_METHOD_UNAVAILABLE', 'Please choose bank transfer or USSD.');
       const { data: a } = await client.models.Agreement.get({ id: input.agreementId });
       await assertPayable(client, a, sub);
-      const agreement = a!;
-      if (!isBuyer(agreement, sub)) fail('FORBIDDEN', 'Only the buyer pays.');
+      if (!isBuyer(a!, sub)) fail('FORBIDDEN', 'Only the buyer pays.');
+      // A waiver left on an unpaid deal by a retired fee-free promo comes off before the card is charged.
+      const agreement = await dropUnpaidWaiver(client, a!).catch(() => fail('TRY_AGAIN', 'We could not check this payment just now. Try again.'));
       const redirect = new URL(String(input.redirectUrl));
       const hosts = (process.env.CHECKOUT_REDIRECT_HOSTS ?? '').split(',').map((h) => h.trim());
       if (redirect.protocol !== 'https:' || !hosts.includes(redirect.host)) fail('INVALID_REDIRECT', 'This payment page isn’t allowed.');
       const { data: me } = await client.models.User.get({ id: sub });
       if (!me) fail('NOT_FOUND');
       const shares = feeShares(agreement.amount, agreement.feeBearer, agreement.feeWaived);
-      const amount = Math.round((agreement.amount + shares.buyer) * 100) / 100;
+      // A card from outside Nigeria costs more to take. The buyer chose it, so the buyer pays the whole difference.
+      const foreignCard = input.foreignCard === true;
+      if (foreignCard && !paymentCapabilities().internationalCardEnabled) fail('PAYMENT_METHOD_UNAVAILABLE', 'Foreign cards aren’t available yet. Choose bank transfer.');
+      const cardExtra = foreignCard ? Math.max(0, Math.round((agreement.amount * RULES.fees.internationalCardRate - gatewayFeeFor(agreement.amount)) * 100) / 100) : 0;
+      const amount = Math.round((agreement.amount + shares.buyer + cardExtra) * 100) / 100;
+      // The total the buyer reviewed must be the one charged: a delivery price changed meanwhile sends them back to review.
+      if (input.expectedTotal != null && Math.round(Number(input.expectedTotal) * 100) !== Math.round(amount * 100)) {
+        fail('PRICE_CHANGED', 'The total changed since you opened this. Check the new total before paying.');
+      }
       const idPart = agreement.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
       const reference = `${idPart}${randomUUID().replace(/-/g, '').slice(0, 16)}`;
       const flutterwaveId = `${HOSTED_PREFIX}${reference}`;
-      const { errors } = await client.models.Transaction.create({ agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency, cleerFee: 0, gatewayFee: gatewayFeeFor(agreement.amount), paymentMethodType: 'CARD', status: 'PENDING', owner: sub } as any);
+      const { data: started, errors } = await client.models.Transaction.create({ agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency, cleerFee: 0, gatewayFee: Math.round((gatewayFeeFor(agreement.amount) + cardExtra) * 100) / 100, paymentMethodType: 'CARD', status: 'PENDING', owner: sub, lastUpdatedBy: sub } as any);
       if (errors?.length) fail('CREATE_FAILED');
-      const link = await createHostedLink({ reference, amount, currency: agreement.currency, redirectUrl: redirect.toString(), agreementId: agreement.id,
-        customer: { email: me!.email ?? `no-email+${sub}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`, name: `${me!.firstName} ${me!.lastName}`, phone: me!.phoneNumber } });
+      let link: string;
+      try {
+        link = await createHostedLink({ reference, amount, currency: agreement.currency, redirectUrl: redirect.toString(), agreementId: agreement.id,
+          customer: { email: me!.email ?? `no-email+${sub}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`, name: `${me!.firstName} ${me!.lastName}`, phone: me!.phoneNumber } });
+      } catch (e) {
+        // No card page was opened, so nothing can be charged: the attempt is closed at once. Left PENDING it would count
+        // as "payment started" and lock the delivery choice and the address for good.
+        console.warn('HOSTED_CHECKOUT_FAILED', agreement.id, String((e as Error)?.message ?? e).slice(0, 120));
+        if (started?.id) await client.models.Transaction.update({ id: started.id, status: 'FAILED', lastUpdatedBy: sub } as any).catch(() => undefined);
+        fail('CARD_CHECKOUT_UNAVAILABLE', 'Card payment isn’t available right now. Pay by bank transfer, or try again later.');
+      }
       return JSON.stringify({ id: flutterwaveId, link, reference, amount });
     }
     default:
       return fail('UNKNOWN_ACTION');
   }
 };
+
+/** How long a repeated createAgreement request gets the first agreement back instead of a refusal. */
+/** One of the caller's own saved payout accounts that passes the payout name rule, or a refusal. */
+async function ownPayoutAccount(sub: string, accountNumber: unknown, bankCode: unknown): Promise<any> {
+  const { data: d } = await client.models.PayoutDestination.get({ accountNumber: String(accountNumber ?? ''), bankCode: String(bankCode ?? '') });
+  if (!d || d.userId !== sub) fail('PAYOUT_NOT_YOURS', 'Choose one of your own payout accounts.');
+  const { data: me } = await client.models.User.get({ id: sub });
+  const v = payoutNameVerdict(me, destinationName(d), (d as any).nameAcceptedName);
+  if (!v.ok) fail('PAYOUT_NAME_MISMATCH', `This bank account isn’t in your verified name (${v.expected}). Choose an account in your own name.`);
+  return d;
+}
+
+/**
+ * The seller moves a deal's payout to another of their own saved accounts, up to the moment it is sent. An account that
+ * passes the name rule also lifts a name-mismatch hold, and a hold because the deal's account was removed: the seller
+ * needn't wait for staff. Returns whether a hold was lifted.
+ */
+async function moveDealPayout(a: any, d: any, sub: string): Promise<boolean> {
+  if (['RELEASED', 'CANCELLED', 'REJECTED'].includes(a.status ?? '') || a.payoutLocked) fail('TOO_LATE', 'The payout account for this deal can’t be changed now.');
+  const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
+  // A milestone already paid doesn't stop later milestones being paid to another account.
+  if (payouts.some(p => p.status === 'PENDING' || (p.status === 'SUCCESSFUL' && !p.milestoneId))) fail('TOO_LATE', 'The payout has already been sent.');
+  const liftHold = !!a.payoutHold && (a.payoutHoldReason === 'NAME_MISMATCH' || await payoutAccountMissing(client, a));
+  await client.models.Agreement.update({ id: a.id, recipientAccountNumber: d.accountNumber, recipientBankCode: d.bankCode,
+    ...(liftHold ? { payoutHold: false, payoutHoldReason: null, payoutAttemptsBase: await failedPayoutCount(client, a.id) } : {}), lastUpdatedBy: sub } as any);
+  return liftHold;
+}
+
+const REPEAT_CREATE_WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * A createAgreement call that failed part-way must not leave a draft behind.
+ * Only while the agreement is still an unpublished DRAFT (a failure after publishing keeps it).
+ * The app may create again under the same id, so the draft row is removed last and only once none of its
+ * milestones is left: no agreement row means no leftover stages. Returns true when nothing is left.
+ * `written` are milestone ids this call just created, deleted by key because a fresh row can be missing from a scan.
+ */
+async function discardUnpublishedDraft(id: string, written: string[] = []): Promise<boolean> {
+  try {
+    const { data: current, errors } = await client.models.Agreement.get({ id });
+    if (errors?.length) return false;
+    if (!current) return true;
+    if (current.status !== 'DRAFT') return false;
+    // A filtered list is one scan page per call, so every page is read.
+    const stored = async () => (await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: id } }, limit: 1000, nextToken } as any))).map(m => m.id as string);
+    const doomed = [...new Set([...written, ...(await stored())])];
+    const deleted = await Promise.all(doomed.map(milestoneId => client.models.Milestone.delete({ id: milestoneId })));
+    if (deleted.some(r => r.errors?.length) || (await stored()).length) {
+      console.warn('DRAFT_CLEANUP_INCOMPLETE', id);
+      return false;
+    }
+    const removed: any = await (client as any).graphql({
+      query: 'mutation DiscardDraft($input: DeleteAgreementInput!, $condition: ModelAgreementConditionInput) { deleteAgreement(input: $input, condition: $condition) { id } }',
+      variables: { input: { id }, condition: { status: { eq: 'DRAFT' } } },
+    });
+    return !removed?.errors?.length;
+  } catch (error) {
+    console.warn('DRAFT_CLEANUP_FAILED', id, (error as Error).name);
+    return false;
+  }
+}
 
 /** Every agreement change from the app, including publishing a new draft, goes through these checks. */
 async function applyAgreementUpdate(input: any, sub: string, now: number): Promise<string> {
@@ -301,11 +528,74 @@ async function applyAgreementUpdate(input: any, sub: string, now: number): Promi
   // the seller unpaid forever. Physical goods only release on delivery proof or the buyer's own release.
   const physical = a.category === 'physical_goods' || a.category === 'PHYSICAL_GOODS' || !!a.activeShipmentId;
   if (to === 'READY_FOR_RELEASE' && a.status === 'IN_PROGRESS' && isSeller(a, sub) && !physical && a.disbursementType !== 'MILESTONES') {
-    const windowMs = inspectionWindowMs({ isPerishable: !!a.isPerishable });
+    // The same check time a delivery gets, including the shorter one a Gold seller has earned.
+    const { data: sellerRow } = await client.models.User.get({ id: sub });
+    const windowMs = inspectionWindowMs({ isPerishable: !!a.isPerishable, abroad: a.goodsDestination === 'shippedAbroad', sellerLevel: (sellerRow as any)?.level ?? null });
     Object.assign(patch, { releaseEligibleAt: new Date(now + windowMs).toISOString(), inspectionWindowSec: Math.round(windowMs / 1000), remindersSent: [] });
   }
   const moved = await moveAgreement(client, a, to, patch, sub);
   if (!moved) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
   if (a.status === 'DRAFT' && to !== 'DRAFT') await notifyInvitee(client, a, sub);
   return JSON.stringify({ id: a.id });
+}
+
+/**
+ * Courier details set in the same write that creates a deal (server-written fields, so they are added after the
+ * client's own input has been checked).
+ *  - A seller asking to be paid can say where a courier collects from and how heavy the parcel is.
+ *  - A buyer sending funds can put on a courier price they were shown, worked out from the saved pickup address of
+ *    the person they are paying. That person confirms the parcel when they accept.
+ */
+/** What the buyer is shown about the chosen delivery when reviewing before paying. No addresses. */
+function deliverySummary(a: any) {
+  // Delivering it themselves, with or without a fee for their own rider (paid by the buyer).
+  if (a.deliveryChoice === 'SELF') return { kind: 'SELF', fee: Number(a.deliveryFee) > 0 ? Number(a.deliveryFee) : null };
+  let q: any = null;
+  try { q = typeof a.deliveryQuote === 'string' ? JSON.parse(a.deliveryQuote) : a.deliveryQuote; } catch { /* none */ }
+  if (!q?.provider) return null;
+  const manual = String(q.provider).startsWith('manual:');
+  return { kind: 'COURIER', courier: manual ? q.service : courierName({ method: 'COURIER', provider: q.provider, providerRef: 'quote' }) ?? 'Courier', service: q.service ?? null,
+    etaHours: q.eta ?? null, enteredBySeller: manual, chosenBy: q.chosenBy ?? 'BUYER', fee: a.deliveryFee ?? null };
+}
+
+async function courierAtCreate(create: any, options: any, sub: string): Promise<Record<string, unknown>> {
+  const offer = options.courier, token = options.quoteToken, dropoffIn = options.dropoff, self = options.selfDelivery === true;
+  const abroad = create.goodsDestination === 'shippedAbroad';
+  if (abroad && (create.disbursementType !== 'ONE_TIME' || String(create.category ?? '').toLowerCase() !== 'physical_goods' || create.currency !== 'NGN')) {
+    fail('ABROAD_GOODS_ONLY', 'Shipping abroad is for a one-off sale of physical goods.');
+  }
+  if (abroad && create.initiatorRole !== 'RECIPIENT' && dropoffIn == null) fail('INVALID_ADDRESS', 'Enter the address abroad it is going to.');
+  if (offer == null && token == null && dropoffIn == null && !self) return {};
+  const goods = String(create.category ?? '').toLowerCase() === 'physical_goods';
+  if (create.disbursementType !== 'ONE_TIME' || create.currency !== 'NGN' || !goods) fail('COURIER_NOT_OFFERED', 'Courier delivery is for one-off sales of physical goods.');
+  if (create.initiatorRole === 'RECIPIENT') {
+    // The seller will bring it themselves: the buyer still gives their address (after paying it is shown to the seller).
+    if (self && !abroad) return { deliveryChoice: 'SELF', deliveryParcelConfirmed: true };
+    if (offer == null) return {};
+    let pickup = offer.useSaved === true ? storedPlace(((await client.models.User.get({ id: sub })).data as any)?.courierPickup) : cleanPickup(offer.pickup);
+    if (!pickup) fail('NO_SAVED_PICKUP', 'You have no saved pickup address. Enter one.');
+    if (offer.useSaved !== true && offer.saveAsDefault !== false) await client.models.User.update({ id: sub, courierPickup: JSON.stringify(pickup) } as any);
+    return { deliveryPickup: JSON.stringify(pickup), deliveryParcel: JSON.stringify(cleanParcel(offer)), deliveryParcelConfirmed: true };
+  }
+  if (token == null) {
+    // The buyer's own address, kept where only they can read it. The seller prices delivery to it when they accept
+    // (they see the area only), and the buyer reviews the total before paying.
+    const { data: me } = await client.models.User.get({ id: sub });
+    const trusted = create.goodsDestination === 'familyOrFriendInNigeria' ? options.trustedPerson?.phone : undefined;
+    const dropoff = dropoffPlace(dropoffIn, { abroad, phoneFallback: trusted ?? me?.phoneNumber });
+    // Optional: the most the buyer will pay for delivery (at least ₦500; anything less would refuse every courier).
+    const max = Math.round(Number(options.maxDeliveryFee) * 100) / 100;
+    if (options.maxDeliveryFee != null && !(max >= 500)) fail('INVALID_MAX_DELIVERY', 'Enter at least ₦500 as the most you’ll pay for delivery, or leave it empty.');
+    // Kept on the buyer's account so the next deal starts with it (sealed; only they get it back).
+    if (!abroad) await client.models.User.update({ id: sub, savedDropoff: sealAddress(env.HANDOVER_CODE_KEY, dropoff) } as any).catch(() => undefined);
+    return { deliveryDropoff: sealAddress(env.HANDOVER_CODE_KEY, dropoff), deliveryDropoffArea: dropoffArea(dropoff), ...(options.maxDeliveryFee != null ? { maxDeliveryFee: max } : {}) };
+  }
+  // The price was worked out for one person: whoever holds the phone number this deal is sent to.
+  if (!create.invitedPhone) fail('QUOTE_INVALID', 'Check delivery prices again.');
+  const { data: matches } = await client.models.User.userByPhone({ phoneNumber: create.invitedPhone });
+  const sellers = (matches ?? []).filter((u: any) => u.isPhoneVerified === true && u.id !== sub && storedPlace(u.courierPickup));
+  if (sellers.length !== 1) fail('QUOTE_EXPIRED', 'The seller’s pickup address is no longer available. Check delivery prices again.');
+  const seller: any = sellers[0], pickup = storedPlace(seller.courierPickup);
+  const { quote, fields } = quoteCommitFields(env.HANDOVER_CODE_KEY, token, { contexts: [{ k: 'recipient', id: seller.id }], buyer: sub, seller: seller.id, pickup, itemNgn: create.amount });
+  return { ...fields, deliveryPickup: JSON.stringify(pickup), deliveryParcel: JSON.stringify({ weightKg: quote.weightKg, ...(quote.dims ? { dims: quote.dims } : {}) }), deliveryParcelConfirmed: false };
 }

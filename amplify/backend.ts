@@ -8,6 +8,7 @@ import { Table } from 'aws-cdk-lib/aws-dynamodb';
 import { publishLiveChange } from './functions/publish-live-change/resource';
 import { cognitoCustomSms } from './functions/cognito-custom-sms/resource';
 import { whatsappWebhook } from './functions/whatsapp-webhook/resource';
+import { whatsappAssistant } from './functions/whatsapp-assistant/resource';
 import { defineBackend } from '@aws-amplify/backend';
 import { auth } from './auth/resource';
 import { data } from './data/resource';
@@ -25,6 +26,8 @@ import { previewAgreement } from './functions/preview-agreement/resource';
 import { logAgreementStatus } from './functions/log-agreement-status/resource';
 import { logMilestoneStatus } from './functions/log-milestone-status/resource';
 import { logDisputeStatus } from './functions/log-dispute-status/resource';
+import { logMoneyStatus } from './functions/log-money-status/resource';
+import { backfillMoneyStatus } from './functions/backfill-money-status/resource';
 import { generateAgreementActivity } from './functions/generate-agreement-activity/resource';
 import { dispatchActivityNotification } from './functions/dispatch-activity-notification/resource';
 import { syncMilestoneToAgreement } from './functions/sync-milestone-to-agreement/resource';
@@ -65,8 +68,8 @@ import { pinpointAppId, pushEnabled } from './config';
 import { CfnWebACL, CfnWebACLAssociation } from 'aws-cdk-lib/aws-wafv2';
 
 const backend = defineBackend({
-  auth, data, storage, publishLiveChange, paymentWebhookGateway, whatsappWebhook,
-  logAgreementStatus, logMilestoneStatus, logDisputeStatus, flutterwaveWebhook, previewAgreement,
+  auth, data, storage, publishLiveChange, paymentWebhookGateway, whatsappWebhook, whatsappAssistant,
+  logAgreementStatus, logMilestoneStatus, logDisputeStatus, logMoneyStatus, backfillMoneyStatus, flutterwaveWebhook, previewAgreement,
   generateAgreementActivity, dispatchActivityNotification, syncMilestoneToAgreement, processPayouts, processRefund,
   evaluateDeadlines, supportAiAgent,
   verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway,
@@ -97,6 +100,18 @@ if (process.env.GOOGLE_PLACES_SECRET_ID) {
   }
 }
 
+// Meetup venue search uses the Stadia Maps key from Secrets Manager (never a web build). Unset: search is off and the
+// buyer types the place or drops a pin.
+if (process.env.STADIA_SECRET_ID) {
+  const id = process.env.STADIA_SECRET_ID;
+  const lambda = backend.deliveryAction.resources.lambda as LambdaFn;
+  const credential = id.startsWith('arn:')
+    ? Secret.fromSecretCompleteArn(lambda, 'StadiaCredential', id)
+    : Secret.fromSecretNameV2(lambda, 'StadiaCredential', id);
+  credential.grantRead(lambda);
+  lambda.addEnvironment('STADIA_SECRET_ID', id);
+}
+
 // --- Auth overrides (unchanged) ---
 const { cfnUserPool } = backend.auth.resources.cfnResources;
 cfnUserPool.policies = { passwordPolicy: { minimumLength: 8, requireLowercase: true, requireNumbers: true, requireSymbols: false, requireUppercase: true } };
@@ -110,6 +125,30 @@ if (senderKmsKey) otpSender.addEnvironment('KMS_KEY_ARN', senderKmsKey.keyArn);
 if (process.env.OTP_DELIVERY === 'aws') {
   otpSender.addToRolePolicy(new PolicyStatement({ actions: ['sns:Publish'], notResources: ['arn:aws:sns:*:*:*'] }));
 }
+// Codes sent are counted per number and per day (shared/otp-send-limits.ts). The counters live beside the sender
+// so the auth stack needs nothing from the data stacks.
+const otpLimits = new Table(otpSender.stack, 'OtpSendLimits', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.DESTROY });
+otpLimits.grantReadWriteData(otpSender);
+otpSender.addEnvironment('OTP_LIMIT_TABLE', otpLimits.tableName);
+// Sign-up, resend and reset need no sign-in, so one address is held to a few of them; everything else on the
+// sign-in service gets a loose ceiling. Limits count per address over 5 minutes.
+const authAcl = new CfnWebACL(otpSender.stack, 'AuthRateLimit', {
+  scope: 'REGIONAL',
+  defaultAction: { allow: {} },
+  visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-auth', sampledRequestsEnabled: true },
+  rules: [{
+    name: 'code-requests-per-ip', priority: 0, action: { block: {} },
+    statement: { rateBasedStatement: { limit: 30, aggregateKeyType: 'IP', scopeDownStatement: { orStatement: { statements: ['SignUp', 'ResendConfirmationCode', 'ForgotPassword'].map(operation => ({
+      byteMatchStatement: { searchString: operation, fieldToMatch: { singleHeader: { Name: 'x-amzn-cognito-operation-name' } }, positionalConstraint: 'EXACTLY', textTransformations: [{ priority: 0, type: 'NONE' }] },
+    })) } } } },
+    visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-auth-codes', sampledRequestsEnabled: true },
+  }, {
+    name: 'per-ip-rate', priority: 1, action: { block: {} },
+    statement: { rateBasedStatement: { limit: 1500, aggregateKeyType: 'IP' } },
+    visibilityConfig: { cloudWatchMetricsEnabled: true, metricName: 'cleer-auth-rate', sampledRequestsEnabled: true },
+  }],
+});
+new CfnWebACLAssociation(otpSender.stack, 'AuthRateLimitAssociation', { resourceArn: backend.auth.resources.userPool.userPoolArn, webAclArn: authAcl.attrArn });
 cfnUserPool.aliasAttributes = ['phone_number', 'email'];
 // Code placeholders are body-only for signup, attribute verification and password reset.
 cfnUserPool.verificationMessageTemplate = verificationTemplate;
@@ -168,16 +207,35 @@ const riderUrl = publicUrl(backend.riderGateway, [HttpMethod.GET, HttpMethod.POS
 const bankCheckUrl = publicUrl(backend.bankCheckWebhook);
 const whatsappUrl = publicUrl(backend.whatsappWebhook, [HttpMethod.GET, HttpMethod.POST]);
 backend.addOutput({ custom: { whatsappWebhookUrl: whatsappUrl.url } });
+// The webhook hands each stored message to the assistant; growthAction asks it to greet a newly linked number.
+for (const caller of [backend.whatsappWebhook, backend.growthAction]) {
+  (caller.resources.lambda as LambdaFn).addEnvironment('WHATSAPP_ASSISTANT_FUNCTION', backend.whatsappAssistant.resources.lambda.functionName);
+  backend.whatsappAssistant.resources.lambda.grantInvoke(caller.resources.lambda);
+}
+// The assistant creates deals through the app's own createAgreement, as the linked customer.
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('CLIENT_WRITE_FUNCTION', backend.clientWrite.resources.lambda.functionName);
+backend.clientWrite.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
+// Sign-up in chat (shared/wa-signup.ts): an unverified account whose number Cognito then proves with a texted code.
+// Never sets phone/email verified administratively. The profile comes from client-write syncProfile.
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('USER_POOL_ID', backend.auth.resources.userPool.userPoolId);
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('IDENTITY_POOL_ID', backend.auth.resources.cfnResources.cfnIdentityPool.ref);
+backend.whatsappAssistant.resources.lambda.addToRolePolicy(new PolicyStatement({
+  actions: ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminSetUserPassword', 'cognito-idp:AdminDeleteUser'],
+  resources: [backend.auth.resources.userPool.userPoolArn],
+}));
 backend.addOutput({ custom: { paymentWebhookGatewayUrl: paymentGatewayUrl.url, courierWebhookUrl: courierUrl.url, riderGatewayUrl: riderUrl.url, bankCheckWebhookUrl: bankCheckUrl.url } });
 
 // --- Streams ---
 const { cfnResources } = backend.data.resources;
+// Nobody outside needs the list of every query and action; the apps carry their own copy of the schema.
+cfnResources.cfnGraphqlApi.introspectionConfig = 'DISABLED';
 for (const t of ['Agreement', 'Milestone', 'Dispute', 'AgreementMessage']) {
   cfnResources.amplifyDynamoDbTables[t].streamSpecification = { streamViewType: StreamViewType.NEW_AND_OLD_IMAGES };
 }
 const tables = backend.data.resources.tables;
 for (const [kind, model] of [['THREAD', 'SupportThread'], ['MESSAGE', 'SupportMessage']]) {
-  for (const worker of [backend.whatsappWebhook, backend.adminAction]) {
+  for (const worker of [backend.whatsappWebhook, backend.adminAction, backend.whatsappAssistant]) {
     (worker.resources.lambda as LambdaFn).addEnvironment(`WHATSAPP_${kind}_TABLE`, tables[model].tableName);
     tables[model].grantReadWriteData(worker.resources.lambda);
   }
@@ -215,7 +273,7 @@ tables.IdentityVerification.grantReadData(backend.verifyIdentity.resources.lambd
 const anyModification = FilterCriteria.filter({ eventName: FilterRule.or('INSERT', 'MODIFY') });
 const moneyStreamFailures = new Queue(Stack.of(backend.data.resources.graphqlApi), 'MoneyStreamFailures', { retentionPeriod: Duration.days(14), enforceSSL: true, encryption: QueueEncryption.SQS_MANAGED });
 const onStream = (fn: any, table: any, filters = [anyModification]) =>
-  fn.resources.lambda.addEventSource(new DynamoEventSource(table === tables['Activity'] ? activityStreamTable : table, { startingPosition: StartingPosition.LATEST, filters, bisectBatchOnError: true, retryAttempts: 5, reportBatchItemFailures: true, ...([backend.processRefund, backend.trackAccountVolume].includes(fn) ? { onFailure: new SqsDlq(moneyStreamFailures) } : {}) }));
+  fn.resources.lambda.addEventSource(new DynamoEventSource(table === tables['Activity'] ? activityStreamTable : table, { startingPosition: StartingPosition.LATEST, filters, bisectBatchOnError: true, retryAttempts: 5, reportBatchItemFailures: true, ...([backend.processRefund, backend.trackAccountVolume, backend.logMoneyStatus, backend.logAgreementStatus].includes(fn) ? { onFailure: new SqsDlq(moneyStreamFailures) } : {}) }));
 
 // Publish scoped invalidations from committed table changes, including conditional/IAM writes.
 const liveKinds = ['RiskAssessment', 'RiskLabel', 'RiskLabelReview', 'StatusHistory', 'Agreement', 'Milestone', 'Shipment', 'DeliveryEvent', 'Dispute', 'DisputeEvidence', 'DisputeMessage', 'AgreementMessage', 'Transaction', 'Payout', 'Refund', 'Activity', 'IdentityVerification', 'BusinessVerification', 'User', 'FeeRecovery', 'ExceptionCase', 'StaffMember', 'ApprovalRequest', 'StaffAccessGrant', 'StaffSecurityPolicy', 'SupportThread', 'SupportMessage', 'Referral', 'ReferralWithdrawal', 'CashbackCredit'];
@@ -239,6 +297,7 @@ onStream(backend.trackAccountVolume, tables['Agreement']);
 onStream(backend.logMilestoneStatus, tables['Milestone']);
 onStream(backend.syncMilestoneToAgreement, tables['Milestone']);
 onStream(backend.logDisputeStatus, tables['Dispute']);
+for (const model of ['Transaction', 'Payout', 'Refund']) onStream(backend.logMoneyStatus, tables[model]);
 onStream(backend.scanChatMessage, tables['AgreementMessage'], [FilterCriteria.filter({ eventName: ['INSERT'] })]);
 
 // track-account-volume writes User + VolumeLedger atomically (DynamoDB transaction)
@@ -273,6 +332,8 @@ tables['User'].grantReadData(backend.dispatchActivityNotification.resources.lamb
 tables['NotificationDelivery'].grantReadWriteData(backend.dispatchActivityNotification.resources.lambda);
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('DELIVERY_TABLE_NAME', tables['NotificationDelivery'].tableName);
 if (process.env.NOTIFICATION_FROM_EMAIL) backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
+// The receiver of a parcel sent abroad is emailed their tracking link (delivery-action inviteAbroadRecipient).
+if (process.env.NOTIFICATION_FROM_EMAIL) backend.deliveryAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 if (pushEnabled()) {
   backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({
     actions: ['mobiletargeting:SendMessages'],
@@ -311,14 +372,14 @@ s3Read(backend.clientWrite, ['agreements/', 'deliveries/', 'disputes/']);
 // --- Cognito admin APIs for admin-action ---
 const pool = backend.auth.resources.userPool;
 (backend.adminQuery.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
-backend.adminQuery.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:ListUsersInGroup'], resources: [pool.userPoolArn] }));
+backend.adminQuery.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:ListUsersInGroup', 'cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
 (backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
 (backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
 backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers'], resources: [pool.userPoolArn] }));
 (backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
 (backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
 backend.adminAction.resources.lambda.addToRolePolicy(new PolicyStatement({
-  actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminCreateUser', 'cognito-idp:AdminAddUserToGroup', 'cognito-idp:AdminRemoveUserFromGroup', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminEnableUser', 'cognito-idp:AdminGetUser'],
+  actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminCreateUser', 'cognito-idp:AdminAddUserToGroup', 'cognito-idp:AdminRemoveUserFromGroup', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminEnableUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminResetUserPassword', 'cognito-idp:AdminSetUserMFAPreference'],
   resources: [pool.userPoolArn],
 }));
 
@@ -340,7 +401,16 @@ overviewAggregate.grantReadData(backend.adminQuery.resources.lambda);
 // Public "Cleer in numbers" page reads the same totals, read-only.
 (backend.publicLookup.resources.lambda as LambdaFn).addEnvironment('OVERVIEW_AGGREGATE_TABLE', overviewAggregate.tableName);
 overviewAggregate.grantReadData(backend.publicLookup.resources.lambda);
-for (const fn of [backend.supportAiAgent, backend.adminQuery, backend.growthAction, backend.storefrontAction, backend.publicLookup, backend.previewAgreement]) {
+// Buyers checking courier prices before paying are rate limited through the same table.
+aiBudget.grantReadWriteData(backend.deliveryAction.resources.lambda);
+(backend.deliveryAction.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+// Perk limits (same-person deals toward levels, monthly cashback allowance) are counted in the shared rate table.
+aiBudget.grantReadWriteData(backend.logAgreementStatus.resources.lambda);
+(backend.logAgreementStatus.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+// Upload slots for trusted-person links are counted in the shared rate table.
+aiBudget.grantReadWriteData(backend.trustedLink.resources.lambda);
+(backend.trustedLink.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+for (const fn of [backend.supportAiAgent, backend.adminQuery, backend.growthAction, backend.storefrontAction, backend.publicLookup, backend.previewAgreement, backend.whatsappAssistant]) {
   aiBudget.grantReadWriteData(fn.resources.lambda);
   (fn.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
   (fn.resources.lambda as LambdaFn).addEnvironment('AI_DAILY_BUDGET_USD', '5');
@@ -350,6 +420,9 @@ for (const fn of [backend.supportAiAgent, backend.adminQuery, backend.growthActi
 new CfnOutput(costStack, 'OverviewProjectionTable', { value: overviewProjection.tableName });
 new CfnOutput(costStack, 'OverviewAggregateTable', { value: overviewAggregate.tableName });
 new CfnOutput(costStack, 'AiAllowanceTable', { value: aiBudget.tableName });
+// Notifications read which WhatsApp number a customer connected (shared/wa-bot/store.ts).
+aiBudget.grantReadData(backend.dispatchActivityNotification.resources.lambda);
+(backend.dispatchActivityNotification.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
 
 // --- Schedules ---
 const stack = backend.createStack('CustomInfrastructureStack');
@@ -359,9 +432,11 @@ for (const fn of [backend.growthAction, backend.storefrontAction]) fn.resources.
 new Rule(stack, 'ProcessPayoutsSweeperSchedule', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(new LambdaFunction(backend.processPayouts.resources.lambda));
 new Rule(stack, 'EvaluateDeadlinesSchedule', { schedule: Schedule.expression('cron(0 8 * * ? *)') }).addTarget(new LambdaFunction(backend.evaluateDeadlines.resources.lambda));
 // v6: every 5 minutes — 2h perishable windows and the 15m reminder need fine-grained checks. evaluate-deadlines checks event.mode to skip the daily nudges.
+new Rule(stack, 'SuspensionExpiryHourly', { schedule: Schedule.rate(Duration.hours(1)) }).addTarget(new LambdaFunction(backend.adminAction.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'expireSuspensions' }) }));
 new Rule(stack, 'AutoReleaseHourly', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(new LambdaFunction(backend.evaluateDeadlines.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'autoRelease' }) }));
 
-if (process.env.COURIER_PROVIDERS?.split(',').some(name => name.trim() === 'shipbubble')) {
+// Couriers Cleer polls for status (Fez sends no webhooks; Shipbubble's are backed up by polling).
+if (process.env.COURIER_PROVIDERS?.split(',').some(name => ['shipbubble', 'fez'].includes(name.trim()))) {
   new Rule(stack, 'CourierTrackingSchedule', { schedule: Schedule.rate(Duration.minutes(15)) }).addTarget(
     new LambdaFunction(backend.evaluateDeadlines.resources.lambda, { event: RuleTargetInput.fromObject({ mode: 'courierTracking' }) }));
 }
@@ -396,14 +471,17 @@ for (const [message, fn] of [
   ['PAYOUT_BLOCKED', backend.processPayouts], ['PAYOUT_AMBIGUOUS', backend.processPayouts],
   ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
   ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
-  ['SUPPORT_AI_FAILED', backend.supportAiAgent], ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines],
+  ['SUPPORT_AI_FAILED', backend.supportAiAgent], ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines], ['DEADLINE_STEP_FAILED', backend.evaluateDeadlines],
   ['IDENTITY_LIVENESS_RISK_WRITE_FAILED', backend.verifyIdentity], ['DOJAH_CONFIGURATION_ERROR', backend.verifyIdentity], ['DOJAH_WALLET_LOW', backend.verifyIdentity],
   ['KYB_DOJAH_CONFIGURATION_ERROR', backend.verifyBusiness], ['KYB_DOJAH_WALLET_LOW', backend.verifyBusiness],
   ['FUNDING_REJECTED', backend.flutterwaveWebhook], ['PROXY_FORBIDDEN', backend.flutterwaveProxy],
+  // A deal write that failed for a reason other than losing a race (schema mismatch after a deploy, throttling).
+  ['WRITE_ERROR', backend.evaluateDeadlines], ['WRITE_ERROR_GROWTH', backend.growthAction], ['WRITE_ERROR_DELIVERY', backend.deliveryAction],
+  ['WRITE_ERROR_CLIENT', backend.clientWrite], ['WRITE_ERROR_DISPUTE', backend.disputeAction],
 ] as const) {
   const filter = new MetricFilter(stack, `${message}Filter`, {
     logGroup: (fn.resources.lambda as LambdaFn).logGroup, metricNamespace: 'Cleer/Money', metricName: message,
-    filterPattern: FilterPattern.stringValue('$.message', '=', message.replace('_SPLIT', '').replace(/^KYB_/, '')), metricValue: '1',
+    filterPattern: FilterPattern.stringValue('$.message', '=', message.replace('_SPLIT', '').replace(/^KYB_/, '').replace(/^WRITE_ERROR_.*/, 'WRITE_ERROR')), metricValue: '1',
   });
   new Alarm(stack, `${message}Alarm`, {
     metric: filter.metric({ statistic: 'Sum', period: Duration.minutes(5) }), threshold: 1, evaluationPeriods: 1,

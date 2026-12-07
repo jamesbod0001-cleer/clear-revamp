@@ -13,6 +13,7 @@ export const SupportThread = a.model({
   channelRevision: a.integer(),
   lastInboundAt: a.datetime(),
   handoffSummary: a.string(), // AVA's note for whoever picks this up
+  archivedAt: a.datetime(), // set when Ava's chat is archived after idle (kept for the record, not shown as the current chat)
   lastHumanReplyAt: a.datetime(), // staff own the chat only while recently active (see shared/support-routing.ts)
   agreementId: a.id(), // optional context
   messages: a.hasMany('SupportMessage', 'threadId'),

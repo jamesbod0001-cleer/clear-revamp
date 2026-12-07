@@ -36,10 +36,9 @@ export const Promo = a.model({
   participants: a.string().array(),
 }).secondaryIndexes((index) => [index("userId").queryField("promosByUser")])
   .authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);
-// FIRST_FREE: created in post-confirmation (maxAmount 100000). Fraud: one per BVN/device/bank.
-// WINBACK: scheduled function 'detect-dormant' (daily EventBridge) → users with no agreement in 30/45/60 days
-//   → create Promo + push + SMS ("Your next transaction is on us"). Stop after 3 nudges.
-// createAgreement(promoId?) validates usesLeft/expiry/amount and sets Agreement.feeWaived; Cleer absorbs the gateway fee.
+// RETIRED (Dec 2026): every promo kind here waived the 2% payment fee, which left Cleer paying it. Cleer never absorbs
+// a fee, so none is created or applied any more (growth-action onboard/activePromo, account-action claimOffer,
+// track-account-volume). Rows stay for history; Agreement.feeWaived stays only on deals paid while one applied.
 
 // ---- Exit survey ----
 export const ExitSurvey = a.model({
@@ -47,7 +46,7 @@ export const ExitSurvey = a.model({
   reason: a.enum(['FEES', 'SLOW', 'DISPUTE', 'RARELY_USE', 'OTHER']),
   outcome: a.enum(['CLAIMED_OFFER', 'PAUSED', 'CONTACTED_SUPPORT', 'CLOSED']),
   createdAt: a.datetime(),
-}).authorization(allow => [allow.owner().identityClaim('sub').to(['create']), allow.group('ADMIN')]).disableOperations(['subscriptions']);
+}).authorization(allow => [allow.owner().identityClaim('sub').to(['create']), allow.group('ADMIN').to(['read'])]).disableOperations(['subscriptions']);
 // pauseAccount: sets User.status = PAUSED (no marketing, keeps data). closeAccount: blocked while any agreement is open or wallet > 0.
 
 /** One row per person per completed deal, so cashback can't be paid twice. */

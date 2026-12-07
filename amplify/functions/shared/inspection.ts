@@ -8,14 +8,16 @@ import { moveAgreement } from './agreement-state';
  *  - MEETUP → PROCESSING_RELEASE now (buyer inspected before giving the code).
  *  - Others → READY_FOR_RELEASE with releaseEligibleAt = now + window; reminders reset.
  */
-export async function startInspection(client: any, agreement: any, actor: string, opts: { deliveryMethod?: string | null } = {}) {
+export async function startInspection(client: any, agreement: any, actor: string, opts: { deliveryMethod?: string | null; minWindowMs?: number } = {}) {
   const method = opts.deliveryMethod ?? agreement.deliveryMethod ?? null;
   let sellerLevel: string | null = null;
   if (agreement.recipientId) {
     const { data: seller } = await client.models.User.get({ id: agreement.recipientId });
     sellerLevel = seller?.level ?? null;
   }
-  const windowMs = inspectionWindowMs({ deliveryMethod: method, isPerishable: !!agreement.isPerishable, sellerLevel });
+  const base = inspectionWindowMs({ deliveryMethod: method, isPerishable: !!agreement.isPerishable, sellerLevel, abroad: agreement.goodsDestination === 'shippedAbroad' });
+  // Some proof (a courier's own delivered record) always gives the buyer a minimum time to check, even for a Gold seller.
+  const windowMs = base === 0 ? 0 : Math.max(base, opts.minWindowMs ?? 0);
   const now = new Date();
 
   if (windowMs === 0) {

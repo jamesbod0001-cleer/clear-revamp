@@ -9,10 +9,10 @@ const code = 'ABCD-EFGH-JKLM';
 const request = { shortCode: code, payoutAccountNumber: '0123456789', payoutBankCode: '058' };
 beforeEach(() => {
  db.tables.clear();
- db.seed('User', { id: 'seller', firstName: 'Seller', kycTier: 'PHONE', lifetimeVolume: 0 });
- db.seed('User', { id: 'other', firstName: 'Other', kycTier: 'PHONE', lifetimeVolume: 0 });
+ db.seed('User', { id: 'seller', firstName: 'Seller', lastName: 'Okafor', kycTier: 'PHONE', lifetimeVolume: 0 });
+ db.seed('User', { id: 'other', firstName: 'Other', lastName: 'Bello', kycTier: 'PHONE', lifetimeVolume: 0 });
  db.seed('Agreement', { id: 'a', shortCode: code, initiatorId: 'buyer', senderId: 'buyer', recipientId: 'wrong-user', initiatorRole: 'SENDER', status: 'AWAITING_RECIPIENT', amount: 1000, currency: 'NGN', participants: ['buyer', 'wrong-user'], recipientAccountNumber: 'old-bank', recipientBankCode: '044', linkLocked: true, invitedPhone: '+12025550199' });
- db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', currency: 'NGN', accountName: 'Seller', userId: 'seller' });
+ db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', currency: 'NGN', accountName: 'Seller Okafor', userId: 'seller' });
 });
 test('forwarded unpaid buyer invitation binds only on seller acceptance with their own bank', async () => {
  const r = await acceptBuyerInvitation(db.client(), 'seller', request);
@@ -40,7 +40,7 @@ test('legacy payment prevents substituting another seller', async () => {
 });
 
 test('simultaneous sellers cannot both accept and replace the winning payout', async () => {
- db.seed('PayoutDestination', { accountNumber: '9876543210', bankCode: '058', currency: 'NGN', accountName: 'Other', userId: 'other' });
+ db.seed('PayoutDestination', { accountNumber: '9876543210', bankCode: '058', currency: 'NGN', accountName: 'Other Bello', userId: 'other' });
  const results = await Promise.allSettled([
   acceptBuyerInvitation(db.client(), 'seller', request),
   acceptBuyerInvitation(db.client(), 'other', { ...request, payoutAccountNumber: '9876543210' }),
@@ -80,4 +80,25 @@ test('a buyer cancellation after a partial acceptance cannot be reported as comp
  Object.assign(a, { recipientId: 'seller', acceptedAt: new Date().toISOString(), status: 'CANCELLED' });
  await assert.rejects(acceptBuyerInvitation(db.client(), 'seller', request), /LINK_UNAVAILABLE/);
  assert.equal(db.table('Agreement').get('a')!.status, 'CANCELLED');
+});
+
+test('a pay-to-bank-account deal keeps the account the buyer named', async () => {
+ const a = db.table('Agreement').get('a')!;
+ Object.assign(a, { recipientId: undefined, participants: ['buyer'], recipientAccountNumber: '5555555555', recipientBankCode: '044', payoutLocked: true, expectedRecipientName: 'Ada Obi', linkLocked: false, invitedPhone: undefined });
+ const original = structuredClone(a);
+ // Someone else holding the link picks their own bank.
+ await assert.rejects(acceptBuyerInvitation(db.client(), 'seller', request), /PAYOUT_MISMATCH/);
+ // The named account is not registered to the person accepting.
+ await assert.rejects(acceptBuyerInvitation(db.client(), 'seller', { shortCode: code, payoutAccountNumber: '5555555555', payoutBankCode: '044' }), /PAYOUT_MISMATCH/);
+ // The named account belongs to them, but under a different name from the one the buyer checked.
+ db.seed('PayoutDestination', { accountNumber: '5555555555', bankCode: '044', currency: 'NGN', accountName: 'Seller Person', userId: 'seller' });
+ await assert.rejects(acceptBuyerInvitation(db.client(), 'seller', { shortCode: code }), /NAME_MISMATCH/);
+ assert.deepEqual(db.table('Agreement').get('a'), original);
+ db.table('PayoutDestination').clear();
+ db.seed('PayoutDestination', { accountNumber: '5555555555', bankCode: '044', currency: 'NGN', accountName: 'OBI ADA', userId: 'seller' });
+ const r = await acceptBuyerInvitation(db.client(), 'seller', { shortCode: code });
+ assert.equal(r.accepted, true);
+ const done = db.table('Agreement').get('a')!;
+ assert.equal(done.recipientId, 'seller'); assert.equal(done.status, 'AWAITING_FUNDING');
+ assert.equal(done.recipientAccountNumber, '5555555555'); assert.equal(done.recipientBankCode, '044');
 });

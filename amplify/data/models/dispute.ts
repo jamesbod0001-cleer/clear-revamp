@@ -2,12 +2,13 @@ import { a } from "@aws-amplify/backend"
 
 /** v5 replacement: respondent, deadlines, assignment, decision + evidence/messages. */
 export const Dispute = a.model({
-  agreementId: a.id().required(),
+  // Required fields repeat the model's rule (Amplify needs this once raisedBy has its own rule).
+  agreementId: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read'])]),
   milestoneId: a.id(),
-  raisedById: a.id().required(),
+  raisedById: a.id().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read'])]),
   respondentId: a.id(),
-  reason: a.string().required(),
-  description: a.string().required(),
+  reason: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read'])]),
+  description: a.string().required().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['create', 'read']), allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read'])]),
   priorReleaseBlocked: a.boolean(),
   priorReleaseBlockReason: a.string(),
   priorAgreementStatus: a.string(),
@@ -29,7 +30,8 @@ export const Dispute = a.model({
   lastUpdatedBy: a.string(),
   agreement: a.belongsTo('Agreement', 'agreementId'),
   milestone: a.belongsTo('Milestone', 'milestoneId'),
-  raisedBy: a.belongsTo('User', 'raisedById'),
+  // Only the person who raised it reads their own account record here (see Agreement.sender).
+  raisedBy: a.belongsTo('User', 'raisedById').authorization(allow => [allow.ownerDefinedIn('raisedById').identityClaim('sub').to(['read'])]),
   evidence: a.hasMany('DisputeEvidence', 'disputeId'),
   messages: a.hasMany('DisputeMessage', 'disputeId'),
 }).secondaryIndexes((index) => [

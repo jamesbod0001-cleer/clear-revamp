@@ -60,3 +60,53 @@ test('a failed refund leaves the bank check pending', async (t) => {
   assert.equal(db.rows('PayoutDestination').length, 0);
   assert.equal(db.rows('BankCheck')[0].status, 'PENDING');
 });
+
+const refundsOk = (t: any) => t.mock.method(globalThis, 'fetch', async (url: string) =>
+  url.includes('/token') ? Response.json({ access_token: 'test' }) : Response.json({ status: 'success' }));
+
+test('an account another Cleer user holds is refused, not announced as the payout bank', async (t) => {
+  refundsOk(t);
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', userId: 'someone-else', accountName: 'Ada Okoro', bankName: 'GTBank', currency: 'NGN' });
+  assert.deepEqual(await call(50), { statusCode: 200, body: 'ok' });
+  const check = db.rows('BankCheck')[0];
+  assert.equal(check.status, 'MISMATCH');
+  assert.equal(check.payoutDestinationId, undefined);
+  assert.equal(db.rows('PayoutDestination')[0].userId, 'someone-else');
+  assert.equal(db.rows('User')[0].firstPayoutHoldUntil, undefined);
+  const notes = db.rows('Activity').map(a => `${a.title} ${a.body ?? a.message ?? ''}`).join(' ');
+  assert.doesNotMatch(notes, /is now your payout bank/);
+});
+
+test('an account the seller already saved is reused', async (t) => {
+  refundsOk(t);
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', userId: 'ada', accountName: 'Ada Okoro', bankName: 'GTBank', currency: 'NGN' });
+  assert.deepEqual(await call(50), { statusCode: 200, body: 'ok' });
+  assert.equal(db.rows('BankCheck')[0].status, 'MATCHED');
+  assert.equal(db.rows('BankCheck')[0].payoutDestinationId, '0123456789:058');
+  assert.equal(db.rows('PayoutDestination').length, 1);
+});
+
+test('a payout bank that cannot be saved leaves the check pending', async (t) => {
+  refundsOk(t);
+  const model = db.model.bind(db);
+  t.mock.method(db, 'model', (name: string) => name === 'PayoutDestination'
+    ? { ...model(name), get: async () => ({ data: null }), create: async () => ({ data: null, errors: [{ message: 'down' }] }) }
+    : model(name));
+  assert.equal((await call(50) as any).statusCode, 503);
+  assert.equal(db.rows('BankCheck')[0].status, 'PENDING');
+  assert.equal(db.rows('Activity').length, 0);
+});
+
+test('the app is told when a check was refused because the account is in use', async (t) => {
+  refundsOk(t);
+  const { v6Action } = await import('../functions/growth-action/v6-actions');
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', userId: 'someone-else', accountName: 'Ada Okoro', bankName: 'GTBank', currency: 'NGN' });
+  await call(50);
+  const inUse: any = await v6Action(db.client(), { id: 'ada' }, 'ada', 'bankCheckStatus', { id: 'check' });
+  assert.equal(inUse.status, 'MISMATCH');
+  assert.equal(inUse.reason, 'ACCOUNT_IN_USE');
+
+  db.seed('BankCheck', { ...db.rows('BankCheck')[0], nameScore: 0.2 });
+  const wrongName: any = await v6Action(db.client(), { id: 'ada' }, 'ada', 'bankCheckStatus', { id: 'check' });
+  assert.equal(wrongName.reason, undefined);
+});

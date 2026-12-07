@@ -71,7 +71,7 @@ export async function statementPdf(s: Statement, opts: { holder: string; monthLa
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
     doc.moveTo(40, 780).lineTo(555, 780).strokeColor(LINE).stroke();
-    doc.font(regular).fontSize(7).fillColor(MUTED).text('Funds are held in escrow until released, refunded or decided by Cleer. Amounts in Nigerian naira.', 40, 788, { width: 410, lineBreak: false });
+    doc.font(regular).fontSize(7).fillColor(MUTED).text('Funds are held by Cleer until released, refunded or decided by Cleer. Amounts in Nigerian naira.', 40, 788, { width: 410, lineBreak: false });
     doc.text(`Page ${i + 1} of ${range.count}`, 455, 788, { width: 100, lineBreak: false, align: 'right' });
   }
   doc.end();

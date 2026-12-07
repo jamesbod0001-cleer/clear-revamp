@@ -47,7 +47,11 @@ export const handler: Schema["flutterwaveProxy"]["functionHandler"] = async (eve
     return JSON.stringify(responseData);
   } catch (error: any) {
     logger.error(`[Proxy Error] Code: ${error.name || 'UNKNOWN'}`, { error_message: error.message, route });
-    if (error.name && error.name !== 'Error') throw error;
+    if (error.name && error.name !== 'Error') {
+      // The app reads a refusal as "CODE|message": put the provider's code where it can be read.
+      if (/^\d+$/.test(error.name) && !String(error.message).includes('|')) error.message = `${error.name}|${error.message}`;
+      throw error;
+    }
     const fallbackError = new Error('Payment gateway error.');
     fallbackError.name = '500';
     throw fallbackError;

@@ -11,8 +11,10 @@ import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
 import { getAccessToken, createRefund } from "../shared/flutterwave.client";
 import { createActivityRecord } from '../shared/activity.utils';
-import { formatCurrency } from '../shared/currency.utils';
-import { refundBreakdown, gatewayFeeFor, FEE_POLICY, type CancelReason } from '../shared/rules';
+import { formatCurrency, plainMoney } from '../shared/currency.utils';
+import { buyerChargesOf } from '../shared/delivery-charges';
+import { refundBreakdown, refundGatewayFee, deliverySpentOf, FEE_POLICY, type CancelReason } from '../shared/rules';
+import { feeBackCredited } from '../shared/promo-use';
 import { successfulCharge, sellerOf } from '../shared/cancel';
 import { refundCeiling, verifyAgreementFunding, type FundingAgreement } from '../shared/funding-check';
 import { createFundingDeps, listPayouts } from '../shared/funding-deps';
@@ -23,6 +25,28 @@ const logger = new Logger({ serviceName: "process-refund" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
+
+/** Refusals reserveOutflow throws that will not change on a retry, with the reason recorded on the staff case. */
+const RESERVATION_REFUSALS: Record<string, string> = {
+  OUTFLOW_EXCEEDS_VERIFIED_CHARGE: 'REFUND_EXCEEDS_CHARGE',
+  REFUND_STATE_CHANGED: 'REFUND_STATE_CHANGED',
+  REFUND_REQUIRES_SPLIT_PAYOUT_REVIEW: 'REFUND_REQUIRES_SPLIT_PAYOUT_REVIEW',
+  'Money currency mismatch': 'CURRENCY_MISMATCH',
+  'Invalid money amount': 'INVALID_AMOUNT',
+  'Invalid money reservation': 'INVALID_RESERVATION',
+  'Money index references a missing row': 'MONEY_ROWS_MISSING',
+};
+
+/** A paid, cancelled deal whose refund could not start goes to the staff queue, and the buyer is told it is being checked. */
+async function refundBlocked(n: any, reason: string, detail: Record<string, unknown> = {}, tellBuyer = true) {
+  logger.error('REFUND_BLOCKED', { reason, agreementId: n.id, ...detail });
+  const buyer = n.senderId || n.initiatorId;
+  const made = await client.models.ExceptionCase.create({ id: `REFUND-BLOCKED-${n.id}-${reason}`, kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId: n.id, userId: buyer,
+    summary: `Refund not started: ${reason}`,
+    suggestedAction: 'This paid agreement was cancelled but no refund was sent. Check the charge and any payouts in Flutterwave, then issue the refund or record why none is due.', createdAt: new Date().toISOString() });
+  if (tellBuyer && !made.errors?.length && buyer) await createActivityRecord(client, buyer, 'PAYMENT', 'Refund being checked',
+    'Your refund needs a check by our team before it can start. We will update you here.', n.id);
+}
 
 
 /**
@@ -76,32 +100,57 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       // Amounts and charge ids come from Flutterwave: the Transaction row is client-written.
       const token = await ensureToken();
       const funding = await verifyAgreementFunding(n as FundingAgreement, createFundingDeps(client, token, businessEnv));
-      if (!funding.ok) { logger.error('REFUND_BLOCKED', { reason: funding.reason, agreementId: n.id }); throw new Error(`Refund funding could not be verified: ${funding.reason}`); }
+      if (!funding.ok) { await refundBlocked(n, funding.reason, {}, false); throw new Error(`Refund funding could not be verified: ${funding.reason}`); }
       const chargeId = funding.charge.id, charged = funding.charge.amount as number;
-      if (!chargeId) { logger.error('REFUND_BLOCKED', { reason: 'CHARGE_ID_MISSING', agreementId: n.id }); continue; }
+      if (!chargeId) { await refundBlocked(n, 'CHARGE_ID_MISSING'); continue; }
 
-      const gatewayFee = Math.max(tx.gatewayFee ?? 0, gatewayFeeFor(n.amount));
-      const b = refundBreakdown({ paid: charged, gatewayFee, reason, feeWaived: n.feeWaived, adminFeeToBuyer: n.adminFeeToBuyer, adminRecover: n.adminRecoverFee });
+      const gatewayFee = refundGatewayFee(tx.gatewayFee, n.amount);
+      const b = refundBreakdown({ paid: charged, gatewayFee, reason, feeWaived: n.feeWaived, adminFeeToBuyer: n.adminFeeToBuyer, adminRecover: n.adminRecoverFee, deliverySpent: deliverySpentOf(n as any), buyerCharges: buyerChargesOf(n), creditedBack: await feeBackCredited(client, n as any) });
+      if (b.chargesKept > 0) await client.models.Agreement.update({ id: n.id, deliveryChargesTaken: Math.round((Number((n as any).deliveryChargesTaken ?? 0) + b.chargesKept) * 100) / 100 } as any);
       const ceiling = refundCeiling(o?.status, charged, await listPayouts(client, n.id), n.disbursementType === 'MILESTONES');
-      if (ceiling <= 0) { logger.error('REFUND_BLOCKED', { reason: 'SELLER_ALREADY_PAID', oldStatus: o?.status, agreementId: n.id }); continue; }
+      if (ceiling <= 0) { await refundBlocked(n, 'SELLER_ALREADY_PAID', { oldStatus: o?.status }); continue; }
 
       const existing = await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: n.id } }, nextToken }));
       const already = existing.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((s, r) => s + r.amount, 0);
       const amount = Math.round((Math.min(b.refund, ceiling) - already) * 100) / 100;
       if (amount <= 0) { logger.info(`Refund already covered for ${n.id}`); continue; }
 
-      // A fixed id makes create fail if the row exists, so a redelivered stream record can't refund twice.
-      const attempt = existing.filter(r => r.status === 'FAILED').length;
-      const { data: claim, errors: claimErrors } = await reserveOutflow(client, 'Refund', { id: `REF-${n.id}-${attempt}`, agreementId: n.id, transactionId: tx.id, chargeId, amount, currency: n.currency,
-        reason: `${FEE_POLICY[reason].label} (${n.status})`, status: 'PENDING', participants: n.participants,
-        cancelReason: reason, paidAmount: charged, feeKept: b.feeKept, feeRefunded: b.feeToBuyer, createdAt: new Date().toISOString() }, charged);
-      if (claimErrors || !claim) { logger.error('REFUND_BLOCKED', { reason: 'CLAIM_FAILED', agreementId: n.id, errors: claimErrors }); continue; }
-
       // Seller at fault → Cleer returns the fee now and takes it from the seller's next payout (process-payouts).
+      // Recorded before any money is claimed, and confirmed: if it can't be saved, nothing is sent and the stream record
+      // is tried again. Saved after the refund, a failure here would lose the debt for good (a retry stops at
+      // "already claimed"). The fixed id makes a repeat a no-op.
       const sellerId = sellerOf(n);
       if (b.recoverFromSeller > 0 && sellerId) {
-        await client.models.FeeRecovery.create({ id: `FEE-${n.id}`, sellerId, sellerIds: [sellerId], agreementId: n.id, amount: b.recoverFromSeller, reason, status: 'OPEN', createdAt: new Date().toISOString() } as any);
+        const debt = await client.models.FeeRecovery.create({ id: `FEE-${n.id}`, sellerId, sellerIds: [sellerId], agreementId: n.id, amount: b.recoverFromSeller, reason, status: 'OPEN', createdAt: new Date().toISOString() } as any);
+        if (debt.errors?.length || !debt.data) {
+          const found = await client.models.FeeRecovery.get({ id: `FEE-${n.id}` });
+          if (found.errors?.length || !found.data) throw new Error(`Seller fee recovery could not be saved for ${n.id}`);
+        } else if (reason === 'SELLER_DECLINED') {
+          // The buyer had already paid, so the payment fee was spent. Declining was the seller's choice: they carry it.
+          await createActivityRecord(client, sellerId, 'PAYMENT', 'You declined a paid deal',
+            `The buyer gets all their money back. The ${plainMoney(b.recoverFromSeller, n.currency ?? 'NGN')} payment fee will be taken from your next payout.`,
+            n.id, undefined, n.description, `fee-owed-${n.id}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120)).catch(() => undefined);
+        }
       }
+
+      // A fixed id makes create fail if the row exists, so a redelivered stream record can't refund twice.
+      const attempt = existing.filter(r => r.status === 'FAILED').length;
+      let reserved: Awaited<ReturnType<typeof reserveOutflow>>;
+      try {
+        reserved = await reserveOutflow(client, 'Refund', { id: `REF-${n.id}-${attempt}`, agreementId: n.id, transactionId: tx.id, chargeId, amount, currency: n.currency,
+          reason: `${FEE_POLICY[reason].label} (${n.status})`, status: 'PENDING', participants: n.participants, lastUpdatedBy: 'SYSTEM:REFUND_PROCESSOR',
+          cancelReason: reason, paidAmount: charged, feeKept: b.feeKept, feeRefunded: b.feeToBuyer, createdAt: new Date().toISOString() }, charged);
+      } catch (error: any) {
+        // reserveOutflow throws when the refund is not allowed. A retry gives the same answer, so staff must look at it.
+        // Anything else (a write conflict, a database fault) is rethrown so the stream record is tried again.
+        const blocked = RESERVATION_REFUSALS[String(error?.message)];
+        if (!blocked) throw error;
+        await refundBlocked(n, blocked, { amount, charged });
+        continue;
+      }
+      const { data: claim, errors: claimErrors } = reserved;
+      if (claimErrors?.includes('ALREADY_RESERVED')) { logger.info(`Refund already claimed for ${n.id}`); continue; }
+      if (claimErrors || !claim) { await refundBlocked(n, 'CLAIM_FAILED', { errors: claimErrors }); continue; }
 
       let initialStatus: 'PENDING' | 'SUCCESSFUL' | 'FAILED' = 'PENDING', refundId: string | undefined;
       try {
@@ -119,9 +168,11 @@ export const handler: DynamoDBStreamHandler = async (event) => {
           suggestedAction: definite ? 'Check the charge, then retry the refund' : 'Check Flutterwave for this charge before doing anything: the refund may have gone through', createdAt: new Date().toISOString() });
       }
       const currentRefund = await moneyRecord(client, 'Refund', claim.id);
-      if (currentRefund.status === 'PENDING') await moneyUpdate(client, 'Refund', { id: claim.id, ...(refundId ? { flutterwaveRefundId: refundId } : {}), status: initialStatus, ...(initialStatus === 'FAILED' ? { failureReason: 'Refused by Flutterwave' } : {}) }, { status: { eq: 'PENDING' } });
+      if (currentRefund.status === 'PENDING') await moneyUpdate(client, 'Refund', { id: claim.id, ...(refundId ? { flutterwaveRefundId: refundId } : {}), status: initialStatus, lastUpdatedBy: 'SYSTEM:REFUND_PROCESSOR', ...(initialStatus === 'FAILED' ? { failureReason: 'Refused by Flutterwave' } : {}) }, { status: { eq: 'PENDING' } });
 
       const buyer = n.senderId || n.initiatorId;
+      if (buyer && initialStatus === 'FAILED') await createActivityRecord(client, buyer, 'PAYMENT', 'Refund delayed',
+        'Your refund did not go through at the bank. Our team is checking it now. Your money is safe.', n.id);
       if (buyer && initialStatus !== 'FAILED') await createActivityRecord(client, buyer, 'PAYMENT', initialStatus === 'SUCCESSFUL' ? 'Refund completed' : 'Refund started',
         (initialStatus === 'SUCCESSFUL' ? 'Your refund has been sent back to your account.' : 'Your refund has been submitted to the original payment method. Completion time depends on the payment method and bank; track its status in this agreement.')
           + (b.feeKept > 0 ? ` The ${formatCurrency(b.feeKept, n.currency)} payment fee isn’t refundable.` : b.feeToBuyer ? ' This includes the payment fee.' : ''), n.id, formatCurrency(amount, n.currency), n.description);

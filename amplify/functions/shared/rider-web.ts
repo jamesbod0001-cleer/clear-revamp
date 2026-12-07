@@ -1,12 +1,55 @@
-import { randomBytes } from 'node:crypto';
-import { sha256, appendDeliveryEvent } from './proof-chain';
+import { randomBytes, randomInt } from 'node:crypto';
+import { sha256, appendDeliveryEvent, hashHandoverCode } from './proof-chain';
+import { createActivityRecord } from './activity.utils';
 import { fail } from './auth.utils';
-import { bookFundedRiderShipment } from './rider-payments';
+import { bookFundedRiderShipment, acceptRiderFeeOnly, needsRiderBank, BANK_OPEN } from './rider-payments';
+import { renewRiderLink } from './rider-link';
 import { riderPayeeAction, type RiderVerificationDeps } from './rider-payee';
 import { checkAtDoor } from './door-check';
+import { openAddress } from './courier-quote';
+import { sealCode, openCode } from './handover-code';
 
 export type RiderPayeeDeps = RiderVerificationDeps & { banks(): Promise<{ code: string; name: string }[]> };
 const PAYABLE = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'];
+
+const MESSAGES: Record<string, string> = {
+  RIDER_FEE_UNPAID: 'Wait: your delivery fee hasn’t been paid yet. Don’t pick up.',
+  RIDER_VERIFICATION_REQUIRED: 'We could not confirm this payout account belongs to you.',
+  BANK_NAME_MISMATCH: 'The bank account name does not match your verified name. Use an account in your own name.',
+  BANK_ALREADY_LINKED: 'That bank account is linked to another Cleer profile.',
+  INVALID_BANK: 'Choose your bank and enter your 10-digit account number.',
+  FEE_ACCEPTANCE_REQUIRED: 'Tick the box to accept the fee.',
+  PAYEE_LOCKED: 'This fee can no longer be changed.',
+  TOO_MANY_ATTEMPTS: 'Too many verification attempts. Ask the requester to contact Cleer support.',
+  PAYMENTS_UNAVAILABLE: 'Rider payments are not available right now.',
+  LINK_EXPIRED: 'This link has expired. Ask the requester to share a new one.',
+  NOT_ACTIVE: 'Updates for this delivery are closed.',
+  INVALID_LINK: 'This link is not complete. Open the full link from your SMS or WhatsApp message.',
+  INVALID_STEP: 'This step is not available right now. Check the current step on this page and try again.',
+  NOTE_REQUIRED: 'Describe the problem in a few words.',
+  REASON_REQUIRED: 'Choose why you couldn’t deliver.',
+  INVALID_LOCATION: 'Your location could not be read. Try sharing it again.',
+  TRY_AGAIN: 'That did not go through. Try again.',
+  UNKNOWN_ACTION: 'That did not go through. Refresh the page and try again.',
+  NO_RIDER_PAYMENT: 'There is no fee to accept on this delivery.',
+  ACCOUNT_RESTRICTED: 'This Cleer profile cannot receive payments right now. Contact Cleer support.',
+  IDENTITY_UNAVAILABLE: 'Identity verification is unavailable. Your fee has not been accepted. Try again later.',
+  IDENTITY_LINK_REQUIRED: 'We could not confirm your identity with that number. Check it and try again.',
+  VERIFICATION_SAVE_FAILED: 'We could not save your verification. Try again.',
+  BANK_SAVE_FAILED: 'We could not save your bank account. Try again.',
+  BANK_UNAVAILABLE: 'Bank verification is unavailable. Try again later.',
+  FEE_LOCKED: 'This fee can no longer be changed.',
+  CHANGED: 'This delivery just changed. Check the page and try again.',
+  LOOKUP_FAILED: 'We could not load this delivery. Try again.',
+};
+const FALLBACK_MESSAGE = 'Something went wrong. Try again.';
+
+/** The sentence shown on the rider page for a refused action. Never a bare error code. */
+export function riderMessage(e: any): string {
+  const [code, text] = String(e?.message ?? '').split('|');
+  if (MESSAGES[code]) return MESSAGES[code];
+  return text && text !== code && !/^[A-Z0-9_]+$/.test(text) ? text : FALLBACK_MESSAGE;
+}
 
 /** What the rider may see about their own fee: never the requester's identity or the item price. */
 async function riderPayment(client: any, s: any) {
@@ -16,24 +59,126 @@ async function riderPayment(client: any, s: any) {
   const rider = s.riderUserId ? (await client.models.User.get({ id: s.riderUserId })).data : null;
   return { amount: fee.amount, currency: fee.currency ?? 'NGN', status: fee.status, accepted: !!fee.acceptedAt,
     needsIdentity: !rider || !['NIN', 'BUSINESS'].includes(rider.kycTier),
+    // ID and bank are asked once the job is done (or the fee is earned), never before pickup.
+    needsBank: needsRiderBank(fee) && BANK_OPEN.includes(fee.status),
+    bankDue: needsRiderBank(fee) && BANK_OPEN.includes(fee.status) && (['DELIVERED', 'CONFIRMED', 'RETURNED'].includes(s.status) || fee.status === 'READY_FOR_RELEASE'),
     bankLast4: fee.acceptedAt && /^\d{10}$/.test(fee.recipientAccountNumber ?? '') ? fee.recipientAccountNumber.slice(-4) : null };
 }
 
-export async function riderWebAction(client: any, input: any, apply: (s: any, op: string, arg: string, source: string) => Promise<string>, payee?: RiderPayeeDeps): Promise<any> {
+/** The HandoverCode row that keeps the seller's pickup code sealed, so it can be shown to the seller again. */
+const pickupRow = (shipmentId: string) => `${shipmentId}:pickup`;
+
+/**
+ * Writes a new 4-digit pickup code: its hash on the shipment (what the rider's code is checked against) and the code
+ * sealed in a row no app user can read (what the seller's delivery screen shows). `expect` is the hash it replaces,
+ * or null for the first one; a request that lost the race to another writes nothing.
+ */
+async function writePickupCode(client: any, s: any, codeKey: string, expect: string | null) {
+  const code = String(randomInt(0, 10000)).padStart(4, '0');
+  const hash = hashHandoverCode(code, codeKey);
+  const condition = expect ? { pickupCodeHash: { eq: expect } } : { or: [{ pickupCodeHash: { attributeExists: false } }, { pickupCodeHash: { attributeType: '_null' } }] };
+  const r = await client.graphql({ query: `mutation RiderPickupCode($input: UpdateShipmentInput!, $condition: ModelShipmentConditionInput) { updateShipment(input: $input, condition: $condition) { id } }`, variables: {
+    input: { id: s.id, pickupCodeHash: hash }, condition,
+  } });
+  if (r.errors?.length || !r.data?.updateShipment) return null; // another request wrote one first
+  const row = { id: pickupRow(s.id), hash, sealed: sealCode(codeKey, code) };
+  const created = await client.models.HandoverCode.create(row);
+  if (created.errors?.length || !created.data) await client.models.HandoverCode.update(row);
+  return code;
+}
+
+/**
+ * Creates the seller's 4-digit pickup code once. The seller (or their shop staff) sees it on the delivery screen and
+ * shows it to the rider, who types it to confirm pickup. The buyer never sees it, and it is never sent as a hash.
+ */
+export async function ensurePickupCode(client: any, s: any, codeKey: string) {
+  if (!await writePickupCode(client, s, codeKey, null)) return;
+  await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Rider pickup code', 'Open the delivery in Cleer to see your 4-digit pickup code. Show it to the rider when they collect the item.', s.agreementId);
+}
+
+/**
+ * The seller's pickup code, to show on their delivery screen while the rider has not collected yet. A job from before
+ * codes were kept sealed gets a new code (the old one was only hashed and can't be shown again).
+ */
+export async function pickupCodeFor(client: any, s: any, codeKey: string): Promise<string | null> {
+  if (!codeKey) return null;
+  if (!s.pickupCodeHash) {
+    const made = await writePickupCode(client, s, codeKey, null);
+    if (made) return made;
+    s = (await client.models.Shipment.get({ id: s.id })).data ?? s;
+  }
+  const { data: row } = await client.models.HandoverCode.get({ id: pickupRow(s.id) });
+  const code = row && row.hash === s.pickupCodeHash ? openCode(codeKey, row.sealed) : null;
+  if (code) return code;
+  return writePickupCode(client, s, codeKey, s.pickupCodeHash);
+}
+
+export async function riderWebAction(client: any, input: any, apply: (s: any, op: string, arg: string, source: string) => Promise<string>, payee?: RiderPayeeDeps, codeKey = ''): Promise<any> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(input.riderToken ?? '')) fail('INVALID_LINK');
   const access = await client.models.RiderAccess.get({ id: sha256(input.riderToken) });
   const link = access.data;
   if (access.errors?.length || !link || !Number.isFinite(Date.parse(link.expiresAt)) || Date.parse(link.expiresAt) <= Date.now()) fail('LINK_EXPIRED');
+  await renewRiderLink(client, link);
   const { data: stored } = await client.models.Shipment.get({ id: link.shipmentId });
   if (!stored || stored.method !== 'RIDER' || stored.riderPhone !== link.phone) fail('LINK_EXPIRED');
   const { data: agreement } = await client.models.Agreement.get({ id: stored.agreementId });
-  if (!agreement || agreement.activeShipmentId !== stored.id) fail('NOT_ACTIVE');
+  // A job that was replaced by another delivery is closed, except that its rider can still add the bank an earned fee goes to.
+  const replaced = !agreement || agreement.activeShipmentId !== stored.id;
+  if (replaced && !(agreement && stored.riderFeeAgreementId && ['get', 'banks', 'payee'].includes(input.action))) fail('NOT_ACTIVE');
   const s = PAYABLE.includes(agreement.status) ? await bookFundedRiderShipment(client, stored) : stored;
-  const canAct = ['BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ISSUE'].includes(s.status) && PAYABLE.includes(agreement.status);
-  if (input.action === 'get') return { ref: s.riderRef, status: s.status, agreementStatus: agreement.status, canAct, payment: await riderPayment(client, s) };
+  const canAct = !replaced && ['BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ISSUE', 'RETURNING'].includes(s.status) && PAYABLE.includes(agreement.status);
+  if (input.action === 'get') {
+    // The seller's pickup code is normally made when the rider is assigned; an older job gets one on first open.
+    if (s.status === 'BOOKED' && !s.pickupCodeHash) await ensurePickupCode(client, s, codeKey);
+    const current = s.status === 'BOOKED' ? (await client.models.Shipment.get({ id: s.id })).data ?? s : s;
+    const accepted = !!current.riderAcceptedAt, arrived = !!current.riderArrivedPickupAt;
+    // Four steps, one at a time: the new job, at pickup, on the way to the buyer, at the buyer's door.
+    const onTheWay = ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.status);
+    const step = s.status === 'BOOKED' || s.status === 'CREATED' ? (accepted ? 1 : 0) : onTheWay ? 2 : s.status === 'RETURNING' ? 2 : 3;
+    const events = onTheWay ? await eventsOf(client, s.id) : [];
+    const atDoor = events.some((e: any) => e.type === 'AT_DOOR');
+    return { ref: s.riderRef, status: s.status, agreementStatus: agreement.status, canAct, payment: await riderPayment(client, s),
+      accepted, arrived, step, atDoor, done: ['DELIVERED', 'CONFIRMED', 'RETURNED'].includes(s.status),
+      item: shortItem(agreement.description),
+      // Who the rider deals with. The seller handed over the job, so the rider calls them at pickup; the buyer's name,
+      // address and phone come only once the parcel is on its way (and never on a job the buyer ordered, where the
+      // buyer's own address was typed for the rider).
+      pickup: await pickupForRider(client, agreement, s),
+      buyer: onTheWay || s.status === 'RETURNING' ? buyerForRider(agreement, s, codeKey) : null,
+      pickupAddress: s.pickup?.address ?? null, dropoffAddress: (onTheWay || s.status === 'RETURNING') ? (buyerForRider(agreement, s, codeKey)?.address ?? s.dropoff?.address ?? null) : null };
+  }
+  if (input.action === 'atGate' || input.action === 'couldntDeliver' || input.action === 'resume') {
+    if (!canAct) fail('NOT_ACTIVE');
+    const op = input.action === 'atGate' ? '5' : input.action === 'couldntDeliver' ? '6' : '7';
+    if (op === '6' && !['UNREACHABLE', 'REFUSED', 'WRONG_ADDRESS', 'ITEM_PROBLEM'].includes(String(input.reason ?? ''))) fail('REASON_REQUIRED');
+    return { ok: true, message: await apply(s, op, String(input.reason ?? ''), 'RIDER_WEB') };
+  }
+  // Prototype "Accept job" and "I've arrived at pickup". Both only apply to a booked job, and each records a timestamp once.
+  if (input.action === 'accept') {
+    if (s.status !== 'BOOKED') fail('INVALID_STEP');
+    if (!s.riderAcceptedAt) await client.models.Shipment.update({ id: s.id, riderAcceptedAt: new Date().toISOString() });
+    return { ok: true, message: 'Job accepted. Head to pickup.' };
+  }
+  if (input.action === 'arrived') {
+    if (s.status !== 'BOOKED' || !s.riderAcceptedAt) fail('INVALID_STEP');
+    if (!s.riderArrivedPickupAt) {
+      await client.models.Shipment.update({ id: s.id, riderArrivedPickupAt: new Date().toISOString() });
+      await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Rider arrived for pickup', 'Your rider is here. Open the delivery in Cleer and show them your 4-digit pickup code: they type it on their phone to confirm pickup.', s.agreementId);
+    }
+    return { ok: true, message: 'Seller has been told you have arrived.' };
+  }
+  if (input.action === 'acceptFee') {
+    // One tap: no ID or bank before pickup. They are asked after delivery, before the fee is paid out.
+    if (!PAYABLE.includes(agreement.status)) fail('NOT_ACTIVE');
+    if (!s.riderFeeAgreementId) fail('NO_RIDER_PAYMENT');
+    await acceptRiderFeeOnly(client, s);
+    return { ok: true, message: 'Fee accepted. We’ll text you when it is paid in, then you can pick up.' };
+  }
   if (input.action === 'banks' || input.action === 'payee') {
     if (!payee) fail('PAYMENTS_UNAVAILABLE');
-    if (!PAYABLE.includes(agreement.status)) fail('NOT_ACTIVE');
+    // After delivery the item deal may already be closed; the rider can still add the bank their earned fee goes to.
+    const fee = s.riderFeeAgreementId ? (await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data : null;
+    if (!PAYABLE.includes(agreement.status) && !(fee && needsRiderBank(fee) && BANK_OPEN.includes(fee.status))) fail('NOT_ACTIVE');
     if (input.action === 'banks') return { banks: await payee.banks() };
     return riderPayeeAction(client, link, s, input, payee);
   }
@@ -55,8 +200,11 @@ export async function riderWebAction(client: any, input: any, apply: (s: any, op
   if (op === '1' && s.status !== 'BOOKED') fail('INVALID_STEP');
   if (op === '2' && !['PICKED_UP', 'IN_TRANSIT'].includes(s.status)) fail('INVALID_STEP');
   if (op === '3' && !['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.status)) fail('INVALID_STEP');
-  const arg = String(op === '3' ? input.code ?? '' : input.note ?? '').trim().slice(0, 500);
-  if (op === '3' && !/^\d{6}$/.test(arg)) fail('CODE_REQUIRED');
+  // Pickup needs the accept and arrival steps first, then the seller's 4-digit code. The code is checked in apply().
+  if (op === '1' && (!s.riderAcceptedAt || !s.riderArrivedPickupAt)) fail('INVALID_STEP');
+  const arg = String(op === '3' || op === '1' ? input.code ?? '' : input.note ?? '').trim().slice(0, 500);
+  if (op === '3' && !/^\d{6}$/.test(arg)) fail('CODE_REQUIRED', 'Enter the buyer’s 6-digit code.');
+  if (op === '1' && !/^\d{4}$/.test(arg)) fail('CODE_REQUIRED', 'Enter the seller’s 4-digit pickup code.');
   // The code only counts at the door. A rider with no recent location (or an address with no coordinates) is not blocked.
   if (op === '3' && checkAtDoor(s.dropoff, { lat: s.lastLat, lng: s.lastLng, at: s.lastLocationAt }) === 'TOO_FAR') {
     fail('NOT_AT_DESTINATION', 'You do not seem to be at the delivery address yet. Share your location again at the door, then enter the code.');
@@ -65,30 +213,257 @@ export async function riderWebAction(client: any, input: any, apply: (s: any, op
   return { ok: true, message: await apply(s, op, arg, 'RIDER_WEB') };
 }
 
+const firstName = (n: unknown) => String(n ?? '').trim().split(/\s+/)[0] || null;
+const shortItem = (d: unknown) => { const t = String(d ?? '').trim(); return t ? (t.length > 40 ? `${t.slice(0, 39)}…` : t) : null; };
+async function eventsOf(client: any, shipmentId: string) {
+  try { return (await client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId }, { limit: 200 })).data ?? []; } catch { return []; }
+}
+/** A map pin for the rider's Google Maps button, when the place has one. More exact than an address in most of Nigeria. */
+function pin(p: any) {
+  const ok = (v: any, lim: number) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim;
+  return p && ok(p.lat, 90) && ok(p.lng, 180) ? { lat: p.lat, lng: p.lng } : {};
+}
+/** Where and from whom the rider collects: the seller's first name and phone, and the pickup address if one is known. */
+async function pickupForRider(client: any, agreement: any, s: any) {
+  let saved: any = null;
+  try { saved = typeof agreement.deliveryPickup === 'string' ? JSON.parse(agreement.deliveryPickup) : agreement.deliveryPickup; } catch { saved = null; }
+  const seller = s.sellerId ? (await client.models.User.get({ id: s.sellerId })).data : null;
+  return { name: firstName(seller?.firstName ?? s.pickup?.name ?? saved?.name), phone: saved?.phone ?? s.pickup?.phone ?? seller?.phoneNumber ?? null,
+    address: [s.pickup?.address ?? saved?.address, saved?.landmark].filter(Boolean).join(' · ') || null, ...pin(s.pickup?.address ? s.pickup : saved) };
+}
+/**
+ * The buyer as the rider needs them at the door: first name, address with landmark, phone. On a job the seller
+ * ordered, the address is the buyer's own (held by Cleer and opened only here); on one the buyer ordered, it is what
+ * the buyer typed for the rider.
+ */
+function buyerForRider(agreement: any, s: any, codeKey: string) {
+  const sellerOrdered = !!s.orderedById && s.orderedById === s.sellerId;
+  const held = sellerOrdered && codeKey ? openAddress(codeKey, agreement.deliveryDropoff) : null;
+  const place: any = held ?? s.dropoff ?? null;
+  if (!place) return null;
+  return { name: firstName(place.name), address: [place.address, place.landmark].filter(Boolean).join(' · ') || null, phone: place.phone ?? null, altPhone: place.altPhone ?? null, ...pin(place) };
+}
+
 export function riderWebPage() {
   const nonce = randomBytes(16).toString('base64');
   return { statusCode: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` },
-    body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cleer delivery</title><style nonce="${nonce}">body{font:16px system-ui;max-width:440px;margin:32px auto;padding:20px;color:#030551}button,input,select{font:inherit;padding:14px;margin:8px 0;width:100%;box-sizing:border-box}button{background:#60e491;border:0;border-radius:10px;color:#030551}button:disabled{opacity:.45}p{line-height:1.5}section{border:1px solid #c0dfff;border-radius:12px;padding:16px;margin:16px 0}label{display:block;margin-top:8px}.check{display:flex;gap:10px;align-items:flex-start}.check input{width:auto;margin-top:4px}.muted{color:#4a4c7a;font-size:14px}</style></head><body><h1>Cleer delivery</h1><p id="status" role="status">Checking your delivery…</p><p id="message" role="status" aria-live="polite"></p>
-<section id="pay" hidden><h2>Your delivery fee</h2><p id="payStatus"></p>
-<div id="payForm" hidden><p class="muted">Cleer holds the fee in escrow and pays it to your bank account after the buyer confirms delivery. The account must be in your own name.</p>
-<div id="idFields" hidden><label for="idType">ID type</label><select id="idType"><option value="NIN">NIN</option><option value="BVN">BVN</option></select><label for="identifier">11-digit number</label><input id="identifier" inputmode="numeric" maxlength="11" autocomplete="off"><label for="selfie">Selfie</label><input id="selfie" type="file" accept="image/*" capture="user"><p class="muted">Used once to confirm the number belongs to you. Your NIN or BVN is not stored in full.</p></div>
-<label for="bank">Bank</label><select id="bank"><option value="">Loading banks…</option></select><label for="account">Account number</label><input id="account" inputmode="numeric" maxlength="10" autocomplete="off">
-<label class="check"><input id="accept" type="checkbox"><span id="acceptText">I accept this fee for this delivery.</span></label><button id="payee">Verify and accept fee</button></div></section>
-<section id="delivery"><p>Only enter the buyer’s handover code after they have inspected the item. Sharing your location is optional and stops when you close or hide this page.</p><button id="pickup">Picked up</button><button id="onway">On the way</button><input id="code" inputmode="numeric" maxlength="6" placeholder="Buyer’s 6-digit code" aria-label="Buyer’s handover code"><button id="delivered">Confirm delivery</button><input id="note" maxlength="500" placeholder="Describe a problem" aria-label="Describe a problem"><button id="problem">Report problem</button><button id="location">Share location</button><button id="stop" hidden>Stop sharing</button></section><script nonce="${nonce}">
-const token=location.hash.slice(1);history.replaceState(null,'',location.pathname);const $=id=>document.getElementById(id),status=$('status'),message=$('message');let busy=false,watch=null,last=0,current=null,banksLoaded=false;
+    body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cleer delivery</title><style nonce="${nonce}">
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}[hidden]{display:none!important}
+body{margin:0;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;color:#1C211C;background:#F6F7F9}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 16px;background:#fff;border-bottom:1px solid #E6E8EB}
+.logo{display:flex;align-items:center;gap:7px;font-weight:700;font-size:18px;color:#030551;letter-spacing:-.01em}.logo i{width:28px;height:28px;border-radius:8px;background:#030551;display:flex;align-items:center;justify-content:center}.logo svg{width:17px;height:17px;fill:#60E491}
+.ref{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px;color:#575C57;white-space:nowrap;overflow:hidden}.ref svg{width:12px;height:12px;fill:#3B935C;flex:none}#status{overflow:hidden;text-overflow:ellipsis}
+.bar select{font:inherit;font-size:13px;font-weight:600;color:#030551;height:34px;padding:0 6px;border-radius:10px;border:1px solid #D5D9DF;background:#fff}
+main{max-width:480px;margin:0 auto;padding:14px 16px 32px;display:flex;flex-direction:column;gap:12px}
+#offline{margin:0;background:#FFF4DB;border:1px solid #EBDBC7;color:#563105;border-radius:12px;padding:10px 12px;font-size:13px}
+#message{margin:0;background:#EBF1FC;color:#1D3B75;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600}#message:empty{display:none}
+.stephd{display:flex;justify-content:space-between;align-items:center}.stepline{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#6D716D}
+.helpl{display:flex;align-items:center;gap:4px;border:0;background:none;padding:4px 0;font:inherit;font-size:13px;font-weight:600;color:#365287;cursor:pointer}.helpl svg{width:16px;height:16px;fill:#365287}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px}.steps div{display:flex;flex-direction:column;gap:4px}.steps i{display:block;height:4px;border-radius:4px;background:#E2E3E4}.steps span{font-size:10px;font-weight:600;color:#9B9E9B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.steps .on i{background:#3B935C}.steps .now i{background:#365287}.steps .on span,.steps .now span{color:#1C211C}
+.card{background:#fff;border:1px solid #E6E8EB;border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(3,5,81,.04)}
+.nav{border-radius:16px;overflow:hidden;border:1px solid #E2E3E4;background:#fff;box-shadow:0 1px 2px rgba(3,5,81,.04)}
+.map{height:104px;position:relative;overflow:hidden;background:#E9EEF6;background-image:linear-gradient(rgba(54,82,135,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(54,82,135,.08) 1px,transparent 1px);background-size:16px 16px}
+.map .rh{position:absolute;left:0;right:0;top:50%;height:8px;background:#fff}.map .rv{position:absolute;top:0;bottom:0;left:30%;width:8px;background:#fff}.map .rd{position:absolute;left:58%;top:-20%;width:8px;height:150%;background:#fff;transform:rotate(35deg)}
+.map .route{position:absolute;left:calc(30% + 2px);top:28%;width:42%;height:24%;border:3px dashed #62AFFF;border-left:0;border-bottom:0;border-radius:0 14px 0 0}
+.map .me{position:absolute;left:calc(30% - 5px);top:62%;width:16px;height:16px;border-radius:50%;background:#62AFFF;border:3px solid #fff;box-shadow:0 0 0 6px rgba(98,175,255,.25)}
+.map svg{position:absolute;left:calc(72% - 15px);top:6%;width:32px;height:32px;fill:#9F1B1D;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.navb{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}.navb b{display:block;font-size:15px}.navb p{margin:3px 0 0;font-size:13px;line-height:1.4;color:#575C57}
+.navrow{display:flex;gap:8px}.gmaps{flex:1;min-height:48px;border-radius:12px;background:#1A73E8;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:600;text-decoration:none}.gmaps svg{width:18px;height:18px;fill:#fff}
+.call{min-height:48px;border-radius:12px;background:#EBF1FC;color:#030551;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:600;text-decoration:none}.call svg{width:19px;height:19px;fill:#030551}.call.sq{width:48px;flex:none}.call.wide{flex:1}.call.sq span{display:none}
+.note{font-size:11px;color:#848784}
+.tag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;font-size:11px;font-weight:700;letter-spacing:.02em;background:#EBF1FC;color:#1D3B75}
+h1{font-size:22px;line-height:1.2;letter-spacing:-.01em;margin:10px 0 6px}.lead{font-size:14px;line-height:1.5;color:#575C57;margin:0}
+.table{border-radius:14px;border:1px solid #E6E8EB;overflow:hidden;margin-top:14px}.jr{display:flex;justify-content:space-between;gap:14px;padding:10px 12px}.jr+.jr{border-top:1px solid #F0F1F3}.jr span{font-size:13px;color:#6D716D;flex:none}.jr b{font-size:13px;font-weight:600;text-align:right}
+#callContact{margin-top:14px}
+.code{display:block;width:100%;height:64px;margin:14px 0 0;border-radius:12px;background:#fff;border:2px solid #8799BB;outline:none;text-align:center;font:600 28px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.4em;color:#1C211C}.code:focus{border-color:#030551}.code::placeholder{color:#C2CBDE}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:14px;padding:0 14px;border:0;border-radius:12px;font:inherit;font-size:16px;font-weight:600;background:#60E491;color:#04190C;cursor:pointer;text-align:center}.btn:disabled{background:#CCCDCC;color:#848784}
+h2{font-size:17px;margin:0 0 6px}
+.pay p{font-size:14px;line-height:1.5;margin:4px 0;color:#424742}.pay label{display:block;font-size:12px;font-weight:600;color:#6D716D;margin:12px 0 4px}.pay input,.pay select{display:block;width:100%;height:48px;border-radius:12px;border:1px solid #D5D9DF;background:#fff;padding:0 12px;font:inherit;font-size:15px;color:#1C211C}.pay input[type=file]{position:absolute;width:1px;height:1px;opacity:0}#selfieL{display:flex;align-items:center;gap:10px;min-height:52px;margin-top:12px;padding:0 14px;border:1.5px dashed #8799BB;border-radius:12px;background:#F6F7F9;color:#030551;font-size:14px;font-weight:600;cursor:pointer}#selfieL::before{content:'📷';font-size:20px}
+.pay .check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px;font-weight:500;color:#1C211C}.pay .check input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:#030551}
+.hr{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 2px;border:0;border-top:1px solid #F0F1F3;background:none;font:inherit;font-size:15px;color:#1C211C;text-decoration:none;text-align:left;cursor:pointer}.hr svg{width:20px;height:20px;fill:#365287;flex:none}.hr span{flex:1}.hr .chev{width:16px;height:16px;fill:none;stroke:#9B9E9B}#notDelivered svg{fill:#9F1B1D}#notDelivered{color:#9F1B1D;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 12px}.chips button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #D5D9DF;background:#fff;font:inherit;font-size:13px;font-weight:600;color:#030551;cursor:pointer}
+.prob{display:flex;gap:8px;padding-top:12px;border-top:1px solid #F0F1F3}.prob input{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid #D5D9DF;padding:0 12px;font:inherit;font-size:14px}.prob button{height:46px;padding:0 14px;border-radius:12px;border:1px solid #C2CBDE;background:#fff;color:#030551;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.intro .ic{font-size:30px;letter-spacing:.1em}.intro p{font-size:14px;line-height:1.5;color:#424742;margin:6px 0}
+.foot{margin:4px 0 0;text-align:center;font-size:12px;line-height:1.5;color:#848784}
+#lock{background:#fff;color:#1C211C;text-align:center}
+</style></head><body>
+<div class="bar"><span class="logo"><i><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5zm-1.2 14.2-3.9-3.9 1.4-1.4 2.5 2.5 5-5 1.4 1.4z"/></svg></i>Cleer</span><span class="ref"><svg viewBox="0 0 24 24"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4z"/></svg><span id="status" role="status">…</span></span><select id="lang" aria-label="Language"><option value="en">English</option><option value="pcm">Pidgin</option><option value="yo">Yorùbá</option><option value="ha">Hausa</option><option value="ig">Igbo</option></select></div>
+<main>
+<p id="offline" hidden></p><p id="message" role="status" aria-live="polite"></p>
+<section class="card intro" id="intro" hidden><div class="ic">📦 → 🛵 → ✅</div><h2 id="introTitle"></h2><p id="intro1"></p><p id="intro2"></p><p id="intro3"></p><button class="btn" id="introOk" type="button"></button></section>
+<section class="card" id="lock" hidden><p id="clock"></p><p id="lockStep"></p></section>
+<div id="stepBox" hidden><div class="stephd"><span class="stepline" id="stepLine"></span><button class="helpl" id="helpLink" type="button" hidden><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-3a5 5 0 0 0-1.9-1.9v-3A8 8 0 0 1 18.9 8zM12 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM10 3.1v3A5 5 0 0 0 8.1 8h-3A8 8 0 0 1 10 3.1zM5.1 16h3a5 5 0 0 0 1.9 1.9v3A8 8 0 0 1 5.1 16zm8.9 4.9v-3a5 5 0 0 0 1.9-1.9h3a8 8 0 0 1-4.9 4.9z"/></svg><span id="helpLinkT"></span></button></div><div class="steps" id="steps"></div></div>
+<div class="nav" id="whoBox" hidden><div class="map" aria-hidden="true"><span class="rh"></span><span class="rv"></span><span class="rd"></span><span class="route"></span><span class="me"></span><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></div>
+<div class="navb"><div><b id="whoName"></b><p id="whoAddr"></p></div><div class="navrow"><a class="gmaps" id="maps" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M21 3 3 10.5v1l7 2.5 2.5 7h1z"/></svg><span id="mapsT"></span></a><a class="call sq" id="callWho"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span id="callWhoT"></span></a></div><span class="note" id="mapNote"></span></div></div>
+<section class="card" id="job"><span class="tag" id="tag"></span><h1 id="title"></h1><p class="lead" id="body"></p><div class="table" id="jobTable" hidden></div>
+<a class="call wide" id="callContact" hidden><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span id="callContactT"></span></a>
+<div id="acceptRow" hidden><button class="btn" id="acceptJob" type="button"></button></div>
+<div id="arriveRow" hidden><button class="btn" id="arrived" type="button"></button></div>
+<div id="pickRow" hidden><input class="code" id="pcode" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="• • • •" aria-label="Pickup code"><button class="btn" id="pickup" type="button"></button></div>
+<div id="gateRow" hidden><button class="btn" id="atGate" type="button"></button></div>
+<div id="doorRow" hidden><input class="code" id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="• • • • • •" aria-label="Buyer’s code"><button class="btn" id="delivered" type="button"></button></div>
+<div id="returnRow" hidden><button class="btn" id="resume" type="button"></button></div>
+</section>
+<section class="card pay" id="pay" hidden><h2 id="payTitle"></h2><p id="payStatus"></p>
+<div id="payForm" hidden><p id="payHelp"></p>
+<div id="idFields" hidden><label for="idType" id="idTypeL"></label><select id="idType"><option value="NIN">NIN</option><option value="BVN">BVN</option></select><label for="identifier" id="identifierL"></label><input id="identifier" inputmode="numeric" maxlength="11" autocomplete="off"><label for="selfie" id="selfieL"></label><input id="selfie" type="file" accept="image/*" capture="user"></div>
+<div id="bankFields" hidden><label for="bank" id="bankL"></label><select id="bank"><option value="">…</option></select><label for="account" id="accountL"></label><input id="account" inputmode="numeric" maxlength="10" autocomplete="off"></div>
+<label class="check" id="acceptCheck"><input id="acceptFee" type="checkbox"><span id="acceptText"></span></label><button class="btn" id="payee" type="button"></button></div></section>
+<section class="card" id="help" hidden><h2 id="helpTitle"></h2>
+<a class="hr" id="callSeller"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span id="callSellerT"></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+<button class="hr" id="notDelivered" type="button"><svg viewBox="0 0 24 24"><path d="M12 2 1 21h22zm1 16h-2v-2h2zm0-4h-2v-4h2z"/></svg><span id="notDeliveredT"></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="chips" id="reasons" hidden><button id="rUNREACHABLE" type="button"></button><button id="rREFUSED" type="button"></button><button id="rWRONG_ADDRESS" type="button"></button><button id="rITEM_PROBLEM" type="button"></button></div>
+<button class="hr" id="location" type="button"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span id="locationT"></span></button><button class="hr" id="stop" type="button" hidden><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4 14H8V8h8z"/></svg><span id="stopT"></span></button>
+<div class="prob"><input id="note" maxlength="500"><button id="problem" type="button"></button></div></section>
+<p class="foot" id="footer"></p>
+</main>
+<script nonce="${nonce}">
+const T={
+en:{loading:'Checking your delivery…',offline:'No network. We’ll send it when you’re back.',introTitle:'How a Cleer delivery works',intro1:'1. Collect the parcel. The seller gives you a 4-digit code.',intro2:'2. Take it to the buyer. Let them check it in front of you.',intro3:'3. Type the buyer’s 6-digit code. Done.',introOk:'OK, got it',
+newJob:'New delivery job',newJobBody:'Pick up a parcel from {s}.',accept:'Accept job',atPickup:'At pickup',imHere:'I’m here',pickAsk:'Ask {s} for the 4-digit code.',havePicked:'I have the parcel',askWhere:'No address yet. Call {s} to ask where to collect it.',stepOf:'Step {n} of 3',sAccept:'Accept',sPickup:'Pickup',sCollect:'Collect',sDeliver:'Deliver',sReturn:'Return',sDone:'Done',helpLink:'Help',tNew:'New job',tGo:'Go to pickup',tCode:'Pickup code',tDeliver:'Delivering',tDoor:'Get the code',tReturn:'Returning',tHold:'On hold',tWait:'Waiting',tDone:'Done',tClosed:'Closed',acceptHint:'Accepting links this job to your number. No app needed.',headTo:'Head to {s}',goBody:'Tap “I’m here” when you get there. {s} is told you’ve arrived.',pickBody:'Check the sealed parcel, then type the code {s} gives you. Don’t take it without the code.',doorHead:'Ask {b} for the 6-digit code',rPickup:'Pickup',rDrop:'Drop-off',rItem:'Item',rGet:'You get',payDirect:'Paid by {s} directly',feeSafe:'{f} · Cleer pays it to your bank',toPickup:'To pickup · {s}',toB:'To {b}',backTo:'Back to {s}',startMaps:'Start in Google Maps',mapsNote:'Directions open in Google Maps',footer:'No app needed. Cleer holds the buyer’s money until their code works.',
+toBuyer:'Take it to {b}',toBuyerBody:'Call {b} if you can’t find the place.',atGate:'I’m at the gate',door:'At the door',doorTip:'Let {b} check the parcel in front of you. Keep it until the code works.',done:'Done',confirm:'Confirm delivery',
+delivered:'Delivered ✓',deliveredBody:'Thank you.',returning:'Taking it back',returningBody:'If {b} calls you, tap the button below. If not, take it back to {s}.',resume:'Buyer called, go again',returned:'Parcel returned',returnedBody:'Thank you. Cleer will sort out what happens next.',
+issue:'Problem reported',issueBody:'Wait for {s} or Cleer to call you.',closed:'This delivery is closed.',waitFee:'Wait: your delivery fee hasn’t been paid yet. Don’t pick up.',
+call:'Call {n}',maps:'Open in Google Maps',item:'Parcel: {i}',fee:'You earn {f}',feePaid:'Your {f} is paid to your bank once the buyer’s code is accepted.',
+help:'Need help?',notDelivered:'I couldn’t deliver',rUNREACHABLE:'Buyer not picking up',rREFUSED:'Buyer refused it',rWRONG_ADDRESS:'Wrong address',rITEM_PROBLEM:'Problem with the parcel',
+notePh:'Other problem: write it here',problem:'Report problem',location:'Share my location',stop:'Stop sharing',seller:'the seller',buyer:'the buyer',
+payTitle:'Your delivery fee',payHelp:'Cleer keeps your fee safe and pays it to your bank account in your own name.',idType:'ID type',identifier:'11-digit NIN or BVN',selfie:'Selfie',bank:'Bank',account:'Account number',acceptFee:'I accept {f} for this delivery.',payee:'Accept fee',
+pay_AWAITING_RECIPIENT:'Accept your fee. You add your bank after the delivery.',bankDue:'Delivered. Add your bank to receive your fee.',bankHelp:'Use an account in your own name. We check your NIN or BVN once, with a selfie.',addBank:'Add bank and receive {f}',pay_AWAITING_FUNDING:'Fee accepted. Waiting for it to be paid. Don’t pick up yet.',pay_FUNDED:'Your fee is secured.',pay_IN_PROGRESS:'Your fee is secured.',pay_READY_FOR_RELEASE:'Delivered. Your payout is being prepared.',pay_PROCESSING_RELEASE:'Your payout is being sent.',pay_RELEASED:'Paid to your bank account.',pay_DISPUTED:'Your fee is on hold while Cleer checks a problem.',pay_CANCELLED:'This fee was cancelled.',pay_REJECTED:'This fee was cancelled.'},
+pcm:{loading:'We dey check your delivery…',offline:'Network no dey. We go send am when e come back.',introTitle:'How Cleer delivery dey work',intro1:'1. Collect the parcel. Seller go give you 4-digit code.',intro2:'2. Carry am go meet buyer. Make dem check am for your front.',intro3:'3. Type buyer 6-digit code. E don finish.',introOk:'I don understand',
+newJob:'New delivery work',newJobBody:'Collect parcel from {s}.',accept:'Accept the work',atPickup:'For pickup',imHere:'I don reach',pickAsk:'Ask {s} for the 4-digit code.',havePicked:'I don collect am',askWhere:'No address yet. Call {s} make e tell you where to collect am.',stepOf:'Step {n} of 3',sAccept:'Accept',sPickup:'Pickup',sCollect:'Collect',sDeliver:'Deliver',sReturn:'Return',sDone:'Finish',helpLink:'Help',tNew:'New work',tGo:'Go collect',tCode:'Pickup code',tDeliver:'On the way',tDoor:'Collect the code',tReturn:'Dey carry am back',tHold:'E dey wait',tWait:'Dey wait',tDone:'E don finish',tClosed:'E don close',acceptHint:'If you accept, this work go join your number. You no need app.',headTo:'Go meet {s}',goBody:'Tap “I don reach” when you reach. We go tell {s} say you don come.',pickBody:'Check the parcel well, then type the code {s} give you. No carry am without the code.',doorHead:'Ask {b} for the 6-digit code',rPickup:'Pickup',rDrop:'Drop-off',rItem:'Item',rGet:'You go get',payDirect:'{s} go pay you by hand',feeSafe:'{f} · Cleer go pay am enter your bank',toPickup:'Go collect · {s}',toB:'Go {b}',backTo:'Carry am back to {s}',startMaps:'Start for Google Maps',mapsNote:'Google Maps go show you the road',footer:'You no need app. Cleer dey hold buyer money until the code work.',
+toBuyer:'Carry am go give {b}',toBuyerBody:'Call {b} if you no see the place.',atGate:'I dey the gate',door:'For the door',doorTip:'Make {b} check the parcel for your front. Hold am till the code work.',done:'E don finish',confirm:'Confirm delivery',
+delivered:'E don deliver ✓',deliveredBody:'Thank you.',returning:'Dey carry am back',returningBody:'If {b} call you, press the button for down. If e no call, carry am back to {s}.',resume:'Buyer don call, make I go again',returned:'Parcel don go back',returnedBody:'Thank you. Cleer go handle the rest.',
+issue:'Problem don report',issueBody:'Wait make {s} or Cleer call you.',closed:'This delivery don close.',waitFee:'Dem never pay your money. No collect parcel yet.',
+call:'Call {n}',maps:'Open am for Google Maps',item:'Parcel: {i}',fee:'You go collect {f}',feePaid:'Dem go pay your {f} enter your bank once buyer code work.',
+help:'You need help?',notDelivered:'I no fit deliver',rUNREACHABLE:'Buyer no dey pick call',rREFUSED:'Buyer no gree collect',rWRONG_ADDRESS:'Address no correct',rITEM_PROBLEM:'Parcel get problem',
+notePh:'Other problem: write am here',problem:'Report problem',location:'Share where I dey',stop:'Stop to share',seller:'the seller',buyer:'the buyer',
+payTitle:'Your delivery money',payHelp:'Cleer go keep your money safe, pay am enter bank account wey dey your own name.',idType:'ID type',identifier:'11-digit NIN or BVN',selfie:'Selfie',bank:'Bank',account:'Account number',acceptFee:'I gree to collect {f} for this delivery.',payee:'Accept the money',
+pay_AWAITING_RECIPIENT:'Accept your money. You go add your bank after delivery.',bankDue:'You don deliver. Add your bank make you collect your money.',bankHelp:'Use account wey dey your own name. We go check your NIN or BVN one time, with selfie.',addBank:'Add bank, collect {f}',pay_AWAITING_FUNDING:'You don accept. Dem never pay am. No collect parcel yet.',pay_FUNDED:'Your money don secure.',pay_IN_PROGRESS:'Your money don secure.',pay_READY_FOR_RELEASE:'E don deliver. Dem dey prepare your payment.',pay_PROCESSING_RELEASE:'Dem dey send your money.',pay_RELEASED:'Dem don pay am enter your bank.',pay_DISPUTED:'Your money dey on hold while Cleer dey check one problem.',pay_CANCELLED:'Dem cancel this money.',pay_REJECTED:'Dem cancel this money.'},
+yo:{loading:'À ń wo ìfijíṣẹ́ rẹ…',offline:'Kò sí nẹ́tíwọ̀ọ̀kì. A ó fi ránṣẹ́ nígbà tó bá dé.',introTitle:'Bí ìfijíṣẹ́ Cleer ṣe ń ṣiṣẹ́',intro1:'1. Gba ẹrù náà. Olùtajà yóò fún ọ ní kóòdù oní-nọ́mbà 4.',intro2:'2. Gbé e lọ fún olùrà. Jẹ́ kí wọ́n yẹ̀ ẹ́ wò níwájú rẹ.',intro3:'3. Tẹ kóòdù oní-nọ́mbà 6 ti olùrà. Ó parí.',introOk:'Ó yé mi',
+newJob:'Iṣẹ́ ìfijíṣẹ́ tuntun',newJobBody:'Gba ẹrù lọ́wọ́ {s}.',accept:'Gba iṣẹ́ náà',atPickup:'Níbi ìgbàwọlé',imHere:'Mo ti dé',pickAsk:'Béèrè kóòdù oní-nọ́mbà 4 lọ́wọ́ {s}.',havePicked:'Mo ti gba ẹrù náà',askWhere:'Kò sí àdírẹ́sì síbẹ̀. Pe {s} láti béèrè ibi tí o ti máa gbà á.',stepOf:'Ìgbésẹ̀ {n} nínú 3',sAccept:'Gbà',sPickup:'Lọ gbà',sCollect:'Gbé e',sDeliver:'Fi jíṣẹ́',sReturn:'Dá padà',sDone:'Ó parí',helpLink:'Ìrànlọ́wọ́',tNew:'Iṣẹ́ tuntun',tGo:'Lọ gbà á',tCode:'Kóòdù ìgbàwọlé',tDeliver:'Ń fi jíṣẹ́',tDoor:'Gba kóòdù',tReturn:'Ń dá a padà',tHold:'Ó dúró',tWait:'Ń dúró',tDone:'Ó parí',tClosed:'Ó ti parí',acceptHint:'Tí o bá gbà á, iṣẹ́ yìí máa so mọ́ nọ́mbà rẹ. O kò nílò app.',headTo:'Lọ bá {s}',goBody:'Tẹ “Mo ti dé” nígbà tí o bá dé. A ó sọ fún {s} pé o ti dé.',pickBody:'Ṣàyẹ̀wò ẹrù tí a dì, lẹ́yìn náà tẹ kóòdù tí {s} fún ọ. Má ṣe gbé e láìsí kóòdù.',doorHead:'Béèrè kóòdù oní-nọ́mbà 6 lọ́wọ́ {b}',rPickup:'Ibi ìgbàwọlé',rDrop:'Ibi ìfijíṣẹ́',rItem:'Ẹrù',rGet:'O máa gbà',payDirect:'{s} ni yóò san án fún ọ tààrà',feeSafe:'{f} · Cleer máa san án sí bánkì rẹ',toPickup:'Sí ibi ìgbàwọlé · {s}',toB:'Sí {b}',backTo:'Padà sí {s}',startMaps:'Bẹ̀rẹ̀ ní Google Maps',mapsNote:'Google Maps máa fi ọ̀nà hàn ọ́',footer:'O kò nílò app. Cleer di owó olùrà mú títí kóòdù rẹ̀ yóò fi ṣiṣẹ́.',
+toBuyer:'Gbé e lọ fún {b}',toBuyerBody:'Pe {b} tí o kò bá rí ibẹ̀.',atGate:'Mo wà ní ẹnu ọ̀nà',door:'Ní ẹnu ọ̀nà',doorTip:'Jẹ́ kí {b} yẹ ẹrù náà wò níwájú rẹ. Dì í mú títí kóòdù yóò fi ṣiṣẹ́.',done:'Ó parí',
+delivered:'A ti fi jíṣẹ́ ✓',deliveredBody:'O ṣé.',returning:'Ó ń dá a padà',returningBody:'Tí {b} bá pè ọ́, tẹ bọ́tìnì ìsàlẹ̀. Bí bẹ́ẹ̀ kọ́, dá a padà fún {s}.',resume:'Olùrà ti pè, mo tún ń lọ',returned:'A ti dá ẹrù padà',returnedBody:'O ṣé. Cleer yóò bójútó èyí tó kù.',
+issue:'A ti sọ ìṣòro',issueBody:'Dúró kí {s} tàbí Cleer pè ọ́.',closed:'Ìfijíṣẹ́ yìí ti parí.',waitFee:'A kò tí ì san owó rẹ. Má ṣe gba ẹrù síbẹ̀.',
+call:'Pe {n}',maps:'Ṣí i ní Google Maps',item:'Ẹrù: {i}',fee:'O máa gba {f}',feePaid:'A ó san {f} rẹ sí ilé ìfowópamọ́ rẹ nígbà tí kóòdù olùrà bá ṣiṣẹ́.',
+help:'Ṣé o nílò ìrànlọ́wọ́?',notDelivered:'Mi ò lè fi jíṣẹ́',rUNREACHABLE:'Olùrà kò gbé fóònù',rREFUSED:'Olùrà kọ̀ ọ́',rWRONG_ADDRESS:'Àdírẹ́sì kò tọ̀nà',rITEM_PROBLEM:'Ẹrù náà ní ìṣòro',
+notePh:'Ìṣòro mìíràn: kọ ọ́ síbí',problem:'Sọ ìṣòro',location:'Pín ibi tí mo wà',stop:'Dá pípín dúró',seller:'olùtajà',buyer:'olùrà',
+payTitle:'Owó ìfijíṣẹ́ rẹ',payHelp:'Cleer yóò pa owó rẹ mọ́, yóò sì san án sí àkáǹtì ní orúkọ rẹ.',idType:'Irú ìdánimọ̀',identifier:'NIN tàbí BVN oní-nọ́mbà 11',selfie:'Fọ́tò ojú rẹ',bank:'Ilé ìfowópamọ́',account:'Nọ́mbà àkáǹtì',acceptFee:'Mo gbà {f} fún ìfijíṣẹ́ yìí.',payee:'Gba owó náà',
+pay_AWAITING_RECIPIENT:'Gba owó rẹ. O máa fi àkáǹtì rẹ kún un lẹ́yìn ìfijíṣẹ́.',bankDue:'O ti fi jíṣẹ́. Fi àkáǹtì rẹ kún un láti gba owó rẹ.',bankHelp:'Lo àkáǹtì ní orúkọ rẹ. A máa ṣàyẹ̀wò NIN tàbí BVN rẹ lẹ́ẹ̀kan, pẹ̀lú fọ́tò ojú rẹ.',addBank:'Fi àkáǹtì kún un, gba {f}',pay_AWAITING_FUNDING:'O ti gbà. A kò tí ì san án. Má ṣe gba ẹrù síbẹ̀.',pay_FUNDED:'Owó rẹ wà ní ààbò.',pay_IN_PROGRESS:'Owó rẹ wà ní ààbò.',pay_READY_FOR_RELEASE:'A ti fi jíṣẹ́. À ń múra owó rẹ.',pay_PROCESSING_RELEASE:'À ń fi owó rẹ ránṣẹ́.',pay_RELEASED:'A ti san án sí àkáǹtì rẹ.',pay_DISPUTED:'Owó rẹ dúró nígbà tí Cleer ń wo ìṣòro kan.',pay_CANCELLED:'A ti fagilé owó yìí.',pay_REJECTED:'A ti fagilé owó yìí.'},
+ha:{loading:'Muna duba isar da kayanka…',offline:'Babu network. Za mu tura idan ya dawo.',introTitle:'Yadda isar da kaya na Cleer yake aiki',intro1:'1. Karɓi kayan. Mai sayarwa zai ba ka lamba mai lambobi 4.',intro2:'2. Kai wa mai saye. Bari ya duba a gabanka.',intro3:'3. Rubuta lambar mai saye mai lambobi 6. An gama.',introOk:'Na gane',
+newJob:'Sabon aikin kai kaya',newJobBody:'Karɓi kaya daga {s}.',accept:'Karɓi aikin',atPickup:'A wurin karɓa',imHere:'Na iso',pickAsk:'Tambayi {s} lambar mai lambobi 4.',havePicked:'Na karɓi kayan',askWhere:'Babu adireshi tukuna. Kira {s} ka tambayi inda za ka karɓa.',stepOf:'Mataki {n} cikin 3',sAccept:'Karɓa',sPickup:'Je karɓa',sCollect:'Ɗauka',sDeliver:'Kai',sReturn:'Mayar',sDone:'An gama',helpLink:'Taimako',tNew:'Sabon aiki',tGo:'Je ka karɓa',tCode:'Lambar karɓa',tDeliver:'Ana kai wa',tDoor:'Karɓi lambar',tReturn:'Ana mayarwa',tHold:'An dakata',tWait:'Ana jira',tDone:'An gama',tClosed:'An rufe',acceptHint:'Idan ka karɓa, aikin zai haɗu da lambarka. Ba ka buƙatar app.',headTo:'Je wurin {s}',goBody:'Danna “Na iso” idan ka isa. Za a gaya wa {s} cewa ka iso.',pickBody:'Duba kayan da aka rufe, sannan ka rubuta lambar da {s} ya ba ka. Kada ka ɗauka ba tare da lambar ba.',doorHead:'Tambayi {b} lambar mai lambobi 6',rPickup:'Wurin karɓa',rDrop:'Wurin kai wa',rItem:'Kaya',rGet:'Za ka samu',payDirect:'{s} ne zai biya ka kai tsaye',feeSafe:'{f} · Cleer zai biya a bankinka',toPickup:'Zuwa wurin karɓa · {s}',toB:'Zuwa {b}',backTo:'Koma wurin {s}',startMaps:'Fara a Google Maps',mapsNote:'Google Maps zai nuna maka hanya',footer:'Ba ka buƙatar app. Cleer na riƙe kuɗin mai saye har lambarsa ta yi aiki.',
+toBuyer:'Kai wa {b}',toBuyerBody:'Kira {b} idan baka ga wurin ba.',atGate:'Ina bakin ƙofa',door:'A bakin ƙofa',doorTip:'Bari {b} ya duba kayan a gabanka. Riƙe shi har lambar ta yi aiki.',done:'An gama',
+delivered:'An kai ✓',deliveredBody:'Na gode.',returning:'Ana mayar da shi',returningBody:'Idan {b} ya kira ka, danna maɓallin ƙasa. Idan ba haka ba, mayar wa {s}.',resume:'Mai saye ya kira, zan sake zuwa',returned:'An mayar da kayan',returnedBody:'Na gode. Cleer za ta kula da sauran.',
+issue:'An ba da rahoton matsala',issueBody:'Jira {s} ko Cleer su kira ka.',closed:'An rufe wannan isarwa.',waitFee:'Ba a biya kuɗinka ba tukuna. Kada ka karɓi kaya yanzu.',
+call:'Kira {n}',maps:'Buɗe a Google Maps',item:'Kaya: {i}',fee:'Za ka samu {f}',feePaid:'Za a biya {f} naka a asusun bankinka da zarar lambar mai saye ta yi aiki.',
+help:'Kana bukatar taimako?',notDelivered:'Ban iya kaiwa ba',rUNREACHABLE:'Mai saye baya ɗaukar waya',rREFUSED:'Mai saye ya ƙi',rWRONG_ADDRESS:'Adireshi ba daidai ba',rITEM_PROBLEM:'Kayan suna da matsala',
+notePh:'Wata matsala: rubuta a nan',problem:'Ba da rahoto',location:'Raba inda nake',stop:'Daina rabawa',seller:'mai sayarwa',buyer:'mai saye',
+payTitle:'Kuɗin isar da kayanka',payHelp:'Cleer za ta tsare kuɗinka ta biya a asusun da ke da sunanka.',idType:'Nau’in shaida',identifier:'NIN ko BVN mai lambobi 11',selfie:'Hoton fuska',bank:'Banki',account:'Lambar asusu',acceptFee:'Na yarda da {f} don wannan isarwa.',payee:'Karɓi kuɗin',
+pay_AWAITING_RECIPIENT:'Karɓi kuɗinka. Za ka saka bankinka bayan isarwa.',bankDue:'Ka kai. Saka bankinka don karɓar kuɗinka.',bankHelp:'Yi amfani da asusu mai sunanka. Za mu duba NIN ko BVN ɗinka sau ɗaya, da hoton fuska.',addBank:'Saka banki, karɓi {f}',pay_AWAITING_FUNDING:'Ka yarda. Ba a biya ba tukuna. Kada ka karɓi kaya yanzu.',pay_FUNDED:'Kuɗinka sun tsaru.',pay_IN_PROGRESS:'Kuɗinka sun tsaru.',pay_READY_FOR_RELEASE:'An kai. Ana shirya kuɗinka.',pay_PROCESSING_RELEASE:'Ana tura kuɗinka.',pay_RELEASED:'An biya a asusun bankinka.',pay_DISPUTED:'Kuɗinka suna jira yayin da Cleer ke duba matsala.',pay_CANCELLED:'An soke wannan kuɗi.',pay_REJECTED:'An soke wannan kuɗi.'},
+ig:{loading:'Anyị na-elele nnyefe gị…',offline:'Enweghị netwọk. Anyị ga-eziga ya mgbe ọ lọghachiri.',introTitle:'Otú nnyefe Cleer si arụ ọrụ',intro1:'1. Nara ngwongwo ahụ. Onye na-ere ga-enye gị koodu ọnụọgụ 4.',intro2:'2. Buru ya gaa nye onye na-azụ. Ka ha lelee ya n’ihu gị.',intro3:'3. Tinye koodu ọnụọgụ 6 nke onye na-azụ. Ọ gwụla.',introOk:'Aghọtala m',
+newJob:'Ọrụ nnyefe ọhụrụ',newJobBody:'Nara ngwongwo n’aka {s}.',accept:'Nara ọrụ a',atPickup:'Ebe a na-anara',imHere:'Erutela m',pickAsk:'Jụọ {s} koodu ọnụọgụ 4.',havePicked:'Anaala m ngwongwo ahụ',askWhere:'Enweghị adreesị ugbu a. Kpọọ {s} jụọ ebe ị ga-anara ya.',stepOf:'Nzọụkwụ {n} n’ime 3',sAccept:'Nabata',sPickup:'Gaa nara',sCollect:'Were ya',sDeliver:'Nyefe',sReturn:'Weghachi',sDone:'Ọ gwụla',helpLink:'Enyemaka',tNew:'Ọrụ ọhụrụ',tGo:'Gaa nara ya',tCode:'Koodu nnara',tDeliver:'Na-ebuga',tDoor:'Nara koodu',tReturn:'Na-eweghachi',tHold:'Ọ kwụsịrị',tWait:'Na-eche',tDone:'Ọ gwụla',tClosed:'Emechiela',acceptHint:'Ọ bụrụ na ị nabata, ọrụ a ga-ejikọ na nọmba gị. Ịchọghị app.',headTo:'Gaa n’ebe {s} nọ',goBody:'Pịa “Erutela m” mgbe ị ruru. A ga-agwa {s} na ị bịarutela.',pickBody:'Lelee ngwongwo ahụ e kechiri, wee pịa koodu {s} nyere gị. Ewerela ya na-enweghị koodu.',doorHead:'Jụọ {b} koodu ọnụọgụ 6',rPickup:'Ebe nnara',rDrop:'Ebe nnyefe',rItem:'Ngwongwo',rGet:'Ị ga-enweta',payDirect:'{s} ga-akwụ gị ozugbo',feeSafe:'{f} · Cleer ga-akwụ ya n’ụlọ akụ gị',toPickup:'Gaa nara · {s}',toB:'Gaa {b}',backTo:'Laghachi n’ebe {s} nọ',startMaps:'Malite na Google Maps',mapsNote:'Google Maps ga-egosi gị ụzọ',footer:'Ịchọghị app. Cleer na-ejide ego onye na-azụ ruo mgbe koodu ya rụrụ ọrụ.',
+toBuyer:'Buru ya gaa nye {b}',toBuyerBody:'Kpọọ {b} ma ọ bụrụ na ịhụghị ebe ahụ.',atGate:'Anọ m n’ọnụ ụzọ ama',door:'N’ọnụ ụzọ',doorTip:'Ka {b} lelee ngwongwo ahụ n’ihu gị. Jide ya ruo mgbe koodu ga-arụ ọrụ.',done:'Ọ gwụla',
+delivered:'E nyefere ya ✓',deliveredBody:'Daalụ.',returning:'Na-eweghachi ya',returningBody:'Ọ bụrụ na {b} akpọọ gị, pịa bọtịnụ dị n’okpuru. Ma ọ bụghị, weghachiri {s} ya.',resume:'Onye na-azụ akpọọla, m ga-agakwa ọzọ',returned:'Eweghachila ngwongwo',returnedBody:'Daalụ. Cleer ga-elekọta ihe fọdụrụ.',
+issue:'Akọọla nsogbu',issueBody:'Chere ka {s} ma ọ bụ Cleer kpọọ gị.',closed:'Nnyefe a emechiela.',waitFee:'A kwụbeghị ụgwọ gị. Anaghị ngwongwo ugbu a.',
+call:'Kpọọ {n}',maps:'Mepee na Google Maps',item:'Ngwongwo: {i}',fee:'Ị ga-enweta {f}',feePaid:'A ga-akwụ {f} gị n’akaụntụ gị ozugbo koodu onye na-azụ rụrụ ọrụ.',
+help:'Ị chọrọ enyemaka?',notDelivered:'Enweghị m ike inyefe ya',rUNREACHABLE:'Onye na-azụ anaghị aza ekwentị',rREFUSED:'Onye na-azụ jụrụ ya',rWRONG_ADDRESS:'Adreesị ezighi ezi',rITEM_PROBLEM:'Ngwongwo ahụ nwere nsogbu',
+notePh:'Nsogbu ọzọ: dee ya ebe a',problem:'Kọọ nsogbu',location:'Kesaa ebe m nọ',stop:'Kwụsị ịkesa',seller:'onye na-ere',buyer:'onye na-azụ',
+payTitle:'Ụgwọ nnyefe gị',payHelp:'Cleer ga-echekwa ego gị, kwụọ ya n’akaụntụ dị n’aha gị.',idType:'Ụdị njirimara',identifier:'NIN ma ọ bụ BVN ọnụọgụ 11',selfie:'Foto ihu gị',bank:'Ụlọ akụ',account:'Nọmba akaụntụ',acceptFee:'Anabatara m {f} maka nnyefe a.',payee:'Nabata ego ahụ',
+pay_AWAITING_RECIPIENT:'Nabata ego gị. Ị ga-etinye akaụntụ gị mgbe nnyefe gasịrị.',bankDue:'I nyefere ya. Tinye akaụntụ gị ka ị nata ego gị.',bankHelp:'Jiri akaụntụ dị n’aha gị. Anyị ga-enyocha NIN ma ọ bụ BVN gị otu ugboro, ya na foto ihu gị.',addBank:'Tinye akaụntụ, nata {f}',pay_AWAITING_FUNDING:'Ị nabatala. A kwụbeghị ya. Anaghị ngwongwo ugbu a.',pay_FUNDED:'Ego gị dị nchebe.',pay_IN_PROGRESS:'Ego gị dị nchebe.',pay_READY_FOR_RELEASE:'E nyefere ya. A na-akwado ego gị.',pay_PROCESSING_RELEASE:'A na-eziga ego gị.',pay_RELEASED:'A kwụọla ya n’akaụntụ gị.',pay_DISPUTED:'Ego gị kwụsịrị ka Cleer na-elele nsogbu.',pay_CANCELLED:'Akagbuola ego a.',pay_REJECTED:'Akagbuola ego a.'}};
+const $=id=>document.getElementById(id),status=$('status'),message=$('message');
+const store=(()=>{try{return window.localStorage||null;}catch(e){return null;}})();
+// The link's secret comes in the address after #. It is kept on this phone so a reload or a killed tab still works.
+let token=location.hash.slice(1);if(token){try{store&&store.setItem('cleerRiderToken',token);}catch(e){}}else{try{token=(store&&store.getItem('cleerRiderToken'))||'';}catch(e){token='';}}
+history.replaceState(null,'',location.pathname+location.search);
+let lang=(store&&store.getItem('cleerRiderLang'))||'en';if(!T[lang])lang='en';$('lang').value=lang;
+let busy=false,watch=null,last=0,current=null,banksLoaded=false,nextPoll=0,quiet=0,lastSnap='';
+const t=(k,v)=>{let s=(T[lang]&&T[lang][k])||T.en[k]||k;for(const n in (v||{}))s=s.split('{'+n+'}').join(v[n]);return s;};
 const naira=n=>'₦'+Number(n).toLocaleString('en-NG',{maximumFractionDigits:2});
-const PAY={AWAITING_RECIPIENT:'Accept your fee and add your bank account to start.',AWAITING_FUNDING:'Fee accepted. Waiting for the requester to pay it into escrow. Do not pick up yet.',FUNDED:'Fee secured in escrow. You are paid after the buyer confirms delivery.',IN_PROGRESS:'Fee secured in escrow. You are paid after the buyer confirms delivery.',READY_FOR_RELEASE:'Delivery confirmed. Your payout is being prepared.',PROCESSING_RELEASE:'Delivery confirmed. Your payout is being sent.',RELEASED:'Paid to your bank account.',DISPUTED:'Your fee is on hold while Cleer reviews a problem.',CANCELLED:'This fee was cancelled.',REJECTED:'This fee was cancelled.'};
-function controls(){for(const action of ['pickup','onway','delivered','problem','location']){let allowed=current&&current.canAct;if(action==='pickup')allowed=allowed&&current.status==='BOOKED';if(action==='onway'||action==='delivered')allowed=allowed&&['PICKED_UP','IN_TRANSIT','OUT_FOR_DELIVERY'].includes(current.status);$(action).disabled=busy||!allowed;}$('payee').disabled=busy;}
-async function post(action,extra={}){const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({riderToken:token,action,...extra})});const d=await r.json();if(!r.ok)throw new Error(d.message||'Request failed');return d;}
-function showPayment(p){$('pay').hidden=!p;if(!p)return;$('payStatus').textContent=naira(p.amount)+' · '+(PAY[p.status]||p.status.replaceAll('_',' '))+(p.bankLast4?' Account ending '+p.bankLast4+'.':'');const open=p.status==='AWAITING_RECIPIENT';$('payForm').hidden=!open;$('idFields').hidden=!p.needsIdentity;$('acceptText').textContent='I accept '+naira(p.amount)+' for this delivery.';if(open&&!banksLoaded){banksLoaded=true;post('banks').then(d=>{const sel=$('bank');sel.innerHTML='<option value="">Choose your bank</option>';for(const b of d.banks){const o=document.createElement('option');o.value=b.code;o.textContent=b.name;sel.appendChild(o);}}).catch(e=>{banksLoaded=false;$('bank').innerHTML='<option value="">Banks unavailable</option>';message.textContent=e.message;});}}
-async function send(action,extra={}){if(busy)return;busy=true;controls();try{const d=await post(action,extra);if(action==='get'){current=d;showPayment(d.payment);const waiting=d.status==='CREATED'&&d.payment;status.textContent='Delivery '+d.ref+' · '+(waiting?'waiting for fee':d.status.replaceAll('_',' '))+(d.canAct||waiting?'':' · Updates closed ('+d.agreementStatus.replaceAll('_',' ')+')');if(!d.canAct)stop();}else message.textContent=d.message||'Update recorded';return d;}catch(e){message.textContent=e.message;if(action==='get'){current=null;stop();}}finally{busy=false;controls();if(action!=='get'&&action!=='location')send('get');}}
-for(const action of ['pickup','onway','delivered','problem'])$(action).onclick=()=>send(action,{code:$('code').value,note:$('note').value});
+const show=(id,on)=>{$(id).hidden=!on;};
+const ST={introTitle:'introTitle',intro1:'intro1',intro2:'intro2',intro3:'intro3',introOk:'introOk',acceptJob:'accept',arrived:'imHere',pickup:'havePicked',atGate:'atGate',delivered:'confirm',resume:'resume',notDeliveredT:'notDelivered',rUNREACHABLE:'rUNREACHABLE',rREFUSED:'rREFUSED',rWRONG_ADDRESS:'rWRONG_ADDRESS',rITEM_PROBLEM:'rITEM_PROBLEM',problem:'problem',locationT:'location',stopT:'stop',payTitle:'payTitle',payHelp:'payHelp',payee:'payee',helpTitle:'help',helpLinkT:'helpLink',footer:'footer',mapNote:'mapsNote',mapsT:'startMaps',idTypeL:'idType',identifierL:'identifier',selfieL:'selfie',bankL:'bank',accountL:'account'};
+function staticText(){for(const id in ST){const el=$(id);if(el)el.textContent=t(ST[id]);}$('note').placeholder=t('notePh');}
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const TAGS={act:['#EBF1FC','#1D3B75'],ok:['#EEFDF3','#005833'],idle:['#F2F3F2','#6D716D'],warn:['#FFF4DB','#7A4B00']};
+$('lang').onchange=()=>{lang=$('lang').value;try{store&&store.setItem('cleerRiderLang',lang);}catch(e){}staticText();if(current)render(current);};
+// A phone link with its words in a child span, so the icon beside them stays.
+function tel(id,phone,text){const el=$(id);el.hidden=!phone;if(phone)el.href='tel:'+phone;$(id+'T').textContent=text;el.ariaLabel=text;}
+function render(d){
+ const lock=location.search.indexOf('view=lock')>=0;show('job',!lock);show('lock',lock);
+ const s=(d.pickup&&d.pickup.name)||t('seller'),b=(d.buyer&&d.buyer.name)||t('buyer');
+ const bk=d.status==='BOOKED',onway=['PICKED_UP','IN_TRANSIT','OUT_FOR_DELIVERY'].includes(d.status),ret=d.status==='RETURNING'||d.status==='RETURNED',finished=!!d.done||d.status==='RETURNED';
+ // The same three steps the intro names: collect the parcel, take it to the buyer (or back), hand over with the buyer's code.
+ const sk=finished?3:d.status==='CREATED'||bk?0:d.status==='RETURNING'?1:onway?(d.atDoor?2:1):d.status==='ISSUE'?(d.step>=2?1:0):-1;
+ const labels=[t('sCollect'),ret?t('sReturn'):t('sDeliver'),t('door')];
+ show('stepBox',sk>=0&&!lock);$('steps').innerHTML=labels.map((l,i)=>'<div class="'+(i<sk?'on':i===sk?'now':'')+'"><i></i><span>'+esc(l)+'</span></div>').join('');
+ $('stepLine').textContent=finished?t('sDone'):t('stepOf',{n:sk+1})+' · '+labels[Math.max(sk,0)];
+ let tag,kind='act',head='',body='';
+ if(d.status==='CREATED'&&d.payment){tag=t('tWait');kind='idle';head=t('newJob');body=t('waitFee');}
+ else if(bk&&!d.accepted){tag=t('tNew');head=t('newJobBody',{s});body=t('acceptHint');}
+ else if(bk&&!d.arrived){tag=t('tGo');head=t('headTo',{s});body=t('goBody',{s});}
+ else if(bk){tag=t('tCode');head=t('pickAsk',{s});body=t('pickBody',{s});}
+ else if(onway&&!d.atDoor){tag=t('tDeliver');head=t('toBuyer',{b});body=t('toBuyerBody',{b});}
+ else if(onway){tag=t('tDoor');head=t('doorHead',{b});body=t('doorTip',{b});}
+ else if(d.status==='RETURNING'){tag=t('tReturn');kind='warn';head=t('returning');body=t('returningBody',{b,s});}
+ else if(d.status==='ISSUE'){tag=t('tHold');kind='warn';head=t('issue');body=t('issueBody',{s});}
+ else if(d.status==='RETURNED'){tag=t('tDone');kind='ok';head=t('returned');body=t('returnedBody');}
+ else if(d.done){tag=t('tDone');kind='ok';head=t('delivered');body=t('deliveredBody');}
+ else {tag=t('tClosed');kind='idle';head=t('closed');}
+ $('tag').textContent=tag;$('tag').style.background=TAGS[kind][0];$('tag').style.color=TAGS[kind][1];$('title').textContent=head;$('body').textContent=body;
+ // Where to go next, with directions: to the seller, to the buyer, or back to the seller.
+ let nav=null;
+ if(bk&&d.accepted&&!d.arrived)nav={to:t('toPickup',{s}),who:d.pickup||{},n:s,ask:true};
+ else if(onway&&!d.atDoor)nav={to:t('toB',{b}),who:d.buyer||{},n:b};
+ else if(d.status==='RETURNING')nav={to:t('backTo',{s}),who:d.pickup||{},n:s,ask:true};
+ show('whoBox',!!nav&&!lock);
+ if(nav){const who=nav.who;$('whoName').textContent=nav.to;$('whoAddr').textContent=who.address||(nav.ask?t('askWhere',{s}):'');
+  const dest=typeof who.lat==='number'&&typeof who.lng==='number'?who.lat+','+who.lng:who.address;
+  $('maps').hidden=!dest;if(dest)$('maps').href='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(dest);show('mapNote',!!dest);
+  tel('callWho',who.phone,t('call',{n:nav.n}));$('callWho').className=dest?'call sq':'call wide';}
+ // The job at a glance.
+ const rows=[],pk=d.pickup||{};
+ if(!onway&&!finished&&!nav)rows.push([t('rPickup'),pk.address?s+' · '+pk.address:s]);
+ if(onway&&d.buyer&&d.buyer.address&&d.atDoor)rows.push([t('rDrop'),d.buyer.address]);
+ if(d.item)rows.push([t('rItem'),d.item]);
+ rows.push([t('rGet'),d.payment?t('feeSafe',{f:naira(d.payment.amount)}):t('payDirect',{s})]);
+ $('jobTable').innerHTML=rows.map(r=>'<div class="jr"><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>').join('');show('jobTable',!lock);
+ // Someone to call when there is no directions card: the seller at pickup, the buyer at the door.
+ const contact=nav||finished?null:bk||d.status==='CREATED'?{n:s,ph:pk.phone}:onway&&d.atDoor?{n:b,ph:d.buyer&&d.buyer.phone}:null;
+ tel('callContact',contact&&contact.ph,contact?t('call',{n:contact.n}):'');
+ show('acceptRow',bk&&!d.accepted&&d.canAct);show('arriveRow',bk&&d.accepted&&!d.arrived&&d.canAct);show('pickRow',bk&&d.accepted&&d.arrived&&d.canAct);
+ show('gateRow',onway&&!d.atDoor&&d.canAct);show('doorRow',onway&&d.atDoor&&d.canAct);show('returnRow',d.status==='RETURNING'&&d.canAct);
+ show('help',d.canAct&&!lock);show('helpLink',d.canAct);tel('callSeller',d.pickup&&d.pickup.phone&&!bk&&d.status!=='RETURNING'?d.pickup.phone:null,t('call',{n:s}));show('notDelivered',onway);if(!onway)show('reasons',false);
+ if(lock){$('clock').textContent=new Date().toLocaleString('en-NG',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});$('lockStep').textContent=head;}
+ status.textContent=d.ref?('Job '+d.ref):'';
+}
+$('selfie').onchange=()=>{$('selfieL').textContent=t('selfie')+' ✓';};
+$('helpLink').onclick=()=>{const h=$('help');if(h&&h.scrollIntoView)h.scrollIntoView({behavior:'smooth'});};
+function controls(){for(const id of ['arrived','pickup','atGate','delivered','resume','problem','notDelivered','location','payee'])$(id).disabled=busy;$('acceptJob').disabled=busy||!(current&&current.canAct&&current.status==='BOOKED'&&!current.accepted);}
+async function post(action,extra={}){const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({riderToken:token,action,...extra})});const d=await r.json();if(!r.ok)throw Object.assign(new Error(d.message||'Request failed'),{refused:true});return d;}
+// A tap made with no network is kept and sent when the phone is back online, instead of showing an error.
+function queued(){try{return JSON.parse((store&&store.getItem('cleerRiderQueue'))||'[]');}catch(e){return [];}}
+function setQueue(q){try{store&&store.setItem('cleerRiderQueue',JSON.stringify(q));}catch(e){}show('offline',q.length>0);$('offline').textContent=t('offline');}
+async function flush(){const q=queued();if(!q.length)return;try{for(const it of q){await post(it.action,it.extra);q.shift();}}catch(e){if(e.refused)q.shift();}setQueue(q);}
+function showPayment(p){const accept=!!p&&p.status==='AWAITING_RECIPIENT'&&!p.accepted,bank=!!p&&!!p.bankDue;
+// While the fee is simply held, the job card's "You get" line says it all.
+show('pay',!!p&&(accept||bank||!['FUNDED','IN_PROGRESS'].includes(p.status)));if(!p)return;$('payStatus').textContent=naira(p.amount)+' · '+(bank?t('bankDue'):(t('pay_'+p.status)||p.status))+(p.bankLast4?' ••'+p.bankLast4:'');show('payForm',accept||bank);show('bankFields',bank);show('idFields',bank&&p.needsIdentity);show('acceptCheck',accept);$('payHelp').textContent=bank?t('bankHelp'):t('payHelp');$('payee').textContent=bank?t('addBank',{f:naira(p.amount)}):t('payee');$('acceptText').textContent=t('acceptFee',{f:naira(p.amount)});if(bank&&!banksLoaded){banksLoaded=true;post('banks').then(d=>{const sel=$('bank');sel.innerHTML='';const o0=document.createElement('option');o0.value='';o0.textContent=t('bank');sel.appendChild(o0);for(const b of d.banks){const o=document.createElement('option');o.value=b.code;o.textContent=b.name;sel.appendChild(o);}}).catch(e=>{banksLoaded=false;message.textContent=e.message;});}}
+async function send(action,extra={}){if(busy)return;busy=true;controls();try{const d=await post(action,extra);if(action==='get'){current=d;render(d);showPayment(d.payment);const snap=JSON.stringify(d);quiet=snap===lastSnap?quiet+1:0;lastSnap=snap;if(!d.canAct)stop();}else{message.textContent=d.message||'';}return d;}
+catch(e){if(!e.refused){if(action!=='get'&&action!=='location'){const q=queued();q.push({action,extra});setQueue(q);}else show('offline',true),$('offline').textContent=t('offline');}else message.textContent=e.message;}
+finally{busy=false;controls();if(action!=='get'&&action!=='location')Promise.resolve().then(()=>send('get'));}}
+$('acceptJob').onclick=()=>send('accept');$('arrived').onclick=()=>send('arrived');$('pickup').onclick=()=>send('pickup',{code:$('pcode').value});
+$('atGate').onclick=async()=>{if(current&&current.status==='PICKED_UP')await send('onway');send('atGate');};
+$('maps').onclick=()=>{if(current&&current.status==='PICKED_UP')send('onway');};
+$('delivered').onclick=()=>send('delivered',{code:$('code').value});$('resume').onclick=()=>send('resume');
+$('notDelivered').onclick=()=>show('reasons',$('reasons').hidden);for(const r of ['UNREACHABLE','REFUSED','WRONG_ADDRESS','ITEM_PROBLEM'])$('r'+r).onclick=()=>send('couldntDeliver',{reason:r});
+$('problem').onclick=()=>send('problem',{note:$('note').value});
+$('introOk').onclick=()=>{try{store&&store.setItem('cleerRiderIntro','1');}catch(e){}show('intro',false);};
 async function selfieJpeg(file){const img=await createImageBitmap(file);const scale=Math.min(1,720/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.82).split(',')[1];}
-$('payee').onclick=async()=>{if(!$('accept').checked){message.textContent='Tick the box to accept the fee.';return;}if(!$('bank').value||!/^\\d{10}$/.test($('account').value)){message.textContent='Choose your bank and enter your 10-digit account number.';return;}const extra={acceptFee:true,bankCode:$('bank').value,accountNumber:$('account').value};if(current&&current.payment&&current.payment.needsIdentity){const f=$('selfie').files[0];if(!/^\\d{11}$/.test($('identifier').value)||!f){message.textContent='Enter your 11-digit NIN or BVN and take a selfie.';return;}try{extra.selfie=await selfieJpeg(f);}catch{message.textContent='That photo could not be read. Take another selfie.';return;}extra.idType=$('idType').value;extra.identifier=$('identifier').value;}message.textContent='Verifying…';await send('payee',extra);};
-function stop(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;$('stop').hidden=true;}$('stop').onclick=stop;
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else send('get');});
-$('location').onclick=()=>{if(!navigator.geolocation){message.textContent='Location is not available on this device.';return;}if(watch!==null)return;watch=navigator.geolocation.watchPosition(p=>{if(Date.now()-last<15000||busy)return;last=Date.now();send('location',{lat:p.coords.latitude,lng:p.coords.longitude,accuracyM:p.coords.accuracy});},()=>{message.textContent='Location permission was not granted.';stop();},{enableHighAccuracy:true,maximumAge:10000});$('stop').hidden=false;};
-setInterval(()=>{if(!document.hidden&&!busy&&$('payForm').hidden)send('get');},5000);window.addEventListener('pagehide',stop);window.addEventListener('pageshow',()=>{if(!document.hidden)send('get');});send('get');
+$('payee').onclick=async()=>{const p=current&&current.payment;if(!p)return;if(!p.bankDue){if(!$('acceptFee').checked){message.textContent=t('acceptFee',{f:naira(p.amount)});return;}if(await send('acceptFee',{acceptFee:true}))await send('get');return;}if(!$('bank').value||!/^\\d{10}$/.test($('account').value)){message.textContent='Choose your bank and enter your 10-digit account number.';return;}const extra={acceptFee:true,bankCode:$('bank').value,accountNumber:$('account').value};if(p.needsIdentity){const f=$('selfie').files[0];if(!/^\\d{11}$/.test($('identifier').value)||!f){message.textContent='Enter your 11-digit NIN or BVN and take a selfie.';return;}try{extra.selfie=await selfieJpeg(f);}catch(e){message.textContent='That photo could not be read. Take another selfie.';return;}extra.idType=$('idType').value;extra.identifier=$('identifier').value;}if(await send('payee',extra))await send('get');};
+// Location: kept on while Google Maps is open (only stopped when the page is closed), sent at most every 15 seconds.
+function stop(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;show('stop',false);}$('stop').onclick=stop;
+$('location').onclick=()=>{if(!navigator.geolocation)return;if(watch!==null)return;watch=navigator.geolocation.watchPosition(p=>{if(Date.now()-last<15000||busy)return;last=Date.now();send('location',{lat:p.coords.latitude,lng:p.coords.longitude,accuracyM:p.coords.accuracy});},()=>stop(),{enableHighAccuracy:true,maximumAge:10000});show('stop',true);};
+// Checks for changes every 15 seconds, slowing to a minute when nothing changes, to save data.
+setInterval(()=>{if(document.hidden||busy||!$('payForm').hidden||Date.now()<nextPoll)return;nextPoll=Date.now()+(quiet>=3?60000:15000);flush().then(()=>send('get'));},5000);
+window.addEventListener('online',()=>flush().then(()=>send('get')));window.addEventListener('pagehide',stop);window.addEventListener('pageshow',()=>{if(!document.hidden)send('get');});
+staticText();status.textContent=t('loading');if(!(store&&store.getItem('cleerRiderIntro')))show('intro',true);if(!token){message.textContent='This link is not complete. Open the full link from your SMS or WhatsApp message.';}else{setQueue(queued());flush().then(()=>send('get'));}
 </script></body></html>` };
 }

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Addr, Booking, CourierCapabilities, CourierProvider, CourierUpdate, Quote, ShipStatus } from './courier-provider';
 import { isWholeKobo } from '../money';
+import { NIGERIAN_STATES, nigerianState } from '../nigerian-states';
 
 /**
  * Fez Delivery adapter (domestic, all 36 states + FCT).
@@ -19,12 +20,14 @@ import { isWholeKobo } from '../money';
  * statuses come from polling track(). Webhook handling stays refused unless FEZ_WEBHOOK_VERIFIED=true.
  * Enable with COURIER_PROVIDERS=fez plus FEZ_BASE_URL, FEZ_USER_ID, FEZ_PASSWORD. Webhooks also need FEZ_WEBHOOK_VERIFIED=true.
  */
-const STATES = ['Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'FCT', 'Gombe',
-  'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
+const STATES: readonly string[] = NIGERIAN_STATES;
 const ALIASES: Record<string, string> = { abuja: 'FCT', 'federal capital territory': 'FCT', 'f.c.t': 'FCT', 'akwaibom': 'Akwa Ibom', 'cross-river': 'Cross River' };
 
 /** Finds the Fez state name in an explicit state field or in free-text address. Returns null when it cannot be told apart. */
 export function fezStateOf(place: Addr & { state?: string }): string | null {
+  // A state picked from the list wins: a shop or street named after another state must not hide the price.
+  const picked = nigerianState(place.state);
+  if (picked) return picked;
   const text = [place.state, place.address, place.name].filter(Boolean).join(', ').toLowerCase();
   const found = new Set<string>();
   const pattern = (s: string) => new RegExp(`(^|[^a-z])${s.toLowerCase().replace(/[.\s-]+/g, '[.\\s-]*')}([^a-z]|$)`);
@@ -92,7 +95,8 @@ export class FezCourier implements CourierProvider {
 
   async quote(pickup: Addr, dropoff: Addr, weightKg: number, valueNgn = 0): Promise<Quote[]> {
     const to = fezStateOf(dropoff), from = fezStateOf(pickup);
-    if (!to || !from) return []; // cannot tell the states apart: offer no Fez quote rather than a wrong price
+    // Cannot tell the states apart: offer no Fez quote rather than a wrong price, and say why (it is otherwise invisible).
+    if (!to || !from) { console.warn(JSON.stringify({ level: 'WARN', message: 'fez gave no price', reason: !from ? 'PICKUP_STATE_UNKNOWN' : 'DROPOFF_STATE_UNKNOWN' })); return []; }
     const weight = Math.max(1, Math.ceil(weightKg));
     const r = await this.call('POST', '/order/cost', { state: to, pickUpState: from, weight });
     const total = Number(r?.totalCost);
@@ -140,7 +144,7 @@ export class FezCourier implements CourierProvider {
     const stamped = typeof last?.statusCreationDate === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(last.statusCreationDate)
       ? Date.parse(`${last.statusCreationDate.replace(' ', 'T')}+01:00`) : NaN;
     const note = typeof last?.statusDescription === 'string' ? last.statusDescription.slice(0, 300) : undefined;
-    return { providerRef, status, note, occurredAt: new Date(Number.isFinite(stamped) ? stamped : this.now()).toISOString() };
+    return { providerRef, status, note, ...(String(r.order?.orderStatus ?? '').trim().toLowerCase() === 'returned' ? { returned: true } : {}), occurredAt: new Date(Number.isFinite(stamped) ? stamped : this.now()).toISOString() };
   }
 
   /** Needs FEZ_WEBHOOK_VERIFIED=true: Fez has not confirmed its signing algorithm. Until then every webhook is refused. */
@@ -154,6 +158,6 @@ export class FezCourier implements CourierProvider {
     const expected = createHmac('sha256', this.webhookSecret).update(`${orderNo}${orderStatus}${stamp}`).digest('hex');
     if (!sig || sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw new Error('BAD_SIGNATURE');
     const status = fezStatus(orderStatus);
-    return orderNo && status ? [{ providerRef: orderNo, status, occurredAt: new Date(at).toISOString() }] : [];
+    return orderNo && status ? [{ providerRef: orderNo, status, ...(orderStatus.trim().toLowerCase() === 'returned' ? { returned: true } : {}), occurredAt: new Date(at).toISOString() }] : [];
   }
 }

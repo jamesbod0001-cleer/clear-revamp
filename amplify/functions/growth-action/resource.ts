@@ -10,6 +10,8 @@ export const growthAction = defineFunction({
   resourceGroupName: 'data',
   environment: {
     FLW_PAYMENTS_READY: process.env.FLW_PAYMENTS_READY ?? 'false',
+    // Checks the courier price a buyer chose, so it goes on the deal in the same write that creates it.
+    HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
     PINPOINT_APP_ID: pinpointAppId(),
     NOTIFICATION_FROM_EMAIL: process.env.NOTIFICATION_FROM_EMAIL || '',
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
@@ -26,5 +28,7 @@ export const growthAction = defineFunction({
     BANK_CHECK_BANK_NAME: process.env.BANK_CHECK_BANK_NAME || '',
     BANK_CHECK_ACCOUNT_NAME: process.env.BANK_CHECK_ACCOUNT_NAME || 'Cleer Verify',
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
+    // Cleer's WhatsApp number (digits only) for the app's "Open WhatsApp" button; empty hides the button.
+    WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_CHAT_NUMBER ?? '',
   },
 });

@@ -5,7 +5,7 @@ import { fail } from './auth.utils';
 import { listAll } from './list-all';
 
 export const JIT_PERMISSIONS: Permission[] = ['account.actions', 'kyc.review', 'dispute.decide', 'refund.issue', 'payout.retry', 'risk.manage', 'delivery.manage', 'data.export', 'pii.reveal'];
-export const DEFAULT_STAFF_POLICY = { officeOnly: false, allowedCidrs: [] as string[], blockLinkedAccounts: true, alertOffShift: true, requireMoneyReauth: false };
+export const DEFAULT_STAFF_POLICY = { officeOnly: false, allowedCidrs: [] as string[], blockLinkedAccounts: true, alertOffShift: true, requireMoneyReauth: true };
 export const parseJson = (value: any) => typeof value === 'string' ? JSON.parse(value) : (value ?? {});
 export const sourceIp = (event: any): string | undefined => event.identity?.sourceIp?.[0];
 export const staffSessionKey = (event: any) => {
@@ -30,13 +30,25 @@ export function ipAllowed(ip: string | undefined, cidrs: unknown): boolean {
   } catch { return false; }
 }
 
-export function offShift(shift: string | null | undefined, now = new Date()): boolean {
+export const DEFAULT_STAFF_TIME_ZONE = 'Africa/Lagos';
+/** True when `zone` is an IANA time zone this runtime knows (e.g. America/New_York). */
+export function validTimeZone(zone: unknown): zone is string {
+  if (typeof zone !== 'string' || !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){1,2}$/.test(zone)) return false;
+  try { new Intl.DateTimeFormat('en-GB', { timeZone: zone }); return true; } catch { return false; }
+}
+/** Minutes past midnight in the staff member's own zone (daylight saving included). Unknown zones read as Lagos. */
+function localMinute(now: Date, zone: string | null | undefined) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: validTimeZone(zone) ? zone : DEFAULT_STAFF_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+  const get = (t: string) => Number(parts.find(p => p.type === t)?.value ?? 0);
+  return (get('hour') % 24) * 60 + get('minute');
+}
+export function offShift(shift: string | null | undefined, now = new Date(), timeZone?: string | null): boolean {
   const match = /^(\d{2}):(\d{2})[–-](\d{2}):(\d{2})$/.exec(shift ?? '09:00–17:00');
   if (!match) return true;
   const [, sh, sm, eh, em] = match.map(Number);
   if (sh > 23 || eh > 23 || sm > 59 || em > 59) return true;
   const start = sh * 60 + sm, end = eh * 60 + em;
-  const minute = (now.getUTCHours() * 60 + now.getUTCMinutes() + 60) % 1440;
+  const minute = localMinute(now, timeZone);
   if (start === end) return false;
   return start < end ? minute < start || minute >= end : minute >= end && minute < start;
 }

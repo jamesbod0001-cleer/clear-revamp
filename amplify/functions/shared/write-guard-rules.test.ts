@@ -32,7 +32,7 @@ test('every status path the app uses is allowed', () => {
         ['DRAFT', 'AWAITING_FUNDING'], ['DRAFT', 'AWAITING_RECIPIENT'], ['AWAITING_FUNDING', 'FUNDED'],
         ['AWAITING_RECIPIENT', 'FUNDED'], ['AWAITING_RECIPIENT', 'REJECTED'], ['AWAITING_FUNDING', 'CANCELLED'],
         ['AWAITING_RECIPIENT', 'CANCELLED'], ['FUNDED', 'IN_PROGRESS'], ['IN_PROGRESS', 'READY_FOR_RELEASE'],
-        ['IN_PROGRESS', 'DISPUTED'], ['READY_FOR_RELEASE', 'DISPUTED'], ['PROCESSING_RELEASE', 'DISPUTED'],
+        ['READY_FOR_RELEASE', 'PROCESSING_RELEASE'],
     ];
     for (const [from, to] of paths) assert.equal(checkAgreementUpdate({ status: to }, { ...funded, status: from }, 'buyer'), null, `${from}->${to}`);
 });
@@ -42,6 +42,7 @@ test('forged status paths are refused', () => {
         ['IN_PROGRESS', 'CANCELLED'], ['FUNDED', 'CANCELLED'], ['READY_FOR_RELEASE', 'REJECTED'],
         ['IN_PROGRESS', 'PROCESSING_RELEASE'], ['DRAFT', 'FUNDED'], ['DISPUTED', 'READY_FOR_RELEASE'],
         ['RELEASED', 'CANCELLED'], ['PROCESSING_RELEASE', 'RELEASED'], ['CANCELLED', 'FUNDED'],
+        ['FUNDED', 'DISPUTED'], ['IN_PROGRESS', 'DISPUTED'], ['READY_FOR_RELEASE', 'DISPUTED'], ['PROCESSING_RELEASE', 'DISPUTED'],
     ];
     for (const [from, to] of paths) assert.match(checkAgreementUpdate({ status: to }, { ...funded, status: from }, 'buyer') ?? '', /ILLEGAL_TRANSITION/, `${from}->${to}`);
 });
@@ -108,7 +109,7 @@ test('server status changes follow the state machine', async () => {
     assert.equal(calls, 1);
 });
 
-test('handover codes are keyed and older hashes still work', async () => {
+test('delivery codes are keyed and older hashes still work', async () => {
     const { hashHandoverCode, handoverCodeMatches, sha256 } = await import('./proof-chain');
     const stored = hashHandoverCode('123456', 'key');
     assert.notEqual(stored, hashHandoverCode('123456', 'other-key'));
@@ -127,8 +128,9 @@ test('names need every word to match', async () => {
 
 test('forged authors and locked user fields are refused', async () => {
     const { checkUserUpdate } = await import('./write-guard-rules');
-    assert.equal(checkStatic('createDispute', { input: { raisedById: 'you' } }, 'me'), 'RAISER_MUST_BE_CALLER');
-    assert.equal(checkStatic('createDispute', { input: { raisedById: 'me', status: 'OPEN' } }, 'me'), null);
+    assert.equal(checkStatic('createDispute', { input: { raisedById: 'you' } }, 'me'), 'SERVER_FIELDS_ONLY');
+    assert.equal(checkStatic('createDispute', { input: { raisedById: 'me', status: 'OPEN' } }, 'me'), 'SERVER_FIELDS_ONLY', 'the app can never write a case: only disputeAction opens one');
+    assert.equal(checkStatic('createDispute', { input: { raisedById: 'me', status: 'OPEN', stage: 'DECIDED', decision: 'RELEASE_TO_SELLER' } }, 'me'), 'SERVER_FIELDS_ONLY');
     assert.equal(checkStatic('createAgreementMessage', { input: { senderId: 'you' } }, 'me'), 'SENDER_MUST_BE_CALLER');
     assert.equal(checkStatic('createRating', { input: { raterId: 'you' } }, 'me'), 'RATER_MUST_BE_CALLER');
     assert.equal(checkStatic('createUser', { input: { id: 'you' } }, 'me'), 'USER_ID_MUST_BE_CALLER');
@@ -142,7 +144,7 @@ test('forged authors and locked user fields are refused', async () => {
     assert.equal(checkUserUpdate({ firstName: 'A' }, { firstName: 'A', nameLocked: true }), null);
 });
 
-test('handover code locks after five wrong tries', async () => {
+test('delivery code locks after five wrong tries', async () => {
     const { setHandoverCode, checkHandoverCode } = await import('./handover-code');
     const { FakeDb } = await import('../../test-support/fake-backend');
     const client = new FakeDb().client();
@@ -167,4 +169,17 @@ test('profile contact details follow Cognito after signup', async () => {
   assert.deepEqual(contactRefresh(stored, { phone_number: '+2348000000001', phone_number_verified: 'true', email: 'a@example.com', email_verified: 'true' }), { isPhoneVerified: true });
   assert.deepEqual(contactRefresh(stored, { phone_number: '+2348000000001', phone_number_verified: 'false', email: 'a@example.com', email_verified: 'true' }), {});
   assert.deepEqual(contactRefresh(stored, { phone_number: '+2348000000001', email: 'b@example.com', email_verified: 'false' }), { email: 'b@example.com', isEmailVerified: false });
+});
+
+test('the app cannot open a dispute by setting the status; only disputeAction can', () => {
+    for (const from of ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE']) {
+        assert.match(checkAgreementUpdate({ status: 'DISPUTED' }, { ...funded, status: from }, 'seller') ?? '', /ILLEGAL_TRANSITION/, from);
+    }
+});
+
+test('goods move to ready-for-release only through the delivery flow', () => {
+    const goods = { ...funded, status: 'IN_PROGRESS', category: 'physical_goods' };
+    assert.equal(checkAgreementUpdate({ status: 'READY_FOR_RELEASE' }, goods, 'seller'), 'USE_DELIVERY_FLOW');
+    assert.equal(checkAgreementUpdate({ status: 'READY_FOR_RELEASE' }, { ...funded, status: 'IN_PROGRESS', category: 'services', activeShipmentId: 's1' }, 'seller'), 'USE_DELIVERY_FLOW');
+    assert.equal(checkAgreementUpdate({ status: 'READY_FOR_RELEASE' }, { ...funded, status: 'IN_PROGRESS', category: 'services' }, 'seller'), null);
 });

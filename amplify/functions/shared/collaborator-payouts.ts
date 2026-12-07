@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { fail } from './auth.utils';
 import { updateAgreementIf } from './conditional-update';
 import { feeShares } from './level-perks';
+import { itemAmountOf } from './rules';
 import { listAll } from './list-all';
 import { sellerPayoutDestination } from './seller-checkout';
 
@@ -43,7 +44,8 @@ export function collaboratorPayoutAmounts(agreement: any) {
   if (!agreement.recipientId || shares.some(p => p.id === agreement.recipientId || p.id === agreement.senderId)) {
     throw new Error('Invalid collaborator payout parties');
   }
-  const net = Math.round((agreement.amount - feeShares(agreement.amount, agreement.feeBearer, agreement.feeWaived).seller) * 100);
+  // Sellers share the item price only. Any courier fee in the escrow is not theirs; the fee share is on the whole escrow.
+  const net = Math.round((itemAmountOf(agreement) - feeShares(agreement.amount, agreement.feeBearer, agreement.feeWaived).seller) * 100);
   if (!Number.isSafeInteger(net)) throw new Error('Invalid collaborator payout amount');
   const parts = shares.map(p => ({ ...p, kobo: Math.floor(net * p.percent / 100) }));
   const remaining = net - parts.reduce((sum, p) => sum + p.kobo, 0);

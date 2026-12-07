@@ -42,7 +42,7 @@ test('happy path strips the JPEG prefix, sends raw auth, promotes once and retai
       assert.equal(body.image, '/9j/2Q==');
       return reply(liveness);
     }
-    assert.deepEqual(body, { nin, selfie_image: '/9j/2Q==' });
+    assert.deepEqual(body, { nin, selfie_image: '/9j/2Q==', threshold: 90 });
     return reply(identity);
   });
   const simultaneous = await Promise.allSettled([run(), run()]);
@@ -74,22 +74,46 @@ for (const [label, live, reason] of [
       assert.equal(db.rows('ExceptionCase').length, 1);
       assert.equal(db.rows('RiskAssessment').length, 1);
       assert.partialDeepStrictEqual(db.rows('RiskAssessment')[0], { priority: 35, band: 'MEDIUM', mode: 'SHADOW_RULES' });
+      // AppSync takes a.json() fields only as JSON strings.
+      assert.equal(typeof db.rows('RiskAssessment')[0].features, 'string');
+      assert.equal(JSON.parse(db.rows('RiskAssessment')[0].reasons)[0].code, 'IDENTITY_LIVENESS_FAILED');
     } else {
       assert.equal(db.rows('ExceptionCase').length, 0);
     }
   });
 }
 
-test('a Dojah sandbox spoof fixture is rejected even when it omits the multiple-face field', async t => {
-  const { run, calls } = setup(t, () => reply({ face: { detected: true }, liveness: { spoof: true, confidence: 90 } }));
-  assert.partialDeepStrictEqual(await run(), { reason: 'LIVENESS_FAILED' });
-  assert.equal(calls.length, 1);
+// Dojah's sandbox returns this same reply for every image, including one with no face in it (seen 2026-11-29).
+const cannedSandboxLiveness = { face: { detected: true, message: 'Face detected' }, liveness: { spoof: true, confidence: 99.99 } };
+
+test('the canned sandbox liveness reply does not decide the outcome; the NIN selfie and name checks still do', async t => {
+  const passes = setup(t, path => reply(path.endsWith('liveness') ? cannedSandboxLiveness : identity));
+  assert.equal((await passes.run()).status, 'VERIFIED');
+  assert.equal(passes.calls.length, 2);
+  assert.equal(passes.db.rows('ExceptionCase').length, 0);
+  const mismatch = setup(t, path => reply(path.endsWith('liveness') ? cannedSandboxLiveness :
+    { ...identity, selfie_verification: { match: false, confidence_value: 40 } }));
+  assert.partialDeepStrictEqual(await mismatch.run(), { reason: 'FACE_MISMATCH' });
+  assert.equal(mismatch.db.rows('User')[0].kycTier, 'PHONE');
 });
 
-test('a Dojah sandbox response without a single-face result cannot approve identity', async t => {
-  const { run, calls } = setup(t, () => reply({ face: { detected: true }, liveness: { spoof: false, confidence: 90 } }));
+test('a sandbox liveness reply in neither shape is a provider error, with a reason for the log', async t => {
+  const { run, calls, alerts } = setup(t, () => reply({ face: { detected: true }, liveness: { confidence: 90 } }));
   await assert.rejects(run(), /IDENTITY_SERVICE_BUSY/);
   assert.equal(calls.length, 1);
+  assert.deepEqual(alerts, ['IDENTITY_PROVIDER_UNAVAILABLE']);
+});
+
+test('live Dojah never accepts the canned sandbox shape and needs the documented liveness fields', async t => {
+  const provider = new DojahIdentityProvider('https://api.dojah.io', 'raw-test-key', 'live-app', async () => {});
+  t.after(() => { globalThis.fetch = originalFetch; });
+  for (const entity of [cannedSandboxLiveness, { face: { detected: true }, liveness: { spoof: false, confidence: 90 } },
+    { liveness: { liveness_check: true }, face: { face_detected: true } }]) {
+    globalThis.fetch = (async () => reply(entity)) as typeof fetch;
+    await assert.rejects(provider.verifyNinWithSelfie(nin, bytes), (e: any) => e.status === 502 && /^liveness_shape:/.test(e.detail));
+  }
+  globalThis.fetch = (async () => reply({ ...liveness, liveness: { liveness_check: false } })) as typeof fetch;
+  assert.partialDeepStrictEqual(await provider.verifyNinWithSelfie(nin, bytes), { captureRejection: 'LIVENESS_FAILED' });
 });
 
 test('match false cannot promote even with high confidence; name mismatches go to review', async t => {
@@ -165,4 +189,27 @@ test('CAC uses documented company types; bank lookup preserves leading zeros and
   assert.equal(identityNamesMatch(accountName!, 'Tunde', 'Bakare'), true);
   assert.equal(identityNamesMatch(accountName!, 'Tunde', 'Bakari'), false);
   assert.equal(businessNamesMatch('Tunde Stores Ltd', 'TUNDE STORES LIMITED'), true);
+});
+
+test('a matching BVN whose record carries no full NIN costs the user no attempt and is not checked twice', async t => {
+  const { db, provider, calls } = setup(t, path => reply(path.endsWith('liveness') ? liveness : identity));
+  const attempt = (selfie: string) => verifyIdentityRequest(db.client(), 'buyer', { nin: '22123456789', idType: 'BVN', selfieKey: 'kyc/identity/photo.jpg' },
+    { pepper: 'sandbox-pepper', readSelfie: async () => Buffer.from(`data:image/jpeg;base64,${selfie}`), provider: () => provider, alert: () => undefined });
+  assert.deepEqual(await attempt('/9j/2Q=='), { status: 'FAILED', reason: 'IDENTITY_LINK_REQUIRED', attemptsLeft: 3 });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(await attempt('/9j/3Q=='), { status: 'FAILED', reason: 'IDENTITY_LINK_REQUIRED', attemptsLeft: 3 });
+  assert.equal(calls.length, 2, 'a new selfie with the same BVN does not pay for the same answer again');
+  assert.equal(db.rows('IdentityLock').length, 0);
+  assert.equal(db.rows('User')[0].kycTier, 'PHONE');
+});
+
+test('a charged ID check that gets no answer is not sent again; the liveness call still retries', async t => {
+  const slow = setup(t, path => { if (path.endsWith('liveness')) return reply(liveness); throw new DOMException('timed out', 'TimeoutError'); });
+  await assert.rejects(slow.run(), /IDENTITY_SERVICE_BUSY/);
+  assert.deepEqual(slow.calls, ['/api/v1/ml/liveness', '/api/v1/kyc/nin/verify']);
+  assert.deepEqual(slow.alerts, ['IDENTITY_PROVIDER_UNAVAILABLE']);
+  assert.equal(slow.db.rows('IdentityVerification').length, 0, 'no attempt is used');
+  const offline = setup(t, () => { throw new TypeError('fetch failed'); });
+  await assert.rejects(offline.run(), /IDENTITY_SERVICE_BUSY/);
+  assert.deepEqual(offline.calls, ['/api/v1/ml/liveness', '/api/v1/ml/liveness', '/api/v1/ml/liveness']);
 });

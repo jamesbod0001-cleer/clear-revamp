@@ -28,6 +28,7 @@ export const Payout = a.model({
 
     // Shared context authorization array from parent agreement
     participants: a.string().array(),
+    lastUpdatedBy: a.string(),
 
     // Relations
     agreement: a.belongsTo('Agreement', 'agreementId'),

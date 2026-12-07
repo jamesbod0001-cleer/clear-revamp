@@ -2,6 +2,7 @@ import { listChargesByReference } from './flutterwave.client';
 import { createActivityRecord } from './activity.utils';
 import { createFundingDeps } from './funding-deps';
 import { evaluateCharge } from './funding-check';
+import { fundingTarget } from './level-perks';
 import { moneyRecord, settleFunding, settleMoneyFailure } from './payment-settlement';
 
 /** Polling and reconciliation have the same authority as a webhook: provider-verified facts only. */
@@ -12,23 +13,23 @@ export async function refreshCollection(client: any, txId: string, token: string
   const charges = tx.flutterwaveId.startsWith('requested_') ? await listChargesByReference(tx.reference, token, businessEnv) : tx.flutterwaveId.startsWith('van_')
     ? await deps.listVirtualAccountCharges(tx.flutterwaveId)
     : [await deps.fetchCharge(tx.flutterwaveId)];
-  const charge = charges.find((c: any) => c && evaluateCharge(c, a, tx.reference).ok);
+  const charge = charges.find((c: any) => c && evaluateCharge(c, a, tx.reference, fundingTarget(a)).ok);
   // Collected but unusable money (short or wrong currency) for this payment's reference still needs a refund.
   if (!charge) for (const c of charges) {
-    const check = c ? evaluateCharge(c, a, tx.reference) : null;
+    const check = c ? evaluateCharge(c, a, tx.reference, fundingTarget(a)) : null;
     if (check && !check.ok && ['UNDERPAID', 'CURRENCY_MISMATCH'].includes(check.reason)) await flagRejectedFunding(client, a, c, check.reason);
   }
   if (charge?.id) {
     const claims = await deps.listTransactionsByChargeId(charge.id);
     if (claims.some(c => c.agreementId !== a.id)) throw new Error('CHARGE_REUSED');
-    const settled = await settleFunding(client, tx.id, charge.id);
+    const settled = await settleFunding(client, tx.id, charge.id, undefined, 'SYSTEM:COLLECTION_REFRESH');
     if (settled.late) await flagFundingReview(client, settled.agreement, tx);
     return;
   }
   // An empty virtual account or an underpayment is not an authorization to erase a later deposit.
   if (!tx.flutterwaveId.startsWith('van_') && charges[0]?.reference === tx.reference) {
     const status = String(charges[0]?.status).toLowerCase();
-    if (status === 'failed' || status === 'voided') await settleMoneyFailure(client, 'Transaction', tx.id, status === 'failed' ? 'FAILED' : 'CANCELLED');
+    if (status === 'failed' || status === 'voided') await settleMoneyFailure(client, 'Transaction', tx.id, status === 'failed' ? 'FAILED' : 'CANCELLED', undefined, 'SYSTEM:COLLECTION_REFRESH');
   }
 }
 

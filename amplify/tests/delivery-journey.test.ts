@@ -86,7 +86,7 @@ test('a domestic waybill records seller evidence without accepting an arbitrary 
   assert.equal(db.rows('DeliveryEvent')[0].source, 'SELLER_APP');
 });
 
-test('only the buyer can add one day to an active inspection backed by a handover code', async () => {
+test('only the buyer can add one day to an active inspection backed by a delivery code', async () => {
   const releaseEligibleAt = new Date(Date.now() + 3_600_000).toISOString();
   db.seed('Agreement', { ...db.rows('Agreement')[0], autoReleaseBlocked: false,
     status: 'READY_FOR_RELEASE', disbursementType: 'ONE_TIME', category: 'physical_goods', releaseEligibleAt });
@@ -98,7 +98,7 @@ test('only the buyer can add one day to an active inspection backed by a handove
   assert.equal(db.rows('Activity').filter(row => row.userId === 'seller').length, 1);
 });
 
-test('handover codes expire after 72 hours and a timed, reported lock prevents further guesses', async () => {
+test('delivery codes expire after 72 hours and a timed, reported lock prevents further guesses', async () => {
   const { checkHandoverCode, setHandoverCode, handoverExpiry } = await import('../functions/shared/handover-code');
   const { hashHandoverCode } = await import('../functions/shared/proof-chain');
   const now = Date.now();
@@ -120,8 +120,8 @@ test('shipping staff act as the seller on shop orders only; the buyer’s steps 
  await assert.rejects(call('get',{},'sam'),/NOT_FOUND/,'not a shop order');
  db.seed('Agreement',{...db.table('Agreement').get('a'),storefrontListingId:'l1'});
  assert.ok(await call('get',{},'sam'));
- await assert.rejects(call('buyerConfirm',{},'sam'),/NOT_FOUND/,'staff never take the buyer’s steps');
- await assert.rejects(call('cancel',{},'sam'),/NOT_FOUND/,'or cancel');
+ await assert.rejects(call('buyerConfirm',{},'sam'),/Only the shop owner can do this/,'staff never take the buyer’s steps, and are told so plainly');
+ await assert.rejects(call('cancel',{},'sam'),/Only the shop owner can do this/,'or cancel');
  db.seed('StoreStaff',{id:'st',storefrontId:'shop',ownerId:'seller',staffUserId:'sam',role:'LISTINGS',status:'ACTIVE'});
- await assert.rejects(call('get',{},'sam'),/NOT_FOUND/,'products staff have no delivery access');
+ await assert.rejects(call('get',{},'sam'),/You don’t have access to this as staff/,'products staff have no delivery access');
 });

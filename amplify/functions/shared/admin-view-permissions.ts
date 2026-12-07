@@ -12,7 +12,7 @@ const VIEW_PERMISSIONS: Record<string, Permission[]> = {
   kycQueue: ['kyc.review'],
   deliveries: ['delivery.manage', 'risk.manage'], shipment: ['delivery.manage', 'risk.manage'],
   support: ['support.reply'], supportThread: ['support.reply'], listingQuestions: ['support.reply'], scamReports: ['support.reply', 'risk.manage'],
-  customers: ['customers.read'], customerJourney: ['customers.read'],
+  customers: ['customers.read'], customerJourney: ['customers.read'], customerSupport: ['customers.read'],
   user: ['risk.manage', 'account.actions'],
   team: ['team.manage', 'audit.read'], audit: ['audit.read'], insiderRisk: ['audit.read'],
 };

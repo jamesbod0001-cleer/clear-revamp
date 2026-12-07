@@ -1,3 +1,4 @@
+import { deliveryFeeOf, deliverySpentOf, payoutSendCost } from './rules';
 import { collaboratorPayoutAmounts, isCollaboratorSettlement } from './collaborator-payouts';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchGetCommand, DynamoDBDocumentClient, GetCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
@@ -139,7 +140,7 @@ export async function reserveOutflow(client: any, model: 'Payout' | 'Refund', in
   const store: OutflowStore = client.outflowStore ?? dynamoOutflowStore;
   const amount = moneyKobo(input.amount), charged = moneyKobo(verifiedChargeAmount);
   if (amount <= 0 || input.status !== 'PENDING' || !input.id) throw new Error('Invalid money reservation');
-  const record: Row = { ...input, createdAt: new Date().toISOString() };
+  const record: Row = { ...input, lastUpdatedBy: input.lastUpdatedBy ?? 'SYSTEM:OUTFLOW_RESERVATION', createdAt: new Date().toISOString() };
   for (let attempt = 0; attempt < 8; attempt++) {
     const s = await store.snapshot(input.agreementId), a = s.agreement;
     if (s.payouts.some(r => r.id === input.id) || s.refunds.some(r => r.id === input.id)) return { data: null, errors: ['ALREADY_RESERVED'] };
@@ -155,15 +156,21 @@ export async function reserveOutflow(client: any, model: 'Payout' | 'Refund', in
       if (!input.milestoneId && priorShares.some(p => !!p.payeeId !== split)) throw new Error('PAYOUT_PLAN_CHANGED');
       if (split) {
         const payee = collaboratorPayoutAmounts(a).find(p => p.id === input.payeeId);
+        // A collaborator is sent exactly their share less the bank transfer charge for it (recorded on the row as `fee`).
+        const sendCost = moneyKobo(Number(input.fee ?? 0) || 0);
         if (!payee?.meetsMinimum || amount > moneyKobo(payee.amount) ||
-          (input.payeeId !== a.recipientId && amount !== moneyKobo(payee.amount))) throw new Error('PAYOUT_SHARE_MISMATCH');
+          (input.payeeId !== a.recipientId && (amount + sendCost !== moneyKobo(payee.amount) || sendCost !== moneyKobo(payoutSendCost(payee.amount))))) throw new Error('PAYOUT_SHARE_MISMATCH');
         if (priorShares.some(p => p.payeeId === input.payeeId || p.status === 'PENDING')) {
           return { data: null, errors: ['ALREADY_RESERVED'] };
         }
       }
       if (paid + amount > moneyKobo(a.amount)) throw new Error('PAYOUT_EXCEEDS_PRINCIPAL');
     } else {
-      if (!['CANCELLED', 'REJECTED'].includes(a.status) && !(a.status === 'PROCESSING_RELEASE' && /^SPLIT:/.test(a.statusReason ?? ''))) throw new Error('REFUND_STATE_CHANGED');
+      // At release, money goes back to the buyer only for a dispute split or a courier fee that was held but never used.
+      // A carrier price the seller entered is theirs once they shipped (tracking added); before that it is unused.
+      const unusedDelivery = a.deliveryFeeState === 'RETURNED' || (a.deliveryFeeState === 'SELLER_SHIPS' && a.activeShipmentId) ? 0 : deliveryFeeOf(a) - deliverySpentOf(a);
+      const releaseRefund = a.status === 'PROCESSING_RELEASE' && (/^SPLIT:/.test(a.statusReason ?? '') || (unusedDelivery > 0 && amount <= moneyKobo(unusedDelivery)));
+      if (!['CANCELLED', 'REJECTED'].includes(a.status) && !releaseRefund) throw new Error('REFUND_STATE_CHANGED');
       if (s.payouts.some(p => p.payeeId && ['PENDING', 'SUCCESSFUL'].includes(p.status))) throw new Error('REFUND_REQUIRES_SPLIT_PAYOUT_REVIEW');
     }
     if (await store.commit(model, record, s)) return { data: record, errors: undefined };

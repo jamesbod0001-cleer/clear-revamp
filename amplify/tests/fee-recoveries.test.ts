@@ -50,12 +50,27 @@ test('a large debt does not hide smaller recoveries, and every page is read', as
     ? { data: [db.table('FeeRecovery').get('small')], nextToken: null }
     : { data: [db.table('FeeRecovery').get('large')], nextToken: 'page2' };
   const r = await recover('MILESTONE:one', 1000, { ...client, models: { FeeRecovery: model } });
-  assert.deepEqual(r, { deduct: 50, ids: ['small'] });
-  assert.equal(db.table('FeeRecovery').get('large')!.status, 'OPEN');
+  // The small debt is taken whole first; the room left (₦850 of the ₦900 cap) takes part of the large one.
+  assert.deepEqual(r, { deduct: 900, ids: ['small', 'large'] });
+  assert.equal(db.table('FeeRecovery').get('large')!.amount, 850);
+  assert.equal(db.rows('FeeRecovery').find((x: any) => x.status === 'OPEN')!.amount, 4150);
 });
 
 test('unknown claim errors block the payout instead of silently omitting a deduction', async () => {
   debt();
   const client = { ...db.client(), graphql: async () => ({ errors: [{ message: 'not authorized' }] }) };
   await assert.rejects(recover('MILESTONE:one', 1000, client), /could not be confirmed/);
+});
+
+test('a debt bigger than one payout is taken in part, and the rest is collected from later payouts', async () => {
+  debt('big', 8000);
+  const first = await recover('AGREEMENT:one', 5000);
+  assert.equal(first.deduct, 4900, 'all but the ₦100 always left to pay out');
+  assert.equal((await recover('AGREEMENT:one', 5000)).deduct, 4900, 'a retry takes the same part, not more');
+  const open = db.rows('FeeRecovery').filter((r: any) => r.status === 'OPEN');
+  assert.deepEqual(open.map((r: any) => r.amount), [3100], 'the rest stays owed');
+  assert.equal((await recover('AGREEMENT:two', 5000)).deduct, 3100);
+  assert.equal(db.rows('FeeRecovery').filter((r: any) => r.status === 'OPEN').length, 0);
+  const taken = db.rows('FeeRecovery').filter((r: any) => r.status === 'RECOVERED').reduce((s: number, r: any) => s + r.amount, 0);
+  assert.equal(taken, 8000, 'exactly the debt, no more and no less');
 });

@@ -14,7 +14,8 @@ import { RULES } from '../shared/rules';
 import { runAva } from '../shared/support-llm';
 import { handoverContext, statusAfterAva, supportResponder } from '../shared/support-routing';
 import { knowledgeFallback, retrieveSections } from '../shared/support-knowledge';
-import { blockedInputResponse, evaluateUserMessage, redactSensitiveText, sanitizeSourceContext, scrubAssistantReply } from '../shared/support-guardrails';
+import { blockedInputResponse, evaluateUserMessage, redactSensitiveText, sanitizeSourceContext, scrubAssistantReply, GUARDRAIL_OUTPUT_BLOCKED } from '../shared/support-guardrails';
+import { dealsFor } from '../shared/wa-bot/deals';
 
 const logger = new Logger({ serviceName: 'support-ai-agent' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -40,7 +41,7 @@ export const handler = async (event: any) => {
   const userId = authenticatedUser;
 
   const { data: thread } = await client.models.SupportThread.get({ id: threadId });
-  if (!thread || thread.userId !== userId) throw new Error('NOT_FOUND|Conversation not found.');
+  if (!thread || thread.userId !== userId || thread.channel === 'WHATSAPP') throw new Error('NOT_FOUND|Conversation not found.');
   const now = () => new Date().toISOString();
   const say = async (text: string) => {
     const saved = await client.models.SupportMessage.create({ threadId, sender: 'AI', senderName: 'Ava', text, participants: thread.participants, createdAt: now() });
@@ -53,6 +54,8 @@ export const handler = async (event: any) => {
   const safe = redactAdmin(redactSensitiveText(check.allowed ? check.sanitized : message.slice(0, 2000)), false, 'text');
   const userMessage = await client.models.SupportMessage.create({ threadId, sender: 'USER', text: safe, participants: thread.participants, createdAt: now() });
   if (userMessage.errors?.length || !userMessage.data) fail('SEND_FAILED', 'Your message could not be sent. Please try again.');
+  // Writing in a chat that was archived while idle makes it the current chat again, so the reply is not stranded.
+  if (thread.archivedAt) await client.models.SupportThread.update({ id: threadId, archivedAt: null });
   // A person who is actively replying owns the chat. Otherwise Ava answers, even if a handover was requested.
   if (supportResponder(thread as any) === 'STAFF') return { reply: '', handoff: true, humanActive: true, actions: [] };
   const queued = thread.status === 'WAITING_HUMAN' || thread.status === 'HUMAN';
@@ -100,7 +103,7 @@ export const handler = async (event: any) => {
   const last = history[history.length - 1];
   last.content = `<context>${[screen, focus, handoverContext(thread.status)].filter(Boolean).join(' ')}\nCleer facts:\n${knowledge}</context>\n\n${last.content}`;
 
-  let handoff = false;
+  let handoff = false, releaseConfirmed = false;
   const actions: string[] = [];
   const runTool = async (name: string, input: any): Promise<string> => {
     if (name === 'handoff_to_human') {
@@ -121,19 +124,16 @@ export const handler = async (event: any) => {
       const limit = describeLimit(me);
       return JSON.stringify({ tier: limit.tier, remainingLimit: limit.remaining, level: me.level ?? null, accountStatus: me.accountStatus ?? 'ACTIVE' });
     }
-    const mine = async () => {
-      const [sent, received] = await Promise.all([
-        client.models.Agreement.list({ filter: { senderId: { eq: userId } }, limit: 200 }),
-        client.models.Agreement.list({ filter: { recipientId: { eq: userId } }, limit: 200 }),
-      ]);
-      if (sent.errors?.length || received.errors?.length) fail('AI_UNAVAILABLE');
-      const rows = [...new Map([...sent.data, ...received.data].map(a => [a.id, a])).values()];
-      return { rows, partial: !!sent.nextToken || !!received.nextToken };
-    };
     const summary = (a: any) => ({ code: a.shortCode, role: a.senderId === userId ? 'buyer' : 'seller', amount: a.amount, status: a.status, description: a.description });
     if (name === 'list_my_agreements') {
-      const result = await mine();
-      return redactSensitiveText(JSON.stringify({ agreements: result.rows.filter(a => !CLOSED.includes(a.status ?? '')).slice(0, 15).map(summary), partial: result.partial || result.rows.length > 15 }));
+      let rows: any[];
+      try { rows = await dealsFor(client, userId, 1000); }
+      catch (error) {
+        logger.error('SUPPORT_AI_AGREEMENTS_FAILED', { threadId, error: String((error as Error)?.message ?? error) });
+        return 'The agreements could not be loaded right now. Do not say the user has none. Say you could not check and offer to bring in a team member.';
+      }
+      const open = rows.filter(a => !CLOSED.includes(a.status ?? ''));
+      return redactSensitiveText(JSON.stringify({ agreements: open.slice(0, 15).map(summary), partial: open.length > 15 }));
     }
     if (name === 'get_agreement') {
       const code = String(input?.code ?? '').trim();
@@ -142,6 +142,7 @@ export const handler = async (event: any) => {
       if (found.errors?.length) fail('AI_UNAVAILABLE');
       const a = found.data.find(x => (x.senderId === userId || x.recipientId === userId) && (x.participants ?? []).includes(userId));
       if (!a) return 'No agreement of yours has that code.';
+      if (a.status === 'RELEASED') releaseConfirmed = true;
       return redactSensitiveText(JSON.stringify({ ...summary(a), deliveryMethod: a.deliveryMethod, delivery: a.physicalDeliveryContext?.status, releaseEligibleAt: a.releaseEligibleAt, autoReleasePaused: !!a.autoReleaseBlocked, payoutHold: !!a.payoutHold, cancelRequest: a.cancelRequestStatus, payBy: a.payBy, acceptBy: a.acceptBy }));
     }
     return 'Unknown tool.';
@@ -155,7 +156,14 @@ export const handler = async (event: any) => {
       handoff = true;
       await client.models.SupportThread.update({ id: threadId, status: 'WAITING_HUMAN', subject: 'Ava couldn’t answer' });
     }
-    reply = result.text ? scrubAssistantReply(result.text) : '';
+    reply = result.text ? scrubAssistantReply(result.text, { releaseConfirmed }) : '';
+    // A reply the safety filter rejected is never shown; a person answers instead.
+    if (reply === GUARDRAIL_OUTPUT_BLOCKED) {
+      logger.warn('SUPPORT_AI_REPLY_BLOCKED', { threadId });
+      handoff = true;
+      if (!queued) await client.models.SupportThread.update({ id: threadId, status: 'WAITING_HUMAN', subject: 'Ava couldn’t answer' });
+      reply = SAFE_REPLY;
+    }
   } catch (error) {
     // People still get an answer from the knowledge base; otherwise staff are asked to help. Because waiting
     // threads still go to Ava, the next message retries the model: a provider outage never locks the chat.

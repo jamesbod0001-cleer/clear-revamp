@@ -1,5 +1,4 @@
-import { retainerAlertTarget } from '../shared/retainer-reminders';
-import { restockStorefrontHandle } from '../shared/restock-watch';
+import { activityPushRoute } from '../shared/agreement-activity';
 import { brandedSubject, cleerFromAddress, cleerNotificationBody } from '../shared/message-branding';
 import { DynamoDBStreamHandler } from 'aws-lambda';
 import { DynamoDBClient, GetItemCommand, PutItemCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
@@ -8,6 +7,8 @@ import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { dispatchNotifications } from '../shared/notification-dispatch';
 import { notificationAvailability } from '../shared/notification-preferences';
 import { getMessaging } from '../shared/providers/messaging-provider';
+import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
+import { WaStore } from '../shared/wa-bot/store';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Logger } from "@aws-lambda-powertools/logger";
 
@@ -24,11 +25,9 @@ export const handler: DynamoDBStreamHandler = async (event) => {
 
         try {
             const activity = unmarshall(record.dynamodb?.NewImage as any);
-            const { userId, heading, supportingText, entityId, type, id } = activity;
+            const { userId, heading, supportingText, type, id } = activity;
 
-            const shop = restockStorefrontHandle(entityId);
-            const retainer = retainerAlertTarget(entityId);
-            const route = shop ? `/s/${shop}` : retainer ? `/p/${retainer.handle}/${retainer.slug}` : `/agreements/details/${entityId}`;
+            const route = activityPushRoute(activity);
 
             if (!userId) {
                 logger.warn('Activity record missing userId', { activityId: id });
@@ -55,8 +54,12 @@ export const handler: DynamoDBStreamHandler = async (event) => {
             const isAppleToken = /^[0-9a-fA-F]{64}$/.test(deviceToken);
             const channelType = isAppleToken ? 'APNS' : 'GCM';
 
+            let linkedNumber: string | null | undefined;
+            const whatsappNumber = async () => linkedNumber !== undefined ? linkedNumber
+                : (linkedNumber = process.env.AI_BUDGET_TABLE ? await new WaStore().linkedNumber(userId) : null);
             await dispatchNotifications(activity, user, {
                 available: notificationAvailability(),
+                whatsappNumber,
                 claim: async (deliveryId, channel) => {
                     try {
                         await ddbClient.send(new PutItemCommand({ TableName: process.env.DELIVERY_TABLE_NAME,
@@ -74,6 +77,13 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         return;
                     }
                     if (channel === 'sms') { await getMessaging().sendSms(user.phoneNumber, `Cleer: ${heading}. Open the app for details.`); return; }
+                    if (channel === 'whatsapp') {
+                        // One approved UTILITY template: "Hi {{1}}, Cleer update: {{2}}. {{3}} Reply MENU to see your deals."
+                        await sendTermiiWhatsAppTemplate((await whatsappNumber())!, process.env.WA_TPL_UPDATE!, {
+                            '1': String(user.firstName ?? 'there').slice(0, 40), '2': String(heading ?? 'Deal update').slice(0, 120),
+                            '3': String(supportingText ?? '').slice(0, 250) || 'Open Cleer for details.' });
+                        return;
+                    }
             // 3. Dispatch Push Notification via Pinpoint
             const pinpointResponse = await pinpointClient.send(new SendMessagesCommand({
                 ApplicationId: process.env.PINPOINT_APP_ID,

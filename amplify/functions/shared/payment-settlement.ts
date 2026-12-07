@@ -3,6 +3,8 @@ import { listPayouts } from './funding-deps';
 import { storefrontStockStore } from './storefront-stock';
 import { deliverByFor } from './cancel';
 import { listAll } from './list-all';
+import { createActivityRecord } from './activity.utils';
+import { createHash, randomBytes } from 'node:crypto';
 
 export async function moneyRecord(client: any, model: string, id: string) {
   const r = await client.models[model].get({ id });
@@ -18,11 +20,90 @@ export async function moneyUpdate(client: any, model: string, input: any, condit
 const statusIs = (status: string) => ({ status: { eq: status } });
 const actor = 'FLUTTERWAVE_WEBHOOK';
 
+async function createDraftTrustedPerson(client: any, agreement: any) {
+  if (!agreement.trustedPersonDraft) return;
+  let draft: any;
+  try {
+    draft = JSON.parse(agreement.trustedPersonDraft);
+  } catch {
+    return;
+  }
+  if (
+    typeof draft.name !== 'string' ||
+    !draft.name.trim() ||
+    typeof draft.phone !== 'string' ||
+    !/^\+234\d{10}$/.test(draft.phone)
+  ) return;
+
+  const relationship = ['PARENT', 'SIBLING', 'SPOUSE', 'FRIEND', 'OTHER'].includes(draft.relationship)
+    ? draft.relationship
+    : 'OTHER';
+  const existingResult = await client.models.TrustedPerson.trustedPeopleByAgreement({
+    agreementId: agreement.id,
+  });
+  if (existingResult.errors?.length) return;
+  const existing = existingResult.data ?? [];
+  const active = existing.find((person: any) => person.status !== 'REVOKED');
+  if (active) {
+    await moneyUpdate(
+      client,
+      'Agreement',
+      { id: agreement.id, trustedPersonId: active.id, lastUpdatedBy: actor },
+      statusIs(agreement.status),
+    );
+    agreement.trustedPersonId = active.id;
+    return;
+  }
+  const token = randomBytes(18).toString('base64url');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const now = Date.now();
+  const ownerId = agreement.senderId ?? agreement.initiatorId;
+  if (!ownerId) return;
+  const created = await client.models.TrustedPerson.create({
+    ownerId,
+    agreementId: agreement.id,
+    name: draft.name.trim().slice(0, 120),
+    phoneE164: draft.phone,
+    relationship,
+    canReport: true,
+    canRelease: false,
+    tokenHash,
+    linkExpiresAt: new Date(now + 21 * 86_400_000).toISOString(),
+    status: 'INVITED',
+    checks: [],
+    // The buyer only: this row holds the handover code the trusted person gives at collection, so the seller must
+    // never be able to read it.
+    participants: [ownerId],
+  });
+  if (created.errors?.length || !created.data) return;
+
+  await moneyUpdate(
+    client,
+    'Agreement',
+    { id: agreement.id, trustedPersonId: created.data.id, lastUpdatedBy: actor },
+    statusIs(agreement.status),
+  );
+  agreement.trustedPersonId = created.data.id;
+
+  try {
+    const link = `${process.env.PUBLIC_WEB_BASE ?? 'https://cleerpayments.com'}/t/${token}`;
+    const { getMessaging } = await import('./providers/messaging-provider');
+    await getMessaging().sendSms(
+      draft.phone,
+      agreement.category === 'physical_goods' || agreement.category === 'PHYSICAL_GOODS'
+        ? `Cleer: ${draft.name.split(' ')[0]} was asked to receive and check a delivery. Open ${link}`
+        : `Cleer: ${draft.name.split(' ')[0]} was asked to check a job on site and confirm or report each stage. Open ${link}`,
+    );
+  } catch (error) {
+    console.error('TRUSTED_PERSON_SMS_FAILED', error);
+  }
+}
+
 /** A successful money row is NOT a completion marker for its agreement projection. */
-export async function settleFunding(client: any, txId: string, chargeId: string, gatewayFee?: number | null) {
+export async function settleFunding(client: any, txId: string, chargeId: string, gatewayFee?: number | null, changedBy = actor) {
   const tx = await moneyRecord(client, 'Transaction', txId);
   const keepVan = typeof tx.flutterwaveId === 'string' && tx.flutterwaveId.startsWith('van_') && tx.flutterwaveId !== chargeId && !tx.virtualAccountId;
-  await moneyUpdate(client, 'Transaction', { id: tx.id, status: 'SUCCESSFUL', flutterwaveId: chargeId, ...(keepVan ? { virtualAccountId: tx.flutterwaveId } : {}),
+  await moneyUpdate(client, 'Transaction', { id: tx.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, flutterwaveId: chargeId, ...(keepVan ? { virtualAccountId: tx.flutterwaveId } : {}),
     ...(Number.isFinite(gatewayFee) ? { gatewayFee } : {}) }, statusIs(tx.status));
   let a = await moneyRecord(client, 'Agreement', tx.agreementId);
   const other = await listAll<any>(nextToken => client.models.Transaction.list({ filter: { agreementId: { eq: a.id }, status: { eq: 'SUCCESSFUL' } }, nextToken }));
@@ -43,7 +124,7 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
     const patch = {
       status: 'CANCELLED', cancelReason: expiryReason, statusReason: `CANCEL:${expiryReason}`,
       cancelledAt: a.cancelledAt ?? new Date(now).toISOString(),
-      refundRequestedAt: new Date(now).toISOString(), lastUpdatedBy: actor,
+      refundRequestedAt: new Date(now).toISOString(), lastUpdatedBy: changedBy,
     };
     await moneyUpdate(client, 'Agreement', { id: a.id, ...patch }, {
       ...statusIs(a.status), ...(a.status === 'CANCELLED' ? { cancelReason: { eq: 'PAY_EXPIRED' } } : {}),
@@ -57,14 +138,14 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
     if (!['DRAFT', 'AWAITING_FUNDING', 'AWAITING_RECIPIENT'].includes(a.status)) throw new Error('Unsupported funding state');
     const legacy = a.initiatorRole === 'SENDER' && !a.acceptedAt;
     const next = legacy ? 'AWAITING_RECIPIENT' : 'FUNDED';
-    const funded = { status: next, lastUpdatedBy: actor,
+    const funded = { status: next, lastUpdatedBy: changedBy,
       ...(!legacy ? { fundedAt: a.fundedAt ?? new Date(now).toISOString(), deliverBy: a.deliverBy ?? deliverByFor(a, now) } : {}) };
     if (a.storefrontQuantity != null) {
       if (a.status !== 'AWAITING_FUNDING' || next !== 'FUNDED' || !a.storefrontListingId) {
         throw new Error('Invalid storefront funding state');
       }
       const cancelled = {
-        status: 'CANCELLED', lastUpdatedBy: actor, cancelReason: 'STOCK_UNAVAILABLE',
+        status: 'CANCELLED', lastUpdatedBy: changedBy, cancelReason: 'STOCK_UNAVAILABLE',
         statusReason: 'CANCEL:STOCK_UNAVAILABLE', cancelledAt: new Date(now).toISOString(),
       };
       const stock = client.storefrontStock ?? storefrontStockStore();
@@ -74,32 +155,51 @@ export async function settleFunding(client: any, txId: string, chargeId: string,
     }
     a = { ...a, status: next };
   }
+  if (a.status === 'FUNDED' && !a.trustedPersonId) {
+    await createDraftTrustedPerson(client, a);
+  }
   // Retain the FUNDED stream event: account volume and payment-link projections consume it.
   if (a.status === 'FUNDED') {
-    await moneyUpdate(client, 'Agreement', { id: a.id, status: 'IN_PROGRESS', lastUpdatedBy: actor }, statusIs('FUNDED'));
+    await moneyUpdate(client, 'Agreement', { id: a.id, status: 'IN_PROGRESS', lastUpdatedBy: changedBy }, statusIs('FUNDED'));
     a = { ...a, status: 'IN_PROGRESS' };
   }
   // Retry-safe initialization; never reset a delivered/released/disputed milestone.
   if (a.disbursementType === 'MILESTONES' && ['FUNDED', 'IN_PROGRESS'].includes(a.status)) {
     const milestones = await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id }, order: { eq: 0 } }, nextToken }));
-    for (const m of milestones) if (m.status === 'PENDING') await moneyUpdate(client, 'Milestone', { id: m.id, status: 'IN_PROGRESS', lastUpdatedBy: actor }, statusIs('PENDING'));
+    for (const m of milestones) if (m.status === 'PENDING') await moneyUpdate(client, 'Milestone', { id: m.id, status: 'IN_PROGRESS', lastUpdatedBy: changedBy }, statusIs('PENDING'));
   }
   return { agreement: a, late: false };
 }
 
 /** Verified failures cannot overwrite a success that committed concurrently. */
-export async function settleMoneyFailure(client: any, model: 'Transaction' | 'Payout' | 'Refund', id: string, status: 'FAILED' | 'CANCELLED', failureReason?: string) {
+export async function settleMoneyFailure(client: any, model: 'Transaction' | 'Payout' | 'Refund', id: string, status: 'FAILED' | 'CANCELLED', failureReason?: string, changedBy = 'SYSTEM') {
   const row = await moneyRecord(client, model, id);
   if (row.status === 'SUCCESSFUL') return;
-  await moneyUpdate(client, model, { id, status, ...(failureReason ? { failureReason } : {}) }, statusIs(row.status));
+  await moneyUpdate(client, model, { id, status, lastUpdatedBy: changedBy, ...(failureReason ? { failureReason } : {}) }, statusIs(row.status));
+  if (model === 'Refund' && status === 'FAILED' && row.status !== 'FAILED') await flagFailedRefund(client, row);
+}
+
+/** A refund the provider gave up on leaves the buyer's money with Cleer. Staff get a case and the buyer is told, once. */
+async function flagFailedRefund(client: any, refund: any) {
+  try {
+    const { data: a } = await client.models.Agreement.get({ id: refund.agreementId });
+    const buyer = a?.senderId ?? a?.initiatorId;
+    const made = await client.models.ExceptionCase.create({ id: `REFUND-FAILED-${refund.id}`, kind: 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId: refund.agreementId, userId: buyer,
+      summary: `Refund of ${refund.currency ?? 'NGN'} ${refund.amount} failed after it was sent to the provider`,
+      suggestedAction: 'The buyer has not been paid back. Check why it failed in Flutterwave, then send the refund again (“Issue refund” on a cancelled transaction).', createdAt: new Date().toISOString() });
+    if (!made.errors?.length && buyer) await createActivityRecord(client, buyer, 'PAYMENT', 'Refund delayed',
+      'Your refund did not go through at the bank. Our team is checking it now. Your money is safe.', refund.agreementId);
+  } catch (error) {
+    console.error('REFUND_FAILED_NOT_FLAGGED', error);
+  }
 }
 
 /** Resume parent/milestone updates even if an earlier delivery already marked the payout successful. */
-export async function settlePayout(client: any, payoutId: string) {
+export async function settlePayout(client: any, payoutId: string, changedBy = actor) {
   const p = await moneyRecord(client, 'Payout', payoutId);
   if (p.status !== 'SUCCESSFUL') {
     await moneyUpdate(client, 'Payout', {
-      id: p.id, status: 'SUCCESSFUL', settledAt: new Date().toISOString(),
+      id: p.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, settledAt: new Date().toISOString(),
     }, statusIs(p.status));
   }
   const a = await moneyRecord(client, 'Agreement', p.agreementId);
@@ -117,20 +217,20 @@ export async function settlePayout(client: any, payoutId: string) {
   }
   if (!p.milestoneId) {
     if (p.payeeId && !collaboratorPayoutsComplete(a, await listPayouts(client, a.id))) return;
-    if (a.status === 'PROCESSING_RELEASE') await moneyUpdate(client, 'Agreement', { id: a.id, status: 'RELEASED', releasedAt: new Date().toISOString(), lastUpdatedBy: actor }, statusIs(a.status));
+    if (a.status === 'PROCESSING_RELEASE') await moneyUpdate(client, 'Agreement', { id: a.id, status: 'RELEASED', releasedAt: new Date().toISOString(), lastUpdatedBy: changedBy }, statusIs(a.status));
     return;
   }
   const m = await moneyRecord(client, 'Milestone', p.milestoneId);
   if (m.agreementId !== a.id) throw new Error('Milestone payout parent mismatch');
-  if (m.status === 'PROCESSING_RELEASE') await moneyUpdate(client, 'Milestone', { id: m.id, status: 'RELEASED', lastUpdatedBy: actor }, statusIs(m.status));
+  if (m.status === 'PROCESSING_RELEASE') await moneyUpdate(client, 'Milestone', { id: m.id, status: 'RELEASED', lastUpdatedBy: changedBy }, statusIs(m.status));
   else if (m.status !== 'RELEASED') return;
   const all = (await listAll<any>(nextToken => client.models.Milestone.list({ filter: { agreementId: { eq: a.id } }, nextToken })))
     .sort((x, y) => x.order - y.order);
   if (!all.length) throw new Error('Milestones missing during settlement');
   if (all.every(x => x.status === 'RELEASED')) {
-    if (a.status !== 'RELEASED') await moneyUpdate(client, 'Agreement', { id: a.id, status: 'RELEASED', releasedAt: new Date().toISOString(), lastUpdatedBy: actor }, statusIs(a.status));
+    if (a.status !== 'RELEASED') await moneyUpdate(client, 'Agreement', { id: a.id, status: 'RELEASED', releasedAt: new Date().toISOString(), lastUpdatedBy: changedBy }, statusIs(a.status));
   } else {
     const next = all.find(x => x.status !== 'RELEASED');
-    if (next?.status === 'PENDING') await moneyUpdate(client, 'Milestone', { id: next.id, status: 'IN_PROGRESS', lastUpdatedBy: actor }, statusIs('PENDING'));
+    if (next?.status === 'PENDING') await moneyUpdate(client, 'Milestone', { id: next.id, status: 'IN_PROGRESS', lastUpdatedBy: changedBy }, statusIs('PENDING'));
   }
 }

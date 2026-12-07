@@ -109,5 +109,38 @@ test('a shared location alone finds shops in the map cells around the buyer, wit
   assert.equal(r.sellers.length, 1);
   assert.equal(r.sellers[0].rating, 4.5);
   assert.equal(asked.length, new Set(asked).size);
+  // Ibadan is about 90 km from this buyer: outside 50 km, inside 100 km, and the wider search reads the cells that far out.
+  const far = { models: { ...client.models, Storefront: { storefrontsByCity: async () => ({ data: [] }),
+    storefrontsByGeoCell: async ({ geoCell }: { geoCell: string }) => ({ data: geoCell === geoCellOf(7.38, 3.95)
+      ? [{ id: 'i', ownerId: 'o', name: 'Ibadan Phones', handle: 'ibadan', status: 'LIVE', city: 'Ibadan', nearbyLatitude: 7.38, nearbyLongitude: 3.95 }] : [] }) } } };
+  const at = { product: 'iphone 13', latitude: 6.7, longitude: 3.5 };
+  assert.equal((await searchNearbyStorefronts(far, { ...at, radiusKm: 25 })).sellers.length, 0);
+  assert.equal((await searchNearbyStorefronts(far, { ...at, radiusKm: 50 })).sellers.length, 0);
+  const wide = await searchNearbyStorefronts(far, { ...at, radiusKm: 100 });
+  assert.deepEqual([wide.radiusKm, wide.sellers.map(seller => seller.handle)], [100, ['ibadan']]);
+  assert.equal(geoCellsAround(6.6, 3.35, 50).length, 25);
   await assert.rejects(searchNearbyStorefronts(client, { product: 'iphone 13' }), /INVALID_SEARCH/, 'no city and no location');
+});
+
+test('a buyer in an area also finds shops that only gave the surrounding city, however it was typed', async () => {
+  const asked: string[] = [];
+  const shops: Record<string, any[]> = {
+    Lagos: [{ id: 'city', ownerId: 'city', name: 'City shop', handle: 'city-shop', status: 'LIVE', city: 'Lagos' }],
+    IKEJA: [{ id: 'caps', ownerId: 'caps', name: 'Caps shop', handle: 'caps-shop', status: 'LIVE', city: 'IKEJA' }],
+    Abuja: [{ id: 'fct', ownerId: 'fct', name: 'Abuja shop', handle: 'abuja-shop', status: 'LIVE', city: 'Abuja' }],
+  };
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }),
+      storefrontsByCity: async ({ city }: { city: string }) => { asked.push(city); return { data: shops[city] ?? [] }; } },
+    User: { get: async () => ({ data: { kycTier: 'NIN', trustScore: 60 } }) },
+    Listing: { listingsByStorefront: async () => ({ data: [{ id: 'listing-1', active: true, title: 'Phone' }] }) },
+  } };
+  const lagos = await searchNearbyStorefronts(client, { city: 'Ikeja', state: 'Lagos', product: 'phone' });
+  assert.deepEqual(lagos.sellers.map(seller => seller.handle).sort(), ['caps-shop', 'city-shop']);
+  assert.equal(lagos.city, 'Ikeja');
+  const abuja = await searchNearbyStorefronts(client, { city: 'Wuse', state: 'FCT Abuja', product: 'phone' });
+  assert.deepEqual(abuja.sellers.map(seller => seller.handle), ['abuja-shop']);
+  asked.length = 0;
+  await searchNearbyStorefronts(client, { city: 'Lagos', state: 'Lagos', product: 'phone' });
+  assert.deepEqual(asked.sort(), ['LAGOS', 'Lagos', 'lagos']);
 });

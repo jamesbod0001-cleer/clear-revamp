@@ -16,6 +16,12 @@ export const dispatchActivityNotification = defineFunction({
         MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
         MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
         MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
+        WHATSAPP_NOTIFICATIONS_ENABLED: process.env.WHATSAPP_NOTIFICATIONS_ENABLED ?? 'false',
+        WA_TPL_UPDATE: process.env.WA_TPL_UPDATE ?? '',
+        WHATSAPP_PROVIDER: process.env.WHATSAPP_PROVIDER ?? 'meta',
+        WHATSAPP_TERMII_BASE_URL: process.env.WHATSAPP_TERMII_BASE_URL ?? '',
+        WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+        WHATSAPP_API_KEY: process.env.WHATSAPP_NOTIFICATIONS_ENABLED === 'true' ? secret('WHATSAPP_API_KEY') : '',
         PINPOINT_APP_ID: pinpointAppId(),
         PINPOINT_REGION: 'eu-west-1'
     }

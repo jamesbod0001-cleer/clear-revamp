@@ -16,9 +16,9 @@ const call = (action: string, payload: any, sub = 'buyer') =>
 beforeEach(() => {
   db.tables.clear();
   db.seed('User', { id: 'buyer', firstName: 'Ada', accountStatus: 'ACTIVE', lifetimeVolume: 0, reservedVolume: 0 });
-  db.seed('User', { id: 'seller', firstName: 'Tunde', accountStatus: 'ACTIVE', lifetimeVolume: 0, reservedVolume: 0 });
+  db.seed('User', { id: 'seller', firstName: 'Tunde', lastName: 'Bello', accountStatus: 'ACTIVE', lifetimeVolume: 0, reservedVolume: 0 });
   for (let i = 0; i < 5; i++) db.seed('PayoutDestination', { accountNumber: `999000000${i}`, bankCode: '058', userId: `someone-${i}` });
-  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '044', userId: 'seller', createdAt: '2026-11-01T00:00:00Z' });
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '044', userId: 'seller', accountName: 'Tunde Bello', createdAt: '2026-11-01T00:00:00Z' });
   db.seed('PaymentLink', { id: 'l', ownerId: 'seller', title: 'Phone', amount: 5000, active: true, category: 'physical_goods' });
 });
 
@@ -132,7 +132,7 @@ test('monthly service links start just one agreement per buyer and Nigeria month
   await assert.rejects(call('createAgreementFromLink', payload), /UNAVAILABLE/);
 });
 
-test('a payment confirmed after a retainer month ends starts a full refund once', async () => {
+test('a payment confirmed after a retainer month ends starts one refund, less the payment fee', async () => {
   const { settleFunding } = await import('../functions/shared/payment-settlement');
   const { refundBreakdown } = await import('../functions/shared/rules');
   db.seed('Agreement', {
@@ -145,10 +145,46 @@ test('a payment confirmed after a retainer month ends starts a full refund once'
   assert.equal(result.late, false);
   const retry = await settleFunding(db.client(), 'late-month', 'charge-month');
   assert.equal(retry.agreement.refundRequestedAt, result.agreement.refundRequestedAt);
-  assert.equal(refundBreakdown({ paid: 4284, gatewayFee: 84, reason: 'RETAINER_EXPIRED' }).refund, 4284);
+  // The buyer paid late: the payment fee is not returned, the same as their own cancellation, and no seller is charged.
+  const b = refundBreakdown({ paid: 4284, gatewayFee: 84, reason: 'RETAINER_EXPIRED' });
+  assert.deepEqual([b.refund, b.feeKept, b.recoverFromSeller], [4200, 84, 0]);
 });
 
 test('link checkout answers with the deal id only, never the seller’s bank details', async () => {
   const raw = JSON.parse(await Promise.resolve(handler({ identity: { sub: 'buyer' }, arguments: { action: 'createAgreementFromLink', payload: JSON.stringify({ linkId: 'l' }) } } as any, {} as any, () => {})) as string);
   assert.deepEqual(Object.keys(raw), ['id']);
+});
+
+test('a buyer blocked by the seller’s limit is told so without the seller’s figures, and the seller is told once', async () => {
+  const a = await call('createAgreementFromLink', { linkId: 'l' });
+  db.seed('User', { ...db.table('User').get('seller'), kycTier: 'PHONE', lifetimeVolume: 8000 });
+  db.seed('User', { ...db.table('User').get('buyer'), kycTier: 'NIN' });
+  const attempt = () => assertPayable(db.client(), db.table('Agreement').get(a.id), 'buyer');
+  await assert.rejects(attempt(), (e: Error) => e.name === 'SELLER_LIMIT_REACHED' && /^SELLER_LIMIT_REACHED\|The seller cannot take this payment yet\./.test(e.message) && !/₦|NIN/.test(e.message));
+  await assert.rejects(attempt(), /SELLER_LIMIT_REACHED/);
+  const told = db.rows('Activity').filter(r => r.userId === 'seller' && r.entityId === a.id);
+  assert.equal(told.length, 1);
+  assert.match(told[0].supportingText, /Verify your NIN/);
+  assert.equal(db.rows('Activity').filter(r => r.userId === 'buyer' && r.id === told[0].id).length, 0);
+});
+
+test('a buyer over their own limit still gets their own limit message', async () => {
+  const a = await call('createAgreementFromLink', { linkId: 'l' });
+  db.seed('User', { ...db.table('User').get('seller'), kycTier: 'NIN' });
+  db.seed('User', { ...db.table('User').get('buyer'), kycTier: 'PHONE', lifetimeVolume: 8000 });
+  await assert.rejects(assertPayable(db.client(), db.table('Agreement').get(a.id), 'buyer'), /LIMIT_EXCEEDED\|.*Verify your NIN to continue\./);
+});
+
+test('a payment link is saved as the product or service the seller chose, and the buyer’s deal follows it', async () => {
+  const service = await call('createPaymentLink', { title: 'Logo design', category: 'service_work' }, 'seller');
+  assert.equal(service.category, 'service_work');
+  const deal = await call('createAgreementFromLink', { linkId: service.id, amount: 20000, purpose: 'Logo for my shop' });
+  assert.equal(deal.category, 'service_work');
+  const goods = await call('createPaymentLink', { title: 'Ankara fabric', amount: 5000, category: 'physical_goods' }, 'seller');
+  assert.equal(goods.category, 'physical_goods');
+  const older = await call('createPaymentLink', { title: 'Old app link', amount: 5000 }, 'seller');
+  assert.equal(older.category, 'physical_goods', 'apps that send no choice keep making goods links');
+  await assert.rejects(call('createPaymentLink', { title: 'Odd', amount: 5000, category: 'crypto' }, 'seller'), /INVALID_CATEGORY/);
+  await assert.rejects(call('createPaymentLink', { title: 'Retainer', amount: 5000, monthlyRetainer: true, category: 'physical_goods' }, 'seller'), /INVALID_CATEGORY/);
+  await assert.rejects(call('createPaymentLink', { title: 'Coaching', amount: 5000, category: 'service_work', deliveryEnabled: true, pickup: {}, weightKg: 1 }, 'seller'), /COURIER_NOT_OFFERED/);
 });

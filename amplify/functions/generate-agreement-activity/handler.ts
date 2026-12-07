@@ -11,6 +11,7 @@ import type {Schema} from '../../data/resource';
 import {createActivityRecord} from '../shared/activity.utils';
 import {Logger} from "@aws-lambda-powertools/logger";
 import {formatCurrency} from "../shared/currency.utils";
+import {agreementActivityId, confirmReceiptText, deliveryNoticeAlreadySent, milestoneReleaseNotices, releaseNotices, sellerNeedsAgreementReleaseNotice} from '../shared/agreement-activity';
 
 const logger = new Logger({serviceName: "generate-agreement-activity"});
 const {resourceConfig, libraryOptions} = await getAmplifyDataClientConfig(env);
@@ -82,7 +83,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                             text,
                             newItem.id,
                             amountOverride || formattedAmount,
-                            descriptionOverride || description
+                            descriptionOverride || description,
+                            agreementActivityId(record.eventID, userId, type, heading, descriptionOverride)
                         );
                     }
                 };
@@ -91,8 +93,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                     const retainer = newItem.cancelReason === 'RETAINER_EXPIRED';
                     await notify(senderId, retainer ? 'Retainer month ended' : 'Appointment already started',
                         retainer
-                            ? 'Your payment was confirmed after the retainer month ended. Cleer will return your full payment.'
-                            : 'Your payment was confirmed too late for the appointment. Cleer will return your full payment.',
+                            ? 'Your payment was confirmed after the retainer month ended. Cleer will return your money, less the payment fee, which can’t be refunded.'
+                            : 'Your payment was confirmed too late for the appointment. Cleer will return your money, less the payment fee, which can’t be refunded.',
                         'PAYMENT');
                 }
 
@@ -121,6 +123,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                             await notify(recipientId, 'Check your payment in Cleer', 'Open the agreement in Cleer. Do not ship until Cleer shows Funded.', 'PAYMENT');
                             break;
                         case 'REJECTED':
+                            // declineInvitation already told the buyer, with the seller's reason.
+                            if (newItem.statusReason === 'DECLINED') break;
                             if (await wasFundedBeforeCancellation(client, oldItem)) {
                                 await notify(initiatorId, 'Agreement Declined', 'This agreement has been declined. Your refund is being processed.');
                             } else {
@@ -132,6 +136,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                             if (expiredPayment) break;
                             if (newItem.cancelReason === 'STOCK_UNAVAILABLE') {
                                 await notify(senderId, 'Item sold out', 'We received your payment, but the item sold out. Cleer will return your full payment.', 'PAYMENT');
+                                // The shop took a paid order it could not fill, so the spent payment fee is the shop's to carry.
+                                await notify(recipientId, 'Item sold out', 'A buyer paid for an item you no longer had in stock. They get all their money back. The 2% payment fee will be taken from your next payout. Keep your stock count up to date.', 'PAYMENT');
                             } else if (await wasFundedBeforeCancellation(client, oldItem)) {
                                 await notify(initiatorId, 'Agreement Cancelled', 'You cancelled this agreement. Your refund is being processed.');
                             } else {
@@ -156,9 +162,11 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         switch (newStatus) {
                             case 'FUNDED':
                                 await notify(initiatorId, 'Check your payment in Cleer', 'Open the agreement in Cleer. Do not ship until Cleer shows Funded.', 'PAYMENT');
-                                await notify(senderId, 'Funds Secured', 'Your funds have been securely locked in escrow.', 'PAYMENT');
+                                await notify(senderId, 'Funds Secured', 'Your funds have been securely locked held by Cleer.', 'PAYMENT');
                                 break;
                             case 'REJECTED':
+                                // declineInvitation already told the seller, with the buyer's reason.
+                                if (newItem.statusReason === 'DECLINED') break;
                                 await notify(initiatorId, 'Agreement Declined', 'This payment request was declined.');
                                 await notify(senderId, 'Agreement Declined', 'You have declined this payment request.');
                                 break;
@@ -214,7 +222,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         case 'READY_FOR_RELEASE':
                             if (!isSystemUpdate) {
                                 if (newItem.category === 'physical_goods') {
-                                    await notify(senderId, 'Confirm Item Received', "Confirm receipt once you've received your item. You'll have 2 hours to report any issues after delivery.", 'AGREEMENT');
+                                    if (!deliveryNoticeAlreadySent(newItem, oldItem)) await notify(senderId, 'Confirm Item Received', confirmReceiptText, 'AGREEMENT');
                                     await notify(recipientId, 'Awaiting Buyer Confirmation', 'Waiting for the buyer to confirm receipt of the item.', 'AGREEMENT');
                                 } else {
                                     await notify(senderId, 'Approve Payment Release', 'The provider has marked this service as completed. Confirm completion to release the payment.', 'AGREEMENT');
@@ -228,12 +236,10 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                                 await notify(senderId, 'Booking cancelled', 'Cleer is processing your refund of 70% of the booking price.', 'PAYMENT');
                                 break;
                             }
-                            if (newItem.category === 'physical_goods') {
-                                await notify(senderId, 'Release Initiated', 'You confirmed receipt of the item. Funds will be released in 2 hours.', 'PAYMENT');
-                                await notify(recipientId, 'Item Received', 'The buyer confirmed receipt! Funds will be released to your payout destination in 2 hours.', 'PAYMENT');
-                            } else {
-                                await notify(senderId, 'Release Initiated', 'You approved the payment. Funds will be released in 2 hours.', 'PAYMENT');
-                                await notify(recipientId, 'Payment Approved', 'The client approved the payment! Funds will be released to your payout destination in 2 hours.', 'PAYMENT');
+                            const release = releaseNotices(newItem, oldItem, Date.now());
+                            if (release) {
+                                await notify(senderId, release.buyer.heading, release.buyer.text, 'PAYMENT');
+                                await notify(recipientId, release.seller.heading, release.seller.text, 'PAYMENT');
                             }
                             break;
 
@@ -242,7 +248,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                             if (!await sendCompletionFollowup(client, newItem)) {
                                 await notify(senderId, 'Agreement Completed', 'The agreement has been successfully completed.', 'AGREEMENT');
                             }
-                            await notify(recipientId, 'Funds Released', 'The funds have been successfully released to your payout destination.', 'PAYMENT');
+                            if (sellerNeedsAgreementReleaseNotice(newItem, oldItem)) await notify(recipientId, 'Funds Released', 'The funds have been successfully released to your payout destination.', 'PAYMENT');
                             break;
 
                         case 'DISPUTED':
@@ -287,8 +293,11 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                                 break;
 
                             case 'PROCESSING_RELEASE':
-                                await notify(senderId, 'Release Initiated', `You approved payment for ${milestoneName}. Funds will be released in 2 hours.`, 'PAYMENT', formattedMilestoneAmount, milestoneName);
-                                await notify(recipientId, 'Payment Approved', `The client approved ${milestoneName}! Funds will be released in 2 hours.`, 'PAYMENT', formattedMilestoneAmount, milestoneName);
+                                const milestoneRelease = milestoneReleaseNotices(newItem, milestoneName);
+                                if (milestoneRelease) {
+                                    await notify(senderId, milestoneRelease.buyer.heading, milestoneRelease.buyer.text, 'PAYMENT', formattedMilestoneAmount, milestoneName);
+                                    await notify(recipientId, milestoneRelease.seller.heading, milestoneRelease.seller.text, 'PAYMENT', formattedMilestoneAmount, milestoneName);
+                                }
                                 break;
 
                             case 'RELEASED':

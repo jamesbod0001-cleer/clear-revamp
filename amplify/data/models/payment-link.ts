@@ -12,6 +12,10 @@ export const PaymentLink = a.model({
   amount: a.float(),                 // null = buyer enters amount (min ₦100)
   category: a.string(),
   monthlyRetainer: a.boolean(),
+  // Courier delivery on a fixed-price link: where it is collected from and how heavy it is packed. Owner-only like the rest.
+  deliveryEnabled: a.boolean(),
+  pickupPlace: a.json(),
+  weightKg: a.float(),
   active: a.boolean().default(true),
   views: a.integer().default(0),
   paidCount: a.integer().default(0),

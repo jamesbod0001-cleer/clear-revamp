@@ -28,22 +28,28 @@ export interface MessagingProvider {
 
 const toE164 = (p: string) => p.startsWith('+') ? p : p.startsWith('0') ? `+234${p.slice(1)}` : `+${p}`;
 
+/** The mock writes message text (codes included) to the log and sends nothing: never acceptable with live money. */
+const mockOnlyOutsideLive = () => { if (process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod') throw new Error('MESSAGING_NOT_CONFIGURED'); };
+
 /** Africa's Talking-style form payloads (sessionId, phoneNumber, text). Works as a template for others. */
 class FormMessaging implements MessagingProvider {
   constructor(public name: string, private apiKey: string, private username: string, private senderId: string) {}
   async sendSms(to: string, body: string) {
     body = cleerSmsBody(body);
-    if (this.name === 'mock') { console.log('[SMS mock]', to, body); return; }
-    // TODO(vendor): POST to the SMS endpoint with this.apiKey / this.username / this.senderId.
-    const res = await fetch(process.env.MESSAGING_SMS_URL!, {
+    if (this.name === 'mock') { mockOnlyOutsideLive(); console.log('[SMS mock]', to, body); return; }
+    // Generic JSON vendor: used for any MESSAGING_PROVIDER name without its own class. A mistyped name lands here
+    // too, so with no endpoint set it fails with a clear reason instead of posting to nowhere.
+    if (!process.env.MESSAGING_SMS_URL) throw new Error('MESSAGING_NOT_CONFIGURED');
+    const res = await fetch(process.env.MESSAGING_SMS_URL, {
       method: 'POST', headers: { 'Content-Type': 'application/json', apiKey: this.apiKey },
       body: JSON.stringify({ username: this.username, to, from: this.senderId, message: body, sms: body, api_key: this.apiKey }),
     });
     if (!res.ok) throw new Error(`SMS failed ${res.status}`);
   }
   async callWithMessage(to: string, tts: string) {
-    if (this.name === 'mock') { console.log('[VOICE mock]', to, tts); return; }
-    const res = await fetch(process.env.MESSAGING_VOICE_URL!, { method: 'POST', headers: { 'Content-Type': 'application/json', apiKey: this.apiKey }, body: JSON.stringify({ to, text: tts, api_key: this.apiKey }) });
+    if (this.name === 'mock') { mockOnlyOutsideLive(); console.log('[VOICE mock]', to, tts); return; }
+    if (!process.env.MESSAGING_VOICE_URL) throw new Error('MESSAGING_NOT_CONFIGURED');
+    const res = await fetch(process.env.MESSAGING_VOICE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apiKey: this.apiKey }, body: JSON.stringify({ to, text: tts, api_key: this.apiKey }) });
     if (!res.ok) throw new Error(`Voice failed ${res.status}`);
   }
   verifyInbound(h: Record<string, string | undefined>, _raw?: string, q?: Record<string, string | undefined>) {

@@ -1,3 +1,4 @@
+import { RULES } from './rules';
 // What the app may ask for. The gateway only ever writes the fields named here.
 
 type Row = Record<string, any>;
@@ -7,7 +8,7 @@ const MILESTONE_CREATE_FIELDS = ['id', 'order', 'name', 'amount', 'currency', 'e
 
 const pick = (input: Row, fields: string[]) => Object.fromEntries(fields.filter((f) => input[f] !== undefined && input[f] !== null).map((f) => [f, input[f]]));
 
-export const transactionCreateInput = (input: Row, callerId: string): Row => ({ ...pick(input, TRANSACTION_CREATE_FIELDS), status: 'PENDING', owner: callerId });
+export const transactionCreateInput = (input: Row, callerId: string): Row => ({ ...pick(input, TRANSACTION_CREATE_FIELDS), status: 'PENDING', owner: callerId, lastUpdatedBy: callerId });
 
 export const milestoneCreateInput = (input: Row, participants: string[]): Row => ({ ...pick(input, MILESTONE_CREATE_FIELDS), status: 'PENDING', participants });
 
@@ -24,7 +25,7 @@ export function deliveryRoleRefusal(input: Row, stored: Row, callerIsSeller: boo
     return null;
 }
 
-const RELEASE_COOL_OFF_MS = 2 * 3_600_000;
+const RELEASE_COOL_OFF_MS = RULES.release.coolOffMs;
 
 /** Fields written for an agreement update. Release time is the server's, never the phone's clock. */
 export function agreementPatch(input: Row, stored: Row, nowMs: number): Row {

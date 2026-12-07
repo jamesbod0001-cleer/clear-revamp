@@ -31,6 +31,7 @@ export const Transaction = a.model({
     // Declared explicitly: with owner access limited to read, Amplify otherwise drops `owner` from CreateTransactionInput,
     // and every backend create (bank transfer, USSD, card) then fails. Only backend functions write it; owners can only read.
     owner: a.string(),
+    lastUpdatedBy: a.string(),
 
     agreement: a.belongsTo('Agreement', 'agreementId'),
     refunds: a.hasMany('Refund', 'transactionId'),

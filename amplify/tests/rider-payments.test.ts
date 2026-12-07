@@ -111,13 +111,25 @@ test('once funded, the shipment is booked and the rider can deliver; fee release
   assert.ok(db.table('Agreement').get(feeId)!.releaseEligibleAt);
 });
 
-test('a disputed item keeps the rider fee held', async () => {
+test('once the buyer’s code is accepted the rider is paid, even if the item is disputed or the seller’s payout is held', async () => {
   const { token } = await assignWithFee();
   await riderAccepts(token);
   fund();
   const s = db.rows('Shipment')[0], feeId = riderFeeId(s.id);
   db.seed('Shipment', { ...s, status: 'DELIVERED' });
   db.seed('DeliveryEvent', { id: 'e1', shipmentId: s.id, agreementId: 'a', type: 'CODE_CONFIRMED', occurredAt: new Date().toISOString() });
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'DISPUTED', payoutHold: true, payoutHoldReason: 'NAME_MISMATCH', activeShipmentId: s.id });
+  await advanceRiderFees(db.client());
+  assert.equal(db.table('Agreement').get(feeId)!.status, 'PROCESSING_RELEASE');
+});
+
+test('without the code, a disputed item keeps the rider fee held', async () => {
+  const { token } = await assignWithFee();
+  await riderAccepts(token);
+  fund();
+  const s = db.rows('Shipment')[0], feeId = riderFeeId(s.id);
+  db.seed('Shipment', { ...s, status: 'CONFIRMED' });
+  db.seed('DeliveryEvent', { id: 'e1', shipmentId: s.id, agreementId: 'a', type: 'BUYER_CONFIRMED', actorId: db.table('Agreement').get('a')!.senderId, occurredAt: new Date().toISOString() });
   db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'DISPUTED', activeShipmentId: s.id });
   await advanceRiderFees(db.client());
   assert.equal(db.table('Agreement').get(feeId)!.status, 'FUNDED');
@@ -224,4 +236,73 @@ test('verified registered rider is selected by phone without an internal account
  const {out}=await assignWithFee();
  assert.equal(out.shipment.riderUserId,'registered-rider');
  assert.equal(db.table('Agreement').get(out.riderPayment.id)!.recipientId,'registered-rider');
+});
+
+test('a rider who brought an undeliverable parcel back to the seller is paid for the trip', async () => {
+  const { token } = await assignWithFee();
+  await riderAccepts(token);
+  fund();
+  const s = db.rows('Shipment')[0], feeId = riderFeeId(s.id);
+  db.seed('Shipment', { ...s, status: 'RETURNED' });
+  db.seed('DeliveryEvent', { id: 'e1', shipmentId: s.id, agreementId: 'a', type: 'PICKED_UP', occurredAt: new Date().toISOString() });
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, autoReleaseBlocked: true, autoReleaseBlockReason: 'DELIVERY_FAILED', activeShipmentId: s.id });
+  await advanceRiderFees(db.client());
+  assert.equal(db.table('Agreement').get(feeId)!.status, 'PROCESSING_RELEASE');
+});
+
+test('the rider accepts with one tap, picks up once paid, and adds ID and bank only after delivery; the fee waits for it', async () => {
+  const sms: string[] = [];
+  const log = console.log; console.log = (...args: any[]) => { if (args[0] === '[SMS mock]') sms.push(String(args[2])); };
+  try {
+    const { token } = await assignWithFee();
+    // No ID, no bank: just accept.
+    await riderWebAction(db.client(), { riderToken: token, action: 'acceptFee', acceptFee: true }, apply, deps());
+    const s = db.rows('Shipment')[0], feeId = riderFeeId(s.id);
+    assert.equal(db.table('Agreement').get(feeId)!.status, 'AWAITING_FUNDING');
+    assert.equal(db.table('Agreement').get(feeId)!.recipientAccountNumber, 'PENDING');
+    fund();
+    const booked = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, deps());
+    assert.equal(booked.status, 'BOOKED', 'pickup unlocked without any ID or bank');
+    assert.equal(booked.payment.bankDue, false, 'the bank is not asked before delivery');
+    // Delivered with the buyer's code: the fee is earned but waits for the rider's bank; the rider is texted a link.
+    db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'IN_PROGRESS', activeShipmentId: s.id });
+    db.seed('Shipment', { ...db.table('Shipment').get(s.id)!, status: 'DELIVERED' });
+    db.seed('DeliveryEvent', { id: 'e1', shipmentId: s.id, agreementId: 'a', type: 'CODE_CONFIRMED', occurredAt: new Date().toISOString() });
+    await advanceRiderFees(db.client());
+    await advanceRiderFees(db.client());
+    assert.equal(db.table('Agreement').get(feeId)!.status, 'READY_FOR_RELEASE', 'not paid out without a bank');
+    assert.equal(sms.filter(t => /Add your bank/.test(t)).length, 1, 'one reminder, not one per sweep');
+    const seller = await call('get', {}, 'seller');
+    assert.equal(seller.riderPayment.waitingForRiderBank, true);
+    assert.equal(JSON.stringify(seller.riderPayment).includes('0123456789'), false);
+    // Even after the item deal closes, the rider can still add the bank on the page.
+    db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'RELEASED' });
+    const done = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, deps());
+    assert.equal(done.payment.bankDue, true);
+    await riderAccepts(token);
+    assert.equal(db.table('Agreement').get(feeId)!.recipientAccountNumber, '0123456789');
+    await advanceRiderFees(db.client());
+    assert.equal(db.table('Agreement').get(feeId)!.status, 'PROCESSING_RELEASE');
+    // The account is set once; a second one can't re-point the fee.
+    await assert.rejects(riderWebAction(db.client(), { riderToken: token, action: 'payee', bankCode: '058', accountNumber: '0000000001', idType: 'NIN', identifier: '12345678901', selfie }, apply, deps()), /PAYEE_LOCKED|NOT_ACTIVE/);
+  } finally { console.log = log; }
+});
+
+test('a rider who never adds a bank is reminded at 3 and 14 days and staff are asked at 30; the fee is never returned for it', async () => {
+  const { chaseRiderBank } = await import('../functions/shared/rider-payments');
+  db.seed('Shipment', { id: 's9', agreementId: 'a', method: 'RIDER', status: 'DELIVERED', riderPhone: phone, riderRef: 'K7P2QX' });
+  const day = 86_400_000, start = Date.now() - 31 * day;
+  db.seed('Agreement', { id: 'f9', serviceKind: 'RIDER_DELIVERY', status: 'READY_FOR_RELEASE', amount: 1500, deliveryShipmentId: 's9', recipientId: rider, recipientAccountNumber: 'PENDING', releaseEligibleAt: new Date(start).toISOString() });
+  await chaseRiderBank(db.client(), db.table('Agreement').get('f9'), start + 31 * day);
+  const f = db.table('Agreement').get('f9')!;
+  assert.deepEqual([...f.remindersSent].sort(), ['RIDER_BANK_0', 'RIDER_BANK_14', 'RIDER_BANK_3', 'RIDER_BANK_STAFF']);
+  assert.equal(f.status, 'READY_FOR_RELEASE');
+  assert.equal(db.rows('ExceptionCase').length, 1);
+  await chaseRiderBank(db.client(), f, start + 32 * day);
+  assert.equal(db.rows('ExceptionCase').length, 1, 'staff asked once');
+});
+
+test('a rider drop-off with extra fields (phone, postcode…) is cut down to what is stored instead of failing', async () => {
+  const out = await call('assignRider', { name: 'Ada', phone: '+2348035557777', phoneType: 'SMART', dropoff: { name: 'Tolu', address: '5 Bode Thomas St', state: 'Lagos', phone: '+2348000000001', postcode: '101283', lat: 6.5 } });
+  assert.deepEqual(db.table('Shipment').get(out.shipment.id)!.dropoff, { name: 'Tolu', address: '5 Bode Thomas St', state: 'Lagos', lat: 6.5 });
 });

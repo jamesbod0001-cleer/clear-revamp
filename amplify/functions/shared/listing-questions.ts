@@ -81,7 +81,7 @@ export async function sellerQuestions(client: any, sub: string) {
 /** Public: answered, visible questions with the asker's first name only. */
 export async function publicQuestions(client: any, listingId: unknown) {
   const id = String(listingId ?? '');
-  if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) return [];
+  if (!/^[A-Za-z0-9-]{8,80}$/.test(id)) return [];
   const { data } = await client.models.ListingQuestion.questionsByListing({ listingId: id }, { sortDirection: 'DESC', limit: 100 });
   const shown = (data ?? []).filter((q: any) => q.answer && !q.hidden).slice(0, QUESTION_LIMITS.publicShown);
   return Promise.all(shown.map(async (q: any) => ({

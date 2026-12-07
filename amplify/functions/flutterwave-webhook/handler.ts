@@ -9,6 +9,7 @@ import * as crypto from 'crypto';
 import * as flw from '../shared/flutterwave.client';
 import * as db from './db.utils';
 import { evaluateCharge } from '../shared/funding-check';
+import { fundingTarget } from '../shared/level-perks';
 
 const safeEqual = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); };
 
@@ -106,7 +107,7 @@ async function processCharge(data: any, isV3Event: boolean) {
     if (flwStatus === 'succeeded' || flwStatus === 'successful') {
         const agreement = await db.getAgreement(transaction.agreementId);
         const check = agreement
-            ? evaluateCharge(verification.data, agreement, transaction.reference)
+            ? evaluateCharge(verification.data, agreement, transaction.reference, fundingTarget(agreement))
             : { ok: false as const, reason: 'AGREEMENT_NOT_FOUND' };
         if (!agreement || !check.ok) {
             const reason = check.ok ? 'UNKNOWN' : check.reason;
@@ -134,7 +135,6 @@ async function processCharge(data: any, isV3Event: boolean) {
             appFee,
             actualChargeId
         );
-        await db.refundWaivedFee(agreement, verification.data?.amount);
         // v7: start the delivery clock (buyer can cancel for non-delivery at deliverBy + 48h).
         // Funding clocks and milestone initialization are part of retryable settlement.
 

@@ -8,16 +8,18 @@ export const logger = new Logger({
 export async function logStatusChange(
     client: any,
     entityId: string,
-    entityType: 'AGREEMENT' | 'MILESTONE' | 'DISPUTE',
-    context: 'CORE_STATUS' | 'DELIVERY_STATUS',
+    entityType: 'AGREEMENT' | 'MILESTONE' | 'DISPUTE' | 'TRANSACTION' | 'PAYOUT' | 'REFUND',
+    context: 'CORE_STATUS' | 'DELIVERY_STATUS' | 'LEGACY_SNAPSHOT',
     oldStatus: string | null,
     newStatus: string,
     changedBy: string,
     participants: string[] = [],
+    historyId?: string,
 ) {
     logger.info(`Creating status history for ${entityType} [${context}]`, { entityId, oldStatus, newStatus });
 
-    const { data, errors } = await client.models.StatusHistory.create({
+    const history = {
+        ...(historyId ? { id: historyId } : {}),
         entityId,
         entityType,
         context,
@@ -25,11 +27,25 @@ export async function logStatusChange(
         newStatus,
         changedBy,
         participants: participants.filter(Boolean),
-    });
+    };
+    const { data, errors } = await client.models.StatusHistory.create(history);
 
-    if (errors) {
+    if (errors?.length || !data) {
+        if (historyId) {
+            const existing = await client.models.StatusHistory.get({ id: historyId });
+            if (!existing.errors?.length && existing.data &&
+                existing.data.entityId === history.entityId &&
+                existing.data.entityType === history.entityType &&
+                existing.data.context === history.context &&
+                existing.data.oldStatus === history.oldStatus &&
+                existing.data.newStatus === history.newStatus &&
+                existing.data.changedBy === history.changedBy &&
+                JSON.stringify(existing.data.participants ?? []) === JSON.stringify(history.participants)) {
+                return existing.data;
+            }
+        }
         logger.error('AppSync rejected the creation (GraphQL Error)', { errors });
-        throw new Error('Failed to create StatusHistory record'); // Throwing ensures batchItemFailures catches it
+        throw new Error('Failed to create StatusHistory record');
     }
 
     logger.info('Successfully created StatusHistory record via AppSync', { historyId: data?.id });

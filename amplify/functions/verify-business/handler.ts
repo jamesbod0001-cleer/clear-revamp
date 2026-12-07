@@ -17,7 +17,7 @@ const client = generateClient<Schema>();
 
 async function checkProvider<T>(operation: (provider: IdentityProvider) => Promise<T>) {
   try { return await operation(await getIdentityProvider()); }
-  catch (error) { identityProviderFailure(error, (code, status) => logger.error(code, { status })); }
+  catch (error) { identityProviderFailure(error, (code, status, detail) => logger.error(code, { status, detail })); }
 }
 
 /** Handles CAC lookup/submission and a non-money-moving Dojah sandbox bank-name check. */
@@ -46,6 +46,7 @@ export const handler = async (event: any) => {
   if (!['BN', 'RC'].includes(type) || !/^\d{4,8}$/.test(number)) fail('INVALID_NUMBER', 'Enter a valid BN or RC number.');
   if (event.fieldName === 'lookupBusiness') {
     const cac = await checkProvider(provider => provider.lookupCac(type, number));
+    if (cac.found && cac.status?.trim().toUpperCase() !== 'ACTIVE') fail('INACTIVE', 'This business is not active on the CAC register.');
     return { found: cac.found, registeredName: cac.name, registryStatus: cac.status, type, number };
   }
 

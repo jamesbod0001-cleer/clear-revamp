@@ -13,7 +13,7 @@ export function whatsappChallenge(query: Record<string, string | undefined>, tok
       !equal(query['hub.verify_token'] ?? '', token) || !/^\d{1,100}$/.test(query['hub.challenge'] ?? '')) return null;
   return query['hub.challenge']!;
 }
-export interface WhatsAppInbound { id: string; accountId: string; phoneId: string; address: string; name: string; text: string; at: string }
+export interface WhatsAppInbound { id: string; accountId: string; phoneId: string; address: string; name: string; text: string; at: string; choiceId?: string }
 export interface WhatsAppStatus { id: string; providerId: string; phoneId: string; address: string; status: 'SENT' | 'DELIVERED' | 'READ' | 'FAILED'; at: string }
 function timestamp(value: unknown, now: number) {
   const n = typeof value === 'string' && /^\d{1,12}$/.test(value) ? Number(value) * 1000 : NaN;

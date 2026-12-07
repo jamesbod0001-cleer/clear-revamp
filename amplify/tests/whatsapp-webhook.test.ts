@@ -9,7 +9,7 @@ let captured: any[] = [], fail = false;
 const secret = 's'.repeat(32);
 beforeEach(() => {
   process.env.WHATSAPP_WEBHOOK_ENABLED = 'true'; process.env.WHATSAPP_META_APP_SECRET = secret;
-  process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN = secret;
+  process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN = secret; delete process.env.WHATSAPP_PROVIDER;
   process.env.WHATSAPP_BUSINESS_ACCOUNT_ID = '654321'; process.env.WHATSAPP_PHONE_NUMBER_ID = '123456';
   captured = []; fail = false;
   WhatsAppSupportStore.prototype.inbound = async m => { captured.push(m); if (fail) throw new Error('private details'); };
@@ -42,4 +42,17 @@ test('persistence failure requests a Meta retry and never exposes the error cont
   fail = true;
   const response = await invoke(post(payload()));
   assert.equal(response.statusCode, 503); assert.doesNotMatch(response.body, /private details/);
+});
+test('Termii webhook needs the URL token, has no Meta signature and stores the customer message', async () => {
+  process.env.WHATSAPP_PROVIDER = 'termii'; process.env.WHATSAPP_BUSINESS_ACCOUNT_ID = 'termii';
+  process.env.WHATSAPP_PHONE_NUMBER_ID = '01a232a3-99ac-7321-a8d9-dc67bee447f9';
+  const body = JSON.stringify({ type: 'inbound', message_id: 'm1', receiver: process.env.WHATSAPP_PHONE_NUMBER_ID, sender: '2348021234567',
+    message: 'Need help', received_at: new Date().toISOString(), channel: 'whatsapp' });
+  const event = (token?: string) => ({ requestContext: { http: { method: 'POST' } }, headers: {}, body, isBase64Encoded: false,
+    queryStringParameters: token ? { token } : undefined });
+  assert.equal((await invoke(event())).statusCode, 401);
+  assert.equal((await invoke(event('wrong'))).statusCode, 401);
+  assert.equal(captured.length, 0);
+  assert.equal((await invoke(event(secret))).statusCode, 200);
+  assert.deepEqual(captured.map(m => [m.id, m.address, m.accountId, m.text]), [['termii:m1', '+2348021234567', 'termii', 'Need help']]);
 });

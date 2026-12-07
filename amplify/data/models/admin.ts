@@ -11,6 +11,7 @@ export const StaffMember = a.model({
   skills: a.string().array(),
   refundLimit: a.float(),           // max ₦ this person can refund without a second approver
   shift: a.string(),
+  timeZone: a.string(), // IANA zone the shift is read in, e.g. America/New_York. Empty = Africa/Lagos.
   permissionOverrides: a.json(),    // { "<permission>": true|false }
   customerUserId: a.id(),           // employee's customer account, linked by a different authorized reviewer
   deviceInstallationHash: a.string(),
@@ -68,7 +69,7 @@ export const ApprovalRequest = a.model({
 ]).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 export const ExceptionCase = a.model({
-  kind: a.enum(['ACCOUNT_TAKEOVER', 'IDENTITY_LIVENESS_FAILED', 'PAYOUT_FAILED', 'CHARGEBACK', 'DUPLICATE_ACCOUNT', 'NAME_MISMATCH', 'COURIER_LOST', 'LATE_CLAIM', 'SILENT_BUYER', 'LIMIT_BREACH', 'SUSPICIOUS_LINK', 'INSIDER_RISK', 'CANCEL_REVIEW', 'UNAUTHORISED_CANCEL', 'FEE_RECOVERY', 'DATA_EXPORT', 'OTHER']),
+  kind: a.enum(['ACCOUNT_TAKEOVER', 'IDENTITY_LIVENESS_FAILED', 'PAYOUT_FAILED', 'CHARGEBACK', 'DUPLICATE_ACCOUNT', 'NAME_MISMATCH', 'COURIER_LOST', 'DELIVERY_BOOKING', 'COURIER_WALLET_LOW', 'LATE_CLAIM', 'SILENT_BUYER', 'LIMIT_BREACH', 'SUSPICIOUS_LINK', 'INSIDER_RISK', 'CANCEL_REVIEW', 'RETURN_REVIEW', 'UNAUTHORISED_CANCEL', 'FEE_RECOVERY', 'DATA_EXPORT', 'OTHER']),
   severity: a.enum(['LOW', 'MEDIUM', 'HIGH']),
   status: a.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED']),
   userId: a.id(),

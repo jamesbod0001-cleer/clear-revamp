@@ -49,3 +49,11 @@ test('asking is limited per listing and per day', async () => {
   db.tables.delete('ListingQuestion');
   await assert.rejects(askQuestion(client, 'buyer', { listingId: 'listing-0001', question: 'Any more stock?' }, now, async () => false), /TOO_MANY/);
 });
+
+test('answered questions on an appointment listing are public too', async () => {
+  const bookingId = `BOOKING-${'a1'.repeat(32)}`;
+  db.seed('Listing', { id: bookingId, storefrontId: 'st', ownerId: 'seller', title: 'Braiding, 2pm', active: true });
+  const { id } = await askQuestion(client, 'buyer', { listingId: bookingId, question: 'Do you bring the extensions?' }, now, allow);
+  await answerQuestion(client, 'seller', { id, answer: 'Yes, they are included.' }, now);
+  assert.deepEqual((await publicQuestions(client, bookingId)).map(q => q.answer), ['Yes, they are included.']);
+});

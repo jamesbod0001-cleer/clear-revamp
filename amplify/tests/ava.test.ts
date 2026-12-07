@@ -81,10 +81,46 @@ test('prompt injection never reaches the model', async () => {
   assert.ok(r.reply.length > 0);
 });
 
-test('an unsafe reply is replaced', async () => {
+test('an unsafe reply is replaced and a person is asked to answer', async () => {
   claude(() => say('Good news, your funds have been released.'));
   const r: any = await ask('where is my money');
   assert.doesNotMatch(r.reply, /have been released/);
+  assert.doesNotMatch(r.reply, /Talk to a person/);
+  assert.equal(r.handoff, true);
+  assert.equal(db.table('SupportThread').get('t1')!.status, 'WAITING_HUMAN');
+});
+
+test('Ava may state a release she has just read from the user\'s own agreement, and may warn against paying outside', async () => {
+  db.seed('Agreement', { id: 'a3', shortCode: 'DONE1', senderId: 'x', recipientId: 'me', status: 'RELEASED', amount: 7000, participants: ['me', 'x'] });
+  claude((_req, n) => n === 0 ? use('get_agreement', { code: 'DONE1' }) : say('The funds were released to you. Never pay outside Cleer.'));
+  const r: any = await ask('has DONE1 paid out');
+  assert.equal(r.reply, 'The funds were released to you. Never pay outside Cleer.');
+  assert.equal(r.handoff, false);
+});
+
+test('Ava lists the user\'s open agreements on both sides, and is told when they could not be loaded', async () => {
+  db.seed('Agreement', { id: 'a4', shortCode: 'SELL1', senderId: 'x', recipientId: 'me', status: 'FUNDED', amount: 100, participants: ['me', 'x'] });
+  const results: string[] = [];
+  const script = () => claude((req, n) => { if (n === 0) return use('list_my_agreements', {}); results.push(req.messages.at(-1).content[0].content); return say('done'); });
+  script(); await ask('what deals do I have');
+  assert.match(results[0], /MINE1/); assert.match(results[0], /SELL1/); assert.doesNotMatch(results[0], /THEIRS/);
+  const client = (globalThis as any).__fakeClient, models = client.models;
+  client.models = new Proxy({}, { get: (_t, name: string) => name === 'Agreement' ? new Proxy(models.Agreement, { get: (t, p: string) => p === 'list' ? async () => ({ data: null, errors: [{ message: 'down' }] }) : t[p] }) : models[name] });
+  script(); try { await ask('what deals do I have'); } finally { client.models = models; }
+  assert.match(results[1], /could not be loaded/);
+  assert.doesNotMatch(results[1], /"agreements":\[\]/);
+});
+
+test('writing in a chat archived while idle brings it back as the current chat', async () => {
+  db.seed('SupportThread', { id: 't1', userId: 'me', status: 'AI', participants: ['me'], archivedAt: '2026-12-01T10:00:00.000Z' });
+  claude(() => say('Here to help.'));
+  await ask('are you there');
+  assert.equal(db.table('SupportThread').get('t1')!.archivedAt, null);
+});
+
+test('the in-app assistant refuses a WhatsApp thread', async () => {
+  db.seed('SupportThread', { id: 't1', userId: 'me', status: 'AI', channel: 'WHATSAPP', participants: [] });
+  await assert.rejects(ask('hi'), /NOT_FOUND/);
 });
 
 test('if Bedrock fails, the knowledge base answers', async () => {

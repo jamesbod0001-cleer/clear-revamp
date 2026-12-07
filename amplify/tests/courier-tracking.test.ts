@@ -61,8 +61,13 @@ test('Shipbubble quotes use parcel dimensions and only advertise naira rates', a
   const realFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = realFetch; });
   const calls: any[] = [];
+  let categoryLookups = 0;
+  const savedCategory = process.env.SHIPBUBBLE_CATEGORY_ID;
+  t.after(() => { if (savedCategory === undefined) delete process.env.SHIPBUBBLE_CATEGORY_ID; else process.env.SHIPBUBBLE_CATEGORY_ID = savedCategory; });
+  delete process.env.SHIPBUBBLE_CATEGORY_ID;
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     if (url.endsWith('/address/validate')) return Response.json({ data: { address_code: 123 } });
+    if (url.endsWith('/labels/categories')) { categoryLookups++; return Response.json({ data: [{ category_id: 7, category: 'Electronics and gadgets' }, { category_id: 9, category: 'Others' }] }); }
     calls.push(JSON.parse(String(init?.body)));
     return Response.json({ data: { request_token: 'req', couriers: [
       { currency: 'NGN', total: 1200, courier_id: 4, courier_name: 'Standard', service_code: 'standard' },
@@ -74,4 +79,36 @@ test('Shipbubble quotes use parcel dimensions and only advertise naira rates', a
   const rates = await courier.quote({ name: 'Ikeja' }, { name: 'Yaba' }, 2, 15000, size);
   assert.deepEqual(calls[0].package_dimension, size);
   assert.deepEqual(rates.map(r => [r.price, r.quoteId]), [[1200, 'req|standard|4']]);
+  // With no category set, Shipbubble's own general category is looked up once and reused.
+  assert.equal(calls[0].category_id, 9);
+  await courier.quote({ name: 'Ikeja' }, { name: 'Yaba' }, 2, 15000, size);
+  assert.equal(categoryLookups, 1);
+  // No parcel size given (missing or empty): a typical carton is sent, because Shipbubble refuses a price without one.
+  await courier.quote({ name: 'Ikeja' }, { name: 'Yaba' }, 2, 15000, null);
+  assert.deepEqual(calls.at(-1).package_dimension, { length: 30, width: 20, height: 15 });
+  await courier.quote({ name: 'Ikeja' }, { name: 'Yaba' }, 2, 15000);
+  assert.deepEqual(calls.at(-1).package_dimension, { length: 30, width: 20, height: 15 });
+  // A category that is set is used as it is, with no lookup.
+  process.env.SHIPBUBBLE_CATEGORY_ID = '42';
+  await new ShipbubbleCourier('https://api.shipbubble.com', 'test').quote({ name: 'Ikeja' }, { name: 'Yaba' }, 2, 15000, size);
+  assert.equal(calls.at(-1).category_id, 42);
+  assert.equal(categoryLookups, 1);
+});
+
+test('Shipbubble is sent an address that names the state and the country, without repeating what is already there', async () => {
+  const { fullAddress } = await import('../functions/shared/providers/shipbubble');
+  assert.equal(fullAddress({ name: 'Shop', address: '12 Allen Avenue, Ikeja', state: 'Lagos' }), '12 Allen Avenue, Ikeja, Lagos, Nigeria');
+  assert.equal(fullAddress({ name: 'Shop', address: '12 Allen Avenue, Ikeja, Lagos', state: 'Lagos' }), '12 Allen Avenue, Ikeja, Lagos, Nigeria');
+  assert.equal(fullAddress({ name: 'Shop', address: '5 Bode Thomas Street, Surulere, Lagos, Nigeria', state: 'Lagos' }), '5 Bode Thomas Street, Surulere, Lagos, Nigeria');
+  assert.equal(fullAddress({ name: 'Wuse Market', state: 'FCT Abuja' }), 'Wuse Market, FCT Abuja, Nigeria');
+  assert.equal(fullAddress({ name: 'Shop', address: '3 Lagos Street, Kano,', state: 'Kano' }), '3 Lagos Street, Kano, Nigeria');
+});
+
+test('Shipbubble is given a person-style name: a shop name or an address typed as the name falls back', async () => {
+  const { personName } = await import('../functions/shared/providers/shipbubble');
+  assert.equal(personName('Ada Obi', 'Cleer buyer'), 'Ada Obi');
+  assert.equal(personName('13 King Haggai, Berger', 'Cleer seller'), 'King Haggai Berger');
+  assert.equal(personName('Shop 24', 'Cleer seller'), 'Cleer seller');
+  assert.equal(personName('', 'Cleer buyer'), 'Cleer buyer');
+  assert.equal(personName(undefined, 'Cleer buyer'), 'Cleer buyer');
 });

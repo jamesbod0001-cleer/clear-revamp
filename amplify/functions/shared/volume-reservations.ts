@@ -1,6 +1,7 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { describeLimit, LimitExceededError } from './limits';
+import { itemAmountOf } from './rules';
 
 type Row = Record<string, any>;
 export interface VolumeStore {
@@ -48,7 +49,8 @@ export async function updateVolume(agreement: Row, action: 'reserve' | 'count' |
   if (!agreement.id || !Number.isFinite(agreement.amount) || agreement.amount <= 0) throw new Error('INVALID_AMOUNT');
   const ids = [...new Set([agreement.senderId, agreement.recipientId].filter(Boolean))] as string[];
   if (action === 'reserve' && ids.length !== 2) throw new Error('PARTIES_REQUIRED');
-  const amount = Math.round(agreement.amount * 100) / 100;
+  // Only the item price counts toward a person's limit: delivery money passes through Cleer to the courier.
+  const base = Math.round(itemAmountOf(agreement as any) * 100) / 100;
   for (let attempt = 0; attempt < 8; attempt++) {
     const changes = [];
     for (const id of ids) {
@@ -56,7 +58,9 @@ export async function updateVolume(agreement: Row, action: 'reserve' | 'count' |
       if (!user) throw new Error('USER_NOT_FOUND');
       const oldStatus = ledger ? (ledger.status ?? 'COUNTED') : null;
       if (oldStatus === 'COUNTED' || (action === 'release' && oldStatus !== 'RESERVED')) continue;
-      if (ledger && ledger.amount !== amount && oldStatus === 'RESERVED') throw new Error('RESERVED_AMOUNT_CHANGED');
+      // Counting or releasing a hold uses what was held (a hold made before this rule held the full amount).
+      const amount = ledger && oldStatus === 'RESERVED' && action !== 'reserve' ? Number(ledger.amount) : base;
+      if (ledger && ledger.amount !== base && oldStatus === 'RESERVED' && action === 'reserve') throw new Error('RESERVED_AMOUNT_CHANGED');
       const used = Math.max(0, user.lifetimeVolume ?? 0), held = Math.max(0, user.reservedVolume ?? 0);
       if (action === 'reserve' || (action === 'count' && oldStatus !== 'RESERVED')) {
         if (['FROZEN', 'CLOSED'].includes(user.accountStatus)) throw new Error('ACCOUNT_RESTRICTED');

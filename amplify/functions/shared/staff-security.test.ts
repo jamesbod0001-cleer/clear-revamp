@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ipAllowed, offShift, staffSecurity, enforceLinkedAccount, staffSessionKey } from './staff-security';
+import { validTimeZone, ipAllowed, offShift, staffSecurity, enforceLinkedAccount, staffSessionKey } from './staff-security';
 import { FakeDb } from '../../test-support/fake-backend';
 
 test('office networks validate IPv4, IPv6 and fail closed on absent or malformed ranges', () => {
@@ -45,4 +45,20 @@ test('linked account guard blocks self, shared bank, identity and registered ins
   }
   assert.throws(() => staffSessionKey({ identity: { sub: 'staff', claims: {} } }), /REAUTH_REQUIRED/);
   assert.notEqual(staffSessionKey({ identity: { sub: 'a', claims: { origin_jti: 'session' } } }), staffSessionKey({ identity: { sub: 'b', claims: { origin_jti: 'session' } } }));
+});
+
+test('shifts are read in each staff member\'s own time zone, with daylight saving', () => {
+  // 14:00 UTC is 09:00 in New York in winter (EST) and 15:00 in Lagos.
+  assert.equal(offShift('09:00–17:00', new Date('2026-12-01T14:00Z'), 'America/New_York'), false);
+  assert.equal(offShift('09:00–17:00', new Date('2026-12-01T13:59Z'), 'America/New_York'), true);
+  // In July New York is on EDT (UTC-4): 13:00 UTC is 09:00 there.
+  assert.equal(offShift('09:00–17:00', new Date('2026-07-01T13:00Z'), 'America/New_York'), false);
+  // 22:30 UTC is 23:30 in Lagos (off shift) and 14:30 in Los Angeles (on shift).
+  assert.equal(offShift('09:00–17:00', new Date('2026-12-01T22:30Z'), 'America/Los_Angeles'), false);
+  assert.equal(offShift('09:00–17:00', new Date('2026-12-01T22:30Z')), true);
+  // Unknown zones fall back to Lagos rather than disabling the check.
+  assert.equal(offShift('09:30–17:15', new Date('2026-11-01T08:30Z'), 'Not/AZone'), false);
+  assert.equal(validTimeZone('America/New_York'), true);
+  assert.equal(validTimeZone('Mars/Base'), false);
+  assert.equal(validTimeZone('EST; drop'), false);
 });

@@ -125,7 +125,7 @@ const db = new FakeDb();
 const { handler } = await import('../functions/delivery-action/handler');
 const call = (action: string, payload: any = {}, sub = 'seller') =>
   Promise.resolve(handler({ identity: { sub }, arguments: { agreementId: 'a', action, payload: JSON.stringify(payload) } } as any, {} as any, () => {})).then(r => JSON.parse(r as string));
-const pickup = { name: 'Shop', address: '12 Allen Ave, Ikeja' }, dropoff = { name: 'Buyer', address: '4 Admiralty Way, Lekki' };
+const pickup = { name: 'Shop', address: '12 Allen Ave, Ikeja', state: 'Lagos' }, dropoff = { name: 'Buyer', address: '4 Admiralty Way, Lekki', state: 'Lagos' };
 
 beforeEach(() => {
   db.tables.clear();

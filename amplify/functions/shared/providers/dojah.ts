@@ -3,8 +3,24 @@ import type { IdentityProvider, NinResult, CacResult } from './identity-provider
 const temporary = new Set([408, 424, 429, 500, 502, 503, 504]);
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
+const SANDBOX_BASE = 'https://sandbox.dojah.io';
+
+/**
+ * Selfie match threshold sent to Dojah (50–100; Dojah's own default is 90). Dojah sets `selfie_verification.match`
+ * from it, and verify-identity uses the same number as its pass mark, so the flag and our decision always agree.
+ * Scores from 80 up to this go to manual review; below 80 fail.
+ */
+export const SELFIE_MATCH_THRESHOLD = 90;
+
+/**
+ * Time allowed for the charged NIN/BVN + selfie check, retries included. The registry behind it is often slow, and
+ * with the liveness call before it the whole request must still finish inside the API's 30 seconds.
+ */
+const ID_CHECK_BUDGET_MS = 12_000;
+
+/** `detail` names what was wrong for the logs only; it never holds provider data, images or ID numbers. */
 export class DojahError extends Error {
-  constructor(readonly status: number) {
+  constructor(readonly status: number, readonly detail?: string) {
     super('Dojah verification is unavailable');
     this.name = 'DojahError';
   }
@@ -32,25 +48,31 @@ export class DojahIdentityProvider implements IdentityProvider {
   name = 'dojah';
   constructor(private baseUrl: string, private secretKey: string, private appId: string, private delay = wait) {}
 
-  private async call(method: 'GET' | 'POST', path: string, body?: unknown) {
-    if (!this.appId || !this.secretKey || /^Bearer\s/i.test(this.secretKey)) throw new DojahError(401);
+  /** `charged` calls get one time budget and are never sent again once a request may have reached the provider. */
+  private async call(method: 'GET' | 'POST', path: string, body?: unknown, charged = false) {
+    if (!this.appId || !this.secretKey || /^Bearer\s/i.test(this.secretKey)) {
+      throw new DojahError(401, !this.appId ? 'missing_app_id' : !this.secretKey ? 'missing_secret_key' : 'bearer_prefix');
+    }
     const headers: Record<string, string> = { Authorization: this.secretKey, AppId: this.appId, Accept: 'application/json' };
     if (method === 'POST') headers['Content-Type'] = 'application/json';
+    const deadline = Date.now() + ID_CHECK_BUDGET_MS;
     for (let n = 0; n < 3; n++) {
       let res: Response | undefined;
+      const timeout = charged ? deadline - Date.now() : 4000;
+      if (timeout <= 0) throw new DojahError(408, `budget:${path.split('?')[0]}`);
       try {
         res = await fetch(`${this.baseUrl}${path}`, { method, headers, redirect: 'error',
-          signal: AbortSignal.timeout(4000), ...(body ? { body: JSON.stringify(body) } : {}) });
+          signal: AbortSignal.timeout(timeout), ...(body ? { body: JSON.stringify(body) } : {}) });
       } catch {
-        if (n === 2) throw new DojahError(408);
+        if (charged || n === 2) throw new DojahError(408, `network:${path.split('?')[0]}`);
       }
       if (res?.status === 404) return null;
       if (res?.ok) {
         const data = await res.json().catch(() => null);
-        if (!data || typeof data !== 'object' || !data.entity) throw new DojahError(502);
+        if (!data || typeof data !== 'object' || !data.entity) throw new DojahError(502, `no_entity:${path.split('?')[0]}`);
         return data;
       }
-      if (res && (!temporary.has(res.status) || n === 2)) throw new DojahError(res.status);
+      if (res && (!temporary.has(res.status) || n === 2)) throw new DojahError(res.status, `http:${path.split('?')[0]}`);
       if (res) await res.body?.cancel().catch(() => undefined);
       const retryAfter = Number(res?.headers.get('Retry-After'));
       await this.delay(Math.max(250 * 2 ** n, Math.min((Number.isFinite(retryAfter) ? retryAfter : 0) * 1000, 2000)));
@@ -72,32 +94,34 @@ export class DojahIdentityProvider implements IdentityProvider {
     if (!/^\/api\/v1\/[a-z0-9/]+$/.test(livenessPath)) throw new DojahError(401);
     const live = await this.call('POST', livenessPath, { image });
     const e = live?.entity;
-    if (!e) throw new DojahError(502);
-    // Dojah sandbox can return a different liveness response from the documented one.
-    // Only use the alternate fields on the sandbox host and require explicit pass evidence.
-    const sandbox = this.baseUrl === 'https://sandbox.dojah.io';
-    const faceDetected = e.face?.face_detected ?? (sandbox ? e.face?.detected : undefined);
-    const multipleFaces = e.face?.multiface_detected;
-    const spoof = sandbox ? e.liveness?.spoof : undefined;
-    if (multipleFaces === true) return { found: false, captureRejection: 'MULTIPLE_FACES' };
-    if (faceDetected === false) return { found: false, captureRejection: 'FACE_NOT_DETECTED' };
-    if (e.liveness?.liveness_check === false || spoof === true) {
-      return { found: false, captureRejection: 'LIVENESS_FAILED' };
+    if (!e) throw new DojahError(502, 'liveness_no_entity');
+    let livenessScore: number | undefined;
+    if (this.baseUrl === SANDBOX_BASE && typeof e.liveness?.liveness_check !== 'boolean') {
+      // Dojah's sandbox answers every image with one canned reply ({ face: { detected }, liveness: { spoof: true,
+      // confidence } }), even an image with no face in it, so that reply says nothing about the selfie. On the sandbox
+      // host only, accept the canned shape as "no verdict" and go on to the NIN check. The live host never reaches
+      // here (dojahConfiguration refuses the sandbox URL in production) and always needs the documented fields below.
+      if (typeof e.liveness?.spoof !== 'boolean') throw new DojahError(502, 'sandbox_liveness_shape');
+    } else {
+      const faceDetected = e.face?.face_detected;
+      const multipleFaces = e.face?.multiface_detected;
+      if (multipleFaces === true) return { found: false, captureRejection: 'MULTIPLE_FACES' };
+      if (faceDetected === false) return { found: false, captureRejection: 'FACE_NOT_DETECTED' };
+      if (e.liveness?.liveness_check === false) return { found: false, captureRejection: 'LIVENESS_FAILED' };
+      if (e.liveness?.liveness_check !== true || faceDetected !== true || multipleFaces !== false) {
+        throw new DojahError(502, `liveness_shape:check=${typeof e.liveness?.liveness_check},face=${typeof faceDetected},multi=${typeof multipleFaces}`);
+      }
+      const score = e.liveness.liveness_probability;
+      livenessScore = typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 100
+        ? (score > 1 ? score / 100 : score) : undefined;
     }
-    const passed = e.liveness?.liveness_check ?? (typeof spoof === 'boolean' ? !spoof : undefined);
-    if (passed !== true || faceDetected !== true || multipleFaces !== false) {
-      throw new DojahError(502);
-    }
-    const score = e.liveness.liveness_probability ?? (sandbox ? e.liveness.confidence : undefined);
-    const livenessScore = typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 100
-      ? (score > 1 ? score / 100 : score) : undefined;
 
-    const r = await this.call('POST', path, { ...body, selfie_image: image });
+    const r = await this.call('POST', path, { ...body, selfie_image: image, threshold: SELFIE_MATCH_THRESHOLD }, true);
     if (!r) return { found: false };
     const match = r.entity.selfie_verification;
     if (typeof match?.match !== 'boolean' || typeof match.confidence_value !== 'number' ||
         !Number.isFinite(match.confidence_value) || match.confidence_value < 0 || match.confidence_value > 100) {
-      throw new DojahError(502);
+      throw new DojahError(502, `selfie_shape:match=${typeof match?.match},confidence=${typeof match?.confidence_value}`);
     }
     const person = r.entity;
     return { found: true, firstName: person.first_name ?? person.firstname, middleName: person.middle_name ?? person.middlename,

@@ -52,7 +52,9 @@ export async function assessRiskCase(client: any, exceptionId: unknown, now = ne
   if (existing.errors?.length) fail('RISK_UNAVAILABLE');
   if (existing.data) return existing.data;
   const record = { id, sourceExceptionId: row.id, queueKey: 'SHADOW_RULES', groupKey: hash(`risk-group:${row.userId ?? row.agreementId ?? row.id}`), sourceHash, ...result, createdAt: now.toISOString() };
-  const created = await client.models.RiskAssessment.create(record);
+  // a.json() fields go to AppSync as AWSJSON strings; objects are refused, which left RiskAssessment empty.
+  const stored = { ...record, features: JSON.stringify(result.features), reasons: JSON.stringify(result.reasons) };
+  const created = await client.models.RiskAssessment.create(stored);
   if (created.data && !created.errors?.length) return created.data;
   const concurrent = await client.models.RiskAssessment.get({ id });
   if (concurrent.data && !concurrent.errors?.length) return concurrent.data;

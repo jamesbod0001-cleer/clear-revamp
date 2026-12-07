@@ -2,6 +2,12 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
+/**
+ * Only the rider or the courier says where the parcel is. A seller's or buyer's own position on their proof events
+ * is kept on the event as evidence, and never becomes the shipment's "last location".
+ */
+export const fromCarrier = (source: string) => source === 'COURIER_API' || source.startsWith('RIDER_');
+
 /** Appends a DeliveryEvent whose hash covers the previous event → tamper-evident proof chain. */
 export async function appendDeliveryEvent(client: any, shipment: any, ev: {
   type: string; source: string; actorId?: string; note?: string; mediaKeys?: string[];
@@ -17,7 +23,7 @@ export async function appendDeliveryEvent(client: any, shipment: any, ev: {
   });
   if (errors?.length) throw new Error(`DeliveryEvent create failed: ${errors[0].message}`);
   const patch: any = { id: shipment.id, lastEventHash: hash };
-  if (ev.lat != null && ev.lng != null) Object.assign(patch, { lastLat: ev.lat, lastLng: ev.lng, lastLocationAt: occurredAt });
+  if (ev.lat != null && ev.lng != null && fromCarrier(ev.source)) Object.assign(patch, { lastLat: ev.lat, lastLng: ev.lng, lastLocationAt: occurredAt });
   await client.models.Shipment.update(patch);
   shipment.lastEventHash = hash;
   return data;

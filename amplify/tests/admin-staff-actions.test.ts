@@ -1,0 +1,307 @@
+import test, { beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
+import { FakeDb } from '../test-support/fake-backend';
+import { failedPayoutCount, payoutWaiting } from '../functions/shared/payout-hold';
+import { redactAdmin } from '../functions/shared/admin-redaction';
+import { describeAccess } from '../functions/shared/customer-support';
+
+const db = new FakeDb();
+
+/** A filtered list() is a table scan: each call reads the next few rows and only then applies the filter. */
+function scanPagedClient(pageSize: number) {
+  const base = db.client();
+  return { ...base, models: new Proxy({}, { get: (_t, name: string) => {
+    const model = db.model(name);
+    return new Proxy(model, { get: (target: any, prop: string) => prop !== 'list' ? target[prop] : async (args: any = {}) => {
+      const rows = db.rows(name), start = Number(args.nextToken ?? 0);
+      const matching: any[] = (await target.list({ filter: args.filter })).data;
+      return { data: rows.slice(start, start + pageSize).filter(r => matching.includes(r)), nextToken: start + pageSize < rows.length ? String(start + pageSize) : null };
+    } });
+  } }) };
+}
+const client = scanPagedClient(2);
+(globalThis as any).__fakeClient = client;
+
+// Cognito: staff have an authenticator app; customer logins exist unless listed as missing.
+const cognitoCalls: { name: string; input: any }[] = [];
+const missingLogins = new Set<string>();
+(CognitoIdentityProviderClient.prototype as any).send = async (command: any) => {
+  const name = command.constructor.name, input = command.input;
+  cognitoCalls.push({ name, input });
+  if (name === 'ListUsersCommand') {
+    const sub = /sub = "(.+)"/.exec(input.Filter)![1];
+    return { Users: missingLogins.has(sub) ? [] : [{ Username: `login-${sub}` }] };
+  }
+  if (name === 'AdminGetUserCommand') return { UserMFASettingList: ['SOFTWARE_TOKEN_MFA'] };
+  return {};
+};
+process.env.USER_POOL_ID = 'pool';
+
+const { handler } = await import('../functions/admin-action/handler');
+const act = async (action: string, role: string, payload: unknown = {}, sub = 'staff') => (handler as any)({
+  identity: { sub, groups: [role], claims: { jti: 'session' } }, arguments: { action, payload: JSON.stringify(payload), reason: 'Checked with the customer' },
+});
+/** Runs a four-eyes action the way staff do: ask, a second admin approves, the requester carries it out. */
+async function actWithApproval(action: string, role: string, payload: unknown) {
+  const asked = await act(action, role, payload);
+  assert.equal(asked.ok, false);
+  assert.ok(asked.pendingApprovalId);
+  await act('approval.decide', 'SUPER_ADMIN', { id: asked.pendingApprovalId, approve: true }, 'boss');
+  return act('approval.execute', role, { id: asked.pendingApprovalId });
+}
+
+beforeEach(() => {
+  db.tables.clear();
+  cognitoCalls.length = 0;
+  missingLogins.clear();
+  db.seed('StaffMember', { id: 'staff', name: 'Staff', status: 'ACTIVE', shift: '00:00–00:00' });
+  db.seed('StaffMember', { id: 'boss', name: 'Boss', status: 'ACTIVE', shift: '00:00–00:00' });
+  db.seed('StaffSecurityPolicy', { id: 'default', requireMoneyReauth: false, blockLinkedAccounts: false, alertOffShift: false });
+});
+
+const failedPayouts = (agreementId: string, n: number, extra: Record<string, unknown> = {}) => {
+  for (let i = 0; i < n; i++) db.seed('Payout', { id: `${agreementId}-f${i}`, agreementId, status: 'FAILED', ...extra });
+};
+const otherPayouts = (n: number) => { for (let i = 0; i < n; i++) db.seed('Payout', { id: `other-${i}`, agreementId: 'someone-else', status: 'SUCCESSFUL' }); };
+
+test('retry counts every failed payout on the deal, however far into the table they sit', async () => {
+  otherPayouts(7);
+  failedPayouts('a', 3);
+  db.seed('Agreement', { id: 'a', status: 'PROCESSING_RELEASE', payoutHold: true, payoutHoldReason: 'PAYOUT_FAILED' });
+  assert.equal(await failedPayoutCount(client, 'a'), 3);
+  const result = await act('payout.retry', 'FINANCE_OPS', { agreementId: 'a' });
+  assert.equal(result.ok, true);
+  const a = db.table('Agreement').get('a')!;
+  assert.equal(a.payoutHold, false);
+  assert.equal(a.payoutHoldReason, null);
+  // The sweeper holds again when failed minus this number reaches 3, so it must equal the failures so far.
+  assert.equal(a.payoutAttemptsBase, 3);
+});
+
+test('a held milestone payout can be retried while the deal itself is still in progress', async () => {
+  db.seed('Agreement', { id: 'a', status: 'IN_PROGRESS', payoutHold: true, payoutHoldReason: 'PAYOUT_FAILED' });
+  db.seed('Milestone', { id: 'm1', agreementId: 'a', status: 'PROCESSING_RELEASE' });
+  failedPayouts('a', 3, { milestoneId: 'm1' });
+  assert.equal(await payoutWaiting(client, db.table('Agreement').get('a') as any), true);
+  await act('payout.retry', 'FINANCE_OPS', { agreementId: 'a' });
+  assert.equal(db.table('Agreement').get('a')!.payoutHold, false);
+  assert.equal(db.table('Agreement').get('a')!.payoutAttemptsBase, 3);
+});
+
+test('retry is refused when no payout is waiting: no milestone is being released', async () => {
+  db.seed('Agreement', { id: 'a', status: 'IN_PROGRESS', payoutHold: true, payoutHoldReason: 'LEDGER_MISMATCH' });
+  db.seed('Milestone', { id: 'm1', agreementId: 'a', status: 'IN_PROGRESS' });
+  db.seed('Milestone', { id: 'm2', agreementId: 'another', status: 'PROCESSING_RELEASE' });
+  await assert.rejects(act('payout.retry', 'FINANCE_OPS', { agreementId: 'a' }), /NOT_PROCESSING\|This agreement is not waiting for a payout\./);
+  assert.equal(db.table('Agreement').get('a')!.payoutHold, true);
+  db.seed('Agreement', { id: 'done', status: 'RELEASED', payoutHold: true });
+  await assert.rejects(act('payout.retry', 'FINANCE_OPS', { agreementId: 'done' }), /NOT_PROCESSING/);
+});
+
+test('accepting a bank name frees a held milestone payout and resets the attempt count', async () => {
+  db.seed('Agreement', { id: 'a', status: 'FUNDED', payoutHold: true, payoutHoldReason: 'NAME_MISMATCH', recipientId: 'seller', recipientAccountNumber: '0123456789', recipientBankCode: '058' });
+  db.seed('Milestone', { id: 'm1', agreementId: 'a', status: 'PROCESSING_RELEASE' });
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', userId: 'seller', bankResolvedName: 'ADE STORES' });
+  otherPayouts(5);
+  failedPayouts('a', 2, { milestoneId: 'm1' });
+  const done = await actWithApproval('payout.acceptName', 'SUPER_ADMIN', { agreementId: 'a', bankName: 'ADE STORES' });
+  assert.equal(done.ok, true);
+  const a = db.table('Agreement').get('a')!;
+  assert.equal(a.payoutHold, false);
+  assert.equal(a.payoutAttemptsBase, 2);
+  assert.equal(db.table('PayoutDestination').get('0123456789058')!.nameAcceptedName, 'ADE STORES');
+});
+
+test('changing the payout account works from bank and last four digits, and gives the new account three attempts', async () => {
+  db.seed('Agreement', { id: 'a', status: 'PROCESSING_RELEASE', payoutHold: true, payoutHoldReason: 'PAYOUT_FAILED', recipientId: 'seller', recipientAccountNumber: '0123456789', recipientBankCode: '058' });
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '058', userId: 'seller' });
+  db.seed('PayoutDestination', { accountNumber: '2222229999', bankCode: '044', userId: 'someone-else' });
+  db.seed('PayoutDestination', { accountNumber: '1111119999', bankCode: '044', userId: 'seller' });
+  otherPayouts(5);
+  failedPayouts('a', 3);
+  await act('payout.changeDestination', 'FINANCE_OPS', { agreementId: 'a', bankCode: '044', last4: '9999' });
+  const a = db.table('Agreement').get('a')!;
+  assert.equal(a.recipientAccountNumber, '1111119999');
+  assert.equal(a.recipientBankCode, '044');
+  assert.equal(a.payoutHold, false);
+  assert.equal(a.payoutAttemptsBase, 3);
+});
+
+test('a payout account that is not one of the seller’s own is refused and nothing changes', async () => {
+  db.seed('Agreement', { id: 'a', status: 'PROCESSING_RELEASE', payoutHold: true, recipientId: 'seller', recipientAccountNumber: '0123456789', recipientBankCode: '058' });
+  db.seed('PayoutDestination', { accountNumber: '2222229999', bankCode: '044', userId: 'someone-else' });
+  db.seed('PayoutDestination', { accountNumber: '3333338888', bankCode: '033', userId: 'seller' });
+  db.seed('PayoutDestination', { accountNumber: '4444448888', bankCode: '033', userId: 'seller' });
+  await assert.rejects(act('payout.changeDestination', 'FINANCE_OPS', { agreementId: 'a', bankCode: '044', last4: '9999' }), /INVALID_DESTINATION/);
+  await assert.rejects(act('payout.changeDestination', 'FINANCE_OPS', { agreementId: 'a', accountNumber: '2222229999', bankCode: '044' }), /INVALID_DESTINATION/);
+  // Two saved accounts with the same bank and ending: staff must not guess which one is paid.
+  await assert.rejects(act('payout.changeDestination', 'FINANCE_OPS', { agreementId: 'a', bankCode: '033', last4: '8888' }), /INVALID_DESTINATION/);
+  const a = db.table('Agreement').get('a')!;
+  assert.equal(a.recipientAccountNumber, '0123456789');
+  assert.equal(a.payoutHold, true);
+});
+
+test('expired suspensions end for every suspended customer, and one missing login does not stop the rest', async () => {
+  const past = new Date(Date.now() - 3_600_000).toISOString(), future = new Date(Date.now() + 86_400_000).toISOString();
+  for (let i = 0; i < 5; i++) db.seed('User', { id: `active-${i}`, accountStatus: 'ACTIVE' });
+  db.seed('User', { id: 'gone', accountStatus: 'SUSPENDED', suspendedUntil: past });
+  db.seed('User', { id: 'due', accountStatus: 'SUSPENDED', suspendedUntil: past, suspendCategory: 'Other', suspendReason: 'A reason given' });
+  db.seed('User', { id: 'later', accountStatus: 'SUSPENDED', suspendedUntil: future });
+  missingLogins.add('gone');
+  const out = JSON.parse(await (handler as any)({ mode: 'expireSuspensions' }));
+  assert.deepEqual(out, { restored: 1, failed: 1 });
+  const due = db.table('User').get('due')!;
+  assert.equal(due.accountStatus, 'ACTIVE');
+  assert.equal(due.suspendedUntil, null);
+  assert.equal(db.table('User').get('later')!.accountStatus, 'SUSPENDED');
+  assert.equal(db.table('User').get('gone')!.accountStatus, 'SUSPENDED');
+  assert.ok(cognitoCalls.some(c => c.name === 'AdminEnableUserCommand' && c.input.Username === 'login-due'));
+});
+
+test('staff can end a suspension early; it needs a second admin and clears the suspension details', async () => {
+  db.seed('User', { id: 'cust', accountStatus: 'SUSPENDED', suspendedUntil: new Date(Date.now() + 86_400_000).toISOString(), suspendCategory: 'Other', suspendReason: 'A reason given' });
+  const done = await actWithApproval('user.unfreeze', 'SUPERVISOR', { userId: 'cust' });
+  assert.match(done.message, /Suspension ended/);
+  const u = db.table('User').get('cust')!;
+  assert.equal(u.accountStatus, 'ACTIVE');
+  assert.equal(u.suspendedUntil, null);
+  assert.equal(u.suspendReason, null);
+  assert.ok(cognitoCalls.some(c => c.name === 'AdminEnableUserCommand'));
+  assert.equal(describeAccess({ Enabled: false }, { accountStatus: 'SUSPENDED' }).problems[0].fix, 'user.unfreeze');
+  assert.equal(describeAccess({ Enabled: false }, { accountStatus: 'CLOSED' }).problems[0].fix, undefined);
+});
+
+test('a check that was already decided cannot be rejected or approved again', async () => {
+  db.seed('IdentityVerification', { id: 'v', userId: 'cust', status: 'VERIFIED' });
+  db.seed('BusinessVerification', { id: 'b', userId: 'cust', status: 'APPROVED', registeredName: 'Ade Stores', registryStatus: 'ACTIVE' });
+  db.seed('BusinessVerification', { id: 'r', userId: 'cust', status: 'REJECTED', registeredName: 'Ade Stores', registryStatus: 'ACTIVE' });
+  await assert.rejects(act('kyc.reject', 'RISK_ANALYST', { id: 'v' }), /NOT_IN_REVIEW\|This ID check is no longer waiting for review/);
+  await assert.rejects(act('kyb.reject', 'RISK_ANALYST', { id: 'b' }), /NOT_IN_REVIEW\|This business check is no longer waiting for review/);
+  await assert.rejects(act('kyb.approve', 'RISK_ANALYST', { id: 'r' }), /NOT_IN_REVIEW/);
+  assert.equal(db.table('IdentityVerification').get('v')!.status, 'VERIFIED');
+  assert.equal(db.table('BusinessVerification').get('b')!.status, 'APPROVED');
+  assert.equal(db.rows('Activity').length, 0);
+});
+
+test('a business check that is waiting can still be rejected', async () => {
+  db.seed('BusinessVerification', { id: 'b', userId: 'cust', status: 'SUBMITTED' });
+  await act('kyb.reject', 'RISK_ANALYST', { id: 'b' });
+  assert.equal(db.table('BusinessVerification').get('b')!.status, 'REJECTED');
+});
+
+test('removing a business verification returns the account to ID level and takes the badge off', async () => {
+  db.seed('User', { id: 'cust', kycTier: 'BUSINESS', businessName: 'Ade Stores', ninVerifiedAt: '2026-01-01T00:00:00.000Z' });
+  db.seed('BusinessVerification', { id: 'b', userId: 'cust', status: 'APPROVED' });
+  db.seed('Storefront', { id: 's', ownerId: 'cust', isRegisteredBusiness: true });
+  const asked = await act('kyb.revoke', 'RISK_ANALYST', { userId: 'cust' });
+  assert.equal(asked.ok, false, 'needs a second admin');
+  assert.equal(db.table('User').get('cust')!.kycTier, 'BUSINESS');
+  await act('approval.decide', 'SUPER_ADMIN', { id: asked.pendingApprovalId, approve: true }, 'boss');
+  await act('approval.execute', 'RISK_ANALYST', { id: asked.pendingApprovalId });
+  const u = db.table('User').get('cust')!;
+  assert.equal(u.kycTier, 'NIN');
+  assert.equal(u.businessName, null);
+  assert.equal(db.table('BusinessVerification').get('b')!.status, 'REJECTED');
+  assert.equal(db.table('Storefront').get('s')!.isRegisteredBusiness, false);
+  await assert.rejects(act('kyb.revoke', 'RISK_ANALYST', { userId: 'cust' }).then(async r => act('approval.decide', 'SUPER_ADMIN', { id: r.pendingApprovalId, approve: true }, 'boss').then(() => act('approval.execute', 'RISK_ANALYST', { id: r.pendingApprovalId }))), /NOT_BUSINESS/);
+});
+
+test('an extra permission can be given, taken away and returned to the role', async () => {
+  db.seed('StaffMember', { id: 'agent', name: 'Agent', status: 'ACTIVE', role: 'SUPPORT_AGENT', permissionOverrides: JSON.stringify({ 'refund.issue': true, 'kyc.review': false }) });
+  await actWithApproval('staff.permission.override', 'SUPER_ADMIN', { staffId: 'agent', permission: 'refund.issue', value: null });
+  assert.deepEqual(JSON.parse(db.table('StaffMember').get('agent')!.permissionOverrides), { 'kyc.review': false });
+  await actWithApproval('staff.permission.override', 'SUPER_ADMIN', { staffId: 'agent', permission: 'kyc.review', value: true });
+  assert.deepEqual(JSON.parse(db.table('StaffMember').get('agent')!.permissionOverrides), { 'kyc.review': true });
+  await assert.rejects(actWithApproval('staff.permission.override', 'SUPER_ADMIN', { staffId: 'agent', permission: 'made.up', value: true }), /INVALID/);
+});
+
+test('expired or already-decided approvals are refused in plain words', async () => {
+  const past = new Date(Date.now() - 1000).toISOString();
+  db.seed('ApprovalRequest', { id: 'old', requestedById: 'staff', action: 'user.unfreeze', payload: '{"userId":"cust"}', status: 'PENDING', expiresAt: past });
+  db.seed('ApprovalRequest', { id: 'stale', requestedById: 'staff', action: 'user.unfreeze', payload: '{"userId":"cust"}', status: 'APPROVED', expiresAt: past });
+  db.seed('ApprovalRequest', { id: 'decided', requestedById: 'staff', action: 'user.unfreeze', payload: '{"userId":"cust"}', status: 'REJECTED', expiresAt: new Date(Date.now() + 60_000).toISOString() });
+  await assert.rejects(act('approval.decide', 'SUPER_ADMIN', { id: 'old', approve: true }, 'boss'), /NOT_PENDING\|This request has expired\./);
+  await assert.rejects(act('approval.decide', 'SUPER_ADMIN', { id: 'decided', approve: true }, 'boss'), /NOT_PENDING\|This request has already been decided\./);
+  await assert.rejects(act('approval.execute', 'SUPERVISOR', { id: 'stale' }), /NOT_APPROVED\|This approval has expired\./);
+  await assert.rejects(act('approval.execute', 'SUPERVISOR', { id: 'decided' }), /NOT_APPROVED\|This request is not approved/);
+});
+
+test('a decided cancellation review closes its case even when the case sits deep in the table', async () => {
+  for (let i = 0; i < 6; i++) db.seed('ExceptionCase', { id: `x${i}`, kind: 'OTHER', status: 'OPEN' });
+  db.seed('ExceptionCase', { id: 'review', kind: 'CANCEL_REVIEW', status: 'OPEN', agreementId: 'a' });
+  db.seed('Agreement', { id: 'a', amount: 0, status: 'FUNDED', cancelRequestStatus: 'REVIEW', senderId: 'buyer', recipientId: 'seller' });
+  await act('cancel.reject', 'SUPER_ADMIN', { agreementId: 'a' });
+  assert.equal(db.table('Agreement').get('a')!.cancelRequestStatus, 'REVIEW_REJECTED');
+  assert.equal(db.table('ExceptionCase').get('review')!.status, 'RESOLVED');
+});
+
+test('a data export covers disputes and chats on every deal the customer is part of', async () => {
+  const { S3Client } = await import('@aws-sdk/client-s3');
+  const stored: any[] = [];
+  (S3Client.prototype as any).send = async (command: any) => { stored.push(command.input); return {}; };
+  process.env.VAULT_BUCKET = 'vault';
+  process.env.AWS_REGION ??= 'eu-west-1';
+  process.env.AWS_ACCESS_KEY_ID ??= 'test';
+  process.env.AWS_SECRET_ACCESS_KEY ??= 'test';
+  db.seed('User', { id: 'cust', firstName: 'Ada' });
+  db.seed('DataExportRequest', { id: 'req', userId: 'cust', status: 'REQUESTED', email: 'ada@example.com', requestedAt: '2026-12-01T00:00:00.000Z' });
+  db.seed('Agreement', { id: 'a', senderId: 'cust', recipientId: 'seller' });
+  db.seed('Dispute', { id: 'd-other', agreementId: 'a', raisedById: 'seller' });
+  db.seed('Dispute', { id: 'd-unrelated', agreementId: 'zzz', raisedById: 'seller' });
+  db.seed('AgreementMessage', { id: 'm1', agreementId: 'a', senderId: 'seller', body: 'On its way' });
+  db.seed('AgreementMessage', { id: 'm2', agreementId: 'zzz', senderId: 'seller', body: 'Not theirs' });
+  const done = await actWithApproval('dataExport.fulfil', 'SUPER_ADMIN', { userId: 'cust' });
+  assert.equal(done.ok, true);
+  const file = JSON.parse(stored.find(s => s.Body).Body);
+  assert.deepEqual(file.disputes.map((d: any) => d.id), ['d-other']);
+  assert.deepEqual(file.chats.map((m: any) => m.id), ['m1']);
+  assert.equal(db.table('DataExportRequest').get('req')!.status, 'SENT');
+  const data = JSON.parse(done.data);
+  assert.equal(data.email, 'ada@example.com');
+  assert.match(data.url, /^https:\/\//);
+  db.seed('User', { id: 'nobody' });
+  await assert.rejects(actWithApproval('dataExport.fulfil', 'SUPER_ADMIN', { userId: 'nobody' }), /NO_EXPORT_REQUEST\|This customer has no data request waiting\./);
+});
+
+test('finance staff can get a new link while the data request case is open, close the case, and not after', async () => {
+  process.env.VAULT_BUCKET = 'vault';
+  process.env.AWS_REGION ??= 'eu-west-1';
+  process.env.AWS_ACCESS_KEY_ID ??= 'test';
+  process.env.AWS_SECRET_ACCESS_KEY ??= 'test';
+  const { S3Client } = await import('@aws-sdk/client-s3');
+  let files = 0;
+  (S3Client.prototype as any).send = async (command: any) => { if (command.input.Body) files++; return {}; };
+  db.seed('User', { id: 'cust', firstName: 'Ada' });
+  db.seed('DataExportRequest', { id: 'req', userId: 'cust', status: 'REQUESTED', email: 'ada@example.com', requestedAt: '2026-12-01T00:00:00.000Z' });
+  for (let i = 0; i < 5; i++) db.seed('ExceptionCase', { id: `other-${i}`, kind: 'PAYOUT_FAILED', status: 'OPEN', userId: 'cust' });
+  db.seed('ExceptionCase', { id: 'case', kind: 'DATA_EXPORT', status: 'OPEN', userId: 'cust' });
+  // The case cannot be closed before anything was prepared.
+  await assert.rejects(act('dataExport.close', 'FINANCE_OPS', { id: 'case', resolution: 'Sent' }), /Prepare the export and send the link before you close this case\./);
+  assert.equal((await actWithApproval('dataExport.fulfil', 'FINANCE_OPS', { userId: 'cust' })).ok, true);
+  // The link was lost or stopped working: the same request gives a fresh file and link.
+  const again = await actWithApproval('dataExport.fulfil', 'FINANCE_OPS', { userId: 'cust' });
+  assert.match(JSON.parse(again.data).url, /^https:\/\//);
+  assert.match(again.message, /can stop working within hours/);
+  assert.equal(files, 2);
+  // Finance Ops has no risk.manage, and closes only data request cases, with a note.
+  await assert.rejects(act('exception.update', 'FINANCE_OPS', { id: 'case', status: 'RESOLVED', resolution: 'Sent' }));
+  await assert.rejects(act('dataExport.close', 'FINANCE_OPS', { id: 'other-0', resolution: 'Sent' }), /This is not a data request case\./);
+  await assert.rejects(act('dataExport.close', 'FINANCE_OPS', { id: 'case', resolution: ' ' }), /Say what you did/);
+  await assert.rejects(act('dataExport.close', 'SUPPORT_AGENT', { id: 'case', resolution: 'Sent' }));
+  assert.equal((await act('dataExport.close', 'FINANCE_OPS', { id: 'case', resolution: 'Link emailed on 2 December' })).ok, true);
+  assert.equal(db.table('ExceptionCase').get('case')!.status, 'RESOLVED');
+  assert.equal(db.table('ExceptionCase').get('case')!.resolution, 'Link emailed on 2 December');
+  assert.equal(db.table('ExceptionCase').get('other-0')!.status, 'OPEN');
+  // With the case closed, the old request cannot be used to export again.
+  await assert.rejects(actWithApproval('dataExport.fulfil', 'FINANCE_OPS', { userId: 'cust' }), /already been prepared and its case is closed/);
+  assert.equal(files, 2);
+});
+
+test('yes/no flags about a phone reach the console; phone numbers stay masked', () => {
+  const out = redactAdmin({ access: { phoneVerified: true, emailVerified: false }, phoneNumber: '+2348035551234', phone: 2348035551234 }, false);
+  assert.equal(out.access.phoneVerified, true);
+  assert.equal(out.access.emailVerified, false);
+  assert.equal(out.phoneNumber, '••••1234');
+  assert.equal(out.phone, undefined);
+});

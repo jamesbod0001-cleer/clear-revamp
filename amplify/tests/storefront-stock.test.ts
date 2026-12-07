@@ -53,9 +53,9 @@ test('two verified payments for the last unit can fund only one order', async ()
   assert.equal((await settle(failed)).late, false);
   assert.equal((await settle(successful)).agreement.status, 'IN_PROGRESS');
   assert.equal(db.rows('Listing')[0].stock, 0);
-  assert.equal(refundBreakdown({
-    paid: 5100, gatewayFee: 100, reason: 'STOCK_UNAVAILABLE',
-  }).refund, 5100);
+  // The buyer is made whole, and the shop that took a paid order it could not fill carries the payment fee.
+  const soldOut = refundBreakdown({ paid: 5100, gatewayFee: 100, reason: 'STOCK_UNAVAILABLE' });
+  assert.deepEqual([soldOut.refund, soldOut.feeKept, soldOut.recoverFromSeller], [5100, 0, 100]);
 });
 
 test('released new orders count units once and never deduct reserved stock again', async () => {
@@ -80,7 +80,7 @@ test('released new orders count units once and never deduct reserved stock again
   assert.equal(transactions, 1);
 });
 
-test('verified payments after an appointment starts get a full refund, even after the expiry sweep', async () => {
+test('verified payments after an appointment starts are refunded less the payment fee, even after the expiry sweep', async () => {
   const db = new FakeDb();
   for (const status of ['AWAITING_FUNDING', 'CANCELLED']) {
     db.seed('Agreement', { id: status, status, cancelReason: status === 'CANCELLED' ? 'PAY_EXPIRED' : undefined,
@@ -94,7 +94,9 @@ test('verified payments after an appointment starts get a full refund, even afte
     assert.equal(result.late, false);
     if (status === 'CANCELLED') assert.ok(result.agreement.refundRequestedAt);
   }
-  assert.equal(refundBreakdown({ paid: 5100, gatewayFee: 100, reason: 'BOOKING_EXPIRED' }).refund, 5100);
+  // The buyer paid after the slot had started: the payment fee is not returned and no seller is charged.
+  const b = refundBreakdown({ paid: 5100, gatewayFee: 100, reason: 'BOOKING_EXPIRED' });
+  assert.deepEqual([b.refund, b.feeKept, b.recoverFromSeller], [5000, 100, 0]);
 });
 
 test('confirmed full cancellation refunds restore tracked stock once; pending, partial and expired slots are ignored', async () => {

@@ -45,9 +45,9 @@ const deps: EmailSignupDeps = {
   },
 
 };
-export async function runEmailSignup(action: string, input: unknown, ip: string) {
+export async function runEmailSignup(action: string, input: unknown, ip: string, contactTaken?: EmailSignupDeps['contactTaken']) {
   if (process.env.EMAIL_SIGNUP_ENABLED !== 'true') denied('SIGNUP_EMAIL_UNAVAILABLE');
-  try { return await emailSignup(deps, action, input, ip); }
+  try { return await emailSignup({ ...deps, contactTaken }, action, input, ip); }
   catch (e: any) {
     const code = e.name === 'TransactionCanceledException' ? 'SIGNUP_RATE_LIMITED' : e.name === 'ConditionalCheckFailedException' ? 'SIGNUP_REQUEST_IN_PROGRESS' : ['CodeMismatchException', 'ExpiredCodeException', 'AliasExistsException', 'LimitExceededException', 'TooManyRequestsException', 'CodeDeliveryFailureException'].includes(e.name) ? e.name : /^SIGNUP_[A-Z_]+$/.test(e.message) ? e.message : 'SIGNUP_EMAIL_UNAVAILABLE';
     // No SDK exception bodies, addresses, passwords, tokens or codes in logs/errors.

@@ -15,14 +15,15 @@ export type AttemptDecision =
 export const isLocked = (lock: IdentityLockRow) =>
   !!lock?.lockedAt && (!lock.unlockedAt || Date.parse(lock.unlockedAt) < Date.parse(lock.lockedAt));
 
-const counts = (r: Row) => r.failureReason !== 'PROVIDER_ERROR';
+/** A provider outage, or a BVN reply that carries no NIN to link, is not the user's failure. */
+export const countsAgainstUser = (r: Row) => r.failureReason !== 'PROVIDER_ERROR' && r.failureReason !== 'IDENTITY_LINK_REQUIRED';
 
 export function attemptDecision(rows: Row[], lock: IdentityLockRow, now = Date.now()): AttemptDecision {
   if (isLocked(lock)) return { action: 'LOCKED' };
   // An admin unlock is a fresh start: earlier attempts no longer count.
   const after = lock?.unlockedAt ? Date.parse(lock.unlockedAt) : -Infinity;
   const at = (r: Row) => (r.createdAt ? Date.parse(r.createdAt) : NaN);
-  const live = rows.filter(r => Number.isFinite(at(r)) && at(r) > after && counts(r));
+  const live = rows.filter(r => Number.isFinite(at(r)) && at(r) > after && countsAgainstUser(r));
   const failuresWeek = live.filter(r => r.status === 'FAILED' && now - at(r) <= WEEK).length;
   if (failuresWeek >= FAILURES_PER_WEEK) return { action: 'LOCK' };
   const usedDay = live.filter(r => ['FAILED', 'VERIFIED'].includes(r.status ?? '') && now - at(r) <= DAY).length;

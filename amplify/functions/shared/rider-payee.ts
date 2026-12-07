@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { fail } from './auth.utils';
 import { canonicalNin, claimIdentity, identityEvidenceRejection } from './identity-policy';
 import { nameMatchScore, NAME_MATCH_AUTO } from './name-match';
-import { acceptRiderFee, externalRiderId } from './rider-payments';
+import { setRiderFeeBank, externalRiderId, BANK_OPEN, needsRiderBank } from './rider-payments';
 import { listAll } from './list-all';
 
 export interface RiderVerificationDeps {
@@ -17,9 +17,10 @@ const changed = (client: any, input: any, condition: any) => client.graphql({ qu
 export async function riderPayeeAction(client: any, link: any, s: any, input: any, deps: RiderVerificationDeps) {
   if (!s.riderFeeAgreementId) fail('NO_RIDER_PAYMENT');
   const fee = (await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data;
-  if (!fee || fee.recipientId !== s.riderUserId || fee.deliveryShipmentId !== s.id || !['AWAITING_RECIPIENT','AWAITING_FUNDING'].includes(fee.status)) fail('PAYEE_LOCKED');
+  // The bank can be added once, any time until the fee is paid out: usually after delivery, when the page asks for it.
+  if (!fee || fee.recipientId !== s.riderUserId || fee.deliveryShipmentId !== s.id || !BANK_OPEN.includes(fee.status) || !needsRiderBank(fee)) fail('PAYEE_LOCKED');
   const key = `riders/${link.id}/selfie-${Date.now()}.jpg`;
-  if (input.acceptFee !== true) fail('FEE_ACCEPTANCE_REQUIRED');
+  if (!fee.acceptedAt && input.acceptFee !== true) fail('FEE_ACCEPTANCE_REQUIRED');
   const accountNumber = String(input.accountNumber ?? ''), bankCode = String(input.bankCode ?? '');
   if (!/^\d{10}$/.test(accountNumber) || !/^\d{3,8}$/.test(bankCode)) fail('INVALID_BANK');
   let user = (await client.models.User.get({ id: s.riderUserId })).data;
@@ -80,8 +81,9 @@ export async function riderPayeeAction(client: any, link: any, s: any, input: an
     const created = await client.models.PayoutDestination.create({ accountNumber, bankCode, currency:'NGN', userId:user.id, bankName:bankCode, accountName:accountName! });
     if (created.errors?.length || !created.data) fail('BANK_SAVE_FAILED');
   }
-  await acceptRiderFee(client, s, user.id, accountNumber, bankCode);
-  return { ok:true, message:'Identity and bank verified. Fee accepted; waiting for the requester to pay.' };
+  const after = await setRiderFeeBank(client, s, user.id, accountNumber, bankCode);
+  return { ok:true, message: ['AWAITING_FUNDING'].includes(after.status) && !fee.acceptedAt ? 'Identity and bank verified. Fee accepted; waiting for the requester to pay.'
+    : ['DELIVERED','CONFIRMED','RETURNED'].includes(s.status) ? 'Bank added. Your fee is sent to it within a day.' : 'Bank added. Your fee is sent to it after the delivery.' };
 }
 
 /** Base64 JPEG from the rider page, already downscaled in the browser. */

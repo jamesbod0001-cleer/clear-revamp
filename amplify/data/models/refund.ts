@@ -25,6 +25,7 @@ export const Refund = a.model({
 
     // Audit Metadata
     participants: a.string().array(),
+    lastUpdatedBy: a.string(),
 
     // Relations
     agreement: a.belongsTo('Agreement', 'agreementId'),

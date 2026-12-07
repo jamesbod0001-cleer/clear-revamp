@@ -41,3 +41,9 @@ test('locking writes the lock and one risk case; daily review opens one case per
   await openAttemptReview(client, 'u', new Date(now + 3_600_000));
   assert.equal(db.rows('ExceptionCase').filter((c: any) => c.id.startsWith('identity-review-u-')).length, 1);
 });
+
+test('a BVN reply with no NIN to link does not use an attempt or count towards the lock', () => {
+  const five = [fail(30), fail(50), fail(70), fail(100)];
+  assert.equal(attemptDecision([...five, fail(1, 'IDENTITY_LINK_REQUIRED')], null, now).action, 'ALLOW');
+  assert.deepEqual(attemptDecision([fail(1, 'IDENTITY_LINK_REQUIRED'), fail(2, 'IDENTITY_LINK_REQUIRED'), fail(3, 'IDENTITY_LINK_REQUIRED')], null, now), { action: 'ALLOW', attemptsLeft: 3 });
+});

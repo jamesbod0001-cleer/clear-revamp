@@ -4,7 +4,8 @@ import { FakeDb } from '../test-support/fake-backend';
 const db = new FakeDb();
 (globalThis as any).__fakeClient = db.client();
 const { guardFunding, guardPaymentMethodResponse } = await import('../functions/flutterwave-proxy/limit-guard');
-const body = { payment_method_id: 'pmd-buyer', amount: 1000, reference: 'abcd1234-ref', account_type: 'dynamic', customer_id: 'cust-buyer', meta: { cleer_agreement_id: 'a' } };
+// The buyer pays the deal amount plus their 2% payment fee: 1000 + 20.
+const body = { payment_method_id: 'pmd-buyer', amount: 1020, reference: 'abcd1234-ref', account_type: 'dynamic', customer_id: 'cust-buyer', meta: { cleer_agreement_id: 'a' } };
 beforeEach(() => {
   db.tables.clear();
   for (const id of ['buyer', 'seller']) db.seed('User', { id, accountStatus: 'ACTIVE', paymentCustomerSandboxId: `cust-${id}` });
@@ -12,7 +13,7 @@ beforeEach(() => {
 });
 const call = (method: string, route: string, payload = body, sub = 'buyer') => guardFunding(method, route, null, { sub }, JSON.stringify(payload));
 test('funding rejects altered amounts, foreign customers, static topups and wrong currencies', async () => {
-  await assert.rejects(call('POST', '/charges', { ...body, amount: 1 }), /INVALID_PAYMENT/);
+  await assert.rejects(call('POST', '/charges', { ...body, amount: 1 }), /PRICE_CHANGED/);
   await assert.rejects(call('POST', '/charges', { ...body, customer_id: 'cust-seller' }), /CUSTOMER_MUST_BE_CALLER/);
   await assert.rejects(call('POST', '/virtual-accounts', { ...body, account_type: 'static' }), /INVALID_PAYMENT/);
   await assert.rejects(call('POST', '/charges', { ...body, currency: 'USD' } as any), /INVALID_PAYMENT/);
@@ -72,4 +73,41 @@ test('bank-name lookups have a per-account daily budget so names cannot be harve
   await assert.rejects(guardAccountResolve('POST', '/banks/account-resolve', 'buyer'), /RESOLVE_LIMIT/);
   await guardAccountResolve('POST', '/banks/account-resolve', 'seller'); // budgets are per account
   await assert.rejects(guardAccountResolve('POST', '/banks/account-resolve', undefined), /UNAUTHENTICATED/);
+});
+
+test('a provider refusal reaches the app with its code in front of the message', async () => {
+  const { handler } = await import('../functions/flutterwave-proxy/handler');
+  const previous = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    const json = (data: any, status = 200) => new Response(JSON.stringify(data), { status });
+    if (String(url).includes('/token')) return json({ access_token: 'token' });
+    if (String(url).includes('/payment-methods/')) return json({ data: { customer_id: 'cust-buyer' } });
+    if (String(url).endsWith('/charges')) return json({ status: 'failed', error: { code: '1140400', message: 'Charge not successful' } }, 400);
+    throw new Error('Unexpected provider request');
+  }) as typeof fetch;
+  const event: any = { identity: { sub: 'buyer' }, arguments: { method: 'POST', endpoint: '/charges', payload: JSON.stringify(body) } };
+  try {
+    await assert.rejects((handler as any)(event), (error: any) => error.name === '1140400' && error.message === '1140400|Charge not successful');
+  } finally { globalThis.fetch = previous; }
+});
+
+test('bank transfer and USSD collect the buyer’s payment fee, the same total as a card', async () => {
+  // The old amount without the fee would leave Cleer paying the buyer's fee: refused.
+  await assert.rejects(call('POST', '/virtual-accounts', { ...body, amount: 1000 }), /PRICE_CHANGED/);
+  await call('POST', '/virtual-accounts', body);
+  // Who pays the fee decides the total: the seller (nothing added for the buyer).
+  db.seed('Agreement', { ...db.rows('Agreement')[0], feeBearer: 'RECIPIENT' });
+  await call('POST', '/virtual-accounts', { ...body, amount: 1000 });
+  // An unpaid deal still carrying a waiver from a retired fee-free promo pays the fee like any other.
+  db.seed('Agreement', { ...db.rows('Agreement')[0], feeBearer: 'SENDER', feeWaived: true });
+  await assert.rejects(call('POST', '/virtual-accounts', { ...body, amount: 1000 }), /PRICE_CHANGED/);
+  assert.equal(db.rows('Agreement')[0].feeWaived, false, 'the waiver comes off before anything is collected');
+  await call('POST', '/virtual-accounts', body);
+  db.seed('Agreement', { ...db.rows('Agreement')[0], feeBearer: 'SPLIT', feeWaived: false });
+  await call('POST', '/virtual-accounts', { ...body, amount: 1010 });
+  // The payment record holds what the buyer is asked to send.
+  db.seed('Agreement', { ...db.rows('Agreement')[0], feeBearer: 'SENDER' });
+  const { prepareCollection } = await import('../functions/flutterwave-proxy/limit-guard');
+  const intent = await prepareCollection('POST', '/virtual-accounts', JSON.stringify({ ...body, reference: 'transfer-ref-1' }), 'buyer');
+  assert.equal(intent!.amount, 1020);
 });

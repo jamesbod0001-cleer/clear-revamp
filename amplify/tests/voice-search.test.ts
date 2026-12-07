@@ -9,6 +9,7 @@ test('the simple rule strips filler and takes a short trailing place', () => {
   assert.deepEqual(splitSpokenSearch('Looking for a Samsung A15 around Port Harcourt.'), { product: 'Samsung A15', city: 'Port Harcourt' });
   assert.deepEqual(splitSpokenSearch('I beg, I dey find generator 3.5 kva around Ikeja.'), { product: 'generator 3.5 kva', city: 'Ikeja' });
   assert.deepEqual(splitSpokenSearch('PS5 controller'), { product: 'PS5 controller', city: null });
+  assert.deepEqual(splitSpokenSearch('I did find iPhone 13 for Lekki'), { product: 'iPhone 13', city: 'Lekki' }, 'speech-to-text hears "dey" as "did"');
   assert.deepEqual(splitSpokenSearch('I day find generator 3.5 kVA around Ikeja.'), { product: 'generator 3.5 kVA', city: 'Ikeja' }, 'speech-to-text hears "dey" as "day"');
   assert.deepEqual(splitSpokenSearch('laptop for 300k'), { product: 'laptop for 300k', city: null }, 'a price is not a place');
 });

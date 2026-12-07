@@ -9,7 +9,7 @@ const db = new FakeDb();
 const { handler } = await import('../functions/delivery-action/handler');
 const call = (action: string, payload: any = {}, sub = 'seller') =>
   Promise.resolve(handler({ identity: { sub }, arguments: { agreementId: 'a', action, payload: JSON.stringify(payload) } } as any, {} as any, () => {})).then(r => JSON.parse(r as string));
-const pickup = { name: 'Shop', address: '12 Allen Ave, Ikeja' }, dropoff = { name: 'Buyer', address: '4 Admiralty Way, Lekki', phone: '+2348000000001' };
+const pickup = { name: 'Shop', address: '12 Allen Ave, Ikeja', state: 'Lagos' }, dropoff = { name: 'Buyer', address: '4 Admiralty Way, Lekki', state: 'Lagos', phone: '+2348000000001' };
 
 beforeEach(() => {
   db.tables.clear();
@@ -22,6 +22,10 @@ test('courier booking uses the server-priced quote, not client-supplied price or
   const { quotes } = await call('quotes', { pickup, dropoff, weightKg: 2 });
   assert.ok(quotes.length > 0 && quotes.every((q: any) => typeof q.quoteToken === 'string'));
   const q = quotes[0];
+  // The buyer paid nothing for delivery on this deal, so the seller pays the courier's price into Cleer before booking.
+  await assert.rejects(call('bookCourier', { quoteToken: q.quoteToken }), /DELIVERY_PAYMENT_REQUIRED/);
+  const { sellerPayment } = await call('requestSellerPayment', { quoteToken: q.quoteToken });
+  db.seed('Agreement', { ...db.table('Agreement').get(sellerPayment.id)!, status: 'FUNDED' });
   await call('bookCourier', { quoteToken: q.quoteToken, price: 1, pickup: { name: 'Elsewhere' }, dropoff: { name: 'Elsewhere' } });
   const s = db.rows('Shipment')[0];
   assert.equal(s.quotedPrice, q.price);
@@ -64,8 +68,15 @@ test('bus shipments require a waybill photo and sealed-package photo owned by th
   await assert.rejects(call('registerBus', base), /MISSING_FIELDS/);
   await assert.rejects(call('registerBus', { ...base, waybillPhotoKey: 'deliveries/seller-storage/a/wb.jpg' }), /PACKING_PHOTOS_REQUIRED/);
   await assert.rejects(call('registerBus', { ...base, waybillPhotoKey: 'deliveries/buyer-storage/a/wb.jpg', packingPhotoKeys: ['deliveries/seller-storage/a/p.jpg'] }), /INVALID_MEDIA_KEY/);
-  const out = await call('registerBus', { ...base, waybillPhotoKey: 'deliveries/seller-storage/a/wb.jpg', packingPhotoKeys: ['deliveries/seller-storage/a/p.jpg'] });
+  // A listed company has park agents: the buyer needs that number when collecting.
+  await assert.rejects(call('registerBus', { ...base, waybillPhotoKey: 'deliveries/seller-storage/a/wb.jpg', packingPhotoKeys: ['deliveries/seller-storage/a/p.jpg'] }), /AGENT_PHONE_REQUIRED/);
+  const out = await call('registerBus', { ...base, agentPhone: '08031234567', collectorName: 'Tolu Ade', etaDays: 1, waybillPhotoKey: 'deliveries/seller-storage/a/wb.jpg', packingPhotoKeys: ['deliveries/seller-storage/a/p.jpg'] });
   assert.equal(out.shipment.status, 'IN_TRANSIT');
+  const s = db.rows('Shipment')[0];
+  assert.equal(s.busCollectorName, 'Tolu Ade');
+  assert.ok(Date.parse(s.busExpectedAt) > Date.now() + 24 * 3600_000 && Date.parse(s.busExpectedAt) < Date.now() + 48 * 3600_000);
   const types = db.rows('DeliveryEvent').map(e => e.type);
   assert.deepEqual(types, ['PACKING_PHOTO', 'WAYBILL', 'DEPARTED']);
+  // Once the parcel is on the bus nobody can cancel the delivery (that would let a buyer collect it and get a refund).
+  await assert.rejects(call('cancel', {}, 'buyer'), /MUST_DISPUTE|NOT_ALLOWED|FORBIDDEN|TOO_LATE/);
 });

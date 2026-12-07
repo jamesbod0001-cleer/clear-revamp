@@ -1,4 +1,5 @@
 import type { LambdaFunctionURLHandler } from 'aws-lambda';
+import { holdForNewBank } from '../shared/new-bank-hold';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -60,13 +61,34 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
   if (!refundRef) return { statusCode: 502, body: 'refund unavailable' };
 
   if (score >= RULES.payouts.nameMatchMin) {
-    const { data: dest, errors: destErrors } = await client.models.PayoutDestination.create({
-      userId: user.id, accountName: c.senderName, accountNumber: c.senderAccount, bankCode: c.senderBankCode, bankName: c.senderBankName,
-      currency: 'NGN',
-    });
-    if (destErrors?.length || !dest) logger.error('BANK_CHECK_DESTINATION_FAILED', { id: bc.id });
-    await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, payoutDestinationId: dest ? `${dest.accountNumber}:${dest.bankCode}` : null, bankName: c.senderBankName });
-    await client.models.User.update({ id: user.id, firstPayoutHoldUntil: new Date(Date.now() + RULES.payouts.newBankHoldMs).toISOString() } as any);
+    const key = { accountNumber: c.senderAccount, bankCode: c.senderBankCode };
+    const existing = await client.models.PayoutDestination.get(key);
+    if (existing.errors?.length) {
+      logger.error('BANK_CHECK_DESTINATION_LOOKUP_FAILED', { id: bc.id });
+      return { statusCode: 503, body: 'payout bank unavailable' };
+    }
+    if (existing.data && existing.data.userId !== user.id) {
+      // Another Cleer account already holds this bank account: it is never reassigned from here.
+      logger.warn('BANK_CHECK_ACCOUNT_IN_USE', { id: bc.id });
+      await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, bankName: c.senderBankName });
+      await createActivityRecord(client, user.id, 'PAYMENT', 'That account is already in use', `${c.senderBankName} ••${last4} is already linked to another Cleer account, so it was not added as your payout bank. We’ve started the ₦50 refund. Use a different account in your name, or contact support.`);
+      return { statusCode: 200, body: 'ok' };
+    }
+    let dest = existing.data;
+    if (!dest) {
+      const created = await client.models.PayoutDestination.create({
+        userId: user.id, accountName: c.senderName, ...key, bankName: c.senderBankName,
+        currency: 'NGN',
+      });
+      if (created.errors?.length || !created.data) {
+        // The check stays pending, so a repeat of this credit (its refund is idempotent) can finish it.
+        logger.error('BANK_CHECK_DESTINATION_FAILED', { id: bc.id });
+        return { statusCode: 503, body: 'payout bank unavailable' };
+      }
+      dest = created.data;
+    }
+    await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, payoutDestinationId: `${dest.accountNumber}:${dest.bankCode}`, bankName: c.senderBankName });
+    await holdForNewBank(client, user.id);
     await createActivityRecord(client, user.id, 'PAYMENT', 'Bank confirmed', `${c.senderBankName} ••${last4} is now your payout bank. Your ₦50 is on its way back.`);
   } else {
     await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef });

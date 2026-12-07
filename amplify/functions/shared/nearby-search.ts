@@ -42,7 +42,8 @@ export async function nearbySearch(client: any, input: NearbySearchInput, ai: bo
     } catch { /* Use the typed request when inference is unavailable. */ }
   }
 
-  const matches = await searchNearbyStorefronts(client, { ...input, product });
+  // What we understood the buyer wants, in their own words and casing: shown back to them and put in their messages.
+  const matches = { ...await searchNearbyStorefronts(client, { ...input, product }), understood: product.slice(0, 100) };
   if (safeProduct !== original || safeCity !== city) {
     return { ...matches, externalStatus: 'unavailable', businesses: [] };
   }

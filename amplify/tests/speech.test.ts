@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { transcribeSpeech, decodeWav, SPEECH, SPEECH_PROMPTS } from '../functions/shared/speech';
+import { transcribeSpeech, hearSpeech, decodeWav, SPEECH, SPEECH_PROMPTS } from '../functions/shared/speech';
 
 // A WAV with a pulsing square wave after the 44-byte header (silent when loud = false).
 const wav = (bytes = 20000, loud = true) => {
@@ -39,13 +39,19 @@ test('silence never reaches the model, and model chatter is not treated as speec
   assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, async () => 'To find a generator you can:\n\n1. **Search online**', allow), '');
 });
 
-test('a transcript counts only when both wordings of the request hear the same words', async () => {
+test('a transcript is sure when both wordings hear the same words, and a marked guess when they differ', async () => {
   const replies = (a: string, b: string) => async (_wav: Buffer, prompt: string) => prompt === SPEECH_PROMPTS[0] ? a : b;
   assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, replies('iPhone 15', 'iPhone 15.'), allow), 'iPhone 15');
   assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, replies('I am looking for a 50 kilogram bag of rice in Ikeja.', 'I am looking for a 50kg bag of rice in Ikeja.'), allow), 'I am looking for a 50 kilogram bag of rice in Ikeja.');
   // Background noise: each wording invents something different.
-  assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, replies('The first is the fact that the United States is a very large country.', 'The iPhone 15 is expected to be released in 2023.'), allow), '');
-  assert.equal(await transcribeSpeech(wav(), { sub: 'u' }, replies('Laptop', '[none]'), allow), '');
+  assert.deepEqual(await hearSpeech(wav(), { sub: 'u' }, replies('iPhone 15', 'iPhone 15.'), allow), { text: 'iPhone 15', unsure: false });
+  // The wordings disagree: the shorter one comes back for the person to check and edit.
+  assert.deepEqual(await hearSpeech(wav(), { sub: 'u' }, replies('The first is the fact that the United States is a very large country.', 'The iPhone 15 is expected to be released in 2023.'), allow),
+    { text: 'The iPhone 15 is expected to be released in 2023.', unsure: true });
+  assert.deepEqual(await hearSpeech(wav(), { sub: 'u' }, replies('Tecno Spark 20', 'Techno spark twenty'), allow),
+    { text: 'Tecno Spark 20', unsure: true });
+  assert.deepEqual(await hearSpeech(wav(), { sub: 'u' }, replies('Laptop', '[none]'), allow), { text: 'Laptop', unsure: true });
+  assert.deepEqual(await hearSpeech(wav(), { sub: 'u' }, replies('[none]', '[none]'), allow), { text: '', unsure: false });
 });
 
 test('one steady sound with no speech never reaches the model', async () => {
