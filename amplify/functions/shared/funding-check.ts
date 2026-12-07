@@ -11,6 +11,26 @@ export interface ProviderCharge {
     currency?: string;
     reference?: string;
     meta?: Record<string, unknown> | null;
+    /** Hosted card checkout (v3): the card that paid. `country` arrives as "NG" or "NIGERIA NG". */
+    card?: { country?: string | null } | null;
+    /** Direct charges (v4): the payment method that paid, with its card when it was one. */
+    payment_method_details?: { card?: { country?: string | null } | null } | null;
+}
+
+/**
+ * The country that issued the card behind a charge, as a two-letter code, or null when the provider did not say (or it
+ * was not a card). Reads the hosted-checkout form (`card.country`) and the direct-charge form
+ * (`payment_method_details.card.country`). Null is never treated as foreign.
+ */
+export function cardCountry(charge?: ProviderCharge | null): string | null {
+    const raw = charge?.card?.country ?? charge?.payment_method_details?.card?.country;
+    if (typeof raw !== 'string') return null;
+    const text = raw.trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(text)) return text;
+    if (text === 'NIGERIA' || text === 'NGA') return 'NG';
+    // "NIGERIA NG", "UNITED STATES US": the code is the last word.
+    const code = /^[A-Z .'()&-]+ ([A-Z]{2})$/.exec(text)?.[1];
+    return code ?? null;
 }
 
 export interface FundingAgreement {
@@ -50,7 +70,10 @@ export function evaluateCharge(
     txReference: string,
     /** What must have been collected. When a deal is being funded this is the deal amount plus the buyer's share of the
      *  payment fee, so a transfer that leaves the fee out never funds it. Checks on deals already funded use the deal amount. */
-    mustCover: number = agreement.amount
+    mustCover: number = agreement.amount,
+    /** What a card issued outside Nigeria must have paid (it costs more to take). Left out, or when the charge does not
+     *  say where the card is from, only `mustCover` applies. */
+    foreignCardMustCover?: number
 ): CheckResult {
     if (!charge) return { ok: false, reason: 'CHARGE_NOT_FOUND' };
     if (!isChargeSuccessful(charge)) return { ok: false, reason: 'CHARGE_NOT_SUCCESSFUL' };
@@ -58,6 +81,8 @@ export function evaluateCharge(
     if (String(charge.currency ?? '').toUpperCase() !== String(agreement.currency ?? '').toUpperCase()) return { ok: false, reason: 'CURRENCY_MISMATCH' };
     if (!Number.isFinite(charge.amount) || !Number.isFinite(agreement.amount) || !(agreement.amount > 0) || !Number.isFinite(mustCover)
         || Math.round((charge.amount as number) * 100) < Math.round(Math.max(agreement.amount, mustCover) * 100)) return { ok: false, reason: 'UNDERPAID' };
+    const country = foreignCardMustCover === undefined ? null : cardCountry(charge);
+    if (country && country !== 'NG' && !(Math.round((charge.amount as number) * 100) >= Math.round(foreignCardMustCover! * 100))) return { ok: false, reason: 'FOREIGN_CARD_UNDERPAID' };
     return { ok: true, charge };
 }
 

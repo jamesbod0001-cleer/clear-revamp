@@ -124,6 +124,8 @@ const senderKmsKey = otpSender.stack.node.findAll().find(c => c.node.id.endsWith
 if (senderKmsKey) otpSender.addEnvironment('KMS_KEY_ARN', senderKmsKey.keyArn);
 if (process.env.OTP_DELIVERY === 'aws') {
   otpSender.addToRolePolicy(new PolicyStatement({ actions: ['sns:Publish'], notResources: ['arn:aws:sns:*:*:*'] }));
+  // The code for a first PIN on the WhatsApp PIN page goes out the same way (shared/otp-sms.ts). Direct SMS only.
+  backend.whatsappAssistant.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['sns:Publish'], notResources: ['arn:aws:sns:*:*:*'] }));
 }
 // Codes sent are counted per number and per day (shared/otp-send-limits.ts). The counters live beside the sender
 // so the auth stack needs nothing from the data stacks.
@@ -475,6 +477,8 @@ for (const [message, fn] of [
   ['IDENTITY_LIVENESS_RISK_WRITE_FAILED', backend.verifyIdentity], ['DOJAH_CONFIGURATION_ERROR', backend.verifyIdentity], ['DOJAH_WALLET_LOW', backend.verifyIdentity],
   ['KYB_DOJAH_CONFIGURATION_ERROR', backend.verifyBusiness], ['KYB_DOJAH_WALLET_LOW', backend.verifyBusiness],
   ['FUNDING_REJECTED', backend.flutterwaveWebhook], ['PROXY_FORBIDDEN', backend.flutterwaveProxy],
+  // The buyer's bank opened a chargeback: one we tied to a deal (a staff case is open), and one we could not.
+  ['CHARGEBACK_OPENED', backend.flutterwaveWebhook], ['CHARGEBACK_UNMATCHED', backend.flutterwaveWebhook],
   // A deal write that failed for a reason other than losing a race (schema mismatch after a deploy, throttling).
   ['WRITE_ERROR', backend.evaluateDeadlines], ['WRITE_ERROR_GROWTH', backend.growthAction], ['WRITE_ERROR_DELIVERY', backend.deliveryAction],
   ['WRITE_ERROR_CLIENT', backend.clientWrite], ['WRITE_ERROR_DISPUTE', backend.disputeAction],

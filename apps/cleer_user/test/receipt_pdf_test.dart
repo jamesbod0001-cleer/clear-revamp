@@ -9,7 +9,7 @@ void main() {
     for (final long in [false, true]) {
       final bytes = await CleerPdf.receipt(
         {'code': 'CL-2026-1042', 'amount': 12500.75, 'total': 12688.26, 'direction': 'OUT', 'status': 'FUNDED', 'fundedAt': '2026-11-14T14:30:00Z'},
-        counterpartyName: 'Olabode James Akintola', holderName: 'Kunle Oladipo', statusLabel: 'Held by Cleer',
+        counterpartyName: 'Olabode James Akintola', holderName: 'Kunle Oladipo', statusLabel: 'Held safely',
         rows: [('Item', long ? List.filled(80, 'Delivery of a stabilizer, inspected and accepted under the agreed terms.').join(' ') : 'Voltage stabilizer'), ('Payment fee', '₦187.51'), if (long) ...List.generate(30, (i) => ('Refund ${i + 1}', '₦100.25 · Pending provider confirmation'))],
       );
       expect(bytes.length, greaterThan(1000));

@@ -125,7 +125,7 @@ extension _RealStore on StoreProtoState {
         child: Row(children: [
           const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 20, color: SC.green),
           const SizedBox(width: 10),
-          Expanded(child: Text('Pay Cleer. The seller only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
+          Expanded(child: Text('Pay through Cleer. The seller only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
         ]),
       ),
       if (owner) _realWeek(s, funnel),
@@ -253,7 +253,7 @@ extension _RealStore on StoreProtoState {
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          for (final (i, w) in [('${s.views}', 'Store views · all time'), (n(funnel?['checkouts']), 'Checkouts started'), (n(funnel?['funded']), 'Paid to Cleer')].indexed) ...[
+          for (final (i, w) in [('${s.views}', 'Store views · all time'), (n(funnel?['checkouts']), 'Checkouts started'), (n(funnel?['funded']), 'Paid through Cleer')].indexed) ...[
             if (i > 0) const SizedBox(width: 6),
             Expanded(
               child: Container(
@@ -315,7 +315,7 @@ extension _RealStore on StoreProtoState {
             const SizedBox(height: 6),
             Text('Add product', style: pt(13, w: w6, c: SC.blue)),
             const SizedBox(height: 6),
-            Text('Buyers pay Cleer', style: pt(11, c: SC.grey)),
+            Text('Buyers pay through Cleer', style: pt(11, c: SC.grey)),
           ]),
         ),
       if (owner && s.listings.where((l) => l.active && l.category == 'physical_goods' && !l.isBundle && l.bookingStartsAt == null && l.preOrderDeliveryDate == null).length >= 2)

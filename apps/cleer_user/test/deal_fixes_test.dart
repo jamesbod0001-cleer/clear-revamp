@@ -255,7 +255,7 @@ void main() {
     expect(agreementShareText(AgreementType.send, a.copyWith(description: 'iPhone 13 Pro 128GB'), shopReply: true),
         allOf(startsWith('Great, I’ll take iPhone 13 Pro 128GB at ₦'), contains(a.shareLink)));
     expect(agreementShareText(AgreementType.send, a.copyWith(description: 'x' * 150)), allOf(contains('payment to you'), isNot(contains('deposit the funds'))));
-    expect(agreementShareText(AgreementType.request, a), contains('pay Cleer'));
+    expect(agreementShareText(AgreementType.request, a), contains('pay through Cleer'));
   });
 
   testWidgets('4 · a bank-account deal says what happens next, lets you pick service, and never says “payment”', (tester) async {

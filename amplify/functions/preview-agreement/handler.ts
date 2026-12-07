@@ -123,6 +123,7 @@ export const handler: Schema['getAgreementPreview']['functionHandler'] = async (
   return {
     shortCode: item.shortCode, amount: item.amount, currency: item.currency, category: item.category,
     feeBearer: item.feeBearer ?? 'SENDER', feeWaived: waiverStands(item), deliveryFee: (item as any).deliveryFee ?? null,
+    deliveryChoice: (item as any).deliveryChoice ?? null,
     // The seller has said where a courier collects from, so the invited buyer can see a price before accepting.
     deliveryParcelKg: parcelKg((item as any).deliveryParcel),
     courierAvailable: item.initiatorRole === 'RECIPIENT' && !!(item as any).deliveryPickup && !(item as any).deliveryFeeState,

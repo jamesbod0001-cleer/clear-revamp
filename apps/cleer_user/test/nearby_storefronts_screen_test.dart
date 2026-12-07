@@ -359,7 +359,7 @@ void main() {
     await tester.tap(find.text('No thanks'));
     await tester.pumpAndSettle();
     expect(repository.requestCalls.where((c) => c.$1 == 'wantedDeclineOffer').single.$2, {'id': 'req1', 'offerId': 'o1'});
-    await tester.tap(find.text('Take offer · pay Cleer'));
+    await tester.tap(find.text('Take offer · pay through Cleer'));
     await tester.pump();
     expect(repository.requestCalls.where((c) => c.$1 == 'wantedAcceptOffer').single.$2, {'id': 'req1', 'offerId': 'o1'});
   });

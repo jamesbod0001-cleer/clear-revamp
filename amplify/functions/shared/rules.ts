@@ -4,11 +4,11 @@
 const H = 3_600_000;
 
 export const RULES = {
-  limits: { PHONE: 10_000, NIN: 1_000_000, BUSINESS: 20_000_000 },
+  limits: { PHONE: 50_000, NIN: 1_000_000, BUSINESS: 20_000_000 },
   // internationalCardRate: what Flutterwave charges on a card issued outside Nigeria (confirm on the live account).
   // The buyer pays all of it above the normal fee when they choose to pay with a foreign card.
   // Level cashback is a Cleer-paid perk the owner keeps to attract customers (5 Dec 2026); reward-limits.ts fences it.
-  fees: { gatewayRate: 0.02, internationalCardRate: 0.038, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
+  fees: { gatewayRate: 0.02, internationalCardRate: 0.048, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
   inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H },
   disputes: { responseMs: 48 * H, decisionMs: 72 * H },
   payouts: { newBankHoldMs: 24 * H, nameMatchMin: 0.85,

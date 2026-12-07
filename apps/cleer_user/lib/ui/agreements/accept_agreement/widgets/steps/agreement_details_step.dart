@@ -270,6 +270,7 @@ class AgreementDetailsStep extends HookConsumerWidget {
                         ),
                         // The person who made the deal as the payer is asking the visitor to deliver, and the other way round.
                         viewerIsBuyer: previewAgreement.initiatorRole != InitiatorRole.sender,
+                        deliveryToSeller: previewAgreement.deliveryChoice == 'SELF',
                       ),
                     ],
                     // Only the person who can accept chooses a bank: never the creator. And only once the full deal is
@@ -498,7 +499,7 @@ class _SellerSteps extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const lines = [
-      (PhosphorIconsFill.shieldCheck, 'The buyer pays Cleer first.'),
+      (PhosphorIconsFill.shieldCheck, 'The buyer pays through Cleer first.'),
       (PhosphorIconsFill.bank, 'You deliver. Cleer pays your bank account.'),
       (PhosphorIconsFill.gift, 'Free to join. Cleer never asks you to pay to receive money.'),
     ];
@@ -594,10 +595,10 @@ class _FullCard extends StatelessWidget {
       (
         'Payment',
         p.fundsSecured
-            ? 'Already held by Cleer ✓'
+            ? 'Already held safely ✓'
             : paysMe
-                ? 'Held by Cleer before you deliver'
-                : 'Held by Cleer until you confirm delivery',
+                ? 'Held safely before you deliver'
+                : 'Held safely until you confirm delivery',
       ),
       (
         'Paid to',
@@ -813,7 +814,7 @@ class _ActionFooter extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (previewAgreement.priceAgreed && previewAgreement.initiatorRole == InitiatorRole.sender) ...[
             const _Note(icon: PhosphorIconsFill.checkCircle, color: AppColors.success, bg: AppColors.successLight,
-                text: 'The buyer agreed to the new price. Accept to finish, and they pay Cleer next.'),
+                text: 'The buyer agreed to the new price. Accept to finish, and they pay through Cleer next.'),
             const Gap(12),
           ] else if (previewAgreement.proposedByMe && previewAgreement.proposedAmount != null) ...[
             _Note(icon: PhosphorIconsFill.hourglassMedium, color: AppColors.amberText, bg: AppColors.amberTint,

@@ -344,7 +344,7 @@ export async function postWanted(client: any, sub: string, p: any, now = new Dat
   // One notice per shop per request (a fixed id), so posting again never repeats it.
   for (const shop of sellers) {
     await createActivityRecord(client, shop.ownerId, 'AGREEMENT', `A buyer near you wants ${item}`,
-      `${buyer?.name || 'A buyer'}${buyer?.verified ? ' (ID verified)' : ''} in ${where} is looking for ${item}${budget ? `, budget about ${money(budget)}` : ''}. Reply with your price. They pay Cleer, so you are paid for sure.`,
+      `${buyer?.name || 'A buyer'}${buyer?.verified ? ' (ID verified)' : ''} in ${where} is looking for ${item}${budget ? `, budget about ${money(budget)}` : ''}. Reply with your price. They pay through Cleer, so you are paid for sure.`,
       `wanted:${view.id}`, undefined, undefined, `wanted-${view.id}-${shop.ownerId}`.slice(0, 120)).catch(() => null);
   }
   return { ...updated, sellersTold: sellers.length };
@@ -409,7 +409,7 @@ export async function makeOffer(client: any, sub: string, p: any, now = new Date
     return { offers: JSON.stringify(offers) };
   }, load);
   await createActivityRecord(client, owner, 'AGREEMENT', `${String(shop.name ?? 'A Cleer shop')} has ${item} for ${money(price)}`,
-    `${isNew ? 'A verified Cleer shop answered' : 'A shop changed its price for'} your request${note ? `: “${note}”` : '.'} Open Find a product to see the offer. If you take it, your money is held by Cleer until you receive it.`,
+    `${isNew ? 'A verified Cleer shop answered' : 'A shop changed its price for'} your request${note ? `: “${note}”` : '.'} Open Find a product to see the offer. If you take it, your money is held safely until you receive it.`,
     'find:requests').catch(() => null);
   return { ok: true };
 }
@@ -447,7 +447,7 @@ export async function acceptOffer(client: any, sub: string, p: any, now = new Da
     return { offers: JSON.stringify(offers) };
   });
   await createActivityRecord(client, sellerId, 'AGREEMENT', `Your offer was taken: ${item}`,
-    `The buyer took your offer of ${money(price)}. They pay Cleer next; you deliver once it is paid, and Cleer pays you when they receive it.`,
+    `The buyer took your offer of ${money(price)}. They pay through Cleer next; you deliver once it is paid, and Cleer pays you when they receive it.`,
     a.id, money(price), item).catch(() => null);
   return { agreementId: a.id };
 }

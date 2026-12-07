@@ -364,7 +364,7 @@ class Run:
         def send_funds_at_creation():
             # The seller has a saved pickup address; the buyer picks a size and is priced before the deal exists.
             seller_phone=self.users['seller']['phone']
-            # The shop deal marked paid above counted its ₦5,000 against the buyer's ₦10,000 phone-only limit, and a deal
+            # The shop deal marked paid above counted its ₦5,000 against the buyer's phone-only limit (₦10,000 then), and a deal
             # is now checked against the creator's limit when it is made. A ₦6,000 deal needs a verified buyer, as it
             # would for a real customer; the limit itself is checked in the core journey and the backend tests.
             aws('dynamodb','update-item',body={'TableName':self.tables['User'],'Key':{'id':{'S':self.users['buyer']['id']}},'UpdateExpression':'SET kycTier = :t','ExpressionAttributeValues':{':t':{'S':'NIN'}}})

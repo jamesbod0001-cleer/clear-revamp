@@ -48,7 +48,7 @@ void main() {
       expect(text(s), 'Not yet paid', reason: '$s');
     }
     for (final s in [AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease, AgreementStatus.disputed]) {
-      expect(text(s), 'Paid · held by Cleer', reason: '$s');
+      expect(text(s), 'Paid · held safely', reason: '$s');
     }
     expect(text(AgreementStatus.processingRelease), 'Paid · being released');
     expect(text(AgreementStatus.released), 'Paid · released');

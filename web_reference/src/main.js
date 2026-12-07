@@ -44,7 +44,7 @@ function App() {
     <div class="stage">
       <aside class="side">
         <h1>Cleer · web reference</h1>
-        <p class="muted s13">Rules: ${RULES.inspection.standardMs / 3.6e6}h standard · ${RULES.inspection.perishableMs / 3.6e6}h perishable · instant in person. Limits ₦10k / ₦1m / ₦20m.</p>
+        <p class="muted s13">Rules: ${RULES.inspection.standardMs / 3.6e6}h standard · ${RULES.inspection.perishableMs / 3.6e6}h perishable · instant in person. Limits ₦50k / ₦1m / ₦20m.</p>
         <div class="card" style=${{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           ${SCREENS.map(([k, l]) => html`<button class=${'chip ' + (s.screen === k ? 'on' : '')} onClick=${() => store.set({ screen: k })}>${l}</button>`)}
         </div>

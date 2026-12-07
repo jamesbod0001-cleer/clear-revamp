@@ -106,6 +106,56 @@ test('a withdrawal the provider never accepted puts the rewards back and says so
     assert.equal(db.rows('ExceptionCase').filter(c => c.kind === 'PAYOUT_FAILED' && c.userId === 'buyer').length, 1);
   } finally { globalThis.fetch = original; }
 });
+test('a rewards withdrawal sends the balance less the bank transfer charge, keeps both figures and says so', async () => {
+  db.seed('User', { id: 'buyer', firstName: 'Buyer', lastName: 'Person', referralBalance: 6000, ...verified, legalFirstName: 'Buyer', legalLastName: 'Person' });
+  db.seed('PayoutDestination', { userId: 'buyer', accountNumber: '0123456789', bankCode: '058', accountName: 'Buyer Person', bankName: 'Bank', currency: 'NGN' });
+  const original = globalThis.fetch; const sent: any[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => { if (String(url).includes('/token')) return new Response(JSON.stringify({ access_token: 'token' }));
+    if (String(url).includes('/banks/account-resolve')) return new Response(JSON.stringify({ data: { account_name: 'BUYER PERSON' } }));
+    sent.push(JSON.parse(String(init?.body))); return new Response(JSON.stringify({ status: 'success', data: { id: 'trf_w', status: 'NEW' } })); }) as typeof fetch;
+  let result: any;
+  try { result = JSON.parse(await call('withdrawReferral') as string); } finally { globalThis.fetch = original; }
+  // ₦6,000 leaves the balance; ₦5,975 is sent (₦25 for a transfer between ₦5,000 and ₦50,000).
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].payment_instruction.amount.value, 5975);
+  assert.equal(result.message, '₦5,975 sent to your bank account. ₦25 bank transfer charge taken.');
+  assert.equal(result.amount, 6000); assert.equal(result.sent, 5975); assert.equal(result.sendCost, 25);
+  assert.equal(db.table('User').get('buyer')!.referralBalance, 0);
+  const w = db.rows('ReferralWithdrawal')[0];
+  assert.equal(w.amount, 6000); assert.equal(w.sendCost, 25); assert.equal(w.sentAmount, 5975); assert.equal(w.status, 'PENDING');
+  // The bank later fails the transfer: the FULL amount goes back, once.
+  await settleWithdrawal(client, w, false); await settleWithdrawal(client, w, false);
+  assert.equal(db.table('User').get('buyer')!.referralBalance, 6000);
+  assert.equal(db.rows('ReferralWithdrawal')[0].status, 'FAILED');
+});
+test('a refused rewards withdrawal returns the full amount, not the amount less the charge', async () => {
+  db.seed('User', { id: 'buyer', firstName: 'Buyer', lastName: 'Person', referralBalance: 500, ...verified, legalFirstName: 'Buyer', legalLastName: 'Person' });
+  db.seed('PayoutDestination', { userId: 'buyer', accountNumber: '0123456789', bankCode: '058', accountName: 'Buyer Person', bankName: 'Bank', currency: 'NGN' });
+  const original = globalThis.fetch; const sent: any[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => { if (String(url).includes('/token')) return new Response(JSON.stringify({ access_token: 'token' }));
+    if (String(url).includes('/banks/account-resolve')) return new Response(JSON.stringify({ data: { account_name: 'BUYER PERSON' } }));
+    sent.push(JSON.parse(String(init?.body))); return new Response(JSON.stringify({ status: 'failed', message: 'Invalid account' }), { status: 400 }); }) as typeof fetch;
+  try { await assert.rejects(call('withdrawReferral'), /WITHDRAWAL_FAILED/); } finally { globalThis.fetch = original; }
+  assert.equal(sent[0].payment_instruction.amount.value, 490, 'the minimum ₦500 still withdraws: ₦490 after the ₦10 charge');
+  assert.equal(db.table('User').get('buyer')!.referralBalance, 500);
+  assert.equal(db.rows('ReferralWithdrawal')[0].status, 'FAILED');
+});
+test('the bank’s confirmation of a rewards withdrawal matches the amount sent, and a failure puts the full amount back', async () => {
+  const { settleReferralTransfer } = await import('../functions/flutterwave-webhook/db.utils');
+  const seed = (extra: any = {}) => { db.seed('User', { id: 'buyer', referralBalance: 0 });
+    db.seed('ReferralWithdrawal', { id: 'REF-1', userId: 'buyer', amount: 6000, sendCost: 25, sentAmount: 5975, reference: 'REF-1', status: 'PENDING', flutterwaveId: 'trf_w', ...extra }); };
+  const event = (amount: number, status: string) => ({ id: 'trf_w', reference: 'REF-1', amount, destination_currency: 'NGN', status });
+  seed(); assert.equal(await settleReferralTransfer(event(5975, 'SUCCESSFUL')), true);
+  assert.equal(db.table('ReferralWithdrawal').get('REF-1')!.status, 'SUCCESSFUL');
+  assert.equal(db.table('User').get('buyer')!.referralBalance, 0);
+  seed(); assert.equal(await settleReferralTransfer(event(5975, 'FAILED')), true);
+  assert.equal(db.table('ReferralWithdrawal').get('REF-1')!.status, 'FAILED');
+  assert.equal(db.table('User').get('buyer')!.referralBalance, 6000);
+  // One sent in full before the charge existed still settles; any other amount is refused.
+  seed(); assert.equal(await settleReferralTransfer(event(6000, 'SUCCESSFUL')), true);
+  seed(); await assert.rejects(settleReferralTransfer(event(5000, 'SUCCESSFUL')), /REFERRAL_TRANSFER_MISMATCH/);
+  assert.equal(db.table('ReferralWithdrawal').get('REF-1')!.status, 'PENDING');
+});
 test('sandbox customer cache is not returned as a live payment profile or vice versa', async () => {
   db.seed('User', { id: 'buyer', flutterwaveCustomerId: 'legacy-unscoped', paymentCustomerLiveId: 'live-only', paymentCustomerSandboxId: 'sandbox-only' });
   const result = JSON.parse(await write({ identity: { sub: 'buyer' }, arguments: { action: 'paymentCustomer', input: '{}' } }));

@@ -437,7 +437,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         child: Row(children: [
           const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 20, color: SC.green),
           const SizedBox(width: 10),
-          Expanded(child: Text('Pay Cleer. Tunde only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
+          Expanded(child: Text('Pay through Cleer. Tunde only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
         ]),
       );
 
@@ -450,7 +450,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
           ]),
           const SizedBox(height: 8),
           Row(children: [
-            for (final (i, w) in [('1,284', 'Store views'), ('14', 'Orders'), ('₦3.2m', 'Held by Cleer')].indexed) ...[
+            for (final (i, w) in [('1,284', 'Store views'), ('14', 'Orders'), ('₦3.2m', 'Held safely')].indexed) ...[
               if (i > 0) const SizedBox(width: 6),
               Expanded(
                 child: Container(

@@ -29,7 +29,7 @@ List<PromoPost> promoPosts(Storefront s, SellerProfile p, DateTime now) {
       (
         label: 'Just delivered',
         headline: p.completed == 1 ? '1 finished sale on Cleer' : '${p.completed} finished sales on Cleer',
-        body: 'Every payment is held by Cleer until the buyer gets their order. Shop with ${s.name} safely.',
+        body: 'Every payment is held safely until the buyer gets their order. Shop with ${s.name} safely.',
         facts: {'shop': s.name, 'finished_sales': p.completed, 'shop_link': s.url},
       ),
     if (best != null)

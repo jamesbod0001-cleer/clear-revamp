@@ -109,7 +109,7 @@ class BadgeProtoScreen extends HookWidget {
                 const SizedBox(height: 8),
                 pill(),
                 const SizedBox(height: 10),
-                for (final (i, s) in ['You pay Cleer', 'I ship your order', 'You check it, then release'].indexed)
+                for (final (i, s) in ['You pay through Cleer', 'I ship your order', 'You check it, then release'].indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
                     child: Row(children: [
@@ -183,7 +183,7 @@ class BadgeProtoScreen extends HookWidget {
                 const SizedBox(height: 16),
                 Text('Your money is safe until your order arrives.', style: pt(24, w: w6, c: t.fg, h: 1.1, ls: -.02)),
                 const SizedBox(height: 10),
-                Text('Pay Cleer. I only get paid after you confirm delivery.', style: pt(11, c: t.sub, h: 1.4)),
+                Text('Pay through Cleer. I only get paid after you confirm delivery.', style: pt(11, c: t.sub, h: 1.4)),
                 const Spacer(),
                 Row(children: [pill(), const Spacer(), Flexible(child: Text(link, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(11, w: w6, c: t.fg)))]),
               ]),

@@ -128,7 +128,7 @@ async function apply(s: any, op: string, arg: string | undefined, source: string
   const { data: agreement } = await client.models.Agreement.get({ id: s.agreementId });
   if (!latest || latest.riderPhone !== s.riderPhone || !agreement || agreement.activeShipmentId !== s.id || !['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(agreement.status!)) return 'Delivery updates are paused or closed. Refresh for the current status.';
   s = latest;
-  if (s.riderFeeAgreementId && !await riderFeeFunded(client, s)) return 'Your fee is not secured held by Cleer yet. Do not pick up until it is paid.';
+  if (s.riderFeeAgreementId && !await riderFeeFunded(client, s)) return 'Your fee is not secured held safely yet. Do not pick up until it is paid.';
   if (op === '1' && s.status !== 'BOOKED') return 'Pickup is already recorded or this delivery has moved on.';
   if (['2', '3', '5', '6'].includes(op) && !['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.status)) return 'Record pickup first, or refresh for the current delivery status.';
   if (op === '7' && s.status !== 'RETURNING') return 'This delivery is not on its way back.';

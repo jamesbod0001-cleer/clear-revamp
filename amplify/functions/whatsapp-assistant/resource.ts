@@ -20,11 +20,12 @@ export const whatsappAssistant = defineFunction({
     // The Cleer WhatsApp number (digits), for the PIN page's "Back to WhatsApp" button.
     WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_CHAT_NUMBER ?? '',
     // SMS, for the code that must come with a first PIN set on the PIN page (texted, so the chat alone can't set it).
-    MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
-    MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
-    MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
-    MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
-    MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
+    // Sent like the sign-up codes (shared/otp-sms.ts): Termii, then AWS (sns:Publish is granted in backend.ts).
+    OTP_DELIVERY: process.env.OTP_DELIVERY || '',
+    TERMII_SMS_ENABLED: process.env.TERMII_SMS_ENABLED ?? 'false',
+    TERMII_SMS_BASE_URL: process.env.TERMII_SMS_BASE_URL ?? '',
+    // Lambda settings are capped at 4 KB, so the default sender name ('Cleer') and the other SMS provider are left out.
+    TERMII_API_KEY: process.env.TERMII_SMS_ENABLED === 'true' ? secret('TERMII_API_KEY') : '',
     WHATSAPP_SUPPORT_ENABLED: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? 'true' : 'false',
     WHATSAPP_API_KEY: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('WHATSAPP_API_KEY') : '',
     PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE ?? '',

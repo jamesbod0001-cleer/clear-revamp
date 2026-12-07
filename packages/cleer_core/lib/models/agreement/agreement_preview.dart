@@ -49,6 +49,8 @@ abstract class AgreementPreview with _$AgreementPreview {
     String? feeBearer,
     @Default(false) bool feeWaived,
     double? deliveryFee,
+    /// Who arranges delivery ('SELF' = the seller's own rider). Only on the full view; null on older servers.
+    String? deliveryChoice,
     /// The seller offers courier delivery, so the invited buyer can see a price before accepting.
     @Default(false) bool courierAvailable,
     /// Weight of the parcel the buyer's courier price was worked out for.

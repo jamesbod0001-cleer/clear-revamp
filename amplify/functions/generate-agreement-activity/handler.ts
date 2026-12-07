@@ -162,7 +162,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         switch (newStatus) {
                             case 'FUNDED':
                                 await notify(initiatorId, 'Check your payment in Cleer', 'Open the agreement in Cleer. Do not ship until Cleer shows Funded.', 'PAYMENT');
-                                await notify(senderId, 'Funds Secured', 'Your funds have been securely locked held by Cleer.', 'PAYMENT');
+                                await notify(senderId, 'Funds Secured', 'Your funds have been securely locked held safely.', 'PAYMENT');
                                 break;
                             case 'REJECTED':
                                 // declineInvitation already told the seller, with the buyer's reason.

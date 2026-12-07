@@ -3,7 +3,7 @@
 const H = 3_600_000;
 
 export const RULES = Object.freeze({
-  limits: { PHONE: 10_000, ID: 1_000_000, BUSINESS: 20_000_000 },
+  limits: { PHONE: 50_000, ID: 1_000_000, BUSINESS: 20_000_000 },
   fees: { gatewayRate: 0.02, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
   inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H },
   disputes: { responseMs: 48 * H, decisionMs: 72 * H },

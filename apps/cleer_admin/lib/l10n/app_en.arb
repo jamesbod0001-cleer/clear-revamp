@@ -457,7 +457,7 @@
   "supportInbox": "Support inbox",
   "ifYouReAbroadAddA": "If you’re abroad, add a trusted person on the agreement. They get an SMS link, check the item, then give the rider the code. They can report a problem with photos and only release the money if you allow it.",
   "youDonTNeedANigerian": "You don’t need a Nigerian number. Choose “Live outside Nigeria?” on the phone screen, get your code by WhatsApp or email, verify your NIN or BVN with a selfie, then send ₦50 from a Nigerian account in your name. We refund it straight away.",
-  "phoneOnlyAccountsCanTransactUp": "Phone-only accounts can transact up to ₦10,000 in total. Verify your NIN or BVN with a selfie in Profile → Verify ID (2 minutes) for a ₦1,000,000 account limit. Registered businesses (CAC) get ₦20,000,000.",
+  "phoneOnlyAccountsCanTransactUp": "Phone-only accounts can transact up to ₦50,000 in total. Verify your NIN or BVN with a selfie in Profile → Verify ID (2 minutes) for a ₦1,000,000 account limit. Registered businesses (CAC) get ₦20,000,000.",
   "forYourSafetyPayoutsCanOnly": "For your safety, payouts can only go to a bank account in your verified legal name. Please add an account in your own name under Profile → Payout account. A new payout bank holds its first payout for 24 hours.",
   "ourPaymentProcessorKeepsThe2": "Our payment processor keeps the 2% fee on every payment. When a buyer cancels by choice or both sides agree, it isn’t refunded. When the seller is at fault, Cleer refunds it and recovers it from the seller.",
   "ifNothingIsSentByThe": "If nothing is sent by the delivery date (or 5 days after payment if no date was set), you can cancel 48 hours later from the agreement and get everything back, including the payment fee.",

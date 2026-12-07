@@ -1080,7 +1080,7 @@ class CryptoToolScreen extends HookWidget {
             ),
             how(
               3,
-              'Naira is held by Cleer',
+              'Naira is held safely',
               'You always get naira. No price swings for you.',
               last: true,
             ),

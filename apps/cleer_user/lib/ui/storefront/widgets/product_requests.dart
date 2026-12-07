@@ -466,7 +466,7 @@ class _OfferRow extends HookConsumerWidget {
           FilledButton(onPressed: () => AgreementDetailsRoute(id: o.agreementId!).push(context), child: const Text('Open the deal and pay'))
         else
           Wrap(spacing: 6, runSpacing: 6, children: [
-            FilledButton(onPressed: busy.value ? null : take, child: Text(busy.value ? 'Making the deal…' : 'Take offer · pay Cleer')),
+            FilledButton(onPressed: busy.value ? null : take, child: Text(busy.value ? 'Making the deal…' : 'Take offer · pay through Cleer')),
             if (o.handle != null) OutlinedButton(onPressed: () => PublicStorefrontRoute(handle: o.handle!).push(context), child: const Text('View shop')),
             TextButton(onPressed: noThanks, style: TextButton.styleFrom(foregroundColor: AppColors.grey700), child: const Text('No thanks')),
           ]),
@@ -534,7 +534,7 @@ class _WantedSheet extends HookConsumerWidget {
           Text('Ask Cleer shops near you', style: _t(17, w: FontWeight.w600)),
           const SizedBox(height: 4),
           Text('Verified Cleer shops${(area ?? '').isNotEmpty ? ' in $area' : ''} see what you want and send their price. '
-              'If you take an offer, your money is held by Cleer until you receive it. Your phone number is not shared.',
+              'If you take an offer, your money is held safely until you receive it. Your phone number is not shared.',
               style: _t(13, c: AppColors.grey700, h: 1.4)),
           const SizedBox(height: 14),
           TextField(controller: what, maxLength: 100, decoration: const InputDecoration(labelText: 'What you want')),

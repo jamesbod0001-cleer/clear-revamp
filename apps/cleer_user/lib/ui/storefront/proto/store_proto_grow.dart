@@ -179,7 +179,7 @@ extension _Grow on StoreProtoState {
 
   // ---------------------------------------------------------------- Insights
   List<Widget> _insightsSection() {
-    const funnel = [('Store & product views', 1284, ''), ('Opened a product', 412, '68% left without opening a product'), ('Started checkout', 58, '86% of product viewers didn’t start checkout'), ('Paid to Cleer', 14, '76% dropped at payment, your biggest leak')];
+    const funnel = [('Store & product views', 1284, ''), ('Opened a product', 412, '68% left without opening a product'), ('Started checkout', 58, '86% of product viewers didn’t start checkout'), ('Paid through Cleer', 14, '76% dropped at payment, your biggest leak')];
     const tipDefs = [
       ('photo', 'Add a 2nd photo to Galaxy S24 Ultra', 'Listings with 3+ photos sell faster', '+18% sales', 'Add photo'),
       ('video', 'Add a 20s video to MacBook Air M2', 'Buyers trust tested laptops on video', '+32% views', 'Add video'),
@@ -444,7 +444,7 @@ extension _Grow on StoreProtoState {
               ])),
             ),
             const SizedBox(height: 6),
-            Text('You reply. The buyer pays through the link, and Cleer holds the money.', textAlign: TextAlign.right, style: pt(10, c: SC.grey)),
+            Text('You reply. The buyer pays through the link, and the money is held safely.', textAlign: TextAlign.right, style: pt(10, c: SC.grey)),
           ]),
         _rules([_ok('Sold-out items are removed from your catalogue automatically.'), _info('No WhatsApp on the buyer’s phone? The button opens the product page instead.'), _warn('Only send buyers cleer.ng links. Never share your account number in chat.')]),
       ]),
@@ -552,7 +552,7 @@ extension _Grow on StoreProtoState {
       ('Yusuf B.', 'iPhone 15 Pro Max', .5, 'Overdue', SC.red, SC.redBg, '₦575,000 of ₦1,150,000 · was due 2 Nov · final reminder sent · refunds 5 Nov if unpaid'),
     ];
     return [
-      _sectionCard(icon: PhosphorIconsBold.coins, title: 'Pay small-small', sub: 'Buyers pay a deposit now and the balance later. Both stay held by Cleer. You ship once it’s fully paid.', children: [
+      _sectionCard(icon: PhosphorIconsBold.coins, title: 'Pay small-small', sub: 'Buyers pay a deposit now and the balance later. Both stay held safely. You ship once it’s fully paid.', children: [
         _toggleRow('Allow deposits', 'On items over ₦100,000', depOn, () => set(() => depOn = !depOn)),
         if (depOn) ...[
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_caps('Minimum deposit'), const SizedBox(height: 6), _chipWrap([for (final n in [20, 30, 50, 70]) _chip('$n%', depPct == n, () => set(() => depPct = n))])]),
@@ -568,7 +568,7 @@ extension _Grow on StoreProtoState {
           ),
           _caps('What happens when'),
           _rules([
-            _ok('Deposit and balance both are held by Cleer. You ship once the balance is in.'),
+            _ok('Deposit and balance both are held safely. You ship once the balance is in.'),
             _info('Reminders by WhatsApp and SMS 3 days and 1 day before the due date.'),
             _warn('Balance not paid by the due date: one last reminder, then the deposit is refunded to the buyer and the item goes back in stock.'),
             _ok('You don’t deliver after it’s fully paid: the buyer gets everything back.'),

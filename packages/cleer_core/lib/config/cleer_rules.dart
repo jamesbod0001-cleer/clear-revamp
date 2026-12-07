@@ -6,7 +6,7 @@ enum KycTierRule { phone, id, business }
 
 abstract final class CleerRules {
   // Account limits (₦, lifetime per account)
-  static const int limitPhone = 10000;
+  static const int limitPhone = 50000;
   static const int limitId = 1000000;
   static const int limitBusiness = 20000000;
   static int limitFor(KycTierRule t) => switch (t) {
@@ -18,7 +18,7 @@ abstract final class CleerRules {
   // Fees
   static const double gatewayFeeRate = 0.02;
   /// A card issued outside Nigeria: the buyer pays everything above [gatewayFeeRate] (rules.ts fees.internationalCardRate).
-  static const double internationalCardRate = 0.038;
+  static const double internationalCardRate = 0.048;
 
   // Parcels shipped abroad (rules.ts RULES.international)
   static const int internationalDeliveryDays = 21;

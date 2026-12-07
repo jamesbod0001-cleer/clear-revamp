@@ -303,7 +303,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                     ],
                     PrimaryButton(
                       onPressed: offline ? null : () async {
-                        // v5 — account limit (₦10k / ₦1m / ₦20m lifetime). Server re-checks.
+                        // v5 — account limit (₦50k / ₦1m / ₦20m lifetime). Server re-checks.
                         final amount = double.tryParse(formData?.amount ?? '') ?? 0;
                         if (!await ensureWithinLimit(context, ref, amount)) return;
                         final error = await viewModel.initiateAgreement();

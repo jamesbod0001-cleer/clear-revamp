@@ -147,8 +147,8 @@ test('limits count the item price only: delivery passes through to the courier',
   assert.equal(db.table('User').get('buyer')!.reservedVolume, 2500);
   await updateVolume(a, 'count', storeFromDb());
   assert.equal(db.table('User').get('buyer')!.lifetimeVolume, 2500);
-  // Without NIN a buyer near the ₦10,000 total is told when creating the deal, not at the pay step days later.
-  db.seed('User', { ...db.table('User').get('buyer')!, lifetimeVolume: 8000 });
+  // Without NIN a buyer near the ₦50,000 total is told when creating the deal, not at the pay step days later.
+  db.seed('User', { ...db.table('User').get('buyer')!, lifetimeVolume: 48000 });
   await assert.rejects(write('createAgreement', { agreement: { initiatorRole: 'SENDER', amount: 2500, currency: 'NGN', disbursementType: 'ONE_TIME', category: 'physical_goods', description: 'Wig', expectedReleaseDate: '2030-01-01', recipientAccountNumber: 'PENDING', recipientBankCode: 'PENDING' } }, 'buyer'), /LIMIT_EXCEEDED/);
 });
 

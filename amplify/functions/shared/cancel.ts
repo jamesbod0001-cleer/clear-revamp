@@ -557,7 +557,7 @@ export async function markAcceptedAwaitingPayment(client: any, a: any, sellerId:
   const payBy = iso(Date.now() + payWindowMs(a));
   // Conditional: a buyer cancelling at the same moment must not be overwritten by the acceptance.
   if (!await updateAgreementIfStatus(client, { id: a.id, status: 'AWAITING_FUNDING', acceptedAt: iso(), payBy, lastUpdatedBy: sellerId }, 'AWAITING_RECIPIENT')) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
-  await notify(client, buyerOf(a), a, 'Seller accepted · review and pay', `${deliveryLine(a)}Pay ${naira(a)} within ${payWindowMs(a) / 3_600_000} hours to lock it in. Your money stays held by Cleer until you confirm delivery.`, 'PAYMENT');
+  await notify(client, buyerOf(a), a, 'Seller accepted · review and pay', `${deliveryLine(a)}Pay ${naira(a)} within ${payWindowMs(a) / 3_600_000} hours to lock it in. Your money stays held safely until you confirm delivery.`, 'PAYMENT');
   return true;
 }
 

@@ -610,7 +610,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                             TextSpan(style: _t(12, c: AppColors.warning, h: 1.45), children: const [
                               TextSpan(text: 'Cleer can’t protect money you send straight to these shops. Ask them first. When one has it, tap '),
                               TextSpan(text: 'They have it, set up payment', style: TextStyle(fontWeight: FontWeight.w700)),
-                              TextSpan(text: ', so your money stays held by Cleer until you have the item.'),
+                              TextSpan(text: ', so your money stays held safely until you have the item.'),
                             ]),
                           ),
                         ),
@@ -633,7 +633,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                           Expanded(child: Text('Ask Cleer shops near you', style: _t(14, w: FontWeight.w600))),
                         ]),
                         const SizedBox(height: 6),
-                        Text('Post what you want. Verified Cleer shops nearby send their price, and you pay Cleer only if you take an offer.',
+                        Text('Post what you want. Verified Cleer shops nearby send their price, and you pay through Cleer only if you take an offer.',
                             style: _t(12, c: _grey, h: 1.45)),
                         const SizedBox(height: 10),
                         _Tap(
@@ -843,7 +843,7 @@ class _HowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     const rows = [
       (PhosphorIconsFill.microphone, 'Type it or say it', 'Speak in English, Pidgin, Yorùbá, Hausa or Igbo.', AppColors.infoLight, _navy),
-      (PhosphorIconsFill.sealCheck, 'Cleer sellers first', 'Verified sellers who have it in stock, closest first. Your money stays held by Cleer.', AppColors.successLight, AppColors.success),
+      (PhosphorIconsFill.sealCheck, 'Cleer sellers first', 'Verified sellers who have it in stock, closest first. Your money stays held safely.', AppColors.successLight, AppColors.success),
       (PhosphorIconsFill.mapPin, 'Then shops near you', 'If fewer than 3 Cleer sellers have it, we check Google for shops nearby.', AppColors.amberTint, AppColors.amberText),
     ];
     return _Card(

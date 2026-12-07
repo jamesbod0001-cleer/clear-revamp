@@ -25,7 +25,7 @@ void main() {
     expect(pill(buyerMade), 'Waiting for seller');
     // The person who has to accept is told it is them.
     expect(pill(deal(status: AgreementStatus.awaitingRecipient, iAmBuyer: false, iMadeIt: false), me: 'guest'), 'Waiting for you');
-    expect(pill(deal(status: AgreementStatus.funded)), 'Held by Cleer');
-    expect(pill(deal(status: AgreementStatus.inProgress)), 'Held by Cleer');
+    expect(pill(deal(status: AgreementStatus.funded)), 'Held safely');
+    expect(pill(deal(status: AgreementStatus.inProgress)), 'Held safely');
   });
 }

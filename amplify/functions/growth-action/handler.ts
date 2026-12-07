@@ -1,4 +1,5 @@
-import { RULES } from '../shared/rules';
+import { RULES, payoutSendCost } from '../shared/rules';
+import { plainMoney } from '../shared/currency.utils';
 import { shownRating } from '../shared/rating-summary';
 import { withinRateLimit } from '../shared/rate-limit';
 import { parseSpokenSearch } from '../shared/voice-search';
@@ -227,16 +228,21 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
         if (bankName && nameMatchScore(legal, bankName) >= NAME_MATCH_AUTO) { dest = d; break; }
       }
       if (!dest) fail('NO_PAYOUT_ACCOUNT', 'Add a payout bank account in your own name first.');
+      // The bank charges to send money out and Cleer does not carry it: the whole balance leaves, the transfer is the
+      // balance less the charge, and the withdrawal keeps both figures.
+      const sendCost = payoutSendCost(amount);
+      const sentAmount = Math.round((amount - sendCost) * 100) / 100;
+      if (!(sentAmount > 0)) fail('BELOW_MINIMUM', `The bank transfer charge is ${plainMoney(sendCost, 'NGN')}, so there is nothing to send yet. Withdraw when your balance is higher.`);
       const reference = `REF-${randomUUID()}`;
-      const w = { id: reference, userId: sub, amount, reference, status: 'PENDING', participants: [sub], createdAt: now };
+      const w = { id: reference, userId: sub, amount, sendCost, sentAmount, reference, status: 'PENDING', participants: [sub], createdAt: now };
       if (!(await claimWithdrawal(client, w))) fail('TRY_AGAIN', 'Please try again.');
       const pending = async () => {
         // A timeout can mean the bank accepted the transfer. Hold it for reconciliation instead of enabling a second withdrawal.
         await client.models.ReferralWithdrawal.update({ id: w.id, failureReason: 'Provider confirmation pending; reconciliation required.' });
         try {
           await client.models.ExceptionCase.create({ kind: 'PAYOUT_FAILED', severity: 'MEDIUM', status: 'OPEN', userId: sub, createdAt: now,
-            summary: `Rewards withdrawal ${reference} of ₦${amount.toLocaleString()} has no provider confirmation`,
-            suggestedAction: 'Look up the transfer by this reference with the payment provider. If it was not sent, restore the rewards balance; if it was, mark the withdrawal successful.' });
+            summary: `Rewards withdrawal ${reference} of ₦${amount.toLocaleString()} (₦${sentAmount.toLocaleString()} sent after a ₦${sendCost.toLocaleString()} bank transfer charge) has no provider confirmation`,
+            suggestedAction: 'Look up the transfer by this reference with the payment provider. If it was not sent, restore the full rewards balance; if it was, mark the withdrawal successful.' });
         } catch (e) { console.error('referral withdrawal alert failed', { reference, e }); }
         return out({ ok: true, message: 'Your withdrawal is awaiting provider confirmation. It is recorded and will not be sent twice.' });
       };
@@ -254,7 +260,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
         const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': reference };
         if (businessEnv !== 'prod') headers['X-Scenario-Key'] = 'scenario:successful';
         res = await fetch(`${getBaseUrl(businessEnv)}/direct-transfers`, { method: 'POST', headers, body: JSON.stringify({ action: 'instant', type: 'bank', reference,
-          payment_instruction: { source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: amount }, recipient: { bank: { account_number: dest!.accountNumber, code: dest!.bankCode } } } }) });
+          payment_instruction: { source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: sentAmount }, recipient: { bank: { account_number: dest!.accountNumber, code: dest!.bankCode } } } }) });
         body = await res.json().catch(() => ({}));
       } catch { return pending(); }
       // The provider refused the request outright, so no transfer exists. Anything less certain stays pending.
@@ -265,7 +271,10 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
         if (updated.errors?.length) throw new Error('Could not persist transfer reference');
         if (['SUCCESSFUL', 'SUCCEEDED', 'COMPLETED'].includes(String(body.data?.status).toUpperCase())) await settleWithdrawal(client, w, true);
       } catch { return pending(); }
-      return out({ ok: true, message: `₦${amount.toLocaleString()} is on its way to ${dest!.bankName}.` });
+      const message = sendCost > 0
+        ? `${plainMoney(sentAmount, 'NGN')} sent to your bank account. ${plainMoney(sendCost, 'NGN')} bank transfer charge taken.`
+        : `${plainMoney(sentAmount, 'NGN')} sent to your bank account.`;
+      return out({ ok: true, message, amount, sent: sentAmount, sendCost, bankName: dest!.bankName });
     }
 
     // ---------------- Payment links ----------------

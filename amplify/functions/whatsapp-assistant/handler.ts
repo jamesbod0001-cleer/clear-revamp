@@ -20,7 +20,7 @@ import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-
 import { waSignup } from '../shared/wa-signup';
 import { waPinAction } from '../shared/wa-bot/pin-page';
 import { pinStatus } from '../shared/pin';
-import { getMessaging } from '../shared/providers/messaging-provider';
+import { sendCodeSms } from '../shared/otp-sms';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -147,7 +147,7 @@ export const handler: Handler<Incoming | Linked | PinEvent> = async event => {
         const p = String(r.data?.phoneNumber ?? '');
         return /^\+[1-9]\d{9,14}$/.test(p) ? p : null;
       },
-      sms: (to, text) => getMessaging().sendSms(to, text),
+      sms: (to, text) => sendCodeSms(to, text),
       done: async (number, _userId, deal) => { await assistantFor().released(threadOf(number), number, deal); },
     }).catch((e: any) => {
       const message = String(e?.message ?? '');

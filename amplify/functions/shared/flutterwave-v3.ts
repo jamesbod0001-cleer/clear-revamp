@@ -17,7 +17,8 @@ export const isV3Id = (id: string) => id.startsWith(HOSTED_PREFIX) || id.startsW
 
 export function toProviderCharge(data: any): ProviderCharge | null {
     if (!data?.id) return null;
-    return { id: `${V3_PREFIX}${data.id}`, status: data.status, amount: data.amount, currency: data.currency, reference: data.tx_ref, meta: data.meta ?? null };
+    return { id: `${V3_PREFIX}${data.id}`, status: data.status, amount: data.amount, currency: data.currency, reference: data.tx_ref, meta: data.meta ?? null,
+        ...(typeof data.card?.country === 'string' ? { card: { country: data.card.country } } : {}) };
 }
 
 export interface HostedLinkRequest {

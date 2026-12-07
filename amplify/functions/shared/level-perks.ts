@@ -27,11 +27,33 @@ export function collectTotal(a: { amount: number; feeBearer?: string | null; fee
 }
 
 /**
+ * What a card issued outside Nigeria costs above the normal payment fee, to the kobo. Whoever carries the normal fee,
+ * the buyer pays all of this: they chose the card. One figure for the checkout that asks for it and the check that
+ * a payment covered it.
+ */
+export function foreignCardExtra(amount: number): number {
+    return Math.max(0, Math.round((Number(amount) * RULES.fees.internationalCardRate - gatewayFeeFor(Number(amount))) * 100) / 100);
+}
+
+/** What the buyer pays in with a card issued outside Nigeria: the normal buyer total plus the foreign card extra. */
+export function foreignCardTotal(a: { amount: number; feeBearer?: string | null; feeWaived?: boolean | null }): number {
+    return Math.round((collectTotal(a) + foreignCardExtra(Number(a.amount))) * 100) / 100;
+}
+
+/**
  * What a payment must reach to fund this deal. An unpaid deal needs the full buyer total (amount plus the buyer's fee
  * share); a deal that was already funded is checked against its amount only, so older deals keep verifying.
  */
 export function fundingTarget(a: { amount: number; status?: string | null; feeBearer?: string | null }): number {
     return ['DRAFT', 'AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(String(a.status ?? '')) ? collectTotal(a) : Number(a.amount);
+}
+
+/**
+ * What a payment from a card issued outside Nigeria must reach to fund this deal. Only an unpaid deal is held to the
+ * higher total; a deal already funded keeps verifying exactly as `fundingTarget` says.
+ */
+export function foreignCardFundingTarget(a: { amount: number; status?: string | null; feeBearer?: string | null }): number {
+    return ['DRAFT', 'AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(String(a.status ?? '')) ? foreignCardTotal(a) : fundingTarget(a);
 }
 
 /** Deals not yet paid for. A waiver left on one of these from a retired promo no longer applies. */

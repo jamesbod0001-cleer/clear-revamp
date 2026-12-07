@@ -10,7 +10,8 @@ import type { Schema } from '../../data/resource';
 import { nameMatchScore } from '../shared/name-match';
 import { createActivityRecord } from '../shared/activity.utils';
 import { getBaseUrl, tokenFromProcessEnv } from '../shared/flutterwave.client';
-import { RULES } from '../shared/rules';
+import { RULES, payoutSendCost } from '../shared/rules';
+import { plainMoney } from '../shared/currency.utils';
 
 const logger = new Logger({ serviceName: 'bank-check-webhook' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -21,8 +22,9 @@ const client = generateClient<Schema>();
  * F4 · inbound credit to the Cleer Verify collection account (Flutterwave virtual account / Providus webhook).
  * Expected JSON (normalise your provider's payload in parseCredit):
  *   { reference|narration, amount, sender_account_name, sender_account_number, sender_bank_code, sender_bank_name, id }
- * On match (name ≥ 0.85 vs the verified legal name): PayoutDestination created, first payout held 24h, ₦50 refunded.
- * On mismatch: refunded, user told to use an account in their own name.
+ * On match (name ≥ 0.85 vs the verified legal name): PayoutDestination created, first payout held 24h, ₦50 returned
+ * less the bank transfer charge (every return from here is the credit less that charge: Cleer never pays to send it).
+ * On mismatch: returned the same way, user told to use an account in their own name.
  */
 export const handler: LambdaFunctionURLHandler = async (req) => {
   const raw = req.isBase64Encoded ? Buffer.from(req.body ?? '', 'base64').toString('utf8') : (req.body ?? '');
@@ -71,7 +73,7 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
       // Another Cleer account already holds this bank account: it is never reassigned from here.
       logger.warn('BANK_CHECK_ACCOUNT_IN_USE', { id: bc.id });
       await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, bankName: c.senderBankName });
-      await createActivityRecord(client, user.id, 'PAYMENT', 'That account is already in use', `${c.senderBankName} ••${last4} is already linked to another Cleer account, so it was not added as your payout bank. We’ve started the ₦50 refund. Use a different account in your name, or contact support.`);
+      await createActivityRecord(client, user.id, 'PAYMENT', 'That account is already in use', `${c.senderBankName} ••${last4} is already linked to another Cleer account, so it was not added as your payout bank. ${returnText(c.amount)} Use a different account in your name, or contact support.`);
       return { statusCode: 200, body: 'ok' };
     }
     let dest = existing.data;
@@ -89,13 +91,28 @@ export const handler: LambdaFunctionURLHandler = async (req) => {
     }
     await client.models.BankCheck.update({ id: bc.id, status: 'MATCHED', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef, payoutDestinationId: `${dest.accountNumber}:${dest.bankCode}`, bankName: c.senderBankName });
     await holdForNewBank(client, user.id);
-    await createActivityRecord(client, user.id, 'PAYMENT', 'Bank confirmed', `${c.senderBankName} ••${last4} is now your payout bank. Your ₦50 is on its way back.`);
+    await createActivityRecord(client, user.id, 'PAYMENT', 'Bank confirmed', `${c.senderBankName} ••${last4} is now your payout bank. ${returnText(c.amount)}`);
   } else {
     await client.models.BankCheck.update({ id: bc.id, status: 'MISMATCH', senderAccountName: c.senderName, senderAccountLast4: last4, nameScore: score, refundRef });
-    await createActivityRecord(client, user.id, 'PAYMENT', 'That account isn’t in your name', 'We’ve started the ₦50 refund. Send it from a Nigerian account in your own name.');
+    await createActivityRecord(client, user.id, 'PAYMENT', 'That account isn’t in your name', `${returnText(c.amount)} Send it from a Nigerian account in your own name.`);
   }
   return { statusCode: 200, body: 'ok' };
 };
+
+/** What goes back for a credit: the amount less the bank transfer charge. Cleer never pays to send it. */
+function returnOf(amount: number): { sent: number; cost: number } {
+  const cost = payoutSendCost(amount);
+  const sent = Math.round((amount - cost) * 100) / 100;
+  return sent > 0 ? { sent, cost } : { sent: 0, cost: amount };
+}
+
+/** The sentence telling the person what comes back from the money they sent for the check. */
+function returnText(amount: number): string {
+  const { sent, cost } = returnOf(amount);
+  if (!(sent > 0)) return `The bank check is complete. The ${plainMoney(amount, 'NGN')} you sent covered the bank transfer charge, so nothing is sent back.`;
+  if (!(cost > 0)) return `Your ${plainMoney(amount, 'NGN')} is on its way back to your bank account.`;
+  return `${plainMoney(sent, 'NGN')} is on its way back to your bank account: the ${plainMoney(amount, 'NGN')} you sent less the ${plainMoney(cost, 'NGN')} bank transfer charge.`;
+}
 
 function parseCredit(j: any) {
   const d = j.data ?? j;
@@ -122,12 +139,15 @@ function verify(sig: string, raw: string) {
 /** Sends the money back to the sender's account. Idempotent on the inbound credit id. */
 async function refund(c: ReturnType<typeof parseCredit>, reason: string, reference: string): Promise<string | null> {
   if (!c.senderAccount || !c.senderBankCode || !(c.amount > 0)) return null;
+  const { sent } = returnOf(c.amount);
+  // The bank charge uses up the whole credit: nothing is left to send, and the credit is done.
+  if (!(sent > 0)) { logger.info('BANK_CHECK_NOTHING_TO_RETURN', { id: c.id, reason }); return reference; }
   try {
     const res = await fetch(`${getBaseUrl(env.AMPLIFY_DATA_BUSINESS_ENV!)}/direct-transfers`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${await tokenFromProcessEnv()}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': reference },
       body: JSON.stringify({ action: 'instant', type: 'bank', reference, narration: `Cleer bank check refund (${reason})`, payment_instruction: {
-        source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: c.amount },
+        source_currency: 'NGN', destination_currency: 'NGN', amount: { applies_to: 'destination_currency', value: sent },
         recipient: { bank: { account_number: c.senderAccount, code: c.senderBankCode } },
       } }),
     });

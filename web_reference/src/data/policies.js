@@ -75,7 +75,7 @@ export const POLICIES = {
     "Your account limit",
     null,
     [
-     "Phone only (accounts opened before ID was required): up to ₦10,000 in total until you verify.",
+     "Phone only (accounts opened before ID was required): up to ₦50,000 in total until you verify.",
      "ID verified (NIN or BVN + selfie, done at sign-up for every new account): ₦1,000,000 account limit, plus the Verified badge.",
      "Registered business (CAC, BN or RC): ₦20,000,000 account limit, the Registered business badge and payouts to a business account."
     ]

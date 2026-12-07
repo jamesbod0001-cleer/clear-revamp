@@ -21,7 +21,7 @@ import { agreementForKey, isProofKey, ownerFolderOf, partyUploadForDeal } from '
 import { caller, fail, isBuyer, isParticipant, isSeller } from '../shared/auth.utils';
 import { assertPayable } from '../shared/payment-eligibility';
 import { createHostedLink, HOSTED_PREFIX } from '../shared/flutterwave-v3';
-import { feeShares, waiverStands } from '../shared/level-perks';
+import { feeShares, foreignCardExtra, waiverStands } from '../shared/level-perks';
 import { dropUnpaidWaiver } from '../shared/promo-use';
 import { gatewayFeeFor, inspectionWindowMs, RULES } from '../shared/rules';
 import { payoutNameVerdict, destinationName } from '../shared/payout-name';
@@ -415,7 +415,7 @@ export const handler = async (event: any): Promise<string> => {
       // A card from outside Nigeria costs more to take. The buyer chose it, so the buyer pays the whole difference.
       const foreignCard = input.foreignCard === true;
       if (foreignCard && !paymentCapabilities().internationalCardEnabled) fail('PAYMENT_METHOD_UNAVAILABLE', 'Foreign cards aren’t available yet. Choose bank transfer.');
-      const cardExtra = foreignCard ? Math.max(0, Math.round((agreement.amount * RULES.fees.internationalCardRate - gatewayFeeFor(agreement.amount)) * 100) / 100) : 0;
+      const cardExtra = foreignCard ? foreignCardExtra(agreement.amount) : 0;
       const amount = Math.round((agreement.amount + shares.buyer + cardExtra) * 100) / 100;
       // The total the buyer reviewed must be the one charged: a delivery price changed meanwhile sends them back to review.
       if (input.expectedTotal != null && Math.round(Number(input.expectedTotal) * 100) !== Math.round(amount * 100)) {

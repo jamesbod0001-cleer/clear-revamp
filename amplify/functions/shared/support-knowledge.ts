@@ -4,7 +4,7 @@ export interface KnowledgeSection { id: string; title: string; tags: string[]; b
 
 export const SECTIONS: KnowledgeSection[] = [
   { id: 'escrow', title: 'How escrow works', tags: ['escrow', 'safe', 'protect', 'hold'],
-    body: 'The buyer pays Cleer. The seller can see the money is secured but can’t access it until the buyer releases it or the release window ends with no problem reported.' },
+    body: 'The buyer pays through Cleer. The seller can see the money is secured but can’t access it until the buyer releases it or the release window ends with no problem reported.' },
   { id: 'paying', title: 'Paying', tags: ['pay', 'fund', 'card', 'transfer', 'ussd', 'opay', 'checkout', 'deposit'],
     body: 'Pay from the agreement by card, bank transfer, USSD or OPay. Card details are entered on Flutterwave’s secure page, never in the Cleer app. On buyer-created agreements the seller accepts first (72 hours), then the buyer has 48 hours to pay.' },
   { id: 'fees', title: 'Fees', tags: ['fee', 'charge', 'cost', 'gateway', 'cashback'],
@@ -14,11 +14,11 @@ export const SECTIONS: KnowledgeSection[] = [
   { id: 'delivery', title: 'Delivery and delivery codes', tags: ['delivery', 'courier', 'rider', 'bus', 'meetup', 'handover', 'code', 'tracking', 'ship'],
     body: 'Delivery can be by courier, rider, bus or meetup. The buyer receives a delivery code by SMS and should only share it after checking the item. Five wrong codes lock it until the buyer requests a new one. Only the buyer can choose a meetup.' },
   { id: 'disputes', title: 'Disputes', tags: ['dispute', 'problem', 'issue', 'wrong', 'damaged', 'evidence', 'report'],
-    body: 'Report a problem from the agreement before the money is released. The money stays held by Cleer, the other side has 48 hours to respond, and Cleer decides within 72 hours of the report. Photos, tracking and unboxing videos settle disputes fastest.' },
+    body: 'Report a problem from the agreement before the money is released. The money stays held safely, the other side has 48 hours to respond, and Cleer decides within 72 hours of the report. Photos, tracking and unboxing videos settle disputes fastest.' },
   { id: 'cancel', title: 'Cancelling and refunds', tags: ['cancel', 'refund', 'back', 'return', 'decline', 'never deliver', 'didn', 'not deliver', 'no show', 'scam', 'money back'],
     body: 'Before payment either side can cancel at no charge. After payment one side asks and the other has 24 hours to agree; no reply goes to a dispute. Agreed cancellations above ₦50,000 get a quick check by Cleer. Once shipped, a buyer needs a dispute. If nothing was sent 48 hours after the delivery date, the buyer can cancel alone for a full refund. Refunds go back to the method used: within 24 hours for transfer, USSD or OPay, and 3 to 7 working days for cards. The payment fee isn’t refunded when the buyer cancels by choice.' },
   { id: 'limits', title: 'Verification and limits', tags: ['limit', 'kyc', 'verify', 'nin', 'bvn', 'tier', 'identity', 'business'],
-    body: 'Unverified accounts can transact ₦10,000 in total. Verifying with NIN or BVN raises this to ₦1,000,000, and a verified business to ₦20,000,000.' },
+    body: 'Unverified accounts can transact ₦50,000 in total. Verifying with NIN or BVN raises this to ₦1,000,000, and a verified business to ₦20,000,000.' },
   { id: 'payout-account', title: 'Payout accounts', tags: ['payout', 'bank', 'account', 'withdraw', 'name', 'hold'],
     body: 'Payouts go to a bank account in your own verified name, within minutes of release. A name mismatch holds the payout until you add an account in your own name.' },
   { id: 'referrals', title: 'Referrals', tags: ['referral', 'refer', 'invite', 'friend', 'reward'],

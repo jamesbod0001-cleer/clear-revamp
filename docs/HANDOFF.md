@@ -335,7 +335,7 @@ TypedGoRoute<PaymentLinksRoute>(path: 'payment_links', routes: [
 ## Account limits (lifetime, per account)
 | Tier | Requirement | Limit |
 |---|---|---|
-| PHONE | Phone verified at sign-up | ₦10,000 total |
+| PHONE | Phone verified at sign-up | ₦50,000 total |
 | NIN | NIN + selfie (name locked) | ₦1,000,000 total |
 | BUSINESS | CAC (BN or RC), approved by admin | ₦20,000,000 total |
 
@@ -467,7 +467,7 @@ Enforced in the app (create, accept, buy, checkout) and on the server: the creat
 
 # v6 · feature by feature (Flutter + Amplify, with the web reference app in `web/`)
 
-Rules source of truth: `design_handoff_cleer_app/README.md` §4. Limits stay **₦10k / ₦1m / ₦20m (account limits)**.
+Rules source of truth: `design_handoff_cleer_app/README.md` §4. Limits are **₦50k / ₦1m / ₦20m (account limits)**.
 
 ## F1 · Rules config  ✅
 - **N** `packages/cleer_core/lib/config/cleer_rules.dart`: limits, fees, windows, dispute/payout timings, referral, the diaspora ₦50 check, `walletEnabled`, `inspectionWindow()`, `remindersFor()`, `urgencyPhase()`, `toLagos()`.
@@ -652,7 +652,7 @@ Rules source of truth: `design_handoff_cleer_app/README.md` §4. Limits stay **�
     4. Test by invoking with `{ "mode": "single", "userId": "<your sub>", "month": "2026-10" }`.
 
 ## F8 · Policies + Data & privacy  ✅
-- **N** `cleer_core/lib/data/policies.dart`: 14 plain-English documents, generated from the approved prototype copy (24h / 2h / instant, ₦10k / ₦1m / ₦20m, NIN or BVN, abroad sign-up, trusted person, wallet coming soon).
+- **N** `cleer_core/lib/data/policies.dart`: 14 plain-English documents, generated from the approved prototype copy (24h / 2h / instant, ₦50k / ₦1m / ₦20m, NIN or BVN, abroad sign-up, trusted person, wallet coming soon).
 - **N** `ui/policies/policy_screens.dart`:
   - `PoliciesListScreen` (4 groups).
   - `PolicyReaderScreen` (public `/policy/:docKey`; link "Terms" / "Privacy Policy" on the password step to `tos` / `privacy`).

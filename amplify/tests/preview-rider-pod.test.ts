@@ -61,3 +61,28 @@ test('public Rider QR preview rejects a non-Rider shipment', async () => {
     /This link is no longer available/,
   );
 });
+
+test('who arranges delivery is shown on the full view and never on the locked preview', async () => {
+  db.seed('User', { id: 'buyer-9', firstName: 'Bola', lastName: 'Ade', phoneNumber: '+2348011111111' });
+  db.seed('User', { id: 'seller-9', firstName: 'Sade', lastName: 'Obi', phoneNumber: '+2348022222222' });
+  db.seed('Agreement', {
+    id: 'agreement-9', shortCode: 'SELF-RIDE-0009', status: 'AWAITING_RECIPIENT', participants: ['buyer-9'],
+    linkLocked: true, invitedPhone: '+2348022222222', amount: 12500, deliveryFee: 2500, deliveryChoice: 'SELF', currency: 'NGN',
+    description: 'Wig', category: 'PHYSICAL_GOODS', initiatorId: 'buyer-9', initiatorRole: 'RECIPIENT',
+  });
+  // Signed out, holding only the link: the locked preview.
+  const locked = await handler({ arguments: { shortCode: 'SELF-RIDE-0009' } } as any, {} as any, () => {}) as any;
+  assert.equal(locked.isInvitee, false);
+  assert.equal(locked.amount, 0);
+  assert.equal('deliveryChoice' in locked, false);
+  assert.equal('deliveryFee' in locked, false);
+  // The invited number, signed in: the full view.
+  const full = await handler({ arguments: { shortCode: 'SELF-RIDE-0009' }, identity: { sub: 'seller-9' } } as any, {} as any, () => {}) as any;
+  assert.equal(full.isInvitee, true);
+  assert.equal(full.amount, 12500);
+  assert.equal(full.deliveryChoice, 'SELF');
+  // A deal with no delivery choice returns null, not a guess.
+  db.seed('Agreement', { ...db.table('Agreement').get('agreement-9')!, deliveryChoice: undefined });
+  const none = await handler({ arguments: { shortCode: 'SELF-RIDE-0009' }, identity: { sub: 'seller-9' } } as any, {} as any, () => {}) as any;
+  assert.equal(none.deliveryChoice, null);
+});

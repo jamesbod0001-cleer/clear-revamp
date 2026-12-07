@@ -170,7 +170,7 @@
   "riderIsAtYourDoor": "Rider don reach your door",
   "riderEscrowConfirmation": "Rider payment confirmation",
   "scanRidersCleerQr": "Show your rider this QR",
-  "neverGiveRiderCash": "No give the rider cash or transfer. Cleer dey hold this payment.",
+  "neverGiveRiderCash": "No give the rider cash or transfer. This payment dey safe inside Cleer.",
   "orderNumber": "Order #{shortCode}",
   "@orderNumber": {
     "placeholders": {
@@ -297,7 +297,7 @@
   "trackCourierOnWayBuyer": "Check the item when e reach, then confirm am for Cleer.",
   "trackCourierDeliveredBanner": "The courier don record the delivery. If the item dey okay, confirm am. If e no dey okay, report problem.",
   "trackWaybillBuyerHelp": "Ask the seller or the courier for updates with the waybill number. Confirm for Cleer only after you don collect and check the parcel.",
-  "trackLastDeliveryFailed": "The delivery no work and the parcel dey go back to the seller. Cleer still dey hold your money.",
+  "trackLastDeliveryFailed": "The delivery no work and the parcel dey go back to the seller. Your money still dey safe.",
   "deliveryUnknownKind": "Update Cleer to see the full details of this delivery.",
   "shipPaySellerTitle": "Pay for the courier first",
   "shipPaySellerBody": "This courier cost {amount} pass wetin the buyer pay for delivery. Pay am now, then book once your payment land. If dem no book any courier with am, e go come back to you.",

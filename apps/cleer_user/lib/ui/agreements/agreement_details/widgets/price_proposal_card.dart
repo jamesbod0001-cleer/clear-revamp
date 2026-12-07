@@ -66,7 +66,7 @@ class PriceProposalCard extends HookConsumerWidget {
           Text('“${note!.trim()}”', style: const TextStyle(fontSize: 13, height: 1.4, fontStyle: FontStyle.italic, color: AppColors.grey700)),
         ],
         const SizedBox(height: 6),
-        const Text('You haven’t paid anything. If you agree, they accept and you pay Cleer as usual.',
+        const Text('You haven’t paid anything. If you agree, they accept and you pay through Cleer as usual.',
             style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey600)),
         const SizedBox(height: 12),
         FilledButton(onPressed: busy.value ? null : () => answer(true), child: Text('Agree to ${_naira(proposed)}')),

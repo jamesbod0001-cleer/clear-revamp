@@ -37,8 +37,8 @@ class TierSpec {
   final String title, requirement;
   final double limit;
   static const all = [
-    TierSpec(KycTier.phone, 'Phone verified', 'Up to ₦10,000 total on your account', 10000),
-    TierSpec(KycTier.nin, 'NIN verified', 'Needed to go past ₦10,000 · NIN + selfie', 1000000),
+    TierSpec(KycTier.phone, 'Phone verified', 'Up to ₦50,000 total on your account', 50000),
+    TierSpec(KycTier.nin, 'NIN verified', 'Needed to go past ₦50,000 · NIN + selfie', 1000000),
     TierSpec(KycTier.business, 'Business', 'CAC registration (BN or RC)', 20000000),
   ];
 }

@@ -59,7 +59,7 @@ class WantedNearYouScreen extends ConsumerWidget {
                     ]);
                   }
                   return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
-                    Text('Buyers in ${d['shopCity'] ?? 'your city'} posted these on Find a product. Send your price: if they take it, they pay Cleer before you deliver.',
+                    Text('Buyers in ${d['shopCity'] ?? 'your city'} posted these on Find a product. Send your price: if they take it, they pay through Cleer before you deliver.',
                         style: const TextStyle(fontSize: 13, height: 1.45, color: _grey)),
                     const SizedBox(height: 14),
                     if (posts.isEmpty)
@@ -173,7 +173,7 @@ class _OfferSheet extends HookConsumerWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Your price for ${post['item']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
           const SizedBox(height: 4),
-          const Text('If the buyer takes it, they pay Cleer and you deliver. Don’t add phone numbers or links: they are removed.',
+          const Text('If the buyer takes it, they pay through Cleer and you deliver. Don’t add phone numbers or links: they are removed.',
               style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
           const SizedBox(height: 14),
           TextField(

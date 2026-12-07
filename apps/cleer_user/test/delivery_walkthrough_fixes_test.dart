@@ -136,7 +136,7 @@ void main() {
     expect(find.text('This code has expired. Tap for a new one.'), findsOneWidget);
   });
 
-  testWidgets('“I received it” while Cleer holds the money says it waits for a check, not that it is on its way', (tester) async {
+  testWidgets('“I received it” while the money is held safely says it waits for a check, not that it is on its way', (tester) async {
     final repo = _Repo((a, p) => a == 'buyerConfirm' ? {'ok': true, 'held': true} : {'ok': true});
     final courier = Shipment(id: 's', agreementId: 'a1', method: DeliveryMethod.courier, kind: DeliveryKind.courierBooked, status: ShipmentStatus.delivered, provider: 'fez');
     await _show(tester, DeliveryState(shipment: courier, courierName: 'Fez Delivery', actions: {'buyerConfirm', 'reportIssue'}), repo: repo);

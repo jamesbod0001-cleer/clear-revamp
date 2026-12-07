@@ -54,7 +54,7 @@ export async function buildStatement(client: any, userId: string, month: string)
   const rows: StatementRow[] = [
     ...charges.map(t => {
       const a = agreements.get(t.agreementId);
-      return { at: t.createdAt, title: 'Paid to Cleer', note: label(t.agreementId), amount: -t.amount, fee: a ? feeShares(a.amount, a.feeBearer, a.feeWaived).buyer : 0 };
+      return { at: t.createdAt, title: 'Paid through Cleer', note: label(t.agreementId), amount: -t.amount, fee: a ? feeShares(a.amount, a.feeBearer, a.feeWaived).buyer : 0 };
     }),
     // A payout row is in both parties' participants; only the person it was paid to sees it as money in.
     ...paid.filter(x => { const a = agreements.get(x.agreementId); return !!a && (x.payeeId ?? a.recipientId) === userId; })
