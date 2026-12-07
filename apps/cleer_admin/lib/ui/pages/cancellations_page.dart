@@ -1,94 +1,174 @@
 import 'package:cleer_admin/l10n/tr.dart';
-import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_admin/ui/widgets/common.dart';
+import 'package:cleer_admin/ui/widgets/kit.dart';
+import 'package:cleer_admin/ui/widgets/labels.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// v7 · Cancellations: agreed cancellations above ₦50,000 wait here for a second look before the refund goes out,
 /// plus recent cancellations with their fee handling and open seller fee recoveries.
-final _reasonLabel = {
-  'UNPAID': tr.beforePayment, 'PAY_EXPIRED': tr.notPaidIn48h, 'NOT_ACCEPTED': tr.sellerDidnTAccept,
-  'BUYER_BEFORE_ACCEPT': tr.buyerCancelledBeforeAccept, 'SELLER_DECLINED': tr.sellerDeclined, 'MUTUAL': tr.agreedBuyerAsked, 'SELLER_CANCEL': tr.agreedSellerAsked,
-  'SELLER_NO_DELIVERY': tr.sellerDidnTDeliver, 'DISPUTE_BUYER': tr.disputeBuyer, 'PROHIBITED': tr.prohibitedItem, 'ADMIN': tr.adminRefund,
+const _reasonLabel = {
+  'UNPAID': 'Cancelled before anyone paid', 'PAY_EXPIRED': 'Buyer did not pay within 48 hours', 'NOT_ACCEPTED': 'Seller did not accept in time',
+  'BUYER_BEFORE_ACCEPT': 'Buyer cancelled before the seller accepted', 'SELLER_DECLINED': 'Seller declined the deal', 'MUTUAL': 'Both agreed (buyer asked)', 'SELLER_CANCEL': 'Both agreed (seller asked)',
+  'SELLER_NO_DELIVERY': 'Seller did not deliver', 'DISPUTE_BUYER': 'Dispute decided for the buyer', 'PROHIBITED': 'Item is not allowed on Cleer', 'ADMIN': 'Refunded by staff',
 };
-final _feeRule = {
-  'BUYER_BEFORE_ACCEPT': tr.feeKept, 'MUTUAL': tr.feeKept, 'SELLER_CANCEL': tr.feeRefundedRecoveredFromSeller, 'NOT_ACCEPTED': tr.feeRefundedCleerAbsorbs, 'SELLER_DECLINED': tr.feeRefundedCleerAbsorbs,
-  'SELLER_NO_DELIVERY': tr.feeRefundedRecoveredFromSeller, 'DISPUTE_BUYER': tr.feeRefundedRecoveredFromSeller, 'PROHIBITED': tr.feeRefundedRecoveredFromSeller,
+const _kept = 'Cleer kept the fee', _fromSeller = 'Buyer got the fee back; the seller owes it', _absorbed = 'Buyer got the fee back; Cleer covered it';
+const _feeRule = {
+  'BUYER_BEFORE_ACCEPT': _kept, 'MUTUAL': _kept, 'SELLER_CANCEL': _fromSeller, 'NOT_ACCEPTED': _absorbed, 'SELLER_DECLINED': _absorbed,
+  'SELLER_NO_DELIVERY': _fromSeller, 'DISPUTE_BUYER': _fromSeller, 'PROHIBITED': _fromSeller,
 };
+
+String _reason(Object? code) => _reasonLabel[code] ?? codeWords(code);
+const _gap = SizedBox(height: 12);
 
 class CancellationsPage extends ConsumerWidget {
   const CancellationsPage({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) => PageScaffold(
         title: tr.cancellations,
-        subtitle: tr.agreedCancellationsOver50000Need,
+        subtitle: 'When a buyer and seller agree to cancel a deal over ₦50,000, someone here must check it before the refund goes out.',
         child: AdminView(view: 'cancellations', builder: (context, d, refresh) {
           final review = List<Map>.from(d['review'] ?? const []);
           final recent = List<Map>.from(d['recent'] ?? const []);
           final fr = Map<String, dynamic>.from(d['feeRecoveries'] ?? const {});
-          return ListView(children: [
-            Wrap(spacing: 12, runSpacing: 12, children: [
-              SizedBox(width: 220, child: Kpi(label: tr.waitingForReview, value: '${review.length}', alert: review.isNotEmpty)),
-              SizedBox(width: 220, child: Kpi(label: tr.openFeeRecoveries, value: naira(fr['openAmount'] as num?), hint: '${fr['open'] ?? 0} sellers')),
+          final recoveries = List<Map>.from(fr['items'] ?? const []);
+          final owing = (fr['open'] as num?) ?? 0;
+          // Fee recoveries only carry the deal's id; show its short code when another list on this page has it.
+          final dealCode = {for (final x in [...review, ...recent]) '${x['id']}': '${x['code'] ?? ''}'};
+          return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+            KitRow(perRow: 3, children: [
+              KitStat(icon: Icons.rate_review_outlined, label: tr.waitingForReview, value: '${review.length}',
+                  hint: review.isEmpty ? 'Nothing to check' : 'Check these first', tone: review.isEmpty ? PillTone.good : PillTone.warn),
+              KitStat(icon: Icons.account_balance_wallet_outlined, label: 'Fees still to collect from sellers', value: naira(fr['openAmount'] as num?),
+                  hint: owing == 1 ? '1 fee owed' : '$owing fees owed'),
+              KitStat(icon: Icons.event_busy_outlined, label: 'Cancelled in the last 30 days', value: '${recent.length}', hint: 'Deals where money was involved'),
             ]),
-            const SizedBox(height: 16),
-            if (review.isEmpty) Section(title: tr.reviewQueue, child: Text(tr.nothingToReview)),
-            for (final r in review)
-              Padding(padding: const EdgeInsets.only(bottom: 10), child: Section(
-                title: '${r['code']} · ${naira(r['amount'] as num?)} · ${r['description'] ?? ''}',
-                trailing: Pill(tr.askedBy('${r['requestedBy'] == 'BUYER' ? 'buyer' : 'seller'}'), tone: PillTone.warn),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('“${r['reason'] ?? ''}”', style: const TextStyle(fontStyle: FontStyle.italic)),
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 16, runSpacing: 4, children: [
-                    Text(tr.buyer72a3c('${r['buyer']?['name'] ?? '—'}')),
-                    Text(tr.sellerf6982('${r['seller']?['name'] ?? '—'}')),
-                    Text(tr.paid('${naira(r['paid'] as num?)}', '${r['paidWith'] != null ? ' by ${r['paidWith']}' : ''}')),
-                    Text(tr.requested('${when(r['requestedAt'] as String?)}')),
-                  ]),
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 6, runSpacing: 6, children: [
-                    if ((r['minutesFundedToRequest'] as num?) != null && (r['minutesFundedToRequest'] as num) < 120)
-                      Pill(tr.cancelledMinAfterPaying('${r['minutesFundedToRequest']}'), tone: PillTone.bad),
-                    if ((r['chatCount'] as num? ?? 0) == 0) Pill(tr.noChatBetweenThem, tone: PillTone.warn),
-                    if ((r['amount'] as num? ?? 0) >= 500000) Pill(tr.highValue, tone: PillTone.bad),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text(tr.checkForRoundTrippingFastPay, style: TextStyle(fontSize: 12, color: AppColors.grey600)),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 8, children: [
-                    FilledButton(onPressed: () async {
-                      if (await runAdminAction(context, ref, 'cancel.approve', {'agreementId': r['id']}, sensitive: true, confirmText: tr.approveAndRefund)) refresh();
-                    }, child: Text(tr.approveRefund)),
-                    OutlinedButton(onPressed: () async {
-                      if (await runAdminAction(context, ref, 'cancel.reject', {'agreementId': r['id']}, sensitive: true, confirmText: tr.rejectAgreementContinues)) refresh();
-                    }, child: Text(tr.reject)),
-                    TextButton(onPressed: () => context.go('/transactions/${r['id']}'), child: Text(tr.openAgreement)),
-                  ]),
-                ]),
-              )),
-            const SizedBox(height: 8),
-            Section(title: tr.openFeeRecoveriesTakenFromThe, child: Column(children: [
-              if ((fr['items'] as List? ?? const []).isEmpty) Align(alignment: Alignment.centerLeft, child: Text(tr.none)),
-              for (final x in List<Map>.from(fr['items'] ?? const []))
-                ListTile(dense: true, contentPadding: EdgeInsets.zero,
-                  title: Text('${naira(x['amount'] as num?)} · ${_reasonLabel[x['reason']] ?? x['reason']}'),
-                  subtitle: Text(tr.sellerc8b05('${x['sellerId']}', '${when(x['createdAt'] as String?)}')),
-                  trailing: TextButton(onPressed: () async {
-                    if (await runAdminAction(context, ref, 'fee.waive', {'id': x['id']}, sensitive: true, confirmText: tr.waiveThisFee)) refresh();
-                  }, child: Text(tr.waive))),
-            ])),
-            const SizedBox(height: 10),
-            Section(title: tr.last30Days, child: Column(children: [
-              for (final x in recent)
-                ListTile(dense: true, contentPadding: EdgeInsets.zero, onTap: () => context.go('/transactions/${x['id']}'),
-                  title: Text('${x['code']} · ${naira(x['amount'] as num?)}'),
-                  subtitle: Text('${_reasonLabel[x['reason']] ?? x['reason']} · ${_feeRule[x['reason']] ?? tr.noMoneyMoved}'),
-                  trailing: Text(when(x['cancelledAt'] as String?))),
-            ])),
-            const SizedBox(height: 24),
+            _gap,
+            if (review.isEmpty)
+              const KitTile(
+                icon: Icons.rate_review_outlined,
+                title: 'Waiting for your review',
+                help: 'Cancellations that need a second look before the buyer is refunded appear here.',
+                child: KitEmpty('No cancellations are waiting for review.'),
+              ),
+            for (final r in review) ...[_Review(r: r, refresh: refresh), _gap],
+            if (review.isEmpty) _gap,
+            KitTile(
+              icon: Icons.account_balance_wallet_outlined,
+              title: 'Fees still to collect from sellers',
+              help: 'When a seller causes a cancellation, the buyer gets the 2% fee back and Cleer takes it from the seller’s next payout. Cleer never pays a fee, so these cannot be waived.',
+              child: KitTable(
+                columns: const ['Amount', 'Why the seller owes it', 'Deal', 'Since', ''],
+                flex: const [2, 5, 2, 3, 2],
+                empty: 'No seller owes a fee right now.',
+                rows: [
+                  for (final x in recoveries)
+                    KitTableRow([
+                      KitTable.cell(naira(x['amount'] as num?), strong: true, lines: 1),
+                      KitTable.cell(_reason(x['reason'])),
+                      KitTable.cell((dealCode['${x['agreementId']}'] ?? '').isEmpty ? '—' : dealCode['${x['agreementId']}']!, lines: 1),
+                      KitTable.cell(when(x['createdAt'] as String?), muted: true, lines: 1),
+                      TextButton(onPressed: () => context.go('/risk/user/${x['sellerId']}'), child: const Text('Open seller')),
+                    ]),
+                ],
+              ),
+            ),
+            _gap,
+            KitTile(
+              icon: Icons.event_busy_outlined,
+              title: 'Cancelled in the last 30 days',
+              help: 'Each cancelled deal, why it was cancelled and what happened to the 2% fee. Tap one to open the deal.',
+              child: KitTable(
+                columns: const ['Deal', 'Amount', 'Why it was cancelled', 'What happened to the fee', 'Cancelled'],
+                flex: const [2, 2, 4, 4, 3],
+                empty: 'No deals were cancelled in the last 30 days.',
+                rows: [
+                  for (final x in recent)
+                    KitTableRow([
+                      KitTable.cell('${x['code'] ?? '—'}', strong: true, lines: 1),
+                      KitTable.cell(naira(x['amount'] as num?), lines: 1),
+                      KitTable.cell(_reason(x['reason'])),
+                      KitTable.cell(_feeRule[x['reason']] ?? 'No money moved', muted: true),
+                      KitTable.cell(when(x['cancelledAt'] as String?), muted: true, lines: 1),
+                    ], onTap: () => context.go('/transactions/${x['id']}')),
+                ],
+              ),
+            ),
           ]);
         }),
       );
+}
+
+/// One cancellation waiting for a decision: who asked and why, what to check, then approve or reject.
+class _Review extends ConsumerWidget {
+  const _Review({required this.r, required this.refresh});
+  final Map r;
+  final VoidCallback refresh;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final byBuyer = r['requestedBy'] == 'BUYER';
+    final minutes = r['minutesFundedToRequest'] as num?;
+    final amount = r['amount'] as num? ?? 0;
+    final warnings = <(PillTone, String)>[
+      if (minutes != null && minutes < 120) (PillTone.bad, 'They asked to cancel only $minutes minutes after paying.'),
+      if ((r['chatCount'] as num? ?? 0) == 0) (PillTone.warn, 'The buyer and seller never sent each other a message.'),
+      if (amount >= 500000) (PillTone.bad, 'This is a large amount (₦500,000 or more).'),
+    ];
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final asked = Pill(byBuyer ? 'Waiting for review · buyer asked' : 'Waiting for review · seller asked', tone: PillTone.warn);
+    return KitTile(
+      icon: Icons.rate_review_outlined, tone: PillTone.warn,
+      title: '${r['code'] ?? 'Deal'} · ${r['description'] ?? 'No description'}',
+      help: 'Both sides agreed to cancel. Check it, then approve the refund or reject it.',
+      trailing: phone ? null : asked,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (phone) Padding(padding: const EdgeInsets.only(bottom: 8), child: asked),
+        KitRow(children: [
+          KitFacts(labelWidth: 130, [
+            ('Deal amount', KitFacts.text(naira(r['amount'] as num?))),
+            ('Buyer paid', KitFacts.text('${naira(r['paid'] as num?)}${r['paidWith'] != null ? ' by ${codeWords(r['paidWith']).toLowerCase()}' : ''}')),
+            ('Buyer', KitFacts.text('${r['buyer']?['name'] ?? '—'}')),
+            ('Seller', KitFacts.text('${r['seller']?['name'] ?? '—'}')),
+            ('Who asked', KitFacts.text(byBuyer ? 'The buyer' : 'The seller')),
+            ('Asked on', KitFacts.text(when(r['requestedAt'] as String?))),
+            ('Their reason', KitFacts.text('${r['reason'] ?? ''}'.trim().isEmpty ? 'No reason given' : '“${r['reason']}”')),
+          ]),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const KitSub('Check before you approve', first: true),
+            if (warnings.isEmpty) const KitBanner('No warning signs on this one.', tone: PillTone.good),
+            for (final (i, (tone, text)) in warnings.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 8), child: KitBanner(text, tone: tone)),
+            const SizedBox(height: 8),
+            const Text('Some people pay and cancel quickly to move money through Cleer. Be careful when the cancel came fast, they never chatted, the accounts are new or both use the same device. An agreed cancellation keeps the 2% fee.',
+                style: TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35)),
+          ]),
+        ]),
+        const KitSub('What you can do'),
+        KitAction(
+          primary: true,
+          title: 'Approve the cancellation',
+          text: 'The deal is cancelled and the buyer gets the money back. You will be asked for a reason.',
+          button: tr.approveRefund,
+          onPressed: () async {
+            if (await runAdminAction(context, ref, 'cancel.approve', {'agreementId': r['id']}, sensitive: true, confirmText: tr.approveAndRefund)) refresh();
+          },
+        ),
+        KitAction(
+          danger: true,
+          title: 'Reject the cancellation',
+          text: 'No refund goes out and the deal carries on as before. You will be asked for a reason.',
+          button: tr.reject,
+          onPressed: () async {
+            if (await runAdminAction(context, ref, 'cancel.reject', {'agreementId': r['id']}, sensitive: true, confirmText: tr.rejectAgreementContinues)) refresh();
+          },
+        ),
+        KitAction(
+          title: 'Look at the whole deal first',
+          text: 'See the two people, the chat and everything that happened.',
+          button: 'Open the deal',
+          onPressed: () => context.go('/transactions/${r['id']}'),
+        ),
+      ]),
+    );
+  }
 }

@@ -1,5 +1,6 @@
 import 'package:cleer_admin/ui/pages/customers_page.dart';
 import 'package:cleer_admin/data/admin_api.dart';
+import 'package:cleer_admin/data/staff_rules.dart';
 import 'package:cleer_admin/ui/pages/cancellations_page.dart';
 import 'package:cleer_admin/ui/pages/access_security_page.dart';
 import 'package:cleer_admin/ui/pages/deliveries_page.dart';
@@ -17,9 +18,10 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// Nav item → path → permission needed to see it. Server enforces the same permissions on every call.
+/// [group] is the small heading the item sits under in the side menu.
 class NavItem {
-  NavItem(this.path, this.label, this.icon, this.permission);
-  final String path, label;
+  NavItem(this.path, this.label, this.icon, this.permission, {this.group = ''});
+  final String path, label, group;
   final IconData icon;
   final String? permission; // null = every staff member
 
@@ -31,19 +33,20 @@ class NavItem {
   };
 }
 
+/// The side menu, in the order it is shown. Items with the same [NavItem.group] sit under one heading.
 final navItems = [
-  NavItem('/overview', 'Overview', Icons.space_dashboard_outlined, null),
-  NavItem('/access', 'Access & security', Icons.admin_panel_settings_outlined, null),
-  NavItem('/customers', 'Customers', Icons.people_outline, 'customers.read'),
-  NavItem('/transactions', 'Transactions', Icons.swap_horiz, null),
-  NavItem('/disputes', 'Disputes', Icons.gavel_outlined, 'support.reply'),
-  NavItem('/cancellations', 'Cancellations', Icons.undo, 'refund.issue'),
-  NavItem('/verification', 'ID & CAC', Icons.badge_outlined, 'kyc.review'),
-  NavItem('/support', 'Support', Icons.support_agent, 'support.reply'),
-  NavItem('/deliveries', 'Deliveries', Icons.local_shipping_outlined, 'delivery.manage'),
-  NavItem('/risk', 'Risk & links', Icons.shield_outlined, 'risk.manage'),
-  NavItem('/exceptions', 'Exceptions', Icons.report_gmailerrorred, null),
-  NavItem('/team', 'Team', Icons.groups_outlined, 'team.manage'),
+  NavItem('/overview', 'Overview', Icons.space_dashboard_outlined, null, group: 'Today'),
+  NavItem('/customers', 'Customers', Icons.people_outline, 'customers.read', group: 'Customers'),
+  NavItem('/support', 'Support', Icons.support_agent, 'support.reply', group: 'Customers'),
+  NavItem('/disputes', 'Disputes', Icons.gavel_outlined, 'support.reply', group: 'Customers'),
+  NavItem('/transactions', 'Transactions', Icons.swap_horiz, null, group: 'Money & deals'),
+  NavItem('/cancellations', 'Cancellations', Icons.undo, 'refund.issue', group: 'Money & deals'),
+  NavItem('/verification', 'ID & business checks', Icons.badge_outlined, 'kyc.review', group: 'Checks & deliveries'),
+  NavItem('/deliveries', 'Deliveries', Icons.local_shipping_outlined, 'delivery.manage', group: 'Checks & deliveries'),
+  NavItem('/risk', 'Risk & links', Icons.shield_outlined, 'risk.manage', group: 'Risk'),
+  NavItem('/exceptions', 'Problems to fix', Icons.report_gmailerrorred, null, group: 'Risk'),
+  NavItem('/team', 'Team', Icons.groups_outlined, 'team.manage', group: 'Admin'),
+  NavItem('/access', 'My access & security', Icons.admin_panel_settings_outlined, null, group: 'Admin'),
 ];
 
 final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
@@ -52,8 +55,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
         final s = ref.read(sessionProvider).value;
         if (s == null) return null;
         final item = navItems.where((n) => state.uri.path.startsWith(n.path)).firstOrNull;
-        if (item != null && !item.visibleTo(s)) return '/overview';
-        return null;
+        return redirectFor(s, state.uri.path, menuAllows: item?.visibleTo(s));
       },
       routes: [
         ShellRoute(

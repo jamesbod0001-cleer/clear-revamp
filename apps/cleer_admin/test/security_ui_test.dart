@@ -11,6 +11,7 @@ class FakeAdminApi extends AdminApi {
   final calls = <Map<String, dynamic>>[];
   @override Future<dynamic> query(String view, [Map<String, dynamic> params = const {}]) async {
     calls.add({'view': view, ...params});
+    if (view == 'myApprovals') return [];
     if (view == 'myAccess') return {'requestable': ['refund.issue'], 'grants': [], 'requests': [], 'policy': {}, 'currentIp': null};
     if (view == 'kycQueue') return {'identity': [{'id': 'v', 'ninLast4': '1234', 'adultVerified': true, 'legalFirstName': 'Jane', 'legalLastName': 'Doe'}], 'business': []};
     throw StateError(view);
@@ -27,7 +28,7 @@ void main() {
     await pump(tester, const AccessSecurityPage(), FakeAdminApi());
     expect(find.text('Temporary access'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
-    expect(find.text('Security policy'), findsNothing);
+    expect(find.text('Security rules for all staff'), findsNothing);
     expect(tester.takeException(), isNull);
   });
   testWidgets('manual identity approval stays disabled until an audited reveal', (tester) async {

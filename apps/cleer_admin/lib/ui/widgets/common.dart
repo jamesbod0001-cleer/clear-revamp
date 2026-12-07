@@ -17,19 +17,23 @@ class PageScaffold extends StatelessWidget {
   final Widget child;
   final List<Widget> actions;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
-              if (subtitle != null) Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+  Widget build(BuildContext context) => ColoredBox(
+        color: AppColors.grayComponent,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // Title and a line saying what the page is for; controls sit on the right and wrap under on a phone.
+            SizedBox(width: double.infinity, child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 16, runSpacing: 10, children: [
+              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.grey1000)),
+                if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(subtitle!, style: const TextStyle(fontSize: 13.5, color: AppColors.grey600, height: 1.35))),
+              ])),
+              if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
             ])),
-            ...actions,
+            const SizedBox(height: 14),
+            Expanded(child: child),
           ]),
-          const SizedBox(height: 16),
-          Expanded(child: child),
-        ]),
+        ),
       );
 }
 
@@ -102,7 +106,8 @@ PillTone toneFor(String? s) => switch (s) {
     };
 
 /// Runs an adminAction. Sensitive actions ask for a reason. Shows "sent for approval" when four-eyes kicks in.
-Future<bool> runAdminAction(BuildContext context, WidgetRef ref, String action, Map<String, dynamic> payload, {bool sensitive = false, String? confirmText}) async {
+/// [onResult] receives what a completed action returned (for example a link to hand on).
+Future<bool> runAdminAction(BuildContext context, WidgetRef ref, String action, Map<String, dynamic> payload, {bool sensitive = false, String? confirmText, void Function(ActionResult result)? onResult}) async {
   String? reason;
   if (sensitive || confirmText != null) {
     final c = TextEditingController();
@@ -119,7 +124,9 @@ Future<bool> runAdminAction(BuildContext context, WidgetRef ref, String action, 
   }
   try {
     final r = await ref.read(adminApiProvider).action(action, payload, reason: reason);
-    if (context.mounted) _snack(context, r.message);
+    // A queued request is carried out by the person who asked, from a page every staff member can open.
+    if (context.mounted) _snack(context, r.pendingApprovalId == null ? r.message : '${r.message} Once a second admin approves, carry it out under “My access & security”.');
+    if (r.ok) onResult?.call(r);
     return r.ok;
   } catch (e) {
     if (context.mounted) _snack(context, '$e');

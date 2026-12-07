@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class CustomerApi extends AdminApi {
+  CustomerApi({this.healthy = false});
+  final bool healthy;
   final calls = <Map<String, dynamic>>[];
   @override
   Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
@@ -27,6 +29,40 @@ class CustomerApi extends AdminApi {
       'kycTier': 'PHONE',
       'accountStatus': 'ACTIVE',
     };
+    if (view == 'customerSupport' && healthy)
+      return {
+        'userId': 'u', 'snapshotAt': '2026-11-30T12:00:00Z',
+        'access': {'status': 'CONFIRMED', 'enabled': true, 'accountStatus': 'ACTIVE', 'phoneVerified': true, 'emailVerified': true, 'mfa': [], 'canSendReset': true, 'problems': []},
+        'identity': {'tier': 'NIN', 'verified': true, 'locked': false, 'attemptsLeft': 3, 'decision': 'ALLOW', 'summary': 'Verified (NIN).', 'lockedAt': null, 'unlockedAt': null, 'inReviewId': null, 'holdsIdClaim': true, 'attempts': []},
+        'deliveries': [],
+      };
+    if (view == 'customerSupport')
+      return {
+        'userId': 'u',
+        'snapshotAt': '2026-11-30T12:00:00Z',
+        'access': {
+          'status': 'CONFIRMED', 'enabled': true, 'accountStatus': 'ACTIVE', 'phoneVerified': false, 'emailVerified': true,
+          'mfa': ['AUTHENTICATOR'], 'canSendReset': true,
+          'problems': [
+            {'code': 'MFA_ON', 'text': 'Two-step sign-in is on (authenticator app).', 'fix': 'access.clearMfa'},
+          ],
+        },
+        'identity': {
+          'tier': 'PHONE', 'verified': false, 'locked': true, 'attemptsLeft': 0, 'decision': 'LOCKED',
+          'summary': 'Locked after 5 failed attempts in 7 days.', 'lockedAt': '2026-11-29T22:12:54Z', 'unlockedAt': null,
+          'inReviewId': null, 'holdsIdClaim': false,
+          'attempts': [
+            {'id': 'a1', 'idType': 'NIN', 'status': 'FAILED', 'reason': 'REJECTED_BY_REVIEW', 'reasonText': 'A reviewer rejected the check.', 'createdAt': '2026-11-29T21:57:15Z'},
+          ],
+        },
+        'deliveries': [
+          {'id': 's1', 'agreementId': 'g1', 'shortCode': 'CL-1', 'role': 'BUYER', 'status': 'ISSUE', 'statusText': 'Problem reported',
+           'method': 'RIDER', 'provider': null, 'riderName': 'Musa', 'waybillNumber': null,
+           'lastEvent': {'type': 'ISSUE', 'note': 'Seller not reachable', 'at': '2026-11-30T10:00:00Z'},
+           'issue': {'type': 'ISSUE', 'note': 'Seller not reachable', 'at': '2026-11-30T10:00:00Z'},
+           'needsAttention': true, 'stale': false, 'createdAt': '2026-11-30T09:00:00Z'},
+        ],
+      };
     if (view == 'customers')
       return {
         'customers': params['q'] == 'missing' ? [] : [customer],
@@ -59,7 +95,7 @@ class CustomerApi extends AdminApi {
 }
 
 void main() {
-  Future<void> pump(WidgetTester tester, Widget page, CustomerApi api) async {
+  Future<void> pump(WidgetTester tester, Widget page, CustomerApi api, {Set<String> permissions = const {'customers.read', 'support.reply'}, String role = 'SUPPORT_AGENT'}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -68,12 +104,12 @@ void main() {
         overrides: [
           adminApiProvider.overrideWithValue(api),
           sessionProvider.overrideWith(
-            (ref) async => const StaffSession(
+            (ref) async => StaffSession(
               id: 'staff',
               name: 'Staff',
               email: 'staff@example.com',
-              role: 'SUPPORT_AGENT',
-              permissions: {'customers.read', 'support.reply'},
+              role: role,
+              permissions: permissions,
             ),
           ),
         ],
@@ -107,14 +143,62 @@ void main() {
     'journey separates contact proof and restricts sensitive controls',
     (tester) async {
       await pump(tester, const CustomerJourneyPage(id: 'u'), CustomerApi());
-      expect(
-        find.textContaining('Email: Verified · Phone: Not verified'),
-        findsOneWidget,
-      );
+      // Contact proof is shown per channel: a verified email never implies a verified phone.
+      await tester.scrollUntilVisible(find.textContaining('[email hidden] — verified'), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.textContaining('[email hidden] — verified'), findsOneWidget);
+      expect(find.textContaining('••••1234 — not verified'), findsOneWidget);
+      expect(find.textContaining('does not verify the phone'), findsOneWidget);
       expect(find.text('Reveal contact details'), findsNothing);
       expect(find.text('Account & risk controls'), findsNothing);
       expect(find.text('Create support case'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('support agent sees what needs attention and only the low-risk fixes', (tester) async {
+    await pump(tester, const CustomerJourneyPage(id: 'u'), CustomerApi(),
+        permissions: {'customers.read', 'support.reply', 'account.access', 'delivery.manage'});
+    tester.view.physicalSize = const Size(1280, 4000);
+    await tester.pumpAndSettle();
+    // At a glance, then one line per blocker with its fix (or who to ask).
+    expect(find.text('Needs attention (2)'), findsOneWidget);
+    expect(find.text('ID verification is locked'), findsOneWidget);
+    expect(find.text('Ask an ID reviewer or supervisor to unlock it.'), findsOneWidget);
+    expect(find.text('Unlock'), findsNothing);
+    expect(find.text('Delivery CL-1: problem reported'), findsOneWidget);
+    expect(find.text('Seller not reachable'), findsOneWidget);
+    expect(find.text('Open delivery'), findsOneWidget);
+    // Sign-in tab: low-risk fixes only.
+    expect(find.text('Send password reset code'), findsOneWidget);
+    expect(find.text('Sign out everywhere'), findsOneWidget);
+    expect(find.text('Clear two-step sign-in'), findsNothing);
+    // One topic at a time: ID attempts appear only on their tab, in plain words.
+    expect(find.text('A reviewer rejected the check.'), findsNothing);
+    await tester.tap(find.text('ID verification').last);
+    await tester.pumpAndSettle();
+    expect(find.text('A reviewer rejected the check.'), findsOneWidget);
+    expect(find.text('Unlock verification'), findsNothing);
+    expect(find.text('Send password reset code'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('ID reviewer with account permissions can unlock and clear two-step sign-in', (tester) async {
+    await pump(tester, const CustomerJourneyPage(id: 'u'), CustomerApi(), role: 'SUPERVISOR',
+        permissions: {'customers.read', 'account.access', 'account.actions', 'kyc.review'});
+    tester.view.physicalSize = const Size(1280, 4000);
+    await tester.pumpAndSettle();
+    expect(find.text('Unlock'), findsOneWidget);
+    expect(find.text('Clear two-step sign-in'), findsOneWidget);
+    await tester.tap(find.text('ID verification').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Unlock verification'), findsOneWidget);
+    expect(find.text('Remove verification'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('a customer with no problems says so', (tester) async {
+    await pump(tester, const CustomerJourneyPage(id: 'u'), CustomerApi(healthy: true));
+    tester.view.physicalSize = const Size(1280, 4000);
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing needs attention'), findsOneWidget);
+    expect(find.text('Can sign in'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }

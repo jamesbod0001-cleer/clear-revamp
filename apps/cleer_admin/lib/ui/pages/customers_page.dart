@@ -1,6 +1,10 @@
+import 'package:cleer_admin/ui/pages/suspend_account_dialog.dart';
+import 'package:cleer_admin/ui/pages/customer_support_panel.dart';
 import 'dart:math';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/ui/widgets/common.dart';
+import 'package:cleer_admin/ui/widgets/kit.dart';
+import 'package:cleer_admin/ui/widgets/labels.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -14,12 +18,19 @@ const registrationStages = {
   'ACCOUNT_RESTRICTED': 'Account restricted',
   'ACCOUNT_REVIEW': 'Account record needs review',
 };
-String _proof(dynamic value) => value == true
-    ? 'Verified'
-    : value == false
-    ? 'Not verified'
-    : 'Unknown';
 
+/// Short names for the sign-up stages, for the filter and the table.
+const _stageWords = {
+  'CONTACT_PENDING': 'Contact not confirmed',
+  'PROFILE_PENDING': 'Profile not set up',
+  'PROFILE_CREATED': 'Signed up',
+  'PASSWORD_ACTION_REQUIRED': 'Password needs action',
+  'ACCOUNT_RESTRICTED': 'Restricted',
+  'ACCOUNT_REVIEW': 'Needs review',
+};
+const _accountWords = {'ACTIVE': 'Active', 'FROZEN': 'Frozen', 'SUSPENDED': 'Suspended', 'CLOSED': 'Closed'};
+
+/// Everyone who has signed up, with search and a filter for how far they got. Tap a row to open the customer.
 class CustomersPage extends HookConsumerWidget {
   const CustomersPage({super.key});
   @override
@@ -29,71 +40,67 @@ class CustomersPage extends HookConsumerWidget {
     final stage = useState<String?>(null);
     final cursors = useState<List<String>>([]);
     void reset() => cursors.value = [];
+    void pickStage(String? v) {
+      stage.value = v;
+      reset();
+    }
+
     return PageScaffold(
       title: 'Customers',
-      subtitle: 'Registrations, account setup and customer journeys',
-      child: Column(
-        children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              SizedBox(
-                width: 320,
-                child: TextField(
-                  controller: search,
-                  onSubmitted: (v) {
-                    query.value = v.trim();
-                    reset();
-                  },
-                  decoration: InputDecoration(
-                    labelText: 'Name, email, phone or customer ID',
-                    suffixIcon: IconButton(
-                      tooltip: 'Search customers',
-                      icon: const Icon(Icons.search),
-                      onPressed: () {
-                        query.value = search.text.trim();
-                        reset();
-                      },
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 290,
-                child: DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  key: ValueKey(stage.value),
-                  initialValue: stage.value ?? '',
-                  decoration: const InputDecoration(
-                    labelText: 'Registration stage',
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: '',
-                      child: Text('All customers'),
-                    ),
-                    for (final e in registrationStages.entries)
-                      DropdownMenuItem(value: e.key, child: Text(e.value)),
-                  ],
-                  onChanged: (v) {
-                    stage.value = v == '' ? null : v;
-                    reset();
-                  },
-                ),
-              ),
-              TextButton(
+      subtitle: 'Find a customer and open their page. This lists everyone who has signed up, including people who did not finish.',
+      actions: [
+        SizedBox(
+          width: 340,
+          child: TextField(
+            controller: search,
+            onSubmitted: (v) {
+              query.value = v.trim();
+              reset();
+            },
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: Colors.white,
+              border: const OutlineInputBorder(),
+              hintText: 'Search name, email, phone or ID',
+              suffixIcon: IconButton(
+                tooltip: 'Search customers',
+                icon: const Icon(Icons.search),
                 onPressed: () {
-                  search.clear();
-                  query.value = '';
-                  stage.value = null;
+                  query.value = search.text.trim();
                   reset();
                 },
-                child: const Text('Clear filters'),
               ),
+            ),
+          ),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              KitSwitch<String>(
+                options: {'': 'All customers', ..._stageWords},
+                value: stage.value ?? '',
+                onChanged: (v) => pickStage(v == '' ? null : v),
+              ),
+              if (query.value.isNotEmpty || stage.value != null)
+                TextButton(
+                  onPressed: () {
+                    search.clear();
+                    query.value = '';
+                    stage.value = null;
+                    reset();
+                  },
+                  child: const Text('Clear search and filter'),
+                ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Expanded(
             child: AdminView(
               view: 'customers',
@@ -106,76 +113,69 @@ class CustomersPage extends HookConsumerWidget {
                 final rows = List<Map>.from(data['customers']);
                 final summary = data['summary'] as Map;
                 return ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        for (final item in [
-                          ('Registrations', 'total'),
-                          ('Profiles', 'profiles'),
-                          ('Contact pending', 'contactPending'),
-                          ('Profile pending', 'profilePending'),
-                        ])
-                          SizedBox(
-                            width: 170,
-                            child: Kpi(
-                              label: item.$1,
-                              value: '${summary[item.$2] ?? 0}',
-                            ),
-                          ),
-                      ],
-                    ),
+                    KitRow(perRow: 4, children: [
+                      KitStat(label: 'Everyone signed up', value: '${summary['total'] ?? 0}', hint: 'All customer accounts', icon: Icons.people_outline, tone: PillTone.info,
+                          selected: stage.value == null, onTap: () => pickStage(null)),
+                      KitStat(label: 'Finished sign-up', value: '${summary['profiles'] ?? 0}', hint: 'Have a profile', icon: Icons.check_circle_outline, tone: PillTone.good),
+                      KitStat(label: 'Contact not confirmed', value: '${summary['contactPending'] ?? 0}', hint: 'Phone or email not confirmed yet', icon: Icons.mark_email_unread_outlined,
+                          tone: (summary['contactPending'] ?? 0) > 0 ? PillTone.warn : PillTone.neutral, selected: stage.value == 'CONTACT_PENDING', onTap: () => pickStage('CONTACT_PENDING')),
+                      KitStat(label: 'Profile not set up', value: '${summary['profilePending'] ?? 0}', hint: 'Confirmed, but stopped there', icon: Icons.person_add_alt,
+                          tone: (summary['profilePending'] ?? 0) > 0 ? PillTone.warn : PillTone.neutral, selected: stage.value == 'PROFILE_PENDING', onTap: () => pickStage('PROFILE_PENDING')),
+                    ]),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Current account records, including incomplete signups. Staff accounts are excluded. This is not a log of every signup attempt.',
-                    ),
-                    const SizedBox(height: 12),
-                    Section(
-                      title: '${data['total']} matching customers',
-                      child: rows.isEmpty
-                          ? const Text('No customers match these filters.')
-                          : Column(
-                              children: [
-                                for (final c in rows)
-                                  ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: const CircleAvatar(
-                                      child: Icon(Icons.person_outline),
-                                    ),
-                                    title: Text('${c['displayName']}'),
-                                    subtitle: Text(
-                                      '${c['email'] ?? c['phoneNumber'] ?? c['id']}\n${registrationStages[c['stage']] ?? c['stage']} · ${when(c['createdAt'])}',
-                                    ),
-                                    isThreeLine: true,
-                                    trailing: const Icon(Icons.chevron_right),
-                                    onTap: () => context.go(
-                                      '/customers/${Uri.encodeComponent(c['id'])}',
-                                    ),
-                                  ),
+                    KitTile(
+                      icon: Icons.people_outline,
+                      title: query.value.isEmpty && stage.value == null ? 'Customers (${data['total']})' : 'Matching customers (${data['total']})',
+                      help: 'Tap a customer to see their sign-in, ID check, deliveries and deals. Phone and email are partly hidden until you ask to see them on the customer’s page. Staff accounts are not listed.',
+                      child: KitTable(
+                        columns: const ['Customer', 'Phone', 'Sign-up', 'ID check', 'Account', 'Joined'],
+                        flex: const [5, 3, 3, 2, 2, 3],
+                        empty: 'No customers match these filters.',
+                        rows: [
+                          for (final c in rows)
+                            KitTableRow(
+                              onTap: () => context.go('/customers/${Uri.encodeComponent(c['id'])}'),
+                              [
+                                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                                  Text('${c['displayName']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: kitInk)),
+                                  Text(c['email'] != null ? '${c['email']}' : 'ID ${c['id']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: kitMuted)),
+                                ]),
+                                KitTable.cell('${c['phoneNumber'] ?? 'None'}'),
+                                KitTable.cell(_stageWords['${c['stage']}'] ?? codeWords(c['stage'])),
+                                Pill(_verificationLabel(c['kycTier']), tone: _verificationLabel(c['kycTier']) == 'Verified' ? PillTone.good : PillTone.neutral),
+                                Pill(_accountWords['${c['accountStatus'] ?? 'ACTIVE'}'] ?? codeWords(c['accountStatus']), tone: toneFor('${c['accountStatus'] ?? 'ACTIVE'}')),
+                                KitTable.cell(when(c['createdAt']), muted: true),
                               ],
                             ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        TextButton(
+                        TextButton.icon(
+                          icon: const Icon(Icons.chevron_left, size: 18),
                           onPressed: cursors.value.isEmpty
                               ? null
                               : () => cursors.value = cursors.value.sublist(
                                   0,
                                   cursors.value.length - 1,
                                 ),
-                          child: const Text('Previous'),
+                          label: const Text('Previous'),
                         ),
-                        TextButton(
+                        TextButton.icon(
+                          icon: const Icon(Icons.chevron_right, size: 18),
+                          iconAlignment: IconAlignment.end,
                           onPressed: data['nextCursor'] == null
                               ? null
                               : () => cursors.value = [
                                   ...cursors.value,
                                   data['nextCursor'] as String,
                                 ],
-                          child: const Text('Next'),
+                          label: const Text('Next'),
                         ),
                         IconButton(
                           tooltip: 'Refresh customers',
@@ -205,7 +205,7 @@ class CustomerJourneyPage extends HookConsumerWidget {
     final pendingCase = useRef<Map<String, String>?>(null);
     final session = ref.watch(sessionProvider).value;
     return PageScaffold(
-      title: 'Customer journey',
+      title: 'Customer',
       actions: [
         IconButton(
           tooltip: 'Back to customers',
@@ -224,224 +224,47 @@ class CustomerJourneyPage extends HookConsumerWidget {
         },
         builder: (context, data, refresh) {
           final c = data['customer'] as Map;
-          final proof = c['verification'] as Map;
-          Widget records(String title, String key, String? Function(Map) path) {
-            final rows = List<Map>.from(data[key] ?? []);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Section(
-                title: '$title (${rows.length})',
-                child: rows.isEmpty
-                    ? const Text('No records yet.')
-                    : Column(
-                        children: [
-                          for (final r in rows)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                '${r['shortCode'] ?? r['subject'] ?? r['title'] ?? r['kind'] ?? r['id']}',
-                              ),
-                              subtitle: Text(
-                                [
-                                  r['status'],
-                                  r['role'],
-                                  if (r['amount'] is num) naira(r['amount']),
-                                  if (r['rewardAmount'] is num)
-                                    naira(r['rewardAmount']),
-                                  when(r['createdAt']),
-                                ].whereType<String>().join(' · '),
-                              ),
-                              trailing: path(r) == null
-                                  ? null
-                                  : const Icon(Icons.chevron_right),
-                              onTap: path(r) == null
-                                  ? null
-                                  : () => context.go(path(r)!),
-                            ),
-                        ],
-                      ),
-              ),
-            );
+          Future<void> createCase() async {
+            final subject = await _caseSubject(context);
+            if (subject == null || !context.mounted) return;
+            busy.value = true;
+            try {
+              // The same request id is reused on a retry so a timeout cannot create two cases.
+              final requestId = pendingCase.value?['subject'] == subject
+                  ? pendingCase.value!['requestId']!
+                  : List.generate(16, (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+              pendingCase.value = {'subject': subject, 'requestId': requestId};
+              final result = await ref.read(adminApiProvider).action('support.createCase', {'userId': id, 'subject': subject, 'requestId': requestId});
+              if (result.ok) pendingCase.value = null;
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+                refresh();
+              }
+            } catch (e) {
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+            } finally {
+              if (context.mounted) busy.value = false;
+            }
           }
 
-          return ListView(
-            children: [
-              Section(
-                title: '${c['displayName']}',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SelectableText('Customer ID: $id'),
-                    Text(
-                      '${c['email'] ?? 'No email'} · ${c['phoneNumber'] ?? 'No phone'}',
-                    ),
-                    const SizedBox(height: 8),
-                    Pill(registrationStages[c['stage']] ?? '${c['stage']}'),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Registered: ${when(c['createdAt'])}\nEmail: ${_proof(proof['email'])} · Phone: ${_proof(proof['sms'])}\nIdentity tier: ${c['kycTier']} · Account: ${c['accountStatus']}',
-                    ),
-                    const Text(
-                      'Email verification does not verify the phone. A profile record does not mean identity verification or all setup steps are complete.',
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        if (session?.can('pii.reveal') == true)
-                          TextButton(
-                            onPressed: () async {
-                              if (revealReason.value != null) {
-                                revealReason.value = null;
-                                return;
-                              }
-                              final reason = await requestDataRevealReason(
-                                context,
-                              );
-                              if (context.mounted && reason != null)
-                                revealReason.value = reason;
-                            },
-                            child: Text(
-                              revealReason.value == null
-                                  ? 'Reveal contact details'
-                                  : 'Hide contact details',
-                            ),
-                          ),
-                        if (session?.can('support.reply') == true &&
-                            c['profileExists'] == true)
-                          TextButton(
-                            onPressed: busy.value
-                                ? null
-                                : () async {
-                                    final subject = await _caseSubject(context);
-                                    if (subject == null || !context.mounted)
-                                      return;
-                                    busy.value = true;
-                                    try {
-                                      final requestId = pendingCase.value?['subject'] == subject ? pendingCase.value!['requestId']! : List.generate(
-                                        16,
-                                        (_) => Random.secure()
-                                            .nextInt(256)
-                                            .toRadixString(16)
-                                            .padLeft(2, '0'),
-                                      ).join();
-                                      pendingCase.value = {'subject': subject, 'requestId': requestId};
-                                      final result = await ref
-                                          .read(adminApiProvider)
-                                          .action('support.createCase', {
-                                            'userId': id,
-                                            'subject': subject,
-                                            'requestId': requestId,
-                                          });
-                                      if (result.ok) pendingCase.value = null;
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(result.message),
-                                          ),
-                                        );
-                                        refresh();
-                                      }
-                                    } catch (e) {
-                                      if (context.mounted)
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(content: Text('$e')),
-                                        );
-                                    } finally {
-                                      if (context.mounted) busy.value = false;
-                                    }
-                                  },
-                            child: const Text('Create support case'),
-                          ),
-                        if (session?.can('kyc.review') == true)
-                          TextButton(
-                            onPressed: () => context.go('/verification'),
-                            child: const Text('Verification queue'),
-                          ),
-                        if (session?.can('account.actions') == true ||
-                            session?.can('risk.manage') == true)
-                          TextButton(
-                            onPressed: () => context.go(
-                              '/risk/user/${Uri.encodeComponent(id)}',
-                            ),
-                            child: const Text('Account & risk controls'),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              records(
-                'Verification reviews',
-                'verification',
-                (_) =>
-                    session?.can('kyc.review') == true ? '/verification' : null,
-              ),
-              records(
-                'Agreements',
-                'agreements',
-                (r) => '/transactions/${r['id']}',
-              ),
-              records(
-                'Payments',
-                'payments',
-                (r) => '/transactions/${r['agreementId']}',
-              ),
-              records(
-                'Deliveries',
-                'deliveries',
-                (r) =>
-                    session?.can('delivery.manage') == true ||
-                        session?.can('risk.manage') == true
-                    ? '/deliveries/${r['id']}'
-                    : null,
-              ),
-              records(
-                'Disputes',
-                'disputes',
-                (r) =>
-                    [
-                      'support.reply',
-                      'dispute.decide',
-                      'refund.issue',
-                      'risk.manage',
-                    ].any((p) => session?.can(p) == true)
-                    ? '/disputes/${r['id']}'
-                    : null,
-              ),
-              records(
-                'Payouts',
-                'payouts',
-                (r) => '/transactions/${r['agreementId']}',
-              ),
-              records(
-                'Refunds',
-                'refunds',
-                (r) => '/transactions/${r['agreementId']}',
-              ),
-              records('Referral rewards', 'referrals', (_) => null),
-              records(
-                'In-app support',
-                'support',
-                (r) => session?.can('support.reply') == true
-                    ? '/support/${r['id']}'
-                    : null,
-              ),
-              records(
-                'Agreement timeline',
-                'timeline',
-                (r) => r['kind'] == 'AGREEMENT'
-                    ? '/transactions/${r['entityId']}'
-                    : null,
-              ),
-              const Text(
-                'Only recorded events are shown. Historical OTP attempts, browsing activity and WhatsApp history from the phone app are not imported.',
-              ),
-            ],
+          return CustomerWorkspace(
+            id: id,
+            journey: data as Map,
+            stageLabel: registrationStages[c['stage']] ?? '${c['stage']}',
+            revealed: revealReason.value != null,
+            onToggleReveal: () async {
+              if (revealReason.value != null) {
+                revealReason.value = null;
+                return;
+              }
+              final reason = await requestDataRevealReason(context);
+              if (context.mounted && reason != null) revealReason.value = reason;
+            },
+            onCreateCase: session?.can('support.reply') == true && c['profileExists'] == true && !busy.value ? createCase : null,
+            onSuspend: () async {
+              final done = await showSuspendAccountDialog(context, ref, userId: id, name: '${c['displayName']}', accountStatus: '${c['accountStatus']}');
+              if (done) refresh();
+            },
           );
         },
       ),
@@ -486,3 +309,8 @@ Future<String?> _caseSubject(BuildContext context) async {
   controller.dispose();
   return result;
 }
+
+String _verificationLabel(Object? kycTier) => switch (kycTier) {
+      'NIN' || 'BUSINESS' => 'Verified',
+      _ => 'Not yet',
+    };

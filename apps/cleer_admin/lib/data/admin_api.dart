@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
-import 'package:cleer_api/cleer_api.dart' show secureStorageServiceProvider, liveChangesServiceProvider, LiveRefreshController, LiveRefreshLifecycle, LiveChangesService;
+import 'package:cleer_api/cleer_api.dart' show secureStorageServiceProvider, LiveRefreshController, LiveRefreshLifecycle, LiveChangesService;
 
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';

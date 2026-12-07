@@ -6,6 +6,7 @@ import 'package:amplify_authenticator/amplify_authenticator.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:amplify_storage_s3/amplify_storage_s3.dart';
 import 'package:cleer_admin/routing/admin_router.dart';
+import 'package:cleer_admin/ui/auth/staff_sign_in_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -43,7 +44,12 @@ class CleerAdminApp extends ConsumerWidget {
             Text(tr.staffPhoneVerificationOptional), const SizedBox(height: 16), FilledButton(onPressed: state.skipVerifyUser, child: Text(tr.continueToStaffSetup)),
           ])))));
         }
-        if ([AuthenticatorStep.signIn, AuthenticatorStep.signUp, AuthenticatorStep.onboarding].contains(state.currentStep)) {
+        // Prototype sign-in and two-factor screens (ui/auth/staff_sign_in_screens.dart), on Amplify's own state.
+        if (state.currentStep == AuthenticatorStep.signIn || state.currentStep == AuthenticatorStep.confirmSignInWithTotpMfaCode) {
+          final twoFactor = state.currentStep == AuthenticatorStep.confirmSignInWithTotpMfaCode;
+          return Scaffold(body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: twoFactor ? StaffTwoFactorScreen(state: state) : StaffSignInScreen(state: state)))));
+        }
+        if ([AuthenticatorStep.signUp, AuthenticatorStep.onboarding].contains(state.currentStep)) {
           return Scaffold(body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(tr.staffSignIn, style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 12), Text(tr.staffInviteOnly), const SizedBox(height: 20), SignInForm(),

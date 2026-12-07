@@ -668,7 +668,7 @@
   "noCases": "No cases.",
   "inProgress": "In progress",
   "readTheSummaryAndRouteTo": "Read the summary and route to the right queue",
-  "sellerHasNoPayoutsComingContact": "Seller has no payouts coming; contact them or waive in Cancellations",
+  "sellerHasNoPayoutsComingContact": "Seller has no payouts coming; contact them to pay what they owe",
   "repeatedAttemptsReviewTheAccount": "Repeated attempts → review the account",
   "checkTheUserSAppVersion": "Check the user’s app version; old builds must update",
   "theCancelWasRevertedAutomatically": "The cancel was reverted automatically",
@@ -855,7 +855,7 @@
   "awardBookingDeposit": "Award booking deposit",
   "bookingDepositDecision": "The seller receives 30% of the booking price. The buyer gets the remaining 70% of the booking price back.",
   "storefrontSection": "Storefront",
-  "storefrontHandle": "cleer.ng/s/{handle}",
+  "storefrontHandle": "{host}/s/{handle}",
   "suspendStorefront": "Suspend storefront",
   "suspendStorefrontConfirm": "Buyers will no longer be able to open this shop or order from it. The seller is told Cleer suspended it.",
   "restoreStorefront": "Restore storefront",
@@ -863,6 +863,9 @@
   "noStorefront": "No storefront",
   "@storefrontHandle": {
     "placeholders": {
+      "host": {
+        "type": "String"
+      },
       "handle": {
         "type": "String"
       }
@@ -880,5 +883,27 @@
   "removeReport": "Remove",
   "restoreReport": "Restore",
   "reportRemoved": "Removed",
-  "removeReportConfirm": "Remove this report? It will stop counting against the person reported."
+  "removeReportConfirm": "Remove this report? It will stop counting against the person reported.",
+  "staffRestrictedAccess": "INTERNAL · RESTRICTED ACCESS",
+  "staffSignInHeading": "Sign in",
+  "staffSignInBody": "Use your Cleer Admin credentials. Every action performed here is logged and attributed to your account.",
+  "staffWorkEmail": "Work Email",
+  "staffWorkEmailHint": "name@cleerpayments.com",
+  "staffInvalidEmail": "Enter a valid email address",
+  "staffPassword": "Password",
+  "staffPasswordHint": "At least 8 characters.",
+  "staffContinue": "Continue",
+  "staffSignInFailed": "We couldn’t sign you in. Check your email and password and try again.",
+  "staffTwoFactorHeading": "Two-factor verification",
+  "staffTwoFactorBody": "Enter the 6-digit code from your authenticator app for {email}.",
+  "staffSixDigitCode": "6-digit code",
+  "staffSixDigitHint": "000000",
+  "staffCodeIncorrect": "That code isn’t correct. Try again.",
+  "staffLostAuthenticatorTitle": "Lost access to your authenticator?",
+  "staffLostAuthenticatorBody": "Contact the Security team via internal channel. Recovery is not self-serve for Admin accounts.",
+  "staffVerifyAndSignIn": "Verify and sign in",
+  "liveDealRecord": "Live deal record",
+  "liveDealRecordSubtitle": "Money, evidence and decisions for this deal",
+  "eventLog": "Event log",
+  "partiesHeading": "Parties"
 }

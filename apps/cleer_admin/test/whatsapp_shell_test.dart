@@ -21,7 +21,7 @@ void main() {
   }
   testWidgets('phone shell uses a drawer and preserves staff navigation permissions', (tester) async {
     await pump(tester, 390);
-    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(AdminSideMenu), findsNothing);
     expect(find.text('Inbox content'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.menu)); await tester.pumpAndSettle();
     expect(find.byType(Drawer), findsOneWidget);
@@ -31,7 +31,7 @@ void main() {
   });
   testWidgets('desktop shell retains its navigation rail', (tester) async {
     await pump(tester, 1280);
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(AdminSideMenu), findsOneWidget);
     expect(find.byIcon(Icons.menu), findsNothing);
     expect(tester.takeException(), isNull);
   });

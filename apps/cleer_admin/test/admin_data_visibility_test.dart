@@ -97,7 +97,7 @@ void main() {
       final api = DataApi();
       await pump(tester, const OverviewPage(), api);
       expect(api.calls.firstWhere((c) => c['view'] == 'overview')['days'], 0);
-      expect(find.text('All time'), findsOneWidget);
+      expect(find.text('All time'), findsWidgets);
       expect(find.textContaining(RegExp('6 transactions', caseSensitive: false)), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

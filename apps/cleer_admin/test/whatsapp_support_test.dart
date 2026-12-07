@@ -108,7 +108,7 @@ void main() {
       );
       expect(find.text('How can we help?'), findsOneWidget);
       expect(find.textContaining('delivery pending'), findsOneWidget);
-      await tester.tap(find.text('Context'));
+      await tester.tap(find.text('Details'));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Their Cleer identity has not been verified'),
