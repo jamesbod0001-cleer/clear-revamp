@@ -1,6 +1,6 @@
 # US SMS registration corrections
 
-Status: **version 4 is REVIEWING**. Submitted on 13 November 2026 at 00:18 America/Chicago; AWS started review at 00:18:21. Submission and review are not approval. US SMS remains disabled.
+Status: **version 5 is REVIEWING** (submitted 30 November 2026). Version 4 was denied on 14 November 2026 for business verification; see the last section. Submission and review are not approval. US SMS remains disabled.
 
 ## Rejection and corrections
 
@@ -68,3 +68,17 @@ See [Email signup implementation](EMAIL-SIGNUP.md) for proof separation, limits 
 ## WhatsApp inbox preparation · 13 November 2026
 
 The direct-Meta staff inbox and disabled inbound webhook are deployed to testing; testing-admin is now hosting job **11**. WhatsApp delivery remains disabled until secure Meta configuration and number migration/acceptance are completed. The existing WhatsApp Business mobile account was preserved. Email signup stays enabled and US SMS remains held. This work does not change the submitted SMS registration or establish a new carrier approval status. See [direct-Meta implementation and cutover notes](WHATSAPP-DIRECT-META.md).
+
+## Version 5 · 30 November 2026
+
+Version 4 was denied on 14 November 2026: **Business Verification Failed** (the company details could not be verified against business registries). AWS's remedy is to resubmit with an official registration document showing the legal name and number used on the form.
+
+Version 5 changes, all other answers copied unchanged from version 4:
+
+- The CAC certificate of incorporation for CLEER LIMITED is attached in `companyInfo.businessRegistrationDoc`.
+- The company identification number is now the CAC registration (RC) number shown on that certificate, type OTHER, country NG, instead of the tax identification number. The owner chose this.
+- The opt-in description now says a text message is not required because sign-up by email verification is available.
+
+AWS returned `VersionNumber=5`, `SUBMITTED` at `2026-11-30T19:54:46-06:00`; a read a few seconds later showed the registration `REVIEWING`. `NANP_SMS_READY` stays `false` until approval, sender activation and a controlled delivery test.
+
+Not done: https://cleerpayments.com (the website on the form) does not show the legal company name, address or a contact email. Reviewers compare the website with the company details, so adding them there would help; that is the production site and was left untouched.

@@ -31,6 +31,7 @@ case "$PAYMENT_MODE" in
 esac
 export FLW_PAYMENTS_READY="${FLW_PAYMENTS_READY:-false}"
 export FLW_HOSTED_CARDS_ENABLED="${FLW_HOSTED_CARDS_ENABLED:-false}"
+export FLW_INTERNATIONAL_CARDS_ENABLED="${FLW_INTERNATIONAL_CARDS_ENABLED:-false}"
 # Testing deployments never forward payment events to main. Copying credentials
 # does not require replacing the merchant's existing webhook configuration.
 export FLW_SHARED_WEBHOOK_ENABLED=false
@@ -40,6 +41,8 @@ export PINPOINT_APP_ID=disabled # testing sends no push and shares no project
 export CHECKOUT_REDIRECT_HOSTS="testing.cleerpayments.com"
 export PUBLIC_WEB_BASE="https://testing.cleerpayments.com"
 unset LOCK_CLIENT_ACCESS
+# Testing has only the web app, which already opens proof files through server links, so other customers' files stay closed.
+export LOCK_PROOF_FILES=true
 
 check_provider_config() {
   local failed=0 secret_name
@@ -57,6 +60,15 @@ check_provider_config() {
       failed=1
     fi
   fi
+  # verify-identity refuses the Dojah sandbox without the Secrets Manager key, so a deploy without these turns
+  # identity checks off on testing with only a 401 in the logs (happened on 2026-11-28).
+  if [[ "${IDENTITY_PROVIDER:-}" == dojah && "${DOJAH_BASE_URL%/}" == https://sandbox.dojah.io ]]; then
+    if [[ -z "${DOJAH_APP_ID:-}" || -z "${DOJAH_SECRET_ID:-}" ]] ||
+      ! aws secretsmanager describe-secret "${AWS_ARGS[@]}" --secret-id "$DOJAH_SECRET_ID" >/dev/null 2>&1; then
+      echo "Dojah sandbox needs DOJAH_APP_ID and an accessible DOJAH_SECRET_ID (e.g. cleer/testing/dojah)." >&2
+      failed=1
+    fi
+  fi
   if [[ ",${COURIER_PROVIDERS:-mock}," =~ ,[[:space:]]*fez[[:space:]]*, ]]; then
     export FEZ_BASE_URL="${FEZ_BASE_URL:-https://apisandbox.fezdelivery.co/v1}"
     if [[ "$PAYMENT_MODE" == sandbox && "${FEZ_BASE_URL%/}" != https://apisandbox.fezdelivery.co/v1 ]]; then
@@ -64,9 +76,10 @@ check_provider_config() {
       failed=1
     fi
     for secret_name in FEZ_USER_ID FEZ_PASSWORD FEZ_SECRET_KEY; do
+      # Branch secrets live under /amplify/<app>/<branch>-branch-<hash>/NAME (where set-testing-secrets.sh writes them).
       if ! aws ssm describe-parameters "${AWS_ARGS[@]}" \
-        --parameter-filters "Key=Name,Option=Equals,Values=/amplify/$BACKEND_APP_ID/$BRANCH/$secret_name" \
-        --query 'Parameters[0].Type' --output text | grep -qx SecureString; then
+        --parameter-filters "Key=Name,Option=Contains,Values=/$secret_name" \
+        --query 'Parameters[?Type==`SecureString`].Name' --output text | tr '\t' '\n' | grep -q "^/amplify/$BACKEND_APP_ID/$BRANCH-branch-[^/]*/$secret_name\$"; then
         echo "Missing testing Amplify secret: $secret_name" >&2
         failed=1
       fi
@@ -131,11 +144,23 @@ web() {
   # Flutter can reuse a stale web plugin registrant from this cache, which silently ships web plugins
   # (mic recording, for one) with nothing behind them. Always regenerate it.
   rm -rf apps/cleer_user/.dart_tool/flutter_build
-  (cd apps/cleer_user && dart run build_runner build && flutter build web --release --dart-define=APP_ENV=testing --dart-define=SENTRY_DSN="${SENTRY_DSN:-}")
+  # Stadia Maps tiles. No key: Stadia allows the site by its domain (testing.cleerpayments.com is on the allowed list),
+  # and anything in a web build is public. The Stadia key is for mobile and server use only; never pass it here.
+  local stadia_tiles='https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png'
+  local MAP_TILE_URL="${MAP_TILE_URL:-$stadia_tiles}"
+  local MAP_ATTRIBUTION="${MAP_ATTRIBUTION:-© Stadia Maps © OpenMapTiles © OpenStreetMap}"
+  (cd apps/cleer_user && dart run build_runner build && flutter build web --release --dart-define=APP_ENV=testing --dart-define=SENTRY_DSN="${SENTRY_DSN:-}" \
+    --dart-define=MAP_TILE_URL="$MAP_TILE_URL" --dart-define=MAP_ATTRIBUTION="$MAP_ATTRIBUTION")
   # Flutter keeps ~90% of the ligature-carrying icon fonts; trim them to the icons the code uses (~1 MB less per first load).
   local ft="${TMPDIR:-/tmp}/cleer-fonttools"
   [[ -x "$ft/bin/python" ]] || { python3 -m venv "$ft" && "$ft/bin/pip" install -q fonttools==4.60.1; }
   "$ft/bin/python" scripts/trim-icon-fonts.py apps/cleer_user/build/web apps/cleer_user/lib packages/cleer_ui/lib
+  # The host compresses files only up to 10 MB. Above that the app script goes out at full size (5 times the download).
+  local main_bytes; main_bytes=$(wc -c < apps/cleer_user/build/web/main.dart.js)
+  if (( main_bytes >= 9800000 )); then
+    echo "main.dart.js is $main_bytes bytes: too close to the 10 MB compression limit. Move more code into deferred imports." >&2
+    exit 1
+  fi
   # Amplify redirects files with no extension, and iOS refuses redirects, so a rewrite serves this copy.
   cp apps/cleer_user/build/web/.well-known/apple-app-site-association apps/cleer_user/build/web/.well-known/apple-app-site-association.json
   # Manual hosting consumes branch headers from the uploaded artifacts.

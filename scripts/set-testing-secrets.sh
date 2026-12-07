@@ -27,6 +27,21 @@ put() {
   rm -f "$file"
 }
 
+# Replace mode, for courier credentials only: ./scripts/set-testing-secrets.sh replace NAME [NAME...]
+# Each value is read from the environment variable of the same name and is never printed.
+if [[ "${1:-}" == replace ]]; then
+  shift
+  for name in "$@"; do
+    case "$name" in SHIPBUBBLE_API_KEY|FEZ_USER_ID|FEZ_PASSWORD|FEZ_SECRET_KEY) ;; *) echo "Only courier secrets can be replaced: $name" >&2; exit 1 ;; esac
+    value="${!name:-}"
+    [[ -n "$value" ]] || { echo "Set $name in the environment first." >&2; exit 1; }
+    file=$(mktemp); chmod 600 "$file"; printf '%s' "$value" > "$file"
+    aws ssm put-parameter --region "$REGION" --name "$PREFIX/$name" --type SecureString --value "file://$file" --overwrite >/dev/null
+    rm -f "$file"; echo "replaced $name"
+  done
+  exit 0
+fi
+
 for name in HANDOVER_CODE_KEY NIN_PEPPER BANK_CHECK_WEBHOOK_SECRET MESSAGING_INBOUND_SECRET COURIER_MOCK_SECRET; do
   put "$name" "$(openssl rand -hex 32)"
 done

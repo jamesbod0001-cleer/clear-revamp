@@ -26,7 +26,10 @@ def main():
         names = list(dict.fromkeys(re.findall(r'\{([a-zA-Z][A-Za-z0-9]*)[,}]', text)))
         meta = '@' + key
         if names:
-            arb[meta] = {'placeholders': {n: {'type': 'int' if n in INTS else 'String'} for n in names}}
+            # An existing placeholder keeps its declaration (typed or not): the other languages were generated against
+            # it, and changing it breaks gen-l10n for every language.
+            before = (arb.get(meta) or {}).get('placeholders') or {}
+            arb[meta] = {'placeholders': {n: before[n] if n in before else {'type': 'int' if n in INTS else 'String'} for n in names}}
         elif meta in arb:
             del arb[meta]
     json.dump(arb, open(ARB, 'w'), ensure_ascii=False, indent=2)
