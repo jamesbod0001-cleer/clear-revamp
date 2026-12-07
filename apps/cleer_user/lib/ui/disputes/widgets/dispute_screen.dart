@@ -1,9 +1,11 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
+import 'package:cleer/ui/disputes/widgets/dispute_confirm.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:file_picker/file_picker.dart';
@@ -14,7 +16,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
-final disputeReasons = {
+Map<String, String> get disputeReasons => {
   'item_not_received': tr.issueReasonItemNotReceived,
   'not_as_described': tr.notAsDescribed,
   'damaged': tr.arrivedDamaged,
@@ -24,6 +26,19 @@ final disputeReasons = {
   'buyer_unresponsive': tr.buyerWonTConfirm,
   'other': tr.somethingElse,
 };
+
+/// The reasons this person can pick, by deal type and side. A buyer of a service never sees "item not received"; a
+/// seller is never offered a buyer's complaint. The server takes any of these; a missed booking it checks itself.
+List<String> disputeReasonOptions({required bool isBuyer, required bool isService}) => isBuyer
+    ? isService
+        ? const ['work_not_done', 'not_as_described', 'seller_unresponsive', 'other']
+        : const ['item_not_received', 'not_as_described', 'damaged', 'seller_unresponsive', 'other']
+    : isService
+        ? const ['buyer_unresponsive', 'booking_no_show', 'other']
+        : const ['buyer_unresponsive', 'other'];
+
+/// The reason as words. Reasons the server sets itself, or ones this version does not know, never show as a code.
+String disputeReasonLabel(String reason) => disputeReasons[reason] ?? (reason == cancelNotAnsweredReason ? tr.disputeReasonCancelNotAnswered : tr.disputeReasonFallback);
 
 /// Route: DisputeRoute (/agreements/details/:id/dispute). Open → respond (48h) → evidence + messages → Cleer decides.
 class DisputeScreen extends HookConsumerWidget {
@@ -36,10 +51,12 @@ class DisputeScreen extends HookConsumerWidget {
     final me = ref.watch(userProfileProvider).value;
     final agreement = ref.watch(agreementDetailsProvider(agreementId)).value;
     final ctl = ref.read(agreementDisputeCaseProvider(agreementId).notifier);
+    final messagesKey = GlobalKey();
 
     Future<void> run(String a, Map<String, dynamic> p, [String? ok]) async {
       try {
-        await ctl.run(a, p);
+        final r = await ctl.run(a, p);
+        if (r['outcome'] == 'REVIEW') ok = tr.disputeAgreedCleerChecks;
         if (ok != null && context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
       } catch (e) {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
@@ -50,27 +67,78 @@ class DisputeScreen extends HookConsumerWidget {
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: Text(tr.dispute), backgroundColor: AppColors.surfaceMuted),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
         error: (e, _) => Center(child: Text(failureText(e))),
         data: (v) {
           final d = v.dispute;
-          if (d == null || !d.isOpen && d.status != 'RESOLVED') return _OpenForm(isService: agreement?.category.id == 'service_work', isBuyer: (agreement?.senderId ?? agreement?.sender?.id) == me?.id, onSubmit: (reason, text) => run('open', {'reason': reason, 'description': text}, tr.disputeOpenedFundsAreFrozenIn));
+          if (d == null || !d.isOpen && d.status != 'RESOLVED') {
+            // Which reasons fit depends on the deal and the side, so wait for both rather than guess.
+            if (agreement == null || me == null) return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
+            return _OpenForm(isService: agreement.category.isService, isBuyer: (agreement.senderId ?? agreement.sender?.id) == me.id, onSubmit: (reason, text) => run('open', {'reason': reason, 'description': text}, tr.disputeOpenedFundsAreFrozenIn));
+          }
           final iAmRespondent = d.respondentId == me?.id;
           final awaitingMe = iAmRespondent && d.stage == 'AWAITING_RESPONSE';
+          // The outcome depends on which side I am. Until the deal and my profile are loaded that is unknown, so the
+          // accept button stays off: it must never describe the opposite of what the server will do.
+          final iAmSeller = disputeIAmSeller(myId: me?.id, sellerId: agreement?.recipientId ?? agreement?.recipient?.id, buyerId: agreement?.senderId ?? agreement?.sender?.id);
+          final sideKnown = iAmSeller != null;
+          final outcome = disputeAcceptOutcome(reason: d.reason, iAmSeller: iAmSeller ?? false);
+          final amount = agreement == null ? '' : NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 0).format(agreement.amount);
+          final (acceptLabel, acceptTitle, acceptBody) = switch (outcome) {
+            DisputeAcceptOutcome.agreeCancel => (tr.agreeToCancel, tr.disputeConfirmCancelTitle, tr.disputeConfirmCancelBody),
+            DisputeAcceptOutcome.refundBuyer => (tr.acceptRefund, tr.disputeConfirmRefundTitle, tr.disputeConfirmRefundBody(amount)),
+            DisputeAcceptOutcome.releaseToSeller => (tr.disputeAcceptRelease, tr.disputeConfirmReleaseTitle, tr.disputeConfirmReleaseBody(amount)),
+          };
           return Column(children: [
             Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: [
+              // Prototype: the agreement, its due date, and the issue summary with a way to share a side.
+              if (agreement?.expectedReleaseDate != null) Text(tr.disputeInDisputeDue(DateFormat('d MMM').format(agreement!.expectedReleaseDate!)), style: context.typo.bodySmall.copyWith(color: AppColors.error, fontWeight: FontWeight.w600)),
+              const Gap(8),
+              if (iAmRespondent && d.isOpen) ...[
+                // The side the issue is against sees who reported it and what happens next.
+                Text(tr.disputeIssueReportedBy(agreement?.counterpartyName(me) ?? tr.disputeOtherPartyFallback), style: context.typo.titleSmall),
+                const Gap(4),
+                Text(tr.disputeFundsLockedBody, style: context.typo.bodySmall),
+                const Gap(12),
+              ],
               _StatusCard(d: d, awaitingMe: awaitingMe),
+              const Gap(12),
+              if ((d.description ?? '').trim().isNotEmpty) ...[
+                Text(tr.disputeWhatWasReported, style: context.typo.titleSmall),
+                const Gap(4),
+                Text(d.description!.trim(), style: context.typo.bodyMedium),
+                const Gap(12),
+              ],
+              _IssueStatus(d: d, raisedByMe: d.raisedById == me?.id, otherName: agreement?.counterpartyName(me) ?? tr.disputeOtherPartyFallback),
+              const Gap(12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const PhosphorIcon(PhosphorIconsRegular.headset),
+                title: Text(tr.disputeTalkToCleer),
+                subtitle: Text(tr.disputeResolutionChatWith(agreement?.counterpartyName(me) ?? tr.disputeOtherPartyFallback)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  final ctx = messagesKey.currentContext;
+                  if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 300));
+                },
+              ),
               if (awaitingMe) ...[
                 const Gap(12),
                 Row(children: [
                   if (d.reason != 'booking_no_show') ...[
-                    Expanded(child: OutlinedButton(onPressed: () => _respond(context, accept: true, onSend: (b) => run('respond', {'accept': true, 'body': b}, tr.thanksResolved)), child: Text((agreement?.recipientId ?? agreement?.recipient?.id) == me?.id ? tr.acceptRefund : tr.accept))),
+                    Expanded(child: OutlinedButton(onPressed: !sideKnown ? null : () async {
+                      final note = await confirmDisputeStep(context, title: acceptTitle, body: acceptBody, cta: acceptLabel, dismiss: tr.cancel, withNote: true);
+                      if (note != null) await run('respond', {'accept': true, 'body': note}, tr.thanksResolved);
+                    }, child: Text(acceptLabel))),
                     const Gap(8),
                   ],
-                  Expanded(child: FilledButton(onPressed: () => _respond(context, accept: false, onSend: (b) => run('respond', {'accept': false, 'body': b}, tr.sentCleerWillReviewBothSides)), child: Text(tr.giveMySide))),
+                  Expanded(child: FilledButton(onPressed: () => _respond(context, onSend: (b) => run('respond', {'accept': false, 'body': b}, tr.sentCleerWillReviewBothSides)), child: Text(tr.shareYourSide))),
                 ]),
               ],
-              if (d.raisedById == me?.id && d.isOpen) TextButton(onPressed: () => run('withdraw', {}, tr.disputeWithdrawn), child: Text(tr.withdrawDispute)),
+              if (d.raisedById == me?.id && d.isOpen) TextButton(onPressed: () async {
+                final yes = await confirmDisputeStep(context, title: tr.disputeConfirmWithdrawTitle, body: tr.disputeConfirmWithdrawBody, cta: tr.withdrawDispute, dismiss: tr.disputeKeepOpen);
+                if (yes != null) await run('withdraw', {}, tr.disputeWithdrawn);
+              }, child: Text(tr.withdrawDispute)),
               const Gap(16),
               Row(children: [
                 Text(tr.evidence, style: context.typo.titleMedium),
@@ -87,7 +155,7 @@ class DisputeScreen extends HookConsumerWidget {
                   trailing: e.key != null ? SizedBox(width: 64, child: ProofThumbs(keys: [e.key!])) : null,
                 ),
               const Gap(16),
-              Text(tr.messages, style: context.typo.titleMedium),
+              KeyedSubtree(key: messagesKey, child: Text(tr.messages, style: context.typo.titleMedium)),
               const Gap(8),
               for (final m in v.messages) _Bubble(m: m, mine: m.senderId == me?.id),
             ])),
@@ -124,10 +192,10 @@ class DisputeScreen extends HookConsumerWidget {
         ));
   }
 
-  void _respond(BuildContext context, {required bool accept, required Future<void> Function(String) onSend}) async {
-    final b = await _ask(context, accept ? tr.anythingToAddOptional : tr.yourSideOfTheStory);
-    if (!accept && (b == null || b.isEmpty)) return;
-    await onSend(b ?? '');
+  void _respond(BuildContext context, {required Future<void> Function(String) onSend}) async {
+    final b = await _ask(context, tr.yourSideOfTheStory);
+    if (b == null || b.isEmpty) return;
+    await onSend(b);
   }
 }
 
@@ -138,21 +206,22 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, body) = switch (d.stage) {
-      'AWAITING_RESPONSE' => (awaitingMe ? tr.yourResponseIsNeeded : tr.waitingForTheOtherSide, tr.theyHaveUntilToRespondAfter('${d.respondBy != null ? DateFormat('EEE d MMM, h:mm a').format(d.respondBy!) : tr.t48Hours}')),
+      'AWAITING_RESPONSE' => (awaitingMe ? tr.yourResponseIsNeeded : tr.waitingForTheOtherSide, (awaitingMe ? tr.youHaveUntilToRespondAfter : tr.theyHaveUntilToRespondAfter)('${d.respondBy != null ? DateFormat('EEE d MMM, h:mm a').format(d.respondBy!) : tr.t48Hours}')),
       'AWAITING_INFO' => (tr.cleerAskedForMoreInformation, tr.replyBelowOrAddEvidenceSo),
       'IN_REVIEW' => (tr.cleerIsReviewing, tr.aResolutionSpecialistIsLookingAt),
       _ => (tr.decided, switch (d.decision) { 'REFUND_BUYER' => tr.theBuyerIsBeingRefunded, 'RELEASE_TO_SELLER' => tr.fundsAreBeingReleasedToThe, 'SPLIT' => tr.fundsAreBeingSplitBetweenBoth, _ => d.decisionNote ?? '' }),
     };
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: awaitingMe ? context.color.secondary : context.color.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: context.color.outline)),
+      // Light either way; the pale blue marks the one that waits on this person.
+      decoration: BoxDecoration(color: awaitingMe ? context.color.infoLight : context.color.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: context.color.outline)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(disputeReasons[d.reason] ?? d.reason, style: context.typo.labelMedium.copyWith(color: awaitingMe ? context.color.white : context.color.grey800)),
+        Text(disputeReasonLabel(d.reason), style: context.typo.labelMedium.copyWith(color: context.color.grey800)),
         const Gap(4),
-        Text(title, style: context.typo.titleMedium.copyWith(color: awaitingMe ? context.color.white : null)),
+        Text(title, style: context.typo.titleMedium.copyWith(color: context.color.secondary)),
         const Gap(4),
-        Text(body, style: context.typo.bodySmall.copyWith(color: awaitingMe ? context.color.white : context.color.grey800)),
-        if (d.isOpen) ...[const Gap(8), Text(tr.fundsStayFrozenInEscrowUntil, style: context.typo.bodySmall.copyWith(color: awaitingMe ? context.color.white : context.color.primary, fontWeight: FontWeight.w600))],
+        Text(body, style: context.typo.bodySmall.copyWith(color: context.color.grey800)),
+        if (d.isOpen) ...[const Gap(8), Text(tr.fundsStayFrozenInEscrowUntil, style: context.typo.bodySmall.copyWith(color: context.color.success, fontWeight: FontWeight.w600))],
       ]),
     );
   }
@@ -169,10 +238,7 @@ class _OpenForm extends HookWidget {
     final text = useTextEditingController();
     final busy = useState(false);
     useListenable(text);
-    final options = disputeReasons.entries.where((e) {
-      if (e.key == 'booking_no_show') return isService && !isBuyer;
-      return isBuyer ? e.key != 'buyer_unresponsive' : !{'item_not_received', 'not_as_described', 'damaged'}.contains(e.key);
-    });
+    final options = [for (final k in disputeReasonOptions(isBuyer: isBuyer, isService: isService)) MapEntry(k, disputeReasons[k]!)];
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text(tr.whatWentWrong, style: context.typo.headlineSmall),
       const Gap(6),
@@ -198,10 +264,10 @@ class _Bubble extends StatelessWidget {
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(12), constraints: const BoxConstraints(maxWidth: 300),
-        decoration: BoxDecoration(color: admin ? AppColors.blueWash : mine ? context.color.secondary : context.color.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.color.outline)),
+        decoration: BoxDecoration(color: admin ? AppColors.blueWash : mine ? context.color.infoLight : context.color.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.color.outline)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!mine) Text(admin ? (m.senderName ?? tr.cleer) : m.senderRole.toLowerCase(), style: context.typo.labelSmall),
-          Text(m.body, style: context.typo.bodyMedium.copyWith(color: mine && !admin ? context.color.white : null)),
+          Text(m.body, style: context.typo.bodyMedium),
         ]),
       ),
     );
@@ -222,5 +288,37 @@ class _Composer extends HookWidget {
         IconButton.filled(onPressed: c.text.trim().isEmpty ? null : () async { final t = c.text.trim(); c.clear(); await onSend(t); }, icon: const Icon(Icons.send)),
       ]),
     ));
+  }
+}
+
+/// Prototype "Issue Status": report, review and resolution, with the state of each step.
+class _IssueStatus extends StatelessWidget {
+  const _IssueStatus({required this.d, required this.raisedByMe, required this.otherName});
+  final DisputeCase d;
+  final bool raisedByMe;
+  final String otherName;
+
+  @override
+  Widget build(BuildContext context) {
+    final decided = !d.isOpen;
+    final inReview = d.stage == 'IN_REVIEW' || decided;
+    Widget step(bool done, String title, String? sub) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, size: 20, color: done ? AppColors.success : AppColors.border),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
+              if (sub != null) Text(sub, style: context.typo.bodySmall),
+            ])),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(tr.disputeIssueStatus, style: context.typo.titleMedium),
+      const SizedBox(height: 8),
+      step(true, tr.disputeReportSubmitted, raisedByMe ? null : tr.disputeIssueReportedBy(otherName)),
+      step(inReview, tr.disputeInReview, null),
+      step(decided, tr.disputeResolution, tr.disputeNotifyWhenDecided),
+    ]);
   }
 }

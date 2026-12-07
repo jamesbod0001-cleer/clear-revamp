@@ -17,6 +17,9 @@ class AgreementsViewModel extends _$AgreementsViewModel {
   void setFilter(OngoingAgreementFilter filter) => state = state.copyWith(ongoingFilter: filter);
   void setSearchQuery(String q) => state = state.copyWith(searchQuery: q.trim());
 
+  /// Opened from the bottom bar: the whole list again, not a filter left over from a Home shortcut.
+  void openFromTab() => state = state.copyWith(ongoingFilter: OngoingAgreementFilter.all);
+
   /// Used by the Home summary counters to deep-link into a filtered list.
   void openWithFilter(OngoingAgreementFilter filter) =>
       state = state.copyWith(selectedTabIndex: 0, ongoingFilter: filter, searchQuery: '');

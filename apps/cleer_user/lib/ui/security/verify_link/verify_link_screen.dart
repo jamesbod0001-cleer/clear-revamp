@@ -1,4 +1,6 @@
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
@@ -185,7 +187,10 @@ class VerifyLinkScreen extends HookConsumerWidget {
               title: Text(tr.scamShieldTitle),
               subtitle: const Text('Check a person, spot fake alerts, see what protects you'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => const ScamShieldRoute().push(context),
+              // The full Scam Shield is for signed-in people; a visitor gets the free checker, which needs no account.
+              onTap: () => (ref.read(authUseCaseProvider).value?.isAuthenticated ?? false)
+                  ? const ScamShieldRoute().push(context)
+                  : const ScamCheckRoute().push(context),
             ),
           ),
           const Gap(8),

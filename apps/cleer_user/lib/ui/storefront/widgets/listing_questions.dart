@@ -7,6 +7,7 @@ import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:go_router/go_router.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -56,17 +57,17 @@ class ListingQuestionsSheet extends HookConsumerWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr.qaTitle(title), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF1C211C))),
+          Text(tr.qaTitle(title), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
           const Gap(12),
           Flexible(
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (isOwner) SellerQuestionsList(listingId: listingId),
                 answered.when(
-                  loading: () => const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+                  loading: () => const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: AppColors.secondary))),
                   error: (e, _) => Text(failureText(e)),
                   data: (rows) => rows.isEmpty
-                      ? Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(tr.qaNone, style: const TextStyle(fontSize: 13, height: 1.45, color: Color(0xFF6D716D))))
+                      ? Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(tr.qaNone, style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.grey600)))
                       : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final q in rows) _AnsweredTile(q: q)]),
                 ),
               ]),
@@ -83,20 +84,24 @@ class ListingQuestionsSheet extends HookConsumerWidget {
               decoration: InputDecoration(hintText: tr.qaAskHint, counterText: ''),
             ),
             const Gap(6),
-            Text(tr.qaAskHelp, style: const TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF6D716D))),
+            Text(tr.qaAskHelp, style: const TextStyle(fontSize: 11, height: 1.4, color: AppColors.grey600)),
             const Gap(10),
             KitPrimaryButton(
               label: tr.qaSend,
               navy: true,
               onPressed: sending.value
                   ? null
-                  : () => guestGuard(context, ref, () async {
+                  : () {
+                      // Signed out: create an account or log in, then come back to this item.
+                      final here = GoRouter.of(context).routerDelegate.currentConfiguration.uri;
+                      accountGuard(context, ref, () async {
                         if (text.text.trim().length < 4) return;
                         sending.value = true;
                         final ok = await _storeAction(context, ref, 'askQuestion', {'listingId': listingId, 'question': text.text.trim()}, tr.qaSent);
                         sending.value = false;
                         if (ok) text.clear();
-                      }),
+                      }, redirectTo: here.replace(queryParameters: {...here.queryParameters, 'listing': listingId}).toString());
+                    },
             ),
           ],
         ]),
@@ -114,11 +119,11 @@ class _AnsweredTile extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(12)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(q.question, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4, color: Color(0xFF1C211C))),
+          Text(q.question, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.grey1000)),
           const Gap(4),
-          Text(q.answer, style: const TextStyle(fontSize: 13, height: 1.45, color: Color(0xFF424742))),
+          Text(q.answer, style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.grey800)),
           const Gap(4),
-          Text(tr.qaAskedBy(q.askedBy), style: const TextStyle(fontSize: 11, color: Color(0xFF6D716D))),
+          Text(tr.qaAskedBy(q.askedBy), style: const TextStyle(fontSize: 11, color: AppColors.grey600)),
         ]),
       );
 }
@@ -135,9 +140,9 @@ class SellerQuestionsList extends ConsumerWidget {
       error: (e, _) => Text(failureText(e)),
       data: (rows) {
         final open = rows.where((q) => q.answer == null && (listingId == null || q.listingId == listingId)).toList();
-        if (open.isEmpty) return listingId == null ? Text(tr.qaInboxEmpty, style: const TextStyle(fontSize: 13, color: Color(0xFF6D716D))) : const SizedBox.shrink();
+        if (open.isEmpty) return listingId == null ? Text(tr.qaInboxEmpty, style: const TextStyle(fontSize: 13, color: AppColors.grey600)) : const SizedBox.shrink();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr.qaToAnswer, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFB86E00))),
+          Text(tr.qaToAnswer, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.amberStrong)),
           const Gap(8),
           for (final q in open) _AnswerBox(q: q, showListing: listingId == null, asStoreId: asStoreId),
           const Gap(6),
@@ -169,10 +174,10 @@ class _AnswerBox extends HookConsumerWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFEBDBC7))),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.warningLight)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (showListing) Text(q.listingTitle, style: const TextStyle(fontSize: 11, color: Color(0xFF6D716D))),
-        Text(q.question, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4, color: Color(0xFF1C211C))),
+        if (showListing) Text(q.listingTitle, style: const TextStyle(fontSize: 11, color: AppColors.grey600)),
+        Text(q.question, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.grey1000)),
         const Gap(8),
         TextField(controller: text, maxLength: 500, minLines: 1, maxLines: 4, decoration: InputDecoration(hintText: tr.qaAnswerHint, counterText: '', isDense: true)),
         const Gap(8),

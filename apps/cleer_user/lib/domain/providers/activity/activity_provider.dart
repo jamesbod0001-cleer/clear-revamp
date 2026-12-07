@@ -56,7 +56,7 @@ class UserActivities extends _$UserActivities {
       final rows = {for (final a in [...?current?.items, ...fresh.items]) a.id: a}.values.toList()
         ..sort((a, b) => (b.createdAt ?? DateTime(1970)).compareTo(a.createdAt ?? DateTime(1970)));
       state = AsyncData(fresh.copyWith(items: rows, hasNextPage: current?.hasNextPage == true || fresh.hasNextPage, nextRequest: current?.nextRequest ?? fresh.nextRequest));
-    }, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 
@@ -92,18 +92,19 @@ class UserActivities extends _$UserActivities {
   }
 
   /// Called by the UI when the user scrolls to the bottom of the feed
+  /// False only when the next page could not be read, so the screen can say so and offer a retry.
   bool _loadingMore = false;
-  Future<void> loadMore() async {
-    if (_loadingMore) return;
+  Future<bool> loadMore() async {
+    if (_loadingMore) return true;
     final currentList = state.value;
 
     // Guard: If we are already loading, or there's no next page, do nothing
     if (currentList == null || !currentList.hasNextPage || currentList.nextRequest == null) {
-      return;
+      return true;
     }
 
     final user = await ref.read(userProfileProvider.future);
-    if (user == null) return;
+    if (user == null) return true;
 
     final repository = ref.read(activityRepositoryProvider);
 
@@ -114,18 +115,18 @@ class UserActivities extends _$UserActivities {
     );
 
     _loadingMore = false;
-    if (!ref.mounted) return;
-    if (result.isSuccess()) {
-      final nextPage = result.getOrThrow();
+    if (!ref.mounted) return true;
+    if (!result.isSuccess()) return false;
+    final nextPage = result.getOrThrow();
 
-      // Append the new page to the bottom of the existing items
-      state = AsyncData(
-        PaginatedList(
-          items: {for (final a in [...?state.value?.items, ...nextPage.items]) a.id: a}.values.toList(),
-          hasNextPage: nextPage.hasNextPage,
-          nextRequest: nextPage.nextRequest,
-        ),
-      );
-    }
+    // Append the new page to the bottom of the existing items
+    state = AsyncData(
+      PaginatedList(
+        items: {for (final a in [...?state.value?.items, ...nextPage.items]) a.id: a}.values.toList(),
+        hasNextPage: nextPage.hasNextPage,
+        nextRequest: nextPage.nextRequest,
+      ),
+    );
+    return true;
   }
 }

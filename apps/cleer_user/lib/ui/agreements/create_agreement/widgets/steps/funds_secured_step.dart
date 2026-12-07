@@ -1,10 +1,12 @@
+import 'package:cleer/ui/core/widgets/share_text.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
-import 'package:cleer_ui/themes/theme.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:cleer_ui/widgets/status_circle_icon.dart';
@@ -15,7 +17,6 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
-import 'package:share_plus/share_plus.dart';
 
 class FundsSecuredStep extends ConsumerWidget {
   const FundsSecuredStep({super.key, required this.type});
@@ -35,7 +36,7 @@ class FundsSecuredStep extends ConsumerWidget {
           padding: Dimens.mobile.edgeInsetsScreenHorizontal,
           sliver: SliverList(
             delegate: SliverChildListDelegate([
-              Gap(Dimens.spacing.sp35),
+              Gap(Dimens.spacing.sp24),
               Align(
                 alignment: .centerRight,
                 child: IconButton(
@@ -47,106 +48,55 @@ class FundsSecuredStep extends ConsumerWidget {
                   onPressed: () {
                     context.pop();
                   },
-                  icon: PhosphorIcon(
-                    PhosphorIconsBold.x,
-                    color: context.color.grey800,
-                  ),
+                  icon: const PhosphorIcon(PhosphorIconsBold.x, color: AppColors.grey700),
                 ),
               ),
               Gap(Dimens.spacing.sp24),
-              StatusCircleIcon(type: .secured),
+              const Center(child: StatusCircleIcon(type: .secured)),
               Gap(Dimens.spacing.sp24),
               Text(
-                l10n.fundsSecured,
-                style: context.typo.headlineSmall,
+                tr.paymentHeldTitle,
+                style: context.typo.headlineSmall.copyWith(color: AppColors.secondary),
                 textAlign: .center,
               ),
-              Gap(Dimens.spacing.sp12),
+              Gap(Dimens.spacing.sp8),
               Text(
-                '${l10n.nairaSign}$amount',
-                style: context.typo.headlineMedium,
+                naira(agreement.amount),
+                style: context.typo.headlineMedium.copyWith(color: AppColors.secondary),
                 textAlign: .center,
               ),
-              Gap(Dimens.spacing.sp12),
+              Gap(Dimens.spacing.sp8),
               Text(
-                l10n.shareThisLinkWithTheRecipientToAcceptTheAgreementFundsWillBeReleasedOnlyWhenYouConfirm,
-                style: context.typo.bodyMedium.copyWith(
-                  color: context.color.grey600,
-                ),
+                tr.fundsSecuredShareLine,
+                style: context.typo.bodyMedium.copyWith(color: AppColors.grey700),
                 textAlign: .center,
               ),
-              Gap(Dimens.spacing.sp30),
-              Text(
-                l10n.shareLink,
-                style: context.typo.bodyMedium.copyWith(
-                  fontWeight: AppFontWeights.regular,
-                  color: context.color.grey600,
-                ),
-              ),
-              Gap(Dimens.spacing.sp4),
+              Gap(Dimens.spacing.sp24),
               Container(
-                padding: .fromLTRB(
-                  Dimens.padding.p12,
-                  Dimens.padding.p8,
-                  Dimens.padding.p8,
-                  Dimens.padding.p7,
-                ),
+                padding: const EdgeInsets.only(left: 14),
                 decoration: BoxDecoration(
-                  color: context.color.grayComponent,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(Dimens.radius.r12),
-                  border: .all(color: context.color.outline),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         agreement.shareLink,
-                        style: context.typo.labelMedium.copyWith(
-                          color: context.color.grey800,
-                        ),
+                        style: context.typo.labelMedium.copyWith(color: AppColors.grey1000),
                         overflow: .ellipsis,
                       ),
                     ),
-                    Gap(Dimens.spacing.sp2),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Color(
-                          0xFF99D2AE,
-                        ).withValues(alpha: .20),
-                        padding: .symmetric(
-                          horizontal: Dimens.padding.p10,
-                          vertical: Dimens.padding.p6,
-                        ),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        minimumSize: .zero,
-                      ),
+                    IconButton(
+                      tooltip: l10n.copyLink,
                       onPressed: () async {
-                        await Clipboard.setData(
-                          ClipboardData(text: agreement.shareLink),
-                        );
+                        await Clipboard.setData(ClipboardData(text: agreement.shareLink));
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(l10n.linkCopied)),
-                          );
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.linkCopied)));
                         }
                       },
-                      child: Row(
-                        mainAxisSize: .min,
-                        children: [
-                          PhosphorIcon(
-                            PhosphorIconsFill.copySimple,
-                            color: context.color.green900,
-                            size: Dimens.size.s16,
-                          ),
-                          Gap(Dimens.spacing.sp4),
-                          Text(
-                            l10n.copy,
-                            style: context.typo.bodyMedium.copyWith(
-                              color: context.color.green900,
-                            ),
-                          ),
-                        ],
-                      ),
+                      icon: const PhosphorIcon(PhosphorIconsRegular.copySimple, size: 20, color: AppColors.blue700),
                     ),
                   ],
                 ),
@@ -166,27 +116,18 @@ class FundsSecuredStep extends ConsumerWidget {
                 Gap(Dimens.spacing.sp30),
                 PrimaryButton(
                   onPressed: () async {
-                    await SharePlus.instance.share(
-                      ShareParams(
-                        text:
-                            tr.heyIVeSecuredOurAgreement(l10n.nairaSign, amount, agreement.shareLink),
-                      ),
-                    );
+                    await shareText(context, tr.heyIVeSecuredOurAgreement(l10n.nairaSign, amount, agreement.shareLink));
                   },
-                  child: Text(l10n.shareLink),
+                  child: Text(tr.shareLinkPlain),
                 ),
                 if (agreement.id case final id?)
-                  OutlinedButton(
+                  TextButton(
                     onPressed: () => AgreementDetailsRoute(
                       id: id,
                       $extra: agreement,
                     ).go(context),
-                    child: Text(l10n.viewAgreement),
+                    child: Text(tr.viewDeal),
                   ),
-                TextButton(
-                  onPressed: () => HomeRoute().go(context),
-                  child: Text(l10n.home),
-                ),
                 Gap(Dimens.spacing.sp20),
               ],
             ),

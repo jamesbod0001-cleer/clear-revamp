@@ -97,7 +97,8 @@ class FeesDeadlinesScreen extends HookWidget {
       (tr.trustFeeCleer, tr.trustFeeFree, false),
       (tr.trustFeeBuyerPays, naira(amount + fee * buyerShare), true),
       (tr.trustFeeSellerShare, naira(fee * (1 - buyerShare)), false),
-      (tr.trustFeeSellerReceives, naira(amount - fee * (1 - buyerShare)), true),
+      (tr.trustFeeBankCharge, naira(CleerRules.payoutSendCost(amount - fee * (1 - buyerShare))), false),
+      (tr.trustFeeSellerReceives, naira(amount - fee * (1 - buyerShare) - CleerRules.payoutSendCost(amount - fee * (1 - buyerShare))), true),
     ];
     final deadlines = <(String, String)>[
       (tr.trustDlCheck, hours(CleerRules.inspectionStandard)),

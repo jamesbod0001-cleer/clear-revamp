@@ -24,8 +24,8 @@ class _VM extends PayoutDestinationViewModel {
           errorFilter: const LocalErrorFilter(),
         );
     deletePayoutDestinationCommand =
-        Command.createAsync<PayoutDestination, PayoutDestination?>(
-          (p) async => p,
+        Command.createAsync<RemovePayoutAccountParams, PayoutDestination?>(
+          (p) async => p.account,
           initialValue: null,
         );
   }

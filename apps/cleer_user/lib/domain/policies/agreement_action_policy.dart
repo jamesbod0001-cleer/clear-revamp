@@ -25,6 +25,34 @@ bool pendingAgreementAwaitsOtherParty(Agreement agreement, String? userId) {
   };
 }
 
+/// Link security (status, revoke, new link) is answered by the server for the deal's creator only.
+bool canManageAgreementLink(Agreement agreement, String? userId) =>
+    userId != null && (agreement.initiatorId ?? agreement.initiator?.id) == userId;
+
+/// Whose step it is once the money is held: true for the seller, false for the buyer, null when neither has one.
+bool? paidAgreementSellerActs(Agreement agreement) {
+  if (agreement.status != AgreementStatus.inProgress &&
+      agreement.status != AgreementStatus.funded) return null;
+  if (agreement.category == AgreementCategory.physicalGoods) {
+    final delivery = agreement.physicalDeliveryContext?.status;
+    // Shop orders are created by the server without the app's delivery steps: the seller ships, then the buyer confirms.
+    if (delivery == null) return !agreement.shipmentBooked;
+    return switch (delivery) {
+      PhysicalDeliveryContextStatus.awaitingPackaging ||
+      PhysicalDeliveryContextStatus.awaitingDispatch => true,
+      PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement => false,
+      _ => null,
+    };
+  }
+  if (!agreement.category.isService) return null;
+  if (agreement.disbursementType == DisbursementType.oneTime) return true;
+  if (agreement.disbursementType == DisbursementType.milestones) {
+    if (agreement.activeMilestoneStatus == 'IN_PROGRESS') return true;
+    if (agreement.activeMilestoneStatus == 'READY_FOR_RELEASE') return false;
+  }
+  return null;
+}
+
 /// An accepted seller must be able to view details while the buyer pays.
 bool agreementUsesAcceptanceRoute(Agreement agreement, String? userId) =>
     pendingAgreementNeedsAction(agreement, userId) &&

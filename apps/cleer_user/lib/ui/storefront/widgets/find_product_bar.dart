@@ -22,7 +22,7 @@ class FindProductBar extends StatelessWidget {
           color: context.color.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: Color(0xFFE6E8EB)),
+            side: const BorderSide(color: AppColors.border),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
@@ -33,14 +33,14 @@ class FindProductBar extends StatelessWidget {
                 height: 48,
                 child: Row(
                   children: [
-                    const PhosphorIcon(PhosphorIconsRegular.magnifyingGlass, size: 19, color: Color(0xFF365287)),
+                    const PhosphorIcon(PhosphorIconsRegular.magnifyingGlass, size: 19, color: AppColors.blue700),
                     const Gap(10),
                     Expanded(
                       child: Text(
                         tr.nearbyProduct,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: context.typo.bodyMedium.copyWith(color: const Color(0xFF848784), fontSize: 14),
+                        style: context.typo.bodyMedium.copyWith(color: AppColors.grey500, fontSize: 14),
                       ),
                     ),
                   ],
@@ -62,7 +62,7 @@ class FindProductBar extends StatelessWidget {
             child: const SizedBox(
               width: 48,
               height: 48,
-              child: Center(child: PhosphorIcon(PhosphorIconsFill.microphone, size: 21, color: Color(0xFF60E491))),
+              child: Center(child: PhosphorIcon(PhosphorIconsFill.microphone, size: 21, color: AppColors.primary)),
             ),
           ),
         ),

@@ -1,8 +1,10 @@
+import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
 import 'dart:convert';
 
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/storefront/widgets/listing_photo_strip.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_grow_tab.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 
@@ -28,7 +30,10 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:cleer/ui/core/widgets/share_text.dart';
+import 'package:cleer/ui/storefront/widgets/seller_card_screen.dart';
+import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
+import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList, sellerQuestionsProvider;
 
 enum _StoreTab { shop, reviews, about, grow }
 
@@ -92,16 +97,18 @@ class MyStorefrontScreen extends HookConsumerWidget {
               PopupMenuItem(value: false, child: Text(tr.nearbyClearShopArea)),
             ],
           ),
+        // Card and Badge sit together at the top of the owner's shop, as in the prototype.
+        if (store.value != null) IconButton(tooltip: tr.sellerCardTooltip, icon: PhosphorIcon(PhosphorIconsRegular.identificationCard), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerCardScreen()))),
         if (store.value != null) IconButton(tooltip: tr.badge, icon: PhosphorIcon(PhosphorIconsRegular.sealCheck), onPressed: () => SellerBadgeRoute().push(context)),
-        if (store.value != null) IconButton(tooltip: tr.share, icon: PhosphorIcon(PhosphorIconsRegular.shareNetwork), onPressed: () => SharePlus.instance.share(ShareParams(text: tr.shopWithMeSafelyOnCleer('${store.value!.url}')))),
+        if (store.value != null) IconButton(tooltip: tr.share, icon: PhosphorIcon(PhosphorIconsRegular.shareNetwork), onPressed: () => shareText(context, tr.shopWithMeSafelyOnCleer('${store.value!.url}'))),
       ]),
       body: store.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
         error: (e, _) => Center(child: Text(failureText(e))),
         data: (s) {
           if (s == null) {
             return elig.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
               error: (e, _) => Center(child: Text(failureText(e))),
               data: (e) {
                 final hasBank = ref.watch(userPayoutDestinationsProvider).value?.isNotEmpty ?? true;
@@ -154,6 +161,8 @@ class MyStorefrontScreen extends HookConsumerWidget {
                   (funnel == null ? '—' : '${funnel['checkouts'] ?? 0}', tr.storeOrders30),
                   (funnel == null ? '—' : '${funnel['funded'] ?? 0}', tr.storePaid30),
                 ]),
+                const Gap(10),
+                const OwnerQuestionsRow(),
                 const Gap(14),
                 KitSegments<_StoreTab>(
                   items: [
@@ -169,6 +178,18 @@ class MyStorefrontScreen extends HookConsumerWidget {
                 ...switch (tab.value) {
                   _StoreTab.shop => [
                       if (lowStock.isNotEmpty) ...[_LowStockCard(listings: lowStock), const Gap(12)],
+                      if (s.listings.where((l) => l.active && l.category == 'physical_goods' && !l.isBundle && l.bookingStartsAt == null && l.preOrderDeliveryDate == null).length >= 2) ...[
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('shop-make-bundle'),
+                            onPressed: () => CustomBottomSheet.show(context: context, child: BundleEditorSheet(listings: s.listings, onSaved: () => ref.invalidate(myStorefrontProvider))),
+                            icon: PhosphorIcon(PhosphorIconsBold.stack, size: 16),
+                            label: Text(tr.bundleMake),
+                          ),
+                        ),
+                        const Gap(8),
+                      ],
                       if (s.listings.length > 3) ...[
                         StoreShopFilters(listings: s.listings, query: query.value, shelf: shelf.value, onQuery: (v) => query.value = v, onShelf: (v) => shelf.value = v),
                         const Gap(12),
@@ -295,7 +316,7 @@ class _OwnerListingCard extends ConsumerWidget {
             ]),
             const Gap(2),
             Text(
-              [deliveryLine(l), tr.storeSoldCount(l.soldCount), if (l.stock != null) tr.storeInStock(l.stock!)].join(' · '),
+              [deliveryLine(l), tr.storeSoldCount(l.soldCount), if (l.stock != null) tr.storeInStock(l.stock!), if (l.boostedUntil?.isAfter(now) ?? false) tr.boostedPill].join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: context.typo.bodySmall.copyWith(color: AppColors.grey600),
@@ -341,9 +362,9 @@ class _OwnerListingCard extends ConsumerWidget {
                   ),
                 );
               case 'share':
-                SharePlus.instance.share(ShareParams(
-                  text: tr.businessShareListing(l.title, naira(l.priceAt(DateTime.now())), s.name, s.url),
-                ));
+                shareText(context, tr.businessShareListing(l.title, naira(l.priceAt(DateTime.now())), s.name, s.url));
+              case 'boost':
+                await boostListingFlow(context, ref, l, act);
               case 'startDrop':
                 showDialog<void>(
                   context: context,
@@ -368,7 +389,20 @@ class _OwnerListingCard extends ConsumerWidget {
                   await act('endPriceDrop', {'id': l.id}, tr.businessPriceDropEnded);
                 }
               case 'delete':
-                act('deleteListing', {'id': l.id}, tr.removed);
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (dialog) => AlertDialog(
+                    title: Text(tr.storeRemoveItemTitle),
+                    content: Text(tr.storeRemoveItemBody(l.title)),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(dialog), child: Text(tr.cancel)),
+                      TextButton(onPressed: () => Navigator.pop(dialog, true), child: Text(tr.remove)),
+                    ],
+                  ),
+                );
+                if (confirmed == true && context.mounted) {
+                  await act('deleteListing', {'id': l.id}, tr.removed);
+                }
             }
           },
           itemBuilder: (_) => [
@@ -380,6 +414,7 @@ class _OwnerListingCard extends ConsumerWidget {
                 PopupMenuItem(value: 'share', child: Text(tr.businessShareItem)),
                 if (l.category == 'physical_goods' && l.preOrderDeliveryDate == null)
                   PopupMenuItem(value: 'draftPromotion', child: Text(tr.businessDraftPromotion)),
+                if (canBoost(s, l, now)) PopupMenuItem(value: 'boost', child: Text(tr.boostAction)),
               ],
             if (price < l.price)
               PopupMenuItem(value: 'endDrop', child: Text(tr.businessEndPriceDrop))
@@ -406,6 +441,7 @@ class StoreDetailsSheet extends HookWidget {
     final returns = useTextEditingController(text: store.returnsInfo);
     final hours = useTextEditingController(text: store.hours);
     final whatsapp = useTextEditingController(text: store.whatsapp);
+    final pickupKey = useMemoized(GlobalKey<DeliveryAddressFormState>.new);
     final busy = useState(false);
     return SingleChildScrollView(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -421,6 +457,12 @@ class StoreDetailsSheet extends HookWidget {
         TextField(controller: hours, maxLength: 140, decoration: InputDecoration(labelText: tr.storeHours, hintText: tr.storeHoursHint, counterText: '')),
         const Gap(8),
         TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr.storeWhatsappNumber, helperText: tr.storeWhatsappHelp)),
+        const Gap(18),
+        Text(tr.shopPickupTitle, style: context.typo.titleSmall),
+        const Gap(4),
+        Text(store.courierReady ? tr.shopPickupSaved : tr.shopPickupHelp, style: context.typo.bodySmall),
+        const Gap(8),
+        DeliveryAddressForm(key: pickupKey, nameLabel: tr.shopPickupName, initialName: store.name),
         const Gap(14),
         KitPrimaryButton(
           label: tr.save,
@@ -430,6 +472,8 @@ class StoreDetailsSheet extends HookWidget {
             final ok = await act('update', {
               'bio': bio.text.trim(), 'city': city.text.trim(), 'deliveryInfo': delivery.text.trim(),
               'returnsInfo': returns.text.trim(), 'hours': hours.text.trim(), 'whatsapp': whatsapp.text.trim(),
+              // Only sent when the seller filled it in, so saving other details never wipes a saved pickup address.
+              if (pickupKey.currentState?.place != null) 'pickupPlace': pickupKey.currentState!.place,
             }, tr.saved);
             if (!context.mounted) return;
             busy.value = false;
@@ -553,6 +597,7 @@ class ListingEditorSheet extends HookConsumerWidget {
     final price = useTextEditingController(text: listing?.price.toString());
     final desc = useTextEditingController(text: listing?.description);
     final stock = useTextEditingController(text: listing?.stock?.toString());
+    final weightKg = useTextEditingController(text: listing?.weightKg?.toString());
     final collection = useTextEditingController(text: listing?.collection);
     final tag = useTextEditingController(text: listing?.tag);
     final category = useState(listing?.category ?? 'physical_goods');
@@ -598,6 +643,15 @@ class ListingEditorSheet extends HookConsumerWidget {
         Expanded(child: TextField(controller: stock, enabled: !bookingEnabled, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: InputDecoration(labelText: tr.stockOptional))),
       ]),
       Gap(8),
+      if (category.value == 'physical_goods' && !bookingEnabled) ...[
+        TextField(
+          controller: weightKg,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+          decoration: InputDecoration(labelText: tr.listingWeightKg, helperText: tr.listingWeightHelp),
+        ),
+        Gap(8),
+      ],
       AvaDraftButton(agent: 'SELLER', promptBuilder: () => '${title.text}\n${desc.text}', onUse: (draft) => desc.text = draft),
       TextField(controller: desc, maxLines: 2, decoration: InputDecoration(labelText: tr.description)),
       Gap(8),
@@ -692,7 +746,11 @@ class ListingEditorSheet extends HookConsumerWidget {
       ],
       const Gap(8),
       // Shop files live in storefronts/, which buyers can open even when signed out.
-      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'listing', folder: 'storefronts'); if (k != null) photos.value = [...photos.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(photos.value.isEmpty ? tr.addPhotos : '${photos.value.length} photo(s)')),
+      if (photos.value.isNotEmpty) ...[
+        ListingPhotoStrip(keys: photos.value, onRemove: (k) => photos.value = [...photos.value]..remove(k)),
+        const Gap(8),
+      ],
+      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'listing', folder: 'storefronts'); if (k != null) photos.value = [...photos.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(photos.value.isEmpty ? tr.addPhotos : tr.storeAddMorePhotos)),
       const Gap(8),
       OutlinedButton.icon(
         onPressed: videoBusy.value
@@ -741,6 +799,7 @@ class ListingEditorSheet extends HookConsumerWidget {
               if (listing != null) 'expectedStock': listing!.stock,
             },
             'deliveryMethods': methods.value.toList(),
+            if (category.value == 'physical_goods' && (double.tryParse(weightKg.text) != listing?.weightKg)) 'weightKg': double.tryParse(weightKg.text),
             'photos': [for (final k in photos.value) {'key': k}],
             if (video.value != listing?.videoKey) 'videoKey': video.value,
           });
@@ -859,4 +918,39 @@ class _LowStockCard extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Owner only: questions buyers asked on listings, with how many still need an answer. Opens the answer inbox.
+class OwnerQuestionsRow extends ConsumerWidget {
+  const OwnerQuestionsRow({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final loaded = ref.watch(sellerQuestionsProvider(null));
+    final open = (loaded.value ?? const []).where((q) => q.answer == null).length;
+    return KitCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: () => CustomBottomSheet.show(
+        context: context,
+        child: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(tr.qaInboxTitle, style: context.typo.titleMedium.copyWith(color: AppColors.grey1000)),
+              const Gap(12),
+              const Flexible(child: SingleChildScrollView(child: SellerQuestionsList())),
+            ]),
+          ),
+        ),
+      ),
+      child: Row(children: [
+        PhosphorIcon(PhosphorIconsFill.chatsCircle, size: 20, color: AppColors.secondary),
+        const Gap(10),
+        Expanded(child: Text(tr.qaInboxTitle, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600))),
+        if (loaded.hasValue)
+          Text(open > 0 ? tr.qaInboxRow(open) : tr.qaInboxAllAnswered, style: context.typo.bodySmall.copyWith(fontWeight: FontWeight.w600, color: open > 0 ? AppColors.amberStrong : AppColors.green700)),
+        const Gap(4),
+        PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.grey500),
+      ]),
+    );
+  }
 }

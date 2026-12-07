@@ -15,6 +15,7 @@ import 'package:cleer/ui/auth/widgets/auth_responsive_layout.dart';
 import 'package:cleer/ui/core/localization/error_messages.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:cleer_ui/widgets/form_error.dart';
@@ -24,6 +25,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 part 'request_code_step.dart';
 part 'reset_password_step.dart';
@@ -35,28 +37,23 @@ class ForgotPasswordScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
 
-    ref.listen(forgotPasswordViewModelProvider, (prev, next) {
-      next.whenData((state) {
-        if (state.resetPasswordDomainResult !=
-            prev?.value?.resetPasswordDomainResult) {
-          state.resetPasswordDomainResult?.maybeWhen(
-            success: () {
-              context.pop();
-            },
-            orElse: () {},
-          );
-        }
-        return;
-      });
-    });
-
     final viewModel = ref.read(forgotPasswordViewModelProvider.notifier);
     ref.watch(forgotPasswordViewModelProvider);
 
     final currentStep = viewModel.formState.forgotPasswordStep;
     final bool isFirstStep = currentStep == ForgotPasswordStep.requestCode;
 
+    // Once the password is changed the screen shows "Password reset" and
+    // stays here until the user taps "Back to log in".
+    final bool isDone =
+        viewModel.formState.resetPasswordDomainResult?.maybeWhen(
+          success: () => true,
+          orElse: () => false,
+        ) ??
+        false;
+
     Widget getCurrentStepWidget() {
+      if (isDone) return const _ResetDoneStep(key: ValueKey('done'));
       final ForgotPasswordStep currentStep =
           viewModel.formState.forgotPasswordStep;
       return switch (currentStep) {
@@ -71,6 +68,10 @@ class ForgotPasswordScreen extends HookConsumerWidget {
 
     void handleBack() {
       if (ref.read(forgotPasswordViewModelProvider).isLoading) return;
+      if (isDone) {
+        context.pop();
+        return;
+      }
       if (isFirstStep) {
         unawaited(viewModel.clearResumeDraft());
         context.pop();
@@ -89,7 +90,7 @@ class ForgotPasswordScreen extends HookConsumerWidget {
         );
 
     return PopScope(
-      canPop: isFirstStep && !isLoading,
+      canPop: isDone || (isFirstStep && !isLoading),
       onPopInvokedWithResult: (didPop, result) {
         // If didPop is true, the screen is already closing.
         if (didPop) {
@@ -124,11 +125,13 @@ class ForgotPasswordScreen extends HookConsumerWidget {
                             : Dimens.spacing.sp52,
                       ),
                       OfflineWarningBanner(isDisconnected: isDisconnected),
-                      Text(
-                        l10n.forgotPassword,
-                        style: context.typo.headlineSmall,
-                      ),
-                      Gap(Dimens.spacing.sp8),
+                      if (!isDone) ...[
+                        Text(
+                          l10n.forgotPassword,
+                          style: context.typo.headlineSmall,
+                        ),
+                        Gap(Dimens.spacing.sp8),
+                      ],
                       Expanded(
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 150),

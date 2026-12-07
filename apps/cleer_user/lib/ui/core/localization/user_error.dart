@@ -38,6 +38,8 @@ const _codeText = <String, String>{
   'LINK_FAILED': 'We couldn’t create the link. Please try again.',
   'RIDER_LINK_UNAVAILABLE': 'The rider’s link isn’t available right now. Please try again.',
   'TRY_AGAIN': 'Please try again.',
+  'UPDATE_REQUIRED': 'Update the app to the latest version to continue.',
+  'LOCKED_FIELD': 'This detail is locked and can’t be changed here. Chat with support if it’s wrong.',
   'CHANGED': 'This changed while you were looking at it. Refresh and try again.',
   'TOO_LATE': 'It’s too late to change this.',
   'TOO_MANY_ATTEMPTS': 'Too many attempts. Please wait a while and try again.',
@@ -49,13 +51,28 @@ const _codeText = <String, String>{
   'SHIPMENT_EXISTS': 'A delivery is already arranged for this transaction.',
   'NO_SHIPMENT': 'No delivery has been arranged for this transaction yet.',
   'NOT_MEETUP': 'This transaction isn’t set up as an in-person meetup.',
-  'CODE_REQUIRED': 'Enter the handover code to continue.',
+  'CODE_REQUIRED': 'Enter the delivery code to continue.',
   'RIDER_FEE_UNPAID': 'The rider’s fee hasn’t been paid yet.',
   'RIDER_VERIFICATION_REQUIRED': 'The rider needs to verify their ID and payout bank first.',
   'FEE_ACCEPTANCE_REQUIRED': 'Accept the delivery fee (minimum ₦100) to continue.',
   'FEE_LOCKED': 'The delivery fee can no longer be changed.',
   'NOT_DISPUTABLE': 'A problem can’t be reported on this transaction at this stage.',
   'MUST_DISPUTE': 'Report a problem on this transaction instead.',
+  'DATE_IN_PAST': 'That date has already passed in Nigeria. Choose today or a later date.',
+  'ALREADY_SENT': 'The item has already been sent, so this can’t be cancelled now. Report a problem instead.',
+  'USE_DELIVERY_FLOW': 'Use the delivery screen for this step.',
+  'SELLER_ACCEPTED_DELIVERY': 'The seller already accepted this deal with courier delivery, so it can’t be removed now.',
+  'CHOOSE_DELIVERY': 'Choose how you’ll send it first: a courier price, or deliver it yourself.',
+  'DELIVERY_NOT_CHOSEN': 'The seller hasn’t chosen delivery yet. You’ll see the full price before you pay.',
+  'DELIVERY_ADDRESS_NEEDED': 'Add where it should be delivered first.',
+  'PRICE_CHANGED': 'The total changed since you opened this. Check the new total before paying.',
+  'NO_BUYER_ADDRESS': 'The buyer hasn’t added a delivery address yet.',
+  'SELLER_PICKS_DELIVERY': 'The seller chooses the courier for this deal. You’ll see the price before you pay.',
+  'SELF_NOT_ABROAD': 'For a parcel going abroad, add a DHL, UPS or FedEx price.',
+  'EXPORT_CONFIRM': 'Confirm the item is allowed to leave Nigeria.',
+  'NOT_ALLOWED_ABROAD': 'Carriers don’t fly this kind of item abroad.',
+  'PRICE_TOO_HIGH': 'That price looks too high. Check it, or contact Cleer support.',
+  'ABROAD_GOODS_ONLY': 'Shipping abroad is for a one-off sale of physical goods.',
   'ALREADY_OPEN': 'There is already an open case for this.',
   'NOT_OPEN': 'This case is no longer open.',
   'NOT_PENDING': 'This is no longer waiting for a decision.',
@@ -107,14 +124,60 @@ String _suffix(String raw) {
   return (h & 0xfffff).toRadixString(36).toUpperCase().padLeft(4, '0');
 }
 
+/// Codes for a payment the server refused before any money moved, so "check if you were debited" advice is wrong.
+const _refusedBeforePayment = {'LIMIT_EXCEEDED', 'SELLER_LIMIT_REACHED'};
+bool refusedBeforePayment(Object e) => e is UnknownDataFailure && _refusedBeforePayment.contains(e.code);
+
+/// Why the bank or payment provider turned a payment down, when it told us.
+String? _paymentText(Object e) => switch (e) {
+  InsufficientFunds() => tr.payInsufficientFunds,
+  TransactionLimitExceeded() => tr.payLimitExceeded,
+  PaymentDeclined() => tr.payDeclined,
+  VerificationFailed() => tr.payVerificationFailed,
+  InvalidCard() => tr.payInvalidCard,
+  _ => null,
+};
+
+/// A refusal that arrived whole as "CODE|Sentence": the customer gets the sentence, or the bare code when the
+/// rule was written without one, so the code's own sentence can be looked up.
+final _coded = RegExp(r'^([A-Z][A-Z0-9_]*)\|(.*)$', dotAll: true);
+String? _withoutCode(String? text) {
+  final match = text == null ? null : _coded.firstMatch(text.trim());
+  if (match == null) return text;
+  final sentence = match.group(2)!.trim();
+  return sentence.isEmpty ? match.group(1) : sentence;
+}
+
 String userErrorText(Object e, {String? message}) {
-  if (message != null && message.isNotEmpty && isCustomerSafe(message)) return message;
+  // The account-limit refusal arrives in English from the server: say it in the person's language.
+  if (e is UnknownDataFailure && e.code == 'LIMIT_EXCEEDED') return limitExceededText(message ?? e.message);
+  // A server rule's own sentence travels inside the failure when the caller did not pass it separately.
+  final declined = _paymentText(e);
+  if (declined != null) return declined;
+  final said = _withoutCode(message ?? switch (e) {
+    UnknownDataFailure(:final message) => message,
+    InvalidRequest(:final message) => message,
+    _ => null,
+  });
+  if (said != null && said.isNotEmpty && isCustomerSafe(said)) return said;
   // A rule that failed with only its code: use its sentence when there is one.
-  final bare = (message ?? '').trim();
+  final bare = (said ?? '').trim();
   if (_bareCode.hasMatch(bare) && _codeText.containsKey(bare)) return _codeText[bare]!;
+  if (e is UnknownDataFailure && _codeText.containsKey(e.code)) return _codeText[e.code]!;
+  if (e is UnknownDataFailure && (e.code ?? '').startsWith('LOCKED_FIELD_')) return _codeText['LOCKED_FIELD']!;
   final raw = message ?? e.toString();
   final (group, text) = _classify(e, raw);
   final code = 'CLR-$group-${_suffix(raw)}';
   Sentry.captureMessage('$code $raw').ignore();
   return tr.errWithCode(text, code);
+}
+
+/// shared/limits.ts LimitExceededError: "…transact ₦LIMIT in total and has ₦LEFT left. Next step." The amounts and
+/// the next step are read from it; the words are the app's own.
+String limitExceededText(String? serverText) {
+  final t = serverText ?? '';
+  final amounts = RegExp(r'₦([\d,]+(?:\.\d+)?)').allMatches(t).map((m) => '₦${m.group(1)}').toList();
+  final next = t.contains('NIN') ? tr.verifyYourNinToContinue : t.contains('business') ? tr.verifyYourBusinessToContinue : tr.limitContactSupportToContinue;
+  if (amounts.length < 2) return '${tr.accountLimitReached}. $next.';
+  return tr.limitExceededAmounts(amounts[0], amounts[1], next);
 }

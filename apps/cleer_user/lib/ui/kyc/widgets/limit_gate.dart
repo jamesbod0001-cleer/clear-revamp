@@ -5,6 +5,7 @@ import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:cleer/ui/kyc/kyc_text.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -20,7 +21,7 @@ Future<bool> ensureWithinLimit(BuildContext context, WidgetRef ref, double amoun
   try {
     limit = await ref.refresh(accountLimitProvider.future);
   } catch (_) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not check your account limit. Please try again.')));
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.limitCheckFailed)));
     return false;
   }
   if (limit.allows(amount)) return true;
@@ -59,6 +60,17 @@ class LimitReachedSheet extends StatelessWidget {
             },
             child: Text(next == KycTier.nin ? tr.verifyNin2Minutes : tr.verifyBusiness),
           ),
+        )
+      else
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              HelpSupportRoute().push(context);
+            },
+            child: Text(tr.contactSupport),
+          ),
         ),
       TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr.notNow)),
       const Gap(8),
@@ -85,8 +97,8 @@ class AccountLimitCard extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text(TierSpec.all[l.tier.index].title, style: context.typo.titleSmall)),
-                Text('${naira(l.used)} of ${naira(l.limit)}', style: context.typo.bodySmall.copyWith(color: context.color.grey800)),
+                Expanded(child: Text(tierTitle(l.tier), style: context.typo.titleSmall)),
+                Text(tr.limitUsedOf(naira(l.used), naira(l.limit)), style: context.typo.bodySmall.copyWith(color: context.color.grey800)),
               ]),
               const Gap(10),
               ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: l.usedFraction, minHeight: 6, color: context.color.secondary, backgroundColor: context.color.grayComponent)),

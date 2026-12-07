@@ -159,7 +159,7 @@ abstract final class CleerPdf {
           pw.Padding(padding: const pw.EdgeInsets.all(24), child: pw.Center(child: pw.Text(tr.noMoneyMovedThisMonth, style: const pw.TextStyle(color: _muted))))
         else
           pw.TableHelper.fromTextArray(
-            headers: [tr.date, tr.description, tr.fee, tr.amount],
+            headers: [tr.date, tr.description, tr.paymentFee, tr.amount],
             data: [
               for (final r in rows) [
                 DateTime.tryParse('${r['at'] ?? ''}') == null ? '—' : DateFormat('d MMM').format(DateTime.parse(r['at'] as String).toUtc().add(const Duration(hours: 1))),

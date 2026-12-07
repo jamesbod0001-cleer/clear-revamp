@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer/ui/agreements/agreement_details/view_model/release_funds_view_model.dart';
@@ -43,7 +44,7 @@ class _ReleaseAuthDialog extends HookConsumerWidget {
           final result = ref.read(releaseFundsViewModelProvider(agreementId));
           if (!result.hasError) { Navigator.pop(context, true); return; }
           error.value = failureText(result.error!); busy.value = false;
-        }, child: busy.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr.releaseFunds))],
+        }, child: busy.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : Text(tr.releaseFunds))],
     ));
   }
 }

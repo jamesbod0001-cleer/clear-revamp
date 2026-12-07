@@ -61,7 +61,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         allowPrinting: false, // actions live in the app bar
         allowSharing: false,
         maxPageWidth: 720,
-        loadingWidget: const Center(child: CircularProgressIndicator()),
+        loadingWidget: const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
         onError: (context, error) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(tr.couldnTBuildThePdfCheck, textAlign: TextAlign.center),
           const SizedBox(height: 12),
@@ -70,31 +70,4 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
       ),
     );
   }
-}
-
-/// "View PDF" + "Download" pair used under receipts and statements.
-class PdfActions extends StatelessWidget {
-  const PdfActions({super.key, required this.title, required this.filename, required this.buildPdf});
-  final String title, filename;
-  final Future<Uint8List> Function() buildPdf;
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        Expanded(child: SizedBox(height: 48, child: OutlinedButton.icon(
-          onPressed: () => PdfViewScreen.open(context, title: title, filename: filename, build: buildPdf),
-          icon: PhosphorIcon(PhosphorIconsBold.filePdf, size: 18),
-          label: Text(tr.viewPdf),
-          style: OutlinedButton.styleFrom(foregroundColor: AppColors.secondary, side: const BorderSide(color: AppColors.secondary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-        ))),
-        const SizedBox(width: 8),
-        Expanded(child: SizedBox(height: 48, child: FilledButton.icon(
-          onPressed: () async {
-            try { await CleerPdf.download(await buildPdf(), filename); }
-            catch (_) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.couldnTSaveThePdfTry))); }
-          },
-          icon: PhosphorIcon(PhosphorIconsBold.downloadSimple, size: 18),
-          label: Text(tr.download),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.green1000, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-        ))),
-      ]);
 }

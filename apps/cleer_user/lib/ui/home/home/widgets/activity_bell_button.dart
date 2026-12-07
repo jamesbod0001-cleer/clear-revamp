@@ -5,6 +5,7 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// Gap 02 — Activity was only a tab on tablet/desktop. On mobile this bell
 /// sits in the Home app bar and pushes the existing ActivityTimelineRoute.
@@ -29,9 +30,9 @@ class ActivityBellButton extends ConsumerWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
                 color: context.color.white,
-                border: Border.all(color: const Color(0xFFE6E8EB)),
+                border: Border.all(color: AppColors.border),
               ),
-              child: const Center(child: PhosphorIcon(PhosphorIconsRegular.bell, size: 21, color: Color(0xFF1C211C))),
+              child: const Center(child: PhosphorIcon(PhosphorIconsRegular.bell, size: 21, color: AppColors.grey1000)),
             ),
             if (unread > 0)
               Positioned(

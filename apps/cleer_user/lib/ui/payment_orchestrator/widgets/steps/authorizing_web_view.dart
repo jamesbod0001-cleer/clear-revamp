@@ -1,8 +1,10 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:gap/gap.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_view_model.dart';
@@ -76,8 +78,16 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
       }
     });
 
-    // Launch the Flutterwave payment gateway using HTML directly
-    html.window.open(widget.url, tr.flutterwavecheckout);
+    // Browsers may block a window that is not opened by a tap, so the page always offers a button too.
+    _openPaymentPage();
+  }
+
+  void _openPaymentPage() {
+    try {
+      html.window.open(widget.url, tr.flutterwavecheckout);
+    } catch (_) {
+      /* Blocked pop-up: the button on the page opens it from a tap. */
+    }
   }
 
   // Helper method so we don't duplicate logic
@@ -145,7 +155,8 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
 
     // Fallback string checks for cancellation
     final lowerUrl = url.toLowerCase();
-    if (lowerUrl.contains('status=cancelled') ||
+    if (lowerUrl.contains('status=failed') ||
+        lowerUrl.contains('status=cancelled') ||
         lowerUrl.contains('payment+cancelled') ||
         lowerUrl.contains('cancelled+by+the+customer')) {
       debugPrint('Explicit cancellation detected in URL string. Cancelling transaction...');
@@ -197,14 +208,45 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
     // Web Layout UI
     if (kIsWeb) {
       return Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircularProgressIndicator(),
-              Gap(Dimens.spacing.sp16),
-              Text(tr.pleaseCompleteYourPaymentInThe),
-            ],
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Padding(
+                padding: Dimens.mobile.edgeInsetsScreenHorizontal,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                    Gap(Dimens.spacing.sp16),
+                    Text(
+                      tr.payCardWebInstruction,
+                      textAlign: TextAlign.center,
+                    ),
+                    Gap(Dimens.spacing.sp24),
+                    PrimaryButton(
+                      onPressed: _openPaymentPage,
+                      child: Text(tr.payOpenSecurePage),
+                    ),
+                    Gap(Dimens.spacing.sp12),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: context.color.grey800,
+                        minimumSize: Size(double.infinity, Dimens.size.s48),
+                      ),
+                      onPressed: _triggerVerification,
+                      child: Text(tr.payIvePaidCheckNow),
+                    ),
+                    Gap(Dimens.spacing.sp12),
+                    TextButton(
+                      onPressed: _handleCancellation,
+                      child: Text(tr.cancelTryAgain),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       );

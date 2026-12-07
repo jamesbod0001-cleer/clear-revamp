@@ -1,5 +1,6 @@
 // Business tools for signed-in sellers. Same look as the prototype screens, but every figure is the seller's own
 // data. Tools Cleer can't run yet are not shown to signed-in sellers at all.
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -7,13 +8,16 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer/ui/business/tools/biz_mode.dart';
 import 'package:cleer/ui/business/tools/proto_kit.dart';
+import 'package:cleer/ui/business/tools/staff_tools.dart' show LoadFailedNote, nigerianNational;
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider, storefrontRepositoryProvider;
+import 'package:cleer_core/cleer_core.dart' show NotFound;
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 /// Autopilot rules the backend runs today: (read action, write action, title, description).
 List<(String, String, String, String)> realRules() => [
@@ -271,8 +275,11 @@ class RealTodayScreen extends ConsumerWidget {
 final _customersProvider = FutureProvider.autoDispose<(Map<String, dynamic>?, Map<String, dynamic>?)>((ref) async {
   final repo = ref.watch(storefrontRepositoryProvider);
   final c = await repo.action('storefrontCustomers');
+  // Only "no shop yet" is an empty state. Any other failure is shown as one, with a way to try again.
+  final customers = c.fold<Map<String, dynamic>?>((m) => m, (e) => e is NotFound || failureCode(e) == 'NOT_FOUND' ? null : throw e);
+  if (customers == null) return (null, null);
   final f = await repo.action('storefrontSalesFunnel');
-  return (c.fold((m) => m, (_) => null), f.fold((m) => m, (_) => null));
+  return (customers, f.fold((m) => m, (_) => null));
 });
 
 typedef WarmLead = ({String id, String firstName, String listingTitle, String reason, DateTime? at});
@@ -299,8 +306,8 @@ String _leadAgo(DateTime? t) {
 }
 
 /// Warm leads with a once-a-week reminder each. Names are first names only; Cleer sends the reminder.
-class _WarmLeads extends HookConsumerWidget {
-  const _WarmLeads();
+class WarmLeadsCard extends HookConsumerWidget {
+  const WarmLeadsCard({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final leads = ref.watch(warmLeadsProvider);
@@ -330,7 +337,7 @@ class _WarmLeads extends HookConsumerWidget {
         const SizedBox(height: 4),
         Text('People who started buying, asked about or wanted one of your items back, and haven’t bought yet.', style: pt(12, c: PC.slate, h: 1.4)),
         const SizedBox(height: 10),
-        if (leads.isLoading && !leads.hasValue) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
+        if (leads.isLoading && !leads.hasValue) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(color: AppColors.secondary))),
         if (leads.hasError)
           TextButton(
             onPressed: () => ref.invalidate(warmLeadsProvider),
@@ -374,8 +381,9 @@ class RealCustomersScreen extends ConsumerWidget {
           ]),
         );
     return PScreen(title: 'Customers', children: [
-      if (data.isLoading && !data.hasValue) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-      if (data.hasValue && c == null) const PNote(tone: PTone.grey, body: 'Customers appear here once you have a storefront and completed shop orders.'),
+      if (data.isLoading && !data.hasValue) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.secondary))),
+      if (data.hasError && !data.isLoading) LoadFailedNote(error: data.error!, onRetry: () => ref.invalidate(_customersProvider)),
+      if (data.hasValue && !data.hasError && c == null) const PNote(tone: PTone.grey, body: 'Customers appear here once you have a storefront and completed shop orders.'),
       if (c != null) ...[
         PBox(
           padding: const EdgeInsets.all(16),
@@ -394,11 +402,16 @@ class RealCustomersScreen extends ConsumerWidget {
               Row(children: [stat(n(f['checkouts']), 'Started'), stat(n(f['funded']), 'Paid'), stat(n(f['awaitingPayment']), 'Not paid yet')]),
             ]),
           ),
-        const _WarmLeads(),
+        const WarmLeadsCard(),
       ],
       Text('Built from your Cleer deals. Sellers see first names only, never numbers. Cleer sends reminders for you, at most once a week each, and buyers can turn shop reminders off.', style: pt(12, c: PC.mute, h: 1.45)),
     ]);
   }
+}
+
+String _monthYear(String date) {
+  final d = DateTime.tryParse(date);
+  return d == null ? date : DateFormat('MMMM yyyy').format(d);
 }
 
 class RealCheckBuyerScreen extends HookConsumerWidget {
@@ -411,8 +424,8 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
     final error = useState<String?>(null);
     useListenable(phone);
     final digits = phone.text.replaceAll(RegExp(r'\D'), '');
-    final national = digits.startsWith('234') ? digits.substring(3) : digits.replaceFirst(RegExp(r'^0'), '');
-    final validPhone = national.length == 10;
+    final national = nigerianNational(phone.text);
+    final validPhone = national != null;
     Future<void> check() async {
       if (busy.value || !validPhone) return;
       final requested = phone.text;
@@ -420,7 +433,7 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
       error.value = null;
       result.value = null;
       try {
-        final r = await runGrowth(ref.read(growthRepositoryProvider), 'lookupRecipient', {'phone': digits});
+        final r = await runGrowth(ref.read(growthRepositoryProvider), 'lookupRecipient', {'phone': '0$national'});
         if (context.mounted && phone.text == requested) {
           result.value = r is Map ? Map<String, dynamic>.from(r) : {'found': false};
         }
@@ -442,8 +455,8 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
         TextField(
           controller: phone,
           keyboardType: TextInputType.phone,
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(16)],
-          decoration: const InputDecoration(labelText: 'Buyer’s phone number', hintText: '0803 000 0000'),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(18)],
+          decoration: InputDecoration(labelText: 'Buyer’s phone number', hintText: '0803 000 0000', errorText: !validPhone && digits.length >= 11 ? tr.phoneNumberNotValid : null),
           onChanged: (_) {
             result.value = null;
             error.value = null;
@@ -461,7 +474,7 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${r['name'] ?? ''}', style: pt(14, w: w6)),
-                  if (r['memberSince'] != null) Text('On Cleer since ${r['memberSince']}', style: pt(13, c: PC.slate)),
+                  if (r['memberSince'] != null) Text('On Cleer since ${_monthYear('${r['memberSince']}')}', style: pt(13, c: PC.slate)),
                 ]),
               ),
               Container(

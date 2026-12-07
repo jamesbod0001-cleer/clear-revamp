@@ -10,7 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class ReleaseFundsBottomSheet extends ConsumerWidget {
@@ -24,29 +25,26 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final fmt = NumberFormat('#,###.##');
+    // The seller's first name, as on the rest of the deal page.
+    final sellerName = (agreement.recipientName ?? agreement.recipient?.firstName ?? '').trim();
+    final seller = sellerName.isEmpty ? l10n.theVendor : sellerName.split(' ').first;
 
-    late String title, subtitle, body, actionText;
-    if (agreement.category == .physicalGoods) {
-      title = "${l10n.releaseFunds}?";
-      subtitle = l10n.releasePhysicalGoodsWarningSubtitle(
-          '${l10n.nairaSign}${fmt.format(agreement.amount)}', agreement.recipient?.fullName ?? l10n.theVendor);
-      body = l10n.releasePhysicalGoodsWarningBody;
-      actionText = l10n.releaseFunds;
-    } else if (agreement.disbursementType == .milestones) {
+    // (title and button, who gets how much, the one rule)
+    late String title, receives, body;
+    if (agreement.disbursementType == .milestones && agreement.category != .physicalGoods) {
       final milestones = ref.watch(agreementMilestonesProvider(agreement.id!)).value ?? [];
       final milestone = milestones.firstWhereOrNull((m) => m.id == agreement.activeMilestoneId);
-      title = "${l10n.releaseMilestonePaymentTitle(milestone?.order ?? 1)}?";
-      subtitle = l10n.releaseMilestoneWarningSubtitle('${l10n.nairaSign}${fmt.format(milestone?.amount ?? 0)}',
-          agreement.recipient?.fullName ?? l10n.theProvider, milestone?.name ?? l10n.thisMilestone);
-      body = l10n.releaseMilestoneWarningBody;
-      actionText = l10n.releasePayment;
+      title = l10n.releaseMilestonePaymentTitle(milestone?.order ?? 1);
+      // What arrives: the stage amount less the bank transfer charge.
+      final stage = (milestone?.amount ?? 0).toDouble();
+      final arrives = stage - CleerRules.payoutSendCost(stage);
+      receives = l10n.releaseSheetStageReceives(seller, naira(arrives < 0 ? 0 : arrives), milestone?.name ?? l10n.thisMilestone);
+      body = l10n.releaseSheetBodyStage;
     } else {
-      title = "${l10n.releasePayment}?";
-      subtitle = l10n.releaseServiceWarningSubtitle(
-          '${l10n.nairaSign}${fmt.format(agreement.amount)}', agreement.recipient?.fullName ?? l10n.theProvider);
-      body = l10n.releaseServiceWarningBody;
-      actionText = l10n.releasePayment;
+      title = l10n.releaseFunds;
+      // What the seller really gets: the item price less any part of the payment fee they bear.
+      receives = l10n.releaseSheetReceives(seller, naira(agreement.breakdown.sellerReceives));
+      body = agreement.category == .physicalGoods ? l10n.releaseSheetBodyGoods : l10n.releaseSheetBodyService;
     }
 
     final dest = agreement.payoutDestination;
@@ -61,11 +59,13 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
         StatusCircleIcon(type: .unknown),
         Gap(Dimens.spacing.sp24),
         Text(title, style: context.typo.headlineSmall),
+        Gap(Dimens.spacing.sp8),
+        Text(body, style: context.typo.bodyMedium.copyWith(color: context.color.grey800, fontWeight: AppFontWeights.regular)),
         Gap(Dimens.spacing.sp16),
-        Text(subtitle, style: context.typo.bodyMedium.copyWith(color: context.color.grey800, fontWeight: AppFontWeights.regular)),
+        Text(receives, key: const ValueKey('release-receives'), style: context.typo.titleMedium.copyWith(color: AppColors.secondary)),
         // NEW (gap 10): show exactly where the money goes before an irreversible action.
         if (dest != null) ...[
-          Gap(Dimens.spacing.sp16),
+          Gap(Dimens.spacing.sp12),
           Container(
             padding: EdgeInsets.all(Dimens.padding.p12),
             decoration: BoxDecoration(
@@ -91,15 +91,13 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
             ]),
           ),
         ],
-        Gap(Dimens.spacing.sp16),
-        Text(body, style: context.typo.bodyMedium.copyWith(color: context.color.grey800, fontWeight: AppFontWeights.regular)),
         Gap(Dimens.spacing.sp24),
         PrimaryButton(
           onPressed: () async {
             if (!await confirmReleaseAuthentication(context, ref, agreement.id!) || !context.mounted) return;
             context.pop();
           },
-          child: Text(actionText),
+          child: Text(title),
         ),
         Gap(Dimens.spacing.sp12),
         TextButton(onPressed: () => context.pop(), child: Text(l10n.cancel)),

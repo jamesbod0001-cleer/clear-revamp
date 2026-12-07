@@ -57,7 +57,7 @@ class UserProfile extends _$UserProfile {
     if (ref.mounted) attachLiveRefresh(ref, () async {
       final value = (await repository.getUser(userId)).getOrThrow();
       if (ref.mounted) state = AsyncData(value);
-    }, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 

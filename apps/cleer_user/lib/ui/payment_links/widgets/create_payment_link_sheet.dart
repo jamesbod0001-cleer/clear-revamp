@@ -1,3 +1,4 @@
+import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
@@ -31,10 +32,23 @@ class CreatePaymentLinkSheet extends HookConsumerWidget {
     final open = useState(false);
     final monthlyRetainer = useState(startAsMonthlyRetainer);
     final busy = useState(false);
+    // Product or service decides how the buyer's money is protected. Until the seller picks, it follows the
+    // "buyer enters the amount" switch, which is for services, tips or deposits.
+    final pickedKind = useState<String?>(null);
+    final kind = monthlyRetainer.value ? 'service_work' : pickedKind.value ?? (open.value ? 'service_work' : 'physical_goods');
+    final courier = useState(false);
+    final pickup = useMemoized(GlobalKey<DeliveryAddressFormState>.new);
+    final pickupReady = useState(false);
+    final weight = useTextEditingController();
+    useListenable(weight);
     useListenable(title);
     useListenable(amount);
     final value = double.tryParse(amount.text.replaceAll(',', '')) ?? 0;
-    final ok = title.text.trim().length >= 3 && (open.value || (value.isFinite && value >= 100));
+    final kg = double.tryParse(weight.text);
+    // Courier needs a fixed price for goods, where to collect from and the packed weight.
+    final canCourier = !open.value && !monthlyRetainer.value && kind == 'physical_goods';
+    final courierOk = !courier.value || !canCourier || (pickupReady.value && kg != null && kg >= 0.1 && kg <= 50);
+    final ok = title.text.trim().length >= 3 && (open.value || (value.isFinite && value >= 100)) && courierOk;
 
     return SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(tr.newPaymentLink, style: context.typo.headlineSmall),
@@ -60,6 +74,20 @@ class CreatePaymentLinkSheet extends HookConsumerWidget {
         title: Text(tr.businessMonthlyRetainer),
         subtitle: Text(tr.businessRetainerSellerHelp),
       ),
+      const Gap(8),
+      Text(tr.paymentLinkKindQuestion, style: context.typo.labelMedium),
+      const Gap(6),
+      SegmentedButton<String>(
+        key: const ValueKey('payment-link-kind'),
+        segments: [
+          ButtonSegment(value: 'physical_goods', label: Text(tr.product)),
+          ButtonSegment(value: 'service_work', label: Text(tr.service)),
+        ],
+        selected: {kind},
+        onSelectionChanged: busy.value || monthlyRetainer.value ? null : (v) => pickedKind.value = v.first,
+      ),
+      const Gap(4),
+      Text(kind == 'physical_goods' ? tr.paymentLinkKindProductHelp : tr.paymentLinkKindServiceHelp, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
       if (!open.value) ...[
         const Gap(8),
         CustomTextFormField(
@@ -68,6 +96,26 @@ class CreatePaymentLinkSheet extends HookConsumerWidget {
           textInputType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
+      ],
+      if (canCourier) ...[
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          value: courier.value,
+          onChanged: busy.value ? null : (v) => courier.value = v,
+          title: Text(tr.linkCourierToggle),
+          subtitle: Text(tr.linkCourierHelp),
+        ),
+        if (courier.value) ...[
+          Text(tr.offerCourierSheetHelp, style: context.typo.bodySmall),
+          const Gap(8),
+          DeliveryAddressForm(key: pickup, nameLabel: tr.shopPickupName, onChanged: () => pickupReady.value = pickup.currentState?.place != null),
+          TextField(
+            controller: weight,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+            decoration: InputDecoration(labelText: tr.listingWeightKg, helperText: tr.listingWeightHelp),
+          ),
+        ],
       ],
       const Gap(20),
       FilledButton(
@@ -80,6 +128,8 @@ class CreatePaymentLinkSheet extends HookConsumerWidget {
                     title: title.text.trim(),
                     amount: open.value ? null : value,
                     monthlyRetainer: monthlyRetainer.value,
+                    category: kind,
+                    courier: courier.value && canCourier ? {'pickup': pickup.currentState!.place, 'weightKg': kg} : null,
                   );
                   if (!context.mounted) return;
                   context.pop();

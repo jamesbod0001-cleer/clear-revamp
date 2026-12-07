@@ -2,6 +2,7 @@ import 'package:cleer/ui/auth/log_out/view_model/log_out_view_model.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -39,6 +40,8 @@ class LogOutButton extends ConsumerWidget {
       );
     }
 
+    // This variant sits on the navy side rail, where the theme's dark red cannot be read.
+    const onRail = AppColors.cFFF2C4CF;
     return Material(
       color: context.color.transparent,
       child: InkWell(
@@ -57,7 +60,7 @@ class LogOutButton extends ConsumerWidget {
               // Icon
               PhosphorIcon(
                 PhosphorIconsDuotone.signOut,
-                color: context.color.error,
+                color: onRail,
                 size: Dimens.size.s20,
               ),
               Gap(
@@ -72,7 +75,7 @@ class LogOutButton extends ConsumerWidget {
                       (width >= Breakpoints.desktop
                               ? context.typo.bodyMedium
                               : context.typo.bodySmall)
-                          .copyWith(color: context.color.error),
+                          .copyWith(color: onRail),
                 ),
               ),
             ],

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_auth_cognito/amplify_auth_cognito.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/data/countries.dart';
@@ -261,29 +262,39 @@ class TrustedLinkError implements Exception {
 }
 
 // ---------------- F7 receipts + statements ----------------
-final receiptProvider = FutureProvider.family<Map<String, dynamic>, String>(
-  (ref, agreementId) async => _map(
-    await runGrowth(ref.watch(growthRepositoryProvider), 'receipt', {
-      'agreementId': agreementId,
-    }),
-  ),
-);
+// Money records belong to one account: they are dropped when the screen closes and reloaded when the signed-in user changes.
+final receiptProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, String>((ref, agreementId) async {
+      ref.watch(userProfileProvider.select((p) => p.value?.id));
+      return _map(
+        await runGrowth(ref.watch(growthRepositoryProvider), 'receipt', {
+          'agreementId': agreementId,
+        }),
+      );
+    });
 
 /// month = 'YYYY-MM'
-final statementProvider = FutureProvider.family<Map<String, dynamic>, String>(
-  (ref, month) async => _map(
-    await runGrowth(ref.watch(growthRepositoryProvider), 'statement', {
-      'month': month,
-    }),
-  ),
-);
+final statementProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, String>((ref, month) async {
+      ref.watch(userProfileProvider.select((p) => p.value?.id));
+      return _map(
+        await runGrowth(ref.watch(growthRepositoryProvider), 'statement', {
+          'month': month,
+        }),
+      );
+    });
 
 /// Monthly statement email (on by default). { enabled, email, verified }
-final statementEmailProvider = FutureProvider<Map<String, dynamic>>(
-  (ref) async => _map(
-    await runGrowth(ref.watch(growthRepositoryProvider), 'statementEmailGet'),
-  ),
-);
+final statementEmailProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+      ref.watch(userProfileProvider.select((p) => p.value?.id));
+      return _map(
+        await runGrowth(
+          ref.watch(growthRepositoryProvider),
+          'statementEmailGet',
+        ),
+      );
+    });
 
 Future<void> setStatementEmail(WidgetRef ref, bool enabled) async {
   await runGrowth(ref.read(growthRepositoryProvider), 'statementEmailSet', {

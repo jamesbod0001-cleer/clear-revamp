@@ -10,7 +10,6 @@ import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer/utils/riverpod_extensions.dart';
 import 'package:cleer_core/models/agreement/agreement.dart';
 import 'package:cleer_core/models/agreement/agreement_enums.dart';
-import 'package:cleer_core/models/physical_delivery_context/physical_delivery_context_enums.dart';
 import 'package:cleer_core/models/paginated_list/paginated_list.dart';
 import 'package:cleer_core/models/status_history/status_history.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -56,7 +55,10 @@ class UserOngoingAgreements extends _$UserOngoingAgreements {
     if (ref.mounted) _liveRefresh = attachLiveRefresh(ref, () async {
       final value = (await repository.getUserOngoingAgreements()).getOrThrow();
       if (ref.mounted) state = AsyncData(_sort(value));
-    }, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, onError: (e, st) {
+      // A failed background re-read keeps the last good list on screen; the next re-read tries again.
+      if (ref.mounted && !state.hasValue) state = AsyncError(e, st);
+    });
     return _sort(result.getOrThrow());
   }
 
@@ -76,22 +78,6 @@ class UserOngoingAgreements extends _$UserOngoingAgreements {
   // Helpers to keep build() clean
   List<Agreement> _sort(List<Agreement> list) =>
       [...list]..sort((a, b) => (b.createdAt ?? DateTime(1970)).compareTo(a.createdAt ?? DateTime(1970)));
-
-  bool _isOngoing(AgreementStatus? s) => const [
-    AgreementStatus.awaitingFunding,
-    AgreementStatus.awaitingRecipient,
-    AgreementStatus.funded,
-    AgreementStatus.inProgress,
-    AgreementStatus.readyForRelease,
-    AgreementStatus.processingRelease,
-    AgreementStatus.disputed,
-  ].contains(s);
-
-  bool _isTerminal(AgreementStatus? s) => const [
-    AgreementStatus.released,
-    AgreementStatus.rejected,
-    AgreementStatus.cancelled,
-  ].contains(s);
 }
 
 @Riverpod(keepAlive: true, retry: noRetry)
@@ -131,7 +117,7 @@ class UserCompletedAgreements extends _$UserCompletedAgreements {
       state = AsyncData(fresh.copyWith(items: byId.values.toList(),
         hasNextPage: current?.hasNextPage == true || fresh.hasNextPage,
         nextRequest: current?.nextRequest ?? fresh.nextRequest));
-    }, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 
@@ -257,7 +243,7 @@ class AgreementDetails extends _$AgreementDetails {
     if (ref.mounted) _liveRefresh = attachLiveRefresh(ref, () async {
       final value = (await repository.getAgreement(agreementId)).getOrThrow();
       if (ref.mounted) state = AsyncData(value);
-    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     return result.getOrThrow();
   }
 
@@ -289,40 +275,10 @@ List<Agreement> needsActionAgreements(Ref ref) {
         pendingAgreementNeedsAction(agreement, currentUser?.id) ||
         (agreement.status == AgreementStatus.readyForRelease && isSender);
 
-    // 2. Nested states when the agreement is IN_PROGRESS
-    if (agreement.status == AgreementStatus.inProgress) {
-      // --- Physical Goods ---
-      if (agreement.category == AgreementCategory.physicalGoods &&
-          agreement.physicalDeliveryContext != null) {
-        final deliveryStatus = agreement.physicalDeliveryContext!.status;
-        if (isRecipient &&
-            (deliveryStatus ==
-                    PhysicalDeliveryContextStatus.awaitingPackaging ||
-                deliveryStatus ==
-                    PhysicalDeliveryContextStatus.awaitingDispatch)) {
-          needsAction = true;
-        } else if (isSender &&
-            deliveryStatus ==
-                PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement) {
-          needsAction = true;
-        }
-      }
-      // --- Services & Works (One-Time & Milestones) ---
-      else if (agreement.category.isService) {
-        if (agreement.disbursementType == DisbursementType.oneTime) {
-          // One-Time: Vendor needs to do the work and mark it complete
-          if (isRecipient) needsAction = true;
-        } else if (agreement.disbursementType == DisbursementType.milestones) {
-          // Milestones: Cleanly check our denormalized NoSQL field!
-          final activeStatus = agreement.activeMilestoneStatus;
-          if (isRecipient && activeStatus == 'IN_PROGRESS') {
-            needsAction = true; // Vendor needs to submit active milestone
-          } else if (isSender && activeStatus == 'READY_FOR_RELEASE') {
-            needsAction =
-                true; // Client needs to approve active milestone payment
-          }
-        }
-      }
+    // 2. Nested states once the money is held
+    final sellerActs = paidAgreementSellerActs(agreement);
+    if (sellerActs != null && (sellerActs ? isRecipient : isSender)) {
+      needsAction = true;
     }
 
     return needsAction;
@@ -343,40 +299,10 @@ List<Agreement> awaitingOtherPartyAgreements(Ref ref) {
         pendingAgreementAwaitsOtherParty(agreement, currentUser?.id) ||
         (agreement.status == AgreementStatus.readyForRelease && isRecipient);
 
-    // 2. Nested states when the agreement is IN_PROGRESS
-    if (agreement.status == AgreementStatus.inProgress) {
-      // --- Physical Goods ---
-      if (agreement.category == AgreementCategory.physicalGoods &&
-          agreement.physicalDeliveryContext != null) {
-        final deliveryStatus = agreement.physicalDeliveryContext!.status;
-        if (isSender &&
-            (deliveryStatus ==
-                    PhysicalDeliveryContextStatus.awaitingPackaging ||
-                deliveryStatus ==
-                    PhysicalDeliveryContextStatus.awaitingDispatch)) {
-          isAwaiting = true;
-        } else if (isRecipient &&
-            deliveryStatus ==
-                PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement) {
-          isAwaiting = true;
-        }
-      }
-      // --- Services & Works (One-Time & Milestones) ---
-      else if (agreement.category.isService) {
-        if (agreement.disbursementType == DisbursementType.oneTime) {
-          // One-Time: Client is waiting for Vendor to finish work
-          if (isSender) isAwaiting = true;
-        } else if (agreement.disbursementType == DisbursementType.milestones) {
-          // Milestones: Cleanly check our denormalized NoSQL field!
-          final activeStatus = agreement.activeMilestoneStatus;
-          if (isSender && activeStatus == 'IN_PROGRESS') {
-            isAwaiting =
-                true; // Client waiting for Vendor to finish active milestone
-          } else if (isRecipient && activeStatus == 'READY_FOR_RELEASE') {
-            isAwaiting = true; // Vendor waiting for Client to release funds
-          }
-        }
-      }
+    // 2. Nested states once the money is held
+    final sellerActs = paidAgreementSellerActs(agreement);
+    if (sellerActs != null && (sellerActs ? isSender : isRecipient)) {
+      isAwaiting = true;
     }
 
     return isAwaiting;

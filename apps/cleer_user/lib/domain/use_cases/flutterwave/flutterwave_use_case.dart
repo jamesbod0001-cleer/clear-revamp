@@ -166,9 +166,10 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
     }
     final customerId = customerIdResult.getOrThrow();
 
-    // Calculate fee breakdown
+    // The buyer sends the deal amount plus their share of the payment fee: the same total as by card, and the
+    // one the server requires (anything else is refused as PRICE_CHANGED).
     final cleerFee = FeeCalculator.calculateCleerFee(agreement.amount);
-    final chargeAmount = FeeCalculator.calculateChargeAmount(agreement.amount);
+    final chargeAmount = agreement.breakdown.buyerTotal;
 
     _log.info('Attempting to create virtual account');
     final createVirtualAccountResult = await _flutterwaveRepository
@@ -186,7 +187,7 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
             // Derive gatewayFee from the gross amount Flutterwave returned
             final gatewayFee = (virtualAccount.amount > chargeAmount)
                 ? virtualAccount.amount - chargeAmount
-                : FeeCalculator.calculateGatewayFee(chargeAmount);
+                : FeeCalculator.calculateGatewayFee(agreement.amount);
         _log.info('Successfully created virtual account');
         final transactionResult = await _transactionRepository
             .createTransaction(
@@ -195,7 +196,7 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
             paymentMethodType: PaymentMethodType.bankTransfer,
             reference: virtualAccount.reference,
             flutterwaveId: virtualAccount.id,
-            amount: chargeAmount,  // Base requested: ₦10,000 (matches settlement & webhook)
+            amount: chargeAmount,  // What the buyer sends: deal amount + their payment fee
             cleerFee: cleerFee,    // ₦0
             gatewayFee: gatewayFee,// ₦200 (exact fee added by Flutterwave)
             status: .pending,
@@ -219,11 +220,15 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
     );
   }
 
-  Future<ResultDart<Charge, DataFailure>> startHostedCheckout(Agreement agreement) async {
+  /// [expectedTotal] is the total the buyer reviewed: the server refuses if the deal's price changed meanwhile.
+  /// [foreignCard] adds the higher fee for a card issued outside Nigeria, which the buyer pays.
+  Future<ResultDart<Charge, DataFailure>> startHostedCheckout(Agreement agreement, {double? expectedTotal, bool foreignCard = false}) async {
     try {
       final checkout = await sendClientWriteForResult(Amplify.API, 'startHostedCheckout', {
         'agreementId': agreement.id,
         'redirectUrl': _getPaymentRedirectUrl(),
+        'expectedTotal': ?expectedTotal,
+        if (foreignCard) 'foreignCard': true,
       });
       return Success(Charge(
         id: checkout['id'] as String,
@@ -264,10 +269,10 @@ class FlutterwaveUseCase extends _$FlutterwaveUseCase {
     }
     final customerId = customerIdResult.getOrThrow();
 
-    // Calculate fee breakdown
+    // USSD and OPay collect the same total as card and bank transfer: deal amount + the buyer's payment fee.
     final cleerFee = FeeCalculator.calculateCleerFee(agreement.amount);
-    final chargeAmount = FeeCalculator.calculateChargeAmount(agreement.amount);
-    final gatewayFee = FeeCalculator.calculateGatewayFee(chargeAmount);
+    final chargeAmount = agreement.breakdown.buyerTotal;
+    final gatewayFee = FeeCalculator.calculateGatewayFee(agreement.amount);
 
     _log.info('Attempting to create charge');
 

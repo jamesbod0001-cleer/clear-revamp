@@ -3,42 +3,44 @@
 import 'dart:math' as math;
 
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/widgets/on_navy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 abstract final class PC {
-  static const navy = Color(0xFF030551);
-  static const mint = Color(0xFF60E491);
-  static const ink = Color(0xFF1C211C);
-  static const slate = Color(0xFF4E6A98);
-  static const mute = Color(0xFF7A8BAF);
-  static const line = Color(0xFFE1E5EC);
-  static const line2 = Color(0xFFC2CBDE);
-  static const chip = Color(0xFFE9ECF2);
-  static const soft = Color(0xFFF2F4F8);
-  static const hair = Color(0xFFF0F2F6);
-  static const page = Color(0xFFFAFAFA);
-  static const greenBg = Color(0xFFE3F8EB);
-  static const green = Color(0xFF1F8A4C);
-  static const greenInk = Color(0xFF04190C);
-  static const greenText = Color(0xFF1F5A36);
-  static const redBg = Color(0xFFFDECEA);
-  static const redLine = Color(0xFFF3B8B1);
-  static const red = Color(0xFFB3261E);
-  static const redInk = Color(0xFF5E140F);
-  static const redText = Color(0xFF7A2A22);
-  static const amberBg = Color(0xFFFFF6E0);
-  static const amberLine = Color(0xFFF2D48A);
-  static const amber = Color(0xFF9A6A00);
-  static const amberInk = Color(0xFF5C4300);
-  static const blueBg = Color(0xFFE6EEFB);
-  static const blue = Color(0xFF365287);
-  static const blueInk = Color(0xFF24406F);
-  static const navySub = Color(0xFFA3B1CC);
-  static const navyText = Color(0xFFC2CBDE);
-  static const sky = Color(0xFFC0DFFF);
-  static const peach = Color(0xFFFFE7C2);
-  static const dash = Color(0xFF9AAAC8);
+  static const navy = AppColors.secondary;
+  static const mint = AppColors.primary;
+  static const ink = AppColors.grey1000;
+  static const slate = AppColors.blue600;
+  static const mute = AppColors.blue500;
+  static const line = AppColors.blue100;
+  static const line2 = AppColors.blue200;
+  static const chip = AppColors.border;
+  static const soft = AppColors.grayComponent;
+  static const hair = AppColors.surfaceSoft;
+  static const page = AppColors.background;
+  static const greenBg = AppColors.green100;
+  static const green = AppColors.green700;
+  static const greenInk = AppColors.green1000;
+  static const greenText = AppColors.green850;
+  static const redBg = AppColors.errorLight;
+  static const redLine = AppColors.redBorder;
+  static const red = AppColors.error;
+  static const redInk = AppColors.error;
+  static const redText = AppColors.error;
+  static const amberBg = AppColors.amberTint;
+  static const amberLine = AppColors.goldTint;
+  static const amber = AppColors.amberStrong;
+  static const amberInk = AppColors.warning;
+  static const blueBg = AppColors.infoLight;
+  static const blue = AppColors.blue700;
+  static const blueInk = AppColors.blue800;
+  static const navySub = AppColors.blue300;
+  static const navyText = AppColors.blue200;
+  static const sky = AppColors.primaryBlueLight;
+  static const peach = AppColors.goldTint;
+  static const dash = AppColors.blue300;
 }
 
 /// Text style by pixel size, like the prototype's inline styles. Letter spacing is given in em.
@@ -232,7 +234,7 @@ class PBtn extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, fg, border) = switch (kind) {
       PBtnKind.mint => (PC.mint, PC.greenInk, null),
-      PBtnKind.mintBusy => (const Color(0xFFC9F3D8), PC.greenInk, null),
+      PBtnKind.mintBusy => (AppColors.green150, PC.greenInk, null),
       PBtnKind.navy => (PC.navy, PC.page, null),
       PBtnKind.outline => (Colors.transparent, PC.navy, PC.line2),
       PBtnKind.grey => (PC.chip, PC.navy, null),
@@ -328,14 +330,17 @@ class PHero extends StatelessWidget {
       color: PC.navy,
       borderRadius: BorderRadius.circular(radius),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (i, c) in children.indexed) ...[
-          if (i > 0) SizedBox(height: gap),
-          c,
+    // Anything without its own colour (a button, link, icon or spinner) takes one that reads on navy.
+    child: OnNavy(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, c) in children.indexed) ...[
+            if (i > 0) SizedBox(height: gap),
+            c,
+          ],
         ],
-      ],
+      ),
     ),
   );
 }

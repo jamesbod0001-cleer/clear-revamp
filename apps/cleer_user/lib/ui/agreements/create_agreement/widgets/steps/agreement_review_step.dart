@@ -1,21 +1,27 @@
+import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show createCourierProvider;
+import 'package:cleer/ui/storefront/widgets/courier_tiles.dart';
+import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/ui/agreements/create_agreement/widgets/perishable_toggle_tile.dart';
 import 'package:cleer/ui/agreements/create_agreement/widgets/fee_breakdown_card.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
+import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
-import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
+import 'package:cleer/ui/kyc/widgets/limit_gate.dart' hide naira;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class AgreementReviewStep extends HookConsumerWidget {
   const AgreementReviewStep({super.key, required this.type});
@@ -24,6 +30,7 @@ class AgreementReviewStep extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final offline = ref.watch(connectionStatusProvider).maybeWhen(data: (status) => status.isDisconnected, orElse: () => false);
     final l10n = AppLocalizations.of(context)!;
 
     final state = ref.watch(createAgreementViewModelProvider(type));
@@ -153,9 +160,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                                             ),
                                             Gap(Dimens.spacing.sp24),
                                             Text(
-                                              DateFormat(
-                                                'dd/MM/yyyy',
-                                              ).format(milestone.releaseDate!),
+                                              _shortDate(milestone.releaseDate!),
                                               style: context.typo.bodySmall
                                                   .copyWith(
                                                     color:
@@ -181,7 +186,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                                             ),
                                             Gap(Dimens.spacing.sp24),
                                             Text(
-                                              "${l10n.nairaSign}${NumberFormat('#,###.##').format(milestone.amount)}",
+                                              naira(milestone.amount),
                                               style: context.typo.labelMedium,
                                             ),
                                           ],
@@ -199,23 +204,33 @@ class AgreementReviewStep extends HookConsumerWidget {
                   // Prototype summary: white card, one row per fact.
                   if (formData != null)
                     Container(
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E3E4))),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.outline)),
                       child: Column(children: [
                         for (final (i, r) in <(String, String)>[
                           (type == .send ? tr.reviewSendingTo : tr.reviewRequestingFrom, accountName ?? ''),
                           if (!byPhone) (tr.reviewBank, [bankName, accountNumber].where((x) => x != null && x.isNotEmpty).join(' · ')),
                           (l10n.category, formData.category == null ? '' : formData.category!.label[0] + formData.category!.label.substring(1).toLowerCase()),
+                          if (formData.category == .physicalGoods && formData.goodsDestination != null)
+                            (l10n.delivered, switch (formData.goodsDestination!) {
+                              GoodsDestination.familyOrFriendInNigeria => _checker(l10n, formData.trustedPerson),
+                              GoodsDestination.shippedAbroad => l10n.abroadTo(formData.dropoff?['city'] ?? ''),
+                              GoodsDestination.deliveredInNigeria => l10n.inNigeriaToYou,
+                            }),
+                          if (formData.category == .servicesWork && formData.serviceLocation != null)
+                            (l10n.workLocation, formData.serviceLocation == ServiceLocation.onSiteInNigeria
+                                ? l10n.onSiteCheckedBy(_firstName(l10n, formData.trustedPerson))
+                                : l10n.doneRemotely),
                           (tr.reviewFor, formData.description),
                           (tr.reviewRelease, formData.disbursementType == .milestones ? tr.reviewInStages : tr.reviewOneTime),
-                          if (formData.disbursementType == .oneTime && formData.releaseDate != null) (tr.reviewExpected, DateFormat('EEE, d MMM yyyy').format(formData.releaseDate!)),
+                          if (formData.disbursementType == .oneTime && formData.releaseDate != null) (tr.reviewExpected, _shortDate(formData.releaseDate!)),
                         ].indexed)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: Color(0xFFF0F1F3)))),
+                            decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: AppColors.surfaceSoft))),
                             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(r.$1, style: const TextStyle(fontSize: 13, height: 1.3, color: Color(0xFF6D716D))),
+                              Text(r.$1, style: const TextStyle(fontSize: 13, height: 1.3, color: AppColors.grey600)),
                               const Gap(12),
-                              Expanded(child: Text(r.$2, textAlign: TextAlign.end, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.3, color: Color(0xFF1C211C)))),
+                              Expanded(child: Text(r.$2, textAlign: TextAlign.end, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.3, color: AppColors.grey1000))),
                             ]),
                           ),
                       ]),
@@ -228,17 +243,34 @@ class AgreementReviewStep extends HookConsumerWidget {
                         bearer: FeeBearer.values.firstWhere((b) => b.name.toUpperCase() == formData.feeBearer, orElse: () => FeeBearer.sender),
                         onBearerChanged: (b) => viewModel.onFormChanged(formData.copyWith(feeBearer: b.name.toUpperCase())),
                         isRequest: type == AgreementType.request,
+                        delivery: ref.watch(createCourierProvider)?.quote?.total ?? 0,
                       ),
-                      if (formData.category == AgreementCategory.physicalGoods)
+                      // The seller says where a courier collects from. On the buyer's deal the seller prices delivery to the
+                      // address given on the last step when they accept, and the buyer sees the total before paying.
+                      if (formData.category == AgreementCategory.physicalGoods && formData.disbursementType == DisbursementType.oneTime &&
+                          type == AgreementType.request) ...[
+                        const Gap(12),
+                        CreateCourierTile(isBuyer: false, itemTotal: double.parse(formData.amount), recipientPhone: null),
+                      ],
+                      if (formData.category == AgreementCategory.physicalGoods && formData.disbursementType == DisbursementType.oneTime &&
+                          type != AgreementType.request && formData.dropoff != null) ...[
+                        const Gap(12),
+                        _SellerPricesDeliveryNote(abroad: formData.goodsDestination == GoodsDestination.shippedAbroad),
+                      ],
+                      if (formData.category == AgreementCategory.physicalGoods) ...[
+                        const Gap(12),
                         PerishableToggleTile(
                           value: formData.isPerishable,
                           onChanged: (v) => viewModel.onFormChanged(formData.copyWith(isPerishable: v)),
                         ),
+                      ],
                       Gap(Dimens.spacing.sp16),
                       if (!byPhone) TextFormField(
                         initialValue: formData.invitedPhone,
                         keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(labelText: l10n.lockLinkToPhone, helperText: l10n.lockLinkToPhoneHelp),
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        validator: (v) => (v ?? '').trim().isEmpty || lockPhoneE164(v!) != null ? null : l10n.lockPhoneInvalid,
+                        decoration: InputDecoration(labelText: l10n.lockLinkToPhone, helperText: type == AgreementType.send ? l10n.lockLinkToPhoneHelpSend : l10n.lockLinkToPhoneHelp, helperMaxLines: 2, errorMaxLines: 3),
                         onChanged: (v) => viewModel.onFormChanged(formData.copyWith(invitedPhone: v)),
                       ),
                     ],
@@ -255,8 +287,22 @@ class AgreementReviewStep extends HookConsumerWidget {
                   mainAxisAlignment: .end,
                   children: [
                     const Gap(16),
+                    // Prototype: nothing that moves money starts offline. The amount is kept for when the connection returns.
+                    if (offline) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(color: AppColors.surfaceSoft, border: Border.all(color: AppColors.outline), borderRadius: BorderRadius.circular(12)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(l10n.offlineCannotStartPayment, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w700)),
+                          const Gap(3),
+                          Text(l10n.offlineAmountKept, style: context.typo.bodySmall),
+                        ]),
+                      ),
+                      const Gap(12),
+                    ],
                     PrimaryButton(
-                      onPressed: () async {
+                      onPressed: offline ? null : () async {
                         // v5 — account limit (₦10k / ₦1m / ₦20m lifetime). Server re-checks.
                         final amount = double.tryParse(formData?.amount ?? '') ?? 0;
                         if (!await ensureWithinLimit(context, ref, amount)) return;
@@ -265,7 +311,8 @@ class AgreementReviewStep extends HookConsumerWidget {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
                         }
                       },
-                      child: Text(type == .send ? l10n.continueToPayment : tr.sendRequest),
+                      // Nothing is paid here: the deal is created and its link shared; the buyer pays after the seller accepts.
+                      child: Text(type == .send ? tr.createDeal : tr.sendRequest),
                     ),
                     Gap(Dimens.spacing.sp20),
                   ],
@@ -275,6 +322,42 @@ class AgreementReviewStep extends HookConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "Fri, 12 Dec"; the year is added only when it is not this year.
+String _shortDate(DateTime d) => DateFormat(d.year == DateTime.now().year ? 'EEE, d MMM' : 'EEE, d MMM yyyy').format(d);
+
+/// "To Folasade (Mum) · 0802 345 6789": who receives and checks it, as the review shows them.
+String _checker(AppLocalizations l10n, TrustedPersonDraft? tp) {
+  if (tp == null || tp.name.trim().isEmpty) return l10n.familyOrFriendNigeria;
+  final d = tp.phone;
+  final phone = d.length == 10 ? ' · 0${d.substring(0, 3)} ${d.substring(3, 6)} ${d.substring(6)}' : '';
+  return '${l10n.toNamedPerson(tp.name.trim(), relationshipLabel(tp.relationship))}$phone';
+}
+
+String _firstName(AppLocalizations l10n, TrustedPersonDraft? tp) {
+  final t = tp?.name.trim() ?? '';
+  return t.isEmpty ? l10n.yourTrustedPersonCap : t.split(RegExp(r'\s+')).first;
+}
+
+/// On a buyer's deal the seller chooses the courier when they accept; the buyer sees the delivery price before paying.
+class _SellerPricesDeliveryNote extends StatelessWidget {
+  const _SellerPricesDeliveryNote({required this.abroad});
+  final bool abroad;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppColors.surfaceSoft, borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.local_shipping_outlined, size: 20, color: AppColors.grey700),
+        const Gap(10),
+        Expanded(child: Text(abroad ? l10n.sellerPricesDeliveryAbroad : l10n.sellerPricesDelivery, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800))),
+      ]),
     );
   }
 }

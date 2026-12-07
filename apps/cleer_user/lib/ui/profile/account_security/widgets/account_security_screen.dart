@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/auth/widgets/biometric_unlock_tile.dart';
 import 'package:cleer/domain/providers/storage/file_url_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -34,12 +35,11 @@ class AccountSecurityScreen extends HookConsumerWidget {
 
     final uploadProfilePictureCommand = viewModel.uploadProfilePicture;
     useEffect(() {
+      // A failed photo upload says so; closing the picker without choosing is not an error.
       void listener() {
-        if (uploadProfilePictureCommand.errors.value != null) {
-          debugPrint(
-            "Command Error: ${uploadProfilePictureCommand.errors.value?.error}",
-          );
-        }
+        final e = uploadProfilePictureCommand.errors.value?.error;
+        if (e == null || e is CanceledStorageFailure) return;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.profilePhotoUploadFailed)));
       }
 
       uploadProfilePictureCommand.errors.addListener(listener);
@@ -341,7 +341,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
               ref.invalidate(userProfileProvider);
             },
           ),
-          loading: () => Center(child: CircularProgressIndicator()),
+          loading: () => Center(child: CircularProgressIndicator(color: AppColors.secondary)),
         ),
       ),
     );

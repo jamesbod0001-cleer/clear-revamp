@@ -226,7 +226,7 @@ class _DetailsLayout extends StatelessWidget {
                       ),
                       const Spacer(),
                       Text(
-                        tr.stepOf6('1'),
+                        tr.stepOf('1', '4'),
                         style: const TextStyle(color: _muted, fontSize: 13),
                       ),
                     ],
@@ -365,6 +365,10 @@ Widget _label(String t) => Padding(
     ),
   ),
 );
+Widget _error(String t) => Padding(
+  padding: const EdgeInsets.only(top: 6),
+  child: Text(t, style: const TextStyle(fontSize: 12, color: AppColors.error)),
+);
 Widget _hint(String t) => Padding(
   padding: const EdgeInsets.only(top: 6),
   child: Text(t, style: const TextStyle(fontSize: 12, color: _muted)),
@@ -416,7 +420,7 @@ class AbroadDetailsScreen extends HookConsumerWidget {
                 firstName: 'Pending',
                 lastName: 'Verification',
                 phoneNumber: s.e164,
-                email: s.email.trim(),
+                email: s.email.trim().toLowerCase(),
                 otpChannel: s.otpChannelValue,
               ),
             );
@@ -648,7 +652,10 @@ class AbroadDetailsScreen extends HookConsumerWidget {
             ),
           ],
         ),
-        _hint(tr.signupCountryPhoneHint(c.name)),
+        if (s.phone.trim().isNotEmpty && s.e164.isEmpty)
+          _error('That doesn’t look like a ${c.name} number. Enter it without the country code.')
+        else
+          _hint(tr.signupCountryPhoneHint(c.name)),
         const SizedBox(height: 16),
         _label(tr.email),
         TextField(
@@ -660,7 +667,10 @@ class AbroadDetailsScreen extends HookConsumerWidget {
           decoration: _field('you@example.com'),
           onChanged: (v) => n.update((x) => x.copyWith(email: v)),
         ),
-        _hint(tr.signupEmailPurpose),
+        if (s.email.trim().isNotEmpty && !RegExp(r'^\S+@\S+\.\S+$').hasMatch(s.email.trim()))
+          _error('Enter a full email address, like you@example.com.')
+        else
+          _hint(tr.signupEmailPurpose),
         const SizedBox(height: 16),
         SignupDeliverySelector(
           value: s.channel,
@@ -842,7 +852,7 @@ class BankCheckScreen extends HookConsumerWidget {
         if (st == 'STARTING')
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
           ),
         if (st == 'WAITING')
           _note(
@@ -866,9 +876,14 @@ class BankCheckScreen extends HookConsumerWidget {
         if (st == 'MISMATCH') ...[
           _note(
             PhosphorIconsFill.xCircle,
-            tr.isnTInYourNameSo(
-              '${detail.value['senderAccountName'] ?? tr.thatAccount}',
-            ),
+            detail.value['reason'] == 'ACCOUNT_IN_USE'
+                ? tr.bankCheckAccountInUse(
+                    '${detail.value['senderAccountName'] ?? tr.thatAccount}',
+                    '${CleerRules.bankCheckAmount}',
+                  )
+                : tr.isnTInYourNameSo(
+                    '${detail.value['senderAccountName'] ?? tr.thatAccount}',
+                  ),
             AppColors.errorLight,
             AppColors.error,
           ),
@@ -1129,7 +1144,7 @@ class SecureDeviceScreen extends HookConsumerWidget {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
                       )
                     : PhosphorIcon(
                         on.value

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
@@ -74,7 +75,7 @@ class PayoutDestinationScreen extends ConsumerWidget {
                       builder: (BuildContext context) {
                         if (isLoading) {
                           return const Center(
-                            child: CircularProgressIndicator(),
+                            child: CircularProgressIndicator(color: AppColors.secondary),
                           );
                         }
                         if (userPayoutDestinationsState.hasError) {

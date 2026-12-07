@@ -162,7 +162,7 @@ class ReportIssueViewModel extends _$ReportIssueViewModel {
           final index = entry.key + 1;
           final file = entry.value;
           final path =
-              'agreements/${agreement!.id}/disputes/${formData.disputeId}/evidence/${DateTime.now().millisecondsSinceEpoch}_${index}_${file.name}';
+              'disputes/${user.identityId}/${agreement!.id}/${formData.disputeId}/evidence/${DateTime.now().millisecondsSinceEpoch}_${index}_${file.name}';
 
           final uploadResult = await ref
               .read(storageUseCaseProvider.notifier)

@@ -1,3 +1,9 @@
+import 'package:cleer/ui/core/widgets/dead_end.dart';
+import 'package:cleer/ui/core/widgets/request_failure_view.dart';
+import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
+import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart';
+import 'package:cleer_core/utils/fee_calculator.dart';
+import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -40,10 +46,12 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: Text(tr.paymentLinkAppBarTitle(AppConfig.publicHost, handle, slug), style: context.typo.bodySmall), centerTitle: true),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => Center(child: Text(tr.thisLinkIsnTAvailable)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        // A failed load (no signal, a server hiccup) is not a missing link: offer another try, not a scam warning.
+        error: (e, _) => RequestFailureView(error: e, onRetry: () => ref.invalidate(publicPaymentLinkProvider(handle, slug))),
         data: (link) {
-          if (link == null || !link.active) return Center(child: Text(tr.thisLinkIsNoLongerActive));
+          if (link == null) return _LinkDeadEnd(message: tr.thisLinkIsnTAvailable);
+          if (!link.active) return _LinkDeadEnd(message: tr.thisLinkIsNoLongerActive);
           final openAmount = link.amount == null;
           final serviceMonth = DateTime.tryParse('${link.retainerMonth}-01');
           final purposeText = purpose.text.trim();
@@ -63,7 +71,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                   const Gap(12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [Flexible(child: Text(link.seller!.business ?? link.seller!.name, style: context.typo.titleSmall)), if (link.seller!.verified) ...[const Gap(4), PhosphorIcon(PhosphorIconsFill.sealCheck, size: 16, color: context.color.primary)]]),
-                    Text('${link.seller!.completed} completed${link.seller!.trust != null ? tr.trust51794('${link.seller!.trust}') : ''}${link.seller!.verified ? tr.ninVerified58b98 : ''}', style: context.typo.bodySmall),
+                    Text('${link.seller!.rating != null ? '${tr.ratingStarsCount(link.seller!.rating!.toStringAsFixed(1), link.seller!.ratings)} · ' : ''}${link.seller!.completed} completed${link.seller!.trust != null ? tr.trust51794('${link.seller!.trust}') : ''}${link.seller!.verified ? tr.ninVerified58b98 : ''}', style: context.typo.bodySmall),
                   ])),
                 ]),
               ),
@@ -109,6 +117,10 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                 ],
               ]),
             ),
+            if (ok && !openAmount && !link.monthlyRetainer) ...[
+              const Gap(12),
+              PaymentBreakdownCard(breakdown: PaymentBreakdown.of(item: amount.toDouble())),
+            ],
             const Gap(16),
             Container(
               padding: const EdgeInsets.all(16),
@@ -144,10 +156,23 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                       try {
                         if (!link.monthlyRetainer && !await ensureWithinLimit(context, ref, amount)) return;
                         if (!context.mounted) return;
+                        // The link offers courier delivery: the buyer prices it to their address first, and the
+                        // price goes on in the same step that makes the deal.
+                        String? quoteToken;
+                        if (link.deliveryEnabled && !openAmount) {
+                          final me = ref.read(userProfileProvider).value;
+                          final choice = await CustomBottomSheet.show<BuyDeliveryChoice>(
+                            context: context,
+                            child: BuyDeliverySheet(linkId: link.id, itemTotal: amount.toDouble(), buyerName: me == null ? null : '${me.firstName} ${me.lastName}'.trim(), buyerPhone: me?.phoneNumber),
+                          );
+                          if (choice == null || !context.mounted) return;
+                          quoteToken = choice.quote?.quoteToken;
+                        }
                         final id = await createAgreementFromLink(
                           ref.read(growthRepositoryProvider),
                           link.id,
                           amount,
+                          quoteToken: quoteToken,
                           purpose: openAmount ? purposeText : null,
                           retainerMonth: link.retainerMonth,
                         );
@@ -171,7 +196,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
                     : openAmount
                     ? tr.businessSendAmount
                     : ok
-                    ? tr.payIntoEscrow4ec35(fmt.format(amount * 1.02))
+                    ? tr.payIntoEscrow4ec35(fmt.format(PaymentBreakdown.of(item: amount.toDouble()).buyerTotal))
                     : tr.enterAnAmountToPay,
               ),
             ),
@@ -234,4 +259,24 @@ class _RetainerReminderToggle extends HookConsumerWidget {
       ),
     );
   }
+}
+
+/// A link that cannot be paid still gives the visitor somewhere to go.
+class _LinkDeadEnd extends StatelessWidget {
+  const _LinkDeadEnd({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(message, textAlign: TextAlign.center, style: context.typo.titleMedium),
+        const SizedBox(height: 18),
+        DeadEndAction(label: 'Check a seller or link', filled: true, onPressed: () => const ScamCheckRoute().push(context)),
+        const SizedBox(height: 6),
+        const GoToCleerButton(),
+      ]),
+    ),
+  );
 }

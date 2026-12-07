@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// "Start a transaction": clean white cards + Payment link / Refer & earn tiles.
 class QuickActionsSection extends ConsumerWidget {
@@ -14,19 +15,20 @@ class QuickActionsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(tr.startATransactionTitle, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: const Color(0xFF1C211C))),
+      Text(tr.startATransactionTitle, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
       const Gap(12),
       IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: _ActionCard(
               icon: PhosphorIconsBold.arrowUpRight,
-              iconBg: const Color(0xFF60E491),
-              title: tr.sendFundsTitle,
+              iconBg: AppColors.primary,
+              title: tr.paySomeoneTitle,
               subtitle: tr.heldUntilYouConfirmDelivery,
               pill: tr.youReTheBuyer,
-              pillBg: const Color(0xFFEEFDF3),
-              pillFg: const Color(0xFF005833),
+              pillBg: AppColors.successLight,
+              pillFg: AppColors.success,
+              tag: tr.worksFromAbroad,
               onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .send).push(context)),
             ),
           ),
@@ -34,23 +36,21 @@ class QuickActionsSection extends ConsumerWidget {
           Expanded(
             child: _ActionCard(
               icon: PhosphorIconsBold.arrowDownLeft,
-              iconBg: const Color(0xFF62AFFF),
+              iconBg: AppColors.primaryBlue,
               title: tr.requestPaymentTitle,
               subtitle: tr.securedBeforeYouDeliver,
               pill: tr.youReTheSeller,
-              pillBg: const Color(0xFFEBF1FC),
-              pillFg: const Color(0xFF1D3B75),
+              pillBg: AppColors.infoLight,
+              pillFg: AppColors.blue800,
               onTap: () => guestGuard(context, ref, () => CreateAgreementRoute(type: .request).push(context)),
             ),
           ),
         ]),
       ),
       const Gap(12),
-      const AbroadBanner(),
-      const Gap(12),
       Material(
         color: context.color.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE6E8EB))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.border)),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
           child: Row(children: [
@@ -79,24 +79,27 @@ class _Link extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: const Color(0xFFEBF1FC), borderRadius: BorderRadius.circular(12)),
-              child: Center(child: PhosphorIcon(icon, size: 20, color: const Color(0xFF030551))),
+              decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
+              child: Center(child: PhosphorIcon(icon, size: 20, color: AppColors.secondary)),
             ),
             const Gap(6),
             Text(label,
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: context.typo.labelSmall.copyWith(color: const Color(0xFF424742), fontSize: 11, fontWeight: FontWeight.w600, height: 1.2)),
+                style: context.typo.labelSmall.copyWith(color: AppColors.grey800, fontSize: 11, fontWeight: FontWeight.w600, height: 1.2)),
           ]),
         ),
       );
 }
 
 class _ActionCard extends StatelessWidget {
-  const _ActionCard({required this.icon, required this.iconBg, required this.title, required this.subtitle, required this.onTap, this.pill, this.pillBg, this.pillFg});
+  const _ActionCard({required this.icon, required this.iconBg, required this.title, required this.subtitle, required this.onTap, this.pill, this.pillBg, this.pillFg, this.tag});
   final String? pill;
   final Color? pillBg, pillFg;
+
+  /// A second, quiet pill such as "Works from abroad".
+  final String? tag;
   final PhosphorIconData icon;
   final Color iconBg;
   final String title;
@@ -106,7 +109,7 @@ class _ActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: context.color.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE6E8EB))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.border)),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
@@ -117,19 +120,18 @@ class _ActionCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(12)),
-                child: Center(child: PhosphorIcon(icon, color: const Color(0xFF030551), size: 20)),
+                child: Center(child: PhosphorIcon(icon, color: AppColors.secondary, size: 20)),
               ),
               const Gap(14),
-              Text(title, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: const Color(0xFF1C211C))),
+              Text(title, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
               const Gap(3),
-              Text(subtitle, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.45, color: const Color(0xFF6D716D))),
-              if (pill != null) ...[
+              Text(subtitle, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.45, color: AppColors.grey600)),
+              if (pill != null || tag != null) ...[
                 const Gap(14),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(10)),
-                  child: Text(pill!, style: context.typo.labelSmall.copyWith(color: pillFg, fontSize: 11, fontWeight: FontWeight.w600)),
-                ),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  if (pill != null) _Pill(pill!, bg: pillBg ?? AppColors.surfaceSoft, fg: pillFg ?? AppColors.grey800),
+                  if (tag != null) _Pill(tag!, bg: AppColors.surfaceSoft, fg: AppColors.grey800),
+                ]),
               ],
             ]),
           ),
@@ -138,40 +140,14 @@ class _ActionCard extends StatelessWidget {
 }
 
 
-/// Navy banner under the two start cards: the way in for buyers living abroad.
-class AbroadBanner extends StatelessWidget {
-  const AbroadBanner({super.key});
-
+class _Pill extends StatelessWidget {
+  const _Pill(this.text, {required this.bg, required this.fg});
+  final String text;
+  final Color bg, fg;
   @override
-  Widget build(BuildContext context) => Material(
-        color: const Color(0xFF030551),
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => const AbroadBuyingRoute().push(context),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: const Color(0x2E62AFFF), borderRadius: BorderRadius.circular(12)),
-                child: const Center(child: PhosphorIcon(PhosphorIconsDuotone.airplaneTilt, size: 20, color: Color(0xFF62AFFF))),
-              ),
-              const Gap(12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Buying at home from abroad?',
-                      style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: const Color(0xFFFAFAFA))),
-                  const Gap(2),
-                  Text('Send to family in Nigeria, or ship Nigerian goods to you.',
-                      style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: const Color(0xFFC2CBDE))),
-                ]),
-              ),
-              const Gap(12),
-              const PhosphorIcon(PhosphorIconsRegular.caretRight, size: 18, color: Color(0xFFC2CBDE)),
-            ]),
-          ),
-        ),
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+        child: Text(text, style: context.typo.labelSmall.copyWith(color: fg, fontSize: 11, fontWeight: FontWeight.w600)),
       );
 }

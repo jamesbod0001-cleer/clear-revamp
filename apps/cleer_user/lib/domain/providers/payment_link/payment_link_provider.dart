@@ -7,16 +7,19 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'payment_link_provider.g.dart';
 
 class LinkSeller {
-  const LinkSeller({required this.name, required this.verified, this.business, this.trust, this.completed = 0});
+  const LinkSeller({required this.name, required this.verified, this.business, this.trust, this.completed = 0, this.rating, this.ratings = 0});
   final String name;
   final bool verified;
   final String? business;
   final int? trust;
   final int completed;
+  /// Average stars from buyers and sellers they traded with; null until there are 3 ratings.
+  final double? rating;
+  final int ratings;
 }
 
 class PaymentLink {
-  const PaymentLink({required this.id, required this.title, required this.slug, required this.handle, this.amount, this.views = 0, this.paidCount = 0, this.active = true, this.seller, this.monthlyRetainer = false, this.retainerMonth});
+  const PaymentLink({required this.id, required this.title, required this.slug, required this.handle, this.amount, this.views = 0, this.paidCount = 0, this.active = true, this.seller, this.monthlyRetainer = false, this.deliveryEnabled = false, this.retainerMonth});
   final String id;
   final String title;
   final String slug;
@@ -25,15 +28,17 @@ class PaymentLink {
   final int views;
   final int paidCount;
   final bool active, monthlyRetainer;
+  /// The seller offers courier delivery on this link: the buyer prices it to their address before paying.
+  final bool deliveryEnabled;
   final String? retainerMonth;
   final LinkSeller? seller; // public lookup only
   String get url => '${AppConfig.publicBaseUrl}/p/$handle/$slug';
 
   factory PaymentLink.fromJson(Map j) => PaymentLink(
         id: j['id'], title: j['title'], slug: j['slug'], handle: j['handle'], amount: (j['amount'] as num?)?.toDouble(),
-        views: j['views'] ?? 0, paidCount: j['paidCount'] ?? 0, active: j['active'] != false, monthlyRetainer: j['monthlyRetainer'] == true,
+        views: j['views'] ?? 0, paidCount: j['paidCount'] ?? 0, active: j['active'] != false, monthlyRetainer: j['monthlyRetainer'] == true, deliveryEnabled: j['deliveryEnabled'] == true,
         retainerMonth: j['retainerMonth'] as String?,
-        seller: j['seller'] == null ? null : LinkSeller(name: j['seller']['name'], verified: j['seller']['verified'] == true, business: j['seller']['business'], trust: j['seller']['trust'], completed: j['seller']['completed'] ?? 0),
+        seller: j['seller'] == null ? null : LinkSeller(name: j['seller']['name'], verified: j['seller']['verified'] == true, business: j['seller']['business'], trust: j['seller']['trust'], completed: j['seller']['completed'] ?? 0, rating: (j['seller']['rating'] as num?)?.toDouble(), ratings: (j['seller']['ratings'] as num?)?.toInt() ?? 0),
       );
 }
 
@@ -44,10 +49,12 @@ class UserPaymentLinks extends _$UserPaymentLinks {
   Future<List<PaymentLink>> build() async =>
       [for (final j in (await runGrowth(ref.watch(growthRepositoryProvider), 'myPaymentLinks') as List? ?? [])) PaymentLink.fromJson(j)];
 
-  Future<PaymentLink> create({required String title, double? amount, bool monthlyRetainer = false}) async {
+  /// [courier] is a pickup address and packed weight when the link offers courier delivery.
+  /// [category] is physical_goods or service_work: it decides how the buyer's money is protected.
+  Future<PaymentLink> create({required String title, double? amount, bool monthlyRetainer = false, String category = 'physical_goods', Map<String, dynamic>? courier}) async {
     final l = PaymentLink.fromJson(await runGrowth(
       ref.read(growthRepositoryProvider), 'createPaymentLink',
-      {'title': title, 'amount': amount, if (monthlyRetainer) 'monthlyRetainer': true},
+      {'title': title, 'amount': amount, 'category': category, if (monthlyRetainer) 'monthlyRetainer': true, if (courier != null) ...{'deliveryEnabled': true, ...courier}},
     ));
     state = AsyncData([l, ...?state.value]);
     return l;
@@ -73,12 +80,14 @@ Future<String> createAgreementFromLink(
   double amount, {
   String? purpose,
   String? retainerMonth,
+  String? quoteToken,
 }) async {
   final result = await runGrowth(repo, 'createAgreementFromLink', {
     'linkId': linkId,
     'amount': amount,
     'purpose': ?purpose,
     'retainerMonth': ?retainerMonth,
+    'quoteToken': ?quoteToken,
   });
   return (result as Map)['id'] as String;
 }

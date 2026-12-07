@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -5,6 +7,8 @@ import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer_core/models/recipient_resolution/recipient_resolution.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
+import 'package:cleer/ui/agreements/create_agreement/models/create_agreement_prefill.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
 import 'package:command_it/command_it.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -173,6 +177,7 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
       return await result.fold(
         (agreement) {
           _log.info('Agreement initiated successfully');
+          unawaited(_linkToRequest(agreement));
           return currentState.copyWith(
             agreement: agreement,
             // v7: nobody pays until both sides agree. Buyer-created agreements go to the seller first;
@@ -209,6 +214,51 @@ class CreateAgreementViewModel extends _$CreateAgreementViewModel {
       } else {
         state = AsyncValue.data(state.value!.copyWith(formData: formData));
       }
+    }
+  }
+
+  /// "Buying at home from abroad?" is the same Send funds flow with family or a friend in Nigeria set to receive and
+  /// check the goods. The buyer can still change it on the details step.
+  void presetForBuyerAbroad() {
+    final current = state.value;
+    if (current == null || current.buyerAbroad) return;
+    state = AsyncValue.data(
+      current.copyWith(
+        buyerAbroad: true,
+        formData: current.formData.copyWith(
+          goodsDestination: current.formData.goodsDestination ?? GoodsDestination.familyOrFriendInNigeria,
+        ),
+      ),
+    );
+  }
+
+  /// Set once when opened from Find a product ("They have it, set up payment"); null otherwise.
+  CreateAgreementPrefill? prefill;
+
+  /// Fills in the item, the shop's number and "physical goods". The buyer still types the price and checks it all.
+  void applyPrefill(CreateAgreementPrefill p) {
+    final current = state.value;
+    if (current == null || prefill != null) return;
+    prefill = p;
+    state = AsyncValue.data(current.copyWith(
+      formData: current.formData.copyWith(
+        description: p.cleanItem ?? current.formData.description,
+        invitedPhone: p.cleanPhone ?? current.formData.invitedPhone,
+        payToBank: false,
+        category: current.formData.category ?? AgreementCategory.physicalGoods,
+      ),
+    ));
+  }
+
+  /// Links the new deal to the buyer's request, so "not accepted yet" reminders follow it. Best effort: the deal
+  /// itself is already made.
+  Future<void> _linkToRequest(Agreement agreement) async {
+    final p = prefill;
+    if (p?.requestId == null || p?.shopKey == null || agreement.id == null) return;
+    try {
+      await runGrowth(ref.read(growthRepositoryProvider), 'productRequestShop', {'id': p!.requestId, 'shopKey': p.shopKey, 'agreementId': agreement.id});
+    } catch (e) {
+      _log.warn('Could not link the deal to the product request: $e');
     }
   }
 

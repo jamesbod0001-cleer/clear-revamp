@@ -194,8 +194,8 @@ class LoginScreen extends ConsumerWidget {
         if (isLoading)
           const Positioned.fill(
             child: Material(
-              color: Color(0xCCFFFFFF),
-              child: Center(child: CircularProgressIndicator()),
+              color: AppColors.whiteA80,
+              child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
             ),
           ),
       ],

@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class AgreementsScreen extends HookConsumerWidget {
   const AgreementsScreen({super.key});
@@ -70,14 +71,14 @@ class AgreementsScreen extends HookConsumerWidget {
             ? SizedBox(
                 height: Dimens.size.s54,
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(child: Text(l10n.agreements, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -.56, height: 1.3, color: Color(0xFF1C211C)))),
+                  Expanded(child: Text(l10n.agreements, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -.56, height: 1.3, color: AppColors.grey1000))),
                   Material(
-                    color: const Color(0xFF030551),
+                    color: AppColors.secondary,
                     shape: const CircleBorder(),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: () => CreateAgreementRoute(type: AgreementType.send).go(context),
-                      child: const SizedBox(width: 40, height: 40, child: Center(child: PhosphorIcon(PhosphorIconsBold.plus, size: 20, color: Color(0xFF60E491)))),
+                      child: const SizedBox(width: 40, height: 40, child: Center(child: PhosphorIcon(PhosphorIconsBold.plus, size: 20, color: AppColors.primary))),
                     ),
                   ),
                 ]),
@@ -118,7 +119,12 @@ class AgreementsScreen extends HookConsumerWidget {
                   bottom: Dimens.padding.p4,
                 ),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (context.isMobile) ...[const AgreementSearchField(), const SizedBox(height: 16)],
+                  // One search box for both tabs (prototype): it searches ongoing, and every closed page on Completed.
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(constraints: BoxConstraints(maxWidth: context.isMobile ? double.infinity : 420), child: const AgreementSearchField()),
+                  ),
+                  const SizedBox(height: 16),
                   _TabBar(controller: tabController, l10n: l10n),
                 ]),
               ),
@@ -162,20 +168,20 @@ class _TabBar extends ConsumerWidget {
 
     Widget count(String n) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(color: const Color(0xFF030551), borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(10)),
           child: Text(n, style: const TextStyle(fontSize: 11, height: 18 / 11, color: Colors.white)),
         );
     return Container(
       height: 44,
       width: context.isDesktop ? 357 : double.infinity,
-      decoration: BoxDecoration(color: const Color(0xFFF2F3F2), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: AppColors.grayComponent, borderRadius: BorderRadius.circular(10)),
       child: TabBar(
         controller: controller,
         dividerColor: Colors.transparent,
         indicator: BoxDecoration(
           borderRadius: BorderRadius.circular(7),
           color: Colors.white,
-          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 2, offset: Offset(0, 1))],
+          boxShadow: const [BoxShadow(color: AppColors.blackA08, blurRadius: 2, offset: Offset(0, 1))],
         ),
         splashBorderRadius: BorderRadius.circular(7),
         indicatorSize: TabBarIndicatorSize.tab,
@@ -183,8 +189,8 @@ class _TabBar extends ConsumerWidget {
         indicatorPadding: const EdgeInsets.all(4),
         padding: EdgeInsets.zero,
         labelPadding: EdgeInsets.zero,
-        labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF030551)),
-        unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF6D716D)),
+        labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.secondary),
+        unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.grey600),
         tabs: [
           Tab(
             child: Row(

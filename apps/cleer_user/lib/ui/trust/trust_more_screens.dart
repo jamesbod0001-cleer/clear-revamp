@@ -121,7 +121,7 @@ class CleerNumbersScreen extends ConsumerWidget {
     num v(Map<String, dynamic> m, String k) => (m[k] as num?) ?? 0;
     return _page(tr.trustNumbers, [
       numbers.when(
-        loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+        loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.secondary))),
         error: (_, _) => KitBanner(tone: KitTone.bad, text: tr.trustNumbersUnavailable, action: tr.businessRetry, onAction: () => ref.invalidate(cleerNumbersProvider)),
         data: (m) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(

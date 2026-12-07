@@ -52,7 +52,7 @@ class AgreementMilestones extends _$AgreementMilestones {
     if (ref.mounted) attachLiveRefresh(ref, () async {
       final value = (await repository.getMilestonesByAgreement(agreementId)).getOrThrow();
       if (ref.mounted) state = AsyncData(_sort(value));
-    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     return _sort(result.getOrThrow());
   }
 

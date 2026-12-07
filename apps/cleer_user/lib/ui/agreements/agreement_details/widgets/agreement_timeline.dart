@@ -465,7 +465,7 @@ class _StandardTimeline extends ConsumerWidget {
       steps.add(
         Step(
           title: l10n.agreementInitiated,
-          subtitle: l10n.initiatedBy(agreement.initiator!.firstName),
+          subtitle: l10n.initiatedBy((agreement.initiatorName ?? agreement.initiator?.firstName ?? '').split(' ').first),
           state: StepState.completed,
           date: agreement.createdAt,
         ),
@@ -539,7 +539,7 @@ class _StandardTimeline extends ConsumerWidget {
       steps.add(
         Step(
           title: l10n.agreementInitiated,
-          subtitle: l10n.initiatedBy(agreement.initiator!.firstName),
+          subtitle: l10n.initiatedBy((agreement.initiatorName ?? agreement.initiator?.firstName ?? '').split(' ').first),
           state: StepState.completed,
           date: agreement.createdAt,
         ),
@@ -835,7 +835,7 @@ class _PhysicalGoodsTimeline extends HookConsumerWidget {
         microSteps.add(
           Step(
             title: l10n.agreementInitiated,
-            subtitle: l10n.initiatedBy(agreement.initiator!.firstName),
+            subtitle: l10n.initiatedBy((agreement.initiatorName ?? agreement.initiator?.firstName ?? '').split(' ').first),
             state: StepState.completed,
             date: agreement.createdAt,
           ),
@@ -873,7 +873,7 @@ class _PhysicalGoodsTimeline extends HookConsumerWidget {
         microSteps.add(
           Step(
             title: l10n.agreementInitiated,
-            subtitle: l10n.initiatedBy(agreement.initiator!.firstName),
+            subtitle: l10n.initiatedBy((agreement.initiatorName ?? agreement.initiator?.firstName ?? '').split(' ').first),
             state: StepState.completed,
             date: agreement.createdAt,
           ),

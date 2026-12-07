@@ -1,0 +1,26 @@
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show runGrowth;
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+
+/// Whether this account has a WhatsApp number connected. { linked, maskedNumber? }
+final whatsAppStatusProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
+  (ref) async => _map(await runGrowth(ref.watch(growthRepositoryProvider), 'whatsAppStatus')),
+);
+
+/// What a connect link from WhatsApp would connect. { maskedNumber, matchesVerifiedPhone, alreadyLinkedToYou }
+final whatsAppLinkPreviewProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
+  (ref, token) async => _map(await runGrowth(ref.watch(growthRepositoryProvider), 'whatsAppLinkPreview', {'token': token})),
+);
+
+Future<Map<String, dynamic>> linkWhatsApp(WidgetRef ref, String token) async {
+  final r = _map(await runGrowth(ref.read(growthRepositoryProvider), 'linkWhatsApp', {'token': token}));
+  ref.invalidate(whatsAppStatusProvider);
+  return r;
+}
+
+Future<void> unlinkWhatsApp(WidgetRef ref) async {
+  await runGrowth(ref.read(growthRepositoryProvider), 'unlinkWhatsApp');
+  ref.invalidate(whatsAppStatusProvider);
+}

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show ProofThumbs, webSafeMaxWidth, webSafeQuality;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -55,10 +56,13 @@ class SupportChatScreen extends HookConsumerWidget {
       return null;
     }, [s.messages.length, s.isTyping]);
 
-    void send([String? t]) {
-      vm.sendMessage(t ?? input.text);
-      input.clear();
+    // What was typed is only cleared once the message is taken, and comes back if it could not be sent.
+    Future<void> send([String? t]) async {
+      final text = t ?? input.text;
+      final sent = await vm.sendMessage(text, onAccepted: () { if (t == null) input.clear(); });
+      if (!sent && t == null && context.mounted && input.text.isEmpty) input.text = text;
     }
+    final uploading = useState(false);
 
     final chips = s.isHuman ? [tr.checkMyDispute, tr.refundStatus, tr.thanks1da20] : [tr.whereSMyMoney, tr.howDoDisputesWork, tr.whatAreTheFees];
 
@@ -114,7 +118,7 @@ class SupportChatScreen extends HookConsumerWidget {
               if (i == s.messages.length) return const _Bubble(text: '•••', sender: SupportSender.ai, meta: '');
               final m = s.messages[i];
               final who = switch (m.sender) { SupportSender.user => tr.you905cb, SupportSender.admin => tr.cleerSupport14e57('${s.agentName}'), _ => tr.avaAi };
-              return _Bubble(text: m.text, sender: m.sender, meta: '$who · ${DateFormat.jm().format(m.createdAt)}');
+              return _Bubble(text: m.text, sender: m.sender, meta: '$who · ${DateFormat.jm().format(m.createdAt)}', attachmentKey: m.attachmentKey);
             },
           ),
         ),
@@ -137,12 +141,22 @@ class SupportChatScreen extends HookConsumerWidget {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             decoration: BoxDecoration(color: context.color.white, border: Border(top: BorderSide(color: context.color.outline))),
             child: Row(children: [
-              IconButton(onPressed: () async {
-                final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 80);
-                if (f == null) return;
-                final key = await ref.uploadProof(f, folder: 'deliveries', scope: 'support');
-                await ref.read(supportChatViewModelProvider.notifier).sendMessage('', attachmentKey: key);
-              }, icon: PhosphorIcon(PhosphorIconsRegular.paperclip)),
+              IconButton(onPressed: uploading.value ? null : () async {
+                final messenger = ScaffoldMessenger.of(context);
+                var sent = false;
+                try {
+                  final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: webSafeMaxWidth, imageQuality: webSafeQuality);
+                  if (f == null) return;
+                  uploading.value = true;
+                  final key = await ref.uploadProof(f, folder: 'deliveries', scope: 'support');
+                  sent = await ref.read(supportChatViewModelProvider.notifier).sendMessage('', attachmentKey: key);
+                } catch (_) {
+                  sent = false;
+                } finally {
+                  if (context.mounted) uploading.value = false;
+                }
+                if (!sent) messenger.showSnackBar(SnackBar(content: Text(tr.supportPhotoNotSent)));
+              }, icon: uploading.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : PhosphorIcon(PhosphorIconsRegular.paperclip)),
               Expanded(
                 child: TextField(
                   controller: input,
@@ -166,10 +180,11 @@ class SupportChatScreen extends HookConsumerWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.text, required this.sender, required this.meta});
+  const _Bubble({required this.text, required this.sender, required this.meta, this.attachmentKey});
   final String text;
   final SupportSender sender;
   final String meta;
+  final String? attachmentKey;
 
   @override
   Widget build(BuildContext context) {
@@ -199,7 +214,12 @@ class _Bubble extends StatelessWidget {
               bottomRight: Radius.circular(me ? 4 : 16),
             ),
           ),
-          child: Text(text, style: context.typo.bodyMedium.copyWith(color: me ? context.color.background : context.color.grey1000, fontWeight: AppFontWeights.regular)),
+          child: attachmentKey != null
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  ProofThumbs(keys: [attachmentKey!]),
+                  if (text.isNotEmpty && text != '[photo]' && text != '[attachment]') ...[const Gap(6), Text(text, style: context.typo.bodyMedium.copyWith(color: me ? context.color.background : context.color.grey1000, fontWeight: AppFontWeights.regular))],
+                ])
+              : Text(text, style: context.typo.bodyMedium.copyWith(color: me ? context.color.background : context.color.grey1000, fontWeight: AppFontWeights.regular)),
         ),
       ),
       if (meta.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 3, 4, 0), child: Text(meta, style: context.typo.bodySmall.copyWith(color: context.color.grey400, fontSize: 11))),

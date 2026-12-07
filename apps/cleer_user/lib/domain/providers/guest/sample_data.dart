@@ -143,7 +143,10 @@ abstract final class SampleData {
 
   static Shipment shipment(String agreementId) => Shipment(
       id: 'sh1', agreementId: agreementId, method: DeliveryMethod.courier, status: ShipmentStatus.inTransit,
-      provider: 'GIG Logistics', waybillNumber: 'GIG-88213451', eta: _today.add(const Duration(days: 1)));
+      // A courier booked through Cleer, so the preview shows live courier tracking and no handover code.
+      kind: DeliveryKind.courierBooked, provider: 'GIG Logistics', waybillNumber: 'GIG-88213451', eta: _today.add(const Duration(days: 1)));
+  /// What a buyer could do on the sample delivery: the preview draws its buttons from this, like the real screen.
+  static const shipmentBuyerActions = {'buyerConfirm', 'notArrived', 'reportIssue'};
 
   static final deliveryEvents = <DeliveryEvent>[
     DeliveryEvent(id: 'e1', type: 'PACKING_PHOTO', source: 'SELLER', occurredAt: _today.subtract(const Duration(days: 1, hours: 4)), note: 'Photo of sealed box with order code'),

@@ -28,6 +28,14 @@ void main() {
       expect(validMapCoordinates(point[0], point[1]), isFalse);
     }
   });
+  test('map credits are split into one linked credit per source', () {
+    final credits = mapAttributions('© Stadia Maps © OpenMapTiles © OpenStreetMap');
+    expect(credits.map((c) => c.label), ['© Stadia Maps', '© OpenMapTiles', '© OpenStreetMap']);
+    expect(credits.map((c) => c.link.toString()), ['https://stadiamaps.com/attribution/', 'https://openmaptiles.org/', 'https://www.openstreetmap.org/copyright']);
+    final fallback = mapAttributions('OpenStreetMap contributors').single;
+    expect(fallback.label, 'OpenStreetMap contributors');
+    expect(fallback.link.toString(), 'https://www.openstreetmap.org/copyright');
+  });
   testWidgets('map never loads tiles or fabricates a position without a GPS fix', (tester) async {
     await pumpScreen(tester, const Scaffold(body: LiveDeliveryMap(shipment: Shipment(id: 's', agreementId: 'a', method: DeliveryMethod.rider, status: ShipmentStatus.inTransit), events: [])));
     expect(find.byType(FlutterMap), findsNothing);

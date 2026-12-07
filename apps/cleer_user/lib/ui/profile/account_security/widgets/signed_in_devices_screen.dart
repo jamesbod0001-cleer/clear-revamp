@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/services/device_management_service.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
@@ -24,11 +25,11 @@ class SignedInDevicesScreen extends HookConsumerWidget {
       title: Text(tr.signedInDevices), content: Text(message), actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr.cancel)),
         FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr.continueText))])) ?? false;
     return Scaffold(appBar: AppBar(title: Text(tr.signedInDevices)), body: inventory.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
       error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(failureText(e)), const SizedBox(height: 12), TextButton(onPressed: () => ref.invalidate(deviceInventoryProvider), child: Text(tr.tryAgain)),
       ]))),
-      data: (data) => RefreshIndicator(onRefresh: () async { await ref.refresh(deviceInventoryProvider.future); }, child: ListView(padding: const EdgeInsets.all(20), children: [
+      data: (data) => RefreshIndicator(onRefresh: () async { ref.invalidate(deviceInventoryProvider); await ref.read(deviceInventoryProvider.future); }, child: ListView(padding: const EdgeInsets.all(20), children: [
         Text(tr.deviceTrackingExplanation), const SizedBox(height: 16),
         if (data.devices.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Text(tr.noTrackedDevices)),
         for (final device in data.devices) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.devices),

@@ -55,6 +55,8 @@ class FallbackLocalizationsDelegate<T> extends LocalizationsDelegate<T> {
   Future<T> load(Locale locale) => inner.load(inner.isSupported(locale) ? locale : const Locale('en'));
   @override
   bool shouldReload(covariant LocalizationsDelegate<T> old) => false;
+  // Not `T`: inside the app's delegate list `T` is inferred as dynamic, and every wrapped delegate after the
+  // first would then be dropped as a duplicate, leaving its translations missing.
   @override
-  Type get type => T;
+  Type get type => inner.type;
 }

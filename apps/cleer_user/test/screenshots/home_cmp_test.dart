@@ -18,7 +18,10 @@ void main() {
         overrides: [...guestOverrides, notificationPermissionViewModelProvider.overrideWith(_NoNudge.new)]);
     await tester.pump(const Duration(milliseconds: 500));
     await snap(tester, 'home');
-    expect(find.text('Buying at home from abroad?'), findsOneWidget);
+    // Prototype: no separate abroad banner on Home; the Send funds card carries "Works from abroad".
+    expect(find.text('Buying at home from abroad?'), findsNothing);
+    expect(find.text('Works from abroad'), findsOneWidget);
+    expect(find.text('Works from abroad'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

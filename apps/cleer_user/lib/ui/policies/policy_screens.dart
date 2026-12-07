@@ -129,7 +129,7 @@ class PrivacyScreen extends HookConsumerWidget {
         ]),
         _group(tr.yourData, [
           _row(PhosphorIconsBold.downloadSimple, tr.downloadMyData, exportState.value == null ? tr.transactionsChatsAndIdRecordsNdpa : tr.requestedWeLlEmailYouWithin,
-              trailing: busy.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : tag(exportState.value == null ? tr.request : tr.requested, exportState.value == null ? _link : okFg),
+              trailing: busy.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : tag(exportState.value == null ? tr.request : tr.requested, exportState.value == null ? _link : okFg),
               onTap: exportState.value != null || busy.value ? null : () async {
                 busy.value = true;
                 try { final r = await requestDataExport(ref); exportState.value = r['status'] as String? ?? 'REQUESTED'; }
@@ -149,7 +149,7 @@ class PrivacyScreen extends HookConsumerWidget {
         _group(tr.yourChoices, [
           _row(PhosphorIconsBold.chartLine, tr.helpImproveCleer, tr.anonymousUsageAnalytics, trailing: toggle('analytics', true)),
           _row(PhosphorIconsBold.storefront, tr.showMyStorefrontInSearch, tr.buyersCanFindYourCleerNg, trailing: toggle('storefrontSearch', true)),
-          _row(PhosphorIconsBold.gift, tr.offersReferralNews, tr.feeFreePromosByPushSms, trailing: toggle('offers', false)),
+          _row(PhosphorIconsBold.gift, tr.offersReferralNews, tr.offersReferralNewsSub, trailing: toggle('offers', false)),
         ]),
         _group(tr.policyDeletion, [
           _row(PhosphorIconsBold.scroll, tr.readThePrivacyPolicy, tr.ndpaCompliantUpdated('${policies['privacy']!.updated}'), onTap: onReadPolicy, trailing: tag(tr.read, _link)),

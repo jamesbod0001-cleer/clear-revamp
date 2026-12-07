@@ -52,7 +52,9 @@ class _RequestCodeStep extends HookConsumerWidget {
         crossAxisAlignment: .start,
         children: [
           Text(
-            l10n.enterYourEmailOrPhoneNumberToReceiveA6DigitsRecoveryCode,
+            isEmailMode
+                ? l10n.forgotPasswordSubtitleEmail
+                : l10n.forgotPasswordSubtitlePhone,
             style: context.typo.bodyMedium.copyWith(
               fontWeight: AppFontWeights.regular,
               color: context.color.grey600,
@@ -78,7 +80,8 @@ class _RequestCodeStep extends HookConsumerWidget {
             child: isEmailMode
                 ? CustomTextFormField(
                     key: const ValueKey('email_field'),
-                    labelText: l10n.email,
+                    labelText: l10n.forgotEmailAddressLabel,
+                    hintText: l10n.forgotEmailAddressHint,
                     controller: usernameController,
                     readOnly: state.isLoading,
                     textInputType: .emailAddress,
@@ -131,6 +134,10 @@ class _RequestCodeStep extends HookConsumerWidget {
                       Expanded(
                         child: CustomTextFormField(
                           key: const ValueKey('phone_field'),
+                          labelText: country.value == 'NG'
+                              ? l10n.forgotPhoneLabelNigeria
+                              : null,
+                          hintText: l10n.forgotPhoneHint,
                           controller: usernameController,
                           readOnly: state.isLoading,
                           textInputType: TextInputType.phone,
@@ -139,6 +146,15 @@ class _RequestCodeStep extends HookConsumerWidget {
                     ],
                   ),
           ),
+          if (!isEmailMode && country.value == 'NG') ...[
+            Gap(Dimens.spacing.sp6),
+            Text(
+              l10n.forgotPhoneHelper,
+              style: context.typo.bodySmall.copyWith(
+                color: context.color.grey600,
+              ),
+            ),
+          ],
           Gap(Dimens.spacing.sp12),
           Align(
             alignment: Alignment.centerLeft,

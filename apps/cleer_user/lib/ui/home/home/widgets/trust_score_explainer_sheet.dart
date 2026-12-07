@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer/ui/trust/score_history_screen.dart';
 
 class TrustScoreFactors {
   const TrustScoreFactors({
@@ -89,6 +90,14 @@ class TrustScoreExplainerSheet extends StatelessWidget {
           PrimaryButton(onPressed: () { context.pop(); onVerifyEmail!(); }, child: Text(l10n.verifyEmailToBoostScore)),
           Gap(Dimens.spacing.sp8),
         ],
+        TextButton(
+          onPressed: () {
+            final navigator = Navigator.of(context);
+            navigator.pop();
+            navigator.push(MaterialPageRoute(builder: (_) => const ScoreHistoryScreen()));
+          },
+          child: Text(l10n.scoreHistory),
+        ),
         TextButton(onPressed: () => context.pop(), child: Text(l10n.gotIt)),
         Gap(Dimens.spacing.sp16),
       ],

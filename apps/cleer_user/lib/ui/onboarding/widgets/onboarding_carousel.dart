@@ -92,7 +92,7 @@ class OnboardingCarousel extends HookWidget {
               child: Padding(
                 padding: Dimens.of(context).edgeInsetsScreenHorizontal,
                 child: TextButton(
-                  onPressed: () => const PreviewRoute().push(context),
+                  onPressed: () => CreateAccountRoute().push(context),
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     minimumSize: const Size(44, 44),

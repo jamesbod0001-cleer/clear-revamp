@@ -60,13 +60,21 @@ class VerifyPhoneNumberViewModel extends _$VerifyPhoneNumberViewModel {
     }
   }
 
-  Future<void> resendCode(String phoneNumber) async {
+  /// [viaWhatsApp] sends this one resend to the same number on WhatsApp instead of SMS (Gap 12).
+  Future<void> resendCode(
+    String phoneNumber, {
+    bool viaWhatsApp = false,
+  }) async {
     if (_resending || state.isLoading) return;
     _resending = true;
     try {
-      final result = await ref
-          .read(authUseCaseProvider.notifier)
-          .resendSignUpCode(phoneNumber);
+      final auth = ref.read(authUseCaseProvider.notifier);
+      final result = viaWhatsApp
+          ? await OtpChannelContext.run(
+              OtpChannelContext.whatsapp,
+              () => auth.resendSignUpCode(phoneNumber),
+            )
+          : await auth.resendSignUpCode(phoneNumber);
       if (result.isError()) throw result.exceptionOrNull()!;
       if (ref.mounted) state = const AsyncData(null);
     } finally {

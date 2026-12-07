@@ -68,14 +68,14 @@ class AgreementCard extends ConsumerWidget {
                     children: [
                       Text(
                         agreement.getDisplayTitle(context, currentUser: user),
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.3, color: Color(0xFF424742)),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 1.3, color: AppColors.grey800),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Gap(Dimens.spacing.sp4),
                       if (agreement.dueDate != null) Text(
                         l10n.dueDate(DateFormat('d MMM').format(agreement.dueDate!)),
-                        style: const TextStyle(fontSize: 12, height: 1.3, color: Color(0xFF6D716D)),
+                        style: const TextStyle(fontSize: 12, height: 1.3, color: AppColors.grey600),
                       ),
                       Gap(Dimens.spacing.sp4),
                       agreement.getActionWidget(context, currentUser: user),
@@ -89,7 +89,7 @@ class AgreementCard extends ConsumerWidget {
                   children: [
                     Text(
                       '${l10n.nairaSign}${NumberFormat('#,###.##').format(agreement.amount)}',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF1C211C)),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000),
                     ),
                     Skeleton.replace(
                       replacement: Bone(
@@ -106,7 +106,7 @@ class AgreementCard extends ConsumerWidget {
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         child: Text(
-                          agreement.getStatusText(context),
+                          agreement.getStatusText(context, me: user?.id),
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.3, color: agreement.getStatusTextColor(context)),
                         ),
                       ),
@@ -131,7 +131,7 @@ class AgreementCard extends ConsumerWidget {
     // Prototype card: white, 12px radius, hairline border, progress inside the card.
     return Material(
       color: context.color.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFEDEEEE))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: AppColors.surfaceSoft)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: open,

@@ -64,7 +64,7 @@ class RecipientIdentityTile extends HookConsumerWidget {
         if (isRunning) {
           return Padding(
             padding: EdgeInsets.only(top: Dimens.padding.p12),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
           );
         }
         return ValueListenableBuilder(

@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/agreements/agreements/view_model/agreements_view_model.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer/ui/auth/log_out/widgets/log_out_button.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/support/widgets/ava_button.dart';
@@ -76,6 +78,8 @@ class AppNavigationShell extends HookWidget {
 
     void onTabTapped(int uiIndex) {
       final actualBranchIndex = visibleBranchIndices[uiIndex];
+      // Agreements from the bottom bar shows the whole list; a Home shortcut's filter doesn't stick around.
+      if (actualBranchIndex == 1) ProviderScope.containerOf(context, listen: false).read(agreementsViewModelProvider.notifier).openFromTab();
       navigationShell.goBranch(
         actualBranchIndex,
         initialLocation: actualBranchIndex == navigationShell.currentIndex,

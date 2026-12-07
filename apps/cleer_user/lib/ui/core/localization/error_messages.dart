@@ -38,6 +38,8 @@ String getAuthErrorMessage(
         requestingRecoveryCode
             ? localizations.recoveryCodeUnavailable
             : localizations.authCodeDeliveryUnavailable,
+      'OTP_LIMIT_REACHED' => tr.authOtpLimitReached,
+      'WHATSAPP_NOT_READY' => tr.authWhatsappCodeUnavailable,
       'PASSWORD_ALREADY_SET' => tr.yourPasswordMayAlreadyBeSet,
       'SIGNUP_SESSION_EXPIRED' => tr.signupSessionExpired,
       'SIGNUP_SESSION_ERROR' => tr.signupSessionRecovery,
@@ -49,6 +51,7 @@ String getAuthErrorMessage(
       'SIGNUP_RESEND_COOLDOWN' => tr.signupCodeCooldown,
       'SIGNUP_CONTACT_CHANGED' => tr.signupContactChanged,
       'EMAIL_ALREADY_REGISTERED' => tr.signupContactRegistered,
+      'SIGNUP_EMAIL_THROWAWAY' => tr.signupEmailThrowaway,
       'SMS_CONSENT_REQUIRED' =>
         'Please request a new code and confirm SMS consent before sending.',
       _ => userErrorText(failure),

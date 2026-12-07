@@ -31,7 +31,7 @@ void main() {
       expect(find.text('Package dispatched'), findsOneWidget);
       expect(find.text('Chioma shared 3 package photos'), findsOneWidget);
       expect(find.text('iPhone 15 Pro Max'), findsOneWidget);
-      expect(find.text('View agreement'), findsOneWidget);
+      expect(find.text('View deal'), findsOneWidget);
       expect(repo.calls, 0);
       expect(tester.takeException(), isNull);
     },

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/cleer_core.dart' show AuthFailure;
 import 'package:cleer/ui/core/localization/error_messages.dart';
 import 'package:cleer/ui/core/localization/user_error.dart';
@@ -72,7 +73,7 @@ class VerifyEmailAddressScreen extends HookConsumerWidget {
       );
     }
     if (form == null) {
-      return Material(child: Center(child: CircularProgressIndicator()));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
     }
 
     final codeDeliveryDetails = form.codeDeliveryDetails;

@@ -3,6 +3,7 @@
 import 'package:cleer/ui/business/tools/biz_mode.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 typedef AutoStep = (IconData icon, String label, String note, bool you);
 
@@ -364,9 +365,9 @@ class SplitData {
   final Payee extra;
 }
 
-const _peach = Color(0xFFFFE7C2),
-    _sky = Color(0xFFC0DFFF),
-    _grey = Color(0xFFF2F4F8);
+const _peach = AppColors.goldTint,
+    _sky = AppColors.primaryBlueLight,
+    _grey = AppColors.grayComponent;
 final splitData = <BizMode, SplitData>{
   BizMode.products: const SplitData(
     ('You · Adaeze', 'AS', 'Your GTBank account'),

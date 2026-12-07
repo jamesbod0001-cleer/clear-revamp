@@ -5,6 +5,7 @@ import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/router.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/l10n/generated/ui_localizations.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -48,6 +49,7 @@ void main() {
           child: MaterialApp.router(
             theme: AppTheme.lightTheme,
             localizationsDelegates: [
+              const TrDelegate(), // as the app does; the generated delegate now fetches languages on demand
               ...AppLocalizations.localizationsDelegates,
               ...UiLocalizations.localizationsDelegates,
             ],

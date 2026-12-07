@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
@@ -55,7 +56,7 @@ class DeliveredItemCard extends HookConsumerWidget {
     final p = _palette[phase]!;
     final urgent = phase == UrgencyPhase.urgent;
     final seller = (sellerFirstName?.trim().isNotEmpty ?? false) ? sellerFirstName!.trim() : tr.theSeller;
-    final amount = NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 0).format(agreement.amount);
+    final amount = naira(agreement.amount);
 
     final deadlineAt = agreement.releaseEligibleAt;
     final lagos = deadlineAt == null ? null : toLagos(deadlineAt);
@@ -156,7 +157,7 @@ class DeliveredItemCard extends HookConsumerWidget {
               Text(tr.reportAProblemBy, style: ts(12, c: AppColors.grey600)),
               Text(paused || lagos == null ? tr.noDeadlineWhilePaused : (showLocal ? '${fmt(lagos, lagosNow)} (Lagos)' : fmt(lagos, lagosNow)), style: ts(17, w: FontWeight.w600)),
               if (showLocal && !paused)
-                Text(tr.thatSWhereYouAre('${fmt(local!, now.value)}'), style: ts(12, c: AppColors.grey600)),
+                Text(tr.thatSWhereYouAre('${fmt(local, now.value)}'), style: ts(12, c: AppColors.grey600)),
             ])),
             Text(clock, style: ts(15, w: FontWeight.w600, c: p.accent).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
@@ -191,7 +192,7 @@ class DeliveredItemCard extends HookConsumerWidget {
               onTap: () => checks.value = {...checks.value}..toggle(i),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF0F1F3)))),
+                decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.surfaceSoft))),
                 child: Row(children: [
                   PhosphorIcon(checks.value.contains(i) ? PhosphorIconsFill.checkSquare : PhosphorIconsRegular.square,
                       size: 20, color: checks.value.contains(i) ? AppColors.green700 : AppColors.grey300),
@@ -212,9 +213,9 @@ class DeliveredItemCard extends HookConsumerWidget {
                   opacity: lt.$5 ? 1 : .5,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF0F1F3)))),
+                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.surfaceSoft))),
                     child: Row(children: [
-                      PhosphorIcon(lt.$1, size: 18, color: const Color(0xFF365287)),
+                      PhosphorIcon(lt.$1, size: 18, color: AppColors.blue700),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -224,7 +225,7 @@ class DeliveredItemCard extends HookConsumerWidget {
                         ]),
                       ),
                       const SizedBox(width: 10),
-                      const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: Color(0xFFB3B5B3)),
+                      const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: AppColors.grey300),
                     ]),
                   ),
                 ),
@@ -233,7 +234,7 @@ class DeliveredItemCard extends HookConsumerWidget {
         ],
         const SizedBox(height: 12),
         if (releasing)
-          const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: CircularProgressIndicator()))
+          const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: CircularProgressIndicator(color: AppColors.secondary)))
         else
           Row(children: [
             Expanded(
@@ -262,7 +263,7 @@ class DeliveredItemCard extends HookConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                onPressed: phase == UrgencyPhase.closed ? null : () => ReportIssueRoute(id: agreement.id!, $extra: agreement).push(context),
+                onPressed: phase == UrgencyPhase.closed ? null : () => DisputeRoute(id: agreement.id!).push(context),
                 child: Text(tr.reportIssue, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               ),
             ),

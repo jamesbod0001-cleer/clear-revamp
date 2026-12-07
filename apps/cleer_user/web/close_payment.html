@@ -62,7 +62,7 @@
         // Method 1: Post Message (For desktop popup windows)
         if (window.opener) {
             try {
-                window.opener.postMessage({ type: "payment_status", status: status }, "*");
+                window.opener.postMessage({ type: "payment_status", status: status }, window.location.origin);
             } catch (e) {}
         }
 

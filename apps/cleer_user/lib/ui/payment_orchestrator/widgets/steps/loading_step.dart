@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -24,7 +25,7 @@ class LoadingStep extends StatelessWidget {
           Gap(Dimens.spacing.sp80),
           SizedBox.square(
             dimension: Dimens.size.s80,
-            child: CircularProgressIndicator(strokeWidth: Dimens.size.s8),
+            child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: Dimens.size.s8),
           ),
           Gap(Dimens.spacing.sp20),
           Text(

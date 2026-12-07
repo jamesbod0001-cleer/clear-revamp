@@ -28,13 +28,13 @@ class KitChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : const Color(0xFF424742);
+    final fg = selected ? Colors.white : AppColors.grey800;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? const Color(0xFF030551) : Colors.white,
-        shape: StadiumBorder(side: BorderSide(color: selected ? const Color(0xFF030551) : const Color(0xFFE2E3E4))),
+        color: selected ? AppColors.secondary : Colors.white,
+        shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.secondary : AppColors.outline)),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: onTap,
@@ -78,7 +78,7 @@ class KitSegments<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(color: const Color(0xFFE9EBEF), borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: AppColors.cFFE9EBEF, borderRadius: BorderRadius.circular(10)),
         child: Row(children: [
           for (final (v, label, icon) in items)
             Expanded(
@@ -241,8 +241,8 @@ class KitProofTile extends StatelessWidget {
   Widget build(BuildContext context) => CustomPaint(
         foregroundPainter: done ? null : const _KitDashPainter(),
         child: Material(
-          color: done ? const Color(0xFFEEFDF3) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: done ? const BorderSide(color: Color(0xFFBFF5D3)) : BorderSide.none),
+          color: done ? AppColors.successLight : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: done ? const BorderSide(color: AppColors.green200) : BorderSide.none),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: busy ? null : onTap,
@@ -250,14 +250,14 @@ class KitProofTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(children: [
                 if (busy)
-                  const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2))
                 else
-                  PhosphorIcon(done ? PhosphorIconsFill.checkCircle : icon, size: 20, color: done ? const Color(0xFF3B935C) : const Color(0xFF030551)),
+                  PhosphorIcon(done ? PhosphorIconsFill.checkCircle : icon, size: 20, color: done ? AppColors.green700 : AppColors.secondary),
                 const Gap(10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF1C211C))),
-                    Text(subtitle, style: const TextStyle(fontSize: 11, height: 1.35, color: Color(0xFF6D716D))),
+                    Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
+                    Text(subtitle, style: const TextStyle(fontSize: 11, height: 1.35, color: AppColors.grey600)),
                   ]),
                 ),
               ]),
@@ -273,7 +273,7 @@ class _KitDashPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(.5), const Radius.circular(12)));
     final paint = Paint()
-      ..color = const Color(0xFFA3B1CC)
+      ..color = AppColors.blue300
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     for (final m in path.computeMetrics()) {
@@ -295,7 +295,7 @@ class KitLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Row(children: [
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF1C211C)))),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000))),
           if (trailing != null) trailing!,
         ]),
       );
@@ -388,6 +388,7 @@ class KitSwitchRow extends StatelessWidget {
 }
 
 /// Mint primary button used at the bottom of prototype flows; grey when not ready.
+/// While busy it is the same grey with a dark spinner: the theme's mint spinner cannot be seen on grey.
 class KitPrimaryButton extends StatelessWidget {
   const KitPrimaryButton({super.key, required this.label, required this.onPressed, this.busy = false, this.icon, this.navy = false});
   final String label;
@@ -403,12 +404,12 @@ class KitPrimaryButton extends StatelessWidget {
             backgroundColor: navy ? AppColors.secondary : AppColors.primary,
             foregroundColor: navy ? Colors.white : AppColors.green1000,
             disabledBackgroundColor: AppColors.grey200,
-            disabledForegroundColor: AppColors.grey500,
+            disabledForegroundColor: AppColors.grey600,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           onPressed: busy ? null : onPressed,
           child: busy
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.grey800))
               : Row(mainAxisSize: MainAxisSize.min, children: [
                   if (icon != null) ...[PhosphorIcon(icon!, size: 18), const Gap(8)],
                   Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16))),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cleer/ui/trust/trust_more_screens.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
@@ -11,12 +13,11 @@ import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/log_out/view_model/log_out_view_model.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
-import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/domain/providers/referral/referral_provider.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
-import 'package:cleer/ui/core/widgets/app_offline_banner.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
+import 'package:cleer/domain/providers/trust/trust_history_provider.dart';
 import 'package:cleer/ui/home/home/widgets/trust_score_explainer_sheet.dart';
 import 'package:cleer/ui/kyc/widgets/legacy_nin_banner.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
@@ -52,7 +53,7 @@ class ProfileScreen extends ConsumerWidget {
     final banks =
         ref.watch(userPayoutDestinationsProvider).value ??
         const <PayoutDestination>[];
-    final bank = banks.isEmpty ? null : banks.first;
+    final bank = latestPayoutDestination(banks);
     final bioOn = ref.watch(biometricEnabledProvider).value ?? false;
     final emailOk = user?.isEmailVerified == true;
     final phoneOk =
@@ -67,17 +68,26 @@ class ProfileScreen extends ConsumerWidget {
         (ref.watch(userOngoingAgreementsProvider).value?.isEmpty ?? true);
     final legacyGate = !guest && tier == KycTier.phone && !isNew;
     final score = eligibility?.trustScore;
+    final myHistory = guest ? null : ref.watch(trustHistoryProvider).value;
+    final myRating = myHistory?.rating;
+    final myRatings = myHistory?.ratings ?? 0;
     final referral = guest ? null : ref.watch(referralSummaryProvider).value;
     final links = guest ? null : ref.watch(userPaymentLinksProvider).value;
     final completedDeals = eligibility?.completedCount ?? stats.$1;
-    final levelIndex = levelSpecs.lastIndexWhere((l) => completedDeals >= l.threshold);
-    final levelNow = levelSpecs[levelIndex < 0 ? 0 : levelIndex];
-    final levelNext = levelIndex + 1 < levelSpecs.length ? levelSpecs[levelIndex + 1] : null;
-    final hasStore = guest ? false : ref.watch(myStorefrontProvider).value != null;
+    final currentLevel = cleerLevelFor(
+      completed: completedDeals,
+      lostDisputes: eligibility?.lostDisputes ?? 0,
+      tier: tier ?? (eligibility?.ninVerified == true ? KycTier.nin : KycTier.phone),
+    );
+    // The same level the server holds, Levels and Home show: none until the first completed transaction, then Bronze.
+    final specs = levelSpecs;
+    final levelIndex = specs.indexWhere((l) => l.level == currentLevel);
+    final levelNow = levelIndex < 0 ? null : specs[levelIndex];
+    final levelNext = levelIndex + 1 < specs.length ? specs[levelIndex + 1] : null;
     final c = context.color;
 
     if (userState.isLoading || ref.watch(logOutViewModelProvider).isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
     }
 
     final name = guest
@@ -195,7 +205,7 @@ class ProfileScreen extends ConsumerWidget {
           _Item(
             PhosphorIconsDuotone.medal,
             tr.cleerLevels,
-            levelIndex < 0 ? tr.theMoreYouTradeSafely : levelNext == null ? levelNow.name : tr.profileLevelProgress(levelNow.name, levelNext.threshold - completedDeals, levelNext.name),
+            levelNow == null ? tr.profileNoLevelYet : levelNext == null ? levelNow.name : completedDeals >= levelNext.threshold ? '${levelNow.name} · ${levelNext.requirement}' : tr.profileLevelProgress(levelNow.name, levelNext.threshold - completedDeals, levelNext.name),
             AppColors.amberTint,
             c.warning,
             () => LevelsRoute().push(context),
@@ -382,17 +392,7 @@ class ProfileScreen extends ConsumerWidget {
             c.error,
             () {
               if (guest) return;
-              CustomBottomSheet.show(
-                context: context,
-                child: ExitSurveySheet(
-                  onClaimOffer: (reason) =>
-                      _account(context, ref, 'claimOffer', reason),
-                  onPause: () =>
-                      _account(context, ref, 'pause', null, signOut: true),
-                  onCloseAnyway: (reason) =>
-                      _account(context, ref, 'close', reason, signOut: true),
-                ),
-              );
+              showCloseAccountSheet(context, ref);
             },
           ),
         ],
@@ -433,15 +433,15 @@ class ProfileScreen extends ConsumerWidget {
                           Container(
                             width: 40,
                             height: 40,
-                            decoration: BoxDecoration(color: const Color(0x2660E491), borderRadius: BorderRadius.circular(12)),
+                            decoration: BoxDecoration(color: AppColors.primaryA15, borderRadius: BorderRadius.circular(12)),
                             child: const Center(child: PhosphorIcon(PhosphorIconsFill.briefcase, size: 20, color: AppColors.primary)),
                           ),
                           const Gap(12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(tr.profileBusinessTools, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFFFAFAFA))),
+                              Text(tr.profileBusinessTools, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.background)),
                               const Gap(2),
-                              Text(tr.profileBusinessToolsSub, style: const TextStyle(fontSize: 12, height: 1.4, color: Color(0xFFC2CBDE))),
+                              Text(tr.profileBusinessToolsSub, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.blue200)),
                             ]),
                           ),
                           const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: AppColors.primary),
@@ -458,7 +458,11 @@ class ProfileScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Padding(
+                        // The name, phone and photo card opens Personal details (name, phone, email, photo, password).
+                        InkWell(
+                          key: const ValueKey('profile-personal-details'),
+                          onTap: () => guestGuard(context, ref, () => AccountSecurityRoute().push(context)),
+                          child: Padding(
                           padding: const EdgeInsets.all(20),
                           child: Row(
                             children: [
@@ -559,6 +563,13 @@ class ProfileScreen extends ConsumerWidget {
                                         color: c.blue300,
                                       ),
                                     ),
+                                    // Your star rating from the people you traded with, as on a ride app.
+                                    if (!guest)
+                                      Text(
+                                        myRating == null || myRatings == 0 ? tr.profileRatingNone : tr.profileRatingLine(myRating.toStringAsFixed(1), myRatings),
+                                        key: const ValueKey('profile-rating'),
+                                        style: context.typo.bodySmall.copyWith(color: c.blue200),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -566,6 +577,7 @@ class ProfileScreen extends ConsumerWidget {
                               _TrustRing(score: score, onTap: openTrust),
                             ],
                           ),
+                        ),
                         ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
@@ -1047,12 +1059,10 @@ class _Stat extends StatelessWidget {
 class _Pill extends StatelessWidget {
   const _Pill({
     required this.label,
-    this.icon,
     this.dark = false,
     required this.onTap,
   });
   final String label;
-  final PhosphorIconData? icon;
   final bool dark;
   final VoidCallback onTap;
   @override
@@ -1071,14 +1081,6 @@ class _Pill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[
-                PhosphorIcon(
-                  icon!,
-                  size: 16,
-                  color: dark ? c.white : c.blue700,
-                ),
-                const Gap(6),
-              ],
               Text(
                 label,
                 style: context.typo.labelMedium.copyWith(
@@ -1200,6 +1202,52 @@ class _MenuRow extends StatelessWidget {
   );
 }
 
+/// Close account: the exit survey with its offers. Opened from Profile and from Data & privacy.
+Future<void> showCloseAccountSheet(BuildContext context, WidgetRef ref) => CustomBottomSheet.show(
+  context: context,
+  child: ExitSurveySheet(
+    onPause: () => _account(context, ref, 'pause', null, signOut: true),
+    onCloseAnyway: (reason) => _account(context, ref, 'close', reason, signOut: true),
+    // Logged quietly: the person is on their way to the support chat, so there is nothing to show or wait for.
+    onContactSupport: (reason) => unawaited(
+      ref.read(kycRepositoryProvider).accountAction('contactSupport', {'reason': _exitReasonCode(reason)}).then<void>((_) {}, onError: (_) {}),
+    ),
+    // A real review request: the team gets a case and the customer's chat moves to a person.
+    onRequestReview: () async {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final r = await ref.read(kycRepositoryProvider).accountAction('requestDisputeReview', {'reason': 'DISPUTE'});
+      return r.fold((m) {
+        messenger?.showSnackBar(SnackBar(content: Text(m['alreadyRequested'] == true ? tr.exitReviewAlreadyRequested : tr.exitReviewRequested)));
+        return true;
+      }, (f) {
+        messenger?.showSnackBar(SnackBar(content: Text(accountActionErrorText(f))));
+        return false;
+      });
+    },
+  ),
+);
+
+/// What the app says for each account-action result, in the person's language (the server's sentence is English).
+String accountActionResultText(String action) => switch (action) {
+  'pause' => tr.exitResultPaused,
+  'close' => tr.exitResultClosed,
+  _ => tr.done,
+};
+
+/// Known account-action refusals in the app's words; anything else falls back to the usual error text.
+String accountActionErrorText(Object f) => switch (failureCode(f)) {
+  'ALREADY_CLAIMED' => tr.exitErrAlreadyClaimed,
+  'NOT_ALLOWED' => tr.exitErrNotAllowed,
+  'BALANCE_REMAINING' => tr.exitErrBalanceRemaining,
+  'OPEN_AGREEMENTS' => tr.exitErrOpenDeals,
+  'REQUEST_FAILED' => tr.exitErrRequestFailed,
+  _ => failureText(f),
+};
+
+/// ExitReason.rarelyUse → RARELY_USE, the form the account-action function expects.
+String _exitReasonCode(Object reason) =>
+    reason.toString().split('.').last.replaceAllMapped(RegExp(r'[A-Z]'), (m) => '_${m[0]}').toUpperCase();
+
 /// v5 — exit survey actions (account-action function). Pause/close sign the user out afterwards.
 Future<void> _account(
   BuildContext context,
@@ -1209,25 +1257,19 @@ Future<void> _account(
   bool signOut = false,
 }) async {
   final r = await ref.read(kycRepositoryProvider).accountAction(action, {
-    if (reason != null)
-      'reason': reason
-          .toString()
-          .split('.')
-          .last
-          .replaceAllMapped(RegExp(r'[A-Z]'), (m) => '_${m[0]}')
-          .toUpperCase(),
+    if (reason != null) 'reason': _exitReasonCode(reason),
   });
   if (!context.mounted) return;
   r.fold(
     (m) async {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(m['message']?.toString() ?? tr.done)),
+        SnackBar(content: Text(accountActionResultText(action))),
       );
       if (signOut) await ref.read(logOutViewModelProvider.notifier).logOut();
     },
     (f) => ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(failureText(f)))),
+    ).showSnackBar(SnackBar(content: Text(accountActionErrorText(f)))),
   );
 }
 
@@ -1242,7 +1284,7 @@ Future<void> showLanguagePicker(BuildContext context, WidgetRef ref) => showModa
             ListTile(title: Text(tr.languagePhone), trailing: current == null ? const Icon(Icons.check) : null, onTap: () { Navigator.pop(c); ref.read(appLanguageProvider.notifier).choose(null); }),
             for (final (code, name) in appLanguages)
               ListTile(title: Text(name), trailing: current == code ? const Icon(Icons.check) : null, onTap: () { Navigator.pop(c); ref.read(appLanguageProvider.notifier).choose(code); }),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), child: Text(tr.languageBetaNote, style: const TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF6D716D)))),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), child: Text(tr.languageBetaNote, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey600))),
           ]),
         );
       },

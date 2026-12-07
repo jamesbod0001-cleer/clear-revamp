@@ -11,6 +11,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 // ------------------------------------------------------------------ S06 My books
 
@@ -430,7 +431,7 @@ class StaffToolScreen extends HookWidget {
                 ),
               ),
             Container(
-              color: const Color(0xFFF7F8FA),
+              color: AppColors.surfaceMuted,
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
@@ -1079,7 +1080,7 @@ class CryptoToolScreen extends HookWidget {
             ),
             how(
               3,
-              'Naira is locked in Cleer escrow',
+              'Naira is held by Cleer',
               'You always get naira. No price swings for you.',
               last: true,
             ),
@@ -1338,7 +1339,7 @@ class PlansToolScreen extends HookConsumerWidget {
               ),
             ),
             Text(p.$3, style: pt(13, c: PC.navyText)),
-            const Divider(height: 9, color: Color(0x33C2CBDE)),
+            const Divider(height: 9, color: AppColors.blue200A20),
             Row(
               children: [
                 Expanded(

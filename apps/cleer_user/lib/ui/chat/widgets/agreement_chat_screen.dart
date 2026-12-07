@@ -1,3 +1,4 @@
+import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show webSafeMaxWidth, webSafeQuality;
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -66,7 +67,7 @@ class AgreementChatScreen extends HookConsumerWidget {
             Expanded(child: Text(tr.keepPaymentsInCleerThisChat, style: context.typo.bodySmall))]),
         ),
         Expanded(child: async.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
           error: (e, _) => Center(child: Text(failureText(e))),
           data: (msgs) => msgs.isEmpty
               ? Center(child: Text(agreement?.chatAccepted == true ? tr.sayHelloAndAgreeOnDelivery : tr.chatOpensAfterAcceptance, style: context.typo.bodyMedium))
@@ -76,7 +77,7 @@ class AgreementChatScreen extends HookConsumerWidget {
           padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
           child: Row(children: [
             IconButton(icon: const Icon(Icons.add_a_photo_outlined), onPressed: sending.value || agreement?.canSendChat != true ? null : () async {
-              final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 80);
+              final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: webSafeMaxWidth, imageQuality: webSafeQuality);
               if (f == null) return;
               final key = await ref.uploadProof(f, folder: 'deliveries', scope: 'chat-$agreementId');
               await send(photoKey: key);

@@ -1,12 +1,11 @@
 import 'package:cleer/domain/policies/agreement_action_policy.dart';
-import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
-import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 extension AgreementUIExtensions on Agreement {
   bool get isDisputed =>
@@ -67,14 +66,22 @@ extension AgreementUIExtensions on Agreement {
     }
   }
 
-  String getStatusText(BuildContext context) {
+  /// The status pill. Before payment it says what is being waited for: the other person's yes (by who has to give
+  /// it; "Waiting for you" when [me] is that person), then the buyer's payment.
+  String getStatusText(BuildContext context, {String? me}) {
     final l10n = AppLocalizations.of(context)!;
     if (isDisputed) return l10n.inDispute;
     switch (status) {
       case AgreementStatus.draft:
-      case AgreementStatus.awaitingRecipient:
-      case AgreementStatus.awaitingFunding:
         return l10n.pending;
+      case AgreementStatus.awaitingRecipient:
+        // The person who did not make the deal accepts it.
+        final sellerAccepts = initiatorRole == InitiatorRole.sender;
+        final accepter = sellerAccepts ? (recipientId ?? recipient?.id) : (senderId ?? sender?.id);
+        if (me != null && accepter == me) return l10n.waitingForYou;
+        return sellerAccepts ? l10n.statusWaitingSeller : l10n.statusWaitingBuyer;
+      case AgreementStatus.awaitingFunding:
+        return l10n.waitingForPayment;
       case AgreementStatus.funded:
       case AgreementStatus.inProgress:
       case AgreementStatus.readyForRelease:
@@ -147,21 +154,8 @@ extension AgreementUIExtensions on Agreement {
     if (pendingAgreementNeedsAction(this, currentUser.id)) return true;
     if (status == AgreementStatus.readyForRelease && isSender) return true;
 
-    if (status == AgreementStatus.inProgress) {
-      if (category == AgreementCategory.physicalGoods && physicalDeliveryContext != null) {
-        final d = physicalDeliveryContext!.status;
-        if ((d == PhysicalDeliveryContextStatus.awaitingPackaging ||
-                d == PhysicalDeliveryContextStatus.awaitingDispatch) &&
-            isRecipient) return true;
-        if (d == PhysicalDeliveryContextStatus.awaitingBuyerAcknowledgement && isSender) return true;
-      } else if (category.isService) {
-        if (disbursementType == DisbursementType.oneTime && isRecipient) return true;
-        if (disbursementType == DisbursementType.milestones) {
-          if (isRecipient && activeMilestoneStatus == 'IN_PROGRESS') return true;
-          if (isSender && activeMilestoneStatus == 'READY_FOR_RELEASE') return true;
-        }
-      }
-    }
+    final sellerActs = paidAgreementSellerActs(this);
+    if (sellerActs != null) return sellerActs ? isRecipient : isSender;
     return false;
   }
 
@@ -176,15 +170,15 @@ extension AgreementUIExtensions on Agreement {
       return Row(mainAxisSize: MainAxisSize.min, children: [
         Text(
           l10n.actionRequired,
-          style: const TextStyle(fontSize: 13, height: 1.3, color: Color(0xFF365287), decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted, decorationColor: Color(0xFF365287)),
+          style: const TextStyle(fontSize: 13, height: 1.3, color: AppColors.blue700, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted, decorationColor: AppColors.blue700),
         ),
         const Gap(4),
-        const PhosphorIcon(PhosphorIconsBold.arrowRight, size: 13, color: Color(0xFF365287)),
+        const PhosphorIcon(PhosphorIconsBold.arrowRight, size: 13, color: AppColors.blue700),
       ]);
     }
 
     if (isAwaitingResponseFor(currentUser)) {
-      return Text(l10n.awaitingResponse, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF563105)));
+      return Text(l10n.awaitingResponse, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.warning));
     }
 
     final closedReason = getClosedReason(context, currentUser: currentUser);

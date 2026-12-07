@@ -23,7 +23,7 @@ class RegistrationSuccessScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // v5: one-time onboarding — FIRST_FREE promo + referral attribution (server is idempotent).
+    // v5: one-time onboarding — referral attribution (server is idempotent). No fee-free first deal: Cleer never pays a fee.
     useEffect(() {
       final code = referralCode ?? ref.read(pendingReferralCodeProvider);
       runGrowth(ref.read(growthRepositoryProvider), 'onboard', {'referralCode': ?code})

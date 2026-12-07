@@ -22,7 +22,7 @@ extension _RealStore on StoreProtoState {
       toast('$link copied');
       return;
     }
-    SharePlus.instance.share(ShareParams(text: 'Shop with me safely on Cleer: $link'));
+    shareText(context, 'Shop with me safely on Cleer: $link');
   }
 
   Future<bool> _act(String action, Map<String, dynamic> payload, [String? ok]) async {
@@ -108,8 +108,8 @@ extension _RealStore on StoreProtoState {
         if (profile.verified) (PhosphorIconsFill.sealCheck, 'ID verified', SC.greenBg, SC.greenDark),
         if (s.isRegisteredBusiness) (PhosphorIconsFill.buildings, 'CAC registered', SC.blueBg, SC.navy),
         if (profile.trust != null)
-          (PhosphorIconsFill.shootingStar, 'Trust ${profile.trust}', profile.trust! < 60 ? SC.redBg : const Color(0xFFF1F4FF), profile.trust! < 60 ? SC.red : const Color(0xFF3B2FA8)),
-        (PhosphorIconsFill.medal, levelName(profile.completed), SC.soft, const Color(0xFF2E342E)),
+          (PhosphorIconsFill.shootingStar, 'Trust ${profile.trust}', profile.trust! < 60 ? SC.redBg : AppColors.blueWash, profile.trust! < 60 ? SC.red : AppColors.blue800),
+        (PhosphorIconsFill.medal, levelName(profile.completed), SC.soft, AppColors.grey900),
       ],
       [('${profile.completed}', 'Sales'), (rating, 'Rating'), ('${profile.lostDisputes ?? 0}', 'Disputes lost')],
     );
@@ -125,7 +125,7 @@ extension _RealStore on StoreProtoState {
         child: Row(children: [
           const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 20, color: SC.green),
           const SizedBox(width: 10),
-          Expanded(child: Text('Pay into Cleer escrow. The seller only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
+          Expanded(child: Text('Pay Cleer. The seller only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
         ]),
       ),
       if (owner) _realWeek(s, funnel),
@@ -205,9 +205,9 @@ extension _RealStore on StoreProtoState {
           const PhosphorIcon(PhosphorIconsFill.chatsCircle, size: 20, color: SC.navy),
           const SizedBox(width: 10),
           Expanded(child: Text(tr.qaInboxTitle, style: pt(13, w: FontWeight.w600))),
-          Text(open > 0 ? tr.qaInboxRow(open) : tr.qaInboxAllAnswered, style: pt(12, w: FontWeight.w600, c: open > 0 ? const Color(0xFFB86E00) : SC.green)),
+          Text(open > 0 ? tr.qaInboxRow(open) : tr.qaInboxAllAnswered, style: pt(12, w: FontWeight.w600, c: open > 0 ? AppColors.amberStrong : SC.green)),
           const SizedBox(width: 4),
-          const PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: Color(0xFF8A8F8A)),
+          const PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.grey500),
         ]),
       ),
     );
@@ -253,7 +253,7 @@ extension _RealStore on StoreProtoState {
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          for (final (i, w) in [('${s.views}', 'Store views · all time'), (n(funnel?['checkouts']), 'Checkouts started'), (n(funnel?['funded']), 'Paid into escrow')].indexed) ...[
+          for (final (i, w) in [('${s.views}', 'Store views · all time'), (n(funnel?['checkouts']), 'Checkouts started'), (n(funnel?['funded']), 'Paid to Cleer')].indexed) ...[
             if (i > 0) const SizedBox(width: 6),
             Expanded(
               child: Container(
@@ -288,7 +288,7 @@ extension _RealStore on StoreProtoState {
                 decoration: BoxDecoration(
                   color: current == t.$1 ? Colors.white : Colors.transparent,
                   borderRadius: BorderRadius.circular(9),
-                  boxShadow: current == t.$1 ? const [BoxShadow(color: Color(0x14000000), blurRadius: 2, offset: Offset(0, 1))] : null,
+                  boxShadow: current == t.$1 ? const [BoxShadow(color: AppColors.blackA08, blurRadius: 2, offset: Offset(0, 1))] : null,
                 ),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(t.$2, style: pt(13, w: w6, c: current == t.$1 ? SC.navy : SC.grey)),
@@ -315,7 +315,7 @@ extension _RealStore on StoreProtoState {
             const SizedBox(height: 6),
             Text('Add product', style: pt(13, w: w6, c: SC.blue)),
             const SizedBox(height: 6),
-            Text('Buyers pay into escrow', style: pt(11, c: SC.grey)),
+            Text('Buyers pay Cleer', style: pt(11, c: SC.grey)),
           ]),
         ),
       if (owner && s.listings.where((l) => l.active && l.category == 'physical_goods' && !l.isBundle && l.bookingStartsAt == null && l.preOrderDeliveryDate == null).length >= 2)
@@ -572,7 +572,7 @@ extension _RealStore on StoreProtoState {
       if (owner)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: _solidButton('Edit shop details', icon: PhosphorIconsBold.pencilSimple, bg: Colors.white, fg: SC.navy, border: const Color(0xFFC2CBDE), onTap: () => CustomBottomSheet.show(context: context, child: StoreDetailsSheet(store: s, act: _act))),
+          child: _solidButton('Edit shop details', icon: PhosphorIconsBold.pencilSimple, bg: Colors.white, fg: SC.navy, border: AppColors.blue200, onTap: () => CustomBottomSheet.show(context: context, child: StoreDetailsSheet(store: s, act: _act))),
         ),
     ]);
   }

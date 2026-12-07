@@ -140,11 +140,31 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                 builder: (BuildContext context, error, Widget? child) {
                   final isOffline = ref.watch(isOfflineProvider);
                   if (isOffline) return const SizedBox.shrink();
-                  return FormError(
-                    hasError: error != null,
-                    errorMessage: (error?.error is UnknownDataFailure)
-                        ? (error?.error as UnknownDataFailure).message
-                        : error?.error.toString(),
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FormError(
+                        hasError: error != null,
+                        errorMessage: error == null ? null : userErrorText(error.error),
+                      ),
+                      if (error != null && isFormValid && !resolveAccountCommand.isRunning.value)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: () {
+                              resolveAccountCommand.clearErrors();
+                              resolveAccountCommand.run(
+                                ResolveAccountParams(
+                                  bankCode: selectedBank.value!.code,
+                                  accountNumber: accountNumberController.text,
+                                ),
+                              );
+                            },
+                            child: Text(l10n.tryAgain),
+                          ),
+                        ),
+                    ],
                   );
                 },
               ),
@@ -214,7 +234,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                   if (isRunning) {
                     return Padding(
                       padding: EdgeInsets.only(top: Dimens.padding.p16),
-                      child: Center(child: CircularProgressIndicator()),
+                      child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                     );
                   }
                   return ValueListenableBuilder(
@@ -326,7 +346,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
               return Positioned.fill(
                 child: Material(
                   color: context.color.background,
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                 ),
               );
             }
@@ -342,7 +362,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                       return Positioned.fill(
                         child: Material(
                           color: context.color.background,
-                          child: Center(child: CircularProgressIndicator()),
+                          child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                         ),
                       );
                     }

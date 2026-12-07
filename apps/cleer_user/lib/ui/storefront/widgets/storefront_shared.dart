@@ -63,14 +63,20 @@ class SellerReview {
 }
 
 /// Seller facts for a shop handle. A failure only hides the badges and reviews; the shop still opens.
-final sellerProfileProvider = FutureProvider.autoDispose.family<SellerProfile, String>((ref, handle) async {
+final sellerProfileProvider = FutureProvider.autoDispose.family<SellerProfile, String>((ref, handle) => _sellerProfile(ref, handle));
+
+/// The same facts plus the seller card figures (share of deals disputed, average delivery time). Those read a year
+/// of the seller's deals, so only the seller card asks for them.
+final sellerCardProfileProvider = FutureProvider.autoDispose.family<SellerProfile, String>((ref, handle) => _sellerProfile(ref, handle, card: true));
+
+Future<SellerProfile> _sellerProfile(Ref ref, String handle, {bool card = false}) async {
   try {
-    final r = await runPublic(ref.watch(growthRepositoryProvider), 'sellerProfile', {'handle': handle});
+    final r = await runPublic(ref.watch(growthRepositoryProvider), 'sellerProfile', {'handle': handle.toLowerCase(), if (card) 'card': true});
     return SellerProfile.fromJson(r is Map ? Map<String, dynamic>.from(r) : null);
   } catch (_) {
     return const SellerProfile();
   }
-});
+}
 
 String storeInitials(String name) {
   final w = name.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();

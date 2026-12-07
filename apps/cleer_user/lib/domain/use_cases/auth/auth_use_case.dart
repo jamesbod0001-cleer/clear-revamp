@@ -1,4 +1,5 @@
 import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/domain/services/email_signup_session.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart'
     show sessionUnlockedProvider;
@@ -95,6 +96,7 @@ class AuthUseCase extends _$AuthUseCase {
 
         return await syncResult.fold(
           (userFromDb) async {
+            await _keepQuickUnlockToItsOwner(identity.userId);
             return _finalizeSignIn(
               identity,
               userFromDb,
@@ -129,6 +131,17 @@ class AuthUseCase extends _$AuthUseCase {
         throw onFailure;
       },
     );
+  }
+
+  Future<void> _keepQuickUnlockToItsOwner(String userId) async {
+    try {
+      if (await ref.read(biometricServiceProvider).releaseIfNotOwner(userId)) {
+        ref.invalidate(biometricEnabledProvider);
+        await ref.read(biometricEnabledProvider.future);
+      }
+    } catch (_) {
+      _log.warn('Quick unlock owner could not be checked.');
+    }
   }
 
   AuthState _finalizeSignIn(
@@ -212,6 +225,9 @@ class AuthUseCase extends _$AuthUseCase {
     });
   }
 
+  /// Runs the start-up check again after it failed (no connection while the profile was loading).
+  Future<void> retryStartup() => _initialiseAuthStatus();
+
   void _listenToAuthStateChanges() {
     _authStatusSub?.cancel();
     _authStatusSub = _authRepository.authStatus.listen(
@@ -273,7 +289,18 @@ class AuthUseCase extends _$AuthUseCase {
         await _secureStorageService.deleteTempPassword(identity.phoneNumber);
         await _secureStorageService.deleteHiddenUsername(identity.phoneNumber);
         await _secureStorageService.clearSignupDelivery(identity.phoneNumber);
-        state = AsyncData(await _syncUserProfile());
+        final signedIn = await _syncUserProfile();
+        // A correct password is proof enough for this launch; quick unlock is only a shortcut for it.
+        ref.read(sessionUnlockedProvider.notifier).unlock();
+        state = AsyncData(signedIn);
+        // Pausing promises "log in any time to resume", so a sign-in ends the pause.
+        unawaited(
+          ref
+              .read(kycRepositoryProvider)
+              .accountAction('resume', {'onSignIn': true})
+              .then<void>((_) {})
+              .catchError((_) => _log.warn('Could not check for a paused account.')),
+        );
       }
       return result;
     } finally {
@@ -467,8 +494,10 @@ class AuthUseCase extends _$AuthUseCase {
       _isProcessingRegistration = true;
 
       final tempPass = await _secureStorageService.getTempPassword(phoneNumber);
-      if (tempPass == null)
+      if (tempPass == null) {
+        if (_passwordStepDone()) return Success.unit();
         return Failure(AuthFailure.unknown(code: 'PASSWORD_ALREADY_SET'));
+      }
 
       if (firstName != null && lastName != null) {
         final identity = (await _authRepository.getAuthIdentity()).getOrThrow();
@@ -494,6 +523,7 @@ class AuthUseCase extends _$AuthUseCase {
           await _secureStorageService.deleteHiddenUsername(phoneNumber);
           await _secureStorageService.clearSignupDelivery(phoneNumber);
 
+          try {
           final identityResult = await _authRepository.getAuthIdentity();
 
           return await identityResult.fold(
@@ -543,9 +573,15 @@ class AuthUseCase extends _$AuthUseCase {
             },
             (failure) {
               _log.error('Error getting auth identity', failure);
-              return Failure(AuthFailure.unknown());
+              throw failure;
             },
           );
+          } catch (e) {
+            // The password is already changed, so this step is done. The profile syncs again on the next start.
+            _log.error('Profile sync failed after the password was set', e);
+            if (_passwordStepDone()) return Success.unit();
+            return Failure(AuthFailure.unknown());
+          }
         },
         (failure) {
           _log.error(
@@ -558,6 +594,13 @@ class AuthUseCase extends _$AuthUseCase {
     } finally {
       _isProcessingRegistration = false;
     }
+  }
+
+  bool _passwordStepDone() {
+    final current = state.value;
+    if (current is! SignedIn) return false;
+    state = AsyncValue.data(current.copyWith(requiresPasswordSetup: false));
+    return true;
   }
 
   void completeOnboarding() {

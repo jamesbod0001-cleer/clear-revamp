@@ -47,6 +47,7 @@ class CancelOptions {
       canDecline = m['canDecline'] == true,
       cancelNowReason = m['cancelNowReason'] as String? ?? 'UNPAID',
       canRequest = m['canRequest'] == true,
+      cancelTrustPenalty = (m['cancelTrustPenalty'] as num?)?.toInt() ?? 0,
       mustDispute = m['mustDispute'] == true,
       canNoDelivery = m['canNoDelivery'] == true,
       noDeliveryFrom = DateTime.tryParse(
@@ -57,6 +58,8 @@ class CancelOptions {
       acceptedAt = DateTime.tryParse(
         m['acceptedAt'] as String? ?? '',
       )?.toLocal(),
+      proposedAmount = (m['proposedAmount'] as num?)?.toDouble(),
+      proposalNote = m['proposalNote'] as String?,
       request = m['request'] == null
           ? null
           : CancelRequestInfo(_m(m['request'])),
@@ -65,6 +68,8 @@ class CancelOptions {
           if (e.value != null) e.key: RefundPreview(_m(e.value)),
       };
   final String status, cancelNowReason;
+  /// Trust Score points the user loses by cancelling now (0 unless the other side has accepted and it isn't funded).
+  final int cancelTrustPenalty;
   final int? inspectionWindowSec;
   final bool isBuyer,
       shipped,
@@ -77,6 +82,9 @@ class CancelOptions {
       canNoDelivery;
   final double paid;
   final DateTime? noDeliveryFrom, acceptBy, payBy, acceptedAt;
+  /// A price the seller proposed for the buyer's offer, waiting for the buyer's answer.
+  final double? proposedAmount;
+  final String? proposalNote;
   final CancelRequestInfo? request;
   final Map<String, RefundPreview> previews;
 }
@@ -95,6 +103,28 @@ final cancelOptionsProvider = FutureProvider.autoDispose
         ),
       );
     });
+
+/// One line for the refund tile when a deal has several refund rows (a refused try, then a retry; or part-refunds).
+/// Money on its way or arrived always wins over a refused try, and the amounts are added up.
+class RefundSummary {
+  const RefundSummary({required this.amount, required this.status, required this.feeRefunded, required this.feeKept});
+  final num amount, feeKept;
+  final String status;
+  final bool feeRefunded;
+
+  static RefundSummary? of(List<Map> refunds) {
+    if (refunds.isEmpty) return null;
+    final rows = [...refunds]..sort((a, b) => '${a['createdAt'] ?? ''}'.compareTo('${b['createdAt'] ?? ''}'));
+    final live = rows.where((r) => r['status'] == 'SUCCESSFUL' || r['status'] == 'PENDING').toList();
+    final shown = live.isEmpty ? [rows.last] : live;
+    return RefundSummary(
+      amount: shown.fold<num>(0, (sum, r) => sum + (r['amount'] as num? ?? 0)),
+      status: live.isEmpty ? '${rows.last['status'] ?? 'PENDING'}' : live.every((r) => r['status'] == 'SUCCESSFUL') ? 'SUCCESSFUL' : 'PENDING',
+      feeRefunded: shown.last['feeRefunded'] == true,
+      feeKept: shown.last['feeKept'] as num? ?? 0,
+    );
+  }
+}
 
 final refundStatusProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, agreementId) async {

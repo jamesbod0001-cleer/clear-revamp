@@ -1,8 +1,8 @@
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
-import 'package:cleer/ui/statements/cleer_pdf.dart';
-import 'package:cleer/ui/statements/pdf_view_screen.dart';
+import 'package:cleer/ui/statements/cleer_pdf.dart' deferred as pdf;
+import 'package:cleer/ui/statements/pdf_actions.dart';
 import 'package:cleer/ui/statements/statement_screens.dart' show naira;
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:flutter/material.dart';
@@ -98,6 +98,19 @@ class BusinessBooksScreen extends HookConsumerWidget {
                             title: Text(tr.businessExpensesRecorded),
                             trailing: Text(naira(data['expenseTotal'] as num)),
                           ),
+                          const Divider(height: 1),
+                          // Profit is simply what was paid to you minus what you spent, both shown above.
+                          Builder(builder: (context) {
+                            final profit = (data['moneyIn'] as num) - (data['expenseTotal'] as num);
+                            return ListTile(
+                              key: const ValueKey('books-profit'),
+                              title: Text(profit < 0 ? tr.businessBooksLoss : tr.businessBooksProfit, style: const TextStyle(fontWeight: FontWeight.w600)),
+                              trailing: Text(
+                                profit < 0 ? '-${naira(-profit)}' : naira(profit),
+                                style: TextStyle(fontWeight: FontWeight.w700, color: profit < 0 ? Theme.of(context).colorScheme.error : null),
+                              ),
+                            );
+                          }),
                         ],
                       ),
                     ),
@@ -112,12 +125,12 @@ class BusinessBooksScreen extends HookConsumerWidget {
                       PdfActions(
                         title: tr.businessSalesStatement,
                         filename: 'cleer-sales-$month.pdf',
-                        buildPdf: () => CleerPdf.statement(
+                        buildPdf: () => pdf.loadLibrary().then((_) => pdf.CleerPdf.statement(
                           data,
                           holderName: holder.isEmpty ? tr.cleerAccount : holder,
                           monthLabel: monthLabel,
                           salesOnly: true,
-                        ),
+                        )),
                       ),
                     const SizedBox(height: 16),
                     Text(

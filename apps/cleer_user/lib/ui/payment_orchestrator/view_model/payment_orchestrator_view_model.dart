@@ -75,6 +75,10 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   late Command<Bank, String> generateUSSDCode;
   late Command<void, void> generateVirtualAccount;
 
+  /// True once a check found no transfer on the account already shown. The same account stays on screen.
+  bool get bankTransferNotSeenYet => _bankTransferNotSeenYet;
+  bool _bankTransferNotSeenYet = false;
+
   Future<void> payWithOpay() async {
     if (state.isLoading) return;
     _lastState = _current;
@@ -155,6 +159,9 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   }
 
   Future<void> _generateVirtualAccount() async {
+    // A transfer may already be on its way to the account on screen: never swap it for a new one.
+    final issued = (state.value ?? _lastState)?.ongoingVirtualAccount;
+    if (issued != null && !issued.isExpired) return;
     await _run(() async {
       _log.info('Generating virtual account');
       final result = await ref
@@ -412,6 +419,7 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
 
     if (charge == null) {
       _log.info('No incoming transfer charges found after retries.');
+      _bankTransferNotSeenYet = true;
       return _current.copyWith(
         currentStep: PaymentOrchestratorStep.payWithBankTransfer,
       );
@@ -465,12 +473,13 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   }
 
   /// Card details are only ever entered on Flutterwave's page. The server sets the amount and creates the record.
-  Future<void> payWithCard() async {
+  Future<void> payWithCard({bool foreignCard = false}) async {
     state = AsyncData(_current.copyWith(currentStep: .securingYourPayment));
+    final reviewed = _current.agreement.breakdown.buyerTotal + (foreignCard ? foreignCardExtra(_current.agreement.amount) : 0);
     await _run(() async {
       final charge = await ref
           .read(flutterwaveUseCaseProvider.notifier)
-          .startHostedCheckout(_current.agreement)
+          .startHostedCheckout(_current.agreement, expectedTotal: (reviewed * 100).roundToDouble() / 100, foreignCard: foreignCard)
           .then((r) => r.getOrThrow());
       return _current.copyWith(
         ongoingCharge: charge,
@@ -546,18 +555,6 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
       state = AsyncData(
         activePayment.copyWith(currentStep: .paymentNotSecured),
       );
-      // if (_current.ongoingCharge != null) {
-      //   _log.info('Cancelling ongoing transaction');
-      //   if (_current.currentStep == .payWithUSSD) {
-      //     await cancelTransaction(_current.ongoingCharge!.id);
-      //   }
-      // }
-      // if (_current.ongoingVirtualAccount != null) {
-      //   if (_current.currentStep == .payWithBankTransfer) {
-      //     _log.info('Cancelling transaction');
-      //     await cancelTransaction(_current.ongoingVirtualAccount!.id);
-      //   }
-      // }
     }
     _lastState = _current;
     state = const AsyncValue.loading();
@@ -595,6 +592,7 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
 
   Future<void> changePaymentMethod() async {
     final oldState = _current;
+    _bankTransferNotSeenYet = false;
     state = AsyncData(
       _current.copyWith(
         currentStep: .choosePaymentMethod,
@@ -608,6 +606,7 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   }
 
   void retryPayment() async {
+    _bankTransferNotSeenYet = false;
     state = AsyncData(
       _current.copyWith(
         currentStep: .choosePaymentMethod,
@@ -646,4 +645,13 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
   void goTo(PaymentOrchestratorStep step) {
     state = AsyncData(_current.copyWith(currentStep: step));
   }
+}
+
+
+/// What a card issued outside Nigeria costs above the normal payment fee; the buyer pays it. Mirrors the server
+/// (RULES.fees.internationalCardRate − gatewayFeeFor in amplify/functions/shared/rules.ts).
+double foreignCardExtra(double amount) {
+  final normal = (amount * CleerRules.gatewayFeeRate * 100).roundToDouble() / 100;
+  final extra = amount * CleerRules.internationalCardRate - normal;
+  return extra <= 0 ? 0 : (extra * 100).roundToDouble() / 100;
 }

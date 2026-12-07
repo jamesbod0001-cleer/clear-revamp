@@ -2,12 +2,13 @@
 import 'package:cleer/ui/business/tools/proto_kit.dart' show pt, w6;
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 abstract final class PP {
-  static const page = Color(0xFFF6F7F9), line = Color(0xFFE6E8EB), hair = Color(0xFFF0F1F3), ink = Color(0xFF1C211C);
-  static const grey = Color(0xFF6D716D), grey2 = Color(0xFF848784), text = Color(0xFF424742), body = Color(0xFF575C57), soft = Color(0xFFF2F3F2);
-  static const navy = Color(0xFF030551), mint = Color(0xFF60E491), greenInk = Color(0xFF04190C), greenBg = Color(0xFFEEFDF3), greenDark = Color(0xFF005833), green = Color(0xFF3B935C);
-  static const blueBg = Color(0xFFEBF1FC), blue = Color(0xFF365287), navyText = Color(0xFFC2CBDE), redBg = Color(0xFFFBEEF2), red = Color(0xFF9F1B1D);
+  static const page = AppColors.surfaceMuted, line = AppColors.border, hair = AppColors.surfaceSoft, ink = AppColors.grey1000;
+  static const grey = AppColors.grey600, grey2 = AppColors.grey500, text = AppColors.grey800, body = AppColors.grey700, soft = AppColors.grayComponent;
+  static const navy = AppColors.secondary, mint = AppColors.primary, greenInk = AppColors.green1000, greenBg = AppColors.successLight, greenDark = AppColors.success, green = AppColors.green700;
+  static const blueBg = AppColors.infoLight, blue = AppColors.blue700, navyText = AppColors.blue200, redBg = AppColors.errorLight, red = AppColors.error;
 }
 
 class ProtoPage extends StatelessWidget {
@@ -79,7 +80,7 @@ class ProtoCard extends StatelessWidget {
 
 /// Full-width button with the prototype's sizes.
 class ProtoButton extends StatelessWidget {
-  const ProtoButton(this.label, {super.key, this.icon, this.onTap, this.bg = PP.navy, this.fg = const Color(0xFFFAFAFA), this.height = 52, this.radius = 14, this.size = 15, this.border});
+  const ProtoButton(this.label, {super.key, this.icon, this.onTap, this.bg = PP.navy, this.fg = AppColors.background, this.height = 52, this.radius = 14, this.size = 15, this.border});
   final String label;
   final IconData? icon;
   final VoidCallback? onTap;

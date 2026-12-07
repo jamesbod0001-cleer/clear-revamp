@@ -156,7 +156,8 @@ class EmailSignupSession {
     if (code?.contains('LimitExceededException') == true ||
         code?.contains('TooManyRequestsException') == true)
       return const AuthFailure.unknown(code: 'SIGNUP_RATE_LIMITED');
-    if (code?.contains('AliasExistsException') == true)
+    if (code?.contains('AliasExistsException') == true ||
+        code?.contains('SIGNUP_CONTACT_REGISTERED') == true)
       return const AuthFailure.unknown(code: 'EMAIL_ALREADY_REGISTERED');
     const known = [
       'SIGNUP_SESSION_EXPIRED',
@@ -166,6 +167,7 @@ class EmailSignupSession {
       'SIGNUP_ATTEMPTS_EXCEEDED',
       'SIGNUP_RESEND_COOLDOWN',
       'SIGNUP_EMAIL_UNAVAILABLE',
+      'SIGNUP_EMAIL_THROWAWAY',
     ];
     return AuthFailure.unknown(
       code: known.firstWhere(

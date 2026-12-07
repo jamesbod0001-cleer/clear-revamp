@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -287,7 +288,7 @@ class _SplitPayeeEditor extends HookConsumerWidget {
             child: busy.value
                 ? const SizedBox.square(
                     dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
                   )
                 : Text(
                     confirmed ? tr.splitPayoutSave : tr.splitPayoutCheckName,

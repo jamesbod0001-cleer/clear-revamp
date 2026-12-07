@@ -1,5 +1,5 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
-import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/agreements/agreement_details/view_model/review_delivery_information_view_model.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/emphasized_action_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/photo_viewer_dialog.dart';
@@ -43,13 +43,13 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
         children: [
           Text(
             l10n.deliveryDetailsShared,
-            style: context.typo.titleSmall.copyWith(color: context.color.white),
+            style: context.typo.titleSmall.copyWith(color: AppColors.grey1000),
           ),
           Gap(Dimens.spacing.sp4),
           Text(
-            l10n.reviewTheDeliveryContactAndTrackingDetailsSoYouKnowWhoWillBeBringingYourItem,
+            l10n.pkgReviewHelp,
             style: context.typo.bodySmall.copyWith(
-              color: context.color.blue200,
+              color: AppColors.grey700,
             ),
           ),
           Gap(Dimens.spacing.sp24),
@@ -57,7 +57,7 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
           if (state.isLoading)
             Padding(
               padding: EdgeInsets.symmetric(vertical: Dimens.padding.p20),
-              child: const Center(child: CircularProgressIndicator()),
+              child: const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
             )
           else
             Column(
@@ -67,27 +67,27 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
                   children: [
                     PhosphorIcon(
                       PhosphorIconsDuotone.info,
-                      color: context.color.blue300,
+                      color: AppColors.blue700,
                       size: Dimens.size.s16,
                     ),
                     Gap(Dimens.spacing.sp4),
                     Text(
                       deliveryDetails.arrangedBy == .buyer
-                          ? l10n.deliveryArrangedByYou
+                          ? l10n.pkgArrangedByYou
                           : l10n.deliveryArrangedByName(
-                              agreement.recipient!.firstName,
+                              (agreement.recipientName ?? agreement.recipient?.firstName ?? '').split(' ').first,
                             ),
                       style: context.typo.bodySmall.copyWith(
-                        color: context.color.outline,
+                        color: AppColors.grey800,
                       ),
                     ),
                   ],
                 ),
                 Gap(Dimens.spacing.sp24),
                 Text(
-                  l10n.driverPhoneNumber,
+                  l10n.pkgRiderPhone,
                   style: context.typo.titleSmall.copyWith(
-                    color: context.color.blue200,
+                    color: AppColors.grey700,
                   ),
                 ),
                 Gap(Dimens.spacing.sp4),
@@ -111,15 +111,17 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
                       child: Text(
                         deliveryDetails.driverPhoneNumber,
                         style: context.typo.titleLarge.copyWith(
-                          color: context.color.outline,
+                          color: AppColors.secondary,
                           decoration: .underline,
                           decorationStyle: .dotted,
-                          decorationColor: context.color.outline,
+                          decorationColor: AppColors.secondary,
                         ),
                       ),
                     ),
-                    GestureDetector(
-                      onTap: () async {
+                    // A plain outlined button: the old picture button was drawn for a navy card.
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36), padding: EdgeInsets.symmetric(horizontal: Dimens.padding.p12)),
+                      onPressed: () async {
                         Uri url = Uri(
                           scheme: 'tel',
                           path: deliveryDetails.driverPhoneNumber,
@@ -132,51 +134,8 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
                           );
                         }
                       },
-                      child: Assets.images.callButton.image(
-                        height: Dimens.size.s28,
-                        frameBuilder:
-                            (
-                              context,
-                              frameChild,
-                              frame,
-                              wasSynchronouslyLoaded,
-                            ) {
-                              if (wasSynchronouslyLoaded || frame != null) {
-                                return frameChild;
-                              }
-                              return Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(
-                                    Dimens.radius.r40,
-                                  ),
-                                  color: context.color.blue800.withValues(
-                                    alpha: .3,
-                                  ),
-                                ),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: Dimens.padding.p10,
-                                  vertical: Dimens.padding.p6,
-                                ),
-                                child: Row(
-                                  children: [
-                                    PhosphorIcon(
-                                      PhosphorIconsDuotone.phone,
-                                      color: context.color.blue100,
-                                      size: Dimens.size.s16,
-                                    ),
-                                    Gap(Dimens.spacing.sp4),
-                                    Text(
-                                      l10n.call,
-                                      style: context.typo.bodyMedium.copyWith(
-                                        height: 1,
-                                        color: context.color.blue100,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                      ),
+                      icon: PhosphorIcon(PhosphorIconsBold.phone, size: Dimens.size.s16),
+                      label: Text(l10n.call),
                     ),
                   ],
                 ),
@@ -184,16 +143,16 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
                 if (hasAdditionalDetails) ...[
                   Gap(Dimens.spacing.sp24),
                   Text(
-                    l10n.additionalDetails,
+                    l10n.pkgMoreDetails,
                     style: context.typo.titleSmall.copyWith(
-                      color: context.color.blue200,
+                      color: AppColors.grey700,
                     ),
                   ),
                   Gap(Dimens.spacing.sp8),
                   Text(
                     deliveryDetails.additionalDetails!,
                     style: context.typo.bodyLarge.copyWith(
-                      color: context.color.outline,
+                      color: AppColors.grey1000,
                     ),
                   ),
                 ],
@@ -248,14 +207,14 @@ class ReviewDeliveryInformationCard extends ConsumerWidget {
                   children: [
                     PhosphorIcon(
                       PhosphorIconsDuotone.sealCheck,
-                      color: context.color.blue200,
+                      color: AppColors.success,
                       size: Dimens.size.s14,
                     ),
                     Gap(Dimens.spacing.sp4),
                     Text(
-                      l10n.storedAsDeliveryEvidence,
+                      l10n.pkgStoredAsProof,
                       style: context.typo.bodySmall.copyWith(
-                        color: context.color.blue200,
+                        color: AppColors.grey700,
                       ),
                     ),
                   ],

@@ -12,6 +12,7 @@ import 'package:cleer_ui/widgets/custom_text_form_field.dart';
 import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_view_model.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/step_header.dart';
 import 'package:command_it/command_it.dart';
+import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -83,7 +84,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
               if (isRunning) {
                 return SizedBox(
                   height: Dimens.size.s100,
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                 );
               }
               return ValueListenableBuilder<CommandResult<Bank?, String>>(
@@ -92,7 +93,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                   if (result.isRunning) {
                     return SizedBox(
                       height: Dimens.size.s100,
-                      child: Center(child: CircularProgressIndicator()),
+                      child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                     );
                   }
 
@@ -188,13 +189,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                         ),
                       ),
                       Gap(Dimens.spacing.sp32),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: context.color.grey800,
-                          padding: .symmetric(vertical: Dimens.padding.p12),
-                          tapTargetSize: .shrinkWrap,
-                          visualDensity: .compact,
-                        ),
+                      PrimaryButton(
                         onPressed: () => viewModel.verifyTransaction(),
                         child: Text(l10n.iHaveCompletedTheUSSDPayment),
                       ),

@@ -2,6 +2,7 @@ import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
@@ -20,8 +21,9 @@ class SplashScreen extends ConsumerWidget {
     ref.listen(authUseCaseProvider, (previous, next) {
       if (next.isLoading) return;
 
+      // A failed start-up check is not a sign-out: stay here and offer another try (see below).
+      if (next.hasError) return;
       final authState = next.value;
-      final hasError = next.hasError;
 
       final width = MediaQuery.sizeOf(context).width;
 
@@ -32,8 +34,7 @@ class SplashScreen extends ConsumerWidget {
         return;
       }
 
-      // Handle Sign Out OR Error (Total failure)
-      if (authState is SignedOut || hasError) {
+      if (authState is SignedOut) {
         if (width >= Breakpoints.tablet) {
           CreateAccountRoute().go(context);
         } else {
@@ -41,6 +42,9 @@ class SplashScreen extends ConsumerWidget {
         }
       }
     });
+
+    final startup = ref.watch(authUseCaseProvider);
+    final failed = startup.hasError && !startup.isLoading;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -56,7 +60,28 @@ class SplashScreen extends ConsumerWidget {
           children: [
             Assets.icons.cleerPrimaryLogo.svg(),
             Gap(Dimens.spacing.sp24),
-            Center(child: CircularProgressIndicator()),
+            if (!failed)
+              Center(child: CircularProgressIndicator())
+            else ...[
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: Dimens.spacing.sp24),
+                child: Text(
+                  tr.startupCheckFailed,
+                  textAlign: TextAlign.center,
+                  style: context.typo.bodyMedium.copyWith(color: context.color.background),
+                ),
+              ),
+              Gap(Dimens.spacing.sp16),
+              FilledButton(
+                onPressed: () => ref.read(authUseCaseProvider.notifier).retryStartup(),
+                child: Text(tr.tryAgain),
+              ),
+              TextButton(
+                onPressed: () => LoginRoute(redirectTo: redirectTo).go(context),
+                style: TextButton.styleFrom(foregroundColor: context.color.primaryBlueLight),
+                child: Text(tr.logIn),
+              ),
+            ],
           ],
         ),
       ),

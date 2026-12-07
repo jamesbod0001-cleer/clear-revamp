@@ -10,7 +10,7 @@ import 'screenshots/harness.dart';
 Future<void> openSheet(WidgetTester tester, Future<String?> Function(Map<String, dynamic>) onAssign) async {
   await pumpScreen(tester, Scaffold(body: Builder(builder: (c) => FilledButton(
     onPressed: () => showModalBottomSheet(context: c, isScrollControlled: true, builder: (_) => SingleChildScrollView(child: AssignRiderSheet(onAssign: onAssign))),
-    child: const Text('open sheet')))));
+    child: const Text('open sheet')))), size: const Size(390, 2400));
   await tester.tap(find.text('open sheet'));
   await tester.pumpAndSettle();
 }
@@ -40,16 +40,21 @@ void main() {
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'Musa Bello');
     await tester.enterText(fields.at(1), '803 555 1234');
+    await tester.enterText(find.byKey(const ValueKey('rider-pickup')), '12 Allen Avenue, Ikeja');
+    await tester.ensureVisible(find.byType(Switch));
+    await tester.pump();
     await tester.tap(find.byType(Switch)); // rider is paid directly by default: opt into paying through Cleer
     await tester.pump();
-    await tester.enterText(fields.at(3), '50');
+    await tester.enterText(find.byKey(const ValueKey('rider-fee')), '50');
     await tester.pump();
     final submit = find.widgetWithText(FilledButton, 'Send rider link');
     expect(tester.widget<FilledButton>(submit).onPressed, isNull, reason: 'below minimum');
-    await tester.enterText(fields.at(3), '2500');
+    await tester.enterText(find.byKey(const ValueKey('rider-fee')), '2500');
     await tester.pump();
     expect(tester.widget<FilledButton>(submit).onPressed, isNull, reason: 'not accepted yet');
-    await tester.tap(find.byType(Checkbox));
+    await tester.ensureVisible(find.byKey(const ValueKey('rider-fee-accept')));
+    await tester.pump();
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('rider-fee-accept')), matching: find.byType(Checkbox)));
     await tester.pump();
     await tester.ensureVisible(submit);
     await tester.tap(submit);
@@ -59,6 +64,7 @@ void main() {
     expect(sent!['feeAmount'], 2500.0);
     expect(sent!['acceptFee'], isTrue);
     expect(sent!['phone'], '8035551234');
+    expect(sent!['pickup'], {'name': '12 Allen Avenue, Ikeja', 'address': '12 Allen Avenue, Ikeja'});
   });
 
   testWidgets('paying the rider directly sends no fee', (tester) async {
@@ -67,8 +73,11 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), 'Musa Bello');
     await tester.enterText(find.byType(TextField).at(1), '8035551234');
     await tester.pump();
-    expect(find.byType(Checkbox), findsNothing, reason: 'paying the rider directly is the default');
+    expect(find.byKey(const ValueKey('rider-fee-accept')), findsNothing, reason: 'paying the rider directly is the default');
     final submit = find.widgetWithText(FilledButton, 'Send rider link');
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull, reason: 'the rider needs to know where to collect');
+    await tester.enterText(find.byKey(const ValueKey('rider-pickup')), 'Balogun Market, gate 2');
+    await tester.pump();
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();

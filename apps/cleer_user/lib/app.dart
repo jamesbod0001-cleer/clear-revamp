@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/use_cases/push/push_notification_use_case.dart';
 import 'package:cleer/routing/router.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -29,7 +30,7 @@ class MainApp extends ConsumerWidget {
       locale: locale,
       // System widgets (date pickers, text selection) fall back to English where Flutter has no translation.
       localizationsDelegates: const [
-        AppLocalizations.delegate,
+        TrDelegate(),
         FallbackLocalizationsDelegate(GlobalMaterialLocalizations.delegate),
         FallbackLocalizationsDelegate(GlobalCupertinoLocalizations.delegate),
         FallbackLocalizationsDelegate(GlobalWidgetsLocalizations.delegate),

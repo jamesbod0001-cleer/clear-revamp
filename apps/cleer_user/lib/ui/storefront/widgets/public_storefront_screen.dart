@@ -1,4 +1,11 @@
+import 'package:cleer/ui/core/widgets/request_failure_view.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart';
+import 'package:cleer/ui/core/widgets/dead_end.dart';
+import 'package:cleer_core/utils/fee_calculator.dart';
+import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -8,6 +15,9 @@ import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show ensureWithinLimit;
 import 'package:cleer/ui/statements/statement_screens.dart' show naira;
 import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer/ui/auth/auth_state.dart';
+import 'package:go_router/go_router.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -43,13 +53,18 @@ class PublicStorefrontScreen extends HookConsumerWidget {
     final query = useState('');
     final shelf = useState<String?>(null);
     useEffect(() {
-      if (fromBadge && async.value?.isLive == true) {
+      final shop = async.value;
+      if (shop != null && shop.isLive) {
         final repository = ref.read(growthRepositoryProvider);
+        // The seller looking at their own shop is not a store view.
+        final ownShop = ref.exists(userProfileProvider) && ref.read(userProfileProvider).value?.id == shop.ownerId;
         unawaited(Future<void>(() async {
-          try {
-            await runPublic(repository, 'badgeVisit', {'handle': handle});
-          } catch (_) {
-            // Analytics must not interrupt a shop visit.
+          for (final kind in [if (!ownShop) 'storeView', if (fromBadge) 'badgeVisit']) {
+            try {
+              await runPublic(repository, kind, {'handle': handle});
+            } catch (_) {
+              // Analytics must not interrupt a shop visit.
+            }
           }
         }));
       }
@@ -62,8 +77,9 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         title: Text(async.value?.name ?? tr.storefront),
       ),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text(failureText(e))),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        // A failed load is not a missing shop: offer another try instead of a dead end.
+        error: (e, _) => RequestFailureView(error: e, onRetry: () => ref.invalidate(publicStorefrontProvider(handle))),
         data: (s) {
           if (s == null || !s.isLive) {
             return Center(
@@ -77,15 +93,15 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                       Container(
                         padding: const EdgeInsets.all(16),
                         margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(color: const Color(0xFFFBEEF2), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF9F1B1D), width: 2)),
+                        decoration: BoxDecoration(color: AppColors.errorLight, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.error, width: 2)),
                         child: Row(children: [
-                          const PhosphorIcon(PhosphorIconsFill.warningOctagon, size: 28, color: Color(0xFF9F1B1D)),
+                          const PhosphorIcon(PhosphorIconsFill.warningOctagon, size: 28, color: AppColors.error),
                           const Gap(12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              const Text('Not a Cleer seller', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Color(0xFF9F1B1D))),
+                              const Text('Not a Cleer seller', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.error)),
                               const Gap(2),
-                              Text('No shop on Cleer has this link (@$handle). Don’t pay anyone who sent it to you.', style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF424742))),
+                              Text('No shop on Cleer has this link (@$handle). Don’t pay anyone who sent it to you.', style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800)),
                             ]),
                           ),
                         ]),
@@ -102,6 +118,13 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                       textAlign: TextAlign.center,
                       style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.45),
                     ),
+                    const Gap(18),
+                    // Someone sent this link: let them check who they are dealing with, or find the item from a real Cleer seller.
+                    DeadEndAction(label: 'Check a seller or link', filled: true, onPressed: () => const ScamCheckRoute().push(context)),
+                    const Gap(8),
+                    DeadEndAction(label: 'Find a product', onPressed: () => const NearbyStorefrontsRoute().push(context)),
+                    const Gap(6),
+                    const GoToCleerButton(),
                   ]),
                 ),
               ),
@@ -168,6 +191,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                         l: BundleView.of(l, s.listings) == null ? l : withBundleStock(l, BundleView.of(l, s.listings)!),
                         bundle: BundleView.of(l, s.listings),
                         ownerId: s.ownerId,
+                        courierReady: s.courierReady,
                         promo: ref.watch(shopPromoProvider(handle)),
                         onPromoRejected: () => ref.read(shopPromoProvider(handle).notifier).state = null,
                         onRefresh: () =>
@@ -190,6 +214,9 @@ class PublicStorefrontScreen extends HookConsumerWidget {
 }
 
 typedef ShopPromo = ({String code, int percent});
+
+/// What one item costs with a shop code applied. Rounded exactly as the backend does when it makes the deal.
+double promoUnitPrice(double unitPrice, int percent) => math.max(100.0, (unitPrice * (100 - percent)).round() / 100);
 
 /// The code a buyer typed on this shop page. It is checked again by the backend at checkout.
 final shopPromoProvider = StateProvider.autoDispose.family<ShopPromo?, String>((ref, handle) => null);
@@ -250,7 +277,7 @@ class _PromoEntry extends HookConsumerWidget {
       const Gap(8),
       FilledButton(
         style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-        onPressed: code.text.trim().length >= 4 && !busy.value ? () => guestGuard(context, ref, apply) : null,
+        onPressed: code.text.trim().length >= 4 && !busy.value ? () => accountGuard(context, ref, apply) : null,
         child: Text(tr.shopPromoApply),
       ),
     ]);
@@ -258,7 +285,9 @@ class _PromoEntry extends HookConsumerWidget {
 }
 
 class _ListingCard extends HookConsumerWidget {
-  const _ListingCard({super.key, required this.l, required this.onRefresh, required this.ownerId, this.promo, this.onPromoRejected, this.bundle});
+  const _ListingCard({super.key, required this.l, required this.onRefresh, required this.ownerId, this.promo, this.onPromoRejected, this.bundle, this.courierReady = false});
+  /// The shop has a pickup address, so courier prices can be shown before the buyer pays.
+  final bool courierReady;
   final String ownerId;
   final BundleView? bundle;
   final ShopPromo? promo;
@@ -280,6 +309,8 @@ class _ListingCard extends HookConsumerWidget {
     }, [l.priceDropEndsAt]);
     final unitPrice = l.priceAt(DateTime.now());
     final reduced = unitPrice < l.price;
+    // A shop code never stacks on a price drop. This is what the buyer pays for one item.
+    final payPrice = promo != null && !reduced ? promoUnitPrice(unitPrice, promo!.percent) : unitPrice;
     final bookingTime = DateTime.tryParse(l.bookingStartsAt ?? '');
     final bookingLabel = bookingTime == null
         ? null
@@ -311,20 +342,34 @@ class _ListingCard extends HookConsumerWidget {
                   listing: l,
                   deliveryDate: dateLabel,
                   appointment: bookingLabel,
-                  unitPrice: unitPrice,
+                  unitPrice: payPrice,
                 ),
               )
             : 1;
         if (quantity == null || !context.mounted) return;
-        if (!await ensureWithinLimit(context, ref, unitPrice * quantity) ||
+        if (!await ensureWithinLimit(context, ref, payPrice * quantity) ||
             !context.mounted) {
           return;
         }
+        // Goods a courier can carry: the buyer sees the delivery price and the whole payment before any deal is made.
+        BuyDeliveryChoice? delivery;
+        final canQuote = courierReady && l.weightKg != null && l.category == 'physical_goods' && bookingLabel == null && l.deliveryMethods.contains('COURIER');
+        if (canQuote) {
+          final me = ref.read(userProfileProvider).value;
+          delivery = await CustomBottomSheet.show<BuyDeliveryChoice>(
+            context: context,
+            child: BuyDeliverySheet(listing: l, quantity: quantity, itemTotal: payPrice * quantity, buyerName: me == null ? null : '${me.firstName} ${me.lastName}'.trim(), buyerPhone: me?.phoneNumber),
+          );
+          if (delivery == null || !context.mounted) return;
+        }
+        final courierQuote = delivery?.quote;
         final result = await ref.read(storefrontRepositoryProvider).action(
           'buyListing',
           {
             'listingId': l.id,
             'quantity': quantity,
+            // The courier price the buyer chose goes on in the same step. If it has expired, no deal is made.
+            if (courierQuote?.quoteToken != null) 'quoteToken': courierQuote!.quoteToken,
             'expectedUnitPrice': unitPrice,
             if (promo != null && !reduced) 'promoCode': promo!.code,
             if (l.bookingStartsAt != null)
@@ -435,11 +480,12 @@ class _ListingCard extends HookConsumerWidget {
             if (promo != null && !reduced && l.stock != 0) ...[
               KitPill(tr.shopPromoPill('${promo!.percent}'), tone: KitTone.good, icon: PhosphorIconsFill.ticket),
               const Gap(6),
+              Text(naira(unitPrice), style: const TextStyle(decoration: TextDecoration.lineThrough)),
             ],
             Row(
               children: [
                 Expanded(
-                  child: Text(naira(unitPrice), style: context.typo.titleLarge),
+                  child: Text(naira(payPrice), style: context.typo.titleLarge),
                 ),
                 const Gap(8),
                 FilledButton(
@@ -450,7 +496,11 @@ class _ListingCard extends HookConsumerWidget {
                           appointmentClosed ||
                           buying.value
                       ? null
-                      : () => guestGuard(context, ref, buy),
+                      // A visitor who is not signed in creates an account or logs in, then comes back to this item.
+                      : () {
+                          final here = GoRouter.of(context).routerDelegate.currentConfiguration.uri;
+                          accountGuard(context, ref, buy, redirectTo: here.replace(queryParameters: {...here.queryParameters, 'listing': l.id}).toString());
+                        },
                   child: Text(
                     appointmentClosed
                         ? tr.businessBookingClosed
@@ -481,17 +531,19 @@ class _RestockButton extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final guest = ref.watch(guestModeProvider);
+    // A signed-out visitor has no alert to look up: they are asked to sign in when they tap.
+    final signedIn = ref.watch(authUseCaseProvider).value?.isAuthenticated ?? false;
     final repository = ref.watch(storefrontRepositoryProvider);
     final revision = useState(0);
     final busy = useState(false);
     final watching = useState<bool?>(null);
     final status = useMemoized(() async {
-      if (guest) return false;
+      if (guest || !signedIn) return false;
       final response = await repository.action('restockWatchStatus', {
         'listingId': listingId,
       });
       return response.getOrThrow()['watching'] == true;
-    }, [guest, repository, listingId, revision.value]);
+    }, [guest, signedIn, repository, listingId, revision.value]);
     final snapshot = useFuture(status, preserveState: false);
     final enabled = watching.value ?? snapshot.data ?? false;
     return TextButton.icon(
@@ -509,14 +561,14 @@ class _RestockButton extends HookConsumerWidget {
       ),
       onPressed:
           busy.value ||
-              (snapshot.connectionState != ConnectionState.done && !guest)
+              (snapshot.connectionState != ConnectionState.done && !guest && signedIn)
           ? null
           : () {
               if (snapshot.hasError && watching.value == null) {
                 revision.value++;
                 return;
               }
-              guestGuard(context, ref, () async {
+              accountGuard(context, ref, () async {
                 busy.value = true;
                 try {
                   final result = await repository.action(
@@ -617,7 +669,8 @@ class _QuantityDialog extends HookWidget {
                 ),
               ],
             ),
-          Text(tr.businessItemsTotal(naira(unitPrice * quantity.value))),
+          const Gap(8),
+          SizedBox(width: 320, child: PaymentBreakdownCard(breakdown: PaymentBreakdown.of(item: (unitPrice * quantity.value).toDouble()))),
         ],
       ),
       actions: [

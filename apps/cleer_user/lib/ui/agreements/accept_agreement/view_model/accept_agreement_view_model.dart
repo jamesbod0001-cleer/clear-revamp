@@ -1,3 +1,6 @@
+import 'package:cleer_api/cleer_api.dart' show deliveryRepositoryProvider;
+import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show pendingCourierQuoteProvider, acceptCourierProvider;
+import 'package:cleer/ui/delivery/widgets/delivery_notices.dart' show showAcceptDeliveryProblem;
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -10,7 +13,8 @@ import 'package:cleer/ui/agreements/accept_agreement/state/accept_agreement_stat
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
-import 'package:cleer/domain/providers/v5/v5_providers.dart' show runPublic;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show runPublic, runGrowth;
+import 'package:cleer/domain/providers/agreement/agreement_provider.dart' show userOngoingAgreementsProvider, userCompletedAgreementsProvider;
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 
 part 'accept_agreement_view_model.g.dart';
@@ -72,12 +76,37 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
   }
 
   Future<Agreement> _joinAndGetAgreement() async {
+    // What the seller settled about courier on the accept screen goes with the accept itself.
+    final courier = ref.read(acceptCourierProvider(shortCode));
     final joinAgreementResult = await ref
         .read(agreementUseCaseProvider.notifier)
-        .joinAgreement(shortCode);
+        .joinAgreement(shortCode, options: {
+          if (courier?.confirmed == true) 'parcelConfirmed': true,
+          if (courier?.offer != null) 'courier': Map.of(courier!.offer!)..remove('label'),
+        });
     return joinAgreementResult.fold(
       (agreementId) async {
         _log.info('Successfully joined agreement: $agreementId');
+        // A courier price the buyer picked before accepting is added now, so what they pay matches what they saw.
+        final picked = ref.read(pendingCourierQuoteProvider(shortCode));
+        if (picked?.quoteToken != null) {
+          final added = await ref.read(deliveryRepositoryProvider).action(agreementId, 'selectQuote', {'quoteToken': picked!.quoteToken});
+          // Not silently: the deal is accepted without delivery, so the buyer is told before they pay and how to add it.
+          if (added.isError()) {
+            _log.error('Courier price could not be added after accepting', added.exceptionOrNull());
+            showAcceptDeliveryProblem(courierFailure: added.exceptionOrNull());
+          }
+          ref.read(pendingCourierQuoteProvider(shortCode).notifier).state = null;
+        }
+        // A corrected parcel weight re-prices the buyer's courier, which they see before paying.
+        if (courier?.newWeightKg != null) {
+          final repriced = await ref.read(deliveryRepositoryProvider).action(agreementId, 'confirmParcel', {'weightKg': courier!.newWeightKg});
+          if (repriced.isError()) {
+            _log.error('Parcel could not be corrected after accepting', repriced.exceptionOrNull());
+            showAcceptDeliveryProblem(parcelFailure: repriced.exceptionOrNull());
+          }
+        }
+        ref.read(acceptCourierProvider(shortCode).notifier).state = null;
         final agreementResult = await ref
             .read(agreementUseCaseProvider.notifier)
             .getAgreement(agreementId);
@@ -96,6 +125,14 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
         throw failure;
       },
     );
+  }
+
+  /// A buyer's deal with their address on it: the seller is put on the deal first (nothing is accepted yet) so they
+  /// can choose delivery. Returns the deal id to choose on, or null when delivery is already chosen.
+  Future<String?> claimForDeliveryChoice({PayoutDestination? payout}) async {
+    if (payout == null) throw const DataFailure.unknown(message: 'Choose your own payout bank before accepting.');
+    final r = await acceptBuyerInvitation(ref, shortCode, payout);
+    return r['chooseDelivery'] == true ? r['agreementId'] as String? : null;
   }
 
   Future<void> acceptAgreementAsRecipient({PayoutDestination? payout}) async {
@@ -243,10 +280,12 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       final agreement = await _joinAndGetAgreement();
-
+      // Delivery has to be settled before paying: the buyer adds their address, the seller picks the price. Until then
+      // the deal page shows what is next instead of a payment that would be refused.
+      final deliveryPending = agreement.needsDeliveryAddress || (agreement.hasDeliveryAddress && agreement.deliveryChoice == null);
       return _current.copyWith(
         agreement: agreement,
-        currentStep: AcceptAgreementStep.payment,
+        currentStep: deliveryPending ? AcceptAgreementStep.success : AcceptAgreementStep.payment,
       );
     });
   }
@@ -293,6 +332,12 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
     return null;
   }
 
+  /// The buyer who accepted a request pays from the success step when nothing else (delivery) is still open.
+  void goToPayment() {
+    final v = state.value;
+    if (v?.agreement != null) state = AsyncData(v!.copyWith(currentStep: AcceptAgreementStep.payment));
+  }
+
   void goToSuccessStep(Agreement updatedAgreement) {
     if (state.value != null) {
       state = AsyncValue.data(
@@ -304,23 +349,14 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
     }
   }
 
-  Future<void> declineAgreement() async {
-    if (state.isLoading) return;
-    _lastState = _current;
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
-      final agreement = await _joinAndGetAgreement();
-      final updateResult = await ref
-          .read(agreementUseCaseProvider.notifier)
-          .updateAgreement(agreement.copyWith(status: .rejected));
-      return updateResult.fold(
-        (updatedAgreement) {
-          return _current.copyWith(agreement: updatedAgreement);
-        },
-        (failure) {
-          throw failure;
-        },
-      );
+  /// Says no on the server without joining the deal: no account limit applies, the deal ends as declined and the
+  /// person who sent it is told (with [reason] if given). Throws the server's refusal; the preview stays as it was.
+  Future<void> declineAgreement({String? reason}) async {
+    await runGrowth(ref.read(growthRepositoryProvider), 'declineInvitation', {
+      'shortCode': shortCode,
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
     });
+    ref.invalidate(userOngoingAgreementsProvider);
+    ref.invalidate(userCompletedAgreementsProvider);
   }
 }

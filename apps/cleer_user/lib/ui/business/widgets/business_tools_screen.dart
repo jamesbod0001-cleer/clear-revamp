@@ -1,6 +1,10 @@
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/business/tools/real_tools.dart';
+import 'package:cleer/ui/business/tools/real_delivery_prices.dart';
+import 'package:cleer/ui/business/tools/real_deal_picker.dart';
+import 'package:cleer/ui/business/tools/real_promote.dart';
+import 'package:cleer/ui/business/tools/open_store_first.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/payment_links/widgets/create_payment_link_sheet.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -61,10 +65,12 @@ void openBusinessTool(BuildContext context, String key) {
 const realToolKeys = {'store', 'today', 'customers', 'staff', 'voice', 'promote', 'supplier', 'pre', 'warn', 'stock', 'delivery', 'track', 'split', 'books', 'statement', 'booking', 'plans', 'quote', 'job', 'deliver'};
 
 void _openRealTool(BuildContext context, String key) {
+  // These tools live inside another page. The hint says where, and stays until it is read and closed
+  // (or 12 seconds), in the seller's language.
   void hint(String text, VoidCallback go) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 12), showCloseIcon: true));
     go();
   }
 
@@ -77,25 +83,27 @@ void _openRealTool(BuildContext context, String key) {
     case 'customers':
       screen = const RealCustomersScreen();
     case 'staff':
-      screen = const RealStaffScreen();
+      withStorefront(context, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RealStaffScreen())));
     case 'warn':
       screen = const RealCheckBuyerScreen();
     case 'promote':
-      SellerBadgeRoute().push(context);
+      screen = const RealPromoteScreen();
     case 'supplier':
-      hint('Send funds to your supplier and choose “In stages” to pay as each stage is done.', () => CreateAgreementRoute(type: AgreementType.send).push(context));
-    case 'voice':
-      hint('Tap Add product, then Describe it out loud.', () => StorefrontRoute().push(context));
-    case 'pre' || 'stock' || 'booking':
-      hint(key == 'pre' ? 'Add or edit a product and set a delivery date to take pre-orders.' : (key == 'booking' ? 'Add a service with a date and time to take bookings.' : 'Edit a product to change its stock.'), () => StorefrontRoute().push(context));
+      // Send funds holds the money until the buyer confirms the stock arrived. Paying in stages is for services only.
+      hint(tr.bizHintSupplierEscrow, () => CreateAgreementRoute(type: AgreementType.send).push(context));
+    case 'voice' || 'pre' || 'stock' || 'booking':
+      // These live in the storefront. A seller without one is told to open it first, not sent to a locked page.
+      final text = switch (key) {
+        'voice' => tr.bizHintVoiceListing,
+        'pre' => tr.bizHintPreOrderListing,
+        'booking' => tr.bizHintBookingListing,
+        _ => tr.bizHintStockListing,
+      };
+      withStorefront(context, () => hint(text, () => StorefrontRoute().push(context)));
     case 'delivery':
-      hint('Open a paid order and tap Mark as shipped to compare courier prices.', () => AgreementsRoute().push(context));
-    case 'track':
-      hint('Open a deal that is on the way to see and share its tracking.', () => AgreementsRoute().push(context));
-    case 'split':
-      hint('Open a funded deal and choose Split payout.', () => AgreementsRoute().push(context));
-    case 'job' || 'deliver':
-      hint('Open the deal to mark work done or see what is still locked.', () => AgreementsRoute().push(context));
+      screen = const RealDeliveryPricesScreen();
+    case 'track' || 'split' || 'job' || 'deliver':
+      screen = RealDealPickerScreen(toolKey: key);
     case 'books':
       const BusinessBooksRoute().push(context);
     case 'statement':
@@ -161,16 +169,25 @@ class BusinessToolsScreen extends ConsumerWidget {
                     const SizedBox(width: 10),
                     Assets.icons.cleerPrimaryLogo.svg(height: 22),
                     const Spacer(),
-                    PAvatar(
-                      initials.isEmpty ? def.$4 : initials,
-                      bg: PC.sky,
-                      size: 36,
-                    ),
+                    // Sample names are for preview only. A signed-in seller sees their own initials, or a plain icon.
+                    if (guest || initials.isNotEmpty)
+                      PAvatar(
+                        initials.isEmpty ? def.$4 : initials,
+                        bg: PC.sky,
+                        size: 36,
+                      )
+                    else
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: const BoxDecoration(color: PC.sky, shape: BoxShape.circle),
+                        child: const Center(child: PhosphorIcon(PhosphorIconsBold.user, size: 18, color: PC.navy)),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Good $part, ${first.isEmpty ? def.$3 : first}',
+                  first.isNotEmpty ? 'Good $part, $first' : guest ? 'Good $part, ${def.$3}' : 'Good $part',
                   style: pt(14, c: PC.slate),
                 ),
                 const SizedBox(height: 4),
@@ -245,11 +262,11 @@ class BusinessToolsScreen extends ConsumerWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(child: _ToolCard(toolKey: keys[i])),
+                          Expanded(child: _ToolCard(toolKey: keys[i], guest: guest)),
                           const SizedBox(width: 10),
                           Expanded(
                             child: i + 1 < keys.length
-                                ? _ToolCard(toolKey: keys[i + 1])
+                                ? _ToolCard(toolKey: keys[i + 1], guest: guest)
                                 : const SizedBox.shrink(),
                           ),
                         ],
@@ -265,12 +282,20 @@ class BusinessToolsScreen extends ConsumerWidget {
   }
 }
 
+/// What a tile promises a signed-in seller where the preview's wording describes more than the app does.
+const realToolSubtitles = {
+  'supplier': 'Pay when the stock arrives',
+  'books': 'Sales, expenses, profit',
+};
+
 class _ToolCard extends StatelessWidget {
-  const _ToolCard({required this.toolKey});
+  const _ToolCard({required this.toolKey, required this.guest});
   final String toolKey;
+  final bool guest;
   @override
   Widget build(BuildContext context) {
-    final t = toolDefs[toolKey]!;
+    final d = toolDefs[toolKey]!;
+    final t = (d.$1, guest ? d.$2 : realToolSubtitles[toolKey] ?? d.$2, d.$3);
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(

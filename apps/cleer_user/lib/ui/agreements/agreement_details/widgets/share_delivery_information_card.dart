@@ -1,6 +1,6 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'dart:io';
 
-import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/agreements/agreement_details/view_model/share_delivery_information_view_model.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/emphasized_action_card.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -67,23 +67,23 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
           crossAxisAlignment: .start,
           children: [
             Text(
-              l10n.shareDeliveryInformation,
+              l10n.pkgShareTitle,
               style: context.typo.titleSmall.copyWith(
-                color: context.color.white,
+                color: AppColors.grey1000,
               ),
             ),
             Gap(Dimens.spacing.sp4),
             Text(
-              l10n.shareHowTheItemIsBeingDeliveredSoTheBuyerKnowsWhoToExpect,
+              l10n.pkgShareHelp,
               style: context.typo.bodySmall.copyWith(
-                color: context.color.blue200,
+                color: AppColors.grey700,
               ),
             ),
             Gap(Dimens.spacing.sp24),
             if (state.isLoading)
               Padding(
                 padding: EdgeInsets.symmetric(vertical: Dimens.padding.p20),
-                child: const Center(child: CircularProgressIndicator()),
+                child: const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
               )
             else
               Column(
@@ -91,28 +91,26 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                 children: [
                   PhoneNumberTextFormField(
                     controller: driverPhoneNumberController,
-                    variant: .dark,
-                    labelText: l10n.driverPhoneNumber,
+                    labelText: l10n.pkgRiderPhone,
                   ),
                   Gap(Dimens.spacing.sp20),
                   CustomTextAreaFormField(
                     controller: deliveryInformationController,
-                    variant: .dark,
                     label: Column(
                       mainAxisSize: .min,
                       crossAxisAlignment: .start,
                       children: [
                         Text(
-                          l10n.deliveryInformation,
+                          l10n.pkgDeliveryDetails,
                           style: context.typo.bodyMedium.copyWith(
-                            color: context.color.outline,
+                            color: AppColors.grey1000,
                           ),
                         ),
                         Gap(Dimens.spacing.sp4),
                         Text(
-                          l10n.tellTheBuyerAnythingTheyShouldKnowAboutTheDeliveryEg,
+                          l10n.pkgDeliveryDetailsHelp,
                           style: context.typo.bodySmall.copyWith(
-                            color: context.color.blue200,
+                            color: AppColors.grey700,
                           ),
                         ),
                       ],
@@ -142,9 +140,9 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                                       ),
                                       child: Material(
                                         clipBehavior: .antiAlias,
-                                        color: context.color.secondary,
-                                        borderRadius: .circular(
-                                          Dimens.radius.r100,
+                                        color: AppColors.infoLight,
+                                        shape: const StadiumBorder(
+                                          side: BorderSide(color: AppColors.blue200),
                                         ),
                                         child: InkWell(
                                           onTap: !isRunning
@@ -162,17 +160,15 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                                               children: [
                                                 PhosphorIcon(
                                                   PhosphorIconsBold.plus,
-                                                  color: context.color.blue200,
+                                                  color: AppColors.secondary,
                                                   size: Dimens.size.s16,
                                                 ),
                                                 Gap(Dimens.spacing.sp4),
                                                 Text(
-                                                  l10n.attachPhotoEvidence,
+                                                  l10n.pkgAttachPhoto,
                                                   style: context.typo.bodySmall
                                                       .copyWith(
-                                                        color: context
-                                                            .color
-                                                            .blue200,
+                                                        color: AppColors.secondary,
                                                       ),
                                                 ),
                                               ],
@@ -199,8 +195,7 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                                               height: 32,
                                               clipBehavior: Clip.antiAlias,
                                               decoration: BoxDecoration(
-                                                color: context.color.white
-                                                    .withValues(alpha: .08),
+                                                color: AppColors.surfaceMuted,
                                                 borderRadius:
                                                     BorderRadius.circular(
                                                       Dimens.radius.r8,
@@ -263,7 +258,7 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                   Text(
                     l10n.deliveryArrangedBy,
                     style: context.typo.bodyMedium.copyWith(
-                      color: context.color.outline,
+                      color: AppColors.grey1000,
                     ),
                   ),
                   Gap(Dimens.spacing.sp4),
@@ -276,7 +271,7 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                             child: Checkbox(
                               tristate: false,
                               side: BorderSide(
-                                color: context.color.background,
+                                color: AppColors.grey600,
                                 width: Dimens.size.s2,
                               ),
                               materialTapTargetSize: .shrinkWrap,
@@ -300,7 +295,7 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                           Text(
                             l10n.me,
                             style: context.typo.bodySmall.copyWith(
-                              color: context.color.blue200,
+                              color: AppColors.grey800,
                             ),
                           ),
                         ],
@@ -313,7 +308,7 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                             child: Checkbox(
                               tristate: false,
                               side: BorderSide(
-                                color: context.color.background,
+                                color: AppColors.grey600,
                                 width: Dimens.size.s2,
                               ),
                               materialTapTargetSize: .shrinkWrap,
@@ -335,9 +330,9 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                           ),
                           Gap(Dimens.spacing.sp4),
                           Text(
-                            l10n.theBuyer,
+                            l10n.pkgTheBuyer,
                             style: context.typo.bodySmall.copyWith(
-                              color: context.color.blue200,
+                              color: AppColors.grey800,
                             ),
                           ),
                         ],
@@ -359,7 +354,7 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                                       !isRunning
                                   ? () => viewModel.shareDeliveryDetails()
                                   : null,
-                              child: Text(l10n.shareDeliveryDetails),
+                              child: Text(l10n.pkgShareButton),
                             );
                           },
                         ),
@@ -367,41 +362,13 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                       Gap(Dimens.spacing.sp12),
                       Expanded(
                         flex: 68,
-                        child: GestureDetector(
-                          onTap: () => viewModel.skip(),
-                          child: Assets.images.skipButton.image(
-                            height: Dimens.mobile.buttonMinimumSize.height,
-                            frameBuilder:
-                                (
-                                  context,
-                                  frameChild,
-                                  frame,
-                                  wasSynchronouslyLoaded,
-                                ) {
-                                  if (wasSynchronouslyLoaded || frame != null) {
-                                    return frameChild;
-                                  }
-                                  return Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(
-                                        Dimens.radius.r8,
-                                      ),
-                                      color: context.color.blue800.withValues(
-                                        alpha: .3,
-                                      ),
-                                    ),
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: Dimens.padding.p20,
-                                      vertical: Dimens.padding.p14,
-                                    ),
-                                    child: Text(
-                                      l10n.skip,
-                                      style: context.typo.labelSmall.copyWith(
-                                        color: context.color.blue100,
-                                      ),
-                                    ),
-                                  );
-                                },
+                        // A plain outlined button: the old picture button was drawn for a navy card.
+                        child: SizedBox(
+                          height: Dimens.mobile.buttonMinimumSize.height,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+                            onPressed: () => viewModel.skip(),
+                            child: Text(l10n.skip),
                           ),
                         ),
                       ),

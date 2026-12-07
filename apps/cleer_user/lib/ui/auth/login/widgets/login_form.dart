@@ -6,6 +6,8 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer/domain/services/biometric_service.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/login/view_model/login_view_model.dart';
 import 'package:cleer/ui/core/localization/error_messages.dart';
@@ -34,7 +36,10 @@ class LoginForm extends HookConsumerWidget {
     final state = ref.watch(loginViewModelProvider);
     final data = viewModel.formState.loginFormData;
     final isEmailMode = viewModel.formState.isEmailMode;
-    final bioEnabled = ref.watch(biometricEnabledProvider).value ?? false;
+    // Quick unlock only reopens a session that is still on this device; it cannot sign anyone in.
+    final bioEnabled =
+        (ref.watch(biometricEnabledProvider).value ?? false) &&
+        (ref.watch(authUseCaseProvider).value?.isAuthenticated ?? false);
 
     final idController = useTextEditingController(
       text: isEmailMode ? data.email : data.phoneNumber,
@@ -236,7 +241,7 @@ class LoginForm extends HookConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
             onPressed: () => ForgotPasswordRoute().push(context),
-            child: Text('${l10n.forgotPassword}?'),
+            child: Text(l10n.forgotPasswordQuestion),
           ),
         ),
         const Gap(12),

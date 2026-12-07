@@ -1,10 +1,15 @@
+import 'package:cleer/ui/storefront/widgets/wanted_near_you_screen.dart';
 import 'dart:ui' as ui;
 
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/statements/statement_screens.dart' show naira;
-import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart' show StoreAct, ListingEditorSheet;
+import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart' show StoreAct, ListingEditorSheet, StoreDetailsSheet;
+import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList;
+import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
+import 'package:cleer/ui/business/tools/real_tools.dart' show WarmLeadsCard;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show myStorefrontProvider;
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -24,8 +29,8 @@ import 'package:share_plus/share_plus.dart';
 enum _Grow { insights, share, offers, stock, more }
 
 /// Storefront → Grow. Everything here works on real shop data: the 30-day funnel, quick wins found
-/// in the seller's own listings, share cards, price drops and stock. Tools that are not built yet
-/// are listed under "Coming soon" instead of being faked.
+/// in the seller's own listings, share cards, price drops, bundles, stock, warm leads, buyer questions, boosts
+/// and product videos. Only tools that are not built yet are listed under "Coming soon".
 class StoreGrowTab extends HookConsumerWidget {
   const StoreGrowTab({super.key, required this.store, required this.profile, required this.funnel, required this.act});
   final Storefront store;
@@ -59,7 +64,7 @@ class StoreGrowTab extends HookConsumerWidget {
         _Grow.share => _ShareKit(store: store, act: act),
         _Grow.offers => _Offers(store: store, profile: profile, act: act),
         _Grow.stock => _Stock(store: store, act: act),
-        _Grow.more => const _ComingSoon(),
+        _Grow.more => _More(store: store, act: act),
       },
     ]);
   }
@@ -93,7 +98,7 @@ class _Insights extends ConsumerWidget {
         (tr.growWinDescription(l.title), tr.growWinDescriptionWhy, tr.edit, () => CustomBottomSheet.show(context: context, child: ListingEditorSheet(listing: l, shelves: storeShelves(store.listings), onSave: (p) => act('upsertListing', p, tr.saved)))),
       if (store.listings.any((l) => l.stock == 0 && l.preOrderDeliveryDate == null)) (tr.growWinRestock, tr.growWinRestockWhy, tr.growStock, () => goTo(_Grow.stock)),
       if ((store.whatsapp ?? '').isEmpty) (tr.growWinWhatsapp, tr.growWinWhatsappWhy, tr.growTurnOn, () => goTo(_Grow.share)),
-      if ((store.deliveryInfo ?? '').isEmpty || (store.returnsInfo ?? '').isEmpty) (tr.growWinAbout, tr.growWinAboutWhy, tr.storeTabAbout, () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.growWinAboutHint)))),
+      if ((store.deliveryInfo ?? '').isEmpty || (store.returnsInfo ?? '').isEmpty) (tr.growWinAbout, tr.growWinAboutWhy, tr.storeTabAbout, () => CustomBottomSheet.show(context: context, child: StoreDetailsSheet(store: store, act: act))),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       KitCard(
@@ -166,11 +171,16 @@ final _customersProvider = FutureProvider.autoDispose<Map<String, dynamic>?>((re
 class _CustomersCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = ref.watch(_customersProvider).value;
+    final loaded = ref.watch(_customersProvider);
+    final c = loaded.value;
     String n(String k) => c == null ? '—' : '${c[k] ?? 0}';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       KitLabel(tr.storefrontCustomers, trailing: Text(tr.growLast12Months, style: context.typo.bodySmall.copyWith(color: AppColors.grey600))),
-      KitStats(items: [(n('buyers'), tr.growBuyers), (n('repeatBuyers'), tr.growRepeatBuyers), (n('quietBuyers'), tr.growQuietBuyers)]),
+      // A failed load says so, with another try, instead of dashes that look like no buyers.
+      if (!loaded.isLoading && (loaded.hasError || c == null))
+        KitBanner(tone: KitTone.bad, text: tr.growCustomersFailed, action: tr.businessRetry, onAction: () => ref.invalidate(_customersProvider))
+      else
+        KitStats(items: [(n('buyers'), tr.growBuyers), (n('repeatBuyers'), tr.growRepeatBuyers), (n('quietBuyers'), tr.growQuietBuyers)]),
     ]);
   }
 }
@@ -434,7 +444,7 @@ class _Offers extends HookWidget {
       if (!store.isLive) KitBanner(tone: KitTone.warn, text: tr.growPriceDropNeedsLive) else const _PromoCodeCard(),
       const Gap(16),
       KitLabel(tr.growMoreOffers),
-      soon(PhosphorIconsFill.stack, tr.growBundles, tr.growBundlesHelp),
+      _BundlesCard(store: store),
       soon(PhosphorIconsFill.coins, tr.growPaySmallSmall, tr.growPaySmallSmallHelp),
     ]);
   }
@@ -492,7 +502,7 @@ class _Stock extends HookConsumerWidget {
                 ]),
               ),
               if (busy.value == l.id)
-                const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2))
               else ...[
                 _Step(icon: PhosphorIconsBold.minus, tooltip: tr.businessRemoveOne, onTap: l.stock! > 0 && busy.value == null ? () => setStock(l, l.stock! - 1) : null),
                 SizedBox(width: 34, child: Text('${l.stock}', textAlign: TextAlign.center, style: context.typo.titleSmall.copyWith(color: AppColors.grey1000))),
@@ -527,40 +537,179 @@ class _Step extends StatelessWidget {
       );
 }
 
-// ---------------------------------------------------------------- Coming soon
+// ---------------------------------------------------------------- Bundles
 
-class _ComingSoon extends StatelessWidget {
-  const _ComingSoon();
+/// Offers → Bundles: make a set of 2 to 5 products sold together for less.
+class _BundlesCard extends ConsumerWidget {
+  const _BundlesCard({required this.store});
+  final Storefront store;
   @override
-  Widget build(BuildContext context) {
-    final rows = [
-      (PhosphorIconsFill.userFocus, tr.growWarmLeads, tr.growWarmLeadsHelp),
-      (PhosphorIconsFill.videoCamera, tr.growVideos, tr.growVideosHelp),
-      (PhosphorIconsFill.chatsCircle, tr.growQuestions, tr.growQuestionsHelp),
-      (PhosphorIconsFill.rocketLaunch, tr.growBoost, tr.growBoostHelp),
-      (PhosphorIconsFill.whatsappLogo, tr.growCatalogue, tr.growCatalogueHelp),
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      KitBanner(tone: KitTone.info, text: tr.growComingSoonIntro),
-      for (final (icon, t, d) in rows)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final eligible = store.listings.where((l) => l.active && l.category == 'physical_goods' && !l.isBundle && l.bookingStartsAt == null && l.preOrderDeliveryDate == null).length;
+    final bundles = store.listings.where((l) => l.isBundle && l.active).length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: KitCard(
+        padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          const KitIconBox(PhosphorIconsFill.stack, bg: AppColors.successLight, fg: AppColors.success, size: 36),
+          const Gap(10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr.growBundles, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
+              Text(eligible < 2 ? tr.bundleNoItems : bundles > 0 ? tr.growBundlesLive(bundles) : tr.growBundlesHelp, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+            ]),
+          ),
+          const Gap(8),
+          if (eligible >= 2)
+            FilledButton(
+              key: const ValueKey('grow-make-bundle'),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white, minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
+              onPressed: () => CustomBottomSheet.show(context: context, child: BundleEditorSheet(listings: store.listings, onSaved: () => ref.invalidate(myStorefrontProvider))),
+              child: Text(tr.bundleMake),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Boost
+
+/// Whether a product can be boosted now: on sale, in stock, not a bundle, and the shop is live.
+bool canBoost(Storefront s, StoreListing l, DateTime now) =>
+    s.isLive && l.active && !l.isBundle && (l.stock == null || l.stock! > 0) && !(l.boostedUntil?.isAfter(now) ?? false);
+
+/// Pay for a boost from the rewards balance, after showing the price and the balance.
+Future<void> boostListingFlow(BuildContext context, WidgetRef ref, StoreListing l, StoreAct act) async {
+  final r = await ref.read(storefrontRepositoryProvider).action('boostInfo');
+  if (!context.mounted) return;
+  final info = r.fold<Map<String, dynamic>?>((m) => m, (e) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+    return null;
+  });
+  if (info == null) return;
+  final price = (info['price'] as num?)?.toDouble() ?? 0, balance = (info['balance'] as num?)?.toDouble() ?? 0;
+  final days = (info['days'] as num?)?.toInt() ?? 7;
+  final enough = price > 0 && balance >= price;
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(tr.boostTitle(l.title)),
+      content: Text(enough ? tr.boostBody(days, naira(price), naira(balance)) : tr.boostNotEnough(naira(price), naira(balance))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(enough ? tr.notNow : tr.close)),
+        if (enough) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.pop(c, true), child: Text(tr.boostPay(naira(price)))),
+      ],
+    ),
+  );
+  if (go == true && context.mounted) await act('boostListing', {'listingId': l.id}, tr.boostDone(days));
+}
+
+// ---------------------------------------------------------------- More
+
+/// Grow → More: warm leads, buyer questions, boosts and product videos, all on real shop data,
+/// then the one tool that is still being built.
+class _More extends HookConsumerWidget {
+  const _More({required this.store, required this.act});
+  final Storefront store;
+  final StoreAct act;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = DateTime.now();
+    final products = store.listings.where((l) => l.active && !l.isBundle).toList();
+    final boostable = products.where((l) => l.stock == null || l.stock! > 0).toList();
+    final busy = useState<String?>(null);
+    TextStyle sub() => context.typo.bodySmall.copyWith(color: AppColors.grey600);
+    Widget row(String title, String line, Widget trailing) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
           child: KitCard(
             padding: const EdgeInsets.all(12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              KitIconBox(icon, bg: AppColors.grayComponent, fg: AppColors.grey600, size: 36),
-              const Gap(10),
+            child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
-                  Text(d, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.4)),
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
+                  Text(line, style: sub()),
                 ]),
               ),
               const Gap(8),
-              KitPill(tr.comingSoon, tone: KitTone.warn),
+              trailing,
             ]),
           ),
+        );
+    ButtonStyle small() => FilledButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white, minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const WantedNearYouCard(),
+      const SizedBox(height: 12),
+      const WarmLeadsCard(),
+      const Gap(16),
+      KitLabel(tr.growQuestions),
+      Text(tr.growQuestionsHelp, style: sub()),
+      const Gap(8),
+      const KitCard(padding: EdgeInsets.all(12), child: SellerQuestionsList()),
+      const Gap(16),
+      KitLabel(tr.growBoost),
+      Text(tr.growBoostHelp, style: sub()),
+      const Gap(8),
+      if (!store.isLive)
+        KitBanner(tone: KitTone.warn, text: tr.growBoostNeedsLive)
+      else if (boostable.isEmpty)
+        KitBanner(tone: KitTone.info, text: tr.growShareNoProducts)
+      else
+        for (final l in boostable)
+          row(
+            l.title,
+            l.boostedUntil != null && l.boostedUntil!.isAfter(now) ? tr.boostedUntil(DateFormat('d MMM').format(l.boostedUntil!.toLocal())) : naira(l.priceAt(now)),
+            canBoost(store, l, now)
+                ? FilledButton(
+                    style: small(),
+                    onPressed: busy.value != null
+                        ? null
+                        : () async {
+                            busy.value = l.id;
+                            await boostListingFlow(context, ref, l, act);
+                            if (context.mounted) busy.value = null;
+                          },
+                    child: Text(tr.boostAction),
+                  )
+                : KitPill(tr.boostedPill, tone: KitTone.good),
+          ),
+      const Gap(16),
+      KitLabel(tr.growVideos),
+      Text(tr.growVideosHelp, style: sub()),
+      const Gap(8),
+      if (products.isEmpty) KitBanner(tone: KitTone.info, text: tr.addYourFirstProductOrService),
+      for (final l in products)
+        row(
+          l.title,
+          l.videoKey == null ? tr.growVideoNone : tr.growVideoOn,
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
+            onPressed: () => CustomBottomSheet.show(context: context, child: ListingEditorSheet(listing: l, shelves: storeShelves(store.listings), onSave: (p) => act('upsertListing', p, tr.saved))),
+            child: Text(l.videoKey == null ? tr.growVideoAdd : tr.edit),
+          ),
         ),
+      const Gap(16),
+      KitLabel(tr.comingSoon),
+      KitBanner(tone: KitTone.info, text: tr.growComingSoonIntro),
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: KitCard(
+          padding: const EdgeInsets.all(12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const KitIconBox(PhosphorIconsFill.whatsappLogo, bg: AppColors.grayComponent, fg: AppColors.grey600, size: 36),
+            const Gap(10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr.growCatalogue, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
+                Text(tr.growCatalogueHelp, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.4)),
+              ]),
+            ),
+            const Gap(8),
+            KitPill(tr.comingSoon, tone: KitTone.warn),
+          ]),
+        ),
+      ),
     ]);
   }
 }

@@ -1,7 +1,10 @@
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
-import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer_ui/generated/assets.gen.dart' as ui_assets;
 import 'package:cleer_core/models/agreement/agreement.dart';
 import 'package:cleer_core/models/agreement/agreement_enums.dart';
@@ -9,10 +12,8 @@ import 'package:cleer_core/models/charge/charge.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/accept_agreement/view_model/accept_agreement_view_model.dart';
 import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement_view_model.dart';
-import 'package:cleer/ui/core/extensions/string_extensions.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
-import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:cleer_ui/widgets/status_circle_icon.dart';
@@ -30,7 +31,6 @@ import 'package:cleer/ui/payment_orchestrator/widgets/steps/payment_not_secured_
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:intl/intl.dart';
 
 class PaymentOrchestratorView extends ConsumerWidget {
   const PaymentOrchestratorView({super.key, required this.agreement});
@@ -46,7 +46,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
       if (previous?.value?.agreement.status != next.value?.agreement.status) {
         if (next.value?.agreement.status == .cancelled ||
             next.value?.agreement.status == .rejected) {
-          /// TODO: It might not go home if the user is on the web
+          // Nothing is left to pay on a cancelled or declined deal, so leave the payment page for Home.
           HomeRoute().go(context);
         }
         if (next.value?.agreement.initiatorRole == .sender &&
@@ -70,14 +70,16 @@ class PaymentOrchestratorView extends ConsumerWidget {
       paymentOrchestratorViewModelProvider(agreement.id!),
     );
     if (state.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
     }
     if (state.hasError) {
       return Scaffold(
         body: SafeArea(
           child: RequestFailureView(
             error: state.error!,
-            note: tr.paymentUnconfirmedAdvice,
+            note: refusedBeforePayment(state.error!)
+                ? null
+                : tr.paymentUnconfirmedAdvice,
             onRetry: () => ref.invalidate(
               paymentOrchestratorViewModelProvider(agreement.id!),
             ),
@@ -113,15 +115,16 @@ class PaymentOrchestratorView extends ConsumerWidget {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
-                    Text(l10n.agreementAmount, textAlign: TextAlign.center),
+                    // What the buyer was charged (item, any delivery and their share of the payment fee), then the split.
+                    Text(tr.payConfirmedYouPaid, textAlign: TextAlign.center),
                     Text(
-                      NumberFormat.simpleCurrency(
-                        name: confirmed.currency,
-                        locale: Localizations.localeOf(context).toString(),
-                      ).format(confirmed.amount),
+                      naira(confirmed.breakdown.buyerTotal),
+                      key: const ValueKey('paid-total'),
                       style: context.typo.headlineMedium,
                       textAlign: TextAlign.center,
                     ),
+                    const SizedBox(height: 12),
+                    PaymentBreakdownCard(breakdown: confirmed.breakdown),
                     const SizedBox(height: 12),
                     Text(
                       tr.paymentConfirmedDetails,
@@ -133,7 +136,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
                         id: confirmed.id!,
                         $extra: confirmed,
                       ).go(context),
-                      child: Text(tr.viewAgreement),
+                      child: Text(tr.viewDeal),
                     ),
                     TextButton(
                       onPressed: () => HomeRoute().go(context),
@@ -172,7 +175,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
         canPop: false,
         child: Material(
           color: context.color.background,
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
         ),
       );
     }
@@ -187,21 +190,25 @@ class PaymentOrchestratorView extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: paymentEnvironment.when(
+                  // Setup not finished: say so plainly. Live: a short reminder that this is real money. Test
+                  // environment: a small, neutral note so nobody thinks money moved.
                   data: (mode) => Text(
                     !paymentsReady
-                        ? 'Payment setup is being completed. Please try again shortly.'
+                        ? tr.paySetupPending
                         : mode == 'live'
-                        ? 'Live payments · You are using real money.'
-                        : 'Sandbox payments · No real money is moved.',
+                        ? tr.payEnvLive
+                        : tr.payEnvTest,
+                    key: const ValueKey('pay-env-note'),
                     textAlign: TextAlign.center,
+                    style: !paymentsReady
+                        ? null
+                        : context.typo.bodySmall.copyWith(color: context.color.grey600),
                   ),
                   loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                      const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                   error: (_, _) => TextButton(
                     onPressed: () => ref.invalidate(paymentEnvironmentProvider),
-                    child: const Text(
-                      'Could not check payment mode. Tap to retry.',
-                    ),
+                    child: Text(tr.payModeCheckFailed),
                   ),
                 ),
               ),
@@ -246,61 +253,61 @@ class _OrchestratorHeader extends StatelessWidget {
   const _OrchestratorHeader({required this.agreement});
   final Agreement agreement;
 
+  /// The deal's short name, as the prototype shows it: the description up to the first comma or colon.
+  static String itemName(Agreement a) {
+    final d = a.description.trim();
+    final short = d.split(RegExp('[,:]')).first.trim();
+    return short.isEmpty ? d : short;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final amount = NumberFormat.simpleCurrency(
-      name: agreement.currency,
-      locale: Localizations.localeOf(context).toString(),
-    ).format(agreement.amount);
+    // What the buyer pays: item, any delivery and their share of the payment fee. The same total as the Pay button.
+    final amount = naira(agreement.breakdown.buyerTotal);
 
     return SliverToBoxAdapter(
       child: Padding(
-        padding: Dimens.mobile.edgeInsetsScreenHorizontal,
+        padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(top: Dimens.spacing.sp24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Gap(Dimens.spacing.sp32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                CircleAvatar(
-                  backgroundColor: context.color.secondary,
-                  radius: Dimens.radius.r40,
-                  child: Padding(
-                    padding: .fromLTRB(
-                      Dimens.padding.p20,
-                      Dimens.padding.p16,
-                      20.27,
-                      Dimens.padding.p16,
+            // Amount to pay on the left, what it's for on the right: the buyer's own details are never shown here.
+            Container(
+              key: const ValueKey('pay-header'),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(color: AppColors.surfaceSoft, borderRadius: BorderRadius.circular(16)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tr.payAmountToPay, style: const TextStyle(fontSize: 12, color: AppColors.grey700)),
+                        Text(amount, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: AppColors.secondary, letterSpacing: -0.4)),
+                      ],
                     ),
-                    child: Assets.icons.cleerIcon.svg(fit: BoxFit.fill),
                   ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        amount,
-                        textAlign: TextAlign.end,
-                        style: context.typo.titleLarge.copyWith(
-                          color: context.color.grey800,
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(tr.payToEscrowFor, style: const TextStyle(fontSize: 12, color: AppColors.grey700)),
+                        Text(
+                          itemName(agreement),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.secondary),
                         ),
-                      ),
-                      Text(
-                        agreement.sender?.email?.maskEmail ??
-                            agreement.sender?.phoneNumber ??
-                            '',
-                        style: context.typo.bodyMedium.copyWith(
-                          fontWeight: AppFontWeights.regular,
-                          color: context.color.grey800,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            Gap(Dimens.spacing.sp40),
+            Gap(Dimens.spacing.sp8),
           ],
         ),
       ),
@@ -383,27 +390,36 @@ class _OrchestratorFooter extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
         if (step == PaymentOrchestratorStep.paymentNotSecured) ...[
+          // The advice is shown once, in the step above.
+          PrimaryButton(
+            onPressed: () => viewModel.retryPayment(),
+            child: Text(l10n.retryPayment),
+          ),
+          // Cancelling happens in one place, the deal screen, with its rules and warnings.
+          TextButton(
+            onPressed: () => AgreementDetailsRoute(id: agreementId).go(context),
+            child: Text(tr.viewDeal),
+          ),
+        ] else if (step == PaymentOrchestratorStep.waitingForConfirmation) ...[
           Text(
-            tr.paymentUnconfirmedAdvice,
+            tr.payWaitingSlowBank,
             textAlign: .center,
             style: context.typo.bodyMedium.copyWith(
               color: context.color.grey600,
             ),
           ),
-          Gap(Dimens.spacing.sp32),
-          TextButton(
-            onPressed: () => AgreementDetailsRoute(id: agreementId).go(context),
-            child: Text(tr.viewAgreement),
-          ),
+          Gap(Dimens.spacing.sp24),
           PrimaryButton(
-            onPressed: () => viewModel.retryPayment(),
-            child: Text(l10n.retryPayment),
+            onPressed: () => viewModel.verifyTransaction(),
+            child: Text(tr.payCheckAgain),
           ),
           Gap(Dimens.spacing.sp12),
+          ChangePaymentMethodButton(
+            onPressed: () => viewModel.changePaymentMethod(),
+          ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: context.color.error),
-            onPressed: () => viewModel.handleRejectionFromPaymentFlow(),
-            child: Text(l10n.cancelAgreement),
+            onPressed: () => AgreementDetailsRoute(id: agreementId).go(context),
+            child: Text(tr.viewDeal),
           ),
         ] else ...[
           if (!(step == PaymentOrchestratorStep.choosePaymentMethod ||
@@ -443,7 +459,7 @@ class _OrchestratorFooter extends ConsumerWidget {
                     child: Text(
                       l10n.fundsAreHeldSecurelyUntilYouConfirmRelease,
                       style: context.typo.bodyMedium.copyWith(
-                        color: context.color.blue800,
+                        color: AppColors.secondary,
                       ),
                     ),
                   ),

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
@@ -13,6 +14,9 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:listen_it/listen_it.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
+import 'package:cleer/ui/agreements/create_agreement/widgets/linked_bank_accounts_bottom_sheet.dart';
 
 class RemoveBankAccountBottomSheet extends HookConsumerWidget {
   const RemoveBankAccountBottomSheet({
@@ -39,6 +43,9 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
 
     final deletePayoutDestinationCommand =
         viewModel.deletePayoutDestinationCommand;
+    // Set when the server kept the account because open deals still pay into it.
+    final inUse = useState<PayoutAccountInUse?>(null);
+    final error = useState<String?>(null);
 
     useEffect(() {
       deletePayoutDestinationCommand.clearErrors();
@@ -47,7 +54,7 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
     }, []);
 
     useEffect(() {
-      deletePayoutDestinationCommand.listen((
+      final sub = deletePayoutDestinationCommand.listen((
         PayoutDestination? payoutDestination,
         _,
       ) {
@@ -57,23 +64,52 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
           }
         }
       });
-      return null;
+      void onError() {
+        final e = deletePayoutDestinationCommand.errors.value?.error;
+        if (e == null) return;
+        if (e is PayoutAccountInUse) {
+          inUse.value = e;
+          error.value = null;
+        } else {
+          error.value = failureText(e);
+        }
+      }
+      deletePayoutDestinationCommand.errors.addListener(onError);
+      return () {
+        sub.cancel();
+        deletePayoutDestinationCommand.errors.removeListener(onError);
+      };
     }, [deletePayoutDestinationCommand]);
 
+    Future<void> moveDealsAndRemove() async {
+      final to = await LinkedBankAccountsBottomSheet.show(context);
+      if (to == null || !context.mounted) return;
+      if (to.accountNumber == payoutDestination.accountNumber && to.bankCode == payoutDestination.bankCode) {
+        error.value = l10n.removeAccountPickAnother;
+        return;
+      }
+      error.value = null;
+      deletePayoutDestinationCommand.run((account: payoutDestination, moveTo: to));
+    }
+
+    final blocked = inUse.value;
     return Stack(
       children: [
         Column(
           mainAxisSize: .min,
           children: [
-            StatusCircleIcon(type: .error),
+            StatusCircleIcon(type: blocked == null ? .error : .warning),
             Gap(Dimens.spacing.sp48),
             Text(
-              '${l10n.removeBankAccount}?',
+              blocked == null ? '${l10n.removeBankAccount}?' : l10n.removeAccountInUseTitle,
               style: context.typo.headlineSmall,
+              textAlign: .center,
             ),
             Gap(Dimens.spacing.sp12),
             Text(
-              l10n.thisWillRemoveThisBankAccountsAsYourPayoutDestination,
+              blocked == null
+                  ? l10n.thisWillRemoveThisBankAccountsAsYourPayoutDestination
+                  : l10n.removeAccountInUseBody(blocked.openDeals, naira(blocked.amount)),
               style: context.typo.bodyMedium.copyWith(
                 color: context.color.grey600,
               ),
@@ -84,17 +120,26 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
               payoutDestination: payoutDestination,
               showRemove: false,
             ),
+            if (error.value != null) ...[
+              Gap(Dimens.spacing.sp12),
+              Text(error.value!, textAlign: .center, style: context.typo.bodyMedium.copyWith(color: context.color.error)),
+            ],
             Gap(Dimens.spacing.sp24),
-            PrimaryButton.error(
-              onPressed: () =>
-                  deletePayoutDestinationCommand.run(payoutDestination),
-              child: Text(l10n.removeAccount),
-            ),
+            if (blocked == null)
+              PrimaryButton.error(
+                onPressed: () => deletePayoutDestinationCommand.run((account: payoutDestination, moveTo: null)),
+                child: Text(l10n.removeAccount),
+              )
+            else
+              PrimaryButton(
+                onPressed: moveDealsAndRemove,
+                child: Text(l10n.removeAccountMoveDeals),
+              ),
             Gap(Dimens.spacing.sp12),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: context.color.error),
+              style: TextButton.styleFrom(foregroundColor: blocked == null ? context.color.error : context.color.grey800),
               onPressed: () => context.pop(),
-              child: Text(l10n.cancel),
+              child: Text(blocked == null ? l10n.cancel : l10n.removeAccountKeepIt),
             ),
             Gap(Dimens.spacing.sp20),
           ],
@@ -106,29 +151,11 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
               return Positioned.fill(
                 child: Material(
                   color: context.color.background,
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                 ),
               );
             }
-            return ValueListenableBuilder(
-              valueListenable: deletePayoutDestinationCommand,
-              builder:
-                  (
-                    BuildContext context,
-                    PayoutDestination? payoutDestination,
-                    Widget? child,
-                  ) {
-                    if (payoutDestination != null) {
-                      return Positioned.fill(
-                        child: Material(
-                          color: context.color.background,
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
-                      );
-                    }
-                    return SizedBox.shrink();
-                  },
-            );
+            return const SizedBox.shrink();
           },
         ),
       ],

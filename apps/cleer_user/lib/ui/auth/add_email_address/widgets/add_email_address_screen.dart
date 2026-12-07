@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/error_messages.dart';
 import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer_core/cleer_core.dart' show AuthFailure;
@@ -36,7 +37,7 @@ class AddEmailAddressScreen extends HookConsumerWidget {
     final viewModel = ref.read(addEmailAddressViewModelProvider.notifier);
 
     if (state.isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator()));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
     }
 
     return AppOfflineBannerWrapper(

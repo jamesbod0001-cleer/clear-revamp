@@ -1,7 +1,10 @@
-import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer_core/utils/fee_calculator.dart';
+import 'package:cleer/ui/agreements/bank_account/bank_account_deal_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
@@ -31,6 +34,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class AgreementSetupStep extends HookConsumerWidget {
@@ -225,6 +229,10 @@ class AgreementSetupStep extends HookConsumerWidget {
                 child: ListView(
                   padding: Dimens.of(context).edgeInsetsScreenHorizontal.copyWith(top: 16, bottom: 16),
                   children: [
+                    if (viewModel.prefill?.cleanItem case final item?) ...[
+                      _PrefillNote(item: item, phone: viewModel.prefill!.cleanPhone),
+                      const Gap(16),
+                    ],
                     Row(children: [
                       _CategoryCard(
                         icon: PhosphorIconsDuotone.package,
@@ -269,9 +277,10 @@ class AgreementSetupStep extends HookConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                           decoration: BoxDecoration(color: context.color.grayComponent, borderRadius: BorderRadius.circular(20)),
                           child: Text(
-                            tr.gatewayFeeTwoPercent('${l10n.nairaSign}${NumberFormat('#,##0').format(
-                              (double.tryParse(amountController.text.replaceAll(',', '')) ?? 0) * 0.02,
-                            )}'),
+                            // The buyer-pays figure, to the kobo, exactly as the review step shows it.
+                            tr.paymentFeeChip(naira(
+                              PaymentBreakdown.of(item: double.tryParse(amountController.text.replaceAll(',', '')) ?? 0).buyerFee,
+                            )),
                             style: context.typo.bodySmall.copyWith(color: context.color.grey800),
                           ),
                         ),
@@ -650,7 +659,15 @@ class _PaymentDestinationSection extends ConsumerWidget {
       return _PhoneRecipient(
         initial: formData?.invitedPhone ?? '',
         onChanged: (e164) => vm.onFormChanged(ref.read(createAgreementViewModelProvider(type)).value!.formData.copyWith(invitedPhone: e164)),
-        onUseBank: () => vm.onFormChanged(ref.read(createAgreementViewModelProvider(type)).value!.formData.copyWith(payToBank: true, invitedPhone: '')),
+        // Paying a bank account is its own server-checked flow: the wizard cannot save someone else's account.
+        onUseBank: () {
+          final form = ref.read(createAgreementViewModelProvider(type)).value?.formData;
+          final amount = double.tryParse(form?.amount ?? '') ?? 0;
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => BankAccountDealScreen(
+            initialAmount: amount > 0 ? form!.amount : null,
+            initialDescription: form?.description,
+          )));
+        },
       );
     }
     return Column(
@@ -735,7 +752,7 @@ class _PaymentDestinationSection extends ConsumerWidget {
                 error: (Object error, StackTrace stackTrace) {
                   return const SizedBox.shrink();
                 },
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
               );
             },
           ),
@@ -980,4 +997,42 @@ class _PhoneRecipient extends HookConsumerWidget {
       ),
     ]);
   }
+}
+
+/// Opened from Find a product: what is being bought, and a reminder to agree the price with the shop first.
+class _PrefillNote extends StatelessWidget {
+  const _PrefillNote({required this.item, required this.phone});
+  final String item;
+  final String? phone;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text.rich(TextSpan(style: const TextStyle(fontSize: 14, height: 1.4, color: AppColors.grey1000), children: [
+            const TextSpan(text: 'Buying '),
+            TextSpan(text: item, style: const TextStyle(fontWeight: FontWeight.w700)),
+          ])),
+          const Gap(4),
+          const Text('Agreed a price with the shop? Enter it below. Not sure? Call them first.',
+              style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey700)),
+          if (phone != null) ...[
+            const Gap(8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                try {
+                  if (await launchUrl(Uri(scheme: 'tel', path: phone))) return;
+                } catch (_) {
+                  // Desktop browsers and some devices cannot place calls.
+                }
+                await Clipboard.setData(ClipboardData(text: phone!));
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Number copied: $phone')));
+              },
+              icon: const PhosphorIcon(PhosphorIconsBold.phone, size: 14),
+              label: const Text('Call the shop'),
+            ),
+          ],
+        ]),
+      );
 }

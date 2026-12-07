@@ -75,8 +75,8 @@ extension _Grow on StoreProtoState {
             height: 24,
             padding: const EdgeInsets.all(2),
             alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-            decoration: BoxDecoration(color: on ? SC.green : const Color(0xFFCCCDCC), borderRadius: BorderRadius.circular(12)),
-            child: Container(width: 20, height: 20, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 2, offset: Offset(0, 1))])),
+            decoration: BoxDecoration(color: on ? SC.green : AppColors.grey200, borderRadius: BorderRadius.circular(12)),
+            child: Container(width: 20, height: 20, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: AppColors.blackA20, blurRadius: 2, offset: Offset(0, 1))])),
           ),
         ]),
       );
@@ -106,9 +106,9 @@ extension _Grow on StoreProtoState {
       ('boost', 'Boost', PhosphorIconsBold.rocketLaunch, 0),
     ];
     final banner = offline
-        ? (SC.amberBg, const Color(0xFFF3D9B5), PhosphorIconsFill.wifiSlash, SC.amber, SC.amberInk, 'You’re offline. Share cards are saved to your phone and post when you’re back online. Prices and stock changes sync later.')
+        ? (SC.amberBg, AppColors.warningLight, PhosphorIconsFill.wifiSlash, SC.amber, SC.amberInk, 'You’re offline. Share cards are saved to your phone and post when you’re back online. Prices and stock changes sync later.')
         : noWa
-            ? (SC.blueBg, const Color(0xFFC2CBDE), PhosphorIconsFill.whatsappLogo, SC.blue, SC.blueInk, 'WhatsApp isn’t installed on this phone. Share buttons copy your link instead, and the catalogue syncs once you install WhatsApp Business.')
+            ? (SC.blueBg, AppColors.blue200, PhosphorIconsFill.whatsappLogo, SC.blue, SC.blueInk, 'WhatsApp isn’t installed on this phone. Share buttons copy your link instead, and the catalogue syncs once you install WhatsApp Business.')
             : lowTrust
                 ? (SC.redBg, SC.redLine, PhosphorIconsFill.shootingStar, SC.red, SC.redInk, 'Trust score 64. Boost and price drops unlock at 70. Everything else still works.')
                 : null;
@@ -133,13 +133,13 @@ extension _Grow on StoreProtoState {
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(children: [
-                Container(width: 40, height: 40, decoration: BoxDecoration(color: const Color(0x2660E491), borderRadius: BorderRadius.circular(12)), child: const Center(child: PhosphorIcon(PhosphorIconsFill.briefcase, size: 20, color: SC.mint))),
+                Container(width: 40, height: 40, decoration: BoxDecoration(color: AppColors.primaryA15, borderRadius: BorderRadius.circular(12)), child: const Center(child: PhosphorIcon(PhosphorIconsFill.briefcase, size: 20, color: SC.mint))),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Business tools · Autopilot', style: pt(14, w: w6, c: const Color(0xFFFAFAFA))),
+                    Text('Business tools · Autopilot', style: pt(14, w: w6, c: AppColors.background)),
                     const SizedBox(height: 2),
-                    Text('Autopilot, stock, customers, promote, split payouts and more.', style: pt(12, c: const Color(0xFFC2CBDE), h: 1.4)),
+                    Text('Autopilot, stock, customers, promote, split payouts and more.', style: pt(12, c: AppColors.blue200, h: 1.4)),
                   ]),
                 ),
                 const SizedBox(width: 12),
@@ -179,7 +179,7 @@ extension _Grow on StoreProtoState {
 
   // ---------------------------------------------------------------- Insights
   List<Widget> _insightsSection() {
-    const funnel = [('Store & product views', 1284, ''), ('Opened a product', 412, '68% left without opening a product'), ('Started checkout', 58, '86% of product viewers didn’t start checkout'), ('Paid into escrow', 14, '76% dropped at payment, your biggest leak')];
+    const funnel = [('Store & product views', 1284, ''), ('Opened a product', 412, '68% left without opening a product'), ('Started checkout', 58, '86% of product viewers didn’t start checkout'), ('Paid to Cleer', 14, '76% dropped at payment, your biggest leak')];
     const tipDefs = [
       ('photo', 'Add a 2nd photo to Galaxy S24 Ultra', 'Listings with 3+ photos sell faster', '+18% sales', 'Add photo'),
       ('video', 'Add a 20s video to MacBook Air M2', 'Buyers trust tested laptops on video', '+32% views', 'Add video'),
@@ -343,14 +343,14 @@ extension _Grow on StoreProtoState {
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 9, color: Color(0xFF80EAA8)),
+                      const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 9, color: AppColors.green400),
                       const SizedBox(width: 3),
-                      Text('Tunde’s Gadgets', style: pt(9, w: w6, c: const Color(0xFF80EAA8))),
+                      Text('Tunde’s Gadgets', style: pt(9, w: w6, c: AppColors.green400)),
                     ]),
                     const SizedBox(height: 6),
                     Expanded(child: Container(decoration: BoxDecoration(color: p.$4, borderRadius: BorderRadius.circular(10)), child: Center(child: PhosphorIcon(p.$3, size: 40, color: p.$5)))),
                     const SizedBox(height: 6),
-                    Text(p.$1, style: pt(11, w: w6, c: const Color(0xFFFAFAFA), h: 1.25)),
+                    Text(p.$1, style: pt(11, w: w6, c: AppColors.background, h: 1.25)),
                     const SizedBox(height: 6),
                     Text(naira(p.$2), style: pt(14, w: w7, c: SC.mint)),
                     const SizedBox(height: 6),
@@ -364,7 +364,7 @@ extension _Grow on StoreProtoState {
                       ]),
                     ),
                     const SizedBox(height: 6),
-                    Text(link, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(8, c: const Color(0xFFC2CBDE))),
+                    Text(link, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(8, c: AppColors.blue200)),
                   ]),
                 ),
               ]),
@@ -390,7 +390,7 @@ extension _Grow on StoreProtoState {
                   ),
                 ],
                 const SizedBox(height: 8),
-                Text(stock[shareP] == 0 ? 'This item is out of stock. Restock it before sharing.' : 'The link opens your product with escrow protection. Fake copies of your card won’t pass “Verify a link”.', style: pt(10, c: SC.grey, h: 1.4)),
+                Text(stock[shareP] == 0 ? 'This item is out of stock. Restock it before sharing.' : 'The link opens your product with Cleer protection. Fake copies of your card won’t pass “Verify a link”.', style: pt(10, c: SC.grey, h: 1.4)),
               ]),
             ),
           ]),
@@ -400,7 +400,7 @@ extension _Grow on StoreProtoState {
           const SizedBox(width: 8),
           Expanded(child: _solidButton('Instagram Story', icon: PhosphorIconsBold.instagramLogo, onTap: () => share('ig'))),
         ]),
-        _solidButton('Copy product link', icon: PhosphorIconsBold.linkSimple, bg: Colors.white, fg: SC.navy, border: const Color(0xFFC2CBDE), onTap: () => share('copy')),
+        _solidButton('Copy product link', icon: PhosphorIconsBold.linkSimple, bg: Colors.white, fg: SC.navy, border: AppColors.blue200, onTap: () => share('copy')),
       ]),
       _sectionCard(icon: PhosphorIconsFill.whatsappLogo, title: 'WhatsApp catalogue', sub: 'Your products appear in your WhatsApp Business catalogue. Buyers tap Order and get a chat with a safe pay link.', children: [
         Container(
@@ -435,7 +435,7 @@ extension _Grow on StoreProtoState {
             Container(
               margin: const EdgeInsets.only(left: 52),
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-              decoration: const BoxDecoration(color: Color(0xFFD9FDD3), borderRadius: BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12), bottomLeft: Radius.circular(12), bottomRight: Radius.circular(4))),
+              decoration: const BoxDecoration(color: AppColors.whatsappBubble, borderRadius: BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12), bottomLeft: Radius.circular(12), bottomRight: Radius.circular(4))),
               child: Text.rich(TextSpan(style: pt(12, c: SC.ink, h: 1.45), children: [
                 const TextSpan(text: 'Hi Tunde, I want the '),
                 TextSpan(text: p.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -444,7 +444,7 @@ extension _Grow on StoreProtoState {
               ])),
             ),
             const SizedBox(height: 6),
-            Text('You reply. The buyer pays through the link, into escrow.', textAlign: TextAlign.right, style: pt(10, c: SC.grey)),
+            Text('You reply. The buyer pays through the link, and Cleer holds the money.', textAlign: TextAlign.right, style: pt(10, c: SC.grey)),
           ]),
         _rules([_ok('Sold-out items are removed from your catalogue automatically.'), _info('No WhatsApp on the buyer’s phone? The button opens the product page instead.'), _warn('Only send buyers cleer.ng links. Never share your account number in chat.')]),
       ]),
@@ -526,7 +526,7 @@ extension _Grow on StoreProtoState {
             const SizedBox(width: 10),
             GestureDetector(onTap: () => b.$6 ? set(() => gSec = 'listings') : toast('Bundle editor opened'), child: Text(b.$5, style: pt(12, w: w6, c: SC.blue))),
           ])),
-        _solidButton('Create a bundle', icon: PhosphorIconsBold.plus, bg: Colors.white, fg: SC.navy, border: const Color(0xFFC2CBDE), onTap: () => toast('Pick 2–4 products and a saving')),
+        _solidButton('Create a bundle', icon: PhosphorIconsBold.plus, bg: Colors.white, fg: SC.navy, border: AppColors.blue200, onTap: () => toast('Pick 2–4 products and a saving')),
       ]),
       _sectionCard(icon: PhosphorIconsBold.ticket, title: 'Promo codes & repeat buyers', sub: 'Reward people who come back. The discount comes off your payout.', children: [
         _toggleRow('TUNDE5K · ₦5,000 off', 'Orders over ₦100,000 · ${promo ? '7 of 50 used' : 'Paused'}', promo, () => set(() => promo = !promo)),
@@ -552,7 +552,7 @@ extension _Grow on StoreProtoState {
       ('Yusuf B.', 'iPhone 15 Pro Max', .5, 'Overdue', SC.red, SC.redBg, '₦575,000 of ₦1,150,000 · was due 2 Nov · final reminder sent · refunds 5 Nov if unpaid'),
     ];
     return [
-      _sectionCard(icon: PhosphorIconsBold.coins, title: 'Pay small-small', sub: 'Buyers pay a deposit now and the balance later. Both stay in escrow. You ship once it’s fully paid.', children: [
+      _sectionCard(icon: PhosphorIconsBold.coins, title: 'Pay small-small', sub: 'Buyers pay a deposit now and the balance later. Both stay held by Cleer. You ship once it’s fully paid.', children: [
         _toggleRow('Allow deposits', 'On items over ₦100,000', depOn, () => set(() => depOn = !depOn)),
         if (depOn) ...[
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_caps('Minimum deposit'), const SizedBox(height: 6), _chipWrap([for (final n in [20, 30, 50, 70]) _chip('$n%', depPct == n, () => set(() => depPct = n))])]),
@@ -568,7 +568,7 @@ extension _Grow on StoreProtoState {
           ),
           _caps('What happens when'),
           _rules([
-            _ok('Deposit and balance both sit in escrow. You ship once the balance is in.'),
+            _ok('Deposit and balance both are held by Cleer. You ship once the balance is in.'),
             _info('Reminders by WhatsApp and SMS 3 days and 1 day before the due date.'),
             _warn('Balance not paid by the due date: one last reminder, then the deposit is refunded to the buyer and the item goes back in stock.'),
             _ok('You don’t deliver after it’s fully paid: the buyer gets everything back.'),
@@ -687,7 +687,7 @@ extension _Grow on StoreProtoState {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                  decoration: BoxDecoration(color: const Color(0xFFF4FBF7), borderRadius: BorderRadius.circular(8)),
+                  decoration: BoxDecoration(color: AppColors.green050, borderRadius: BorderRadius.circular(8)),
                   child: Text(q.$5, style: pt(12, c: SC.greenText, h: 1.4)),
                 ),
               ],
@@ -741,7 +741,7 @@ extension _Grow on StoreProtoState {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${_grow[boostLiveP].$1} is boosted', style: pt(13, w: w6, c: SC.greenInk)),
                     const SizedBox(height: 1),
-                    Text('${boostLiveD - 1}d 23h left · 186 extra views so far', style: pt(11, c: const Color(0xFF296B42))),
+                    Text('${boostLiveD - 1}d 23h left · 186 extra views so far', style: pt(11, c: AppColors.green800)),
                   ]),
                 ),
                 GestureDetector(

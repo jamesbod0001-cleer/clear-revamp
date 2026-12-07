@@ -1,5 +1,8 @@
 import 'package:cleer_api/cleer_api.dart' show secureStorageServiceProvider;
 import 'package:cleer/ui/auth/verify_phone_number/widgets/otp_help_row.dart';
+import 'package:cleer/ui/auth/verify_phone_number/widgets/sms_code_retriever.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart'
+    show paymentConfigurationProvider;
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/cleer_core.dart';
@@ -20,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class VerifyPhoneNumberScreen extends HookConsumerWidget {
   const VerifyPhoneNumberScreen({
@@ -49,6 +53,12 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
     // offer to retry the next step, never ask for the code again (a reused code reads "expired").
     final codeAccepted = useState(false);
     final codeController = useTextEditingController();
+    // Gap 12: Android fills the code from the SMS; WhatsApp is offered only once the backend says it is on.
+    final smsRetriever = useMemoized(androidSmsCodeRetriever);
+    final whatsappReady =
+        details.deliveryMedium == 'SMS' &&
+        ref.watch(paymentConfigurationProvider).value?['whatsappOtpEnabled'] ==
+            true;
     useListenable(codeController);
     final state = ref.watch(verifyPhoneNumberViewModelProvider);
     final viewmodel = ref.read(verifyPhoneNumberViewModelProvider.notifier);
@@ -227,6 +237,9 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                             ),
                           ] else ...[
                             CodePinput(
+                              smsRetriever: details.deliveryMedium == 'SMS'
+                                  ? smsRetriever
+                                  : null,
                               controller: codeController,
                               hasError: state.hasError,
                               errorText: state.error is AuthFailure
@@ -257,13 +270,24 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                                   if (!context.mounted) return;
                                   codeController.clear();
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'A new code has been sent. Use the latest code you receive.',
-                                      ),
-                                    ),
+                                    SnackBar(content: Text(tr.otpNewCodeSent)),
                                   );
                                 },
+                                onSendWhatsApp: whatsappReady
+                                    ? () async {
+                                        await viewmodel.resendCode(
+                                          details.username,
+                                          viaWhatsApp: true,
+                                        );
+                                        if (!context.mounted) return;
+                                        codeController.clear();
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(content: Text(tr.otpNewCodeSentWhatsApp)),
+                                        );
+                                      }
+                                    : null,
                               ),
                             ),
                             Gap(Dimens.spacing.sp20),
@@ -291,8 +315,8 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
           if (isLoading)
             const Positioned.fill(
               child: ColoredBox(
-                color: Color(0x88FFFFFF),
-                child: Center(child: CircularProgressIndicator()),
+                color: AppColors.whiteA53,
+                child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
               ),
             ),
         ],

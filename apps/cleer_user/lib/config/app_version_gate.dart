@@ -42,7 +42,7 @@ class UpdateRequiredApp extends StatelessWidget {
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const Text('Please update Cleer', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
-                const Text('This version can’t make changes to your agreements any more. Your money is safe in escrow.', textAlign: TextAlign.center),
+                const Text('This version can’t make changes to your agreements any more. Your money is held by Cleer.', textAlign: TextAlign.center),
                 const SizedBox(height: 24),
                 FilledButton(onPressed: () => launchUrl(Uri.parse('${AppConfig.publicBaseUrl}/app'), mode: LaunchMode.externalApplication), child: const Text('Update now')),
               ]),

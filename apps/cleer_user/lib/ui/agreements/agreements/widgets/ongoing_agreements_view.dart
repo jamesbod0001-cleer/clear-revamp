@@ -1,4 +1,3 @@
-import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/routing/routes.dart';
@@ -9,10 +8,12 @@ import 'package:cleer/ui/agreements/agreements/widgets/agreement_card_skeleton_l
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class OngoingAgreementsView extends ConsumerWidget {
   const OngoingAgreementsView({super.key});
@@ -38,16 +39,23 @@ class OngoingAgreementsView extends ConsumerWidget {
               // 1. If the base user list is entirely empty, show the main empty state
               if (ongoingAgreementsState.value?.isEmpty == true) {
                 return AppEmptyState(
-                  icon: Assets.icons.handshakeOff.svg(
-                    width: Dimens.size.s80,
-                    height: Dimens.size.s80,
-                    colorFilter: ColorFilter.mode(
-                      context.color.blue1000,
-                      BlendMode.srcIn,
+                  // Prototype: 72px pale-blue disc with a 34px duotone handshake.
+                  icon: Container(
+                    width: 72,
+                    height: 72,
+                    decoration: const BoxDecoration(
+                      color: AppColors.infoLight,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: const PhosphorIcon(
+                      PhosphorIconsDuotone.handshake,
+                      size: 34,
+                      color: AppColors.blue700,
                     ),
                   ),
-                  title: l10n.noOngoingAgreementsYet,
-                  iconBottomSpacing: Dimens.spacing.sp32,
+                  title: l10n.noAgreementsHereYet,
+                  iconBottomSpacing: 8,
                   subtitle: RichText(
                     text: TextSpan(
                       style: context.typo.bodyMedium.copyWith(
@@ -191,6 +199,11 @@ class _OngoingFiltersRow extends ConsumerWidget {
     final needsActionCount = ref.watch(
       needsActionAgreementsProvider.select((agreements) => agreements.length),
     );
+    final awaitingCount = ref.watch(awaitingOtherPartyAgreementsProvider.select((agreements) => agreements.length));
+    const shown = [OngoingAgreementFilter.all, OngoingAgreementFilter.needsAction, OngoingAgreementFilter.sending, OngoingAgreementFilter.receiving];
+    // A filter opened from Home that has no chip of its own (Awaiting others) still shows, so the list never looks
+    // filtered for no reason, and it can be cleared.
+    final extra = shown.contains(currentFilter) ? null : currentFilter;
     return Container(
       color: context.color.background,
       child: Align(
@@ -199,7 +212,7 @@ class _OngoingFiltersRow extends ConsumerWidget {
           padding: const EdgeInsets.only(top: 16),
           child: Wrap(spacing: 6, runSpacing: 6, children: [
             // The prototype's four filters. The view model still supports the others.
-            for (final filter in const [OngoingAgreementFilter.all, OngoingAgreementFilter.needsAction, OngoingAgreementFilter.sending, OngoingAgreementFilter.receiving])
+            for (final filter in shown)
               Builder(builder: (context) {
                 final isSelected = filter == currentFilter;
                 final label = switch (filter) {
@@ -209,18 +222,43 @@ class _OngoingFiltersRow extends ConsumerWidget {
                   _ => l10n.all,
                 };
                 return Material(
-                  color: isSelected ? const Color(0xFF030551) : Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: isSelected ? const Color(0xFF030551) : const Color(0xFFE2E3E4))),
+                  color: isSelected ? AppColors.secondary : Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: isSelected ? AppColors.secondary : AppColors.outline)),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => ref.read(agreementsViewModelProvider.notifier).setFilter(filter),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                      child: Text(label, style: TextStyle(fontSize: 13, height: 1.3, color: isSelected ? Colors.white : const Color(0xFF424742))),
+                      child: Text(label, style: TextStyle(fontSize: 13, height: 1.3, color: isSelected ? Colors.white : AppColors.grey800)),
                     ),
                   ),
                 );
               }),
+            if (extra != null)
+              Material(
+                key: const ValueKey('activeFilterChip'),
+                color: AppColors.secondary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.secondary)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => ref.read(agreementsViewModelProvider.notifier).setFilter(OngoingAgreementFilter.all),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 5, 8, 5),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(
+                        switch (extra) {
+                          OngoingAgreementFilter.awaitingOtherParty => '${tr.awaitingOthers} · $awaitingCount',
+                          OngoingAgreementFilter.disputed => tr.inDispute9b98a,
+                          _ => l10n.all,
+                        },
+                        style: const TextStyle(fontSize: 13, height: 1.3, color: Colors.white),
+                      ),
+                      const SizedBox(width: 4),
+                      Semantics(label: tr.clearFilter, child: const Icon(Icons.close, size: 14, color: Colors.white)),
+                    ]),
+                  ),
+                ),
+              ),
           ]),
         ),
       ),

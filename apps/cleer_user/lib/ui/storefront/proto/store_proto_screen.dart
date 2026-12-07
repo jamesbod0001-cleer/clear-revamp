@@ -18,47 +18,48 @@ import 'package:cleer/ui/storefront/widgets/listing_questions.dart';
 import 'package:cleer/ui/storefront/widgets/seller_card_screen.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 part 'store_proto_grow.dart';
 part 'store_proto_real.dart';
 
 abstract final class SC {
-  static const navy = Color(0xFF030551), mint = Color(0xFF60E491), ink = Color(0xFF1C211C), page = Color(0xFFF6F7F9);
-  static const line = Color(0xFFE6E8EB), hair = Color(0xFFF0F1F3), grey = Color(0xFF6D716D), grey2 = Color(0xFF9B9E9B), text = Color(0xFF424742);
-  static const seg = Color(0xFFE9EBEF), chipLine = Color(0xFFE2E3E4), label = Color(0xFF848784), soft = Color(0xFFF2F3F2);
-  static const green = Color(0xFF3B935C), greenDark = Color(0xFF005833), greenBg = Color(0xFFEEFDF3), greenLine = Color(0xFFBFF5D3), greenText = Color(0xFF205634);
-  static const blueBg = Color(0xFFEBF1FC), blue = Color(0xFF365287), blueInk = Color(0xFF1D3B75), sky = Color(0xFFC0DFFF);
-  static const red = Color(0xFF9F1B1D), redBg = Color(0xFFFBEEF2), redInk = Color(0xFF5C0F11), redLine = Color(0xFFF0D5DA);
-  static const amberBg = Color(0xFFFDF0E1), amber = Color(0xFFB86E00), amberInk = Color(0xFF563105), brown = Color(0xFF7A5320);
-  static const star = Color(0xFFE8A317), wa = Color(0xFF25D366), greenInk = Color(0xFF04190C);
+  static const navy = AppColors.secondary, mint = AppColors.primary, ink = AppColors.grey1000, page = AppColors.surfaceMuted;
+  static const line = AppColors.border, hair = AppColors.surfaceSoft, grey = AppColors.grey600, grey2 = AppColors.grey400, text = AppColors.grey800;
+  static const seg = AppColors.cFFE9EBEF, chipLine = AppColors.outline, label = AppColors.grey500, soft = AppColors.grayComponent;
+  static const green = AppColors.green700, greenDark = AppColors.success, greenBg = AppColors.successLight, greenLine = AppColors.green200, greenText = AppColors.green850;
+  static const blueBg = AppColors.infoLight, blue = AppColors.blue700, blueInk = AppColors.blue800, sky = AppColors.primaryBlueLight;
+  static const red = AppColors.error, redBg = AppColors.errorLight, redInk = AppColors.cFF5C0F11, redLine = AppColors.redBorder;
+  static const amberBg = AppColors.amberTint, amber = AppColors.amberStrong, amberInk = AppColors.warning, brown = AppColors.amberText;
+  static const star = AppColors.amberBright, wa = AppColors.whatsapp, greenInk = AppColors.green1000;
 }
 
 /// (title, price, shelf, icon, tile colour, icon colour, label, views, sold)
 typedef _Product = (String, int, String, IconData, Color, Color, String, int, int);
 
 const _products = <_Product>[
-  ('iPhone 15 Pro Max · 256GB', 1150000, 'Phones', PhosphorIconsDuotone.deviceMobile, Color(0xFFEBF1FC), SC.navy, 'Best seller', 142, 9),
-  ('Samsung Galaxy S24 Ultra', 980000, 'Phones', PhosphorIconsDuotone.deviceMobileCamera, Color(0xFFE0E5EE), SC.navy, '', 88, 4),
-  ('MacBook Air M2 · 13"', 1350000, 'Laptops', PhosphorIconsDuotone.laptop, Color(0xFFEEFDF3), SC.greenDark, 'UK used', 64, 3),
-  ('HP EliteBook 840 G8', 520000, 'Laptops', PhosphorIconsDuotone.laptop, Color(0xFFF2F3F2), SC.text, '', 31, 2),
-  ('AirPods Pro (2nd gen)', 185000, 'Accessories', PhosphorIconsDuotone.headphones, Color(0xFFFDF0E1), SC.brown, 'Only 2 left', 57, 6),
-  ('20W fast charger + cable', 18500, 'Accessories', PhosphorIconsDuotone.plugCharging, Color(0xFFFBEEF2), SC.red, '', 23, 11),
+  ('iPhone 15 Pro Max · 256GB', 1150000, 'Phones', PhosphorIconsDuotone.deviceMobile, AppColors.infoLight, SC.navy, 'Best seller', 142, 9),
+  ('Samsung Galaxy S24 Ultra', 980000, 'Phones', PhosphorIconsDuotone.deviceMobileCamera, AppColors.blue100, SC.navy, '', 88, 4),
+  ('MacBook Air M2 · 13"', 1350000, 'Laptops', PhosphorIconsDuotone.laptop, AppColors.successLight, SC.greenDark, 'UK used', 64, 3),
+  ('HP EliteBook 840 G8', 520000, 'Laptops', PhosphorIconsDuotone.laptop, AppColors.grayComponent, SC.text, '', 31, 2),
+  ('AirPods Pro (2nd gen)', 185000, 'Accessories', PhosphorIconsDuotone.headphones, AppColors.amberTint, SC.brown, 'Only 2 left', 57, 6),
+  ('20W fast charger + cable', 18500, 'Accessories', PhosphorIconsDuotone.plugCharging, AppColors.errorLight, SC.red, '', 23, 11),
 ];
 const _viewing = [5, 0, 2, 0, 3, 1];
 const _shelves = ['All', 'Phones', 'Laptops', 'Accessories'];
 
 /// Short names used on the Grow tab: (name, price, icon, tile colour, icon colour, link slug).
 const _grow = <(String, int, IconData, Color, Color, String)>[
-  ('iPhone 15 Pro Max', 1150000, PhosphorIconsDuotone.deviceMobile, Color(0xFFEBF1FC), SC.navy, 'iphone15'),
-  ('Galaxy S24 Ultra', 980000, PhosphorIconsDuotone.deviceMobileCamera, Color(0xFFE0E5EE), SC.navy, 's24'),
-  ('MacBook Air M2', 1350000, PhosphorIconsDuotone.laptop, Color(0xFFEEFDF3), SC.greenDark, 'mba-m2'),
-  ('HP EliteBook 840', 520000, PhosphorIconsDuotone.laptop, Color(0xFFF2F3F2), SC.text, 'elitebook'),
-  ('AirPods Pro 2', 185000, PhosphorIconsDuotone.headphones, Color(0xFFFDF0E1), SC.brown, 'airpods'),
-  ('20W charger + cable', 18500, PhosphorIconsDuotone.plugCharging, Color(0xFFFBEEF2), SC.red, 'charger'),
+  ('iPhone 15 Pro Max', 1150000, PhosphorIconsDuotone.deviceMobile, AppColors.infoLight, SC.navy, 'iphone15'),
+  ('Galaxy S24 Ultra', 980000, PhosphorIconsDuotone.deviceMobileCamera, AppColors.blue100, SC.navy, 's24'),
+  ('MacBook Air M2', 1350000, PhosphorIconsDuotone.laptop, AppColors.successLight, SC.greenDark, 'mba-m2'),
+  ('HP EliteBook 840', 520000, PhosphorIconsDuotone.laptop, AppColors.grayComponent, SC.text, 'elitebook'),
+  ('AirPods Pro 2', 185000, PhosphorIconsDuotone.headphones, AppColors.amberTint, SC.brown, 'airpods'),
+  ('20W charger + cable', 18500, PhosphorIconsDuotone.plugCharging, AppColors.errorLight, SC.red, 'charger'),
 ];
 
 class StoreProtoScreen extends ConsumerStatefulWidget {
@@ -138,7 +139,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
   }
 
   Widget _glass({required Widget child, double? width, VoidCallback? onTap, double radius = 12, EdgeInsets padding = EdgeInsets.zero}) => Material(
-        color: const Color(0x1FFAFAFA),
+        color: AppColors.backgroundA12,
         borderRadius: BorderRadius.circular(radius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(onTap: onTap, child: Container(width: width, height: 36, padding: padding, alignment: Alignment.center, child: child)),
@@ -149,8 +150,8 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
     final sampleBadges = <(IconData, String, Color, Color)>[
       (PhosphorIconsFill.sealCheck, 'ID verified', SC.greenBg, SC.greenDark),
       (PhosphorIconsFill.buildings, 'CAC registered', SC.blueBg, SC.navy),
-      (PhosphorIconsFill.shootingStar, 'Trust $trust', trust < 60 ? SC.redBg : const Color(0xFFF1F4FF), trust < 60 ? SC.red : const Color(0xFF3B2FA8)),
-      isNew ? (PhosphorIconsFill.sparkle, 'New seller', SC.blueBg, SC.blueInk) : (PhosphorIconsFill.medal, 'Silver seller', SC.soft, const Color(0xFF2E342E)),
+      (PhosphorIconsFill.shootingStar, 'Trust $trust', trust < 60 ? SC.redBg : AppColors.blueWash, trust < 60 ? SC.red : AppColors.blue800),
+      isNew ? (PhosphorIconsFill.sparkle, 'New seller', SC.blueBg, SC.blueInk) : (PhosphorIconsFill.medal, 'Silver seller', SC.soft, AppColors.grey900),
       if (eligible) (PhosphorIconsFill.lightning, 'Replies in ~5 min', SC.amberBg, SC.brown),
     ];
     final sampleStats = [('$completed', 'Sales'), (isNew ? '—' : (paused ? '4.6★' : '4.9★'), 'Rating'), (isNew ? '—' : (paused ? '91%' : '97%'), 'On time'), (paused ? '1' : '0', 'Disputes lost')];
@@ -209,7 +210,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: SC.line),
-              boxShadow: const [BoxShadow(color: Color(0x73030551), blurRadius: 28, spreadRadius: -18, offset: Offset(0, 12))],
+              boxShadow: const [BoxShadow(color: AppColors.secondaryA45, blurRadius: 28, spreadRadius: -18, offset: Offset(0, 12))],
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -296,7 +297,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
                 color: SC.sky,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: Colors.white, width: 4),
-                boxShadow: const [BoxShadow(color: Color(0x26030551), blurRadius: 12, offset: Offset(0, 4))],
+                boxShadow: const [BoxShadow(color: AppColors.secondaryA15, blurRadius: 12, offset: Offset(0, 4))],
               ),
               child: Text(h.initials, style: pt(24, w: w6, c: SC.navy)),
             ),
@@ -367,9 +368,9 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(color: r.$3 ? const Color(0xFFF4FBF7) : SC.page, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: r.$3 ? AppColors.green050 : SC.page, borderRadius: BorderRadius.circular(12)),
             child: Row(children: [
-              PhosphorIcon(r.$3 ? PhosphorIconsFill.checkCircle : PhosphorIconsRegular.circle, size: 20, color: r.$3 ? SC.green : const Color(0xFFB3B5B3)),
+              PhosphorIcon(r.$3 ? PhosphorIconsFill.checkCircle : PhosphorIconsRegular.circle, size: 20, color: r.$3 ? SC.green : AppColors.grey300),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -402,7 +403,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
         child: Column(children: [
-          const PhosphorIcon(PhosphorIconsDuotone.storefront, size: 40, color: Color(0xFF8799BB)),
+          const PhosphorIcon(PhosphorIconsDuotone.storefront, size: 40, color: AppColors.blue400),
           const SizedBox(height: 8),
           Text('This store isn’t open yet', style: pt(16, w: w6, c: SC.ink)),
           const SizedBox(height: 8),
@@ -436,7 +437,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         child: Row(children: [
           const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 20, color: SC.green),
           const SizedBox(width: 10),
-          Expanded(child: Text('Pay into Cleer escrow. Tunde only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
+          Expanded(child: Text('Pay Cleer. Tunde only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
         ]),
       );
 
@@ -449,7 +450,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
           ]),
           const SizedBox(height: 8),
           Row(children: [
-            for (final (i, w) in [('1,284', 'Store views'), ('14', 'Orders'), ('₦3.2m', 'In escrow')].indexed) ...[
+            for (final (i, w) in [('1,284', 'Store views'), ('14', 'Orders'), ('₦3.2m', 'Held by Cleer')].indexed) ...[
               if (i > 0) const SizedBox(width: 6),
               Expanded(
                 child: Container(
@@ -484,7 +485,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
                 decoration: BoxDecoration(
                   color: current == t.$1 ? Colors.white : Colors.transparent,
                   borderRadius: BorderRadius.circular(9),
-                  boxShadow: current == t.$1 ? const [BoxShadow(color: Color(0x14000000), blurRadius: 2, offset: Offset(0, 1))] : null,
+                  boxShadow: current == t.$1 ? const [BoxShadow(color: AppColors.blackA08, blurRadius: 2, offset: Offset(0, 1))] : null,
                 ),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(t.$2, style: pt(13, w: w6, c: current == t.$1 ? SC.navy : SC.grey)),
@@ -522,7 +523,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         ),
       );
 
-  Widget _solidButton(String label, {IconData? icon, Color bg = SC.navy, Color fg = const Color(0xFFFAFAFA), Color? border, double height = 42, double radius = 11, double size = 13, VoidCallback? onTap, Color? iconColor}) => Material(
+  Widget _solidButton(String label, {IconData? icon, Color bg = SC.navy, Color fg = AppColors.background, Color? border, double height = 42, double radius = 11, double size = 13, VoidCallback? onTap, Color? iconColor}) => Material(
         color: bg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius), side: border == null ? BorderSide.none : BorderSide(color: border)),
         clipBehavior: Clip.antiAlias,
@@ -789,7 +790,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
             child: waBtn
                 ? _solidButton('WhatsApp', icon: PhosphorIconsFill.whatsappLogo, bg: SC.greenBg, fg: SC.greenDark, border: SC.greenLine, height: 48, radius: 12, size: 14,
                     onTap: () => toast(noWa ? 'WhatsApp isn’t installed · order link copied instead' : 'Opening WhatsApp with your order and a safe pay link…'))
-                : _solidButton('Message', icon: PhosphorIconsBold.chatText, bg: Colors.white, fg: SC.navy, border: const Color(0xFFC2CBDE), height: 48, radius: 12, size: 14, onTap: () => toast('Message sent to Tunde')),
+                : _solidButton('Message', icon: PhosphorIconsBold.chatText, bg: Colors.white, fg: SC.navy, border: AppColors.blue200, height: 48, radius: 12, size: 14, onTap: () => toast('Message sent to Tunde')),
           ),
           const SizedBox(width: 8),
           Expanded(flex: 14, child: _solidButton('Pay any amount', icon: PhosphorIconsFill.lockSimple, bg: SC.mint, fg: SC.greenInk, height: 48, radius: 12, size: 14, onTap: _buy)),
@@ -819,7 +820,7 @@ class _DashedBorder extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(.75), const Radius.circular(16)));
     final paint = Paint()
-      ..color = const Color(0xFFA3B1CC)
+      ..color = AppColors.blue300
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
     for (final m in path.computeMetrics()) {

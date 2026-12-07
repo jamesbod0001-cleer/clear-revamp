@@ -9,6 +9,14 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'payout_destination_provider.g.dart';
 
+/// The account shop and payment-link orders are paid to: the newest one, as the backend picks it
+/// (amplify/functions/shared/seller-checkout.ts). Not simply the first row the list query happened to return.
+PayoutDestination? latestPayoutDestination(List<PayoutDestination> all) {
+  if (all.isEmpty) return null;
+  final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+  return all.reduce((a, b) => (b.createdAt ?? epoch).isAfter(a.createdAt ?? epoch) ? b : a);
+}
+
 @Riverpod(keepAlive: true, retry: noRetry)
 class UserPayoutDestinations extends _$UserPayoutDestinations {
   StreamSubscription? _createSub;
@@ -53,6 +61,13 @@ class UserPayoutDestinations extends _$UserPayoutDestinations {
 
     final result = await repository.getPayoutDestinationsByUser(userId);
     return result.getOrThrow();
+  }
+
+  /// Drops an account the server has just removed, without waiting for the live delete event.
+  void removeLocal(PayoutDestination removed) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(current.where((d) => d.accountNumber != removed.accountNumber || d.bankCode != removed.bankCode).toList());
   }
 
   void _setupSubscriptions(String userId) {

@@ -278,7 +278,7 @@ class EvidenceTileCard extends ConsumerWidget {
           loading: () => Center(
             child: SizedBox.square(
               dimension: Dimens.size.s16,
-              child: const CircularProgressIndicator(strokeWidth: 2),
+              child: const CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
             ),
           ),
           error: (_, _) => Center(

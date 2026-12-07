@@ -1,11 +1,11 @@
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/routing/routes.dart';
-import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gap/gap.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// Shown by AcceptAgreementScreen when joinAgreement/getAgreementPreview throws
 /// LINK_LOCKED_TO_OTHER_NUMBER, LINK_EXPIRED, LINK_ALREADY_USED or LINK_UNAVAILABLE.
@@ -66,7 +66,7 @@ class LinkLockedView extends StatelessWidget {
     };
     void report() => onReport != null ? onReport!() : const ScamShieldRoute().push(context);
     return ColoredBox(
-      color: const Color(0xFFF6F7F9),
+      color: AppColors.surfaceMuted,
       child: Column(children: [
         const LinkHeaderBar(),
         Expanded(
@@ -81,23 +81,23 @@ class LinkLockedView extends StatelessWidget {
                     height: 96,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: scam ? const Color(0xFFFBEEF2) : const Color(0xFFFDF0E3),
-                      border: Border.all(color: scam ? const Color(0xFFEED8D8) : const Color(0xFFF1DCC2), width: 2),
+                      color: scam ? AppColors.errorLight : AppColors.amberTint,
+                      border: Border.all(color: scam ? AppColors.redBorder : AppColors.warningLight, width: 2),
                     ),
                     child: Center(
                       child: PhosphorIcon(scam ? PhosphorIconsBold.lockKey : PhosphorIconsBold.clockCountdown,
-                          size: 42, color: scam ? const Color(0xFF9F1B1D) : const Color(0xFF7A4A12)),
+                          size: 42, color: scam ? AppColors.error : AppColors.amberText),
                     ),
                   ),
                   const Gap(18),
-                  Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF1C211C))),
+                  Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
                   const Gap(12),
-                  Text(body, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.5, color: Color(0xFF575C57))),
+                  Text(body, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.5, color: AppColors.grey700)),
                 ]),
               ),
               if (scam) ...[
                 Material(
-                  color: const Color(0xFF9F1B1D),
+                  color: AppColors.error,
                   borderRadius: BorderRadius.circular(14),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -120,7 +120,7 @@ class LinkLockedView extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: Text(tr.verifyADifferentLink, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF365287))),
+                    child: Text(tr.verifyADifferentLink, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.blue700)),
                   ),
                 ),
               ),
@@ -140,7 +140,7 @@ class LinkHeaderBar extends StatelessWidget {
   Widget build(BuildContext context) {
     void close() => context.canPop() ? context.pop() : HomeRoute().go(context);
     return Container(
-      decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: Color(0xFFE6E8EB)))),
+      decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: AppColors.border))),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       child: Row(children: [
         InkWell(
@@ -148,7 +148,7 @@ class LinkHeaderBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text(tr.linkClose, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF365287))),
+            child: Text(tr.linkClose, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.blue700)),
           ),
         ),
         const Gap(8),
@@ -156,13 +156,13 @@ class LinkHeaderBar extends StatelessWidget {
           child: Container(
             height: 32,
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(color: const Color(0xFFEEFDF3), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFBFF5D3))),
+            decoration: BoxDecoration(color: AppColors.successLight, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.green200)),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 12, color: Color(0xFF205634)),
+              const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 12, color: AppColors.green850),
               const Gap(6),
               Flexible(
                 child: Text(tr.linkGenuineShort(AppConfig.publicHost),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF205634))),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.green850)),
               ),
             ]),
           ),

@@ -4,7 +4,6 @@ import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/wallet/widgets/wallet_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:result_dart/result_dart.dart';
 

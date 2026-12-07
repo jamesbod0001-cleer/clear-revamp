@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class _Theme {
   const _Theme(this.bg, this.fg, this.sub, this.accent, this.ring, this.glow, this.pillBg, this.pillFg, this.stepBg, this.stepFg, this.footBg);
@@ -17,9 +18,9 @@ class _Theme {
 }
 
 const _themes = {
-  'navy': _Theme(Color(0xFF030551), Color(0xFFFAFAFA), Color(0xFFA3B1CC), Color(0xFF60E491), Color(0x7360E491), Color(0x4762AFFF), Color(0xFF60E491), Color(0xFF04190C), Color(0x2960E491), Color(0xFF80EAA8), Color(0x14FAFAFA)),
-  'green': _Theme(Color(0xFF60E491), Color(0xFF04190C), Color(0xFF164227), Color(0xFF030551), Color(0x59030551), Color(0x73FAFAFA), Color(0xFF030551), Color(0xFFFAFAFA), Color(0xFF030551), Color(0xFF60E491), Color(0x14030551)),
-  'light': _Theme(Color(0xFFFFFFFF), Color(0xFF030551), Color(0xFF6D716D), Color(0xFF3B935C), Color(0xFFC0DFFF), Color(0x2E62AFFF), Color(0xFF030551), Color(0xFFFAFAFA), Color(0xFFEBF1FC), Color(0xFF030551), Color(0xFFF6F7F9)),
+  'navy': _Theme(AppColors.secondary, AppColors.background, AppColors.blue300, AppColors.primary, AppColors.primaryA45, AppColors.primaryBlueA28, AppColors.primary, AppColors.green1000, AppColors.primaryA16, AppColors.green400, AppColors.backgroundA08),
+  'green': _Theme(AppColors.primary, AppColors.green1000, AppColors.green900, AppColors.secondary, AppColors.secondaryA35, AppColors.backgroundA45, AppColors.secondary, AppColors.background, AppColors.secondary, AppColors.primary, AppColors.secondaryA08),
+  'light': _Theme(AppColors.white, AppColors.secondary, AppColors.grey600, AppColors.green700, AppColors.primaryBlueLight, AppColors.primaryBlueA18, AppColors.secondary, AppColors.background, AppColors.infoLight, AppColors.secondary, AppColors.surfaceMuted),
 };
 
 class BadgeProtoScreen extends HookWidget {
@@ -48,7 +49,7 @@ class BadgeProtoScreen extends HookWidget {
         await SharePlus.instance.share(ShareParams(
           files: [XFile.fromData(data.buffer.asUint8List(), mimeType: 'image/png')],
           fileNameOverrides: ['cleer-badge-${fmt.value}.png'],
-          text: 'Pay safely with Cleer escrow · $link',
+          text: 'Pay safely with Cleer · $link',
         ));
       } catch (_) {
         if (context.mounted) say(context, fallback);
@@ -56,9 +57,9 @@ class BadgeProtoScreen extends HookWidget {
     }
 
     final bios = [
-      ('Short', '🔒 Pay safely with Cleer escrow · $link'),
+      ('Short', '🔒 Pay safely with Cleer · $link'),
       ('Reassuring', 'Pay via Cleer — your money is held safely until you receive your order. No delivery, no payment. $link'),
-      ('With trust', '✅ Verified seller · Trust $trust · $completed safe deliveries. Pay with Cleer escrow: $link'),
+      ('With trust', '✅ Verified seller · Trust $trust · $completed safe deliveries. Pay with Cleer: $link'),
     ];
     final primary = {
       'story': (PhosphorIconsFill.instagramLogo, 'Share to Instagram story', 'Story image ready · opening Instagram'),
@@ -77,7 +78,7 @@ class BadgeProtoScreen extends HookWidget {
             Text('Pay safely with Cleer', style: pt(11, w: w6, c: t.pillFg)),
           ]),
         );
-    const shadow = [BoxShadow(color: Color(0x8C030551), blurRadius: 34, spreadRadius: -18, offset: Offset(0, 16))];
+    const shadow = [BoxShadow(color: AppColors.secondaryA55, blurRadius: 34, spreadRadius: -18, offset: Offset(0, 16))];
 
     Widget story() => Container(
           width: 220,
@@ -95,7 +96,7 @@ class BadgeProtoScreen extends HookWidget {
                   width: 56,
                   height: 56,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: const Color(0xFFC0DFFF), shape: BoxShape.circle, boxShadow: [BoxShadow(color: t.ring, spreadRadius: 3)]),
+                  decoration: BoxDecoration(color: AppColors.primaryBlueLight, shape: BoxShape.circle, boxShadow: [BoxShadow(color: t.ring, spreadRadius: 3)]),
                   child: Text(initials, style: pt(19, w: w6, c: PP.navy)),
                 ),
                 const SizedBox(height: 8),
@@ -108,7 +109,7 @@ class BadgeProtoScreen extends HookWidget {
                 const SizedBox(height: 8),
                 pill(),
                 const SizedBox(height: 10),
-                for (final (i, s) in ['You pay into Cleer escrow', 'I ship your order', 'You check it, then release'].indexed)
+                for (final (i, s) in ['You pay Cleer', 'I ship your order', 'You check it, then release'].indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
                     child: Row(children: [
@@ -142,7 +143,7 @@ class BadgeProtoScreen extends HookWidget {
           width: 190,
           height: 190,
           padding: const EdgeInsets.all(7),
-          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0x59000000), blurRadius: 24, spreadRadius: -10, offset: Offset(0, 10))]),
+          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: AppColors.blackA35, blurRadius: 24, spreadRadius: -10, offset: Offset(0, 10))]),
           child: Container(
             decoration: BoxDecoration(color: t.bg, shape: BoxShape.circle, border: Border.all(color: t.ring, width: 2)),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -166,7 +167,7 @@ class BadgeProtoScreen extends HookWidget {
               padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Container(width: 34, height: 34, alignment: Alignment.center, decoration: const BoxDecoration(color: Color(0xFFC0DFFF), shape: BoxShape.circle), child: Text(initials, style: pt(13, w: w6, c: PP.navy))),
+                  Container(width: 34, height: 34, alignment: Alignment.center, decoration: const BoxDecoration(color: AppColors.primaryBlueLight, shape: BoxShape.circle), child: Text(initials, style: pt(13, w: w6, c: PP.navy))),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -182,7 +183,7 @@ class BadgeProtoScreen extends HookWidget {
                 const SizedBox(height: 16),
                 Text('Your money is safe until your order arrives.', style: pt(24, w: w6, c: t.fg, h: 1.1, ls: -.02)),
                 const SizedBox(height: 10),
-                Text('Pay into Cleer escrow. I only get paid after you confirm delivery.', style: pt(11, c: t.sub, h: 1.4)),
+                Text('Pay Cleer. I only get paid after you confirm delivery.', style: pt(11, c: t.sub, h: 1.4)),
                 const Spacer(),
                 Row(children: [pill(), const Spacer(), Flexible(child: Text(link, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(11, w: w6, c: t.fg)))]),
               ]),
@@ -222,7 +223,7 @@ class BadgeProtoScreen extends HookWidget {
       children: [
         Container(
           padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: const Color(0xFFE9EBEF), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: AppColors.cFFE9EBEF, borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
             for (final (k, label, icon) in [('story', 'Story', PhosphorIconsBold.deviceMobile), ('post', 'Post', PhosphorIconsBold.square), ('sticker', 'Sticker', PhosphorIconsBold.sticker), ('bio', 'Bio', PhosphorIconsBold.textAa)])
               Expanded(
@@ -233,7 +234,7 @@ class BadgeProtoScreen extends HookWidget {
                     decoration: BoxDecoration(
                       color: fmt.value == k ? Colors.white : Colors.transparent,
                       borderRadius: BorderRadius.circular(9),
-                      boxShadow: fmt.value == k ? const [BoxShadow(color: Color(0x14000000), blurRadius: 2, offset: Offset(0, 1))] : null,
+                      boxShadow: fmt.value == k ? const [BoxShadow(color: AppColors.blackA08, blurRadius: 2, offset: Offset(0, 1))] : null,
                     ),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       PhosphorIcon(icon, size: 12, color: fmt.value == k ? PP.navy : PP.grey),
@@ -249,7 +250,7 @@ class BadgeProtoScreen extends HookWidget {
           constraints: BoxConstraints(minHeight: fmt.value == 'bio' ? 0 : (fmt.value == 'story' ? 428 : 300)),
           padding: const EdgeInsets.all(18),
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: const Color(0xFFE9EBEF), borderRadius: BorderRadius.circular(22)),
+          decoration: BoxDecoration(color: AppColors.cFFE9EBEF, borderRadius: BorderRadius.circular(22)),
           child: fmt.value == 'bio' ? bioList() : RepaintBoundary(key: artKey, child: switch (fmt.value) { 'post' => post(), 'sticker' => sticker(), _ => story() }),
         ),
         if (fmt.value != 'bio')
@@ -272,7 +273,7 @@ class BadgeProtoScreen extends HookWidget {
                           decoration: BoxDecoration(
                             color: _themes[k]!.bg,
                             shape: BoxShape.circle,
-                            boxShadow: [BoxShadow(color: themeKey.value == k ? PP.navy : const Color(0xFFE2E3E4), spreadRadius: themeKey.value == k ? 4 : 3), const BoxShadow(color: Colors.white, spreadRadius: 2)],
+                            boxShadow: [BoxShadow(color: themeKey.value == k ? PP.navy : AppColors.outline, spreadRadius: themeKey.value == k ? 4 : 3), const BoxShadow(color: Colors.white, spreadRadius: 2)],
                           ),
                         ),
                       ),
@@ -299,8 +300,8 @@ class BadgeProtoScreen extends HookWidget {
                       height: 26,
                       padding: const EdgeInsets.all(3),
                       alignment: showTrust.value ? Alignment.centerRight : Alignment.centerLeft,
-                      decoration: BoxDecoration(color: showTrust.value ? PP.green : const Color(0xFFCCCDCC), borderRadius: BorderRadius.circular(13)),
-                      child: Container(width: 20, height: 20, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 2, offset: Offset(0, 1))])),
+                      decoration: BoxDecoration(color: showTrust.value ? PP.green : AppColors.grey200, borderRadius: BorderRadius.circular(13)),
+                      child: Container(width: 20, height: 20, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: AppColors.blackA20, blurRadius: 2, offset: Offset(0, 1))])),
                     ),
                   ]),
                 ),
@@ -361,7 +362,7 @@ class _QrPainter extends CustomPainter {
   static const _rows = ['111011', '101001', '111010', '001101', '110111', '101011'];
   @override
   void paint(Canvas canvas, Size size) {
-    final cell = (size.width - 1.5 * 5) / 6, paint = Paint()..color = const Color(0xFF030551);
+    final cell = (size.width - 1.5 * 5) / 6, paint = Paint()..color = AppColors.secondary;
     for (var y = 0; y < 6; y++) {
       for (var x = 0; x < 6; x++) {
         if (_rows[y][x] == '1') canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x * (cell + 1.5), y * (cell + 1.5), cell, cell), const Radius.circular(1)), paint);

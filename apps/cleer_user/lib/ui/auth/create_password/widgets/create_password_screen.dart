@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
@@ -64,7 +65,7 @@ class CreatePasswordScreen extends HookConsumerWidget {
         );
 
     if (isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator()));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
     }
 
     return AuthResponsiveLayout(
@@ -111,10 +112,12 @@ class CreatePasswordScreen extends HookConsumerWidget {
                                   as AuthFailure,
                               context,
                             )
-                          : ref
-                                .watch(createPasswordViewModelProvider)
-                                .error
-                                ?.toString(),
+                          : switch (ref
+                              .watch(createPasswordViewModelProvider)
+                              .error) {
+                              null => null,
+                              final error => failureText(error),
+                            },
                     ),
                     Text(tr.createAPassword, style: context.typo.headlineSmall),
                     Gap(Dimens.spacing.sp8),

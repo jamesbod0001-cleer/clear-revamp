@@ -7,15 +7,18 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 
-/// Profile → Close account. One question, then a tailored save offer.
-/// Every answer is logged (submitExitSurvey) even if the user stays.
+/// Profile → Close account. One question, then an honest alternative to leaving (pause, a review, or a chat).
+/// No fee-free offer: Cleer never pays a deal's fee. Every answer is logged (submitExitSurvey) even if the user stays.
 enum ExitReason { fees, slow, dispute, rarelyUse, other }
 
 class ExitSurveySheet extends HookWidget {
-  ExitSurveySheet({super.key, required this.onClaimOffer, required this.onPause, required this.onCloseAnyway});
-  final Future<void> Function(ExitReason) onClaimOffer;
+  ExitSurveySheet({super.key, required this.onPause, required this.onCloseAnyway, this.onContactSupport, this.onRequestReview});
   final Future<void> Function() onPause;
   final Future<void> Function(ExitReason?) onCloseAnyway;
+  /// Records that the person chose to talk to support instead of leaving. Nothing is shown for it.
+  final void Function(ExitReason)? onContactSupport;
+  /// "Bad dispute experience": files a review request staff see (account-action requestDisputeReview). True when sent.
+  final Future<bool> Function()? onRequestReview;
 
   static Future<void> show(BuildContext context, ExitSurveySheet s) => CustomBottomSheet.show(context: context, child: s);
 
@@ -30,8 +33,9 @@ class ExitSurveySheet extends HookWidget {
       ExitReason.other: tr.somethingElse,
     };
     final offers = {
-      ExitReason.fees: (tr.yourNext3TransactionsFeeFree, tr.claim3FreeTransactions),
-      ExitReason.slow: (tr.instantWithdrawalsAreNowFreeAnd, tr.reviewMyPayout),
+      // Pausing costs nobody anything and keeps their history; there is no fee-free offer.
+      ExitReason.fees: (tr.pauseInsteadKeepYourTrustScore, tr.pauseMyAccount),
+      ExitReason.slow: (tr.pauseInsteadKeepYourTrustScore, tr.pauseMyAccount),
       ExitReason.dispute: (tr.aSeniorCaseManagerWillReview, tr.requestAReview),
       ExitReason.rarelyUse: (tr.pauseInsteadKeepYourTrustScore, tr.pauseMyAccount),
       ExitReason.other: (tr.tellUsWhatWentWrongA, tr.openChat),
@@ -54,9 +58,18 @@ class ExitSurveySheet extends HookWidget {
             const Gap(10),
             FilledButton(
               onPressed: () async {
+                final router = GoRouter.of(context);
                 context.pop();
-                if (r == ExitReason.other || r == ExitReason.dispute) return HelpSupportRoute().push(context);
-                r == ExitReason.rarelyUse ? await onPause() : await onClaimOffer(r);
+                if (r == ExitReason.dispute && onRequestReview != null) {
+                  // The request is filed first, then the chat it went into opens so they can add details.
+                  if (await onRequestReview!()) router.push(HelpSupportRoute().location);
+                  return;
+                }
+                if (r == ExitReason.other || r == ExitReason.dispute) {
+                  onContactSupport?.call(r);
+                  return HelpSupportRoute().push(context);
+                }
+                await onPause();
               },
               child: Text(offers[r]!.$2),
             ),
@@ -66,6 +79,22 @@ class ExitSurveySheet extends HookWidget {
       TextButton(
         style: TextButton.styleFrom(foregroundColor: context.color.error),
         onPressed: () async {
+          final sure = await showDialog<bool>(
+            context: context,
+            builder: (d) => AlertDialog(
+              title: Text(tr.closeAccountConfirmTitle),
+              content: Text(tr.closeAccountConfirmBody),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr.keepMyAccount)),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: context.color.error),
+                  onPressed: () => Navigator.pop(d, true),
+                  child: Text(tr.closeAccountConfirmAction),
+                ),
+              ],
+            ),
+          );
+          if (sure != true || !context.mounted) return;
           context.pop();
           await onCloseAnyway(r);
         },

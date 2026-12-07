@@ -8,7 +8,8 @@ import 'package:cleer/ui/common/voice_capture.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/storefront/widgets/ng_places.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
-import 'package:cleer_core/config/app_config.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/ui/storefront/widgets/product_requests.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,16 +18,16 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// The radius chips. The backend ignores any other value, so an old app keeps working.
-const nearbyRadiiKm = [5, 10, 25];
+const nearbyRadiiKm = [5, 10, 25, 50, 100];
 const _samples = ['iPhone 15', 'Generator 3.5kVA', 'Laptop', '50kg rice', 'Ankara fabric'];
 
 // Prototype palette (Find a product).
-const _page = Color(0xFFF6F7F9), _ink = Color(0xFF1C211C), _navy = Color(0xFF030551), _mint = Color(0xFF60E491);
-const _grey = Color(0xFF6D716D), _body = Color(0xFF424742), _line = Color(0xFFE6E8EB), _hair = Color(0xFFF0F1F3), _blue = Color(0xFF365287);
+const _page = AppColors.surfaceMuted, _ink = AppColors.grey1000, _navy = AppColors.secondary, _mint = AppColors.primary;
+const _grey = AppColors.grey600, _body = AppColors.grey800, _line = AppColors.border, _hair = AppColors.surfaceSoft, _blue = AppColors.blue700;
 TextStyle _t(double size, {FontWeight w = FontWeight.w400, Color c = _ink, double? h, double? ls}) => TextStyle(fontSize: size, fontWeight: w, color: c, height: h, letterSpacing: ls);
 
 /// Whole naira, as the prototype shows prices.
@@ -68,7 +69,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     // A search waiting for the buyer to say where to look.
     final pending = useRef<String?>(null);
     // The quiet location check made on opening; a search waits for it rather than asking for an area too early.
-    final quietLocate = useRef<Future<bool>?>(null);
+    final quietLocate = useRef<Future<bool?>?>(null);
     // Counters that let a newer search, or a cancelled recording, drop an older reply.
     final searchRun = useRef(0);
     final voiceRun = useRef(0);
@@ -77,7 +78,8 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     final externalUnavailable = useState(false);
     final searchedRadius = useState<int?>(null);
     final searchedArea = useState('');
-    final invited = useState<Set<String>>(const {});
+    // What the server understood the buyer wants, in their words: shown back and put in their messages to shops.
+    final understood = useState('');
     final note = useState<String?>(null);
     final capture = useMemoized(() => VoiceCapture(maxSeconds: 15));
     useEffect(() => () => unawaited(capture.dispose()), [capture]);
@@ -87,19 +89,25 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
       ..showSnackBar(SnackBar(content: Text(m)));
 
     /// Reads the phone's location. With [ask] false it only uses a permission already given (no prompt on open).
-    Future<bool> locate({required bool ask}) async {
+    /// A fix the device itself says may be more than 5 km out (a browser guessing from the internet connection,
+    /// which in Nigeria often lands in another city) is not used: null is returned so the buyer picks their area.
+    Future<bool?> locate({required bool ask}) async {
       // The quiet check on opening shows no busy label; only a location the buyer asked for does.
       if (ask) locating.value = true;
       try {
         var perm = await Geolocator.checkPermission();
         if (perm == LocationPermission.denied && ask) perm = await Geolocator.requestPermission();
         if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) return false;
-        final p = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 10)));
+        // High accuracy makes phones and browsers use GPS rather than a guess from the network.
+        final p = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)));
         if (!context.mounted) return false;
+        if (p.accuracy > 5000) return null;
         // Two decimals (about 1 km): enough to rank by distance without sending an exact position.
         final lat = double.parse(p.latitude.toStringAsFixed(2)), lng = double.parse(p.longitude.toStringAsFixed(2));
         location.value = (latitude: lat, longitude: lng);
-        place.value = nearestPlace(lat, lng);
+        // "Near": the name is only the closest place we know, not where the buyer is standing.
+        final near = nearestPlace(lat, lng);
+        place.value = near == null ? null : (label: 'Near ${near.label}', area: near.area);
         typedArea.value = '';
         return true;
       } catch (_) {
@@ -116,13 +124,14 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
 
     late final Future<void> Function([String? text, bool restart]) search;
 
-    /// After the area changes: run the search that was waiting for it, or refresh the results on screen.
+    /// After the area or radius changes. Only a search the buyer already asked for runs: one that was waiting for
+    /// an area, or one still in progress. Results already on screen stay until they press Search again.
     void areaChanged() {
       final waiting = pending.value;
       pending.value = null;
-      final shown = stage.value == _Stage.done || stage.value == _Stage.failed || stage.value == _Stage.searching;
-      final q = waiting ?? (shown ? product.text.trim() : '');
-      if (q.isNotEmpty) unawaited(search(q, true));
+      if (waiting != null) return unawaited(search(waiting, true));
+      if (stage.value == _Stage.searching) return unawaited(search(null, true));
+      if (stage.value == _Stage.done || stage.value == _Stage.failed) note.value = 'Press Search to update the results.';
     }
 
     Future<void> useGps() async {
@@ -130,6 +139,10 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
       FocusScope.of(context).unfocus();
       final ok = await locate(ask: true);
       if (!context.mounted) return;
+      if (ok == null) {
+        openAreaPicker();
+        return toast('Your device only gave a rough location. Turn on GPS, or pick your area.');
+      }
       if (!ok) return toast('We couldn’t get your location. Allow location for Cleer, or pick your area.');
       toast('Using your phone’s location');
       areaChanged();
@@ -171,7 +184,6 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
       stage.value = _Stage.searching;
       step.value = 0;
       note.value = null;
-      invited.value = const {};
       if (location.value == null && typedArea.value.isEmpty && quietLocate.value != null) {
         // Never hold a search for long on a slow location fix.
         await quietLocate.value!.timeout(const Duration(seconds: 3), onTimeout: () => false);
@@ -191,12 +203,15 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
         final query = {
           'product': q,
           'city': typedArea.value.isNotEmpty ? typedArea.value : (place.value?.area ?? ''),
+          // The city or state the area sits in, so a shop that only says "Lagos" is found from Ikeja.
+          'state': ?parentCity(typedArea.value.isNotEmpty ? typedArea.value : (place.value?.area ?? '')),
           if (location.value != null) ...{'latitude': location.value!.latitude, 'longitude': location.value!.longitude, 'radiusKm': km},
         };
         final signedIn = ref.read(authUseCaseProvider).value?.currentUserAuthIdentity != null;
         final payload = (signedIn ? await runGrowth(repository, 'nearbySearch', query) : await runPublic(repository, 'nearbyStorefronts', query)) as Map;
         if (!context.mounted || run != searchRun.value) return;
         sellers.value = [for (final r in payload['sellers'] as List? ?? const []) Map<String, dynamic>.from(r as Map)];
+        understood.value = (payload['understood'] as String?)?.trim().isNotEmpty == true ? (payload['understood'] as String).trim() : q;
         businesses.value = [for (final r in payload['businesses'] as List? ?? const []) Map<String, dynamic>.from(r as Map)];
         externalUnavailable.value = const {'disabled', 'unavailable'}.contains(payload['externalStatus']);
         searchedRadius.value = payload['radiusKm'] is int ? payload['radiusKm'] as int : km;
@@ -242,6 +257,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
           return;
         }
         // A place they said wins only when we have no location to search around. A known place brings its radius.
+        var unknownPlace = false;
         if (where.isNotEmpty && location.value == null) {
           final known = placeNamed(where);
           if (known != null) {
@@ -249,10 +265,20 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
             place.value = (label: known.label, area: known.name);
             typedArea.value = '';
           } else {
+            // Speech-to-text mishears place names ("Lekki" came back as "lucky"), so an unlisted one is shown, not searched.
             typedArea.value = where;
+            unknownPlace = true;
           }
         }
         stage.value = _Stage.idle;
+        // A best guess (the server heard it two different ways) goes in the box for them to correct, not straight to a search.
+        if (r['unsure'] == true || unknownPlace) {
+          product.value = TextEditingValue(text: what, selection: TextSelection.collapsed(offset: what.length));
+          note.value = r['unsure'] == true
+              ? 'Check what we heard. Edit it if it’s wrong, then search.'
+              : 'We heard the place as “$where”. Tap the area to change it if that’s wrong, then search.';
+          return;
+        }
         await search(what);
       } catch (e) {
         if (!context.mounted || run != voiceRun.value) return;
@@ -330,7 +356,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
               children: [
                 Row(children: [
                   _Tap(
-                    onTap: () => Navigator.of(context).maybePop(),
+                    onTap: () => Navigator.of(context).canPop() ? Navigator.of(context).pop() : HomeRoute().go(context),
                     radius: 12,
                     color: Colors.white,
                     border: _line,
@@ -348,7 +374,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                     child: Container(
                       height: 52,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: listening ? _mint : const Color(0xFF8799BB), width: 2)),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: listening ? _mint : AppColors.blue400, width: 2)),
                       child: Row(children: [
                         const PhosphorIcon(PhosphorIconsRegular.magnifyingGlass, size: 19, color: _blue),
                         const SizedBox(width: 8),
@@ -361,7 +387,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                             style: _t(15, w: FontWeight.w500),
                             decoration: InputDecoration(
                               isCollapsed: true, contentPadding: EdgeInsets.zero, filled: false, counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
-                              hintText: 'Type it or tap the mic', hintStyle: _t(15, w: FontWeight.w500, c: const Color(0xFF9B9E9B)),
+                              hintText: 'Type it or tap the mic', hintStyle: _t(15, w: FontWeight.w500, c: AppColors.grey400),
                             ),
                           ),
                         ),
@@ -376,7 +402,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                               stage.value = _Stage.idle;
                               note.value = null;
                             },
-                            child: const PhosphorIcon(PhosphorIconsFill.xCircle, size: 18, color: Color(0xFF9B9E9B)),
+                            child: const PhosphorIcon(PhosphorIconsFill.xCircle, size: 18, color: AppColors.grey400),
                           ),
                       ]),
                     ),
@@ -401,9 +427,9 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                   child: SizedBox(
                     height: 48,
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const PhosphorIcon(PhosphorIconsBold.magnifyingGlass, size: 16, color: Color(0xFFFAFAFA)),
+                      const PhosphorIcon(PhosphorIconsBold.magnifyingGlass, size: 16, color: AppColors.background),
                       const SizedBox(width: 8),
-                      Text('Search', style: _t(15, w: FontWeight.w600, c: const Color(0xFFFAFAFA))),
+                      Text('Search', style: _t(15, w: FontWeight.w600, c: AppColors.background)),
                     ]),
                   ),
                 ),
@@ -412,7 +438,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                   _Tap(
                     onTap: () => locOpen.value ? locOpen.value = false : openAreaPicker(),
                     radius: 20,
-                    color: const Color(0xFFEBF1FC),
+                    color: AppColors.infoLight,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -434,12 +460,11 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                             : () {
                                 if (radius.value == km) return;
                                 radius.value = km;
-                                // Results on screen follow the new radius straight away.
-                                if (stage.value == _Stage.done || stage.value == _Stage.failed || stage.value == _Stage.searching) unawaited(search(null, true));
+                                areaChanged();
                               },
                         radius: 20,
                         color: radius.value == km ? _navy : Colors.white,
-                        border: radius.value == km ? _navy : const Color(0xFFE2E3E4),
+                        border: radius.value == km ? _navy : AppColors.outline,
                         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Text('$km km', style: _t(12, w: FontWeight.w600, c: radius.value == km ? Colors.white : _body))),
                       ),
                     ),
@@ -450,9 +475,10 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                 ],
                 if (note.value != null) ...[
                   const SizedBox(height: 10),
-                  Text(note.value!, style: _t(12, c: const Color(0xFF7A5320), h: 1.45)),
+                  Text(note.value!, style: _t(12, c: AppColors.amberText, h: 1.45)),
                 ],
                 const SizedBox(height: 14),
+                YourRequestsSection(onAskAnother: (item) => search(item)),
                 if (listening) _ListeningCard(working: stage.value == _Stage.hearing, onCancel: cancelVoice),
                 if (stage.value == _Stage.idle) ...[
                   Text('Try', style: _t(13, w: FontWeight.w600, c: _body)),
@@ -463,7 +489,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                         onTap: () => search(s),
                         radius: 20,
                         color: Colors.white,
-                        border: const Color(0xFFE2E3E4),
+                        border: AppColors.outline,
                         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), child: Text(s, style: _t(13, w: FontWeight.w500))),
                       ),
                   ]),
@@ -480,13 +506,13 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                           padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
                           child: Row(children: [
                             if (step.value > s.$2)
-                              const PhosphorIcon(PhosphorIconsFill.checkCircle, size: 18, color: Color(0xFF005833))
+                              const PhosphorIcon(PhosphorIconsFill.checkCircle, size: 18, color: AppColors.success)
                             else if (step.value == s.$2)
                               const SizedBox(width: 18, height: 18, child: Padding(padding: EdgeInsets.all(2), child: CircularProgressIndicator(strokeWidth: 2, color: _ink)))
                             else
-                              const PhosphorIcon(PhosphorIconsRegular.circle, size: 18, color: Color(0xFF9B9E9B)),
+                              const PhosphorIcon(PhosphorIconsRegular.circle, size: 18, color: AppColors.grey400),
                             const SizedBox(width: 10),
-                            Expanded(child: Text(s.$1, style: _t(13, c: step.value > s.$2 ? const Color(0xFF005833) : step.value == s.$2 ? _ink : const Color(0xFF9B9E9B)))),
+                            Expanded(child: Text(s.$1, style: _t(13, c: step.value > s.$2 ? AppColors.success : step.value == s.$2 ? _ink : AppColors.grey400))),
                           ]),
                         ),
                     ]),
@@ -496,13 +522,36 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                     radius: 16,
                     padding: const EdgeInsets.all(14),
                     child: Row(children: [
-                      const PhosphorIcon(PhosphorIconsFill.warningCircle, size: 20, color: Color(0xFF9F1B1D)),
+                      const PhosphorIcon(PhosphorIconsFill.warningCircle, size: 20, color: AppColors.error),
                       const SizedBox(width: 10),
                       Expanded(child: Text(tr.nearbyUnavailable, style: _t(13, c: _body, h: 1.45))),
                       TextButton(onPressed: () => search(), child: Text(tr.tryAgain)),
                     ]),
                   ),
                 if (done) ...[
+                  if (understood.value.isNotEmpty) ...[
+                    _Card(
+                      radius: 14,
+                      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                      child: Row(children: [
+                        Expanded(
+                          child: Text.rich(TextSpan(style: _t(13, c: _body, h: 1.4), children: [
+                            const TextSpan(text: 'Showing shops for '),
+                            TextSpan(text: understood.value, style: const TextStyle(fontWeight: FontWeight.w700, color: _ink)),
+                          ])),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            product.value = TextEditingValue(text: understood.value, selection: TextSelection.collapsed(offset: understood.value.length));
+                            stage.value = _Stage.idle;
+                          },
+                          icon: const PhosphorIcon(PhosphorIconsBold.pencilSimple, size: 14),
+                          label: const Text('Edit'),
+                        ),
+                      ]),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   if (cleer.isNotEmpty) ...[
                     Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                       Expanded(child: Text('On Cleer · protected', style: _t(15, w: FontWeight.w600))),
@@ -549,19 +598,19 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                     for (final b in near)
-                      _BusinessCard(business: b, sent: invited.value.contains(b['name']), onSent: () => invited.value = {...invited.value, b['name'] as String}),
+                      _BusinessCard(business: b, item: understood.value, area: searchedArea.value.replaceFirst(RegExp(r'^Near '), '')),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(color: const Color(0xFFFDF0E1), borderRadius: BorderRadius.circular(14)),
+                      decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(14)),
                       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Padding(padding: EdgeInsets.only(top: 1), child: PhosphorIcon(PhosphorIconsFill.shieldWarning, size: 18, color: Color(0xFF7A5320))),
+                        const Padding(padding: EdgeInsets.only(top: 1), child: PhosphorIcon(PhosphorIconsFill.shieldWarning, size: 18, color: AppColors.amberText)),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text.rich(
-                            TextSpan(style: _t(12, c: const Color(0xFF5C3E17), h: 1.45), children: const [
-                              TextSpan(text: 'Cleer can’t protect money you send straight to these shops. Tap '),
-                              TextSpan(text: 'Pay via Cleer', style: TextStyle(fontWeight: FontWeight.w700)),
-                              TextSpan(text: ' and send them a secure link, so your money stays in escrow until you have the item.'),
+                            TextSpan(style: _t(12, c: AppColors.warning, h: 1.45), children: const [
+                              TextSpan(text: 'Cleer can’t protect money you send straight to these shops. Ask them first. When one has it, tap '),
+                              TextSpan(text: 'They have it, set up payment', style: TextStyle(fontWeight: FontWeight.w700)),
+                              TextSpan(text: ', so your money stays held by Cleer until you have the item.'),
                             ]),
                           ),
                         ),
@@ -570,6 +619,35 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                     const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Google Maps', style: TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w500))),
                   ],
                   if (needNear && near.isEmpty && externalUnavailable.value) Text(tr.nearbyExternalUnavailable, style: _t(12, c: _grey)),
+                  // Few or no Cleer sellers list it: let the buyer post what they want to verified Cleer shops nearby.
+                  if (cleer.length < 3 && understood.value.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    _Card(
+                      radius: 16,
+                      padding: const EdgeInsets.all(14),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Row(children: [
+                          Container(width: 32, height: 32, decoration: BoxDecoration(color: AppColors.successLight, borderRadius: BorderRadius.circular(9)),
+                              child: const Center(child: PhosphorIcon(PhosphorIconsFill.megaphone, size: 16, color: AppColors.success))),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text('Ask Cleer shops near you', style: _t(14, w: FontWeight.w600))),
+                        ]),
+                        const SizedBox(height: 6),
+                        Text('Post what you want. Verified Cleer shops nearby send their price, and you pay Cleer only if you take an offer.',
+                            style: _t(12, c: _grey, h: 1.45)),
+                        const SizedBox(height: 10),
+                        _Tap(
+                          onTap: () {
+                            final area = typedArea.value.isNotEmpty ? typedArea.value : (place.value?.area ?? '');
+                            showPostWantedSheet(context, ref, item: understood.value, area: area, state: parentCity(area));
+                          },
+                          radius: 12,
+                          color: _navy,
+                          child: SizedBox(height: 44, child: Center(child: Text('Post what I want', style: _t(14, w: FontWeight.w600, c: Colors.white)))),
+                        ),
+                      ]),
+                    ),
+                  ],
                 ],
               ],
             ),
@@ -615,7 +693,7 @@ class _Dashed extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFFC2CBDE)
+      ..color = AppColors.blue200
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16)));
@@ -646,7 +724,7 @@ class _AreaPicker extends StatelessWidget {
     final exact = places.any((p) => p.name.toLowerCase() == typed.toLowerCase() || p.label.toLowerCase() == typed.toLowerCase());
     return Container(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E3E4))),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.outline)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         InkWell(
           onTap: onGps,
@@ -664,9 +742,9 @@ class _AreaPicker extends StatelessWidget {
         Container(
           height: 38,
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(color: _page, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE2E3E4))),
+          decoration: BoxDecoration(color: _page, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.outline)),
           child: Row(children: [
-            const PhosphorIcon(PhosphorIconsRegular.magnifyingGlass, size: 13, color: Color(0xFF848784)),
+            const PhosphorIcon(PhosphorIconsRegular.magnifyingGlass, size: 13, color: AppColors.grey500),
             const SizedBox(width: 8),
             Expanded(
               child: TextField(
@@ -682,7 +760,7 @@ class _AreaPicker extends StatelessWidget {
                 style: _t(13),
                 decoration: InputDecoration(
                   isCollapsed: true, contentPadding: EdgeInsets.zero, filled: false, counterText: '', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
-                  hintText: 'Search a city or area in Nigeria', hintStyle: _t(13, c: const Color(0xFF9B9E9B)),
+                  hintText: 'Search a city, area or state', hintStyle: _t(13, c: AppColors.grey400),
                 ),
               ),
             ),
@@ -690,7 +768,7 @@ class _AreaPicker extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 180),
+          constraints: const BoxConstraints(maxHeight: 216),
           child: ListView(
             shrinkWrap: true,
             padding: EdgeInsets.zero,
@@ -713,7 +791,7 @@ class _AreaRow extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
-        color: selected ? const Color(0xFFEBF1FC) : Colors.transparent,
+        color: selected ? AppColors.infoLight : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: onTap,
@@ -724,7 +802,7 @@ class _AreaRow extends StatelessWidget {
               const PhosphorIcon(PhosphorIconsRegular.mapPin, size: 13, color: _blue),
               const SizedBox(width: 8),
               Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13))),
-              Text(trailing, style: _t(11, c: const Color(0xFF848784))),
+              Text(trailing, style: _t(11, c: AppColors.grey500)),
             ]),
           ),
         ),
@@ -744,15 +822,15 @@ class _ListeningCard extends StatelessWidget {
           Container(
             width: 72,
             height: 72,
-            decoration: const BoxDecoration(color: _mint, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0x2E60E491), spreadRadius: 10), BoxShadow(color: Color(0x1460E491), spreadRadius: 22)]),
+            decoration: const BoxDecoration(color: _mint, shape: BoxShape.circle, boxShadow: [BoxShadow(color: AppColors.primaryA18, spreadRadius: 10), BoxShadow(color: AppColors.primaryA08, spreadRadius: 22)]),
             child: const Center(child: PhosphorIcon(PhosphorIconsFill.microphone, size: 32, color: _navy)),
           ),
           const SizedBox(height: 34),
-          Text(working ? 'Got it…' : 'Listening…', style: _t(16, w: FontWeight.w600, c: const Color(0xFFFAFAFA))),
+          Text(working ? 'Got it…' : 'Listening…', style: _t(16, w: FontWeight.w600, c: AppColors.background)),
           const SizedBox(height: 12),
-          Text(working ? 'Working out what you said' : 'Say what you need, like “50kg bag of rice”', textAlign: TextAlign.center, style: _t(14, c: const Color(0xFFC2CBDE), h: 1.45)),
+          Text(working ? 'Working out what you said' : 'Say what you need, like “50kg bag of rice”', textAlign: TextAlign.center, style: _t(14, c: AppColors.blue200, h: 1.45)),
           const SizedBox(height: 12),
-          Text('English, Pidgin, Yorùbá, Hausa or Igbo', style: _t(12, c: const Color(0xFF8799BB))),
+          Text('English, Pidgin, Yorùbá, Hausa or Igbo', style: _t(12, c: AppColors.blue400)),
           const SizedBox(height: 4),
           TextButton(onPressed: working ? null : onCancel, child: Text('Cancel', style: _t(13, w: FontWeight.w600, c: _mint))),
         ]),
@@ -764,9 +842,9 @@ class _HowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const rows = [
-      (PhosphorIconsFill.microphone, 'Type it or say it', 'Speak in English, Pidgin, Yorùbá, Hausa or Igbo.', Color(0xFFEBF1FC), _navy),
-      (PhosphorIconsFill.sealCheck, 'Cleer sellers first', 'Verified sellers who have it in stock, closest first. Your money stays in escrow.', Color(0xFFEEFDF3), Color(0xFF005833)),
-      (PhosphorIconsFill.mapPin, 'Then shops near you', 'If fewer than 3 Cleer sellers have it, we check Google for shops nearby.', Color(0xFFFDF0E1), Color(0xFF7A5320)),
+      (PhosphorIconsFill.microphone, 'Type it or say it', 'Speak in English, Pidgin, Yorùbá, Hausa or Igbo.', AppColors.infoLight, _navy),
+      (PhosphorIconsFill.sealCheck, 'Cleer sellers first', 'Verified sellers who have it in stock, closest first. Your money stays held by Cleer.', AppColors.successLight, AppColors.success),
+      (PhosphorIconsFill.mapPin, 'Then shops near you', 'If fewer than 3 Cleer sellers have it, we check Google for shops nearby.', AppColors.amberTint, AppColors.amberText),
     ];
     return _Card(
       radius: 16,
@@ -796,11 +874,11 @@ class _HowCard extends StatelessWidget {
 /// An icon that fits what was found, as the prototype shows for phones, laptops, generators and food.
 (IconData, Color, Color) _itemLook(String title) {
   final t = title.toLowerCase();
-  if (RegExp(r'laptop|macbook|elitebook|latitude|thinkpad').hasMatch(t)) return (PhosphorIconsDuotone.laptop, const Color(0xFFF2F3F2), const Color(0xFF2E342E));
-  if (RegExp(r'generator|kva|inverter|solar').hasMatch(t)) return (PhosphorIconsDuotone.lightning, const Color(0xFFFDF0E1), const Color(0xFF7A5320));
-  if (RegExp(r'rice|beans|garri|yam|oil|food').hasMatch(t)) return (PhosphorIconsDuotone.grains, const Color(0xFFEEFDF3), const Color(0xFF005833));
-  if (RegExp(r'phone|iphone|samsung|tecno|infinix|pixel|itel|redmi').hasMatch(t)) return (PhosphorIconsDuotone.deviceMobile, const Color(0xFFEBF1FC), _navy);
-  return (PhosphorIconsDuotone.package, const Color(0xFFEBF1FC), _navy);
+  if (RegExp(r'laptop|macbook|elitebook|latitude|thinkpad').hasMatch(t)) return (PhosphorIconsDuotone.laptop, AppColors.grayComponent, AppColors.grey900);
+  if (RegExp(r'generator|kva|inverter|solar').hasMatch(t)) return (PhosphorIconsDuotone.lightning, AppColors.amberTint, AppColors.amberText);
+  if (RegExp(r'rice|beans|garri|yam|oil|food').hasMatch(t)) return (PhosphorIconsDuotone.grains, AppColors.successLight, AppColors.success);
+  if (RegExp(r'phone|iphone|samsung|tecno|infinix|pixel|itel|redmi').hasMatch(t)) return (PhosphorIconsDuotone.deviceMobile, AppColors.infoLight, _navy);
+  return (PhosphorIconsDuotone.package, AppColors.infoLight, _navy);
 }
 
 class _SellerCard extends StatelessWidget {
@@ -844,7 +922,7 @@ class _SellerCard extends StatelessWidget {
                   Row(children: [
                     Flexible(child: Text(seller['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13, c: _body))),
                     const SizedBox(width: 4),
-                    const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 13, color: Color(0xFF3B935C)),
+                    const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 13, color: AppColors.green700),
                   ]),
                   if (meta.isNotEmpty) ...[const SizedBox(height: 2), Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(12, c: _grey))],
                 ]),
@@ -854,7 +932,7 @@ class _SellerCard extends StatelessWidget {
                 if (shown is num) Text(naira(shown), style: _t(15, w: FontWeight.w600)),
                 if (saleActive && price is num) Text(naira(price), style: _t(11, c: _grey).copyWith(decoration: TextDecoration.lineThrough)),
                 const SizedBox(height: 2),
-                Text(lowStock ? '$stock left' : 'In stock', style: _t(11, w: FontWeight.w600, c: lowStock ? const Color(0xFF7A5320) : const Color(0xFF005833))),
+                Text(lowStock ? '$stock left' : 'In stock', style: _t(11, w: FontWeight.w600, c: lowStock ? AppColors.amberText : AppColors.success)),
               ]),
             ]),
           ),
@@ -862,7 +940,7 @@ class _SellerCard extends StatelessWidget {
           Row(children: [
             Expanded(child: _CardAction(icon: PhosphorIconsBold.storefront, label: 'View store', fg: _blue, onTap: () => context.push(storeLocation))),
             Container(width: 1, height: 42, color: _hair),
-            Expanded(child: _CardAction(icon: PhosphorIconsBold.lockSimple, label: 'Buy with escrow', fg: const Color(0xFF005833), bg: const Color(0xFFEEFDF3), onTap: () => context.push(buyLocation))),
+            Expanded(child: _CardAction(icon: PhosphorIconsBold.lockSimple, label: 'Buy safely', fg: AppColors.success, bg: AppColors.successLight, onTap: () => context.push(buyLocation))),
           ]),
         ]),
       ),
@@ -903,16 +981,18 @@ String _shortAddress(String address) {
   return short.isEmpty ? address.trim() : short;
 }
 
-class _BusinessCard extends StatelessWidget {
-  const _BusinessCard({required this.business, required this.sent, required this.onSent});
+class _BusinessCard extends HookConsumerWidget {
+  const _BusinessCard({required this.business, required this.item, required this.area});
   final Map<String, dynamic> business;
-  final bool sent;
-  final VoidCallback onSent;
 
-  static final _phone = RegExp(r'^\+234\d{7,10}$');
+  /// What the buyer is looking for, as we understood it; [area] is where they searched.
+  final String item;
+  final String area;
+
+  static final _phone = RegExp(r'^\+234\d{10}$');
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final name = business['name'] as String;
     final phone = business['phone'];
     final validPhone = phone is String && _phone.hasMatch(phone) ? phone : null;
@@ -924,9 +1004,21 @@ class _BusinessCard extends StatelessWidget {
     ].join(' · ');
     final meta = [
       if (rating is num) '${rating.toStringAsFixed(1)} (${business['ratingCount'] is int ? business['ratingCount'] : 0} reviews)',
-      if (openNow is bool) openNow ? 'Open now' : 'Closed now',
+      if (openNow is bool) openNow ? 'Open now' : 'Closed now, may reply when it opens',
     ].join(' · ');
-    void toast(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    // Already asked (from this phone or another): the request on the server says so.
+    String key(String v) => v.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+    final requests = ref.watch(productRequestsProvider).value ?? const <ProductRequestView>[];
+    final request = requests.where((r) => key(r.item) == key(item)).firstOrNull;
+    final askedShop = request?.shops.where((s) => validPhone != null ? s.phone == validPhone : s.name == name).firstOrNull;
+    final askedHere = useState(false);
+    final asked = askedShop != null || askedHere.value;
+    final firstName = ref.watch(userProfileProvider).value?.firstName;
+    final question = askShopMessage(item: item, area: area, firstName: firstName);
+
+    void toast(String m) => ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
 
     Future<void> call() async {
       if (validPhone == null) return;
@@ -945,28 +1037,21 @@ class _BusinessCard extends StatelessWidget {
       if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) toast(tr.nearbyMapUnavailable);
     }
 
-    Future<void> payViaCleer() async {
-      if (sent) return;
-      final signup = '${AppConfig.publicBaseUrl}${CreateAccountRoute().location}';
-      final invite = tr.nearbyInviteMessage(signup);
-      // The buyer sends the invite from their own WhatsApp: Cleer never messages a shop that has not joined.
-      final whatsapp = Uri.https('wa.me', validPhone == null ? '/' : '/${validPhone.substring(1)}', {'text': invite});
-      try {
-        if (await launchUrl(whatsapp, mode: LaunchMode.externalApplication)) return onSent();
-      } catch (_) {
-        // No WhatsApp here: fall back to the share sheet, then the clipboard.
-      }
-      try {
-        final box = context.findRenderObject() as RenderBox?;
-        final result = await SharePlus.instance.share(ShareParams(text: invite, sharePositionOrigin: box == null || !box.hasSize ? null : box.localToGlobal(Offset.zero) & box.size));
-        if (result.status != ShareResultStatus.dismissed) onSent();
-        return;
-      } catch (_) {
-        // Sharing is unavailable on this platform.
-      }
-      await Clipboard.setData(ClipboardData(text: invite));
-      if (context.mounted) toast(tr.nearbyInviteCopied);
+    /// The first message is the buyer's own normal question, from their own WhatsApp: no link and no sign-up pitch.
+    /// Cleer never messages a shop. The ask is recorded so the buyer is reminded if the shop is slow.
+    Future<void> ask() async {
+      await openWhatsAppTo(context, validPhone, question);
+      askedHere.value = true;
+      await recordShopAsk(ref, item: item, area: area.isEmpty ? null : area, shop: business);
     }
+
+    Future<void> copyQuestion() async {
+      await Clipboard.setData(ClipboardData(text: question));
+      if (context.mounted) toast('Question copied. Send it to the shop however you can reach them.');
+    }
+
+    void setUpPayment() => openSetUpPayment(context, ref,
+        setUpPaymentLocation(item: item, phone: validPhone!, requestId: request?.id, shopKey: askedShop?.key));
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -975,7 +1060,7 @@ class _BusinessCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(width: 40, height: 40, decoration: const BoxDecoration(color: Color(0xFFF2F3F2), shape: BoxShape.circle), child: const Center(child: PhosphorIcon(PhosphorIconsFill.mapPin, size: 19, color: Color(0xFF575C57)))),
+              Container(width: 40, height: 40, decoration: const BoxDecoration(color: AppColors.grayComponent, shape: BoxShape.circle), child: const Center(child: PhosphorIcon(PhosphorIconsFill.mapPin, size: 19, color: AppColors.grey700))),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -984,7 +1069,7 @@ class _BusinessCard extends StatelessWidget {
                   if (meta.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Row(children: [
-                      const PhosphorIcon(PhosphorIconsFill.star, size: 12, color: Color(0xFFD69A2D)),
+                      const PhosphorIcon(PhosphorIconsFill.star, size: 12, color: AppColors.amberBright),
                       const SizedBox(width: 4),
                       Expanded(child: Text(meta, style: _t(12, c: _body))),
                     ]),
@@ -994,21 +1079,38 @@ class _BusinessCard extends StatelessWidget {
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: const Color(0xFFFDF0E1), borderRadius: BorderRadius.circular(20)),
-                child: Text('Not protected', style: _t(11, w: FontWeight.w600, c: const Color(0xFF7A5320))),
+                decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(20)),
+                child: Text('Not protected', style: _t(11, w: FontWeight.w600, c: AppColors.amberText)),
               ),
             ]),
           ),
           Container(height: 1, color: _hair),
           Row(children: [
-            Expanded(flex: 10, child: _CardAction(icon: PhosphorIconsBold.phone, label: 'Call', fg: _blue, onTap: validPhone == null ? null : call)),
-            Container(width: 1, height: 42, color: _hair),
+            if (validPhone != null) ...[
+              Expanded(flex: 8, child: _CardAction(icon: PhosphorIconsBold.phone, label: 'Call', fg: _blue, onTap: call)),
+              Container(width: 1, height: 42, color: _hair),
+            ],
             Expanded(flex: 10, child: _CardAction(icon: PhosphorIconsBold.navigationArrow, label: 'Directions', fg: _blue, onTap: directions)),
             Expanded(
               flex: 14,
-              child: _CardAction(icon: sent ? PhosphorIconsBold.check : PhosphorIconsBold.lockSimple, label: sent ? 'Link sent' : 'Pay via Cleer', fg: sent ? const Color(0xFF005833) : Colors.white, bg: sent ? const Color(0xFFEEFDF3) : _navy, onTap: payViaCleer),
+              child: validPhone == null
+                  ? _CardAction(icon: PhosphorIconsBold.copy, label: 'Copy question', fg: Colors.white, bg: _navy, onTap: copyQuestion)
+                  : asked
+                      ? _CardAction(icon: PhosphorIconsBold.check, label: 'Asked · ask again', fg: AppColors.success, bg: AppColors.successLight, onTap: ask)
+                      : _CardAction(icon: PhosphorIconsFill.whatsappLogo, label: 'Ask on WhatsApp', fg: Colors.white, bg: _navy, onTap: ask),
             ),
           ]),
+          if (validPhone != null) ...[
+            Container(height: 1, color: _hair),
+            // Quieter until the buyer has asked: a deal link is for a shop that has already said yes.
+            _CardAction(
+              icon: PhosphorIconsBold.lockSimple,
+              label: 'They have it, set up payment',
+              fg: asked ? AppColors.green1000 : _blue,
+              bg: asked ? _mint : Colors.white,
+              onTap: setUpPayment,
+            ),
+          ],
         ]),
       ),
     );

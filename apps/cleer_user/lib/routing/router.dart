@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/widgets/dead_end.dart';
 import 'package:cleer/routing/safe_path.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
@@ -8,6 +9,7 @@ import 'package:cleer/routing/pending_route_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart';
+import 'package:cleer/ui/auth/verify_phone_number/models/verification_details.dart';
 import 'package:cleer_ui/utils/keys.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
@@ -23,26 +25,36 @@ part 'router.g.dart';
 GoRouter router(Ref ref) {
   final authNotifier = ref.watch(goRouterRefreshProvider);
 
-  return GoRouter(
+  late final GoRouter router;
+  return router = GoRouter(
     restorationScopeId: 'cleer-router',
     navigatorKey: cleerNavigatorKey,
     observers: [SentryNavigatorObserver()],
     initialLocation: const SplashRoute().location,
     refreshListenable: authNotifier,
     debugLogDiagnostics: kDebugMode,
-    routes: $appRoutes,
+    routes: [...$appRoutes, GoRoute(path: NotFoundScreen.path, builder: (context, state) => const NotFoundScreen())],
     onException: (context, state, router) {
       if (state.uri.path.contains('close_payment.html')) return;
-      router.go(HomeRoute().location);
+      // Only an address the app doesn't have gets the not-found page; any other routing error goes Home as before.
+      final unknown = '${state.error}'.contains('no routes for location');
+      router.go(unknown ? NotFoundScreen.path : HomeRoute().location);
     },
     redirect: (context, state) {
       final authStateValue = ref.read(authUseCaseProvider);
       final authState = authStateValue.value;
       final path = state.uri.path;
+      // A mistyped address says so in every sign-in state, instead of quietly landing on onboarding or Home.
+      if (path != NotFoundScreen.path && router.configuration.findMatch(state.uri).isError) return NotFoundScreen.path;
       final intentPath = safeInternalPath(
         state.uri.queryParameters['redirect-to'] ??
             state.uri.queryParameters['redirectTo'],
       );
+      // The code page is handed its details in memory. After a reload or a direct visit they are gone, so start again
+      // from Create account rather than open a page that cannot be built.
+      if (path.startsWith('/verify_phone') && state.extra is! VerificationDetails) {
+        return CreateAccountRoute(redirectTo: intentPath).location;
+      }
       final pendingRoute = ref.read(pendingRouteProvider);
       final guest = ref.read(guestModeProvider);
 
@@ -53,19 +65,22 @@ GoRouter router(Ref ref) {
       // v6: /policy/:key and /t/:token (trusted person) are public in every auth state.
       bool isDeepLink(String p) =>
           p.startsWith('/a/') ||
+          p.startsWith('/pod/') ||
           p.startsWith('/p/') ||
           p.startsWith('/s/') ||
           p.startsWith('/r/') ||
           p == '/verify_link' ||
           p == '/nearby' ||
           p == '/check' ||
+          p == NotFoundScreen.path ||
           p.startsWith('/policy/') ||
-          p.startsWith('/t/');
+          p.startsWith('/t/') ||
+          // The connect-WhatsApp page asks a signed-out visitor to sign in and comes back to itself.
+          p.startsWith('/w/');
       // v6: abroad sign-up. /signup/abroad is public; its bank + secure steps run after sign-in (need a verified ID).
       bool isAbroadSetup(String p) => p.startsWith('/signup/abroad/');
       bool isPublicPath(String p) =>
           p == onboardingPath ||
-          p == '/preview' ||
           p == '/unlock' ||
           p.startsWith('/login') ||
           p.startsWith('/create_account') ||
@@ -86,9 +101,12 @@ GoRouter router(Ref ref) {
         // Preserve public URLs across the initial authentication check.
         if (isDeepLink(path) || (isPublicPath(path) && path != '/unlock'))
           return null;
-        return path == const SplashRoute().location
-            ? null
-            : const SplashRoute().location;
+        if (path == const SplashRoute().location) return null;
+        // Remember where a reload or direct link was heading, so a signed-in user returns there and not to Home.
+        return Uri(
+          path: const SplashRoute().location,
+          queryParameters: {'redirect-to': state.uri.toString()},
+        ).toString();
       }
 
       final isAuthenticated = authState.isAuthenticated;
@@ -97,6 +115,12 @@ GoRouter router(Ref ref) {
       // --- signed out ---
       if (!isAuthenticated) {
         if (isPublicPath(path)) return null;
+        // A link to one deal (from WhatsApp, an email or a notification) signs in and comes back to that deal, with its
+        // ?action=pay|release|receipt or ?tab=delivery kept. Also after the splash check on a fresh page load.
+        final dealLink = path == const SplashRoute().location ? intentPath : state.uri.toString();
+        if (!guest && dealLink != null && dealLink.startsWith('/agreements/details/')) {
+          return LoginRoute(redirectTo: dealLink).location;
+        }
         if (guest && (path == const BusinessToolsRoute().location ||
             path == const BusinessBooksRoute().location)) {
           return ProfileRoute().location;
@@ -109,13 +133,15 @@ GoRouter router(Ref ref) {
       // --- creating account ---
       if (!isReadyForHome) {
         const verifyIdPath = '/signup/verify_id';
-        if (path == verifyIdPath || isAbroadSetup(path)) return null;
+        // The ID check compares the ID with the name on the account, which is only entered with the password.
+        final nameNotEntered = authState is SignedIn && authState.requiresPasswordSetup;
+        if ((path == verifyIdPath && !nameNotEntered) || isAbroadSetup(path)) return null;
+        // The terms and privacy policy are linked from the Create password page and must open from it.
+        if (path.startsWith('/policy/')) return null;
         // Identity verification may be deferred for accounts below the cumulative PHONE limit.
         final tier = ref.read(accountLimitProvider).value?.tier;
         final idDone = tier != null && tier != KycTier.phone;
-        if (authState is SignedIn &&
-            authState.requiresPasswordSetup &&
-            path != verifyIdPath) {
+        if (nameNotEntered) {
           if (path == createPasswordPath) return null;
           if (ref.read(abroadSignupProvider) != null)
             return BankCheckRoute(redirectTo: intentPath).location;
@@ -143,6 +169,8 @@ GoRouter router(Ref ref) {
       final bioSetting = ref.read(biometricEnabledProvider);
       final bioOn = bioSetting.hasError || (bioSetting.value ?? false);
       if (bioOn && !ref.read(sessionUnlockedProvider) && path != '/unlock') {
+        // The way out of a failed fingerprint: password sign-in and password reset stay open while locked.
+        if (path.startsWith('/login')) return null;
         return QuickUnlockRoute(
           redirectTo: path == const SplashRoute().location
               ? null
@@ -160,8 +188,10 @@ GoRouter router(Ref ref) {
       if (guest)
         Future.microtask(() => ref.read(guestModeProvider.notifier).exit());
 
+      // The look-around intro is for visitors only; signed in, it would switch sample data on for a moment.
       final onGuestPage =
           path == const SplashRoute().location ||
+          path == const PreviewRoute().location ||
           (isPublicPath(path) && path != '/unlock') ||
           path == successPath;
       if (onGuestPage)

@@ -41,7 +41,8 @@ class RateCounterpartySheet extends HookConsumerWidget {
       'ON_TIME': l10n.dealRatingOnTime,
       'AS_DESCRIBED': l10n.dealRatingAsDescribed,
       'GOOD_COMMUNICATION': l10n.dealRatingCommunication,
-      'PAID_PROMPTLY': l10n.dealRatingPaidPromptly,
+      // Only a seller rates how the other person paid.
+      if (agreement.isReceivedBy(user)) 'PAID_PROMPTLY': l10n.dealRatingPaidPromptly,
     };
     final submitting = useState(false);
 
@@ -96,7 +97,7 @@ class RateCounterpartySheet extends HookConsumerWidget {
                     await runGrowth(ref.read(growthRepositoryProvider), 'submitRating', {
                       'agreementId': agreement.id,
                       'stars': stars.value,
-                      'tags': tags.value.toList(),
+                      'tags': tags.value.where(labels.containsKey).toList(),
                       if (initialStars > 0) 'edit': true,
                     });
                   } catch (e) {

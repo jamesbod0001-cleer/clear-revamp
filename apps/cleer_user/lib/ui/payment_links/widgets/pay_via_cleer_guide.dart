@@ -7,7 +7,7 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Code for a seller's website: the link plus Cleer's button script, which draws the branded button.
@@ -24,7 +24,7 @@ class PayWithCleerButton extends StatelessWidget {
   final String? label;
   @override
   Widget build(BuildContext context) => Material(
-        color: const Color(0xFF030551),
+        color: AppColors.secondary,
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -32,7 +32,7 @@ class PayWithCleerButton extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Assets.icons.cleerPrimaryLogo.svg(height: 22, colorFilter: const ColorFilter.mode(Color(0xFF62E393), BlendMode.srcIn)),
+              Assets.icons.cleerPrimaryLogo.svg(height: 22, colorFilter: const ColorFilter.mode(AppColors.primary, BlendMode.srcIn)),
               const Gap(10),
               Text(label ?? tr.paySafelyWithCleer, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.2, color: Colors.white)),
             ]),
@@ -56,7 +56,7 @@ class PayViaCleerGuideScreen extends StatelessWidget {
     }
 
     final url = link.url;
-    final host = Uri.tryParse(AppConfig.publicBaseUrl)?.host ?? 'cleer.ng';
+    final host = AppConfig.publicHost;
     final caption = tr.payGuideBioCaption(url);
     final steps = <(IconData, String, String, List<Widget>)>[
       (PhosphorIconsFill.globe, tr.payGuideWebTitle, tr.payGuideWebBody, [
@@ -72,7 +72,7 @@ class PayViaCleerGuideScreen extends StatelessWidget {
         _Action(tr.payGuideBioCopy, PhosphorIconsBold.textAa, () => copy(caption, tr.payGuideCaptionCopied)),
       ]),
       (PhosphorIconsFill.whatsappLogo, tr.payGuideWaTitle, tr.payGuideWaBody, [
-        _Action(tr.payGuideWaShare, PhosphorIconsBold.shareNetwork, () => SharePlus.instance.share(ShareParams(text: caption))),
+        _Action(tr.payGuideWaShare, PhosphorIconsBold.shareNetwork, () => shareOnWhatsApp(context, caption)),
       ]),
       (PhosphorIconsFill.megaphone, tr.payGuideAdsTitle, tr.payGuideAdsBody, [
         _Action(tr.payGuideAdsCopy, PhosphorIconsBold.link, () => copy(url, tr.linkCopied)),
@@ -86,7 +86,7 @@ class PayViaCleerGuideScreen extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-            Text(tr.payGuideIntro, style: const TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF424742))),
+            Text(tr.payGuideIntro, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey800)),
             const Gap(14),
             Center(child: PayWithCleerButton(onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication))),
             const Gap(18),
@@ -94,28 +94,28 @@ class PayViaCleerGuideScreen extends StatelessWidget {
               Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE6E8EB))),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
                     Container(
                       width: 36,
                       height: 36,
-                      decoration: BoxDecoration(color: const Color(0xFFEBF1FC), borderRadius: BorderRadius.circular(10)),
-                      child: Center(child: PhosphorIcon(s.$1, size: 18, color: const Color(0xFF030551))),
+                      decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(10)),
+                      child: Center(child: PhosphorIcon(s.$1, size: 18, color: AppColors.secondary)),
                     ),
                     const Gap(12),
-                    Expanded(child: Text('${i + 1}. ${s.$2}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF1C211C)))),
+                    Expanded(child: Text('${i + 1}. ${s.$2}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000))),
                   ]),
                   const Gap(8),
-                  Text(s.$3, style: const TextStyle(fontSize: 13, height: 1.45, color: Color(0xFF575C57))),
+                  Text(s.$3, style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.grey700)),
                   if (s.$4.isNotEmpty) const Gap(10),
                   ...[for (final w in s.$4) Padding(padding: const EdgeInsets.only(top: 6), child: w)],
                 ]),
               ),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 16, color: Color(0xFF005833)),
+              const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 16, color: AppColors.success),
               const Gap(8),
-              Expanded(child: Text(tr.payGuideSafety(host), style: const TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF575C57)))),
+              Expanded(child: Text(tr.payGuideSafety(host), style: const TextStyle(fontSize: 12, height: 1.45, color: AppColors.grey700))),
             ]),
           ]),
         ),

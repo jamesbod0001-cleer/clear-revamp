@@ -6,6 +6,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'dart:async';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// Gap 08 — search by description, counterparty name or short code.
 class AgreementSearchField extends HookConsumerWidget {
@@ -27,15 +28,15 @@ class AgreementSearchField extends HookConsumerWidget {
       decoration: InputDecoration(
         isDense: true,
         filled: true,
-        fillColor: const Color(0xFFF2F3F2),
+        fillColor: AppColors.grayComponent,
         contentPadding: const EdgeInsets.symmetric(vertical: 11),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF030551))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.secondary)),
         hintText: l10n.searchAgreementsHint,
-        hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF848784)),
+        hintStyle: const TextStyle(fontSize: 14, color: AppColors.grey500),
         prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: 18),
-        prefixIcon: const PhosphorIcon(PhosphorIconsRegular.magnifyingGlass, size: 18, color: Color(0xFF848784)),
+        prefixIcon: const PhosphorIcon(PhosphorIconsRegular.magnifyingGlass, size: 18, color: AppColors.grey500),
         suffixIcon: ValueListenableBuilder(
           valueListenable: controller,
           builder: (_, v, __) => v.text.isEmpty

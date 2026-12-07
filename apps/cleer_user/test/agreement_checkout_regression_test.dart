@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer_core/models/payment_method/payment_method.dart';
@@ -25,6 +26,11 @@ import 'package:result_dart/result_dart.dart';
 
 final deal = SampleData.ongoingAgreements.first;
 
+class _SignedIn extends UserProfile {
+  @override
+  User build() => SampleData.guestUser;
+}
+
 class _Agreement extends AgreementUseCase {
   bool reject = false;
   int updates = 0;
@@ -37,7 +43,7 @@ class _Agreement extends AgreementUseCase {
       ? const Failure(DataFailure.unknown(message: 'Try again'))
       : Success(deal);
   @override
-  Future<ResultDart<String, DataFailure>> joinAgreement(String code) async =>
+  Future<ResultDart<String, DataFailure>> joinAgreement(String code, {Map<String, dynamic>? options}) async =>
       Success(deal.id!);
   @override
   Future<ResultDart<Agreement, DataFailure>> getAgreement(String id) async =>
@@ -84,8 +90,10 @@ class _Payments extends FlutterwaveUseCase {
   void build() {}
   @override
   Future<ResultDart<Charge, DataFailure>> startHostedCheckout(
-    Agreement agreement,
-  ) async =>
+    Agreement agreement, {
+    double? expectedTotal,
+    bool foreignCard = false,
+  }) async =>
       const Failure(DataFailure.unknown(message: 'Temporarily unavailable'));
 }
 
@@ -291,7 +299,8 @@ void main() {
     () async {
       final service = _Agreement();
       final c = ProviderContainer(
-        overrides: [agreementUseCaseProvider.overrideWith(() => service)],
+        // Photos are saved under the uploader's own storage folder, so the save needs the signed-in profile.
+        overrides: [agreementUseCaseProvider.overrideWith(() => service), userProfileProvider.overrideWith(_SignedIn.new)],
       );
       addTearDown(c.dispose);
       final p = uploadPackagePhotosViewModelProvider(deal.id!);

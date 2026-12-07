@@ -12,10 +12,10 @@ void main() {
    agreement:SampleData.ongoingAgreements.first,counterpartyName:'Buyer',
    onSendReminder:()async{calls++;throw const DataFailure.unknown(message:'Please try again.');},
   )));
-  await tester.tap(find.byType(FilledButton));await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('send-reminder')));await tester.pumpAndSettle();
   expect(calls,1);
-  expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,isNotNull);
-  await tester.tap(find.byType(FilledButton));await tester.pumpAndSettle();expect(calls,2);
+  expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('send-reminder'))).onPressed,isNotNull);
+  await tester.tap(find.byKey(const ValueKey('send-reminder')));await tester.pumpAndSettle();expect(calls,2);
  });
  testWidgets('in-flight and successful reminders cannot be sent twice', (tester) async {
   var calls=0;final pending=Completer<void>();
@@ -23,9 +23,9 @@ void main() {
    agreement:SampleData.ongoingAgreements.first,counterpartyName:'Buyer',
    onSendReminder:(){calls++;return pending.future;},
   )));
-  await tester.tap(find.byType(FilledButton));await tester.pump();
-  expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,isNull);
+  await tester.tap(find.byKey(const ValueKey('send-reminder')));await tester.pump();
+  expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('send-reminder'))).onPressed,isNull);
   pending.complete();await tester.pumpAndSettle();
-  expect(calls,1);expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,isNull);
+  expect(calls,1);expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('send-reminder'))).onPressed,isNull);
  });
 }

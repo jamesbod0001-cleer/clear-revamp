@@ -1,3 +1,4 @@
+import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show createCourierProvider;
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show runGrowth;
 import 'package:amplify_flutter/amplify_flutter.dart' hide SignedOutException;
@@ -9,8 +10,24 @@ import 'package:cleer_core/models/recipient_resolution/recipient_resolution.dart
 import 'package:cleer_core/utils/short_code_generator.dart';
 import 'package:result_dart/result_dart.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:uuid/uuid.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 part 'agreement_use_case.g.dart';
+
+/// How long the id of one create attempt is sent again with the same form. Long enough to retry after a timeout,
+/// short enough that the same details entered later are a new agreement.
+const createAttemptLifetime = Duration(minutes: 5);
+
+/// Whether the same id should go with the next send of the same form. It is kept only while the first send may
+/// still have reached the server (a timeout, no network, or the server saying it is still creating it). Once the
+/// server has answered with a refusal, nothing was created under that id and the next try starts clean.
+bool keepsCreateAttempt(DataFailure failure) {
+  if (failure is! UnknownDataFailure) return true;
+  final code = failure.code;
+  if (code == null || code == 'CREATE_IN_PROGRESS') return true;
+  return !RegExp(r'^[A-Z][A-Z0-9_]+$').hasMatch(code);
+}
 
 @Riverpod(keepAlive: true)
 class AgreementUseCase extends _$AgreementUseCase {
@@ -20,6 +37,7 @@ class AgreementUseCase extends _$AgreementUseCase {
   late final MilestoneRepository _milestoneRepository;
 
   final _log = AmplifyLogger("AgreementUseCase");
+  ({String form, String id, DateTime at})? _createAttempt;
 
   @override
   void build() {
@@ -188,6 +206,11 @@ class AgreementUseCase extends _$AgreementUseCase {
       return Failure(DataFailure.notFound());
     }
 
+    // A lock number we cannot read must stop the create: dropping it would leave the link open to anyone.
+    if (formData.invitedPhone.trim().isNotEmpty && lockPhoneE164(formData.invitedPhone) == null) {
+      return Failure(DataFailure.unknown(code: 'INVALID_INVITED_PHONE', message: tr.lockPhoneInvalid));
+    }
+
     PayoutDestination? payoutDestination;
 
     if (formData.initiatorRole == .sender && !formData.payToBank) {
@@ -229,8 +252,15 @@ class AgreementUseCase extends _$AgreementUseCase {
         ? initiator
         : payoutDestination?.user;
 
+    // The same form sent again (after a timeout, say) carries the same id, so the server cannot create it twice.
+    final chosenCourier = ref.read(createCourierProvider);
+    final attempt = '$formData|${chosenCourier?.quote?.quoteToken}|${chosenCourier?.offer}';
+    final startedAt = DateTime.now();
+    if (_createAttempt?.form != attempt || startedAt.difference(_createAttempt!.at) > createAttemptLifetime) {
+      _createAttempt = (form: attempt, id: const Uuid().v4(), at: startedAt);
+    }
     Agreement agreement = Agreement(
-      id: null,
+      id: _createAttempt!.id,
       shortCode: ShortCodeGenerator.generate(),
       amount: double.parse(formData.amount),
       currency: 'NGN',
@@ -255,19 +285,32 @@ class AgreementUseCase extends _$AgreementUseCase {
     _log.info('Creating and publishing agreement');
     // One server call creates the draft, saves options and milestones, and publishes it with the same rules as
     // the separate calls. It replaced ~6 sequential round trips (about 6.5 s on mobile data).
-    final invited = formData.invitedPhone.replaceAll(' ', '');
+    final invited = lockPhoneE164(formData.invitedPhone);
+    // Courier details chosen on the review step go on in the same server call that creates the deal.
+    final courier = ref.read(createCourierProvider);
     final result = await _agreementRepository.createAndPublishAgreement(
       agreement,
       options: {
         'isPerishable': formData.isPerishable,
         'feeBearer': formData.feeBearer,
-        if (invited.isNotEmpty) 'invitedPhone': invited.startsWith('+') ? invited : '+234${invited.replaceFirst(RegExp(r'^0'), '')}',
+        'invitedPhone': ?invited,
+        ...destinationOptions(formData),
+        if (courier?.quote?.quoteToken != null) 'quoteToken': courier!.quote!.quoteToken,
+        if (courier?.offer != null) 'courier': Map.of(courier!.offer!)..remove('label'),
       },
       milestones: formData.disbursementType == .milestones
           ? [for (final m in formData.milestones!) (name: m.name, amount: m.amount, releaseDate: m.releaseDate!)]
           : const [],
     );
-    if (result.isError()) _log.error('Error creating agreement', result.exceptionOrNull());
+    final failure = result.exceptionOrNull();
+    if (failure != null) {
+      _log.error('Error creating agreement', failure);
+      if (!keepsCreateAttempt(failure)) _createAttempt = null;
+    }
+    if (result.isSuccess()) {
+      _createAttempt = null;
+      ref.read(createCourierProvider.notifier).state = null;
+    }
     return result;
   }
 
@@ -440,10 +483,11 @@ class AgreementUseCase extends _$AgreementUseCase {
   }
 
   Future<ResultDart<String, DataFailure>> joinAgreement(
-    String shortCode,
-  ) async {
+    String shortCode, {
+    Map<String, dynamic>? options,
+  }) async {
     _log.info('Attempting to join agreement');
-    final result = await _agreementRepository.joinAgreement(shortCode);
+    final result = await _agreementRepository.joinAgreement(shortCode, options: options);
     result.fold(
       (agreementPreview) {
         _log.info('Successfully joined agreement');
@@ -480,4 +524,25 @@ class AgreementUseCase extends _$AgreementUseCase {
     );
     return result;
   }
+}
+
+/// Where the deal lands and who checks it, as the server expects them. Only the fields for the chosen category are
+/// sent, so a destination picked before switching category never reaches the agreement, and the receiver only
+/// travels when their details are complete.
+Map<String, dynamic> destinationOptions(CreateAgreementFormData f) {
+  final goods = f.category == AgreementCategory.physicalGoods;
+  final tp = f.trustedPerson;
+  final digits = tp == null ? '' : nigerianLocalDigits(tp.phone);
+  final needsTrusted = goods
+      ? f.goodsDestination == GoodsDestination.familyOrFriendInNigeria
+      : f.serviceLocation == ServiceLocation.onSiteInNigeria;
+  return {
+    if (goods && f.goodsDestination != null) 'goodsDestination': f.goodsDestination!.name,
+    if (!goods && f.serviceLocation != null) 'serviceLocation': f.serviceLocation!.name,
+    if (needsTrusted && tp != null && tp.name.trim().isNotEmpty && digits.length == 10)
+      'trustedPerson': {'name': tp.name.trim(), 'phone': '+234$digits', 'relationship': tp.relationship},
+    // The buyer's address, for a one-off purchase of goods: the server keeps it from the seller and uses it to price delivery.
+    if (goods && f.initiatorRole == InitiatorRole.sender && f.disbursementType == DisbursementType.oneTime && f.dropoff != null) 'dropoff': f.dropoff,
+    if (goods && f.initiatorRole == InitiatorRole.sender && f.dropoff != null && f.maxDeliveryFee != null) 'maxDeliveryFee': f.maxDeliveryFee,
+  };
 }

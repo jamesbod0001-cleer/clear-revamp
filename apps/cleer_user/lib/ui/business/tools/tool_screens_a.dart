@@ -11,6 +11,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// Runs [then] after [ms] unless the widget has gone. Timers are cancelled on dispose.
 void Function(int ms, VoidCallback then) useLater() {
@@ -266,8 +267,8 @@ class TodayToolScreen extends HookConsumerWidget {
             builder: (_) {
               final done = ok.value.contains(i);
               return PBox(
-                border: done ? const Color(0xFFBFE8CF) : PC.amberLine,
-                color: done ? const Color(0xFFF7FCF9) : Colors.white,
+                border: done ? AppColors.green200 : PC.amberLine,
+                color: done ? AppColors.background : Colors.white,
                 child: Row(
                   children: [
                     PhosphorIcon(
@@ -585,7 +586,7 @@ class PromoteToolScreen extends HookConsumerWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0x1AFAFAFA),
+                  color: AppColors.backgroundA10,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(d.link, style: pt(13, c: PC.page)),

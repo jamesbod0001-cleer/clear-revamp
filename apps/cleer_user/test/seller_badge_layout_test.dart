@@ -24,7 +24,7 @@ void main() {
     await snap(tester, 'badge_post_light');
     await tester.tap(find.text('Sticker'));
     await settle(tester);
-    expect(find.text('ESCROW PROTECTED'), findsOneWidget);
+    expect(find.text('PROTECTED BY CLEER'), findsOneWidget);
     await tester.tap(find.text('Bio'));
     await settle(tester);
     expect(find.text('With trust'), findsOneWidget);

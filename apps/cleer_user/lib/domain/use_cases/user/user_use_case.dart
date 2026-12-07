@@ -76,16 +76,6 @@ class UserUseCase extends _$UserUseCase {
     }
     final imageXFile = pickImageResult.getOrNull()!;
 
-    if (user.profilePicture != null) {
-      await ref
-          .read(storageUseCaseProvider.notifier)
-          .deleteFile(user.profilePicture!.key);
-      // There is no need to update it here
-      // // We update the DB to null so the UI instantly clears the old image
-      // await updateUserProfile(user.copyWith(profilePicture: null));
-      _log.info('Old profile picture deleted');
-    }
-
     final processImageResult = await ref
         .read(storageUseCaseProvider.notifier)
         .processImage(
@@ -134,6 +124,13 @@ class UserUseCase extends _$UserUseCase {
     if (updateResult.isError()) {
       _log.error('Error updating user profile', updateResult.exceptionOrNull());
       return Failure(updateResult.exceptionOrNull()!);
+    }
+
+    // The old photo goes only once the new one is saved: a failed upload never leaves the person without one.
+    final old = user.profilePicture;
+    if (old != null && old.key != uploadedImageResult.toPhoto().key) {
+      await ref.read(storageUseCaseProvider.notifier).deleteFile(old.key);
+      _log.info('Old profile picture deleted');
     }
 
     _log.info('Profile picture flow completed successfully!');

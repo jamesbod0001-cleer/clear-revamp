@@ -1,7 +1,7 @@
+import 'package:cleer/ui/storefront/widgets/product_requests.dart';
 import 'package:cleer/domain/providers/activity/activity_provider.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
-import 'package:cleer/domain/providers/promo/promo_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
@@ -12,13 +12,12 @@ import 'package:cleer/ui/core/widgets/app_offline_banner.dart';
 import 'package:cleer/ui/home/home/view_model/notification_permission_view_model.dart';
 import 'package:cleer/ui/home/home/widgets/activity_bell_button.dart';
 import 'package:cleer/ui/home/home/widgets/escrow_summary_card.dart';
+import 'package:cleer/ui/home/home/widgets/needs_action_copy.dart';
 import 'package:cleer/ui/home/home/widgets/notification_permission_bottom_sheet.dart';
-import 'package:cleer/ui/home/home/widgets/promo_cards.dart';
 import 'package:cleer/ui/home/home/widgets/quick_actions_section.dart';
 import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart';
 import 'package:cleer/ui/home/home/widgets/trust_score_explainer_sheet.dart';
 import 'package:cleer/ui/kyc/widgets/legacy_nin_banner.dart';
-import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
 import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer/ui/storefront/widgets/find_product_bar.dart';
@@ -67,8 +66,10 @@ class HomeScreen extends HookConsumerWidget {
     final isLoading = (ongoingState.isLoading && !ongoingState.isReloading) ||
         (protectedState.isLoading && !protectedState.isReloading);
     final isNewUser = !isLoading && (ongoingState.value?.isEmpty ?? true) && completed == 0 && activities.isEmpty;
-    final level = levelSpecs.lastWhere((s) => completed >= s.threshold, orElse: () => levelSpecs.first);
     final tier = ref.watch(accountLimitProvider).value?.tier;
+    final currentLevel = cleerLevelOf(eligibility, tier);
+    // No level before the first completed transaction (Bronze needs 1+), so the Home tile stays hidden until then.
+    final level = levelSpecs.where((s) => s.level == currentLevel).firstOrNull;
     final legacyGate = !guest && tier == KycTier.phone && (ref.watch(accountLimitProvider).value?.used ?? 0) >= 10000;
     // The real score, or none while it loads or if it can't be read: never a stand-in number.
     final score = eligibility?.trustScore;
@@ -123,6 +124,8 @@ class HomeScreen extends HookConsumerWidget {
                       const Gap(20),
                       const FindProductBar(),
                       const Gap(20),
+                      // Shops the buyer asked on Find a product, while any request is open.
+                      const ProductRequestsHomeCard(),
                       if (legacyGate) ...[
                         const LegacyNinBanner(),
                         const Gap(20),
@@ -134,8 +137,9 @@ class HomeScreen extends HookConsumerWidget {
                         awaitingOtherPartyCount: awaiting.length,
                         isNewAccount: isNewUser,
                         isLoading: isLoading,
-                        hasError: ongoingState.hasError || protectedState.hasError,
-                        levelName: isNewUser ? null : level.name,
+                        hasError: (ongoingState.hasError && !ongoingState.hasValue) || (protectedState.hasError && !protectedState.hasValue),
+                        onRetry: refresh,
+                        levelName: isNewUser ? null : level?.name,
                         onNeedsActionTap: () => openAgreements(OngoingAgreementFilter.needsAction),
                         onAwaitingTap: () => openAgreements(OngoingAgreementFilter.awaitingOtherParty),
                         onTrustScoreTap: openTrust,
@@ -143,10 +147,6 @@ class HomeScreen extends HookConsumerWidget {
                         onLevelTap: () => LevelsRoute().push(context),
                       ),
                       const Gap(20),
-                      if (user != null && ref.watch(activePromoProvider).value != null && !(ref.watch(promoDismissedProvider) && ref.watch(activePromoProvider).value!.kind != PromoKind.firstTransactionFree)) ...[
-                        const PromoCard(),
-                        const Gap(20),
-                      ],
                       const QuickActionsSection(),
                       const Gap(20),
                       if (needsAction.isNotEmpty) ...[
@@ -173,7 +173,7 @@ class HomeScreen extends HookConsumerWidget {
                           onAction: () => const ActivityTimelineRoute().push(context),
                         ),
                         const Gap(12),
-                        if (activityState.isLoading && activities.isEmpty) const Center(child: CircularProgressIndicator())
+                        if (activityState.isLoading && activities.isEmpty) const Center(child: CircularProgressIndicator(color: AppColors.secondary))
                         else if (activityState.hasError) TextButton(onPressed: () => ref.invalidate(userActivitiesProvider), child: Text(tr.retryActivity))
                         else if (activities.isEmpty)
                           const _NoActivity()
@@ -185,14 +185,14 @@ class HomeScreen extends HookConsumerWidget {
                       ],
                       const Gap(20),
                       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 13, color: Color(0xFF3B935C)),
+                        const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 13, color: AppColors.green700),
                         const Gap(6),
-                        Text('Protected by Cleer ·', style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: const Color(0xFF848784))),
+                        Text(tr.homeProtectedByCleer, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey500)),
                         const Gap(6),
                         GestureDetector(
-                          onTap: openTrust,
-                          child: Text('How it works',
-                              style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: const Color(0xFF365287))),
+                          onTap: () => const WhereMoneyIsRoute().push(context),
+                          child: Text(tr.howItWorks,
+                              style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.blue700)),
                         ),
                       ]),
                     ],
@@ -221,20 +221,20 @@ class _Header extends StatelessWidget {
             child: Row(children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: const Color(0xFFC0DFFF),
+                backgroundColor: AppColors.primaryBlueLight,
                 child: Text(initials,
-                    style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: const Color(0xFF030551))),
+                    style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.secondary)),
               ),
               const Gap(12),
               Flexible(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(greeting, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.3, color: const Color(0xFF6D716D))),
+                  Text(greeting, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.3, color: AppColors.grey600)),
                   const Gap(1),
                   Text(name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: context.typo.bodyMedium.copyWith(
-                          fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: -.18, height: 1.3, color: const Color(0xFF1C211C))),
+                          fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: -.18, height: 1.3, color: AppColors.grey1000)),
                 ]),
               ),
             ]),
@@ -254,21 +254,21 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        Text(title, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: const Color(0xFF1C211C))),
+        Text(title, style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
         if (count != null) ...[
           const Gap(8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-            decoration: BoxDecoration(color: const Color(0xFFEEFDF3), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: AppColors.successLight, borderRadius: BorderRadius.circular(10)),
             child: Text('$count',
-                style: context.typo.labelSmall.copyWith(color: const Color(0xFF005833), fontSize: 11, fontWeight: FontWeight.w600, height: 1.3)),
+                style: context.typo.labelSmall.copyWith(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.w600, height: 1.3)),
           ),
         ],
         const Spacer(),
         if (action != null)
           GestureDetector(
             onTap: onAction,
-            child: Text(action!, style: context.typo.bodySmall.copyWith(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: const Color(0xFF365287))),
+            child: Text(action!, style: context.typo.bodySmall.copyWith(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.blue700)),
           ),
       ]);
 }
@@ -282,11 +282,11 @@ class _Card extends StatelessWidget {
         decoration: BoxDecoration(
           color: context.color.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE6E8EB)),
+          border: Border.all(color: AppColors.border),
         ),
         child: Column(children: [
           for (final (i, c) in children.indexed) ...[
-            if (i > 0) const Divider(height: 1, thickness: 1, color: Color(0xFFF0F1F3)),
+            if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
             c,
           ],
         ]),
@@ -301,24 +301,7 @@ class _AlertRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = agreement;
-    final isBuyer = (a.senderId ?? a.sender?.id) == me;
-    final name = (isBuyer ? a.recipientName : a.senderName) ?? (isBuyer ? a.recipient?.fullName : a.sender?.fullName) ?? (isBuyer ? 'Seller' : 'Buyer');
-    final release = a.status == AgreementStatus.readyForRelease;
-    // A deal the buyer started themselves (a shop purchase, for one) is theirs to pay, not a request from the seller.
-    final ownPurchase = !release && isBuyer && a.status == AgreementStatus.awaitingFunding && (a.initiatorId ?? a.initiator?.id) == me;
-    final item = a.description.split(':').first;
-    final head = release
-        ? tr.deliveredYour(name, a.description.split(',').first)
-        : ownPurchase
-            ? 'Pay ${naira(a.amount)} to $name'
-            : tr.requestedAmount(name, naira(a.amount));
-    final sub = release
-        ? tr.confirmReceiptToRelease(naira(a.amount))
-        : ownPurchase
-            ? 'Pay for “$item” to lock it in escrow'
-            : a.category.isService
-                ? tr.fundToStartWork(item)
-                : 'Pay for “$item” to lock it in escrow';
+    final (head, sub) = needsActionCopy(a, me);
     return InkWell(
       onTap: () => AgreementDetailsRoute(id: a.id!).push(context),
       child: Padding(
@@ -327,7 +310,7 @@ class _AlertRow extends StatelessWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(color: const Color(0xFFEBF1FC), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
             child: Center(child: Assets.images.handshake.image(width: 24)),
           ),
           const Gap(12),
@@ -336,12 +319,12 @@ class _AlertRow extends StatelessWidget {
               Text(head,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: const Color(0xFF1C211C))),
+                  style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
               const Gap(2),
               Text(sub,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: const Color(0xFF6D716D))),
+                  style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey600)),
             ]),
           ),
           const Gap(12),
@@ -349,7 +332,7 @@ class _AlertRow extends StatelessWidget {
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: const Color(0xFF030551), borderRadius: BorderRadius.circular(15)),
+            decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(15)),
             child: Text(tr.review, style: context.typo.labelSmall.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
           ),
         ]),
@@ -368,10 +351,10 @@ class _ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = activity;
     final (Color bg, Widget icon) = switch (a.type) {
-      ActivityType.agreement => (const Color(0xFFEBF1FC), Assets.images.handshake.image(width: 22)),
-      ActivityType.payment => (const Color(0xFFEEFDF3), const PhosphorIcon(PhosphorIconsDuotone.moneyWavy, size: 20, color: Color(0xFF005833))),
-      ActivityType.delivery => (const Color(0xFFFDF0E3), const PhosphorIcon(PhosphorIconsDuotone.truck, size: 20, color: Color(0xFF7A4A12))),
-      ActivityType.dispute => (const Color(0xFFFBEEF2), const PhosphorIcon(PhosphorIconsDuotone.flag, size: 20, color: Color(0xFF9F1B1D))),
+      ActivityType.agreement => (AppColors.infoLight, Assets.images.handshake.image(width: 22)),
+      ActivityType.payment => (AppColors.successLight, const PhosphorIcon(PhosphorIconsDuotone.moneyWavy, size: 20, color: AppColors.success)),
+      ActivityType.delivery => (AppColors.amberTint, const PhosphorIcon(PhosphorIconsDuotone.truck, size: 20, color: AppColors.amberText)),
+      ActivityType.dispute => (AppColors.errorLight, const PhosphorIcon(PhosphorIconsDuotone.flag, size: 20, color: AppColors.error)),
     };
     final time = ActivityCard(activity: a).formatTime(a.createdAt);
     return InkWell(
@@ -391,18 +374,18 @@ class _ActivityRow extends StatelessWidget {
               Text(a.supportingText,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w500, height: 1.3, color: const Color(0xFF1C211C))),
+                  style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w500, height: 1.3, color: AppColors.grey1000)),
               const Gap(2),
               Text(time.isEmpty ? a.heading : '${a.heading} · $time',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: const Color(0xFF6D716D))),
+                  style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey600)),
             ]),
           ),
           if (a.formattedAmount != null) ...[
             const Gap(12),
             Text(a.formattedAmount!,
-                style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: const Color(0xFF1C211C))),
+                style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
           ],
         ]),
       ),
@@ -420,15 +403,15 @@ class _NoActivity extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE6E8EB)),
+          border: Border.all(color: AppColors.border),
         ),
         child: Column(children: [
-          const PhosphorIcon(PhosphorIconsDuotone.clockCounterClockwise, size: 24, color: Color(0xFF8799BB)),
+          const PhosphorIcon(PhosphorIconsDuotone.clockCounterClockwise, size: 24, color: AppColors.blue400),
           const Gap(4),
-          Text(tr.noActivityYet, style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: const Color(0xFF1C211C))),
+          Text(tr.noActivityYet, style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
           const Gap(4),
           Text('Your first transaction will show up here.',
-              textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: const Color(0xFF6D716D))),
+              textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey600)),
         ]),
       );
 }

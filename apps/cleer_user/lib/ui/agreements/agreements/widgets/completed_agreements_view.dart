@@ -1,8 +1,9 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer/ui/agreements/agreements/view_model/agreements_view_model.dart';
 import 'package:cleer/ui/agreements/agreements/widgets/agreement_card.dart';
-import 'package:cleer/ui/agreements/agreements/widgets/agreement_search_field.dart';
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
@@ -44,10 +45,9 @@ class CompletedAgreementsView extends ConsumerWidget {
     }) : ref.watch(closedAgreementSearchProvider(query));
     final loadingMore = page.value?.hasNextPage == true && query.isEmpty;
     return Column(children: [
-      const Padding(padding: EdgeInsets.only(top: 12, bottom: 8), child: AgreementSearchField()),
       Expanded(child: rows.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('$e'), TextButton(onPressed: () {
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Text(failureText(e), textAlign: TextAlign.center)), TextButton(onPressed: () {
           ref.invalidate(userCompletedAgreementsProvider); ref.invalidate(closedAgreementSearchProvider(query));
         }, child: Text(tr.tryAgain))])),
         data: (items) => ListView.separated(
@@ -56,7 +56,7 @@ class CompletedAgreementsView extends ConsumerWidget {
           separatorBuilder: (_, _) => const SizedBox(height: 16),
           itemBuilder: (context, index) {
             if (items.isEmpty && index == 0) return Padding(padding: const EdgeInsets.all(24), child: Text(query.isEmpty ? tr.noCompletedAgreementsYet : tr.nothingMatchesThat, textAlign: TextAlign.center));
-            if (index >= items.length) return Center(child: TextButton(onPressed: () async { try { await ref.read(userCompletedAgreementsProvider.notifier).loadMore(); } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'))); } }, child: Text(tr.loadMoreAgreements)));
+            if (index >= items.length) return Center(child: TextButton(onPressed: () async { try { await ref.read(userCompletedAgreementsProvider.notifier).loadMore(); } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))); } }, child: Text(tr.loadMoreAgreements)));
             return AgreementCard(agreement: items[index], isLast: index == items.length - 1);
           },
         ),

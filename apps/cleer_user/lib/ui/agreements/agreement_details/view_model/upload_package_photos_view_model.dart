@@ -1,5 +1,6 @@
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/use_cases/agreement/agreement_use_case.dart';
 import 'package:cleer/domain/use_cases/storage/storage_use_case.dart';
 import 'package:cleer/ui/agreements/agreement_details/state/upload_package_photos_state.dart';
@@ -201,6 +202,9 @@ class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
       final agreement = agreementResult.getOrNull()!;
       _log.info('Successfully retrieved agreement $agreementId');
 
+      // Photos go in the uploader's own storage folder, under this agreement, so nobody else can write over them.
+      final identityId = (await ref.read(userProfileProvider.future))?.identityId;
+      if (identityId == null) throw DataFailure.notFound();
       final uploadTasks = _current.selectedImages
           .asMap()
           .entries
@@ -208,7 +212,7 @@ class UploadPackagePhotosViewModel extends _$UploadPackagePhotosViewModel {
             final index = entry.key + 1;
             final processedImage = entry.value;
             final String fullPath =
-                'agreements/${agreement.id}/packaging/${DateTime.now().millisecondsSinceEpoch}_${index}_${processedImage.file.name}';
+                'deliveries/$identityId/${agreement.id}/packaging/${DateTime.now().millisecondsSinceEpoch}_${index}_${processedImage.file.name}';
             final uploadImageResult = await ref
                 .read(storageUseCaseProvider.notifier)
                 .uploadImage(

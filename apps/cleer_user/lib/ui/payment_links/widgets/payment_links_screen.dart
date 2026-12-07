@@ -27,7 +27,7 @@ class PaymentLinksScreen extends ConsumerWidget {
                 error: result.error!,
                 onRetry: () => ref.invalidate(userPaymentLinksProvider),
               )
-            : const Center(child: CircularProgressIndicator()),
+            : const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
       );
     }
     final links = result.value ?? const [];
@@ -94,6 +94,13 @@ class PaymentLinksScreen extends ConsumerWidget {
           const Gap(20),
           Text(tr.yourLinks, style: context.typo.titleMedium),
           const Gap(12),
+          if (links.isEmpty)
+            Text(
+              tr.payLinksEmpty,
+              style: context.typo.bodyMedium.copyWith(
+                color: context.color.grey600,
+              ),
+            ),
           for (final l in links) ...[
             Material(
               color: context.color.white,
@@ -124,9 +131,11 @@ class PaymentLinksScreen extends ConsumerWidget {
                   style: context.typo.titleSmall,
                 ),
                 subtitle: Text(
-                  l.monthlyRetainer
-                      ? '${tr.businessMonthlyRetainer} · ${tr.viewsPaid('${l.views}', '${l.paidCount}')}'
-                      : tr.viewsPaid('${l.views}', '${l.paidCount}'),
+                  [
+                    if (!l.active) tr.payLinkOff,
+                    if (l.monthlyRetainer) tr.businessMonthlyRetainer,
+                    tr.viewsPaid('${l.views}', '${l.paidCount}'),
+                  ].join(' · '),
                   style: context.typo.bodySmall,
                 ),
                 trailing: Text(

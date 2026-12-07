@@ -12,7 +12,7 @@ void main() {
       tester,
       const Scaffold(body: SafeArea(child: MarkAsShippedView(agreementId: 'a1', amount: 1150000, buyerName: 'Tunde', itemName: 'iPhone 15 Pro Max'))),
       overrides: guestOverrides,
-      size: const Size(390, 1500),
+      size: const Size(390, 2300),
     );
     expect(find.text('How are you sending Tunde’s iPhone 15 Pro Max?'), findsOneWidget);
     await snap(tester, 'ship_courier');
@@ -23,6 +23,12 @@ void main() {
     await tester.tap(find.text('My rider'));
     await settle(tester);
     expect(find.text('Send rider link'), findsOneWidget);
+    expect(find.text('Rider'), findsOneWidget);
+    expect(find.text('Pickup'), findsOneWidget);
+    expect(find.text('Fee'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('rider-pickup')), '12 Allen Avenue, Ikeja, opposite First Bank');
+    await settle(tester);
+    await snap(tester, 'ship_rider_smart');
     await tester.tap(find.text('Basic phone'));
     await settle(tester);
     expect(find.text('Register rider'), findsOneWidget);

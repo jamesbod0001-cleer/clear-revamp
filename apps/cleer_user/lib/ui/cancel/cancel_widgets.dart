@@ -1,11 +1,23 @@
+import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart';
+import 'package:cleer/ui/agreements/create_agreement/widgets/linked_bank_accounts_bottom_sheet.dart';
+import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
+import 'package:cleer_api/src/services/api/client_write.dart' show sendClientWriteForResult;
+import 'package:amplify_flutter/amplify_flutter.dart' show Amplify;
+import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show changeCourierDelivery, offerCourier, confirmParcel;
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
+import 'package:cleer/domain/providers/trust/trust_history_provider.dart';
+import 'package:cleer/routing/routes.dart' show DisputeRoute;
+import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/payment_orchestrator_view.dart';
+import 'package:cleer/ui/support/widgets/ava_button.dart' show pushOverAppActions;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -14,8 +26,7 @@ import 'package:intl/intl.dart';
 const _navy = AppColors.secondary, _ink = AppColors.grey1000, _muted = AppColors.grey600, _line = AppColors.border;
 const _red = AppColors.error, _redBg = AppColors.errorLight, _amber = AppColors.amberText, _amberBg = AppColors.amberTint;
 const _green = AppColors.success, _greenBg = AppColors.successLight, _mint = AppColors.primary;
-final _ngn = NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 0);
-String _naira(num v) => _ngn.format(v);
+String _naira(num v) => naira(v);
 String _when(DateTime? d) => d == null ? '' : DateFormat('EEE d MMM, h:mm a').format(d);
 String _left(DateTime? d) {
   if (d == null) return '';
@@ -32,14 +43,20 @@ Future<void> _run(BuildContext context, Future<Map<String, dynamic>> Function() 
 }
 
 class AgreementCancelSection extends ConsumerWidget {
-  const AgreementCancelSection({super.key, required this.agreement});
+  const AgreementCancelSection({super.key, required this.agreement, this.inSheet = false});
   final Agreement agreement;
+  /// In the "Cancel & refund" sheet this section is the whole content, so it always says something.
+  final bool inSheet;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = agreement.id!;
-    final o = ref.watch(cancelOptionsProvider(id)).value;
-    if (o == null) return const SizedBox.shrink();
+    final options = ref.watch(cancelOptionsProvider(id));
+    final o = options.value;
+    if (o == null) {
+      if (options.hasError) return _LoadFailed(text: tr.cancelOptionsLoadFailed, onRetry: () => ref.invalidate(cancelOptionsProvider(id)));
+      return inSheet ? const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator(color: AppColors.secondary))) : const SizedBox.shrink();
+    }
     // These options are fetched once, but the deal updates live (for example when the payment webhook funds it).
     // If the live deal has moved past the before-payment stage, the fetched options are stale: refresh them and
     // show nothing meanwhile, so a paid deal never shows "pay to lock it in".
@@ -61,18 +78,58 @@ class AgreementCancelSection extends ConsumerWidget {
     }
     final req = o.request;
     final cards = <Widget>[
+      // The seller's payout is held: the bank account isn't in their verified name. They move it themselves.
+      // Or its account was removed: the same fix, choose another account.
+      if ((agreement.payoutNameHold || agreement.payoutAccountMissing) && !o.isBuyer)
+        _Card(tone: _Tone.warn, icon: Icons.account_balance_outlined,
+          title: agreement.payoutNameHold ? tr.payoutNameHoldTitle : tr.payoutAccountGoneTitle,
+          body: agreement.payoutNameHold ? tr.payoutNameHoldBody : tr.payoutAccountGoneBody,
+          primary: (tr.useAnotherAccount, () async {
+            final d = await LinkedBankAccountsBottomSheet.show(context);
+            if (d == null || !context.mounted) return;
+            await _run(context, () => sendClientWriteForResult(Amplify.API, 'useAnotherPayoutAccount', {'agreementId': id, 'accountNumber': d.accountNumber, 'bankCode': d.bankCode}), tr.payoutAccountChanged);
+            ref.invalidate(agreementDetailsProvider(id));
+          })),
       // ---- before payment ----
-      if (o.status == 'AWAITING_RECIPIENT' && o.isBuyer && o.paid == 0)
-        _Card(tone: _Tone.info, icon: Icons.hourglass_top, title: tr.waitingForTheSellerToAccept,
-          body: tr.youLlPayOnceTheyAccept('${o.acceptBy != null ? tr.expires('${_when(o.acceptBy)}') : ''}')),
-      if (o.status == 'AWAITING_FUNDING' && o.isBuyer && o.acceptedAt != null)
+      // "Waiting for the seller to accept" is the details page's one waiting card (AwaitingResponseCard).
+      // The buyer says where it goes first; the seller then chooses delivery; then the buyer reviews one total and pays.
+      if (o.status == 'AWAITING_FUNDING' && o.isBuyer && agreement.needsDeliveryAddress)
+        _Card(tone: _Tone.info, icon: Icons.location_on_outlined, title: tr.bdaTitle, body: tr.bdaBody,
+          primary: (tr.bdaButton, () { setBuyerDeliveryAddress(context, ref, agreement); })),
+      if (o.isBuyer && agreement.hasDeliveryAddress && agreement.deliveryChoice == null && (o.status == 'AWAITING_FUNDING' || (o.status == 'AWAITING_RECIPIENT' && o.acceptedAt != null)))
+        _Card(tone: _Tone.info, icon: Icons.hourglass_top, title: tr.waitSellerDelivery, body: tr.waitSellerDeliveryBody,
+          secondary: (tr.bdaChange, () { setBuyerDeliveryAddress(context, ref, agreement); })),
+      if (o.status == 'AWAITING_FUNDING' && o.isBuyer && o.acceptedAt != null && !agreement.needsDeliveryAddress && !(agreement.hasDeliveryAddress && agreement.deliveryChoice == null))
         _Card(tone: _Tone.good, icon: Icons.check_circle, title: tr.sellerAcceptedPayToLockIt,
-          body: tr.payWithin48HoursYourMoney('${_left(o.payBy)}'),
-          primary: (tr.pay('${_naira(agreement.amount)}'), () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true,
-            builder: (_) => Scaffold(appBar: AppBar(title: Text(tr.payIntoEscrow)), body: SafeArea(child: PaymentOrchestratorView(agreement: agreement))))))),
-      if (o.status == 'AWAITING_FUNDING' && !o.isBuyer && o.acceptedAt != null)
-        _Card(tone: _Tone.info, icon: Icons.hourglass_top, title: tr.waitingForTheBuyerToPay,
-          body: tr.theyHaveUntilDonTSend('${_when(o.payBy)}')),
+          body: [?deliverySummaryLine(agreement), o.payBy == null ? tr.heldUntilYouConfirmDelivery : tr.payByToKeepDeal(_when(o.payBy))].join('\n'),
+          primary: (tr.pay('${_naira(agreement.breakdown.buyerTotal)}'), () => openPayIntoEscrow(context, agreement)),
+          // The buyer's own address: changing it sends delivery back to the seller to price again before paying.
+          // Otherwise (shops, links, older deals) a courier price can be added before paying; once the seller has
+          // accepted a deal with courier delivery the buyer can't take it out, unless the seller changed the price
+          // afterwards (the server decides: courierRemovable).
+          secondary: agreement.hasDeliveryAddress && !agreement.shopOrder
+              ? (tr.bdaChange, () { setBuyerDeliveryAddress(context, ref, agreement); })
+              : (agreement.deliveryFee ?? 0) > 0
+                  ? (agreement.courierRemovable ? (tr.deliveryRemoveCourier, () { changeCourierDelivery(context, ref, agreement); }) : null)
+                  : (agreement.courierAvailable ? (tr.deliveryAddCourier, () { changeCourierDelivery(context, ref, agreement); }) : null)),
+      // The buyer's address is in: the seller chooses a courier price or to deliver it themselves, so the buyer can pay.
+      if (agreement.sellerMustChooseDelivery && !o.isBuyer)
+        _Card(tone: _Tone.warn, icon: Icons.local_shipping_outlined, title: tr.sellerChooseTitle,
+          body: [tr.sellerChooseBody(agreement.deliveryArea ?? ''), if ((o.acceptBy ?? o.payBy) != null) tr.sellerChooseBy(_when(o.status == 'AWAITING_RECIPIENT' ? o.acceptBy : o.payBy))].join('\n'),
+          primary: (tr.sdcTitle, () { chooseDeliveryAsSeller(context, ref, agreementId: id, area: agreement.deliveryArea, abroad: agreement.shippedAbroad); })),
+      // The buyer's courier price was for a parcel they guessed: the seller confirms it or corrects the weight.
+      if (agreement.parcelToConfirmKg != null && !o.isBuyer)
+        _Card(tone: _Tone.warn, icon: Icons.inventory_2_outlined, title: tr.acceptParcelTitle,
+          body: tr.acceptParcelBody(agreement.parcelToConfirmKg! == agreement.parcelToConfirmKg!.roundToDouble() ? '${agreement.parcelToConfirmKg!.round()}' : '${agreement.parcelToConfirmKg}'),
+          primary: (tr.acceptParcelYes, () { confirmParcel(context, ref, agreement); }),
+          secondary: (tr.acceptParcelChange, () { confirmParcel(context, ref, agreement, change: true); })),
+      // The seller of a one-off sale of goods can let the buyer see and pay a courier price before paying.
+      if (agreement.canOfferCourier && !o.isBuyer && !agreement.hasDeliveryAddress)
+        _Card(tone: _Tone.info, icon: Icons.local_shipping_outlined, title: tr.offerCourierTitle,
+          body: agreement.courierOffered ? tr.offerCourierOn : tr.offerCourierBody,
+          primary: (agreement.courierOffered ? tr.offerCourierChange : tr.offerCourierButton, () { offerCourier(context, ref, agreement); }),
+          secondary: agreement.courierOffered ? (tr.offerCourierStop, () { offerCourier(context, ref, agreement, stop: true); }) : null),
+      // "Waiting for the buyer to pay" is the details page's one waiting card (AwaitingResponseCard).
 
       // ---- cancel requests ----
       if (req?.status == 'PENDING' && req!.byMe)
@@ -106,16 +163,25 @@ class AgreementCancelSection extends ConsumerWidget {
     final actions = <Widget>[
       if (o.canCancelNow || o.canDecline)
         TextButton.icon(onPressed: () => _confirmCancelNow(context, ref, o), icon: const Icon(Icons.close, size: 18),
-          label: Text(o.canDecline ? tr.declineAgreement6da26 : tr.cancelAgreement), style: TextButton.styleFrom(foregroundColor: _red)),
+          label: Text(o.canDecline ? tr.declineAgreement6da26 : tr.cancelDeal), style: TextButton.styleFrom(foregroundColor: _red)),
       if (o.canRequest)
         TextButton.icon(onPressed: () => RequestCancelSheet.show(context, agreementId: id, options: o), icon: const Icon(Icons.undo, size: 18),
           label: Text(tr.askToCancel), style: TextButton.styleFrom(foregroundColor: _red)),
       if (o.mustDispute)
-        Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text(tr.itSOnItsWaySo913c8, style: TextStyle(fontSize: 12, color: _muted))),
-      if (!o.canNoDelivery && o.isBuyer && !o.shipped && o.noDeliveryFrom != null && o.noDeliveryFrom!.isAfter(DateTime.now()))
+        Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text(o.shipped ? tr.itSOnItsWaySo913c8 : tr.cancelNeedsDisputeUnderWay, style: TextStyle(fontSize: 12, color: _muted))),
+      if (!o.canNoDelivery && o.status != 'DISPUTED' && o.isBuyer && !o.shipped && o.noDeliveryFrom != null && o.noDeliveryFrom!.isAfter(DateTime.now()))
         Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr.ifNothingIsSentYouCan('${_when(o.noDeliveryFrom)}'), style: const TextStyle(fontSize: 12, color: _muted))),
     ];
-    if (cards.isEmpty && actions.isEmpty) return const SizedBox.shrink();
+    if (cards.isEmpty && actions.isEmpty) {
+      if (!inSheet) return const SizedBox.shrink();
+      if (agreement.status != AgreementStatus.disputed) return Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(tr.cancelNothingToDo, style: const TextStyle(fontSize: 14, height: 1.45, color: _muted)));
+      return Padding(padding: const EdgeInsets.only(bottom: 12), child: _Card(tone: _Tone.info, icon: Icons.gavel_outlined, title: tr.cancelInDisputeTitle, body: tr.cancelInDisputeBody,
+        primary: (tr.cancelOpenDispute, () {
+          final router = GoRouter.of(context);
+          Navigator.pop(context);
+          router.push(DisputeRoute(id: id).location);
+        })));
+    }
     return Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
       ...cards,
       if (actions.isNotEmpty) Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
@@ -137,9 +203,34 @@ class AgreementCancelSection extends ConsumerWidget {
           ? '${_mutualLine(o)}${o.request?.needsReview == true ? tr.cleerChecksCancellationsOver50000 : ''}'
           : tr.theAgreementContinuesTheyCanStill,
       cta: accept ? tr.agreeToCancel : tr.decline,
+      destructive: accept,
       onYes: () => _run(context, () => respondCancel(ref, agreement.id!, accept), accept ? tr.done : tr.requestDeclined));
 
+  /// Prototype cw2: cancelling an agreement the other side has accepted, before payment, costs Trust Score points.
+  Future<void> _confirmCancelAfterAccept(BuildContext context, WidgetRef ref, CancelOptions o) async {
+    final l10n = AppLocalizations.of(context)!;
+    // The score is read from the server; if it can't be read the sheet says how many points go, not a made-up score.
+    final score = await ref.read(trustHistoryProvider.future).then((h) => h.score).catchError((_) => null);
+    if (!context.mounted) return;
+    final penalty = o.cancelTrustPenalty;
+    final warningBody = score == null
+        ? l10n.cancelTrustWarningBodyNoScore('$penalty')
+        : l10n.cancelTrustWarningBodyScore('$score', '${(score - penalty).clamp(0, 100)}');
+    await _confirm(context,
+        title: l10n.cancelAfterAcceptTitle,
+        body: l10n.cancelAfterAcceptBody,
+        cta: l10n.cancelThisAgreementCta,
+        dismissLabel: l10n.keepAgreement,
+        warningTitle: l10n.cancelTrustWarningTitle,
+        warningBody: warningBody,
+        onYes: () async {
+          await _run(context, () => cancelNow(ref, agreement.id!), tr.cancelled);
+          ref.invalidate(trustHistoryProvider);
+        });
+  }
+
   Future<void> _confirmCancelNow(BuildContext context, WidgetRef ref, CancelOptions o) {
+    if (o.cancelTrustPenalty > 0 && !o.canDecline) return _confirmCancelAfterAccept(context, ref, o);
     final sellerCancelsBooking = o.cancelNowReason == 'SELLER_CANCEL';
     final buyerCancelsLate = o.cancelNowReason == 'BUYER_LATE_BOOKING_CANCEL';
     final p = o.previews[sellerCancelsBooking ? 'SELLER_CANCEL' : o.canDecline ? 'SELLER_DECLINED' : 'BUYER_BEFORE_ACCEPT'];
@@ -154,28 +245,33 @@ class AgreementCancelSection extends ConsumerWidget {
   }
 }
 
-/// Top-bar "Cancel agreement" entry point: asks the server what's allowed, then shows the right sheet.
-Future<void> startCancelFlow(BuildContext context, WidgetRef ref, Agreement agreement) async {
-  try {
-    final o = await ref.read(cancelOptionsProvider(agreement.id!).future);
-    if (!context.mounted) return;
-    final section = AgreementCancelSection(agreement: agreement);
-    if (o.canCancelNow || o.canDecline) return section._confirmCancelNow(context, ref, o);
-    if (o.canRequest) return RequestCancelSheet.show(context, agreementId: agreement.id!, options: o);
-    _toast(context, o.mustDispute ? tr.itSOnItsWaySo : tr.thisAgreementCanTBeCancelled);
-  } catch (e) { if (context.mounted) _toast(context, failureText(e)); }
-}
-
-Future<void> _confirm(BuildContext context, {required String title, required String body, required String cta, required Future<void> Function() onYes}) async {
-  final ok = await showModalBottomSheet<bool>(context: context, showDragHandle: true, builder: (c) => SafeArea(child: Padding(
+/// [destructive] (the default) paints the confirm red: it cancels or declines the deal. The way back is outlined.
+Future<void> _confirm(BuildContext context, {required String title, required String body, required String cta, required Future<void> Function() onYes, String? dismissLabel, String? warningTitle, String? warningBody, bool destructive = true}) async {
+  final ok = await showModalBottomSheet<bool>(context: context, showDragHandle: true, backgroundColor: Colors.white, builder: (c) => SafeArea(child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: _ink)),
           const SizedBox(height: 8),
           Text(body, style: const TextStyle(fontSize: 14, height: 1.45, color: _muted)),
+          if (warningTitle != null) ...[
+            const SizedBox(height: 16),
+            // Prototype warning alert: amber tone, bold title, plain body.
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppColors.amberTint, border: Border.all(color: AppColors.warningLight), borderRadius: BorderRadius.circular(12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(warningTitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.warning)),
+                if (warningBody != null) ...[
+                  const SizedBox(height: 3),
+                  Text(warningBody, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.warning)),
+                ],
+              ]),
+            ),
+          ],
           SizedBox(height: 20),
-          SizedBox(height: 48, child: FilledButton(onPressed: () => Navigator.pop(c, true), style: FilledButton.styleFrom(backgroundColor: _navy), child: Text(cta))),
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr.notNow)),
+          SizedBox(height: 48, child: FilledButton(key: const ValueKey('confirm-yes'), onPressed: () => Navigator.pop(c, true), style: destructive ? FilledButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white) : null, child: Text(cta))),
+          const SizedBox(height: 8),
+          SizedBox(height: 48, child: OutlinedButton(key: const ValueKey('confirm-back'), onPressed: () => Navigator.pop(c, false), child: Text(dismissLabel ?? tr.notNow))),
         ]),
       )));
   if (ok == true) await onYes();
@@ -187,7 +283,7 @@ class RequestCancelSheet extends HookConsumerWidget {
   final CancelOptions options;
 
   static Future<void> show(BuildContext context, {required String agreementId, required CancelOptions options}) =>
-      showModalBottomSheet(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => RequestCancelSheet(agreementId: agreementId, options: options));
+      showModalBottomSheet(context: context, isScrollControlled: true, showDragHandle: true, backgroundColor: Colors.white, builder: (_) => RequestCancelSheet(agreementId: agreementId, options: options));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -230,7 +326,7 @@ class RequestCancelSheet extends HookConsumerWidget {
             } catch (e) { if (context.mounted) _toast(context, failureText(e)); }
             finally { busy.value = false; }
           },
-          style: FilledButton.styleFrom(backgroundColor: _navy),
+          style: FilledButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
           child: Text(busy.value ? tr.sendingcf765 : tr.sendRequest),
         )),
       ])),
@@ -245,8 +341,7 @@ class CheckoutFeeNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 6),
-        child: Text(tr.paymentFeeIsChargedByOur('${_naira(fee)}') +
-            tr.ifTheSellerDoesnTDeliver, style: const TextStyle(fontSize: 12, height: 1.4, color: _muted)),
+        child: Text(tr.checkoutFeeNote(_naira(fee)), style: const TextStyle(fontSize: 12, height: 1.4, color: _muted)),
       );
 }
 
@@ -256,11 +351,16 @@ class RefundStatusTile extends ConsumerWidget {
   final String agreementId;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final r = ref.watch(refundStatusProvider(agreementId)).value;
-    final refunds = List<Map>.from(r?['refunds'] ?? const []);
-    if (refunds.isEmpty) return const SizedBox.shrink();
-    final x = refunds.last;
-    final st = x['status'] as String?;
+    final loaded = ref.watch(refundStatusProvider(agreementId));
+    final r = loaded.value;
+    if (r == null && loaded.hasError) return _LoadFailed(text: tr.refundStatusLoadFailed, onRetry: () => ref.invalidate(refundStatusProvider(agreementId)));
+    final x = RefundSummary.of(List<Map>.from(r?['refunds'] ?? const []));
+    if (x == null) {
+      if (r?['refundChecking'] == true) return _Card(tone: _Tone.info, icon: Icons.manage_search, title: tr.refundBeingChecked, body: tr.refundBeingCheckedBody);
+      if (r?['refundDue'] != true) return const SizedBox.shrink();
+      return _Card(tone: _Tone.info, icon: Icons.hourglass_top, title: tr.refundBeingProcessed, body: tr.refundBeingProcessedBody);
+    }
+    final st = x.status;
     final steps = [tr.started, tr.sent, tr.arrived];
     final at = st == 'SUCCESSFUL' ? 2 : st == 'FAILED' ? 0 : 1;
     return Container(
@@ -268,7 +368,7 @@ class RefundStatusTile extends ConsumerWidget {
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: _line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(tr.refund('${_naira(x['amount'] as num? ?? 0)}'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink))),
+          Expanded(child: Text(tr.refund('${_naira(x.amount)}'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink))),
           if (st == 'FAILED') Text(tr.delayedCleerIsOnIt, style: TextStyle(fontSize: 12, color: _red)),
         ]),
         const SizedBox(height: 10),
@@ -282,12 +382,27 @@ class RefundStatusTile extends ConsumerWidget {
         ]),
         const SizedBox(height: 8),
         Text(
-          (x['feeRefunded'] == true ? tr.includesThePaymentFee : ((x['feeKept'] as num? ?? 0) > 0 ? tr.thePaymentFeeIsnTRefundable('${_naira(x['feeKept'] as num)}') : '')) +
+          (x.feeRefunded ? tr.includesThePaymentFee : (x.feeKept > 0 ? tr.thePaymentFeeIsnTRefundable('${_naira(x.feeKept)}') : '')) +
               tr.goesBackToTheMethodYou,
           style: const TextStyle(fontSize: 12, height: 1.4, color: _muted)),
       ]),
     );
   }
+}
+
+/// A request that failed says so and can be tried again: a missing section would look like "nothing to do".
+class _LoadFailed extends StatelessWidget {
+  const _LoadFailed({required this.text, required this.onRetry});
+  final String text;
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(children: [
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 13, height: 1.4, color: _muted))),
+          TextButton(onPressed: onRetry, child: Text(tr.tryAgain)),
+        ]),
+      );
 }
 
 enum _Tone { info, good, warn, bad }
@@ -300,7 +415,7 @@ class _Card extends StatelessWidget {
   final (String, VoidCallback)? primary, secondary;
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = switch (tone) { _Tone.good => (_greenBg, _green), _Tone.warn => (_amberBg, _amber), _Tone.bad => (_redBg, _red), _Tone.info => (AppColors.cFFEFF3FB, _navy) };
+    final (bg, fg) = switch (tone) { _Tone.good => (_greenBg, _green), _Tone.warn => (_amberBg, _amber), _Tone.bad => (_redBg, _red), _Tone.info => (AppColors.infoLight, _navy) };
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
@@ -312,7 +427,7 @@ class _Card extends StatelessWidget {
           const SizedBox(height: 12),
           Row(children: [
             if (primary != null) Expanded(child: SizedBox(height: 44, child: FilledButton(onPressed: primary!.$2,
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12), backgroundColor: tone == _Tone.good ? _mint : _navy, foregroundColor: tone == _Tone.good ? AppColors.green1000 : Colors.white), child: Text(primary!.$1)))),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12), backgroundColor: tone == _Tone.bad ? _red : _mint, foregroundColor: tone == _Tone.bad ? Colors.white : AppColors.green1000), child: Text(primary!.$1)))),
             if (primary != null && secondary != null) const SizedBox(width: 8),
             if (secondary != null) Expanded(child: SizedBox(height: 44, child: OutlinedButton(onPressed: secondary!.$2, style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12), foregroundColor: fg, side: BorderSide(color: fg)), child: Text(secondary!.$1)))),
           ]),
@@ -320,4 +435,30 @@ class _Card extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// The buyer's "Pay" step on an accepted deal. Also opened by a `?action=pay` link (WhatsApp).
+/// Ava's floating button stays hidden while it is open, so it never sits on the bank-transfer footer.
+Future<void> openPayIntoEscrow(BuildContext context, Agreement agreement) => pushOverAppActions<void>(Navigator.of(context), MaterialPageRoute(fullscreenDialog: true,
+    builder: (_) => Scaffold(appBar: AppBar(title: Text(tr.payIntoEscrow)), body: SafeArea(child: PaymentOrchestratorView(agreement: agreement)))));
+
+
+/// What the buyer is told about delivery before paying: the courier and its price (held for them), the seller
+/// delivering it, or a carrier price the seller entered for a parcel going abroad (duty not included). Null when none.
+String? deliverySummaryLine(Agreement agreement) {
+  final d = agreement.deliveryChoiceSummary;
+  if (d == null) return null;
+  if (d['kind'] == 'SELF') {
+    final riderFee = (d['fee'] as num?)?.toDouble();
+    return riderFee != null && riderFee > 0 ? tr.reviewDeliveryOwnRider(_naira(riderFee)) : tr.reviewDeliverySelf;
+  }
+  final fee = (d['fee'] as num?)?.toDouble() ?? agreement.deliveryFee ?? 0;
+  final eta = (d['etaHours'] as num?)?.toDouble();
+  final days = eta == null ? null : (eta / 24).ceil();
+  final parts = <String>[
+    tr.reviewDeliveryLine('${d['courier'] ?? ''}', _naira(fee)) + (days == null ? '' : ' · ${tr.reviewEta(days)}'),
+    if (d['enteredBySeller'] == true) tr.reviewEnteredBySeller else tr.reviewPriceHeld,
+    if (agreement.shippedAbroad) tr.reviewDutiesNotIncluded,
+  ];
+  return parts.join('\n');
 }

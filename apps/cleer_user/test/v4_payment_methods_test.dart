@@ -17,7 +17,7 @@ void main() {
       paymentConfigurationProvider.overrideWith((ref) async => {'paymentEnvironment': 'live', 'hostedCardEnabled': false, 'paymentMethods': ['BANK_TRANSFER', 'USSD']}),
     ]);
     expect(find.textContaining('USSD'), findsOneWidget);
-    expect(find.text('Pay with Bank Transfer'), findsOneWidget);
-    expect(find.text('Pay with Card'), findsNothing);
+    expect(find.text('Pay with bank transfer'), findsOneWidget);
+    expect(find.text('Pay with card'), findsNothing);
   });
 }

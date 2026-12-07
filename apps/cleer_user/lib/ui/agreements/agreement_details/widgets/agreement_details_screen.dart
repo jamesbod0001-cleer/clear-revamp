@@ -1,8 +1,13 @@
+import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
+import 'package:cleer/ui/core/widgets/share_text.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/release_funds_bottom_sheet.dart';
 import 'package:cleer/domain/policies/agreement_action_policy.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/rate_prompt.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/rate_counterparty_sheet.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/link_security_sheet.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/split_payout_sheet.dart';
@@ -16,6 +21,7 @@ import 'package:cleer/routing/routes.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart' as v5icons;
 import 'package:cleer/domain/providers/dispute/dispute_provider.dart';
 import 'package:cleer/ui/cancel/cancel_widgets.dart';
+import 'package:cleer/domain/providers/v7/cancel_providers.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/dynamic_agreement_header.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/issue_status_timeline.dart';
 import 'package:cleer/ui/core/extensions/error_ui_extensions.dart';
@@ -31,9 +37,8 @@ import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
 import 'package:cleer_ui/widgets/menu_section_header.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:cleer/config/assets.gen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderShiftedBox, BoxParentData;
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
@@ -41,16 +46,24 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class AgreementDetailsScreen extends ConsumerWidget {
   const AgreementDetailsScreen({
     super.key,
     required this.agreementId,
     this.initialAgreement,
+    this.linkAction,
+    this.linkTab,
+    this.linkVisit,
   });
 
   final String agreementId;
   final Agreement? initialAgreement;
+  /// `?action=pay|release|receipt` and `?tab=delivery` from a link (WhatsApp). Run once per visit ([linkVisit]).
+  final String? linkAction;
+  final String? linkTab;
+  final String? linkVisit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,7 +75,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
     final agreement = state.value ?? initialAgreement;
 
     if (agreement == null && state.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
     }
     if (agreement == null && state.hasError) {
       return Scaffold(
@@ -77,9 +90,10 @@ class AgreementDetailsScreen extends ConsumerWidget {
     if (agreementUsesAcceptanceRoute(agreement!, user?.id) &&
         !ref.watch(guestModeProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) AcceptAgreementRoute(shortCode: agreement.shortCode).go(context);
+        // A "pay" link for a deal the buyer still has to accept goes through the existing accept-and-pay step.
+        if (context.mounted) AcceptAgreementRoute(shortCode: agreement.shortCode, action: linkAction == 'pay' ? 'accept' : null).go(context);
       });
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
     }
 
 
@@ -88,129 +102,44 @@ class AgreementDetailsScreen extends ConsumerWidget {
     );
 
     if (state.hasValue && state.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
     }
 
     return AppOfflineBannerWrapper(
       child: Scaffold(
+        backgroundColor: Colors.white,
         appBar: AppBar(
-          backgroundColor: context.color.secondary,
-          foregroundColor: context.color.background,
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          foregroundColor: AppColors.secondary,
+          elevation: 0,
+          scrolledUnderElevation: 0,
           automaticallyImplyLeading: false,
-          titleSpacing: Dimens.padding.p18,
-          toolbarHeight: 236,
-          flexibleSpace: Opacity(
-            opacity: .7,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                image: DecorationImage(image: Assets.images.onboardingBackground.provider(), fit: BoxFit.cover),
-              ),
-            ),
+          centerTitle: true,
+          leading: IconButton(
+            onPressed: () => context.canPop() ? context.pop() : AgreementsRoute().go(context),
+            icon: const PhosphorIcon(v5icons.PhosphorIconsRegular.arrowLeft, color: AppColors.secondary, size: 22),
           ),
-          title: Builder(builder: (context) {
-            final me = user?.id;
-            final other = (agreement.senderId ?? agreement.sender?.id) == me ? agreement.recipient : agreement.sender;
-            final otherName = agreement.counterpartyName(user);
-            String ini(User? u) => [u?.firstName, u?.lastName]
-                .where((x) => x != null && x.isNotEmpty)
-                .map((x) => x![0].toUpperCase())
-                .join();
-            final c = context.color;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Gap(Dimens.spacing.sp6),
-                Row(children: [
-                  IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                    onPressed: () => context.canPop() ? context.pop() : AgreementsRoute().go(context),
-                    icon: PhosphorIcon(v5icons.PhosphorIconsRegular.arrowLeft, color: c.background, size: 22),
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: Text('#${agreement.shortCode}', style: context.typo.bodySmall.copyWith(color: c.blue300)),
-                    ),
-                  ),
-                  if (agreement.id != null && agreement.chatAccepted)
-                    IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                      onPressed: () => guestGuard(context, ref, () => AgreementChatRoute(id: agreement.id!).push(context)),
-                      icon: Stack(clipBehavior: Clip.none, children: [
-                        PhosphorIcon(v5icons.PhosphorIconsRegular.chatCircleDots, color: c.background, size: 22),
-                        Positioned(
-                          top: -2,
-                          right: -4,
-                          child: Container(width: 9, height: 9, decoration: BoxDecoration(color: const Color(0xFF60E491), shape: BoxShape.circle, border: Border.all(color: const Color(0xFF030551), width: 2))),
-                        ),
-                      ]),
-                    ),
-                  IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                    onPressed: () => SharePlus.instance.share(ShareParams(text: agreement.shareLink)),
-                    icon: PhosphorIcon(v5icons.PhosphorIconsRegular.shareNetwork, color: c.background, size: 22),
+          title: Text('#${agreement.shortCode}', style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
+          actions: [
+            if (agreement.id != null && agreement.chatAccepted)
+              IconButton(
+                onPressed: () => guestGuard(context, ref, () => AgreementChatRoute(id: agreement.id!).push(context)),
+                icon: Stack(clipBehavior: Clip.none, children: [
+                  const PhosphorIcon(v5icons.PhosphorIconsRegular.chatCircleDots, color: AppColors.secondary, size: 22),
+                  Positioned(
+                    top: -2,
+                    right: -4,
+                    child: Container(width: 9, height: 9, decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2))),
                   ),
                 ]),
-                Gap(Dimens.spacing.sp8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(color: _darkPill(agreement.status).$1, borderRadius: BorderRadius.circular(20)),
-                  child: Text(
-                    tr.statusDotCategory(agreement.getStatusText(context), _sentence(agreement.category.label)),
-                    style: TextStyle(fontSize: 12, height: 1.3, color: _darkPill(agreement.status).$2),
-                  ),
-                ),
-                Gap(Dimens.spacing.sp8),
-                Text(
-                  '${l10n.nairaSign}${NumberFormat('#,###.##').format(agreement.amount)}',
-                  style: context.typo.headlineMedium.copyWith(color: c.background, fontSize: 36),
-                ),
-                Gap(Dimens.spacing.sp2),
-                Text(agreement.description,
-                    style: context.typo.bodyMedium.copyWith(color: c.blue200), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Gap(Dimens.spacing.sp12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: c.background.withValues(alpha: .07),
-                    border: Border.all(color: c.blue200.withValues(alpha: .18)),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(children: [
-                    SizedBox(
-                      width: 52,
-                      height: 30,
-                      child: Stack(children: [
-                        CircleAvatar(
-                          radius: 15,
-                          backgroundColor: c.primaryBlueLight,
-                          child: Text(ini(user), style: context.typo.labelSmall.copyWith(color: c.secondary, fontSize: 11)),
-                        ),
-                        Positioned(
-                          left: 22,
-                          child: CircleAvatar(
-                            radius: 15,
-                            backgroundColor: c.green400,
-                            child: Text(ini(other), style: context.typo.labelSmall.copyWith(color: c.green1000, fontSize: 11)),
-                          ),
-                        ),
-                      ]),
-                    ),
-                    const Gap(8),
-                    Expanded(
-                      child: Text(
-                        (agreement.senderId ?? agreement.sender?.id) == me ? tr.youPayName(otherName) : tr.namePaysYou(otherName),
-                        style: context.typo.bodySmall.copyWith(color: c.outline),
-                      ),
-                    ),
-                    if (agreement.id != null) _TrustChip(agreementId: agreement.id!, name: otherName.split(' ').first),
-                  ]),
-                ),
-              ],
-            );
-          }),
+              ),
+            IconButton(
+              onPressed: () => shareText(context, agreement.shareLink),
+              icon: const PhosphorIcon(v5icons.PhosphorIconsRegular.shareNetwork, color: AppColors.secondary, size: 22),
+            ),
+            const Gap(6),
+          ],
         ),
         body: SafeArea(
           child: Builder(
@@ -221,31 +150,56 @@ class AgreementDetailsScreen extends ConsumerWidget {
                     padding: Dimens.mobile.edgeInsetsScreenHorizontal,
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
-                        const Gap(18),
+                        _DealHeader(agreement: agreement, user: user),
+                        // Every block under the header sits 16 px below what is above it, and takes no room at all
+                        // when it has nothing to show (_GapAbove), so the first visible item is always 16 px down.
                         // Prototype order: trusted person first, then the action card.
                         if ((agreement.senderId ?? agreement.sender?.id) == user?.id &&
-                            agreement.category == AgreementCategory.physicalGoods &&
+                            (agreement.category == AgreementCategory.physicalGoods || agreement.serviceLocation == 'onSiteInNigeria' || agreement.trustedPersonDraft != null) &&
                             const [AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease].contains(agreement.status) &&
                             agreement.id != null) ...[
-                          TrustedPersonCard(agreement: agreement, onSetup: () => guestGuard(context, ref, () => TrustedPersonRoute(id: agreement.id!, $extra: agreement).push(context))),
-                          const Gap(18),
+                          _GapAbove(child: TrustedPersonCard(agreement: agreement, onSetup: () => guestGuard(context, ref, () => TrustedPersonRoute(id: agreement.id!, $extra: agreement).push(context)))),
                         ],
-                        DynamicAgreementHeader(
-                          agreement: agreement,
-                          currentUser: user,
+                        _GapAbove(
+                          child: DynamicAgreementHeader(
+                            agreement: agreement,
+                            currentUser: user,
+                          ),
                         ),
                         // v5 — delivery, chat, dispute entry points
-                        _V5AgreementActions(agreement: agreement, userId: user?.id),
+                        _GapAbove(child: _V5AgreementActions(agreement: agreement, userId: user?.id)),
+                        if (linkAction != null || linkTab != null)
+                          _LinkActionRunner(agreement: agreement, userId: user?.id, action: linkAction, tab: linkTab,
+                              visit: linkVisit ?? '${agreement.id}:$linkAction:$linkTab'),
+                        // The seller asked for a different price: the buyer agrees or keeps theirs.
+                        if (pendingAgreementAwaitsOtherParty(agreement, user?.id))
+                          if (ref.watch(cancelOptionsProvider(agreement.id!)).value case final o? when o.isBuyer && o.proposedAmount != null)
+                            PriceProposalCard(agreement: agreement, proposed: o.proposedAmount!, note: o.proposalNote),
                         if (pendingAgreementAwaitsOtherParty(agreement, user?.id)) ...[
-                          Gap(Dimens.spacing.sp16),
-                          AwaitingResponseCard(
-                            agreement: agreement,
-                            counterpartyName: agreement.counterpartyName(ref.read(userProfileProvider).value),
-                            onSendReminder: () async {
-                              await sendAgreementReminder(ref.read(growthRepositoryProvider), agreement.id!);
-                            },
-                          ),
-                          TextButton.icon(
+                          // The one waiting card (with the one link to share, for whoever has to send it). While the
+                          // seller prices delivery the cancel section's card says so instead.
+                          if (!(agreement.hasDeliveryAddress && agreement.deliveryChoice == null && ref.watch(cancelOptionsProvider(agreement.id!)).value?.acceptedAt != null))
+                          Builder(builder: (context) {
+                            final o = ref.watch(cancelOptionsProvider(agreement.id!)).value;
+                            final iAmBuyer = (agreement.senderId ?? agreement.sender?.id) == user?.id;
+                            final realName = iAmBuyer ? (agreement.recipientName ?? agreement.recipient?.fullName) : (agreement.senderName ?? agreement.sender?.fullName);
+                            final name = realName?.trim().isNotEmpty == true ? realName!.trim().split(' ').first : null;
+                            final (title, body, share) = awaitingCardCopy(agreement, me: user?.id, name: name, acceptBy: o?.acceptBy, payBy: o?.payBy, acceptedAt: o?.acceptedAt);
+                            return Padding(
+                              padding: EdgeInsets.only(top: Dimens.spacing.sp16),
+                              child: AwaitingResponseCard(
+                                agreement: agreement,
+                                counterpartyName: agreement.counterpartyName(ref.read(userProfileProvider).value),
+                                title: title,
+                                body: body,
+                                showShare: share,
+                                onSendReminder: () async {
+                                  await sendAgreementReminder(ref.read(growthRepositoryProvider), agreement.id!);
+                                },
+                              ),
+                            );
+                          }),
+                          if (canManageAgreementLink(agreement, user?.id)) TextButton.icon(
                             icon: const Icon(Icons.lock_outline, size: 18),
                             label: Text(tr.linkSecurity),
                             onPressed: () async {
@@ -261,6 +215,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 await LinkSecuritySheet.show(context, LinkSecuritySheet(
                                   agreement: agreement,
                                   lockedToMasked: st['lockedToMasked'] as String,
+                                  locked: st['locked'] as bool? ?? st['lockedToMasked'] != 'Not locked',
                                   isRevoked: st['isRevoked'] == true,
                                   events: [for (final e in (st['events'] as List)) (e['label'] as String, DateFormat('d MMM, h:mm a').format(DateTime.parse(e['when']).toLocal()))],
                                   onRevoke: () => act('revokeLink', tr.linkRevokedNobodyCanUseIt),
@@ -336,73 +291,22 @@ class AgreementDetailsScreen extends ConsumerWidget {
                             },
                           ),
                         ],
+                        // The link to share lives on the waiting card above, shown only to whoever has to send it.
                         if ([
                           AgreementStatus.awaitingFunding,
                           AgreementStatus.awaitingRecipient,
                         ].contains(agreement.status)) ...[
                           Gap(Dimens.spacing.sp24),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  agreement.shareLink,
-                                  style: context.typo.labelMedium.copyWith(
-                                    color: context.color.blue700,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              Gap(Dimens.spacing.sp16),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: Color(
-                                    0xFF99D2AE,
-                                  ).withValues(alpha: .20),
-                                  padding: .symmetric(
-                                    horizontal: Dimens.padding.p10,
-                                    vertical: Dimens.padding.p6,
-                                  ),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  minimumSize: .zero,
-                                ),
-                                onPressed: () async {
-                                  await Clipboard.setData(
-                                    ClipboardData(text: agreement.shareLink),
-                                  );
-                                },
-                                child: Row(
-                                  mainAxisSize: .min,
-                                  children: [
-                                    PhosphorIcon(
-                                      PhosphorIconsFill.copySimple,
-                                      color: context.color.green900,
-                                      size: Dimens.size.s16,
-                                    ),
-                                    Gap(Dimens.spacing.sp4),
-                                    Text(
-                                      l10n.copy,
-                                      style: context.typo.bodyMedium.copyWith(
-                                        color: context.color.green900,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          Gap(
-                            agreement.category == .physicalGoods
-                                ? Dimens.spacing.sp24
-                                : Dimens.spacing.sp16,
-                          ),
                         ] else if (![
                           AgreementStatus.released,
                         ].contains(agreement.status))
                           Gap(Dimens.spacing.sp48),
                         // One-time deals use the prototype's simple timeline; staged deals keep the detailed one.
                         if (agreement.disbursementType != DisbursementType.milestones)
-                          _ProtoTimeline(agreement: agreement, history: agreementStatusHistoryState.value ?? const [], me: user)
+                          _ProtoTimeline(agreement: agreement, history: agreementStatusHistoryState.value ?? const [], me: user,
+                              meetup: agreement.category == AgreementCategory.physicalGoods && agreement.id != null &&
+                                  const [AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease, AgreementStatus.processingRelease, AgreementStatus.released, AgreementStatus.disputed].contains(agreement.status) &&
+                                  ref.watch(agreementDeliveryProvider(agreement.id!)).value?.shipment?.kind == DeliveryKind.meetup)
                         else
                         if (![AgreementStatus.cancelled, AgreementStatus.rejected].contains(agreement.status))
                         agreementStatusHistoryState.maybeWhen(
@@ -437,7 +341,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                               crossAxisAlignment: .start,
                               children: [
                                 Text(
-                                  '${l10n.fundsWillBeSentTo}:',
+                                  l10n.fundsWillBeSentTo,
                                   style: context.typo.bodyMedium.copyWith(
                                     fontWeight: AppFontWeights.regular,
                                     color: context.color.grey600,
@@ -457,11 +361,12 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 ),
                               ],
                             ),
+                            if (agreement.payoutDestination != null)
                             Row(
                               mainAxisAlignment: .spaceBetween,
                               children: [
                                 Text(
-                                  l10n.accountNumber,
+                                  l10n.detailsAccountNumber,
                                   style: context.typo.bodyMedium.copyWith(
                                     fontWeight: AppFontWeights.regular,
                                     color: context.color.grey600,
@@ -493,22 +398,16 @@ class AgreementDetailsScreen extends ConsumerWidget {
                               mainAxisAlignment: .spaceBetween,
                               children: [
                                 Text(
-                                  l10n.fee,
+                                  tr.paymentFee,
                                   style: context.typo.bodyMedium.copyWith(
                                     fontWeight: AppFontWeights.regular,
                                     color: context.color.grey600,
                                   ),
                                 ),
                                 Gap(Dimens.spacing.sp28),
-                                // TODO(fee): Currently calculating fee dynamically via FeeCalculator.
-                                // To display the exact historical fee from the database:
-                                // 1. Include `transactions` on Agreement domain model (or query transaction by agreementId).
-                                // 2. Extract the successful transaction fee:
-                                //    final successfulTx = agreement.transactions?.firstWhereOrNull((t) => t.status == TransactionStatus.successful);
-                                //    final feeAmount = successfulTx?.fee ?? FeeCalculator.calculateTotalFee(agreement.amount);
                                 Expanded(
                                   child: Text(
-                                    "${l10n.nairaSign}${NumberFormat('#,###.##').format(FeeCalculator.calculateTotalFee(agreement.amount))}",
+                                    naira(agreement.breakdown.fee),
                                     style: context.typo.bodyMedium.copyWith(
                                       fontWeight: AppFontWeights.regular,
                                     ),
@@ -531,7 +430,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 Gap(Dimens.spacing.sp28),
                                 Expanded(
                                   child: Text(
-                                    agreement.category.label,
+                                    _sentence(agreement.category.label),
                                     style: context.typo.bodyMedium.copyWith(
                                       fontWeight: AppFontWeights.regular,
                                     ),
@@ -541,6 +440,19 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 ),
                               ],
                             ),
+                            // Prototype: who pays, and whether the money is in escrow yet.
+                            for (final r in [
+                              (l10n.payerLabel, (agreement.senderId ?? agreement.sender?.id) == user?.id ? l10n.youBuyerParens : agreement.counterpartyName(user)),
+                              if (paymentStatusText(l10n, agreement.status) case final payment?) (l10n.paymentLabel, payment),
+                            ])
+                              Row(
+                                mainAxisAlignment: .spaceBetween,
+                                children: [
+                                  Text(r.$1, style: context.typo.bodyMedium.copyWith(fontWeight: AppFontWeights.regular, color: context.color.grey600)),
+                                  Gap(Dimens.spacing.sp28),
+                                  Expanded(child: Text(r.$2, style: context.typo.bodyMedium.copyWith(fontWeight: AppFontWeights.regular), textAlign: .end, overflow: .ellipsis)),
+                                ],
+                              ),
                             if (agreement.disbursementType == .oneTime)
                               Row(
                                 mainAxisAlignment: .spaceBetween,
@@ -557,7 +469,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                     child: Text(
                                       agreement.expectedReleaseDate == null
                                           ? '—'
-                                          : DateFormat('dd/MM/yyyy').format(agreement.expectedReleaseDate!),
+                                          : DateFormat(agreement.expectedReleaseDate!.year == DateTime.now().year ? 'EEE, d MMM' : 'EEE, d MMM yyyy').format(agreement.expectedReleaseDate!),
                                       style: context.typo.bodyMedium.copyWith(
                                         fontWeight: AppFontWeights.regular,
                                       ),
@@ -651,46 +563,33 @@ class _V5AgreementActions extends ConsumerWidget {
             agreement.releaseEligibleAt != null
         ? ref.watch(agreementDeliveryProvider(id)).value
         : null;
-    final hasReceipt = funded || const [AgreementStatus.released, AgreementStatus.cancelled, AgreementStatus.rejected].contains(agreement.status);
     final ended = const [AgreementStatus.cancelled, AgreementStatus.rejected].contains(agreement.status);
+    // A deal that ended before anyone paid has no receipt: there is nothing to show as paid.
+    final hasReceipt = funded || const [AgreementStatus.processingRelease, AgreementStatus.released].contains(agreement.status) ||
+        (ended && (ref.watch(cancelOptionsProvider(id)).value?.paid ?? 0) > 0);
     final rating = agreement.status == AgreementStatus.released ? ref.watch(completedDealRatingProvider(id)).value : null;
-    return Padding(
-      padding: EdgeInsets.only(top: Dimens.spacing.sp16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    // No padding of its own: the page puts the gap above this block, and only when it shows something.
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // v7 · accept → pay, cancel requests, non-delivery, refunds
-        if (!ended) AgreementCancelSection(agreement: agreement),
+        // Before payment the cancel section carries the main card (accept, pay). Once paid, "what happens now" leads
+        // and cancelling is a quiet link under it.
+        if (!ended && !(physical && funded)) AgreementCancelSection(agreement: agreement),
         if (ended) ...[RefundStatusTile(agreementId: id), Gap(Dimens.spacing.sp12)],
-        if (funded) ...[
-          _DetailsLinkTile(
-            danger: true,
-            icon: v5icons.PhosphorIconsBold.arrowCounterClockwise,
-            title: tr.detailsCancelRefund,
-            subtitle: tr.detailsCancelRefundSub,
-            onTap: () => guarded(() => showModalBottomSheet<void>(
-                  context: context,
-                  showDragHandle: true,
-                  isScrollControlled: true,
-                  backgroundColor: const Color(0xFFFAFAFA),
-                  builder: (c) => SafeArea(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                        Text(tr.detailsCancelRefund, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF1C211C))),
-                        const Gap(12),
-                        AgreementCancelSection(agreement: agreement),
-                        RefundStatusTile(agreementId: id),
-                      ]),
-                    ),
-                  ),
-                )),
-          ),
-          Gap(Dimens.spacing.sp8),
+        // What happens now, for this person, with the one button that moves it on. In a dispute the case card leads, so
+        // delivery is just a tracking link.
+        if (physical && funded && agreement.status != AgreementStatus.disputed) ...[
+          _NextStepCard(agreement: agreement, isBuyer: isBuyer, shipment: ref.watch(agreementDeliveryProvider(id)).value?.shipment,
+            // An old deal's own step card (package photos, delivery details) sits above with the main button: one per page.
+            quiet: DynamicAgreementHeader(agreement: agreement, currentUser: ref.watch(userProfileProvider).value)
+                .showsLegacyDeliveryCard(legacyDeliveryStepsApply(agreement, agreement.physicalDeliveryContext == null ? null : ref.watch(agreementDeliveryProvider(id)))),
+            onDelivery: () => guarded(() => DeliveryRoute(id: id).push(context))),
+          Gap(Dimens.spacing.sp12),
         ],
-        if (physical && funded) ...[
+        if (!ended && physical && funded) AgreementCancelSection(agreement: agreement),
+        if (physical && agreement.status == AgreementStatus.disputed) ...[
           _DetailsLinkTile(
-            dark: true,
             icon: v5icons.PhosphorIconsDuotone.path,
-            title: tr.detailsTrackTransaction,
+            title: tr.nextTrackButton,
             subtitle: _trackSummary(ref.watch(agreementDeliveryProvider(id)).value?.shipment, isSeller: !isBuyer),
             onTap: () => guarded(() => DeliveryRoute(id: id).push(context)),
           ),
@@ -712,12 +611,14 @@ class _V5AgreementActions extends ConsumerWidget {
         if ((agreement.recipientId ?? agreement.recipient?.id) == userId &&
             agreement.disbursementType == DisbursementType.oneTime &&
             agreement.currency == 'NGN' &&
+            agreement.status != AgreementStatus.disputed &&
             (funded || agreement.status == AgreementStatus.processingRelease || agreement.status == AgreementStatus.released))
           TextButton.icon(
             onPressed: () => guarded(() => showSplitPayouts(context, id)),
             icon: const Icon(Icons.call_split),
             label: Text(tr.splitPayouts),
           ),
+        if (rating?['available'] == true) RatePrompt(agreement: agreement),
         if (rating?['receivedStars'] case final int stars)
           Text(tr.dealReceivedRating(stars)),
         if (rating?['available'] == true || rating?['editable'] == true)
@@ -737,16 +638,116 @@ class _V5AgreementActions extends ConsumerWidget {
             icon: v5icons.PhosphorIcon(v5icons.PhosphorIconsRegular.receipt, size: 18),
             label: Text(tr.receipt),
           )),
+      ]);
+  }
+}
+
+
+/// The "what happens now" card on a paid goods deal: who has paid what, whose step it is, and the one button for it.
+class _NextStepCard extends StatelessWidget {
+  const _NextStepCard({required this.agreement, required this.isBuyer, required this.shipment, required this.onDelivery, this.quiet = false});
+  /// Another card on the page already has the main button, so this one's button is outlined.
+  final bool quiet;
+  final Agreement agreement;
+  final bool isBuyer;
+  final Shipment? shipment;
+  final VoidCallback onDelivery;
+
+  @override
+  Widget build(BuildContext context) {
+    final (String title, String body, String? cta, IconData icon) = nextStepCopy(agreement, isBuyer: isBuyer, shipment: shipment);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 38, height: 38,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+            child: Center(child: v5icons.PhosphorIcon(icon, size: 19, color: AppColors.secondary)),
+          ),
+          const Gap(12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.secondary)),
+            const Gap(4),
+            Text(body, style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.grey800)),
+          ])),
+        ]),
+        if (cta != null) ...[
+          const Gap(14),
+          SizedBox(
+            height: 46,
+            child: quiet
+                ? OutlinedButton(
+                    style: OutlinedButton.styleFrom(backgroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    onPressed: onDelivery,
+                    child: Text(cta, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  )
+                : FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.green1000,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              onPressed: onDelivery,
+              child: Text(cta, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ],
       ]),
     );
   }
 }
 
+/// The "what happens now" words for a paid goods deal, for this person and this way of delivering: a meetup is never
+/// "on its way", and only a courier Cleer books is "book the courier now". A rider or carrier price the seller entered
+/// says so. (title, body, button, icon)
+(String, String, String?, IconData) nextStepCopy(Agreement agreement, {required bool isBuyer, Shipment? shipment}) {
+  // A first name, or "the buyer" / "the seller" whole when there is no name (never just "the").
+  String first(String? name, String fallback) => name == null || name.trim().isEmpty ? fallback : name.trim().split(' ').first;
+  final buyer = first(agreement.senderName ?? agreement.sender?.firstName, tr.theBuyer);
+  final seller = first(agreement.recipientName ?? agreement.recipient?.firstName, tr.theSeller);
+  final s = shipment != null && (shipment.isActive || shipment.status == ShipmentStatus.delivered) ? shipment : null;
+  final kind = s?.kind;
+  final delivered = agreement.status == AgreementStatus.readyForRelease || s?.status == ShipmentStatus.delivered;
+  final meetup = kind == DeliveryKind.meetup;
+  final atPark = s?.status == ShipmentStatus.atPark;
+  final moving = s != null && const {ShipmentStatus.pickedUp, ShipmentStatus.inTransit, ShipmentStatus.outForDelivery, ShipmentStatus.atPark}.contains(s.status);
+  final arranged = s != null && !moving && !delivered;
+  final bus = kind == DeliveryKind.bus;
+  final see = bus ? tr.nextSeeBusButton : tr.nextSeeDeliveryButton;
+  if (isBuyer) {
+    if (delivered) return (tr.nextBuyerCheckTitle, tr.nextBuyerCheckBody(seller), tr.nextBuyerCheckButton, v5icons.PhosphorIconsFill.package);
+    if (meetup) return (tr.nextBuyerMeetTitle(seller), tr.nextBuyerMeetBody(seller), tr.nextSeeMeetupButton, v5icons.PhosphorIconsFill.handshake);
+    if (atPark) return (tr.nextBuyerAtParkTitle, tr.nextBuyerAtParkBody(s!.destinationPark ?? tr.busPark), see, v5icons.PhosphorIconsFill.bus);
+    if (moving && bus) return (tr.nextBuyerOnBusTitle, tr.nextBuyerOnBusBody(s.busCompany ?? tr.bus), see, v5icons.PhosphorIconsFill.bus);
+    if (moving) return (tr.nextBuyerOnWayTitle, tr.nextBuyerOnWayBody, tr.nextTrackButton, v5icons.PhosphorIconsFill.truck);
+    if (arranged) return (tr.nextBuyerArrangedTitle(seller), tr.nextBuyerArrangedBody, see, v5icons.PhosphorIconsFill.truck);
+    return (tr.nextBuyerPaidTitle(naira(agreement.amount)), tr.nextBuyerWaitBody(seller), tr.nextSeeDeliveryButton, v5icons.PhosphorIconsFill.lockSimple);
+  }
+  if (delivered) return (tr.nextSellerDeliveredTitle(buyer), tr.nextSellerOnWayBody(buyer), see, v5icons.PhosphorIconsFill.package);
+  if (meetup) return (tr.nextSellerMeetTitle(buyer), tr.nextSellerMeetBody(buyer), tr.nextSeeMeetupButton, v5icons.PhosphorIconsFill.handshake);
+  if (moving) return (tr.nextSellerOnWayTitle, tr.nextSellerOnWayBody(buyer), bus ? see : tr.nextTrackButton, bus ? v5icons.PhosphorIconsFill.bus : v5icons.PhosphorIconsFill.truck);
+  if (arranged) return (tr.nextSellerArrangedTitle, tr.nextSellerArrangedBody(buyer), see, v5icons.PhosphorIconsFill.truck);
+  return (tr.nextSellerPaidTitle(buyer, naira(agreement.amount)), nextSellerSendBody(agreement, buyer), tr.nextSellerSendButton, v5icons.PhosphorIconsFill.lockSimple);
+}
+
+/// What the seller is told to do with a paid order that hasn't gone yet, by how the buyer paid for delivery.
+String nextSellerSendBody(Agreement agreement, String buyer) {
+  final d = agreement.deliveryChoiceSummary;
+  final fee = (d?['fee'] as num?)?.toDouble() ?? agreement.deliveryFee ?? 0;
+  final self = d?['kind'] == 'SELF' || agreement.deliveryChoice == 'SELF';
+  final courier = d?['kind'] == 'COURIER' || agreement.deliveryChoice == 'COURIER' || (d == null && agreement.deliveryChoice == null && agreement.shopOrder);
+  if (fee <= 0) return tr.nextSellerSendBody(buyer);
+  if (self) return tr.nextSellerOwnRiderBody(buyer, naira(fee));
+  if (courier && d?['enteredBySeller'] == true) {
+    return agreement.shippedAbroad ? tr.nextSellerAbroadBody(buyer, naira(fee)) : tr.nextSellerOwnCourierBody(buyer, naira(fee));
+  }
+  if (courier) return tr.nextSellerCourierPaidBody(buyer);
+  return tr.nextSellerSendBody(buyer);
+}
 
 String _trackSummary(Shipment? s, {required bool isSeller}) {
   if (s == null || !s.isActive && s.status != ShipmentStatus.confirmed) return isSeller ? tr.detailsTrackSellerStart : tr.detailsTrackWaiting;
   final how = switch (s.method) {
-    DeliveryMethod.courier => s.provider == null || s.provider == 'mock' ? tr.courier : s.provider!,
+    DeliveryMethod.courier => s.kind == DeliveryKind.courierPractice ? tr.testCourier : s.courierLabel ?? tr.courier,
     DeliveryMethod.rider => s.riderName ?? tr.rider,
     DeliveryMethod.bus => s.busCompany ?? tr.bus,
     DeliveryMethod.meetup => s.meetupPlace?.name ?? tr.meetup,
@@ -756,15 +757,15 @@ String _trackSummary(Shipment? s, {required bool isSeller}) {
 
 /// Full-width row on the details screen that opens tracking or chat.
 class _DetailsLinkTile extends StatelessWidget {
-  const _DetailsLinkTile({required this.icon, required this.title, required this.subtitle, required this.onTap, this.dark = false, this.danger = false});
-  final bool dark, danger;
+  const _DetailsLinkTile({required this.icon, required this.title, required this.subtitle, required this.onTap});
+  static const dark = false, danger = false;
   final IconData icon;
   final String title, subtitle;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
-        color: dark ? const Color(0xFF030551) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: dark ? BorderSide.none : const BorderSide(color: Color(0xFFE2E3E4))),
+        color: dark ? AppColors.secondary : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: dark ? BorderSide.none : const BorderSide(color: AppColors.outline)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -774,38 +775,138 @@ class _DetailsLinkTile extends StatelessWidget {
               Container(
                 width: 38,
                 height: 38,
-                decoration: BoxDecoration(color: dark ? const Color(0x2460E491) : (danger ? const Color(0xFFFBEEF2) : const Color(0xFFEBF1FC)), borderRadius: BorderRadius.circular(12)),
-                child: Center(child: v5icons.PhosphorIcon(icon, size: 19, color: dark ? const Color(0xFF60E491) : (danger ? const Color(0xFF9F1B1D) : const Color(0xFF030551)))),
+                decoration: BoxDecoration(color: dark ? AppColors.primaryA14 : (danger ? AppColors.errorLight : AppColors.infoLight), borderRadius: BorderRadius.circular(12)),
+                child: Center(child: v5icons.PhosphorIcon(icon, size: 19, color: dark ? AppColors.primary : (danger ? AppColors.error : AppColors.secondary))),
               ),
               const Gap(12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: dark ? const Color(0xFFFAFAFA) : const Color(0xFF1C211C))),
+                  Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: dark ? AppColors.background : AppColors.grey1000)),
                   const Gap(1),
-                  Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.35, color: dark ? const Color(0xFFA3B1CC) : const Color(0xFF6D716D))),
+                  Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.35, color: dark ? AppColors.blue300 : AppColors.grey600)),
                 ]),
               ),
-              v5icons.PhosphorIcon(v5icons.PhosphorIconsBold.caretRight, size: 13, color: dark ? const Color(0xFF8799BB) : const Color(0xFFB3B5B3)),
+              v5icons.PhosphorIcon(v5icons.PhosphorIconsBold.caretRight, size: 13, color: dark ? AppColors.blue400 : AppColors.grey300),
             ]),
           ),
         ),
       );
 }
 
-/// Status pill colours on the navy header, as in the prototype.
-(Color, Color) _darkPill(AgreementStatus s) => switch (s) {
-      AgreementStatus.draft || AgreementStatus.awaitingRecipient || AgreementStatus.awaitingFunding => (const Color(0x33EBDBC7), const Color(0xFFEBDBC7)),
-      AgreementStatus.disputed => (const Color(0x2EFBEEF2), const Color(0xFFF7C9D2)),
-      AgreementStatus.released => (const Color(0x2E60E491), const Color(0xFF80EAA8)),
-      AgreementStatus.cancelled || AgreementStatus.rejected => (const Color(0x1FFAFAFA), const Color(0xFFE2E3E4)),
-      _ => (const Color(0x2E62AFFF), const Color(0xFFC0DFFF)),
+/// The top of the deal page: status, the amount in large navy text, what it is for, and who pays whom (with the other
+/// person's Cleer record). Light, with no picture behind it.
+/// Puts [gap] above its child, but only when the child has something to show: a child that lays out to no height
+/// (a card with nothing to say in this state) takes no room, so empty blocks never stack up into a blank band.
+class _GapAbove extends SingleChildRenderObjectWidget {
+  const _GapAbove({required Widget super.child});
+  static const double gap = 16;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderGapAbove();
+}
+
+class _RenderGapAbove extends RenderShiftedBox {
+  _RenderGapAbove() : super(null);
+
+  @override
+  void performLayout() {
+    final c = child!;
+    c.layout(constraints.copyWith(minHeight: 0, maxHeight: constraints.maxHeight.isFinite ? (constraints.maxHeight - _GapAbove.gap).clamp(0.0, double.infinity) : double.infinity), parentUsesSize: true);
+    final shown = c.size.height > 0;
+    (c.parentData! as BoxParentData).offset = Offset(0, shown ? _GapAbove.gap : 0);
+    size = constraints.constrain(Size(c.size.width, shown ? c.size.height + _GapAbove.gap : 0));
+  }
+}
+
+class _DealHeader extends StatelessWidget {
+  const _DealHeader({required this.agreement, required this.user});
+  final Agreement agreement;
+  final User? user;
+
+  @override
+  Widget build(BuildContext context) {
+    final me = user?.id;
+    final iAmBuyer = (agreement.senderId ?? agreement.sender?.id) == me;
+    final otherName = agreement.counterpartyName(user);
+    String initialsOf(Iterable<String?> parts) =>
+        parts.where((x) => x != null && x.isNotEmpty).take(2).map((x) => x![0].toUpperCase()).join();
+    String ini(User? u) => initialsOf([u?.firstName, u?.lastName]);
+    // The other person's account record isn't sent to the app (privacy), so their initials come from the name on the deal.
+    final otherInitials = initialsOf(otherName.split(' '));
+    final pill = _lightPill(agreement.status);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Gap(4),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(color: pill.$1, borderRadius: BorderRadius.circular(20)),
+          child: Text(
+            tr.statusDotCategory(agreement.getStatusText(context, me: me), _sentence(agreement.category.label)),
+            style: TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w500, color: pill.$2),
+          ),
+        ),
+        const Gap(8),
+        Text(
+          naira(agreement.amount),
+          style: context.typo.headlineMedium.copyWith(color: AppColors.secondary, fontSize: 36),
+        ),
+        const Gap(2),
+        Text(agreement.description,
+            style: context.typo.bodyMedium.copyWith(color: AppColors.grey700), maxLines: 1, overflow: TextOverflow.ellipsis),
+        const Gap(12),
+        Row(children: [
+          SizedBox(
+            width: 52,
+            height: 30,
+            child: Stack(children: [
+              CircleAvatar(
+                radius: 15,
+                backgroundColor: AppColors.primaryBlueLight,
+                child: Text(ini(user), style: context.typo.labelSmall.copyWith(color: AppColors.secondary, fontSize: 11)),
+              ),
+              Positioned(
+                left: 22,
+                child: CircleAvatar(
+                  radius: 15,
+                  backgroundColor: AppColors.green400,
+                  child: Text(otherInitials, style: context.typo.labelSmall.copyWith(color: AppColors.green1000, fontSize: 11)),
+                ),
+              ),
+            ]),
+          ),
+          const Gap(8),
+          Expanded(
+            child: Text(
+              agreement.status == AgreementStatus.released
+                  ? (iAmBuyer ? tr.youPaidName(otherName) : tr.namePaidYou(otherName))
+                  : (iAmBuyer ? tr.youPayName(otherName) : tr.namePaysYou(otherName)),
+              style: context.typo.bodySmall.copyWith(color: AppColors.grey800),
+            ),
+          ),
+          if (agreement.id != null) _TrustChip(agreementId: agreement.id!, name: otherName.split(' ').first),
+        ]),
+        const Gap(12),
+        const Divider(height: 1, color: AppColors.border),
+      ],
+    );
+  }
+}
+
+/// Status pill colours on the light header.
+(Color, Color) _lightPill(AgreementStatus s) => switch (s) {
+      AgreementStatus.draft || AgreementStatus.awaitingRecipient || AgreementStatus.awaitingFunding => (AppColors.amberTint, AppColors.amberText),
+      AgreementStatus.disputed => (AppColors.errorLight, AppColors.error),
+      AgreementStatus.released => (AppColors.successLight, AppColors.success),
+      AgreementStatus.cancelled || AgreementStatus.rejected => (AppColors.grayComponent, AppColors.grey800),
+      _ => (AppColors.infoLight, AppColors.secondary),
     };
 
 String _sentence(String label) => label.isEmpty ? label : label[0] + label.substring(1).toLowerCase();
 
 /// The other party's public Cleer record: completed deals, disputes lost, ID check. Hidden if it can't be loaded.
 final counterpartyRecordProvider = FutureProvider.autoDispose.family<Map<String, dynamic>?, String>((ref, agreementId) async {
-  if (ref.watch(guestModeProvider)) return {'found': true, 'trustScore': 88, 'completedCount': 14, 'lostDisputes': 0, 'verified': true, 'memberSince': '2025-11-02'};
+  if (ref.watch(guestModeProvider)) return {'found': true, 'trustScore': 88, 'completedCount': 14, 'lostDisputes': 0, 'verified': true, 'memberSince': '2025-11-02', 'rating': 4.8, 'ratings': 12};
   try {
     final r = await runGrowth(ref.watch(growthRepositoryProvider), 'counterpartyRecord', {'agreementId': agreementId});
     return r is Map && r['found'] == true ? Map<String, dynamic>.from(r) : null;
@@ -824,14 +925,23 @@ class _TrustChip extends ConsumerWidget {
     final deals = (r['completedCount'] as num?)?.toInt() ?? 0;
     final lost = (r['lostDisputes'] as num?)?.toInt() ?? 0;
     final verified = r['verified'] == true;
+    // Star rating like a ride app: shown from 3 ratings on (the server sends null below that).
+    final stars = (r['rating'] as num?)?.toDouble();
+    final ratings = (r['ratings'] as num?)?.toInt() ?? 0;
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const v5icons.PhosphorIcon(v5icons.PhosphorIconsDuotone.shootingStar, size: 13, color: Color(0xFF60E491)),
+          const v5icons.PhosphorIcon(v5icons.PhosphorIconsDuotone.shootingStar, size: 13, color: AppColors.success),
           const Gap(3),
-          Text('${r['trustScore']}', style: const TextStyle(fontSize: 12, height: 1.3, color: Color(0xFF60E491))),
+          Text('${r['trustScore']}', style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.success)),
+          if (stars != null) ...[
+            const Gap(8),
+            const v5icons.PhosphorIcon(v5icons.PhosphorIconsFill.star, size: 13, color: AppColors.amberBright),
+            const Gap(2),
+            Text('${stars.toStringAsFixed(1)} ($ratings)', key: const ValueKey('counterparty-rating'), style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.grey800)),
+          ],
         ]),
       ),
       onTap: () => showModalBottomSheet<void>(
@@ -843,12 +953,14 @@ class _TrustChip extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(tr.detailsRecordOf(name), style: c.typo.titleMedium),
-              if (r['memberSince'] != null) Text(tr.bizCheckSince('${r['memberSince']}'), style: c.typo.bodySmall.copyWith(color: c.color.grey600)),
+              if (DateTime.tryParse('${r['memberSince']}') case final since?) Text(tr.recordSinceMonth(DateFormat.yMMMM().format(since)), style: c.typo.bodySmall.copyWith(color: c.color.grey600)),
               const Gap(12),
-              KitStats(items: [('$deals', tr.bizCheckDeals), ('$lost', tr.bizCheckLost), (r['trustScore'] == null ? '–' : '${r['trustScore']}', tr.bizCheckTrust)]),
+              KitStats(items: [('$deals', tr.recordDeals), ('$lost', tr.recordLost), (r['trustScore'] == null ? '–' : '${r['trustScore']}', tr.recordTrust),
+                (stars == null ? '–' : '★ ${stars.toStringAsFixed(1)}', tr.bizCheckRating)]),
               const Gap(10),
               KitBanner(
-                tone: lost > 0 ? KitTone.warn : KitTone.good,
+                // Green only when their ID is checked and they have lost no disputes.
+                tone: lost > 0 ? KitTone.warn : verified ? KitTone.good : KitTone.info,
                 text: verified ? tr.detailsRecordVerifiedNote : tr.detailsRecordUnverifiedNote,
               ),
             ]),
@@ -862,8 +974,10 @@ class _TrustChip extends ConsumerWidget {
 
 /// The prototype's timeline: done steps in green, the current one ringed in navy, later ones grey.
 class _ProtoTimeline extends StatelessWidget {
-  const _ProtoTimeline({required this.agreement, required this.history, required this.me});
+  const _ProtoTimeline({required this.agreement, required this.history, required this.me, this.meetup = false});
   final Agreement agreement;
+  /// Handed over in person: nothing is "on the way".
+  final bool meetup;
   final List<StatusHistory> history;
   final User? me;
 
@@ -898,12 +1012,12 @@ class _ProtoTimeline extends StatelessWidget {
     if (reached < 0) {
       reached = history.map((h) => order.indexWhere((o) => o.name.toUpperCase() == h.newStatus.replaceAll('_', '').toUpperCase())).fold<int>(st == AgreementStatus.disputed ? 5 : 1, (a, b) => b > a ? b : a);
     }
-    final amount = NumberFormat.currency(locale: 'en_NG', symbol: '₦', decimalDigits: 0).format(agreement.amount);
+    final amount = naira(agreement.amount);
     // (title, meta, stage index at which the step is done)
     final steps = <(String, String, int)>[
       (reached >= 2 ? tr.tlAccepted : tr.tlAcceptWaiting(other), at(['AWAITING_FUNDING', 'FUNDED']) ?? '', 2),
       (reached >= 3 ? tr.tlFunded : tr.tlFundWaiting, reached >= 3 ? [amount, at(['FUNDED'])].whereType<String>().join(' · ') : '', 3),
-      (goods ? tr.tlOnTheWay : tr.tlWorkInProgress, at(['IN_PROGRESS', 'READY_FOR_RELEASE']) ?? '', 5),
+      (goods ? (meetup ? tr.tlMeetHandOver : tr.tlOnTheWay) : tr.tlWorkInProgress, at(['IN_PROGRESS', 'READY_FOR_RELEASE']) ?? '', 5),
       (goods ? tr.tlConfirmItem : tr.tlApproveWork, isBuyer ? tr.tlWaitingOnYou : tr.tlWaitingOn(other), 6),
       (seller == null ? tr.tlReleasedToYou : tr.tlReleasedTo(seller), at(['RELEASED']) ?? tr.tlToVerifiedBank, 7),
     ];
@@ -915,7 +1029,7 @@ class _ProtoTimeline extends StatelessWidget {
     if (st == AgreementStatus.disputed) rows.insert(current < 0 ? rows.length : current, (tr.tlIssue, tr.tlIssueSub, 3));
     if (closed) rows.insert(current < 0 ? rows.length : current, (tr.tlCancelled, at(['CANCELLED', 'REJECTED']) ?? '', 3));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(tr.tlTitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFF424742))),
+      Text(tr.tlTitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey800)),
       const Gap(12),
       for (final (i, r) in rows.indexed)
         IntrinsicHeight(
@@ -928,19 +1042,19 @@ class _ProtoTimeline extends StatelessWidget {
                   height: 22,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: switch (r.$3) { 0 => const Color(0xFF005833), 3 => const Color(0xFF9F1B1D), _ => Colors.white },
-                    border: switch (r.$3) { 1 => Border.all(color: const Color(0xFF030551), width: 2), 2 => Border.all(color: const Color(0xFFE2E3E4), width: 2), _ => null },
+                    color: switch (r.$3) { 0 => AppColors.success, 3 => AppColors.error, _ => Colors.white },
+                    border: switch (r.$3) { 1 => Border.all(color: AppColors.secondary, width: 2), 2 => Border.all(color: AppColors.outline, width: 2), _ => null },
                   ),
                   child: Center(
                     child: switch (r.$3) {
                       0 => const v5icons.PhosphorIcon(v5icons.PhosphorIconsBold.check, size: 12, color: Colors.white),
                       3 => const v5icons.PhosphorIcon(v5icons.PhosphorIconsBold.warning, size: 12, color: Colors.white),
-                      1 => Container(width: 10, height: 10, decoration: const BoxDecoration(color: Color(0xFF030551), shape: BoxShape.circle)),
+                      1 => Container(width: 10, height: 10, decoration: const BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle)),
                       _ => const SizedBox.shrink(),
                     },
                   ),
                 ),
-                if (i < rows.length - 1) Expanded(child: Container(width: 2, constraints: const BoxConstraints(minHeight: 14), color: r.$3 == 0 ? const Color(0xFF80EAA8) : const Color(0xFFE2E3E4))),
+                if (i < rows.length - 1) Expanded(child: Container(width: 2, constraints: const BoxConstraints(minHeight: 14), color: r.$3 == 0 ? AppColors.green400 : AppColors.outline)),
               ]),
             ),
             const Gap(12),
@@ -948,8 +1062,8 @@ class _ProtoTimeline extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.only(bottom: i < rows.length - 1 ? 14 : 0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r.$1, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: switch (r.$3) { 1 => const Color(0xFF030551), 2 => const Color(0xFF9B9E9B), 3 => const Color(0xFF9F1B1D), _ => const Color(0xFF1C211C) })),
-                  if (r.$2.isNotEmpty) ...[const Gap(1), Text(r.$2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.3, color: Color(0xFF6D716D)))],
+                  Text(r.$1, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: switch (r.$3) { 1 => AppColors.secondary, 2 => AppColors.grey400, 3 => AppColors.error, _ => AppColors.grey1000 })),
+                  if (r.$2.isNotEmpty) ...[const Gap(1), Text(r.$2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.3, color: AppColors.grey600))],
                 ]),
               ),
             ),
@@ -957,4 +1071,75 @@ class _ProtoTimeline extends StatelessWidget {
         ),
     ]);
   }
+}
+
+/// Payment state for the details table, or null when the deal is closed without a release: a cancelled or
+/// declined deal may or may not have been paid, so the timeline above says what happened to the money.
+String? paymentStatusText(AppLocalizations l10n, AgreementStatus status) => switch (status) {
+      AgreementStatus.draft || AgreementStatus.awaitingRecipient || AgreementStatus.awaitingFunding => l10n.notYetPaid,
+      AgreementStatus.funded || AgreementStatus.inProgress || AgreementStatus.readyForRelease || AgreementStatus.disputed => l10n.paidFundsHeld,
+      AgreementStatus.processingRelease => l10n.paidReleaseInProgress,
+      AgreementStatus.released => l10n.paidFundsReleased,
+      AgreementStatus.cancelled || AgreementStatus.rejected => null,
+    };
+
+
+/// Runs a link's `action` / `tab` once, by opening exactly what the screen's own button opens. If the step isn't
+/// available for this deal and person, nothing happens: the screen already shows the deal's state.
+class _LinkActionRunner extends ConsumerStatefulWidget {
+  const _LinkActionRunner({required this.agreement, required this.userId, required this.action, required this.tab, required this.visit});
+  final Agreement agreement;
+  final String? userId;
+  final String? action;
+  final String? tab;
+  final String visit;
+
+  /// Visits already handled, so a rebuild (or returning from the opened sheet) never opens it again.
+  static final handled = <String>{};
+
+  @override
+  ConsumerState<_LinkActionRunner> createState() => _LinkActionRunnerState();
+}
+
+/// What a link may open for this deal and person, or null. Kept separate so it can be tested without the screen.
+@visibleForTesting
+String? linkStep(Agreement a, String? userId, String? action, String? tab) {
+  final id = a.id;
+  if (id == null || userId == null || !(a.participants?.contains(userId) ?? false)) return null;
+  final isBuyer = (a.senderId ?? a.sender?.id) == userId;
+  const funded = [AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease, AgreementStatus.disputed];
+  switch (action) {
+    case 'pay':
+      if (isBuyer && a.status == AgreementStatus.awaitingFunding) return 'pay';
+    case 'release':
+      final milestoneReady = a.disbursementType == DisbursementType.milestones && a.activeMilestoneStatus == 'READY_FOR_RELEASE';
+      if (isBuyer && (a.status == AgreementStatus.readyForRelease || milestoneReady)) return 'release';
+    case 'receipt':
+      if (funded.contains(a.status) || const [AgreementStatus.released, AgreementStatus.cancelled, AgreementStatus.rejected].contains(a.status)) return 'receipt';
+  }
+  if (tab == 'delivery' && a.category == AgreementCategory.physicalGoods && funded.contains(a.status)) return 'delivery';
+  return null;
+}
+
+class _LinkActionRunnerState extends ConsumerState<_LinkActionRunner> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+  }
+
+  void _run() {
+    if (!mounted || _LinkActionRunner.handled.contains(widget.visit)) return;
+    _LinkActionRunner.handled.add(widget.visit);
+    final a = widget.agreement;
+    switch (linkStep(a, widget.userId, widget.action, widget.tab)) {
+      case 'pay': openPayIntoEscrow(context, a);
+      case 'release': ReleaseFundsBottomSheet.show(context, agreement: a);
+      case 'receipt': ReceiptRoute(id: a.id!, counterparty: a.counterpartyName(ref.read(userProfileProvider).value)).push(context);
+      case 'delivery': DeliveryRoute(id: a.id!).push(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

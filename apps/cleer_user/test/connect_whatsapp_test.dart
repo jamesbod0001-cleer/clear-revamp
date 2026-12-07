@@ -1,0 +1,114 @@
+import 'dart:async';
+
+import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer/ui/auth/auth_state.dart';
+import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:cleer_core/cleer_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:result_dart/result_dart.dart';
+
+import 'screenshots/harness.dart';
+
+class _Profile extends UserProfile {
+  @override
+  User? build() => null;
+}
+
+class _SignedIn extends AuthUseCase {
+  @override
+  FutureOr<AuthState> build() => const AuthState.signedIn(identity: null);
+}
+
+class _SignedOut extends AuthUseCase {
+  @override
+  FutureOr<AuthState> build() => const AuthState.signedOut();
+}
+
+class _WhatsApp extends Fake implements GrowthRepository {
+  _WhatsApp({this.expired = false, this.status = const {'linked': false}});
+  final bool expired;
+  final Map<String, dynamic> status;
+  final calls = <String, Map<String, dynamic>>{};
+
+  @override
+  Future<ResultDart<Object, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]) async {
+    calls[action] = payload;
+    switch (action) {
+      case 'whatsAppLinkPreview':
+        if (expired) return const Failure(DataFailure.unknown(code: 'NOT_AVAILABLE', message: 'This link is no longer available.'));
+        return const Success({'maskedNumber': '+234 80•• ••• 4567', 'matchesVerifiedPhone': true, 'alreadyLinkedToYou': false});
+      case 'whatsAppStatus':
+        return Success(status);
+      case 'linkWhatsApp':
+        return const Success({'linked': true, 'maskedNumber': '+234 80•• ••• 4567'});
+      default:
+        throw StateError('Unexpected action $action');
+    }
+  }
+}
+
+void main() {
+  testWidgets('a signed-in customer connects the WhatsApp number from the link', (tester) async {
+    final repo = _WhatsApp();
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'tok123'), overrides: [
+      userProfileProvider.overrideWith(_Profile.new),
+      authUseCaseProvider.overrideWith(_SignedIn.new),
+      growthRepositoryProvider.overrideWithValue(repo),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Connect WhatsApp +234 80•• ••• 4567 to your Cleer account?'), findsOneWidget);
+    expect(find.text('This is your verified number.'), findsOneWidget);
+    expect(find.text('Not me'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('whatsapp-connect')));
+    await tester.pumpAndSettle();
+    expect(repo.calls['linkWhatsApp'], {'token': 'tok123'});
+    expect(find.text('Connected. Go back to WhatsApp to continue.'), findsOneWidget);
+  });
+
+  testWidgets('an expired link says how to get a new one', (tester) async {
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'old'), overrides: [
+      userProfileProvider.overrideWith(_Profile.new),
+      authUseCaseProvider.overrideWith(_SignedIn.new),
+      growthRepositoryProvider.overrideWithValue(_WhatsApp(expired: true)),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('This link has expired. Send any message to Cleer on WhatsApp to get a new one.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('whatsapp-connect')), findsNothing);
+  });
+
+  testWidgets('a signed-out visitor is asked to sign in first and nothing is connected', (tester) async {
+    final repo = _WhatsApp();
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'tok123'), overrides: [
+      userProfileProvider.overrideWith(_Profile.new),
+      authUseCaseProvider.overrideWith(_SignedOut.new),
+      growthRepositoryProvider.overrideWithValue(repo),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-sign-in')), findsOneWidget);
+    expect(repo.calls, isEmpty);
+  });
+
+  testWidgets('settings invite a customer who is not connected to open the chat, and show the number once connected', (tester) async {
+    Future<void> show(Map<String, dynamic> status) => pumpScreen(tester, const Scaffold(body: SingleChildScrollView(child: WhatsAppConnectionTile())),
+        overrides: [growthRepositoryProvider.overrideWithValue(_WhatsApp(status: status))]);
+    await show({'linked': false, 'chatNumber': '2348140779765'});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('whatsapp-open-chat')), findsOneWidget);
+    expect(find.text('Check your deals in one tap'), findsOneWidget);
+
+    await show({'linked': true, 'maskedNumber': '+234 80•• ••• 4567', 'chatNumber': '2348140779765'});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-hero')), findsNothing);
+    expect(find.text('Connected · +234 80•• ••• 4567'), findsOneWidget);
+
+    // Where Cleer's number isn't set (e.g. before WhatsApp launches there), the plain row stays and no button shows.
+    await show({'linked': false});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-open-chat')), findsNothing);
+  });
+}

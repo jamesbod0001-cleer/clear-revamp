@@ -16,16 +16,17 @@ class _Accepted extends AcceptAgreementViewModel {
    agreementPreview: AgreementPreview(shortCode:code, amount:accepted.amount,currency:accepted.currency,disbursementType:accepted.disbursementType,category:accepted.category,description:accepted.description,initiatorRole:accepted.initiatorRole,status:accepted.status));
 }
 void main(){
- testWidgets('View agreement leaves acceptance success and opens the details route', (tester) async {
+ testWidgets('View deal leaves acceptance success and opens the details route', (tester) async {
   await pumpScreen(tester,const Scaffold(body:SuccessStep(shortCode:'TEST-CODE-1234')),
     overrides:[acceptAgreementViewModelProvider('TEST-CODE-1234').overrideWith(_Accepted.new)],
     extraRoutes:[GoRoute(path:AgreementDetailsRoute(id:accepted.id!).location,builder:(_,_)=>const Scaffold(body:Text('Agreement detail destination')))]);
   await tester.pumpAndSettle();
-  expect(find.text('Agreement accepted'),findsOneWidget);
-  expect(find.textContaining('payment is confirmed'),findsOneWidget);
-  await tester.tap(find.text('View Agreement'));
+  // A seller who accepted a buyer's offer is told the buyer will pay, and not to send before it's paid.
+  expect(find.text('Offer accepted'),findsOneWidget);
+  expect(find.textContaining('has been told to pay'),findsOneWidget);
+  await tester.tap(find.text('View deal'));
   await tester.pumpAndSettle();
   expect(find.text('Agreement detail destination'),findsOneWidget);
-  expect(find.text('Agreement accepted'),findsNothing);
+  expect(find.text('Offer accepted'),findsNothing);
  });
 }

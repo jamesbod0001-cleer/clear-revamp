@@ -4,7 +4,6 @@ import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'dart:async';
 
-import 'package:amplify_flutter/amplify_flutter.dart' hide XFile;
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/use_cases/storage/storage_use_case.dart';
 import 'package:cleer_api/cleer_api.dart';
@@ -89,27 +88,67 @@ extension ProofUpload on WidgetRef {
 // ---------------- Delivery ----------------
 /// The separate escrow for a rider's fee. Only the person who ordered the rider receives it.
 class RiderPayment {
-  const RiderPayment({required this.id, required this.amount, required this.status});
+  const RiderPayment({required this.id, required this.amount, required this.status, this.waitingForRiderBank = false});
   final String id;
+  /// Delivered, but the rider hasn't added the bank their fee goes to yet (they do it after delivery).
+  final bool waitingForRiderBank;
   final double amount;
   final String status;
   bool get awaitingRider => status == 'AWAITING_RECIPIENT';
   bool get awaitingFunding => status == 'AWAITING_FUNDING';
+  bool get paid => status == 'FUNDED' || status == 'IN_PROGRESS';
   static RiderPayment? fromJson(Object? json) {
     if (json is! Map) return null;
     final id = json['id'], amount = json['amount'], status = json['status'];
     if (id is! String || amount is! num || status is! String) return null;
-    return RiderPayment(id: id, amount: amount.toDouble(), status: status);
+    return RiderPayment(id: id, amount: amount.toDouble(), status: status, waitingForRiderBank: json['waitingForRiderBank'] == true);
   }
 }
 
 class DeliveryState {
-  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false});
+  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false, this.topUp, this.paidDeliveryFee, this.actions, this.courierName, this.agreementStatus, this.sellerPayment, this.sellerPaymentUsed = false, this.sellerPaidTotal = 0, this.buyerAddress, this.deliveryArea, this.bookingPending = false, this.addressHeld, this.pickupCode, this.cancelRequested = false, this.releaseHeld = false, this.shopPickup});
+  /// For shop staff only: the shop's own pickup address, filled in for a rider instead of one saved on their account.
+  final String? shopPickup;
+  /// The deal's money is held for a check (a dispute, a report, a review): it is not on its way to the seller yet.
+  final bool releaseHeld;
+  /// A courier booking Cleer could not confirm is being checked by staff: nobody books or sets up anything meanwhile.
+  final bool bookingPending;
+  /// Whether Cleer holds the buyer's address (so the forms don't ask for it). Null when the server did not say.
+  final bool? addressHeld;
+  /// The seller's 4-digit pickup code for their rider, only ever given to the seller (or their shop staff) before pickup.
+  final String? pickupCode;
+  /// The seller already asked Cleer to cancel the courier booking.
+  final bool cancelRequested;
+  /// The buyer's address, given to the seller only once paid and only when the seller carries it themselves (by hand,
+  /// or abroad with a carrier they book). Null otherwise: a Cleer-booked courier gets it from the server.
+  final Map<String, dynamic>? buyerAddress;
+  /// Where it is going as both sides may see it: a state, or city and country.
+  final String? deliveryArea;
+  /// The seller's own payment for courier cost above what the buyer paid. Cleer never books a courier on credit.
+  final RiderPayment? sellerPayment;
+  final bool sellerPaymentUsed;
+  /// What the seller has paid towards a courier and not used yet.
+  /// Everything the seller paid towards the courier and hasn't used yet (a second payment covers only a further rise).
+  final double sellerPaidTotal;
+  double get sellerPaidUnused => sellerPaymentUsed ? 0 : sellerPaidTotal > 0 ? sellerPaidTotal : (sellerPayment != null && sellerPayment!.paid ? sellerPayment!.amount : 0);
+  /// The deal's status as the server saw it with these steps (for example DISPUTED).
+  final String? agreementStatus;
+  bool get disputed => agreementStatus == 'DISPUTED';
+  /// The steps the server allows this person to take now. The screen draws its buttons from this and nothing else,
+  /// so it never offers a step the server would refuse. Null when the server did not say: the screen is read-only.
+  final Set<String>? actions;
+  bool can(String action) => actions?.contains(action) ?? false;
+  /// The courier's name for people ("Fez Delivery"), never an internal id.
+  final String? courierName;
+  /// What the buyer paid for a courier and is still held for one. Null when the server did not say.
+  final double? paidDeliveryFee;
+  /// An extra amount the seller asked the buyer to add for delivery after courier prices rose.
+  final RiderPayment? topUp;
   final Shipment? shipment;
   final List<DeliveryEvent> events;
   final RiderPayment? riderPayment;
   final bool canExtendInspection;
-  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection);
+  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection, topUp: topUp, paidDeliveryFee: paidDeliveryFee, actions: actions, courierName: courierName, agreementStatus: agreementStatus, sellerPayment: sellerPayment, sellerPaymentUsed: sellerPaymentUsed, sellerPaidTotal: sellerPaidTotal, buyerAddress: buyerAddress, deliveryArea: deliveryArea, bookingPending: bookingPending, addressHeld: addressHeld, pickupCode: pickupCode, cancelRequested: cancelRequested, releaseHeld: releaseHeld, shopPickup: shopPickup);
 }
 
 @riverpod
@@ -117,14 +156,14 @@ class AgreementDelivery extends _$AgreementDelivery {
   LiveRefreshController? _refresh;
   @override
   Future<DeliveryState> build(String agreementId) async {
-    if (ref.watch(guestModeProvider)) return DeliveryState(shipment: SampleData.shipment(agreementId), events: SampleData.deliveryEvents);
+    if (ref.watch(guestModeProvider)) return DeliveryState(shipment: SampleData.shipment(agreementId), events: SampleData.deliveryEvents, actions: SampleData.shipmentBuyerActions, courierName: 'GIG Logistics');
     final repo = ref.watch(deliveryRepositoryProvider);
     final initial = await _load(agreementId);
     if (!ref.mounted) return initial;
     final refresh = _refresh = attachLiveRefresh(ref, () async {
       final value = await _load(agreementId);
       if (ref.mounted) state = AsyncData(value);
-    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     final subscriptions = [
       repo.observeShipment(agreementId).listen((_) => refresh.notify(), onError: (_) => refresh.notify()),
       repo.observeEvents(agreementId).listen((_) => refresh.notify(), onError: (_) => refresh.notify()),
@@ -137,7 +176,23 @@ class AgreementDelivery extends _$AgreementDelivery {
     return DeliveryState(shipment: m['shipment'] == null ? null : Shipment.fromJson(Map<String, dynamic>.from(m['shipment'])),
       events: ((m['events'] as List?) ?? []).map((e) => DeliveryEvent.fromJson(Map<String, dynamic>.from(e))).toList()..sort((a, b) => a.occurredAt.compareTo(b.occurredAt)),
       riderPayment: RiderPayment.fromJson(m['riderPayment']),
-      canExtendInspection: m['canExtendInspection'] == true);
+      topUp: RiderPayment.fromJson(m['deliveryTopUp']),
+      paidDeliveryFee: (m['paidDeliveryFee'] as num?)?.toDouble(),
+      canExtendInspection: m['canExtendInspection'] == true,
+      actions: m['actions'] is List ? {for (final a in m['actions'] as List) if (a is String) a} : null,
+      courierName: m['courierName'] as String?,
+      agreementStatus: m['agreementStatus'] as String?,
+      sellerPayment: RiderPayment.fromJson(m['sellerPayment']),
+      sellerPaymentUsed: (m['sellerPayment'] as Map?)?['used'] == true,
+      sellerPaidTotal: ((m['sellerPayment'] as Map?)?['paidTotal'] as num?)?.toDouble() ?? 0,
+      buyerAddress: m['buyerAddress'] is Map ? Map<String, dynamic>.from(m['buyerAddress'] as Map) : null,
+      deliveryArea: m['deliveryArea'] as String?,
+      bookingPending: m['bookingPending'] == true,
+      addressHeld: m['addressHeld'] is bool ? m['addressHeld'] as bool : null,
+      pickupCode: m['pickupCode'] as String?,
+      cancelRequested: m['cancelRequested'] == true,
+      releaseHeld: m['releaseHeld'] == true,
+      shopPickup: m['shopPickup'] as String?);
   }
   Future<Map<String, dynamic>> run(String action, [Map<String, dynamic> payload = const {}]) async {
     final out = (await ref.read(deliveryRepositoryProvider).action(agreementId, action, payload)).getOrThrow();
@@ -164,7 +219,7 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
     _refresh = attachLiveRefresh(ref, () async {
       final value = await _load();
       if (ref.mounted) state = AsyncData(value);
-    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     return initial;
   }
   Future<DisputeView> _load() async {
@@ -175,10 +230,11 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
     final msgs = (await repo.messages(d.id)).getOrThrow();
     return DisputeView(dispute: d, evidence: ev, messages: msgs);
   }
-  Future<void> run(String action, Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> run(String action, Map<String, dynamic> payload) async {
     final id = action == 'open' ? 'new' : state.value!.dispute!.id;
-    (await ref.read(disputeCaseRepositoryProvider).action(id, action, action == 'open' ? {...payload, 'agreementId': agreementId} : payload)).getOrThrow();
+    final result = (await ref.read(disputeCaseRepositoryProvider).action(id, action, action == 'open' ? {...payload, 'agreementId': agreementId} : payload)).getOrThrow();
     if (ref.mounted) await _refresh?.request();
+    return result;
   }
 }
 
@@ -208,7 +264,7 @@ class AgreementChat extends _$AgreementChat {
     final refresh = _refresh = attachLiveRefresh(ref, () async {
       final messages = (await repo.messages(agreementId)).getOrThrow();
       if (ref.mounted) state = AsyncData(messages);
-    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted) state = AsyncError(e, st); });
+    }, agreementId: agreementId, onError: (e, st) { if (ref.mounted && !state.hasValue) state = AsyncError(e, st); });
     final sub = repo.observe(agreementId).listen((_) => refresh.notify(), onError: (_) => refresh.notify());
     ref.onDispose(sub.cancel);
     return initial;

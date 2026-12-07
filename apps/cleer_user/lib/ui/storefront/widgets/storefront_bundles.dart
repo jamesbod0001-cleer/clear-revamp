@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// How a bundle reads on a shop page: what's inside, how many can still be bought, and the saving.
 class BundleView {
@@ -84,9 +85,9 @@ class BundleEditorSheet extends HookConsumerWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr.bundleEditorTitle, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Color(0xFF1C211C))),
+          Text(tr.bundleEditorTitle, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
           const Gap(4),
-          Text(tr.bundleEditorHelp, style: const TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF6D716D))),
+          Text(tr.bundleEditorHelp, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey600)),
           const Gap(12),
           if (eligible.length < 2) Text(tr.bundleNoItems)
           else ...[
@@ -112,10 +113,10 @@ class BundleEditorSheet extends HookConsumerWidget {
             const Gap(8),
             TextField(controller: price, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: InputDecoration(labelText: tr.bundlePrice)),
             const Gap(8),
-            Text(count < 2 || count > 5 ? tr.bundleNeedItems : tr.bundleTotal(naira(total)), style: const TextStyle(fontSize: 12, color: Color(0xFF6D716D))),
+            Text(count < 2 || count > 5 ? tr.bundleNeedItems : tr.bundleTotal(naira(total)), style: const TextStyle(fontSize: 12, color: AppColors.grey600)),
             if (count >= 2 && p > 0)
               Text(p < total ? tr.bundleSaving(naira(total - p)) : tr.bundlePriceTooHigh,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p < total ? const Color(0xFF005833) : const Color(0xFF9F1B1D))),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p < total ? AppColors.success : AppColors.error)),
             const Gap(12),
             KitPrimaryButton(label: tr.bundleSaveButton, navy: true, onPressed: valid && !saving.value ? save : null),
           ],

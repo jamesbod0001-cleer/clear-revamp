@@ -3,14 +3,16 @@ import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
-/// Shown after the last onboarding slide, or from "Look around without an account".
-/// Route: PreviewRoute (/preview), public.
+/// The intro to look-around (guest) mode. Route: PreviewRoute (/preview).
+/// Nothing links here at present and the router does not list /preview as public, so a signed-out visitor is sent to
+/// onboarding and a signed-in one to Home. Whether look-around mode ships again is an open product decision.
 class PreviewIntroScreen extends ConsumerWidget {
   const PreviewIntroScreen({super.key});
 
@@ -29,7 +31,7 @@ class PreviewIntroScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                IconButton(onPressed: () => context.pop(), icon: PhosphorIcon(PhosphorIconsRegular.arrowLeft, color: Colors.white)),
+                IconButton(onPressed: () => context.canPop() ? context.pop() : context.go('/onboarding'), icon: PhosphorIcon(PhosphorIconsRegular.arrowLeft, color: Colors.white)),
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -90,7 +92,7 @@ class PreviewIntroScreen extends ConsumerWidget {
               ),
               const Gap(10),
               OutlinedButton(
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: Colors.white.withValues(alpha: .35))),
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: AppColors.whiteA60)),
                 onPressed: () => CreateAccountRoute().go(context),
                 child: Text(tr.createAnAccount),
               ),

@@ -5,7 +5,10 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
-import 'prepare_selfie.dart';
+// The image library is large and only needed here, so the browser fetches it when a selfie is picked.
+import 'prepare_selfie.dart' deferred as prep;
+
+const _maxSelfieBytes = 5 * 1024 * 1024; // the same limit as prepare_selfie.dart
 
 Future<Uint8List?> pickSelfie({required bool upload}) async {
   final input = web.HTMLInputElement()
@@ -41,10 +44,11 @@ Future<Uint8List?> pickSelfie({required bool upload}) async {
 
   // Read the browser File directly. The image-picker plugin first resizes via
   // a blob URL, which can fail when iPhone Safari returns from its camera.
-  if (file.size <= maxSelfieBytes) {
+  await prep.loadLibrary();
+  if (file.size <= _maxSelfieBytes) {
     final bytes = (await file.arrayBuffer().toDart).toDart.asUint8List();
     try {
-      return prepareSelfie(bytes);
+      return prep.prepareSelfie(bytes);
     } on FormatException {
       // Try the browser decoder for formats such as an iPhone HEIC photo.
     }
@@ -70,7 +74,7 @@ Future<Uint8List?> pickSelfie({required bool upload}) async {
     );
     final jpeg = await encoded.future.timeout(const Duration(seconds: 10));
     if (jpeg == null) throw const FormatException('Could not prepare selfie');
-    return prepareSelfie(
+    return prep.prepareSelfie(
       (await jpeg.arrayBuffer().toDart).toDart.asUint8List(),
     );
   } finally {

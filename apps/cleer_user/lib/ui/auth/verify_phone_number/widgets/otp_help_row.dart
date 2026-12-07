@@ -93,10 +93,28 @@ class OtpHelpRow extends HookWidget {
         if (onSendWhatsApp != null)
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: context.color.success),
-            onPressed: () async {
-              await onSendWhatsApp!();
-              left.value = seconds;
-            },
+            onPressed: busy.value
+                ? null
+                : () async {
+                    busy.value = true;
+                    try {
+                      await onSendWhatsApp!();
+                      if (context.mounted) left.value = seconds;
+                    } catch (e) {
+                      if (context.mounted)
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              e is AuthFailure
+                                  ? getAuthErrorMessage(e, context)
+                                  : userErrorText(e),
+                            ),
+                          ),
+                        );
+                    } finally {
+                      if (context.mounted) busy.value = false;
+                    }
+                  },
             icon: PhosphorIcon(
               PhosphorIconsFill.whatsappLogo,
               size: Dimens.size.s18,

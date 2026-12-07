@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/widgets/share_text.dart' as share_text;
 import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
@@ -15,7 +16,6 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/common/proto_page.dart';
@@ -33,10 +33,11 @@ class ReferralsScreen extends HookConsumerWidget {
     final n = NumberFormat('#,##0');
     void toast(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
     return async.when(
-      loading: () => const ProtoPage(title: 'Refer & earn', subtitle: 'Get paid when friends trade safely', children: [Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))]),
-      error: (e, _) => ProtoPage(title: 'Refer & earn', subtitle: 'Get paid when friends trade safely', children: [RequestFailureView(error: e, onRetry: () => ref.invalidate(referralSummaryProvider))]),
+      loading: () => ProtoPage(title: tr.refTitle, subtitle: tr.refSubtitle, children: const [Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.secondary)))]),
+      error: (e, _) => ProtoPage(title: tr.refTitle, subtitle: tr.refSubtitle, children: [RequestFailureView(error: e, onRetry: () => ref.invalidate(referralSummaryProvider))]),
       data: (s) {
-        final joined = s.referrals.where((r) => r.status == ReferralStatus.joined).length;
+        // Everyone who signed up with the code, whether or not their first deal has qualified or paid out yet.
+        final joined = s.referrals.where((r) => const {ReferralStatus.joined, ReferralStatus.qualified, ReferralStatus.paid}.contains(r.status)).length;
         final shareText = tr.tradeSafelyOnCleerYourMoney('${s.code}', '${s.link}');
         Future<void> withdraw() async {
           if (withdrawing.value) return;
@@ -59,11 +60,11 @@ class ReferralsScreen extends HookConsumerWidget {
             if (context.mounted) toast(tr.linkCopied);
           }),
           ('X', PhosphorIconsFill.xLogo, PP.soft, PP.ink, () => launchUrl(Uri.https('twitter.com', '/intent/tweet', {'text': shareText}), mode: LaunchMode.externalApplication)),
-          ('More', PhosphorIconsBold.shareNetwork, PP.blueBg, PP.navy, () => SharePlus.instance.share(ShareParams(text: shareText))),
+          (tr.refShareMore, PhosphorIconsBold.shareNetwork, PP.blueBg, PP.navy, () => share_text.shareText(context, shareText)),
         ];
         return ProtoPage(
-          title: 'Refer & earn',
-          subtitle: 'Get paid when friends trade safely',
+          title: tr.refTitle,
+          subtitle: tr.refSubtitle,
           gap: 20,
           onRefresh: () async {
             ref.invalidate(referralSummaryProvider);
@@ -74,28 +75,28 @@ class ReferralsScreen extends HookConsumerWidget {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(color: PP.mint, borderRadius: BorderRadius.circular(22)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('You’ve earned', style: pt(13, w: w6, c: const Color(0xFF164227))),
+                Text(tr.refYouveEarned, style: pt(13, w: w6, c: AppColors.green900)),
                 const SizedBox(height: 6),
                 Text('₦${n.format(s.earned)}', style: pt(40, w: w6, c: PP.greenInk, ls: -.03, h: 1)),
                 const SizedBox(height: 6),
-                Text('$joined ${joined == 1 ? 'friend' : 'friends'} joined · ₦${n.format(s.pending)} pending', style: pt(13, c: const Color(0xFF164227))),
+                Text(tr.refJoinedPending(joined, '₦${n.format(s.pending)}'), key: const ValueKey('ref-joined'), style: pt(13, c: AppColors.green900)),
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(
                     child: ProtoButton(
-                      withdrawing.value ? 'Processing…' : 'Withdraw to bank',
+                      withdrawing.value ? tr.refProcessing : tr.refWithdrawToBank,
                       height: 46,
                       onTap: withdrawing.value || s.earned < CleerRules.referralFriendDiscount ? null : () => guestGuard(context, ref, withdraw),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Material(
-                    color: const Color(0x1A030551),
+                    color: AppColors.secondaryA10,
                     borderRadius: BorderRadius.circular(14),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: () => _howItWorks(context),
-                      child: Container(height: 46, padding: const EdgeInsets.symmetric(horizontal: 14), alignment: Alignment.center, child: Text('How it works', style: pt(14, w: w6, c: PP.greenInk))),
+                      child: Container(height: 46, padding: const EdgeInsets.symmetric(horizontal: 14), alignment: Alignment.center, child: Text(tr.refHowItWorks, style: pt(14, w: w6, c: PP.greenInk))),
                     ),
                   ),
                 ]),
@@ -106,6 +107,8 @@ class ReferralsScreen extends HookConsumerWidget {
                 Text(tr.referGiveGet, style: pt(15, w: w6, c: PP.ink)),
                 const SizedBox(height: 12),
                 Text(tr.friendsGet500OffTheirFirst, style: pt(13, c: PP.body, h: 1.5)),
+                const SizedBox(height: 6),
+                Text(tr.referFairPlayNote, style: pt(12, c: PP.body, h: 1.5)),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -113,7 +116,7 @@ class ReferralsScreen extends HookConsumerWidget {
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Your code', style: pt(11, c: PP.grey)),
+                        Text(tr.refYourCode, style: pt(11, c: PP.grey)),
                         const SizedBox(height: 1),
                         Text('${s.code}', maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(17, c: PP.ink, ls: .06).copyWith(fontFamily: 'monospace')),
                       ]),
@@ -126,7 +129,7 @@ class ReferralsScreen extends HookConsumerWidget {
                       child: InkWell(
                         onTap: () async {
                           await Clipboard.setData(ClipboardData(text: '${s.code}'));
-                          if (context.mounted) toast('Code copied');
+                          if (context.mounted) toast(tr.refCodeCopied);
                         },
                         child: Container(
                           height: 34,
@@ -134,7 +137,7 @@ class ReferralsScreen extends HookConsumerWidget {
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
                             const PhosphorIcon(PhosphorIconsBold.copy, size: 14, color: Colors.white),
                             const SizedBox(width: 6),
-                            Text('Copy', style: pt(13, w: w6, c: Colors.white)),
+                            Text(tr.refCopy, style: pt(13, w: w6, c: Colors.white)),
                           ]),
                         ),
                       ),
@@ -164,13 +167,13 @@ class ReferralsScreen extends HookConsumerWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2),
                 child: Row(children: [
-                  Expanded(child: Text('Your referrals', style: pt(15, w: w6, c: PP.ink))),
-                  Text('${s.referrals.length} ${s.referrals.length == 1 ? 'person' : 'people'}', style: pt(13, c: PP.grey)),
+                  Expanded(child: Text(tr.refYourReferrals, style: pt(15, w: w6, c: PP.ink))),
+                  Text(tr.refPeopleCount(s.referrals.length), style: pt(13, c: PP.grey)),
                 ]),
               ),
               const SizedBox(height: 12),
               if (s.referrals.isEmpty)
-                ProtoCard(child: Text('No referrals yet. Share your invite link to get started.', textAlign: TextAlign.center, style: pt(13, c: PP.grey)))
+                ProtoCard(child: Text(tr.refNoneYet, textAlign: TextAlign.center, style: pt(13, c: PP.grey)))
               else
                 ProtoCard(
                   padding: EdgeInsets.zero,
@@ -180,13 +183,13 @@ class ReferralsScreen extends HookConsumerWidget {
                         final (tag, bg, fg) = switch (r.status) {
                           ReferralStatus.paid => (tr.earned1000, PP.greenBg, PP.greenDark),
                           ReferralStatus.invited => (tr.invited, PP.soft, PP.text),
-                          ReferralStatus.rejected => ('Not eligible', PP.soft, PP.text),
-                          _ => (tr.pending, const Color(0xFFFDF0E1), const Color(0xFF7A5320)),
+                          ReferralStatus.rejected => (tr.refNotEligible, PP.soft, PP.text),
+                          _ => (tr.pending, AppColors.amberTint, AppColors.amberText),
                         };
                         final sub = switch (r.status) {
                           ReferralStatus.invited => tr.inviteSentNotJoined,
                           ReferralStatus.joined => tr.joinedFirstTransactionPending,
-                          ReferralStatus.rejected => 'This referral did not meet the reward requirements.',
+                          ReferralStatus.rejected => tr.refNotEligibleBody,
                           _ => tr.completedTransaction('${n.format(r.qualifyingAmount ?? 0)}'),
                         };
                         final parts = r.name.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();

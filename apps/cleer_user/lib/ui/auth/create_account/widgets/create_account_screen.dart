@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
@@ -109,7 +110,7 @@ class CreateAccountScreen extends HookConsumerWidget {
         );
 
     if (isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator()));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
     }
     return AuthResponsiveLayout(
       child: SafeArea(

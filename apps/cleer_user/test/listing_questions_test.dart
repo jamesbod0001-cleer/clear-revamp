@@ -35,7 +35,7 @@ void main() {
   });
 
   testWidgets('the shop owner answers instead of asking', (tester) async {
-    await pumpScreen(tester, Scaffold(body: ListingQuestionsSheet(listingId: 'l1', title: 'iPhone 13', ownerId: SampleData.guestUser.id!)), overrides: overrides);
+    await pumpScreen(tester, Scaffold(body: ListingQuestionsSheet(listingId: 'l1', title: 'iPhone 13', ownerId: SampleData.guestUser.id)), overrides: overrides);
     expect(find.text('Any scratches?'), findsOneWidget);
     expect(find.text('Answer'), findsOneWidget);
     expect(find.text('Ask the seller a question'), findsNothing);

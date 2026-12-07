@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
@@ -67,7 +68,7 @@ class AcceptAgreementScreen extends ConsumerWidget {
     final blocked = state.hasError ? linkBlockReasonFrom(state.error!) : null;
     if (blocked != null) return Scaffold(body: SafeArea(child: LinkLockedView(reason: blocked)));
 
-    if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
     if (state.hasError) return Scaffold(body: SafeArea(child: RequestFailureView(
       error: state.error!, onRetry: () => ref.invalidate(acceptAgreementViewModelProvider(shortCode)),
     )));
@@ -82,7 +83,7 @@ class AcceptAgreementScreen extends ConsumerWidget {
             if (state.isLoading)
               Positioned.fill(
                 child: Material(
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
                 ),
               ),
           ],

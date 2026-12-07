@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -107,7 +108,7 @@ class LinkedBankAccountsBottomSheet extends HookConsumerWidget {
           child: Positioned.fill(
             child: Material(
               color: context.color.background,
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
             ),
           ),
         ),

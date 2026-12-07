@@ -106,7 +106,7 @@ void main() {
       expect(find.text('I already have a code'), findsOneWidget);
       await tester.tap(find.text('I already have a code'));
       await tester.pumpAndSettle();
-      expect(find.text('Request a new code'), findsOneWidget);
+      expect(find.text('Resend code'), findsOneWidget);
       auth.recoveryPending!.complete();
       await tester.pumpAndSettle();
     },

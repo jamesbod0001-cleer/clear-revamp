@@ -38,6 +38,28 @@ class ActivityTimelineScreen extends HookConsumerWidget {
 
     final user = ref.watch(userProfileProvider).value;
     final activitiesState = ref.watch(userActivitiesProvider);
+    final loadMoreFailed = useState(false);
+    Future<void> loadMore() async {
+      final loaded = await ref.read(userActivitiesProvider.notifier).loadMore();
+      if (context.mounted) loadMoreFailed.value = !loaded;
+    }
+
+    Future<void> markAllRead() async {
+      try {
+        await markActivitiesRead(ref.read(growthRepositoryProvider));
+        ref.invalidate(userActivitiesProvider);
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      }
+    }
+
+    final markAllReadAction = GestureDetector(
+      onTap: guest ? null : markAllRead,
+      child: Text(
+        tr.markAllRead,
+        style: context.typo.labelMedium.copyWith(color: context.color.blue700),
+      ),
+    );
 
     return AppOfflineBannerWrapper(
       child: Scaffold(
@@ -63,26 +85,7 @@ class ActivityTimelineScreen extends HookConsumerWidget {
                             ),
                           ),
                         ),
-                        GestureDetector(
-                          onTap: guest
-                              ? null
-                              : () =>
-                                    markActivitiesRead(
-                                          ref.read(growthRepositoryProvider),
-                                        )
-                                        .then(
-                                          (_) => ref.invalidate(
-                                            userActivitiesProvider,
-                                          ),
-                                        )
-                                        .catchError((_) => null),
-                          child: Text(
-                            tr.markAllRead,
-                            style: context.typo.labelMedium.copyWith(
-                              color: context.color.blue700,
-                            ),
-                          ),
-                        ),
+                        markAllReadAction,
                       ],
                     ),
                   ],
@@ -103,9 +106,16 @@ class ActivityTimelineScreen extends HookConsumerWidget {
                             ? l10n.activityTimeline
                             : l10n.activity,
                       ),
-                      UserProfilePill(
-                        profile: user,
-                        // onTap: () => ProfileRoute().go(context),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          markAllReadAction,
+                          Gap(Dimens.spacing.sp12),
+                          UserProfilePill(
+                            profile: user,
+                            // onTap: () => ProfileRoute().go(context),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -152,9 +162,10 @@ class ActivityTimelineScreen extends HookConsumerWidget {
 
             return NotificationListener<ScrollNotification>(
               onNotification: (ScrollNotification scrollInfo) {
-                if (scrollInfo.metrics.pixels >=
-                    scrollInfo.metrics.maxScrollExtent - 200) {
-                  ref.read(userActivitiesProvider.notifier).loadMore();
+                if (!loadMoreFailed.value &&
+                    scrollInfo.metrics.pixels >=
+                        scrollInfo.metrics.maxScrollExtent - 200) {
+                  loadMore();
                 }
                 return false;
               },
@@ -172,7 +183,17 @@ class ActivityTimelineScreen extends HookConsumerWidget {
 
                         if (activitiesState.value?.hasNextPage == true)
                           SliverToBoxAdapter(
-                            child: ActivityCardSkeletonList(itemCount: 2),
+                            child: loadMoreFailed.value
+                                ? Center(
+                                    child: TextButton(
+                                      onPressed: () {
+                                        loadMoreFailed.value = false;
+                                        loadMore();
+                                      },
+                                      child: Text(tr.activityLoadMoreFailed),
+                                    ),
+                                  )
+                                : ActivityCardSkeletonList(itemCount: 2),
                           ),
                       ],
                     ),

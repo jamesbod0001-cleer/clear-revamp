@@ -30,7 +30,7 @@ class ReviewPhotoThumbnail extends ConsumerWidget {
         height: dimension,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: context.color.white.withValues(alpha: .08),
+          color: context.color.grayComponent,
           borderRadius: BorderRadius.circular(Dimens.radius.r8),
         ),
         child: photoUrlAsync.when(

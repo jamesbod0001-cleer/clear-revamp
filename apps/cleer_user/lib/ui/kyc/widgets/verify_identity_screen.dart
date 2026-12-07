@@ -20,6 +20,7 @@ import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:cleer/ui/kyc/kyc_text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -293,9 +294,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                     phoneNumber: user?.phoneNumber ?? '',
                     redirectTo: redirectTo,
                   ).go(context),
-                  child: const Text(
-                    'Verify later · transact below ₦10,000 in total',
-                  ),
+                  child: Text(tr.kycVerifyLater),
                 ),
               if (signup) const Gap(12),
             ],
@@ -761,7 +760,7 @@ class _Selfie extends StatelessWidget {
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
                         )
                       : Text(error == null ? tr.checkItsReallyMe : tr.tryAgain),
                 ),
@@ -960,6 +959,7 @@ class _Blocked extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.color;
+    final verified = r?.status == IdentityStatus.verified;
     final (
       icon,
       bg,
@@ -988,12 +988,9 @@ class _Blocked extends StatelessWidget {
         c.error,
         tr.weCouldntVerifyYou,
         switch (r?.reason) {
-          'MULTIPLE_FACES' =>
-            'Retake the selfie with only your face in the photo.',
-          'FACE_NOT_DETECTED' =>
-            'We couldn’t see your face clearly. Retake the selfie in good light.',
-          'LIVENESS_FAILED' =>
-            'Take a new selfie with your camera so we can confirm it’s you.',
+          'MULTIPLE_FACES' => tr.kycSelfieMultipleFaces,
+          'FACE_NOT_DETECTED' => tr.kycSelfieNoFace,
+          'LIVENESS_FAILED' => tr.kycSelfieLiveness,
           _ => tr.theSelfieDidntMatchYourIdPhoto(idName),
         },
         tr.tryAgain,
@@ -1001,13 +998,25 @@ class _Blocked extends StatelessWidget {
         tr.chatWithSupport,
         onSupport,
       ),
+      // Once the ID is verified the name is set; entering the number again only returns the same record.
+      _Block.notMe when verified => (
+        PhosphorIconsFill.warningOctagon,
+        c.errorLight,
+        c.error,
+        tr.letsCheckThatId(idName),
+        tr.idAlreadyVerifiedReportIt(idName),
+        tr.reportAProblem,
+        onSupport,
+        tr.continueText,
+        onContinue,
+      ),
       _Block.notMe => (
         PhosphorIconsFill.warningOctagon,
         c.errorLight,
         c.error,
         tr.letsCheckThatId(idName),
         r?.reason == 'NIN_NOT_FOUND'
-            ? 'We couldn’t find that NIN. Check the number and try again.'
+            ? tr.kycNinNotFoundRetry
             : tr.ifThisIsntYourRecord(idName),
         tr.reEnterId(idName),
         onReEnter,
@@ -1030,7 +1039,7 @@ class _Blocked extends StatelessWidget {
         c.errorLight,
         c.error,
         tr.verificationDidntGoThrough,
-        r?.reasonText ?? '',
+        r == null ? '' : identityReasonText(r?.reason),
         tr.tryAgain,
         onReEnter,
         tr.chatWithSupport,
@@ -1062,7 +1071,7 @@ class _Blocked extends StatelessWidget {
             style: context.typo.bodyMedium.copyWith(color: c.grey600),
           ),
         ),
-        if (left != null && kind != _Block.review && kind != _Block.dup) ...[
+        if (left != null && !verified && kind != _Block.review && kind != _Block.dup) ...[
           const Gap(8),
           Text(
             tr.attemptsLeftToday('$left'),
@@ -1175,16 +1184,16 @@ class _Tiers extends StatelessWidget {
                   ? context.color.primary
                   : context.color.secondary,
             ),
-            title: Text(t.title, style: context.typo.titleSmall),
+            title: Text(tierTitle(t.tier), style: context.typo.titleSmall),
             subtitle: Text(
               t.tier == current
                   ? tr.yourCurrentLevel(
                       '${used != null ? tr.used('${naira(used!)}') : ''}',
                     )
-                  : t.requirement,
+                  : tierRequirement(t.tier),
             ),
             trailing: Text(
-              '${naira(t.limit).replaceAll(',000,000', 'm').replaceAll(',000', 'k')} limit',
+              tr.kycTierLimit(naira(t.limit).replaceAll(',000,000', 'm').replaceAll(',000', 'k')),
               style: context.typo.labelLarge,
             ),
           ),

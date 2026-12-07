@@ -2,12 +2,12 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/onboarding/widgets/onboarding_carousel.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
-import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class OnboardingScreen extends HookWidget {
   const OnboardingScreen({super.key});
@@ -39,7 +39,7 @@ class OnboardingScreen extends HookWidget {
                   onPressed: () => LoginRoute().push(context),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: background,
-                    side: BorderSide(color: background.withValues(alpha: .35)),
+                    side: const BorderSide(color: AppColors.whiteA60),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     textStyle: context.typo.titleMedium,
                   ),
@@ -47,12 +47,6 @@ class OnboardingScreen extends HookWidget {
                 ),
               ),
               Gap(Dimens.spacing.sp12),
-              TextButton.icon(
-                onPressed: () => const PreviewRoute().push(context),
-                style: TextButton.styleFrom(foregroundColor: context.color.primaryBlueLight, textStyle: context.typo.titleSmall),
-                icon: PhosphorIcon(PhosphorIconsRegular.eye, size: 18),
-                label: Text(l10n.lookAroundWithoutAnAccount),
-              ),
             ],
           ),
         ),

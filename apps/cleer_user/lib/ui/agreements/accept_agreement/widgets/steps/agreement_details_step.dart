@@ -1,6 +1,13 @@
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:cleer/ui/storefront/widgets/courier_tiles.dart';
+import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart';
+import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
+import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart';
+import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:flutter/services.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_trigger.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
@@ -13,7 +20,7 @@ import 'package:cleer/ui/agreements/accept_agreement/view_model/accept_agreement
 import 'package:cleer/ui/agreements/accept_agreement/widgets/decline_agreement_bottom_sheet.dart';
 import 'package:cleer/ui/agreements/accept_agreement/widgets/link_locked_view.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
-import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
+import 'package:cleer/ui/kyc/widgets/limit_gate.dart' hide naira;
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -22,10 +29,10 @@ import 'package:cleer_ui/widgets/status_circle_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class AgreementDetailsStep extends HookConsumerWidget {
   const AgreementDetailsStep({super.key, required this.shortCode, this.action});
@@ -78,33 +85,60 @@ class AgreementDetailsStep extends HookConsumerWidget {
     }
 
     void handleAccept() async {
-      // v5 — account limit check before joining (join-agreement enforces it too).
+      // v5 — account limit check before joining (join-agreement enforces it too). Only the item price counts:
+      // delivery money passes through to the courier.
       if (previewAgreement != null &&
-          !await ensureWithinLimit(context, ref, previewAgreement.amount))
+          !await ensureWithinLimit(context, ref, previewAgreement.amount - (previewAgreement.deliveryFee ?? 0)))
         return;
       if (previewAgreement?.initiatorRole == InitiatorRole.sender) {
+        // The buyer gave their address: the seller chooses delivery (a courier price, or by themselves) before the
+        // acceptance goes through, so the buyer reviews one total. The seller only ever sees the area.
+        if (previewAgreement!.deliveryAddressGiven && previewAgreement.status == AgreementStatus.awaitingRecipient) {
+          try {
+            final id = await viewModel.claimForDeliveryChoice(payout: chosenPayout.value);
+            if (id != null) {
+              if (!context.mounted) return;
+              final chosen = await chooseDeliveryAsSeller(context, ref, agreementId: id, area: previewAgreement.deliveryArea, abroad: previewAgreement.goodsDestination == 'shippedAbroad');
+              if (!chosen) return;
+            }
+          } catch (e) {
+            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+            return;
+          }
+        }
         await viewModel.acceptAgreementAsRecipient(payout: chosenPayout.value);
       } else if (previewAgreement?.initiatorRole == InitiatorRole.recipient) {
         await viewModel.acceptAgreementAsSender();
+        // The seller sends it by courier (or it goes abroad): the buyer says where it goes now; the seller then picks the
+        // delivery price and the buyer pays from the deal page once the total is in.
+        final joined = ref.read(acceptAgreementViewModelProvider(shortCode)).value?.agreement;
+        if (joined != null && joined.needsDeliveryAddress && context.mounted) await setBuyerDeliveryAddress(context, ref, joined);
       }
     }
 
     final isAutoProcessing = useState(action != null);
 
     Future<void> handleDecline() async {
-      if (previewAgreement?.initiatorRole == InitiatorRole.sender &&
-          previewAgreement?.status == AgreementStatus.awaitingRecipient) {
-        HomeRoute().go(context);
+      // A buyer's offer is turned down by the seller; a seller's request by the buyer. Either way it is recorded on the
+      // server (never by joining first), the deal leaves both lists and the person who sent it is told.
+      final offer = previewAgreement?.initiatorRole == InitiatorRole.sender;
+      final sentBy = (previewAgreement?.initiator?.firstName ?? '').trim();
+      final name = sentBy.isEmpty ? (offer ? tr.theBuyer : tr.theSeller) : sentBy;
+      final reason = await DeclineAgreementBottomSheet.show(context, offer: offer, name: name);
+      if (reason == null) {
+        isAutoProcessing.value = false;
         return;
       }
-      bool? isDeclining = await DeclineAgreementBottomSheet.show(
-        context,
-        onConfirm: () async {
-          context.pop(true);
-          await viewModel.declineAgreement();
-        },
-      );
-      isAutoProcessing.value = isDeclining ?? false;
+      isAutoProcessing.value = true;
+      try {
+        await viewModel.declineAgreement(reason: reason);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.declinedToast(name))));
+        HomeRoute().go(context);
+      } catch (e) {
+        isAutoProcessing.value = false;
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      }
     }
 
     final hasAutoTriggered = useRef(false);
@@ -178,11 +212,11 @@ class AgreementDetailsStep extends HookConsumerWidget {
             );
           }
           if (previewAgreement == null || isAutoProcessing.value) {
-            return Center(child: CircularProgressIndicator());
+            return Center(child: CircularProgressIndicator(color: AppColors.secondary));
           }
 
           return ColoredBox(
-            color: const Color(0xFFF6F7F9),
+            color: AppColors.surfaceMuted,
             child: CustomScrollView(
             slivers: [
               const _Header(),
@@ -210,9 +244,37 @@ class AgreementDetailsStep extends HookConsumerWidget {
                         const Gap(16),
                       ],
                       _FullCard(preview: previewAgreement, pendingPayout: pendingPayout),
+                      const Gap(12),
+                      // The seller offers courier delivery: the buyer sees the price to their address before accepting.
+                      // The seller sends it by courier (or abroad): the buyer adds their address after accepting, the seller
+                      // picks the delivery price, and the buyer sees the total before paying.
+                      if ((previewAgreement.courierAvailable || previewAgreement.goodsDestination == 'shippedAbroad') && previewAgreement.initiatorRole != InitiatorRole.sender && user != null) ...[
+                        _BuyerAddressNextNote(abroad: previewAgreement.goodsDestination == 'shippedAbroad'),
+                        const Gap(12),
+                      ],
+                      // The seller settles courier in the same step as accepting: confirm the buyer's parcel, or offer courier.
+                      if (previewAgreement.initiatorRole == InitiatorRole.sender && user != null && isEligible && previewAgreement.deliveryAddressGiven) ...[
+                        _DeliveryToChooseNote(area: previewAgreement.deliveryArea, abroad: previewAgreement.goodsDestination == 'shippedAbroad'),
+                        const Gap(12),
+                      ] else if (previewAgreement.initiatorRole == InitiatorRole.sender && user != null && isEligible &&
+                          previewAgreement.category == AgreementCategory.physicalGoods && previewAgreement.disbursementType == DisbursementType.oneTime) ...[
+                        AcceptCourierTile(shortCode: shortCode, deliveryFee: previewAgreement.deliveryFee, parcelKg: previewAgreement.deliveryParcelKg),
+                        const Gap(12),
+                      ],
+                      PaymentBreakdownCard(
+                        breakdown: PaymentBreakdown.of(
+                          item: previewAgreement.amount - (previewAgreement.deliveryFee ?? 0),
+                          delivery: ref.watch(pendingCourierQuoteProvider(shortCode))?.total ?? previewAgreement.deliveryFee ?? 0,
+                          feeBearer: previewAgreement.feeBearer,
+                          feeWaived: previewAgreement.feeWaived,
+                        ),
+                        // The person who made the deal as the payer is asking the visitor to deliver, and the other way round.
+                        viewerIsBuyer: previewAgreement.initiatorRole != InitiatorRole.sender,
+                      ),
                     ],
-                    // Only the person who can accept chooses a bank: never the creator.
-                    if (pendingPayout && user != null && isEligible)
+                    // Only the person who can accept chooses a bank: never the creator. And only once the full deal is
+                    // showing: a locked preview (no code entered yet, amount hidden) has nothing to be paid out for.
+                    if (pendingPayout && user != null && isEligible && previewAgreement.amount != 0)
                       _PayoutChooser(selected: chosenPayout),
                   ]),
                 ),
@@ -227,6 +289,8 @@ class AgreementDetailsStep extends HookConsumerWidget {
                     (!pendingPayout ||
                         user == null ||
                         chosenPayout.value != null),
+                canDecline: isEligible,
+                onPropose: () => showProposePriceSheet(context, ref, shortCode: shortCode, offered: previewAgreement.amount),
                 onPrimaryButtonPressed: onPrimaryButtonPressed,
                 handleDecline: handleDecline,
                 handleGuestRouting: handleGuestRouting,
@@ -247,7 +311,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) => const PinnedHeaderSliver(child: LinkHeaderBar());
 }
 
-const _ink = Color(0xFF1C211C);
+const _ink = AppColors.grey1000;
 
 /// What a signed-out visitor sees on a number-locked link: who sent it, a price band, and the number it is
 /// locked to. "Send me the code" texts that number and swaps this for the code entry.
@@ -295,7 +359,7 @@ class _LockedPreview extends HookConsumerWidget {
         const Text('Enter the 6-digit code', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: _ink)),
         const Gap(6),
         Text('Sent to ${sentTo.value!.isEmpty ? (preview.lockedToMasked ?? 'your number') : sentTo.value}',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.3, color: Color(0xFF575C57))),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.3, color: AppColors.grey700)),
         const Gap(16),
         SizedBox(
           height: 58,
@@ -310,26 +374,26 @@ class _LockedPreview extends HookConsumerWidget {
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: 6.6, color: _ink),
             decoration: InputDecoration(
               hintText: '••••••',
-              hintStyle: const TextStyle(fontSize: 22, letterSpacing: 6.6, color: Color(0xFF9B9E9B)),
+              hintStyle: const TextStyle(fontSize: 22, letterSpacing: 6.6, color: AppColors.grey400),
               filled: true,
               fillColor: Colors.white,
               contentPadding: const EdgeInsets.symmetric(vertical: 14),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF8799BB), width: 2)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF8799BB), width: 2)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.blue400, width: 2)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.blue400, width: 2)),
             ),
           ),
         ),
         const Gap(16),
         _BigButton(
-          label: 'Verify & view agreement',
-          bg: ready ? const Color(0xFF60E491) : const Color(0xFFCCCDCC),
-          fg: ready ? const Color(0xFF04190C) : const Color(0xFF6D716D),
+          label: 'See the deal',
+          bg: ready ? AppColors.primary : AppColors.grey200,
+          fg: ready ? AppColors.green1000 : AppColors.grey600,
           onTap: ready ? verify : null,
         ),
         const Gap(16),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           _TextLink(label: tr.linkCodeResend, onTap: send),
-          const Text('  ·  ', style: TextStyle(fontSize: 13, color: Color(0xFF9B9E9B))),
+          const Text('  ·  ', style: TextStyle(fontSize: 13, color: AppColors.grey400)),
           _TextLink(label: 'Back to preview', onTap: () => sentTo.value = null),
         ]),
       ]);
@@ -337,6 +401,8 @@ class _LockedPreview extends HookConsumerWidget {
 
     final name = preview.initiator?.fullName.trim() ?? '';
     final record = [
+      if (preview.initiatorVerified) 'ID verified',
+      if (preview.initiatorRating != null) tr.ratingStarsCount(preview.initiatorRating!.toStringAsFixed(1), preview.initiatorRatings ?? 0),
       if (preview.initiatorTrust != null) tr.trust('${preview.initiatorTrust}'),
       if (preview.initiatorCompleted != null) tr.badgeCompleted(preview.initiatorCompleted!),
     ].join(' · ');
@@ -344,27 +410,30 @@ class _LockedPreview extends HookConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE6E8EB))),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(
               width: 46,
               height: 46,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: Color(0xFFC0DFFF), shape: BoxShape.circle),
-              child: Text(name.isEmpty ? '?' : name[0].toUpperCase(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1, color: Color(0xFF030551))),
+              decoration: const BoxDecoration(color: AppColors.primaryBlueLight, shape: BoxShape.circle),
+              child: Text(name.isEmpty ? '?' : name[0].toUpperCase(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1, color: AppColors.secondary)),
             ),
             const Gap(12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Flexible(child: Text(name.isEmpty ? tr.linkOnCleer : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3, color: _ink))),
-                  const Gap(6),
-                  const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 16, color: Color(0xFF3B935C)),
+                  // Only someone who has proved who they are gets the tick.
+                  if (preview.initiatorVerified) ...[
+                    const Gap(6),
+                    const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 16, color: AppColors.green700),
+                  ],
                 ]),
                 if (record.isNotEmpty) ...[
                   const Gap(2),
-                  Text(record, style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 12, height: 1.3, color: Color(0xFF6D716D))),
+                  Text(record, style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 12, height: 1.3, color: AppColors.grey600)),
                 ],
               ]),
             ),
@@ -379,55 +448,76 @@ class _LockedPreview extends HookConsumerWidget {
               const TextSpan(text: '.'),
             ])),
           ],
-          const Gap(12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(color: const Color(0xFFF6F7F9), borderRadius: BorderRadius.circular(12)),
-            child: Row(children: [
-              const PhosphorIcon(PhosphorIconsFill.eyeSlash, size: 16, color: Color(0xFF6A82A9)),
-              const Gap(8),
-              Expanded(child: Text(tr.linkDetailsHidden, style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 12, height: 1.3, color: Color(0xFF575C57)))),
-            ]),
-          ),
         ]),
       ),
-      const Gap(16),
+      // A seller who got this link from a stranger: how they get paid, and the one rule that spots a fake.
+      if (preview.initiatorRole == InitiatorRole.sender) ...[
+        const Gap(12),
+        const _SellerSteps(),
+      ],
+      const Gap(12),
       Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: const Color(0xFF030551), borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            const PhosphorIcon(PhosphorIconsFill.lockKey, size: 13, color: Color(0xFF60E491)),
-            const Gap(6),
-            Text(tr.linkLockedTo, style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 13, height: 1.3, color: Color(0xFFA3B1CC))),
-          ]),
           if (locked) ...[
-            const Gap(12),
-            Text(preview.lockedToMasked!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: Color(0xFFFAFAFA))),
-          ],
-          const Gap(12),
-          Text(
-              locked
-                  ? 'We’ll text a code to this number. If it isn’t yours, you can’t open this agreement.'
-                  : tr.logInWithTheInvitedNumber,
-              style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 12, height: 1.3, color: Color(0xFFC2CBDE))),
+            Row(children: [
+              const PhosphorIcon(PhosphorIconsFill.lockKey, size: 13, color: AppColors.secondary),
+              const Gap(6),
+              Text(tr.linkLockedTo, style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 13, height: 1.3, color: AppColors.grey800)),
+            ]),
+            const Gap(6),
+            Text(preview.lockedToMasked!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.secondary)),
+          ] else
+            Text(tr.logInWithTheInvitedNumber, style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 13, height: 1.4, color: AppColors.grey800)),
           const Gap(12),
           _BigButton(
-            label: locked ? (busy.value ? 'Sending…' : 'Send me the code') : tr.linkContinueWithNumber,
+            label: locked ? (busy.value ? 'Sending…' : 'Text me a code to see the deal') : tr.linkContinueWithNumber,
             height: 48,
             radius: 12,
             fontSize: 15,
-            bg: const Color(0xFF60E491),
-            fg: const Color(0xFF04190C),
+            bg: AppColors.primary,
+            fg: AppColors.green1000,
             onTap: locked ? send : onLogIn,
           ),
         ]),
       ),
       if (locked) ...[
-        const Gap(16),
-        Center(child: _TextLink(label: 'Log in with this number instead', color: const Color(0xFF6D716D), onTap: onLogIn)),
+        const Gap(12),
+        Center(child: _TextLink(label: 'Log in with this number instead', color: AppColors.grey700, onTap: onLogIn)),
       ],
     ]);
+  }
+}
+
+/// For a seller who got this link from someone they may not know: how they get paid, and the one rule that spots a
+/// fake, in three short lines.
+class _SellerSteps extends StatelessWidget {
+  const _SellerSteps();
+
+  @override
+  Widget build(BuildContext context) {
+    const lines = [
+      (PhosphorIconsFill.shieldCheck, 'The buyer pays Cleer first.'),
+      (PhosphorIconsFill.bank, 'You deliver. Cleer pays your bank account.'),
+      (PhosphorIconsFill.gift, 'Free to join. Cleer never asks you to pay to receive money.'),
+    ];
+    return Container(
+      key: const ValueKey('seller-steps'),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (icon, line) in lines)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              PhosphorIcon(icon, size: 18, color: AppColors.success),
+              const Gap(10),
+              Expanded(child: Text(line, style: const TextStyle(fontSize: 14, height: 1.35, color: _ink))),
+            ]),
+          ),
+      ]),
+    );
   }
 }
 
@@ -454,7 +544,7 @@ class _BigButton extends StatelessWidget {
 }
 
 class _TextLink extends StatelessWidget {
-  const _TextLink({required this.label, this.onTap, this.color = const Color(0xFF365287), this.fontSize = 13});
+  const _TextLink({required this.label, this.onTap, this.color = AppColors.blue700, this.fontSize = 13});
   final String label;
   final VoidCallback? onTap;
   final Color color;
@@ -477,11 +567,11 @@ class _VerifiedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: const Color(0xFFEEFDF3), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFBFF5D3))),
+        decoration: BoxDecoration(color: AppColors.successLight, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.green200)),
         child: Row(children: [
-          const PhosphorIcon(PhosphorIconsFill.checkCircle, size: 20, color: Color(0xFF3B935C)),
+          const PhosphorIcon(PhosphorIconsFill.checkCircle, size: 20, color: AppColors.green700),
           const Gap(10),
-          Expanded(child: Text(tr.linkNumberVerified, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 1.3, color: Color(0xFF205634)))),
+          Expanded(child: Text(tr.linkNumberVerified, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 1.3, color: AppColors.green850))),
         ]),
       );
 }
@@ -500,34 +590,34 @@ class _FullCard extends StatelessWidget {
     final who = name.isEmpty ? 'Someone on Cleer' : name;
     final rows = <(String, String)>[
       if (p.disbursementType == DisbursementType.oneTime && p.expectedReleaseDate != null)
-        ('Delivery by', DateFormat('EEE, d MMM yyyy').format(p.expectedReleaseDate!)),
+        ('Delivery by', DateFormat(p.expectedReleaseDate!.year == DateTime.now().year ? 'EEE, d MMM' : 'EEE, d MMM yyyy').format(p.expectedReleaseDate!)),
       (
-        'Funds',
+        'Payment',
         p.fundsSecured
-            ? 'Already secured in escrow ✓'
+            ? 'Already held by Cleer ✓'
             : paysMe
-                ? 'Secured in escrow before you deliver'
-                : 'Held in escrow until you confirm',
+                ? 'Held by Cleer before you deliver'
+                : 'Held by Cleer until you confirm delivery',
       ),
       (
-        'Paid out to',
+        'Paid to',
         pendingPayout || p.recipientBankName == null
-            ? (paysMe ? 'Your payout bank on release' : 'The seller on release')
+            ? (paysMe ? 'Your bank account' : 'The seller’s bank account')
             : '${p.recipientBankName} · ${p.recipientAccountName ?? ''}',
       ),
-      ('Category', p.category.label),
+      ('Category', p.category.label.isEmpty ? '' : p.category.label[0] + p.category.label.substring(1).toLowerCase()),
     ];
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE6E8EB))),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(paysMe ? '$who is paying you' : '$who is asking you to pay',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 1.3, color: Color(0xFF6D716D))),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 1.3, color: AppColors.grey600)),
             const Gap(4),
-            Text('₦${NumberFormat('#,###.##').format(p.amount)}',
-                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600, height: 1.3, letterSpacing: -.6, color: Color(0xFF030551))),
+            Text(naira(p.amount),
+                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600, height: 1.3, letterSpacing: -.6, color: AppColors.secondary)),
             if (p.description.trim().isNotEmpty) ...[
               const Gap(4),
               Text(p.description, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.3, color: _ink)),
@@ -537,9 +627,9 @@ class _FullCard extends StatelessWidget {
         for (final (k, v) in rows)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF0F1F3)))),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.surfaceSoft))),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(k, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 1.3, color: Color(0xFF6D716D))),
+              Text(k, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 1.3, color: AppColors.grey600)),
               const Gap(16),
               Expanded(
                 child: Text(v, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: _ink)),
@@ -642,7 +732,7 @@ class _MilestoneBreakdown extends HookWidget {
                               Gap(Dimens.spacing.sp24),
                               Text(
                                 DateFormat(
-                                  'dd/MM/yyyy',
+                                  milestone.expectedReleaseDate.year == DateTime.now().year ? 'EEE, d MMM' : 'EEE, d MMM yyyy',
                                 ).format(milestone.expectedReleaseDate),
                                 style: context.typo.bodySmall.copyWith(
                                   color: context.color.grey600,
@@ -665,7 +755,7 @@ class _MilestoneBreakdown extends HookWidget {
                               ),
                               Gap(Dimens.spacing.sp24),
                               Text(
-                                "${l10n.nairaSign}${NumberFormat('#,###.##').format(milestone.amount)}",
+                                naira(milestone.amount),
                                 style: context.typo.labelMedium,
                               ),
                             ],
@@ -693,12 +783,18 @@ class _ActionFooter extends StatelessWidget {
     required this.onPrimaryButtonPressed,
     required this.handleDecline,
     required this.handleGuestRouting,
+    required this.canDecline,
+    this.onPropose,
   });
 
   final String shortCode;
+  /// A seller invited to a buyer's offer may ask for a different price instead of only accepting or declining.
+  final VoidCallback? onPropose;
   final User? user;
   final AgreementPreview previewAgreement;
   final bool isEligible;
+  /// Declining never depends on having picked a payout bank.
+  final bool canDecline;
   final VoidCallback onPrimaryButtonPressed;
   final VoidCallback handleDecline;
   final Function(String actionIntent) handleGuestRouting;
@@ -709,25 +805,38 @@ class _ActionFooter extends StatelessWidget {
     final label = user == null && previewAgreement.amount == 0
         ? tr.linkLogInToView
         : previewAgreement.initiatorRole == InitiatorRole.sender
-            ? 'Accept agreement'
+            ? 'Accept deal'
             : l10n.continueToPayment;
     return SliverToBoxAdapter(
       child: Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 28 + MediaQuery.of(context).padding.bottom),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (previewAgreement.priceAgreed && previewAgreement.initiatorRole == InitiatorRole.sender) ...[
+            const _Note(icon: PhosphorIconsFill.checkCircle, color: AppColors.success, bg: AppColors.successLight,
+                text: 'The buyer agreed to the new price. Accept to finish, and they pay Cleer next.'),
+            const Gap(12),
+          ] else if (previewAgreement.proposedByMe && previewAgreement.proposedAmount != null) ...[
+            _Note(icon: PhosphorIconsFill.hourglassMedium, color: AppColors.amberText, bg: AppColors.amberTint,
+                text: 'You asked for ${naira(previewAgreement.proposedAmount!)}. We’ll tell you when the buyer answers. You can still accept the price they offered now.'),
+            const Gap(12),
+          ],
           _BigButton(
             label: label,
-            bg: isEligible ? const Color(0xFF60E491) : const Color(0xFFCCCDCC),
-            fg: isEligible ? const Color(0xFF04190C) : const Color(0xFF6D716D),
+            bg: isEligible ? AppColors.primary : AppColors.grey200,
+            fg: isEligible ? AppColors.green1000 : AppColors.grey600,
             onTap: isEligible ? onPrimaryButtonPressed : null,
           ),
+          if (onPropose != null && canProposePrice(previewAgreement, signedIn: user != null)) ...[
+            const Gap(14),
+            Center(child: _TextLink(label: 'Propose a different price', fontSize: 14, color: AppColors.blue700, onTap: isEligible || user != null ? onPropose : null)),
+          ],
           const Gap(16),
           Center(
             child: _TextLink(
               label: 'Decline',
               fontSize: 14,
-              color: isEligible ? const Color(0xFF9F1B1D) : const Color(0xFF9B9E9B),
-              onTap: isEligible ? () => user == null ? handleGuestRouting('decline') : handleDecline() : null,
+              color: canDecline ? AppColors.error : AppColors.grey400,
+              onTap: canDecline ? () => guestMustSignInToDecline(signedIn: user != null, preview: previewAgreement) ? handleGuestRouting('decline') : handleDecline() : null,
             ),
           ),
         ]),
@@ -735,6 +844,113 @@ class _ActionFooter extends StatelessWidget {
     );
   }
 }
+
+/// A seller (signed in, invited) can ask for a different price on a one-payment offer that has no delivery price yet.
+bool canProposePrice(AgreementPreview p, {required bool signedIn}) =>
+    signedIn && p.isInvitee && p.amount > 0 && p.initiatorRole == InitiatorRole.sender &&
+    p.disbursementType == DisbursementType.oneTime && (p.deliveryFee ?? 0) == 0 &&
+    const [AgreementStatus.awaitingRecipient].contains(p.status);
+
+class _Note extends StatelessWidget {
+  const _Note({required this.icon, required this.color, required this.bg, required this.text});
+  final IconData icon;
+  final Color color, bg;
+  final String text;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          PhosphorIcon(icon, size: 16, color: color),
+          const Gap(8),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 13, height: 1.4, color: color, fontWeight: FontWeight.w500))),
+        ]),
+      );
+}
+
+/// Asks the buyer for a different price. The buyer agrees or keeps theirs; nothing is paid until the seller accepts.
+Future<void> showProposePriceSheet(BuildContext context, WidgetRef ref, {required String shortCode, required double offered}) async {
+  final sent = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (sheet) => _ProposeSheet(shortCode: shortCode, offered: offered),
+  );
+  if (sent == true) {
+    ref.invalidate(acceptAgreementViewModelProvider(shortCode));
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sent. We’ll tell you when the buyer answers.')));
+  }
+}
+
+class _ProposeSheet extends HookConsumerWidget {
+  const _ProposeSheet({required this.shortCode, required this.offered});
+  final String shortCode;
+  final double offered;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final amount = useTextEditingController();
+    final note = useTextEditingController();
+    useListenable(amount);
+    final busy = useState(false);
+    final error = useState<String?>(null);
+    final value = int.tryParse(amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    final ready = value != null && value >= 1500 && value != offered.round() && !busy.value;
+    Future<void> send() async {
+      if (!ready) return;
+      busy.value = true;
+      error.value = null;
+      try {
+        await runGrowth(ref.read(growthRepositoryProvider), 'proposePrice', {'shortCode': shortCode, 'amount': value, 'note': note.text.trim()});
+        if (context.mounted) Navigator.of(context).pop(true);
+      } catch (e) {
+        error.value = failureText(e);
+      } finally {
+        if (context.mounted) busy.value = false;
+      }
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 18, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Propose a different price', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
+          const Gap(4),
+          Text('The buyer offered ${naira(offered)}. They can agree to your price or keep theirs. Nothing is paid until you accept.',
+              style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
+          const Gap(14),
+          TextField(
+            controller: amount,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+            decoration: const InputDecoration(labelText: 'Your price', prefixText: '₦ '),
+          ),
+          const Gap(10),
+          TextField(
+            controller: note,
+            maxLength: 200,
+            decoration: const InputDecoration(labelText: 'Why (optional)', hintText: 'For example: new stock, includes charger'),
+          ),
+          if (error.value != null) ...[
+            Text(error.value!, style: const TextStyle(fontSize: 13, color: AppColors.error)),
+            const Gap(8),
+          ],
+          const Gap(6),
+          _BigButton(
+            label: busy.value ? 'Sending…' : 'Send to the buyer',
+            bg: ready ? AppColors.primary : AppColors.grey200,
+            fg: ready ? AppColors.green1000 : AppColors.grey600,
+            onTap: ready ? send : null,
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Declining is recorded on the server and the sender is told, so a guest signs in first (then the decline runs).
+bool guestMustSignInToDecline({required bool signedIn, required AgreementPreview preview}) => !signedIn;
 
 class _PayoutChooser extends ConsumerWidget {
   const _PayoutChooser({required this.selected});
@@ -801,4 +1017,77 @@ class _PayoutChooser extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// On a seller's invite: lets the buyer price courier delivery to their address and keeps their choice until they accept.
+class InviteCourierTile extends ConsumerWidget {
+  const InviteCourierTile({super.key, required this.shortCode, required this.itemTotal});
+  final String shortCode;
+  final double itemTotal;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chosen = ref.watch(pendingCourierQuoteProvider(shortCode));
+    Future<void> choose() async {
+      final me = ref.read(userProfileProvider).value;
+      final choice = await CustomBottomSheet.show<BuyDeliveryChoice>(
+        context: context,
+        child: BuyDeliverySheet(shortCode: shortCode, itemTotal: itemTotal, buyerName: me == null ? null : '${me.firstName} ${me.lastName}'.trim(), buyerPhone: me?.phoneNumber),
+      );
+      if (choice != null) ref.read(pendingCourierQuoteProvider(shortCode).notifier).state = choice.quote;
+    }
+
+    return Container(
+      key: const ValueKey('invite-courier'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(chosen == null ? tr.inviteCourierHelp : tr.inviteCourierChosen(chosen.providerName), style: const TextStyle(fontSize: 13, height: 1.35, color: _ink)),
+        const Gap(10),
+        OutlinedButton(onPressed: choose, child: Text(chosen == null ? tr.inviteSeePrices : tr.deliverySeePrices)),
+      ]),
+    );
+  }
+}
+
+
+/// On a buyer's deal with their address: where it is going (the area only) and that the seller chooses delivery next.
+class _DeliveryToChooseNote extends StatelessWidget {
+  const _DeliveryToChooseNote({required this.area, required this.abroad});
+  final String? area;
+  final bool abroad;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AppColors.surfaceSoft, borderRadius: BorderRadius.circular(12)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.local_shipping_outlined, size: 20, color: AppColors.grey700),
+          const Gap(10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (area != null && area!.isNotEmpty) Text(tr.sdcDeliveringTo(area!), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+              const Gap(2),
+              Text(abroad ? tr.acceptChooseDeliveryAbroad : tr.acceptChooseDelivery, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800)),
+            ]),
+          ),
+        ]),
+      );
+}
+
+
+/// On a seller's request with courier delivery: what happens after the buyer accepts.
+class _BuyerAddressNextNote extends StatelessWidget {
+  const _BuyerAddressNextNote({required this.abroad});
+  final bool abroad;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AppColors.surfaceSoft, borderRadius: BorderRadius.circular(12)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.local_shipping_outlined, size: 20, color: AppColors.grey700),
+          const Gap(10),
+          Expanded(child: Text(abroad ? tr.buyerAddressNextAbroad : tr.buyerAddressNext, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800))),
+        ]),
+      );
 }

@@ -15,6 +15,15 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
+/// The role values the server accepts for each registration type. Only the chip label is translated.
+List<String> businessRoleKeys(String type) => type == 'BN' ? const ['proprietor', 'partner'] : const ['director', 'shareholder'];
+String businessRoleLabel(String key) => switch (key) {
+      'proprietor' => tr.proprietor,
+      'partner' => tr.partner,
+      'director' => tr.director,
+      _ => tr.shareholder,
+    };
+
 /// Route: BusinessVerificationRoute (/profile/verify_business). Requires NIN tier.
 /// 1 type → 2 number + CAC lookup → 3 role + certificate → 4 status. Approval raises the limit to ₦20m.
 class BusinessVerificationScreen extends HookConsumerWidget {
@@ -85,7 +94,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
               Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: type.value == t[0] ? context.color.secondary : context.color.outline, width: type.value == t[0] ? 2 : 1)),
-                child: RadioListTile<String>(value: t[0], groupValue: type.value, onChanged: (v) => type.value = v!, title: Text(t[1]), subtitle: Text(t[2])),
+                child: RadioListTile<String>(value: t[0], groupValue: type.value, onChanged: (v) { type.value = v!; role.value = null; }, title: Text(t[1]), subtitle: Text(t[2])),
               ),
             if (latest?.status == BusinessStatus.rejected) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr.lastSubmissionWasNotApproved('${latest!.reviewNote ?? tr.documentsUnclear}'), style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))),
             const Gap(12),
@@ -100,7 +109,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
                 decoration: InputDecoration(prefixText: '${type.value} ', labelText: isBn ? tr.bnNumber : tr.rcNumber)),
             if (error.value != null) ...[const Gap(10), Text(error.value!, style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))],
             const Gap(16),
-            FilledButton(onPressed: number.text.length >= 4 && !busy.value ? doLookup : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr.findMyBusiness)),
+            FilledButton(onPressed: number.text.length >= 4 && !busy.value ? doLookup : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : Text(tr.findMyBusiness)),
           ]),
         3 => ListView(padding: const EdgeInsets.all(16), children: [
             Container(
@@ -119,8 +128,8 @@ class BusinessVerificationScreen extends HookConsumerWidget {
             Text(tr.yourRole, style: context.typo.titleSmall),
             const Gap(8),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final r in isBn ? [tr.proprietor, tr.partner] : [tr.director, tr.shareholder])
-                ChoiceChip(label: Text(r), selected: role.value == r.toLowerCase(), onSelected: (_) => role.value = r.toLowerCase()),
+              for (final r in businessRoleKeys(type.value))
+                ChoiceChip(label: Text(businessRoleLabel(r)), selected: role.value == r, onSelected: (_) => role.value = r),
             ]),
             const Gap(16),
             Text(tr.cacCertificate, style: context.typo.titleSmall),
@@ -129,7 +138,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
             OutlinedButton.icon(onPressed: pickDoc, icon: PhosphorIcon(PhosphorIconsBold.upload), label: Text(tr.uploadPdfOrPhoto)),
             if (error.value != null) ...[const Gap(10), Text(error.value!, style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))],
             const Gap(16),
-            FilledButton(onPressed: role.value != null && businessName.text.trim().length >= 2 && docs.value.isNotEmpty && !busy.value ? submit : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr.submitForReview)),
+            FilledButton(onPressed: role.value != null && businessName.text.trim().length >= 2 && docs.value.isNotEmpty && !busy.value ? submit : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : Text(tr.submitForReview)),
           ]),
         _ => _Status(info: submitted.value, approved: false),
       };

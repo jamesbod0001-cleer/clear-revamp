@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'package:cleer_core/cleer_core.dart' show DataFailure;
@@ -45,11 +46,20 @@ class ActivityDetailsScreen extends ConsumerWidget {
     body: ref
         .watch(activityDetailsProvider(id))
         .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
           error: (e, _) => Center(
-            child: TextButton(
-              onPressed: () => ref.invalidate(activityDetailsProvider(id)),
-              child: Text(tr.retryActivity),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(failureText(e), textAlign: TextAlign.center),
+                  TextButton(
+                    onPressed: () => ref.invalidate(activityDetailsProvider(id)),
+                    child: Text(tr.tryAgain),
+                  ),
+                ],
+              ),
             ),
           ),
           data: (data) {
@@ -97,6 +107,42 @@ class ActivityDetailsScreen extends ConsumerWidget {
                       child: Text(tr.businessOpenMonth),
                     ),
                   ),
+                // A shop team invite: it is accepted or declined in Business tools.
+                if (data['businessTools'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: FilledButton(
+                      onPressed: () => const BusinessToolsRoute().push(context),
+                      child: Text(tr.activityOpenBusinessTools),
+                    ),
+                  ),
+                // A seller not yet on a deal: open the link they were sent (a price answer, for one).
+                if (data['linkShortCode'] case final String code)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: FilledButton(onPressed: () => AcceptAgreementRoute(shortCode: code).push(context), child: const Text('Open the deal')),
+                  ),
+                if (data['findRequests'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: FilledButton(onPressed: () => const NearbyStorefrontsRoute().push(context), child: const Text('See your requests')),
+                  ),
+                if (data['wantedNearYou'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: FilledButton(onPressed: () => const WantedNearYouRoute().push(context), child: const Text('See what buyers want')),
+                  ),
+                // A shop's first deal on Cleer: the quickest way to more buyers is a payment link for their bio.
+                if (data['sellerStart'] == true) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: FilledButton(onPressed: () => PaymentLinksRoute().push(context), child: const Text('Create a payment link')),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton(onPressed: () => StorefrontRoute().push(context), child: const Text('See how to open my shop')),
+                  ),
+                ],
                 if (data['storefrontHandle'] case final String handle)
                   Padding(
                     padding: const EdgeInsets.only(top: 24),
