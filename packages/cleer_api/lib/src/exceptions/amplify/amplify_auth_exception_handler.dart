@@ -9,6 +9,10 @@ class AmplifyAuthExceptionHandler {
       return const AuthFailure.unknown(code: 'SMS_CONSENT_REQUIRED');
     if (e.message.contains('SMS_DESTINATION_NOT_READY'))
       return const AuthFailure.unknown(code: 'SMS_DESTINATION_NOT_READY');
+    if (e.message.contains('OTP_LIMIT_REACHED'))
+      return const AuthFailure.unknown(code: 'OTP_LIMIT_REACHED');
+    if (e.message.contains('WHATSAPP_NOT_READY'))
+      return const AuthFailure.unknown(code: 'WHATSAPP_NOT_READY');
     switch (e.runtimeTypeName) {
       case "LimitExceededException":
       case "TooManyRequestsException":

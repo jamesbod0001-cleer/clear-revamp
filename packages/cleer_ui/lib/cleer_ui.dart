@@ -20,5 +20,6 @@ export 'widgets/responsive_layout.dart';
 export 'widgets/bottom_sheets/bank_picker_bottom_sheet.dart';
 export 'widgets/app_empty_state.dart';
 export 'widgets/app_error_state.dart';
+export 'widgets/on_navy.dart';
 
 // Add any other widgets you want the app to see

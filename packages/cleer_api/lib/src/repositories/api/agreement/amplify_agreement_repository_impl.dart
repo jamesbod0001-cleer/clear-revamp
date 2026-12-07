@@ -31,7 +31,12 @@ class AmplifyAgreementRepositoryImpl
       for (final agreement in batch) {
         final c = context[agreement.id] as Map? ?? const {};
         result.add(agreement.copyWith(senderId: c['senderId'], recipientId: c['recipientId'], initiatorId: c['initiatorId'],
-          senderName: c['senderName'], recipientName: c['recipientName'], initiatorName: c['initiatorName'], chatAccepted: c['chatAccepted'] == true, canSendChat: c['canSendChat'] == true));
+          senderName: c['senderName'], recipientName: c['recipientName'], initiatorName: c['initiatorName'], chatAccepted: c['chatAccepted'] == true, canSendChat: c['canSendChat'] == true,
+          feeBearer: c['feeBearer'] as String? ?? agreement.feeBearer, feeWaived: c['feeWaived'] == true, deliveryFee: (c['deliveryFee'] as num?)?.toDouble(), shopOrder: c['shopOrder'] == true,
+          courierAvailable: c['courierAvailable'] == true, courierRemovable: c['courierRemovable'] == true, canOfferCourier: c['canOfferCourier'] == true, courierOffered: c['courierOffered'] == true, shipmentBooked: c['shipmentBooked'] == true, parcelToConfirmKg: (c['parcelToConfirmKg'] as num?)?.toDouble(),
+          deliveryChoice: c['deliveryChoice'] as String?, deliveryArea: c['deliveryArea'] as String?, hasDeliveryAddress: c['hasDeliveryAddress'] == true,
+          needsDeliveryAddress: c['needsDeliveryAddress'] == true, sellerMustChooseDelivery: c['sellerMustChooseDelivery'] == true, payoutNameHold: c['payoutNameHold'] == true, payoutAccountMissing: c['payoutAccountMissing'] == true,
+          deliveryChoiceSummary: c['deliveryChoiceSummary'] is Map ? Map<String, dynamic>.from(c['deliveryChoiceSummary'] as Map) : null));
       }
     }
     return result;
@@ -119,6 +124,7 @@ class AmplifyAgreementRepositoryImpl
       },
       operationName: 'CreateAndPublishAgreement',
       targetId: agreement.shortCode,
+      timeoutDuration: const Duration(seconds: 45),
     );
   }
 
@@ -164,20 +170,33 @@ class AmplifyAgreementRepositoryImpl
   getUserCompletedAgreements({dynamic nextRequest}) async {
     return await performDataOperation<PaginatedList<Agreement>>(
       operation: () async {
-        final response = await _amplifyAgreementServiceClient
+        // The closed list is a filtered scan, so a page can be empty while later pages hold this customer's rows.
+        var response = await _amplifyAgreementServiceClient
             .queryUserAgreementsByStatus(
               status: amplify_model.AgreementStatus.RELEASED,
               closed: true,
-              limit: 100,
+              limit: 1000,
               nextRequest: nextRequest,
             );
+        final rows = <amplify_model.Agreement>[];
+        while (true) {
+          rows.addAll(response.items.whereType<amplify_model.Agreement>());
+          final next = response.requestForNextResult;
+          if (next == null) break;
+          response = await _amplifyAgreementServiceClient.queryUserAgreementsByStatus(
+            status: amplify_model.AgreementStatus.RELEASED,
+            closed: true,
+            limit: 1000,
+            nextRequest: next,
+          );
+        }
         return PaginatedList(
-          items: await _withContext(response.items.whereType<amplify_model.Agreement>().map((e) => e.toDomain()).toList()),
-          hasNextPage: response.hasNextResult,
-          nextRequest: response.requestForNextResult,
+          items: await _withContext({for (final row in rows) row.id: row}.values.map((e) => e.toDomain()).toList()),
+          hasNextPage: false,
         );
       },
       operationName: 'GetUserCompletedAgreements',
+      timeoutDuration: const Duration(seconds: 45),
     );
   }
 
@@ -190,6 +209,7 @@ class AmplifyAgreementRepositoryImpl
         var response = await _amplifyAgreementServiceClient
             .queryUserAgreements(
               PaginatedRequest(
+                limit: 1000,
                 where: amplify_model.Agreement.STATUS
                     .eq(amplify_model.AgreementStatus.AWAITING_RECIPIENT)
                     .or(
@@ -232,6 +252,7 @@ class AmplifyAgreementRepositoryImpl
         return _withContext({for (final row in rows) row.id: row}.values.map((e) => e.toDomain()).toList());
       },
       operationName: 'GetUserOngoingAgreements',
+      timeoutDuration: const Duration(seconds: 45),
     );
   }
 
@@ -263,7 +284,21 @@ class AmplifyAgreementRepositoryImpl
           isInvitee: extra['isInvitee'] == true,
           initiatorTrust: (extra['initiatorTrust'] as num?)?.toInt(),
           initiatorCompleted: (extra['initiatorCompleted'] as num?)?.toInt(),
+          initiatorRating: (extra['initiatorRating'] as num?)?.toDouble(),
+          initiatorRatings: (extra['initiatorRatings'] as num?)?.toInt(),
+          initiatorVerified: extra['initiatorVerified'] == true,
+          proposedAmount: (extra['proposedAmount'] as num?)?.toDouble(),
+          proposedByMe: extra['proposedByMe'] == true,
+          priceAgreed: extra['priceAgreed'] == true,
           fundsSecured: extra['fundsSecured'] == true,
+          feeBearer: extra['feeBearer'] as String?,
+          feeWaived: extra['feeWaived'] == true,
+          deliveryFee: (extra['deliveryFee'] as num?)?.toDouble(),
+          courierAvailable: extra['courierAvailable'] == true,
+          deliveryParcelKg: (extra['deliveryParcelKg'] as num?)?.toDouble(),
+          deliveryArea: extra['deliveryArea'] as String?,
+          deliveryAddressGiven: extra['deliveryAddressGiven'] == true,
+          goodsDestination: extra['goodsDestination'] as String?,
         );
       },
       operationName: 'GetAgreementPreviewData',
@@ -273,12 +308,14 @@ class AmplifyAgreementRepositoryImpl
 
   @override
   Future<ResultDart<String, DataFailure>> joinAgreement(
-    String shortCode,
-  ) async {
+    String shortCode, {
+    Map<String, dynamic>? options,
+  }) async {
     return await performDataOperation<String>(
       operation: () async {
         final response = await _amplifyAgreementServiceClient.joinAgreement(
           shortCode,
+          options: options,
         );
         return response;
       },

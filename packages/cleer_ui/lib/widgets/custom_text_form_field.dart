@@ -1,6 +1,7 @@
 import 'package:cleer_ui/enums/text_form_field_variant.dart';
 import 'package:cleer_ui/l10n/generated/ui_localizations.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/utils/formatters/nigerian_phone_formatter.dart';
 import 'package:cleer_core/utils/constants.dart';
 import 'package:cleer_core/utils/validators/phone_validator.dart';
@@ -103,7 +104,8 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               onPressed: () => setState(() => obscureText = !obscureText),
               icon: PhosphorIcon(
                 obscureText ? PhosphorIconsRegular.eye : PhosphorIconsRegular.eyeClosed,
-                color: context.color.blue700,
+                // The dark variant sits on navy, where the usual dark blue cannot be seen.
+                color: widget.variant == TextFormFieldVariant.dark ? context.color.blue200 : context.color.blue700,
               ),
             )
           : null);
@@ -114,6 +116,8 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
   Widget build(BuildContext context) {
     final isDark = widget.variant == TextFormFieldVariant.dark;
     final labelColor = isDark ? context.color.outline : context.color.grey600;
+    // On navy the theme's dark red and dark grey hint cannot be read.
+    final errorColor = isDark ? AppColors.cFFF2C4CF : context.color.error;
 
     return FormField<String>(
       key: widget.fieldKey,
@@ -163,6 +167,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               style: isDark ? TextStyle(color: context.color.white) : null,
               decoration: InputDecoration(
                 hintText: widget.hintText,
+                hintStyle: isDark ? context.typo.bodyMedium.copyWith(color: context.color.white.withValues(alpha: 0.7)) : null,
                 errorText: state.errorText,
                 errorStyle: const TextStyle(fontSize: 0, height: 0),
                 enabledBorder: state.hasError
@@ -185,7 +190,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                 children: [
                   PhosphorIcon(
                     PhosphorIconsBold.warning,
-                    color: context.color.error,
+                    color: errorColor,
                     size: Dimens.size.s16,
                   ),
                   Gap(Dimens.spacing.sp4),
@@ -193,7 +198,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
                     child: Text(
                       state.errorText ?? '',
                       style: context.typo.bodyMedium.copyWith(
-                        color: context.color.error,
+                        color: errorColor,
                       ),
                     ),
                   ),

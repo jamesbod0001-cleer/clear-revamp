@@ -3,6 +3,7 @@ import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_api/src/models/Dispute.dart';
 import 'package:cleer_api/src/models/StatusHistory.dart';
 import 'package:cleer_api/src/services/amplify_providers.dart';
+import 'package:cleer_api/src/services/api/client_write.dart';
 import 'package:cleer_api/src/services/api/mixins/api_error_checker.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -85,6 +86,10 @@ class AmplifyDisputeServiceClient with ApiErrorChecker {
 
   AmplifyDisputeServiceClient({required APICategory amplifyAPI})
     : _amplifyAPI = amplifyAPI;
+
+  /// Names and roles of each deal's two people, as the deal screens get them (no contact details).
+  Future<Map<String, dynamic>> agreementContext(List<String> ids) =>
+      sendClientWriteForResult(_amplifyAPI, 'agreementContext', {'ids': ids});
 
   Future<Dispute> createDispute(Dispute dispute) async {
     final request = ModelMutations.create(dispute);

@@ -17,6 +17,13 @@ abstract final class CleerRules {
 
   // Fees
   static const double gatewayFeeRate = 0.02;
+  /// A card issued outside Nigeria: the buyer pays everything above [gatewayFeeRate] (rules.ts fees.internationalCardRate).
+  static const double internationalCardRate = 0.038;
+
+  // Parcels shipped abroad (rules.ts RULES.international)
+  static const int internationalDeliveryDays = 21;
+  static const Duration internationalInspection = Duration(hours: 72);
+  static const int internationalMaxDeliveryDays = 90;
   static const double cleerServiceFeeRate = 0.0;
   static const double silverCashbackRate = 0.10;
   static const double goldCashbackRate = 0.25;
@@ -33,6 +40,26 @@ abstract final class CleerRules {
   static const Duration newPayoutBankHold = Duration(hours: 24);
   static const int mutualCancelReviewAbove = 50000;
 
+  // Bank transfer charge on a payout (rules.ts RULES.payouts.sendCost). The seller pays it: it is taken from the
+  // money sent to their bank account. By the amount actually sent: up to ₦5,000, up to ₦50,000, above that.
+  static const int payoutSendCostSmallUpTo = 5000;
+  static const int payoutSendCostSmall = 10;
+  static const int payoutSendCostMediumUpTo = 50000;
+  static const int payoutSendCostMedium = 25;
+  static const int payoutSendCostLarge = 50;
+
+  /// The bank transfer charge taken from a payout of [amount] (the seller's money before this charge).
+  /// Mirrors `payoutSendCost` in rules.ts: the tier is the one the transfer itself falls in, so ₦5,005 is sent as
+  /// ₦4,995 and costs ₦10.
+  static double payoutSendCost(num amount) {
+    if (amount.isNaN || amount <= 0) return 0;
+    if (_kobo(amount - payoutSendCostSmall) <= payoutSendCostSmallUpTo) return payoutSendCostSmall.toDouble();
+    if (_kobo(amount - payoutSendCostMedium) <= payoutSendCostMediumUpTo) return payoutSendCostMedium.toDouble();
+    return payoutSendCostLarge.toDouble();
+  }
+
+  static double _kobo(num v) => (v * 100).round() / 100;
+
   // v7 · cancellation (mirror of amplify/functions/shared/rules.ts RULES.cancellation)
   static const Duration sellerAcceptWindow = Duration(hours: 72);
   static const Duration payAfterAcceptWindow = Duration(hours: 48);
@@ -40,6 +67,16 @@ abstract final class CleerRules {
   static const int defaultDeliveryDays = 5;
   static const Duration deliveryGrace = Duration(hours: 48);
   static const double payoutNameMatchMin = 0.85;
+  static const Duration payAfterAcceptAbroad = Duration(hours: 72);
+  static const Duration openLinkAcceptWindow = Duration(hours: 24);
+  static const Duration bankDealAcceptWindow = Duration(hours: 48);
+  static const Duration priceProposalAnswer = Duration(hours: 72);
+
+  // Release and delivery (rules.ts RULES.release, RULES.delivery)
+  static const Duration releaseCoolOff = Duration(hours: 2);
+  static const Duration extraCheckTime = Duration(hours: 24);
+  static const Duration courierQuoteHold = Duration(minutes: 30);
+  static const int riderLinkDays = 7;
 
   // Growth
   static const int referralReward = 1000;

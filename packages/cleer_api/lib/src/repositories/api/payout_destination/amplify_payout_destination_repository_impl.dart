@@ -1,6 +1,7 @@
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_api/src/exceptions/backend_exception.dart';
 import 'package:cleer_api/src/mappers/payout_destination_mappers.dart';
+import 'package:cleer_api/src/services/api/all_pages.dart';
 import 'package:cleer_api/src/services/api/amplify_payout_destination_service_client.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:fpdart/fpdart.dart';
@@ -111,13 +112,12 @@ class AmplifyPayoutDestinationRepositoryImpl
       operationName: 'GetUserPayoutDestinations',
       timeoutDuration: const Duration(seconds: 45), // 🔴 45s Timeout
       operation: () async {
-        final response = await _amplifyPayoutDestinationServiceClient
-            .queryPayoutDestinationsByUser(userId);
-        log.info('Payout destinations retrieved: ${response.items.length}');
-        return response.items
-            .whereType<amplify_model.PayoutDestination>()
-            .map((e) => e.toDomain())
-            .toList();
+        final rows = await fetchAllPages<amplify_model.PayoutDestination>(
+          (nextToken) => _amplifyPayoutDestinationServiceClient
+              .queryPayoutDestinationsByUser(userId, nextToken: nextToken),
+        );
+        log.info('Payout destinations retrieved: ${rows.length}');
+        return rows.map((e) => e.toDomain()).toList();
       },
     );
   }

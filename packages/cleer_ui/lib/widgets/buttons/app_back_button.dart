@@ -15,7 +15,8 @@ class AppBackButton extends StatelessWidget {
         padding: EdgeInsets.zero,
         minimumSize: Size(0, 0),
       ),
-      onPressed: onPressed ?? () => context.pop(),
+      // A page opened directly (a link, a reload, a redirect) has nothing behind it: go to the start instead.
+      onPressed: onPressed ?? () => context.canPop() ? context.pop() : context.go('/'),
       icon: PhosphorIcon(PhosphorIconsRegular.arrowLeft),
     );
   }

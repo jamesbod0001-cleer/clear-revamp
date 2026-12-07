@@ -38,6 +38,11 @@ class AmplifyUserServiceClient with ApiErrorChecker {
       authorizationMode: APIAuthorizationType.userPools,
     );
     final response = await _amplifyAPI.mutate(request: request).response;
+    // The phone or email is already on another account: say so, in the server's own sentence.
+    final inUse = response.errors
+        .map((e) => e.message)
+        .where((m) => m.startsWith('CONTACT_IN_USE|'));
+    if (inUse.isNotEmpty) throw BackendException(inUse.first.split('|').last);
     if (response.errors.isNotEmpty || response.data == null)
       throw BackendException(
         'Unable to initialize your account. Please retry.',

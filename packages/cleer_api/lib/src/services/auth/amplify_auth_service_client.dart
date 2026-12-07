@@ -44,7 +44,8 @@ class AmplifyAuthServiceClient {
   Future<SignUpResult> signUpUser(SignUpUserRequest request) async {
     final userAttributes = {
       AuthUserAttributeKey.phoneNumber: request.phoneNumber,
-      if (request.email != null) AuthUserAttributeKey.email: request.email!,
+      if (request.email != null)
+        AuthUserAttributeKey.email: request.email!.trim().toLowerCase(),
       AuthUserAttributeKey.givenName: request.firstName,
       AuthUserAttributeKey.familyName: request.lastName,
       if (request.otpChannel != null)
@@ -76,7 +77,10 @@ class AmplifyAuthServiceClient {
       username: username,
       options: ResendSignUpCodeOptions(
         pluginOptions: CognitoResendSignUpCodePluginOptions(
-          clientMetadata: SmsConsentContext.metadata,
+          clientMetadata: {
+            ...SmsConsentContext.metadata,
+            ...OtpChannelContext.metadata,
+          },
         ),
       ),
     );
@@ -133,9 +137,12 @@ class AmplifyAuthServiceClient {
     required AuthUserAttributeKey key,
     required String value,
   }) async {
+    // Emails are kept lowercased everywhere, so one address is never two.
     return await _amplifyAuth.updateUserAttribute(
       userAttributeKey: key,
-      value: value,
+      value: key == AuthUserAttributeKey.email
+          ? value.trim().toLowerCase()
+          : value,
     );
   }
 

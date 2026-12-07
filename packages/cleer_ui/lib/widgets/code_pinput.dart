@@ -16,6 +16,7 @@ class CodePinput extends ConsumerStatefulWidget {
     this.controller,
     required this.hasError,
     this.errorText,
+    this.smsRetriever,
   });
 
   final int otpLength;
@@ -23,6 +24,10 @@ class CodePinput extends ConsumerStatefulWidget {
   final TextEditingController? controller;
   final bool hasError;
   final String? errorText;
+
+  /// Gap 12 — Android reads the code from the incoming SMS when this is set.
+  /// iOS offers the code above the keyboard on its own.
+  final SmsRetriever? smsRetriever;
 
   @override
   ConsumerState<CodePinput> createState() => _OtpPinputState();
@@ -62,6 +67,7 @@ class _OtpPinputState extends ConsumerState<CodePinput> {
       ),
     );
     return Pinput(
+      smsRetriever: widget.smsRetriever,
       controller: widget.controller,
       length: widget.otpLength,
       validator: (value) {

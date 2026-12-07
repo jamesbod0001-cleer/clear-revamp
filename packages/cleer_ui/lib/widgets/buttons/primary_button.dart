@@ -50,7 +50,7 @@ class PrimaryButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         foregroundColor: resolvedForegroundColor,
         backgroundColor: Colors.transparent,
-        disabledForegroundColor: context.color.grey500,
+        disabledForegroundColor: context.color.grey600,
         disabledBackgroundColor: context.color.grey200,
         padding: padding,
         minimumSize: minimumSize,
@@ -69,11 +69,15 @@ class PrimaryButton extends StatelessWidget {
                 children: [
                   if (isDisabled)
                     Container(color: context.color.grey200)
-                  else
+                  else ...[
+                    // The brand colour sits under the picture, so the button is never see-through
+                    // while the picture loads or if it fails to load.
+                    Positioned.fill(child: ColoredBox(color: resolvedFallbackBg)),
                     resolvedAssetPath.image(
                       fit: .none,
                       width: double.infinity,
                       height: double.infinity,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       frameBuilder:
                           (context, frameChild, frame, wasSynchronouslyLoaded) {
                             if (wasSynchronouslyLoaded || frame != null) {
@@ -85,6 +89,7 @@ class PrimaryButton extends StatelessWidget {
                             );
                           },
                     ),
+                  ],
                   ?internalChild,
                 ],
               ),

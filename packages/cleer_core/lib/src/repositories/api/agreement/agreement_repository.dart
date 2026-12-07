@@ -35,7 +35,7 @@ abstract class AgreementRepository {
     String shortCode, {
     String? unlockCode,
   });
-  Future<ResultDart<String, DataFailure>> joinAgreement(String shortCode);
+  Future<ResultDart<String, DataFailure>> joinAgreement(String shortCode, {Map<String, dynamic>? options});
   Future<ResultDart<Agreement, DataFailure>> releaseFunds(
     String id, {
     required String currentUserId,

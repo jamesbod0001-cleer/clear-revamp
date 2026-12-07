@@ -1,5 +1,6 @@
 import 'package:cleer_ui/enums/text_form_field_variant.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
@@ -58,6 +59,8 @@ class _CustomTextAreaFormFieldState extends State<CustomTextAreaFormField> {
   @override
   Widget build(BuildContext context) {
     final isDark = widget.variant == TextFormFieldVariant.dark;
+    // On navy the theme's dark red cannot be read.
+    final errorColor = isDark ? AppColors.cFFF2C4CF : context.color.error;
 
     return FormField<String>(
       validator: widget.validator,
@@ -114,7 +117,7 @@ class _CustomTextAreaFormFieldState extends State<CustomTextAreaFormField> {
                       // 1. Force structural collapse without inner spacing constraints
                       isCollapsed: true,
                       hintText: widget.hintText,
-                      hintStyle: isDark ? context.typo.bodyMedium.copyWith(color: context.color.white.withValues(alpha: 0.5)) : null,
+                      hintStyle: isDark ? context.typo.bodyMedium.copyWith(color: context.color.white.withValues(alpha: 0.7)) : null,
 
                       // 2. Kill all potential border injections from the global theme
                       border: InputBorder.none,
@@ -137,10 +140,10 @@ class _CustomTextAreaFormFieldState extends State<CustomTextAreaFormField> {
               Gap(Dimens.spacing.sp4),
               Row(
                 children: [
-                  PhosphorIcon(PhosphorIconsBold.warning, color: context.color.error, size: Dimens.size.s16),
+                  PhosphorIcon(PhosphorIconsBold.warning, color: errorColor, size: Dimens.size.s16),
                   Gap(Dimens.spacing.sp4),
                   Expanded(
-                    child: Text(state.errorText ?? '', style: context.typo.bodyMedium.copyWith(color: context.color.error)),
+                    child: Text(state.errorText ?? '', style: context.typo.bodyMedium.copyWith(color: errorColor)),
                   ),
                 ],
               ),

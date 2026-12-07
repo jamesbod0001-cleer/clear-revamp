@@ -4,6 +4,7 @@ import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_api/src/exceptions/backend_exception.dart';
 import 'package:cleer_api/src/services/amplify_providers.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'amplify_v5_service_client.g.dart';
@@ -15,11 +16,11 @@ const _eventFields =
 const _chatFields =
     'id agreementId senderId kind body photo { key width height } flagged createdAt participants';
 const _disputeFields =
-    'createdAt id agreementId reason status stage respondentId raisedById respondBy decision decisionNote isLateClaim';
+    'createdAt id agreementId reason description status stage respondentId raisedById respondBy decision decisionNote isLateClaim';
 const _storeFields =
-    'id ownerId handle name bio city whatsapp instagram deliveryInfo returnsInfo hours createdAt status isRegisteredBusiness views';
+    'id ownerId handle name bio city whatsapp instagram deliveryInfo returnsInfo hours createdAt status isRegisteredBusiness views courierReady';
 const _listingFields =
-    'id storefrontId ownerId title description price priceDropAmount priceDropEndsAt category collection tag photos { key } stock preOrderDeliveryDate bookingStartsAt deliveryMethods active soldCount videoKey boostedUntil bundleItems { listingId quantity }';
+    'id storefrontId ownerId title description price priceDropAmount priceDropEndsAt category collection tag photos { key } stock preOrderDeliveryDate bookingStartsAt deliveryMethods active soldCount videoKey boostedUntil bundleItems { listingId quantity } weightKg';
 
 @Riverpod(keepAlive: true)
 AmplifyV5ServiceClient amplifyV5ServiceClient(Ref ref) =>
@@ -287,7 +288,11 @@ class AmplifyV5ServiceClient {
       {'action': action, 'payload': jsonEncode(payload)},
       true,
     );
-    return Map<String, dynamic>.from(r is Map ? r : {'ok': true});
+    // Every storefront action answers with an object. An empty answer means the write did not happen.
+    if (r is! Map) {
+      throw BackendException('We could not save that. Please try again.', code: 'SAVE_FAILED');
+    }
+    return Map<String, dynamic>.from(r);
   }
 
   Future<Map<String, dynamic>?> storefrontBy(
@@ -295,17 +300,60 @@ class AmplifyV5ServiceClient {
     String key,
     String value,
   ) async {
+    final auth = field == 'storefrontByHandle'
+        ? APIAuthorizationType.apiKey
+        : APIAuthorizationType.userPools;
+    final store = await storeWithListings(field, key, value, auth);
+    if (store == null) return null;
+    // A busy shop has more live listings than one answer carries: read the rest, newest first.
+    final first = store['listings'] as Map?;
+    final more = first?['nextToken'] as String?;
+    if (more == null || more.isEmpty) return store;
+    final items = <dynamic>[];
+    final seen = <String>{};
+    String? token;
+    do {
+      final page = await listingsPage(store['id'] as String, auth, token);
+      items.addAll((page['items'] as List?) ?? const []);
+      token = page['nextToken'] as String?;
+    } while (token != null && token.isNotEmpty && seen.add(token));
+    return {...store, 'listings': {'items': items}};
+  }
+
+  static const _liveListings = '{ active: { ne: false } }';
+
+  @visibleForTesting
+  Future<Map<String, dynamic>?> storeWithListings(
+    String field,
+    String key,
+    String value,
+    APIAuthorizationType auth,
+  ) async {
     final r = await _run(
-      'query Q(\$v: ${field == 'storefrontByOwner' ? 'ID' : 'String'}!) { $field($key: \$v) { items { $_storeFields listings { items { $_listingFields } } } } }',
+      'query Q(\$v: ${field == 'storefrontByOwner' ? 'ID' : 'String'}!) { $field($key: \$v) { items { $_storeFields listings(limit: 1000, filter: $_liveListings) { items { $_listingFields } nextToken } } } }',
       field,
       {'v': value},
       false,
-      field == 'storefrontByHandle'
-          ? APIAuthorizationType.apiKey
-          : APIAuthorizationType.userPools,
+      auth,
     );
     final items = List<Map<String, dynamic>>.from(r['items']);
     return items.isEmpty ? null : items.first;
+  }
+
+  @visibleForTesting
+  Future<Map<String, dynamic>> listingsPage(
+    String storefrontId,
+    APIAuthorizationType auth,
+    String? nextToken,
+  ) async {
+    final r = await _run(
+      'query L(\$id: ID!, \$next: String) { listingsByStorefront(storefrontId: \$id, sortDirection: DESC, limit: 1000, filter: $_liveListings, nextToken: \$next) { items { $_listingFields } nextToken } }',
+      'listingsByStorefront',
+      {'id': storefrontId, 'next': ?nextToken},
+      false,
+      auth,
+    );
+    return Map<String, dynamic>.from(r as Map);
   }
 
   // ---- v2–v4 growth (referrals, payment links, promos, ratings, link security, support) ----
@@ -329,14 +377,31 @@ class AmplifyV5ServiceClient {
         APIAuthorizationType.apiKey,
       );
     }
-    return _run(
+    Future<dynamic> lookup() => _run(
       r'query P($kind: String!, $params: AWSJSON) { publicLookup(kind: $kind, params: $params) }',
       'publicLookup',
       {'kind': kind, 'params': jsonEncode(params)},
       false,
       APIAuthorizationType.apiKey,
     );
+    if (kind != 'sellerProfile') return lookup();
+    // A shop page asks for the same seller profile twice as it opens (to load the shop, then to show the badges).
+    // The second ask reuses the first answer for a few seconds.
+    final key = jsonEncode(params);
+    final recent = _sellerProfiles[key];
+    if (recent != null && DateTime.now().difference(recent.at) < const Duration(seconds: 10)) {
+      return recent.reply;
+    }
+    if (_sellerProfiles.length > 20) _sellerProfiles.clear();
+    final reply = lookup();
+    _sellerProfiles[key] = (at: DateTime.now(), reply: reply);
+    reply.then<void>((_) {}, onError: (_) {
+      if (identical(_sellerProfiles[key]?.reply, reply)) _sellerProfiles.remove(key);
+    });
+    return reply;
   }
+
+  final _sellerProfiles = <String, ({DateTime at, Future<dynamic> reply})>{};
 
   Future<Map<String, dynamic>> askSupportAgent(
     String threadId,

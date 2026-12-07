@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:amplify_api/amplify_api.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:cleer_api/src/exceptions/backend_exception.dart';
 
 /// Sends a change to the server's clientWrite gateway, which applies the money rules.
 Future<Map<String, dynamic>> sendClientWriteForResult(APICategory api, String action, Map<String, dynamic> input) async {
@@ -12,7 +13,7 @@ Future<Map<String, dynamic>> sendClientWriteForResult(APICategory api, String ac
   );
   final response = await api.mutate(request: request).response;
   if (response.hasErrors || response.data == null) {
-    throw ApiOperationException(response.errors.firstOrNull?.message ?? 'Write failed');
+    throw BackendException.fromServer(response.errors.firstOrNull?.message ?? 'Write failed');
   }
   dynamic result = (jsonDecode(response.data!) as Map<String, dynamic>)['clientWrite'];
   while (result is String) {

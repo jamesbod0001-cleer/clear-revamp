@@ -45,10 +45,10 @@ class AmplifyApiExceptionHandler {
     switch (code) {
     // --- Insufficient Funds ---
       case "0307": // Payout: Insufficient Balance
-      case "1130400": // Amount below minimum
         return const DataFailure.insufficientFunds();
 
     // --- Limits ---
+      case "1130400": // Amount below minimum
       case "0301": // Transfer amount exceeds limit
       case "0302": // Transfer amount below limit
       case "0303": // Monthly limit

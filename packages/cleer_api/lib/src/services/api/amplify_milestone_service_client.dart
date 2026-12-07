@@ -33,11 +33,12 @@ class AmplifyMilestoneServiceClient with ApiErrorChecker {
 
 
   Future<PaginatedResult<Milestone>> queryMilestonesByAgreement(
-    String agreementId,
-  ) async {
+    String agreementId, {
+    String? nextToken,
+  }) async {
     const String document = '''
-      query ListMilestonesByAgreement(\$agreementId: ID!, \$limit: Int) {
-        listMilestones(filter: { agreementId: { eq: \$agreementId } }, limit: \$limit) {
+      query ListMilestonesByAgreement(\$agreementId: ID!, \$limit: Int, \$nextToken: String) {
+        listMilestones(filter: { agreementId: { eq: \$agreementId } }, limit: \$limit, nextToken: \$nextToken) {
           items {
             id
             agreementId
@@ -136,7 +137,8 @@ class AmplifyMilestoneServiceClient with ApiErrorChecker {
       document: document,
       variables: {
         'agreementId': agreementId,
-        'limit': 100,
+        'limit': 1000,
+        'nextToken': ?nextToken,
       },
       authorizationMode: APIAuthorizationType.userPools,
       modelType: const PaginatedModelType(Milestone.classType),

@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/l10n/generated/ui_localizations.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -63,7 +64,7 @@ class BankPickerBottomSheet extends HookWidget {
         Expanded(
           child: switch (true) {
             _ when isLoading => const Center(
-              child: CircularProgressIndicator(),
+              child: CircularProgressIndicator(color: AppColors.secondary),
             ),
 
             _ when errorState != null => Align(

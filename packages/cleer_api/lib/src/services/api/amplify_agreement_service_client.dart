@@ -161,6 +161,7 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     'cancelRequestedById', 'cancelRequestedAt', 'cancelRequestReason', 'cancelRespondBy', 'cancelRequestStatus',
     'cancelReason', 'cancelledAt', 'adminFeeToBuyer', 'adminRecoverFee',
     'statusReason', 'feeWaived', 'activeShipmentId', 'autoReleaseBlocked', 'trustedPersonId', 'autoReleaseBlockReason',
+    'deliveryFee', 'deliveryQuote', 'deliveryFeeState',
     'preDisputeStatus', 'completionCountedAt', 'payoutHold', 'payoutHoldReason', 'payoutAttemptsBase', 'splitRefundDone',
   };
 
@@ -174,7 +175,7 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     final base = ModelMutations.create(agreement, authorizationMode: APIAuthorizationType.userPools);
     final input = Map<String, dynamic>.from(base.variables['input'] as Map? ?? const {})
       ..removeWhere((k, _) => serverOwnedFields.contains(k) || k == 'id' || k == 'createdAt' || k == 'updatedAt');
-    return sendClientWriteForResult(_amplifyAPI, 'createAgreement', {'agreement': input, 'options': options, 'milestones': milestones});
+    return sendClientWriteForResult(_amplifyAPI, 'createAgreement', {'agreement': input, 'options': options, 'milestones': milestones, 'requestId': agreement.id});
   }
 
   Future<Agreement> updateAgreement(Agreement agreement) async {
@@ -380,7 +381,8 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
           recipientAccountName
           recipientAccountNumber
           milestones { id name amount order expectedReleaseDate }
-          amountRange lockedToMasked isInvitee initiatorTrust initiatorCompleted fundsSecured
+          amountRange lockedToMasked isInvitee initiatorTrust initiatorCompleted initiatorRating initiatorRatings initiatorVerified proposedAmount proposedByMe priceAgreed fundsSecured
+          feeBearer feeWaived deliveryFee courierAvailable deliveryParcelKg deliveryArea deliveryAddressGiven goodsDestination
         }
       }
     ''';
@@ -418,16 +420,17 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
   /// Calls the custom Admin Lambda function to securely inject the logged-in user
   /// into the Agreement's participants array, bypassing standard @auth rules.
   /// Returns the Agreement ID on success.
-  Future<String> joinAgreement(String shortCode) async {
+  /// [options] carries courier details the seller settles while accepting (see join-agreement's courierOnAccept).
+  Future<String> joinAgreement(String shortCode, {Map<String, dynamic>? options}) async {
     const String document = '''
-      mutation JoinAgreement(\$shortCode: String!) {
-        joinAgreement(shortCode: \$shortCode)
+      mutation JoinAgreement(\$shortCode: String!, \$options: AWSJSON) {
+        joinAgreement(shortCode: \$shortCode, options: \$options)
       }
     ''';
 
     final request = GraphQLRequest<String>(
       document: document,
-      variables: {'shortCode': shortCode},
+      variables: {'shortCode': shortCode, if (options != null && options.isNotEmpty) 'options': jsonEncode(options)},
       // CRITICAL: We explicitly use userPools because the Lambda needs
       // the caller's secure identity token to verify who they are.
       authorizationMode: APIAuthorizationType.userPools,

@@ -1,6 +1,7 @@
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_api/src/mappers/milestone_mappers.dart';
 import 'package:cleer_api/src/mappers/status_history_mappers.dart';
+import 'package:cleer_api/src/services/api/all_pages.dart';
 import 'package:cleer_api/src/services/api/amplify_milestone_service_client.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/milestone/milestone_enums.dart';
@@ -41,15 +42,15 @@ class AmplifyMilestoneRepositoryImpl
     return await performDataOperation(
       operation: () async {
         log.info('Getting milestones for agreement: $agreementId');
-        final response = await _amplifyMilestoneServiceClient
-            .queryMilestonesByAgreement(agreementId);
-        log.info('Milestones retrieved: ${response.items.length}');
-        return response.items
-            .whereType<amplify_model.Milestone>()
-            .map((e) => e.toDomain())
-            .toList();
+        final rows = await fetchAllPages<amplify_model.Milestone>(
+          (nextToken) => _amplifyMilestoneServiceClient
+              .queryMilestonesByAgreement(agreementId, nextToken: nextToken),
+        );
+        log.info('Milestones retrieved: ${rows.length}');
+        return rows.map((e) => e.toDomain()).toList();
       },
       operationName: 'GetMilestonesByAgreement',
+      timeoutDuration: const Duration(seconds: 45),
     );
   }
 
