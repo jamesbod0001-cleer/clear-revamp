@@ -121,10 +121,7 @@ class LoginForm extends HookConsumerWidget {
                     ),
                   ),
                   onPressed: () async {
-                    final picked = await showCountryPicker(
-                      context,
-                      includeNigeria: true,
-                    );
+                    final picked = await showCountryPicker(context, includeNigeria: true, selectedIso: country.value);
                     if (picked == null || !context.mounted) return;
                     country.value = picked.iso;
                     // Update the stored identifier immediately; the user need not

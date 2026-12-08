@@ -128,14 +128,12 @@ class BankCheckStart {
   final int amount;
 }
 
-Future<BankCheckStart> startBankCheck(
-  WidgetRef ref, {
-  required NgBank bank,
-}) async => BankCheckStart(
+/// Starts a bank check: the account to send to, the amount and the narration that finds the transfer. The server
+/// reads the sender's bank from the transfer itself, so [bank] is only a note of what the person said they would use.
+Future<BankCheckStart> startBankCheck(WidgetRef ref, {NgBank? bank}) async => BankCheckStart(
   _map(
     await runGrowth(ref.read(growthRepositoryProvider), 'bankCheckStart', {
-      'bankCode': bank.code,
-      'bankName': bank.name,
+      if (bank != null) ...{'bankCode': bank.code, 'bankName': bank.name},
     }),
   ),
 );

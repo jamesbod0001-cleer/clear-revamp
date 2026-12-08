@@ -23,6 +23,13 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ## Done
 
+- **Getting started: invite landing, phone country, bank check, ID already in use** (design `1796769734-19ac`):
+  - *Invite landing* (`lib/ui/referrals/widgets/referral_landing_screen.dart`): an invite link (`/r/CODE`) now opens a page that says who invited you, how Cleer works, and offers "Create a free account" or "I already have an account". It used to jump straight to sign-up. The inviter is read by the public lookup `referrer` (`amplify/functions/shared/referral-landing.ts`): first name and last initial, trust score, completed deals, nothing else. A code nobody holds, or a frozen or closed account, names nobody. Someone already signed in goes Home.
+  - *Phone country* (`lib/ui/common/pickers.dart`): the sheet is rebuilt to the board. Nigeria first where it is offered (log in, forgot password), then the countries people abroad most often sign up from, then every country. The country in use is ticked. The board's order was changed to the real one.
+  - *Bank check* (`lib/ui/auth/abroad/bank_check_screen.dart`): rebuilt to the board at the rule's ₦50 (the board said ₦100; by decision the board was changed). The page no longer asks which bank you will send from: the server reads that from the transfer. The narration is on the page and on the board, because it is how the transfer is found. "Use another way" opens Cleer Support.
+  - *ID already on another account* (in `lib/ui/kyc/widgets/verify_identity_screen.dart`): the board's page, for NIN or BVN, with "This is my NIN, help me" and "Use my BVN instead". The note says what happens today (a person at Cleer Support checks both accounts and can freeze the other one), not that the other account is locked by itself.
+  - Tests: `test/page1_signup_test.dart`, `amplify/functions/shared/referral-landing.test.ts`.
+
 - **First deal: the step-by-step guide, "First deal done", and Home for returning users** (design `1796766848-cad0`):
   - *The guide* (`lib/ui/first_deal/first_deal_guide_screen.dart`): the five steps, "You are here", who holds the money, and Cleer Support. Opened from one row on the deal page that shows only on someone's first deal (the oldest open deal of someone who has finished none; `lib/domain/policies/first_deal.dart`). The row is on the Pay-4-Deal board. By decision there is no named person and no reply time: the card says "Cleer Support is here for this deal" and opens the support chat. There is no video, so "How to check at the door" opens the three checks for that kind of item.
   - *Words*: a paid goods deal uses the deal page's own "what happens now" words. A rider delivery adds "check it before you give your code"; a courier has no code and does not mention one.
@@ -98,7 +105,7 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 |---|---|---|---|
 | Splash | Splash | Partly in code | — |
 | Main | Onboarding | In code | `onboarding/widgets/onboarding_carousel.dart` |
-| Referral-Landing | Referral link landing | Partly in code | — |
+| Referral-Landing | Referral link landing | In code | `referrals/widgets/referral_landing_screen.dart` |
 | First-5-Proof | First deal · proof it is real | In code | `trust/trust_more_screens.dart` |
 | Where-Money | Where your money is | In code | `trust/trust_screens.dart` |
 | Signup-1-Phone | Create account | In code | `auth/create_account/widgets/create_account_form.dart` |
@@ -107,8 +114,8 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 | Signup-3-NIN | Create a password | In code | `auth/create_password/widgets/create_password_screen.dart` |
 | Signup-4-Done | Account secured | In code | `auth/registration_success/widgets/registration_success_screen.dart` |
 | Signup-Abroad | Signing up from abroad | In code | `auth/abroad/abroad_signup_screens.dart` |
-| Phone-Country | Phone number country | New | — |
-| Bank-Check | Bank check | Partly in code | — |
+| Phone-Country | Phone number country | In code | `common/pickers.dart` |
+| Bank-Check | Bank check | In code | `auth/abroad/bank_check_screen.dart` |
 | ID-NIN | Verify your NIN | Partly in code | — |
 | ID-BVN | Verify with BVN | Partly in code | — |
 | ID-Selfie | Selfie check | In code | `kyc/widgets/verify_identity_screen.dart` |
@@ -118,7 +125,7 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 | Edge-ID-Duplicate | Already have an account | In code | `kyc/widgets/verify_identity_screen.dart` |
 | Edge-ID-Recover | Move your account to this number? | In code | `kyc/widgets/verify_identity_screen.dart` |
 | Edge-ID-Recovered | Account recovered | In code | `kyc/widgets/verify_identity_screen.dart` |
-| Edge-ID-NIN-Used | NIN linked to someone else | Partly in code | — |
+| Edge-ID-NIN-Used | NIN linked to someone else | In code | `kyc/widgets/verify_identity_screen.dart` |
 | Edge-ID-Recycled | Phone number has a previous owner | In code | `auth/verify_phone_number/widgets/recycled_number_screen.dart` |
 | Edge-ID-Underage | Under 18 | Partly in code | — |
 | Limit-Gate | Account limit reached | In code | `kyc/widgets/limit_gate.dart` |

@@ -13,6 +13,8 @@ import 'package:cleer/ui/home/activity_timeline/widgets/activity_details_screen.
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer/ui/abroad/abroad_screens.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/auth/abroad/abroad_signup_screens.dart';
 import 'package:cleer/ui/profile/account_security/widgets/signed_in_devices_screen.dart';
 import 'package:cleer/ui/profile/account_security/widgets/shared_phone_screen.dart';
@@ -35,6 +37,7 @@ import 'package:cleer/ui/payment_links/widgets/payment_link_detail_screen.dart';
 import 'package:cleer/ui/payment_links/widgets/payment_links_screen.dart';
 import 'package:cleer/ui/storefront/widgets/wanted_near_you_screen.dart';
 import 'package:cleer/ui/preview/preview_intro_screen.dart';
+import 'package:cleer/ui/referrals/widgets/referral_landing_screen.dart';
 import 'package:cleer/ui/referrals/widgets/referrals_screen.dart';
 import 'package:cleer/ui/security/verify_link/verify_link_screen.dart';
 import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart';
@@ -321,18 +324,20 @@ class NearbyStorefrontsRoute extends GoRouteData with $NearbyStorefrontsRoute {
       );
 }
 
-/// cleerpayments.com/r/:code — remember the referral code, then sign up (or go home if already signed in).
+/// cleerpayments.com/r/:code — remember the referral code, then show who the invite is from (Referral-Landing).
+/// Someone already signed in has nothing to sign up for and goes Home.
 @TypedGoRoute<ReferralLinkRoute>(path: '/r/:code')
 class ReferralLinkRoute extends GoRouteData with $ReferralLinkRoute {
   final String code;
   const ReferralLinkRoute({required this.code});
   @override
   String? redirect(BuildContext context, GoRouterState state) {
-    ProviderScope.containerOf(context).read(pendingReferralCodeProvider.notifier).set(code.toUpperCase());
-    return CreateAccountRoute().location;
+    final container = ProviderScope.containerOf(context);
+    container.read(pendingReferralCodeProvider.notifier).set(code.toUpperCase());
+    return container.read(authUseCaseProvider).value?.isAuthenticated == true ? HomeRoute().location : null;
   }
   @override
-  Widget build(BuildContext context, GoRouterState state) => const SizedBox.shrink();
+  Widget build(BuildContext context, GoRouterState state) => ReferralLandingScreen(code: code.toUpperCase());
 }
 
 /// Scam shield: check a person, payment alerts, always-on protection.
