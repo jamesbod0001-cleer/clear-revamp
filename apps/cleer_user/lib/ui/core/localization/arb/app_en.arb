@@ -9948,5 +9948,18 @@
   "buyLostStep3Body": "Cleer checks the courier’s record and decides where the money goes. It stays held until then.",
   "buyLostMirror": "The courier hasn’t updated the tracking. Cleer is checking with them.",
   "buyLostLastScan": "Last scan",
-  "buyChatWithCleer": "Chat with Cleer"
+  "buyChatWithCleer": "Chat with Cleer",
+  "buyReturnTitle": "Refund needs the item back",
+  "buyReturnHeadBuyer": "{seller} agreed to refund you. Send the item back first",
+  "buyReturnBodyBuyer": "Your {amount} stays held. It comes back to you when the item is back with the seller.",
+  "buyReturnHeadSeller": "{buyer} is sending the item back",
+  "buyReturnBodySeller": "You don’t refund anything yourself: Cleer does it when the item is back with you.",
+  "buyReturnStep1": "Pack it and take photos",
+  "buyReturnStep1Body": "Same box if you still have it.",
+  "buyReturnStep2": "Cleer arranges the return with you",
+  "buyReturnStep2Body": "A person at Cleer contacts you in your support chat.",
+  "buyReturnStep3": "Cleer checks it’s back with the seller",
+  "buyReturnStep3Body": "The money stays held until then.",
+  "buyReturnStep4": "You’re refunded",
+  "buyReturnStep4Body": "From the money Cleer is holding."
 }

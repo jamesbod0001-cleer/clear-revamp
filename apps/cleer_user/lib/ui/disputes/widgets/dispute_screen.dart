@@ -104,6 +104,10 @@ class DisputeScreen extends HookConsumerWidget {
               ],
               _StatusCard(d: d, awaitingMe: awaitingMe),
               const Gap(12),
+              if (agreement != null && iAmSeller != null && d.isOpen && d.awaitingReturn) ...[
+                DisputeReturnCard(agreement: agreement, iAmSeller: iAmSeller),
+                const Gap(12),
+              ],
               if (agreement != null && iAmSeller != null && !d.isOpen) ...[
                 DisputeMoneyCard(dispute: d, agreement: agreement, iAmSeller: iAmSeller),
                 const Gap(12),

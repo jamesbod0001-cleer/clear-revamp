@@ -242,18 +242,20 @@ class DisputeMessageItem {
 }
 
 class DisputeCase {
-  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt});
+  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false});
   final String id, agreementId, reason, status, stage;
   /// For a SPLIT decision: the seller's share of the item price, in percent (10 to 90). The buyer gets the rest back.
   final int? splitPercentToSeller;
   final DateTime? decidedAt;
+  /// The seller agreed to refund after sending the item: the buyer sends it back first (staff arrange the return).
+  final bool awaitingReturn;
   final String? description, respondentId, raisedById, decision, decisionNote;
   final DateTime? respondBy;
   final bool isLateClaim;
   bool get isOpen => status == 'OPEN' || status == 'UNDER_REVIEW';
   factory DisputeCase.fromJson(Map<String, dynamic> j) => DisputeCase(id: j['id'], agreementId: j['agreementId'], reason: j['reason'], status: j['status'] ?? 'OPEN', stage: j['stage'] ?? 'AWAITING_RESPONSE',
       description: j['description'], respondentId: j['respondentId'], raisedById: j['raisedById'], respondBy: _dt(j['respondBy']), decision: j['decision'], decisionNote: j['decisionNote'], isLateClaim: j['isLateClaim'] == true,
-      splitPercentToSeller: (j['splitPercentToSeller'] as num?)?.toInt(), decidedAt: _dt(j['decidedAt']));
+      splitPercentToSeller: (j['splitPercentToSeller'] as num?)?.toInt(), decidedAt: _dt(j['decidedAt']), awaitingReturn: j['awaitingReturn'] == true);
 }
 
 // ---------- Storefront ----------

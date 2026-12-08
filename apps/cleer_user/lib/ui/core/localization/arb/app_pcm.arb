@@ -562,5 +562,18 @@
   "buyLostStep3Body": "Cleer go check the courier record and decide where the money go. E go still dey hold till then.",
   "buyLostMirror": "The courier never update the tracking. Cleer dey check with them.",
   "buyLostLastScan": "Last scan",
-  "buyChatWithCleer": "Chat with Cleer"
+  "buyChatWithCleer": "Chat with Cleer",
+  "buyReturnTitle": "Refund need the item make e come back",
+  "buyReturnHeadBuyer": "{seller} don agree to refund you. Send the item back first",
+  "buyReturnBodyBuyer": "Your {amount} still dey hold. E go come back to you when the item don reach the seller hand.",
+  "buyReturnHeadSeller": "{buyer} dey send the item back",
+  "buyReturnBodySeller": "You no go refund anything by yourself: Cleer go do am when the item don reach your hand.",
+  "buyReturnStep1": "Pack am and snap photos",
+  "buyReturnStep1Body": "Use the same box if you still get am.",
+  "buyReturnStep2": "Cleer go arrange the return with you",
+  "buyReturnStep2Body": "Person for Cleer go reach you for your support chat.",
+  "buyReturnStep3": "Cleer go check say e don reach the seller",
+  "buyReturnStep3Body": "The money go still dey hold till then.",
+  "buyReturnStep4": "You go collect your refund",
+  "buyReturnStep4Body": "From the money wey Cleer dey hold."
 }

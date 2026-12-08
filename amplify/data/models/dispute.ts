@@ -23,6 +23,8 @@ export const Dispute = a.model({
   assigneeName: a.string(),
   decision: a.enum(['RELEASE_TO_SELLER', 'REFUND_BUYER', 'SPLIT']),
   splitPercentToSeller: a.integer(),
+  // The seller agreed to refund after the item was sent: the buyer sends it back first, and staff arrange the return.
+  awaitingReturn: a.boolean(),
   decisionNote: a.string(),
   decidedById: a.id(),
   decidedAt: a.datetime(),

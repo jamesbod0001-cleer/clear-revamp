@@ -159,7 +159,7 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
         // Once the item was sent, a refund needs the item back first: staff decide and arrange the return, so the buyer
         // can't end up with both the item and the money (and the courier cost isn't left on Cleer).
         if (decision === 'REFUND_BUYER' && await itemWasSent(client, a)) {
-          await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', lastUpdatedBy: sub });
+          await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', awaitingReturn: true, lastUpdatedBy: sub } as any);
           await client.models.ExceptionCase.create({ kind: 'RETURN_REVIEW', severity: (a as any).amount >= 500_000 ? 'HIGH' : 'MEDIUM', status: 'OPEN', agreementId: a!.id, userId: d.raisedById,
             summary: `Seller agreed to refund after the item was sent · dispute ${d.id}`,
             suggestedAction: 'Arrange the item’s return (or confirm the buyer keeps it), take any courier cost from the held money, then decide the dispute', createdAt: now });

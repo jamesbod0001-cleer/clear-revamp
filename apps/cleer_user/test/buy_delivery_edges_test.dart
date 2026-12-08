@@ -96,8 +96,7 @@ void main() {
       userProfileProvider.overrideWith(_Me.new),
     ]);
     expect(find.text(tr.buyDecidedSplitBody), findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const Key('dispute-money')), 200);
-    expect(find.text(tr.buyDecidedToSeller('Bisi', '60')), findsOneWidget);
+    expect(find.text(tr.buyDecidedToSeller('Bisi', '60'), skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('a quiet courier: the buyer is told the money stays held, the seller that Cleer is checking', (tester) async {
@@ -116,5 +115,15 @@ void main() {
     final deal = SampleData.ongoingAgreements.firstWhere((a) => a.id == 'a1');
     await pumpScreen(tester, Scaffold(body: DealCourierQuiet(agreement: deal, isBuyer: true)), overrides: [guestModeProvider.overrideWith(_GuestOn.new)]);
     expect(find.byKey(const Key('courier-quiet-banner')), findsOneWidget);
+  });
+
+  testWidgets('a refund after the item was sent asks for the item back first, in the preview too', (tester) async {
+    await pumpScreen(tester, const DisputeScreen(agreementId: 'a5'), overrides: [
+      guestModeProvider.overrideWith(_GuestOn.new),
+      userProfileProvider.overrideWith(_Me.new),
+    ]);
+    expect(find.byKey(const Key('dispute-return')), findsOneWidget);
+    expect(find.text(tr.buyReturnHeadBuyer('Kemi')), findsOneWidget);
+    expect(find.text(tr.buyReturnStep4, skipOffstage: false), findsOneWidget);
   });
 }

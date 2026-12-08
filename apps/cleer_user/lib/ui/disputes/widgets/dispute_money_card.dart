@@ -7,6 +7,8 @@ import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/common/flow_page.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/payment_problems/payment_problem_screens.dart' show PaymentSteps;
+import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
@@ -92,6 +94,42 @@ class DecidedDisputeLink extends ConsumerWidget {
       icon: PhosphorIconsFill.scales,
       action: tr.buyDecidedLinkSub,
       onAction: () => DisputeRoute(id: agreement.id!).push(context),
+    );
+  }
+}
+
+/// Edge-Del-Return: the seller agreed to refund after the item was sent, so the buyer sends it back first. Staff
+/// arrange the return (a RETURN_REVIEW case); the money stays held until the item is back.
+class DisputeReturnCard extends ConsumerWidget {
+  const DisputeReturnCard({super.key, required this.agreement, required this.iAmSeller});
+  final Agreement agreement;
+  final bool iAmSeller;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (buyer, seller) = dealFirstNames(agreement);
+    final mine = iAmSeller ? (tr.buyReturnHeadSeller(buyer), tr.buyReturnBodySeller) : (tr.buyReturnHeadBuyer(seller), tr.buyReturnBodyBuyer(naira(agreement.amount)));
+    final theirs = iAmSeller ? tr.buyReturnHeadBuyer(seller) : tr.buyReturnHeadSeller(buyer);
+    return Column(
+      key: const Key('dispute-return'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KitBanner(title: mine.$1, text: mine.$2, tone: KitTone.info, icon: PhosphorIconsFill.arrowUUpLeft),
+        const Gap(12),
+        MoneyStrip(at: MoneyAt.cleer, line: tr.buyReturnTitle, buyerName: buyer, sellerName: seller, isBuyer: !iAmSeller),
+        const Gap(12),
+        if (!iAmSeller)
+          PaymentSteps(steps: [
+            (tr.buyReturnStep1, tr.buyReturnStep1Body),
+            (tr.buyReturnStep2, tr.buyReturnStep2Body),
+            (tr.buyReturnStep3, tr.buyReturnStep3Body),
+            (tr.buyReturnStep4, tr.buyReturnStep4Body),
+          ]),
+        const Gap(12),
+        MirrorBox(tr.buyMirror(iAmSeller ? buyer : seller, theirs)),
+        const Gap(8),
+        KitPrimaryButton(label: tr.buyChatWithCleer, onPressed: () => guestGuard(context, ref, () => HelpSupportRoute().push(context))),
+      ],
     );
   }
 }
