@@ -108,7 +108,7 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       if ([...sent, ...received].some(a => OPEN.includes(a.status!))) {
         fail('RECOVERY_NEEDS_SUPPORT', 'This account has open deals of its own. Contact Cleer Support and we’ll help you get your other account back.');
       }
-      return JSON.stringify(await recoverAccount(client, sub, { cognito, recordRecovery: id => recordPasswordReset(id) }));
+      return JSON.stringify(await recoverAccount(client, sub, { cognito, password: p.password, recordRecovery: id => recordPasswordReset(id) }));
     }
     default: fail('UNKNOWN_ACTION');
   }

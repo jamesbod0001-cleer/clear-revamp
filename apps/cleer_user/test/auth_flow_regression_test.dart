@@ -84,7 +84,7 @@ void main() {
       await tester.pumpAndSettle();
       // One line covers both ways in, and there is a way back to log in.
       expect(
-        find.text('Enter the phone number or email on your account. We’ll send a 6-digit code to reset it.'),
+        find.text('Enter the phone number or email you confirmed when you signed up. We’ll send a 6-digit code to reset it.'),
         findsOneWidget,
       );
       expect(find.text('Send code'), findsOneWidget);

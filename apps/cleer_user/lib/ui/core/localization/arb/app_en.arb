@@ -9491,5 +9491,24 @@
   "recycledStep3": "The old account is moved off this number",
   "recycledStep3Body": "Its owner can recover it with their ID.",
   "recycledStartFresh": "Verify and start fresh",
-  "recycledMyAccount": "That was my account"
+  "recycledMyAccount": "That was my account",
+  "forgotPasswordIntroConfirmed": "Enter the phone number or email you confirmed when you signed up. We’ll send a 6-digit code to reset it.",
+  "idRecoverBodyPassword": "Your other account will sign in with {phone} from now on, with all its deals and money. This new account is closed. Choose a new password for it.",
+  "@idRecoverBodyPassword": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "idRecoverPasswordLabel": "New password",
+  "idRecoveredBodyLogin": "It signs in with {phone} and the password you just chose.",
+  "@idRecoveredBodyLogin": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "idRecoveredLogIn": "Log in"
 }

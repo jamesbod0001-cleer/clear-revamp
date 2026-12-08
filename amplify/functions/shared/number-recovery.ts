@@ -1,5 +1,5 @@
 import {
-  AdminDisableUserCommand, AdminGetUserCommand, AdminUpdateUserAttributesCommand, AdminUserGlobalSignOutCommand,
+  AdminDisableUserCommand, AdminGetUserCommand, AdminSetUserPasswordCommand, AdminUpdateUserAttributesCommand, AdminUserGlobalSignOutCommand,
   ConfirmSignUpCommand, ListUsersCommand,
 } from '@aws-sdk/client-cognito-identity-provider';
 import { fail } from './auth.utils';
@@ -119,7 +119,7 @@ export async function settleNumberMove(client: any, sub: string, cognito: Cognit
   return { movedFrom: old.id as string };
 }
 
-type RecoveryDeps = { cognito: Cognito; now?: () => number; recordRecovery?: (sub: string) => Promise<unknown> };
+type RecoveryDeps = { cognito: Cognito; password?: unknown; now?: () => number; recordRecovery?: (sub: string) => Promise<unknown> };
 const DAY = 86_400_000;
 
 /**
@@ -127,6 +127,10 @@ const DAY = 86_400_000;
  * account on that number and has just been shown, by a selfie that clearly matched the ID, to be the holder of the
  * ID the older account is verified with. The empty account is closed; the older one signs in with this number from
  * now on. Nothing is merged, because the new account must be empty.
+ *
+ * The caller chooses the older account's new password in the same step. A reset code would go to whatever contact
+ * that account last confirmed, which may be an email they have lost too, or a number in a country Cleer cannot
+ * text yet; they have just proven who they are and which number they hold, so no code is asked for.
  */
 export async function recoverAccount(client: any, sub: string, deps: RecoveryDeps, source: Record<string, string | undefined> = process.env) {
   const needsSupport: () => never = () => fail('RECOVERY_NEEDS_SUPPORT', 'We can’t do this here. Contact Cleer Support and we’ll help you get your account back.');
@@ -165,6 +169,14 @@ export async function recoverAccount(client: any, sub: string, deps: RecoveryDep
   };
   const [mine, theirs] = [await username(sub), await username(owner.id)];
   if (!mine || !theirs) needsSupport();
+  const password = deps.password;
+  if (typeof password !== 'string' || password.length < 8 || password.length > 256) fail('INVALID_PASSWORD', 'Choose a password of at least 8 characters.');
+  const setPassword = (name: string) => deps.cognito.send(new AdminSetUserPasswordCommand({ UserPoolId: pool(), Username: name, Password: password, Permanent: true }));
+  // Tried on the empty account first: a password the rules refuse is found out before anything has moved.
+  try { await setPassword(mine!); } catch (e: any) {
+    if (e?.name === 'InvalidPasswordException') fail('INVALID_PASSWORD', 'That password does not meet the rules. Choose another.');
+    fail('RECOVERY_FAILED', 'We couldn’t move your account. Nothing changed. Try again, or contact Cleer Support.');
+  }
   const setVerified = (name: string, verified: boolean) => deps.cognito.send(new AdminUpdateUserAttributesCommand({
     UserPoolId: pool(), Username: name, UserAttributes: [{ Name: 'phone_number_verified', Value: String(verified) }] }));
   // Give the number up on the empty account, then put it on the older one. If that fails, take it back: nothing changed.
@@ -177,6 +189,8 @@ export async function recoverAccount(client: any, sub: string, deps: RecoveryDep
     fail('RECOVERY_FAILED', 'We couldn’t move your account. Nothing changed. Try again, or contact Cleer Support.');
   }
   // From here the sign-in has moved. What follows tidies up and must not undo it.
+  // If the password cannot be set now, the account is still theirs: the app sends them to reset it with a code.
+  const passwordSet = await setPassword(theirs!).then(() => true, (e: any) => { console.warn('RECOVERY_PASSWORD_NOT_SET', e?.name); return false; });
   const stamp = new Date(now).toISOString();
   const previous = canonicalPhone(owner.phoneNumber);
   if (previous && previous !== number) {
@@ -204,5 +218,5 @@ export async function recoverAccount(client: any, sub: string, deps: RecoveryDep
   await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'LOW', status: 'OPEN', userId: owner.id, createdAt: stamp,
     summary: 'Account recovered by ID onto a new phone number. The empty account opened on that number was closed.',
     suggestedAction: 'No action unless the customer reports it was not them. If so, freeze the account and review the ID check.' });
-  return { ok: true, phone: number, maskedPhone: maskPhone(number) };
+  return { ok: true, phone: number, maskedPhone: maskPhone(number), passwordSet };
 }

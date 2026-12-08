@@ -17,6 +17,7 @@ import { dispatchNotifications } from '../functions/shared/notification-dispatch
 const OLD = '+2348035550519', NEW = '+2348125557788';
 const NGOZI_NIN = '70123456789', EMEKA_NIN = '70987654321';
 const PEPPER = 'test-pepper';
+const NEW_PASSWORD = 'Market-day-2026';
 const PASS = SELFIE_MATCH_THRESHOLD / 100;
 const ON = { NUMBER_RECOVERY_ENABLED: 'true', USER_POOL_CLIENT_ID: 'app-client' };
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -60,6 +61,12 @@ class SignIn {
         const other = this.holder(phone);
         if (verified && other && other !== u) this.error('AliasExistsException');
         u.phone = phone; u.verified = verified;
+        return {};
+      }
+      case 'AdminSetUserPasswordCommand': {
+        // The pool's rule, in short: eight or more characters with a digit.
+        if (!/^(?=.*\d).{8,}$/.test(input.Password)) this.error('InvalidPasswordException');
+        named().password = input.Password;
         return {};
       }
       case 'AdminUserGlobalSignOutCommand': named().signedOut++; return {};
@@ -257,14 +264,16 @@ async function ngoziOnHerNewNumber(score = 0.95) {
   await claimContact(w.client, 'PHONE', NEW, 'ngozi-new');
   await check(w.db, 'ngozi-new', NGOZI_NIN, evidence({ faceMatchScore: score })).run();
   const recovered: string[] = [];
-  const recover = (source: Record<string, string | undefined> = ON, now = Date.now()) =>
-    recoverAccount(w.client, 'ngozi-new', { cognito: w.signIn, now: () => now, recordRecovery: async id => { recovered.push(id); } }, source);
+  const recover = (source: Record<string, string | undefined> = ON, now = Date.now(), password: unknown = NEW_PASSWORD) =>
+    recoverAccount(w.client, 'ngozi-new', { cognito: w.signIn, password, now: () => now, recordRecovery: async id => { recovered.push(id); } }, source);
   return { ...w, recover, recovered };
 }
 
 test('the owner of an account gets it back on the number they use now', async () => {
   const { db, signIn, recover, recovered } = await ngoziOnHerNewNumber();
-  assert.deepEqual(await recover(), { ok: true, phone: NEW, maskedPhone: '+234 81• ••• 7788' });
+  assert.deepEqual(await recover(), { ok: true, phone: NEW, maskedPhone: '+234 81• ••• 7788', passwordSet: true });
+  // The password she chose is on the older account, so she can log in at once with no code sent anywhere.
+  assert.equal(signIn.user('ngozi').password, NEW_PASSWORD);
   // The older account now signs in with her new number, and every old session is ended.
   assert.equal(await numberHolder(signIn, NEW), 'ngozi');
   assert.equal(await numberHolder(signIn, OLD), null);
@@ -329,6 +338,13 @@ test('recovery is refused without the proof, and nothing changes', async () => {
   w.db.seed('User', { ...w.db.table('User').get('ngozi'), accountStatus: 'FROZEN' });
   await assert.rejects(w.recover(), /RECOVERY_NEEDS_SUPPORT/);
   unchanged(w);
+  // A password the rules refuse is found out before anything moves.
+  w = await ngoziOnHerNewNumber();
+  await assert.rejects(w.recover(ON, Date.now(), 'short'), /INVALID_PASSWORD/);
+  await assert.rejects(w.recover(ON, Date.now(), 'no-digits-here'), /INVALID_PASSWORD\|That password does not meet the rules/);
+  await assert.rejects(w.recover(ON, Date.now(), null), /INVALID_PASSWORD/);
+  unchanged(w);
+  assert.equal(w.signIn.user('ngozi').password, undefined);
   // The caller must be the one the number signs in to.
   w = await ngoziOnHerNewNumber();
   w.signIn.user('ngozi-new').verified = false;
@@ -344,10 +360,41 @@ test('if the sign-in service cannot move the account, everything is put back', a
     if (command.constructor.name === 'AdminUpdateUserAttributesCommand' && ++updates === 2) { const e = new Error('down'); e.name = 'InternalErrorException'; throw e; }
     return w.signIn.send(command);
   } };
-  await assert.rejects(recoverAccount(w.client, 'ngozi-new', { cognito: flaky }, ON), /RECOVERY_FAILED\|.*Nothing changed/);
+  await assert.rejects(recoverAccount(w.client, 'ngozi-new', { cognito: flaky, password: NEW_PASSWORD }, ON), /RECOVERY_FAILED\|.*Nothing changed/);
+  assert.equal(w.signIn.user('ngozi').password, undefined, 'the older account keeps the password it had');
   assert.equal(await numberHolder(w.signIn, NEW), 'ngozi-new');
   assert.equal(w.signIn.user('ngozi').phone, OLD);
   assert.equal(w.db.table('User').get('ngozi')!.phoneNumber, OLD);
   assert.equal(w.db.table('User').get('ngozi-new')!.accountStatus, 'ACTIVE');
   assert.equal(w.db.table('IdentityClaim').get(contactClaimId('PHONE', NEW)!)!.userId, 'ngozi-new');
+});
+
+test('recovery works the same for someone abroad, with no code sent to an old email or an untextable number', async () => {
+  // Ngozi now lives in Houston. Her old account has a confirmed email she no longer uses, and Cleer cannot text +1 yet.
+  const US = '+17135550142';
+  const w = world();
+  w.db.seed('User', { ...w.db.table('User').get('ngozi'), email: 'ngozi.old@example.com', isEmailVerified: true });
+  w.signIn.add('ngozi-us', uuid(4), US);
+  newcomer(w.db, 'ngozi-us', US);
+  await claimContact(w.client, 'PHONE', US, 'ngozi-us');
+  const shown: any = await check(w.db, 'ngozi-us', NGOZI_NIN, evidence()).run();
+  assert.equal(shown.otherAccountPhone, '+234 80• ••• 0519');
+  const out = await recoverAccount(w.client, 'ngozi-us', { cognito: w.signIn, password: NEW_PASSWORD }, ON);
+  assert.deepEqual(out, { ok: true, phone: US, maskedPhone: '+17 ••• ••• 0142', passwordSet: true });
+  assert.equal(await numberHolder(w.signIn, US), 'ngozi');
+  assert.equal(w.signIn.user('ngozi').password, NEW_PASSWORD);
+  assert.equal(w.db.table('User').get('ngozi')!.phoneNumber, US);
+});
+
+test('if only the password step fails after the move, the account is still recovered and the app is told', async () => {
+  const w = await ngoziOnHerNewNumber();
+  let sets = 0;
+  const flaky = { send: async (command: any) => {
+    if (command.constructor.name === 'AdminSetUserPasswordCommand' && ++sets === 2) { const e = new Error('down'); e.name = 'InternalErrorException'; throw e; }
+    return w.signIn.send(command);
+  } };
+  const out = await recoverAccount(w.client, 'ngozi-new', { cognito: flaky, password: NEW_PASSWORD }, ON);
+  assert.equal(out.passwordSet, false);
+  assert.equal(await numberHolder(w.signIn, NEW), 'ngozi');
+  assert.equal(w.db.table('User').get('ngozi')!.phoneNumber, NEW);
 });

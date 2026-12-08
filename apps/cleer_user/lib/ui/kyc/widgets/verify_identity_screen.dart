@@ -8,6 +8,7 @@ import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart'
     show abroadSignupProvider;
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/auth/create_password/widgets/password_validation_checklist.dart';
 import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -70,6 +71,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
     );
     final recovering = useState(false);
     final recoveredPhone = useState<String?>(null);
+    final recoveredWithPassword = useState(true);
     final nin = useTextEditingController();
     final consent = useState(false);
     final idType = useState('NIN');
@@ -256,13 +258,14 @@ class VerifyIdentityScreen extends HookConsumerWidget {
         return false;
       }
     }
-    Future<void> recover() async {
+    Future<void> recover(String password) async {
       if (recovering.value) return;
       recovering.value = true;
       try {
-        final out = await ref.read(accountRecoveryProvider)();
+        final out = await ref.read(accountRecoveryProvider)(password);
         if (!context.mounted) return;
         recoveredPhone.value = '${out['maskedPhone'] ?? ''}';
+        recoveredWithPassword.value = out['passwordSet'] == true;
         block.value = _Block.recovered;
       } catch (e) {
         if (!context.mounted) return;
@@ -274,19 +277,12 @@ class VerifyIdentityScreen extends HookConsumerWidget {
     }
 
     Future<void> confirmRecover() async {
-      final yes = await showDialog<bool>(
+      // The new password is chosen here, so no reset code has to reach an old email or a number we cannot text.
+      final password = await showDialog<String>(
         context: context,
-        builder: (dialog) => AlertDialog(
-          key: const Key('id-recover-confirm'),
-          title: Text(tr.idRecoverTitle),
-          content: Text(tr.idRecoverBody(_fmtPhone(user?.phoneNumber))),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(tr.cancel)),
-            FilledButton(key: const Key('id-recover-yes'), onPressed: () => Navigator.pop(dialog, true), child: Text(tr.idRecoverYes)),
-          ],
-        ),
+        builder: (_) => _RecoverDialog(phone: _fmtPhone(user?.phoneNumber)),
       );
-      if (yes == true) await recover();
+      if (password != null) await recover(password);
     }
 
     final entry = _EnterFromProfile(
@@ -359,7 +355,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
         // On the same number the old account can no longer be reached by logging in, so it is recovered instead.
         onLogin: () async {
           if (result.value!.otherAccountSameNumber && await canRecover()) {
-            await recover();
+            await confirmRecover();
           } else {
             await logInToOther();
           }
@@ -376,9 +372,16 @@ class VerifyIdentityScreen extends HookConsumerWidget {
       ),
       _Step.blocked when block.value == _Block.recovered => _Recovered(
         phone: recoveredPhone.value ?? '',
-        onSetPassword: () async {
+        passwordSet: recoveredWithPassword.value,
+        onContinue: () async {
           await ref.read(authUseCaseProvider.notifier).signOut();
-          if (context.mounted) ForgotPasswordRoute().go(context);
+          if (!context.mounted) return;
+          // With the password already set they log in; only if that step failed do they reset it with a code.
+          if (recoveredWithPassword.value) {
+            LoginRoute().go(context);
+          } else {
+            ForgotPasswordRoute().go(context);
+          }
         },
       ),
       _Step.blocked => _Blocked(
@@ -1308,22 +1311,61 @@ class _OwnDuplicate extends StatelessWidget {
   }
 }
 
+/// "Move your account to this number?": says what will happen and takes the password the older account will have.
+/// Pops with that password, or null when the person backs out.
+class _RecoverDialog extends HookWidget {
+  const _RecoverDialog({required this.phone});
+  final String phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final password = useTextEditingController();
+    final valid = useState(false);
+    return AlertDialog(
+      key: const Key('id-recover-confirm'),
+      title: Text(tr.idRecoverTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr.idRecoverBodyPassword(phone)),
+            const Gap(16),
+            CustomTextFormField(key: const Key('id-recover-password'), controller: password, labelText: tr.idRecoverPasswordLabel, isPassword: true),
+            const Gap(12),
+            PasswordValidationChecklist(passwordController: password, isPasswordValid: (ok) => valid.value = ok),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
+        FilledButton(
+          key: const Key('id-recover-yes'),
+          onPressed: valid.value ? () => Navigator.pop(context, password.text) : null,
+          child: Text(tr.idRecoverYes),
+        ),
+      ],
+    );
+  }
+}
+
 /// After the older account has been moved onto this number: one thing left to do, which is to set a password for it.
 class _Recovered extends StatelessWidget {
-  const _Recovered({required this.phone, required this.onSetPassword});
+  const _Recovered({required this.phone, required this.passwordSet, required this.onContinue});
   final String phone;
-  final VoidCallback onSetPassword;
+  final bool passwordSet;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Spacer(),
-          KitPageHead(icon: PhosphorIconsFill.sealCheck, caution: false, title: tr.idRecoveredTitle, body: tr.idRecoveredBody(phone)),
+          KitPageHead(icon: PhosphorIconsFill.sealCheck, caution: false, title: tr.idRecoveredTitle, body: passwordSet ? tr.idRecoveredBodyLogin(phone) : tr.idRecoveredBody(phone)),
           const Gap(18),
           KitNote(key: const Key('id-recovered-note'), text: tr.idRecoveredNote(CleerRules.passwordResetReleaseWait.inHours), icon: PhosphorIconsFill.lockSimple),
           const Spacer(),
-          KitPrimaryButton(key: const Key('id-recovered-set-password'), label: tr.idRecoveredSetPassword, onPressed: onSetPassword),
+          KitPrimaryButton(key: const Key('id-recovered-continue'), label: passwordSet ? tr.idRecoveredLogIn : tr.idRecoveredSetPassword, onPressed: onContinue),
           const Gap(12),
         ],
       );

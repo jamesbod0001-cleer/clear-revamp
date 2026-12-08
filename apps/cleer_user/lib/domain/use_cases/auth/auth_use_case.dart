@@ -3,6 +3,7 @@ import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureCode;
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/domain/services/email_signup_session.dart';
+import 'package:cleer/domain/services/sign_in_memory.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart'
     show sessionUnlockedProvider;
 import 'dart:async';
@@ -287,6 +288,8 @@ class AuthUseCase extends _$AuthUseCase {
       if (result.getOrNull() is SignInConfirmationRequired) {
         _pendingLogin = params;
       } else if (result.getOrNull() is SignInSuccess) {
+        // Kept on the phone so "Forgot password" opens the way this person signs in (an email, for many abroad).
+        unawaited(ref.read(signInMemoryProvider).remember(email: params.identifier.contains('@')));
         final identity = (await _authRepository.getAuthIdentity()).getOrThrow();
         await _secureStorageService.deleteTempPassword(identity.phoneNumber);
         await _secureStorageService.deleteHiddenUsername(identity.phoneNumber);
@@ -318,6 +321,7 @@ class AuthUseCase extends _$AuthUseCase {
         ? await _emailSignup.start(params)
         : await _signupSession.start(params);
     if (result.isSuccess()) {
+      unawaited(ref.read(signInMemoryProvider).remember(email: params.otpChannel == 'EMAIL'));
       await _secureStorageService.saveSignupChannel(
         params.phoneNumber,
         params.otpChannel ?? 'SMS',

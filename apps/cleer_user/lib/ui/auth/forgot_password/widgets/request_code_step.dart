@@ -52,7 +52,7 @@ class _RequestCodeStep extends HookConsumerWidget {
         crossAxisAlignment: .start,
         children: [
           Text(
-            l10n.forgotPasswordIntro,
+            l10n.forgotPasswordIntroConfirmed,
             style: context.typo.bodyMedium.copyWith(
               fontWeight: AppFontWeights.regular,
               color: context.color.grey600,

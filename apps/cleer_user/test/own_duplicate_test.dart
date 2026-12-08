@@ -40,15 +40,22 @@ class _Ngozi extends UserProfile {
       id: 'ngozi-new', identityId: 'i2', phoneNumber: '+2348125557788', firstName: 'Ngozi', lastName: 'Okafor', flutterwaveCustomerId: 'c2');
 }
 
+/// The same person signed up from abroad, on a US number.
+class _NgoziAbroad extends UserProfile {
+  @override
+  FutureOr<User?> build() => const User(
+      id: 'ngozi-us', identityId: 'i3', phoneNumber: '+17135550142', firstName: 'Ngozi', lastName: 'Okafor', flutterwaveCustomerId: 'c3');
+}
+
 /// What verifyIdentity answers once her selfie has matched the NIN her older account holds.
 final _answer = IdentityResult.fromJson(const {
   'status': 'FAILED', 'reason': 'NIN_IN_USE', 'attemptsLeft': 2,
   'otherAccountPhone': '+234 80• ••• 0519', 'otherAccountSince': '2026-03-04T09:00:00.000Z', 'otherAccountSameNumber': false,
 });
 
-List<Override> _app({required bool recoveryOn, Future<Map<String, dynamic>> Function()? recover}) => [
+List<Override> _app({required bool recoveryOn, Future<Map<String, dynamic>> Function(String password)? recover, bool abroad = false}) => [
       authUseCaseProvider.overrideWith(_SignedIn.new),
-      userProfileProvider.overrideWith(_Ngozi.new),
+      userProfileProvider.overrideWith(abroad ? _NgoziAbroad.new : _Ngozi.new),
       connectionStatusProvider.overrideWith((ref) => Stream.value(AppConnectionStatus.connected)),
       accountLimitProvider.overrideWith((ref) async => const AccountLimit(tier: KycTier.phone, limit: 0, used: 0, remaining: 0)),
       paymentConfigurationProvider.overrideWith((ref) async => {'numberRecoveryEnabled': recoveryOn}),
@@ -114,14 +121,25 @@ void main() {
       expect(find.text('log in page'), findsOneWidget);
     });
 
-    testWidgets('"I no longer have that number" moves the account here after a clear yes, then asks for a new password', (tester) async {
-      var moved = 0;
+    /// Opens the prompt from [button], types [password] and confirms.
+    Future<void> chooseAndMove(WidgetTester tester, Key button, String password) async {
+      await tester.tap(find.byKey(button));
+      await settle(tester);
+      await tester.enterText(find.descendant(of: find.byKey(const Key('id-recover-password')), matching: find.byType(EditableText)), password);
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('id-recover-yes')));
+      await settle(tester);
+    }
+
+    testWidgets('"I no longer have that number" moves the account here with a password she chooses, then she logs in', (tester) async {
+      final passwords = <String>[];
       await pumpScreen(
         tester,
         VerifyIdentityScreen(initialResult: _answer),
-        overrides: _app(recoveryOn: true, recover: () async {
-          moved++;
-          return {'ok': true, 'phone': '+2348125557788', 'maskedPhone': '+234 81• ••• 7788'};
+        size: const Size(390, 1000),
+        overrides: _app(recoveryOn: true, recover: (password) async {
+          passwords.add(password);
+          return {'ok': true, 'phone': '+2348125557788', 'maskedPhone': '+234 81• ••• 7788', 'passwordSet': true};
         }),
         extraRoutes: _pages,
       );
@@ -130,48 +148,87 @@ void main() {
       expect(find.text('Move your account to this number?'), findsOneWidget);
       expect(
         find.text('Your other account will sign in with +234 812 555 7788 from now on, with all its deals and money. '
-            'This new account is closed. You’ll set a new password next.'),
+            'This new account is closed. Choose a new password for it.'),
         findsOneWidget,
       );
+      FilledButton move() => tester.widget<FilledButton>(find.byKey(const Key('id-recover-yes')));
+      expect(move().onPressed, isNull, reason: 'no password chosen yet');
+      await tester.enterText(find.descendant(of: find.byKey(const Key('id-recover-password')), matching: find.byType(EditableText)), 'weak');
+      await settle(tester);
+      expect(move().onPressed, isNull, reason: 'the password rules are the same as at sign-up');
       // Backing out changes nothing.
       await tester.tap(find.text('Cancel'));
       await settle(tester);
-      expect(moved, 0);
+      expect(passwords, isEmpty);
       expect(find.text('You already have a Cleer account'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('id-dup-lost-number')));
-      await settle(tester);
-      await tester.tap(find.byKey(const Key('id-recover-yes')));
-      await settle(tester);
-      expect(moved, 1);
+      await chooseAndMove(tester, const Key('id-dup-lost-number'), 'Market-day-2026');
+      expect(passwords, ['Market-day-2026']);
       expect(find.text('Your account is on this number now'), findsOneWidget);
-      expect(find.text('It signs in with +234 81• ••• 7788. Set a new password to get in.'), findsOneWidget);
+      // No code is sent anywhere: she logs in with the password she just chose.
+      expect(find.text('It signs in with +234 81• ••• 7788 and the password you just chose.'), findsOneWidget);
       expect(find.text('To keep your money safe, anything you release in the next 24 hours is sent after that.'), findsOneWidget);
-      expect(find.text('You already have a Cleer account'), findsNothing);
+      expect(find.text('Set a new password'), findsNothing);
 
-      await tester.tap(find.byKey(const Key('id-recovered-set-password')));
+      await tester.tap(find.byKey(const Key('id-recovered-continue')));
       await settle(tester);
       expect(_signOuts, 1);
-      expect(find.text('forgot password page'), findsOneWidget);
+      expect(find.text('log in page'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('if the account moved but the password could not be set, she resets it with a code instead', (tester) async {
+      await pumpScreen(
+        tester,
+        VerifyIdentityScreen(initialResult: _answer),
+        size: const Size(390, 1000),
+        overrides: _app(recoveryOn: true, recover: (password) async => {'ok': true, 'maskedPhone': '+234 81• ••• 7788', 'passwordSet': false}),
+        extraRoutes: _pages,
+      );
+      await chooseAndMove(tester, const Key('id-dup-lost-number'), 'Market-day-2026');
+      expect(find.text('It signs in with +234 81• ••• 7788. Set a new password to get in.'), findsOneWidget);
+      await tester.tap(find.text('Set a new password'));
+      await settle(tester);
+      expect(find.text('forgot password page'), findsOneWidget);
     });
 
     testWidgets('when the server cannot move it, its reason is shown and the page stays', (tester) async {
       await pumpScreen(
         tester,
         VerifyIdentityScreen(initialResult: _answer),
-        overrides: _app(recoveryOn: true, recover: () async => throw DataFailure.unknown(
+        size: const Size(390, 1000),
+        overrides: _app(recoveryOn: true, recover: (password) async => throw DataFailure.unknown(
             code: 'RECOVERY_NEEDS_SUPPORT', message: 'We can’t do this here. Contact Cleer Support and we’ll help you get your account back.')),
         extraRoutes: _pages,
       );
-      await tester.tap(find.byKey(const Key('id-dup-lost-number')));
-      await settle(tester);
-      await tester.tap(find.byKey(const Key('id-recover-yes')));
-      await settle(tester);
+      await chooseAndMove(tester, const Key('id-dup-lost-number'), 'Market-day-2026');
       expect(find.text('We can’t do this here. Contact Cleer Support and we’ll help you get your account back.'), findsOneWidget);
       expect(find.text('You already have a Cleer account'), findsOneWidget);
       expect(find.text('Your account is on this number now'), findsNothing);
       expect(_signOuts, 0);
+    });
+
+    testWidgets('abroad: the same page and the same step, with the number shown as it is written there', (tester) async {
+      // Ngozi now lives in Houston and signed up again on her US number.
+      final passwords = <String>[];
+      await pumpScreen(
+        tester,
+        VerifyIdentityScreen(initialResult: _answer),
+        size: const Size(390, 1000),
+        overrides: _app(abroad: true, recoveryOn: true, recover: (password) async {
+          passwords.add(password);
+          return {'ok': true, 'maskedPhone': '+17 ••• ••• 0142', 'passwordSet': true};
+        }),
+        extraRoutes: _pages,
+      );
+      await tester.tap(find.byKey(const Key('id-dup-lost-number')));
+      await settle(tester);
+      expect(find.textContaining('will sign in with +17135550142 from now on'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      await chooseAndMove(tester, const Key('id-dup-lost-number'), 'Market-day-2026');
+      expect(passwords, ['Market-day-2026']);
+      expect(find.text('It signs in with +17 ••• ••• 0142 and the password you just chose.'), findsOneWidget);
     });
 
     testWidgets('on the same number there is no other number to have lost: logging in recovers the account', (tester) async {
@@ -183,15 +240,15 @@ void main() {
       await pumpScreen(
         tester,
         VerifyIdentityScreen(initialResult: same),
-        overrides: _app(recoveryOn: true, recover: () async {
+        size: const Size(390, 1000),
+        overrides: _app(recoveryOn: true, recover: (password) async {
           moved++;
-          return {'ok': true, 'maskedPhone': '+234 81• ••• 7788'};
+          return {'ok': true, 'maskedPhone': '+234 81• ••• 7788', 'passwordSet': true};
         }),
         extraRoutes: _pages,
       );
       expect(find.byKey(const Key('id-dup-lost-number')), findsNothing);
-      await tester.tap(find.byKey(const Key('id-dup-login')));
-      await settle(tester);
+      await chooseAndMove(tester, const Key('id-dup-login'), 'Market-day-2026');
       expect(moved, 1);
       expect(find.text('Your account is on this number now'), findsOneWidget);
     });
