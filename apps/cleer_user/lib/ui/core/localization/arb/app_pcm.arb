@@ -472,5 +472,9 @@
     }
   },
   "xtraConsentDeclined": "OK. We no share anything.",
-  "xtraBadgeWarn": "People go pretend say dem be Cleer agent. Real agent no go ever ask you for money, PIN or code from text."
+  "xtraBadgeWarn": "People go pretend say dem be Cleer agent. Real agent no go ever ask you for money, PIN or code from text.",
+  "xtraFindSortBest": "Best deal",
+  "xtraFindSortCheapest": "Cheapest one",
+  "xtraFindSortClosest": "Near pass",
+  "xtraFindSortTopRated": "Top rated"
 }

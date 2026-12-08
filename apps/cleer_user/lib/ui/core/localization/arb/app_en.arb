@@ -10026,5 +10026,9 @@
   "xtraFollowTip3": "Help them tell their regular customers",
   "xtraAgentEntry": "Helping sellers set up?",
   "xtraAgentEntrySub": "Agent tools: who joined with your code, and who needs a hand",
-  "xtraAgentLoadFailed": "We couldn’t load your sellers. Check your connection and try again."
+  "xtraAgentLoadFailed": "We couldn’t load your sellers. Check your connection and try again.",
+  "xtraFindSortBest": "Best deal",
+  "xtraFindSortCheapest": "Cheapest",
+  "xtraFindSortClosest": "Closest",
+  "xtraFindSortTopRated": "Top rated"
 }
