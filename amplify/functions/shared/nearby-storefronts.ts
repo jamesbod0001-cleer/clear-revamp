@@ -109,6 +109,8 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
     const distance = location && shopLocation ? distanceKm(location, shopLocation) : null;
     // Shops that shared an area outside the chosen radius are left out; shops without one still match by city.
     if (radiusKm != null && distance != null && distance > radiusKm) return null;
+    // The seller's own choice (Store-Location): a shop that shows its items within 5 or 10 km is left out further away.
+    if (Number.isFinite(shop.reachKm) && shop.reachKm > 0 && distance != null && distance > shop.reachKm) return null;
     const { data: owner, errors } = await client.models.User.get({ id: shop.ownerId });
     if (errors?.length) fail('SEARCH_UNAVAILABLE', 'We could not search right now. Try again.');
     const seller = publicSeller(owner);

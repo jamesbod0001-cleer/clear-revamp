@@ -10151,5 +10151,162 @@
     }
   },
   "sellBringYourMessage": "Your message",
-  "sellBringHubSub": "Rewards for new buyers"
+  "sellBringHubSub": "Rewards for new buyers",
+  "sellCustRepeat": "Bought more than once",
+  "sellCustQuiet": "Haven’t bought in 90 days",
+  "sellCustOrdersLast": "{count} orders · last on {date}",
+  "@sellCustOrdersLast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sellCustLastOrder": "Last order {date}",
+  "@sellCustLastOrder": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sellCustBringBack": "Bring buyers back",
+  "sellFeeTitle": "What Cleer costs",
+  "sellFeeSub": "One fee on a deal, shown before anyone pays. Nothing else is taken.",
+  "sellFeeFirstDeals": "{count, plural, =1{Your first deal} other{Your first {count} deals}}",
+  "@sellFeeFirstDeals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellFeeFirstDealsSub": "So you can try it with nothing to lose",
+  "sellFeeSmallDeals": "Small deals, under {amount}",
+  "@sellFeeSmallDeals": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellFeeSmallDealsSub": "Haircuts, small orders, deposits",
+  "sellFeeEverythingElse": "Everything else",
+  "sellFeeEveryDeal": "Every deal",
+  "sellFeeCap": "Never more than {amount} on one deal",
+  "@sellFeeCap": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellFeeNoCap": "Of the deal amount. The buyer, the seller or both can pay it",
+  "sellFeePayouts": "Paying out to your bank",
+  "sellFeePayoutsSub": "Any Nigerian bank or wallet",
+  "sellFeePayoutsCharge": "The bank’s transfer charge, from {low} to {high}",
+  "@sellFeePayoutsCharge": {
+    "placeholders": {
+      "low": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "sellFeeBankCharge": "Bank charge",
+  "sellFeeFree": "Free",
+  "sellFeePaysFor": "What the fee pays for",
+  "sellFeePays1": "Holding the money safely until the deal is done",
+  "sellFeePays2": "A person who decides disputes on the evidence",
+  "sellFeePays3": "Delivery codes, rider updates and tracking",
+  "sellFeePays4": "Works when the other person has no Cleer account, on any bank",
+  "sellFeeCashback": "Cashback as you complete deals: up to {pct} of fees back at Gold level.",
+  "@sellFeeCashback": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "sellFeeWhoPays": "You choose who pays the fee when you set up a deal: the buyer, you, or half each.",
+  "sellFeeSeePlan": "What Cleer costs",
+  "sellFeeSeePlanSub": "The fee, what’s free, and what it pays for",
+  "sellLocTitle": "Where buyers find your shop",
+  "sellLocSub": "Choose your shop’s area and how far away buyers can see your items.",
+  "sellLocArea": "Shop area",
+  "sellLocAreaHint": "For example Computer Village, Ikeja",
+  "sellLocShowItems": "Show my items to buyers",
+  "sellLocWithin": "Within {km} km",
+  "@sellLocWithin": {
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "sellLocAllCity": "All of my city",
+  "sellLocWithinSub": "Buyers more than {km} km from your shop won’t see your items in Find.",
+  "@sellLocWithinSub": {
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "sellLocAllCitySub": "Buyers anywhere in your city or state can find your items.",
+  "sellLocInFind": "Show my shop in Find",
+  "sellLocInFindSub": "Buyers nearby see your in-stock items",
+  "sellLocPickup": "Offer pickup at my shop",
+  "sellLocPickupSub": "Buyers can collect instead of delivery",
+  "sellLocPrivate": "Cleer only keeps your shop’s rough area (about 1 km), never your exact address, and never shows it to buyers.",
+  "sellLocSave": "Save",
+  "sellLocSaved": "Saved. Buyers will find your shop this way.",
+  "sellLocPickupPill": "Pickup at the shop",
+  "sellAutoShopRules": "Shop rules",
+  "sellAutoAccept": "Accept orders from my shop",
+  "sellAutoAcceptSub": "In-stock items at my listed price",
+  "sellAutoAlwaysOn": "Always on",
+  "sellAutoCourier": "Book a courier when it’s paid",
+  "sellAutoCourierSub": "The cheapest courier that delivers on time",
+  "sellAutoSoldOut": "Pause items when stock is zero",
+  "sellAutoSoldOutSub": "Hides the item instead of showing it sold out",
+  "sellShareTitle": "Share my badge",
+  "sellShareSub": "Put your Cleer badge where you already sell. It always opens your live page, so it can’t be faked with a screenshot.",
+  "sellShareStickers": "Story and shop stickers",
+  "sellShareStickersSub": "Save your badge as a picture or sticker",
+  "sellShareBio": "Add the link to my Instagram bio",
+  "sellShareBioSub": "One link: my badge, shop and prices",
+  "sellShareBioText": "🔒 Pay me safely with Cleer · {link}",
+  "@sellShareBioText": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "sellShareStatus": "Post to my WhatsApp status",
+  "sellShareStatusSub": "Goes out with the link to your live page",
+  "sellShareStatusDone": "Ready to post",
+  "sellShareStatusText": "{store} · pay me safely with Cleer. Your money is held safely until you get your order: {link}",
+  "@sellShareStatusText": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "sellShareWebsite": "Put a “Pay via Cleer” button on my website",
+  "sellShareWebsiteSub": "Pick a link, then copy the button code",
+  "sellSharePrint": "Print stickers for my shop and packaging",
+  "sellSharePrintSub": "With my QR code",
+  "sellShareLive": "Your score on the badge updates by itself. If it drops, the badge changes too.",
+  "sellShareOpen": "Share my badge"
 }

@@ -135,10 +135,12 @@ class PublicStorefrontScreen extends HookConsumerWidget {
           }
           final profile = ref.watch(sellerProfileProvider(handle)).value ?? const SellerProfile();
           final q = query.value.trim().toLowerCase();
+          // Autopilot "pause my shop when stock is zero": buyers don't see sold-out items; the owner still does.
+          final hideSoldOut = s.hideSoldOut && !(ref.exists(userProfileProvider) && ref.read(userProfileProvider).value?.id == s.ownerId);
           final ordered = [
             ...s.listings.where((l) => l.id == listingId),
             ...s.listings.where((l) => l.id != listingId),
-          ].where((l) => inShelf(l, shelf.value) && (q.isEmpty || l.title.toLowerCase().contains(q))).toList();
+          ].where((l) => inShelf(l, shelf.value) && (q.isEmpty || l.title.toLowerCase().contains(q)) && !(hideSoldOut && l.stock == 0)).toList();
           final seller = (s.verifiedSellerName ?? '').isNotEmpty ? s.verifiedSellerName!.split(' ').first : s.name;
           return Center(
             child: ConstrainedBox(
@@ -151,6 +153,10 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                   KitBanner(tone: KitTone.good, icon: PhosphorIconsFill.shieldCheck, text: tr.storeEscrowBar(seller)),
                   const Gap(10),
                   StoreStatsStrip(store: s, profile: profile),
+                  if (s.offerPickup) ...[
+                    const Gap(8),
+                    Align(alignment: Alignment.centerLeft, child: KitPill(tr.sellLocPickupPill, key: const Key('store-pickup'), tone: KitTone.good, icon: PhosphorIconsBold.storefront)),
+                  ],
                   if ((s.whatsapp ?? '').isNotEmpty) ...[
                     const Gap(10),
                     SizedBox(
