@@ -11,8 +11,8 @@ String tierTitle(KycTier t) => switch (t) {
     };
 
 String tierRequirement(KycTier t) => switch (t) {
-      KycTier.phone => tr.kycTierPhoneRequirement,
-      KycTier.nin => tr.kycTierNinRequirement,
+      KycTier.phone => tr.kycTierPhoneNeeds,
+      KycTier.nin => tr.kycTierNinNeeds,
       KycTier.business => tr.kycTierBusinessRequirement,
     };
 

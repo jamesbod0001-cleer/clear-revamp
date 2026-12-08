@@ -1,3 +1,4 @@
+import 'package:cleer/ui/common/money_move_gate.dart';
 import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderTermsCard;
 import 'package:cleer/ui/core/widgets/offline_money.dart';
 import 'package:cleer/ui/core/format/naira.dart';
@@ -48,8 +49,19 @@ void leavePayment(BuildContext context, String location, {Object? extra}) {
   router.go(location, extra: extra);
 }
 
-class PaymentOrchestratorView extends ConsumerWidget {
+/// The payment page. On a phone set to ask again before money moves, it opens behind the second check.
+class PaymentOrchestratorView extends StatelessWidget {
   const PaymentOrchestratorView({super.key, required this.agreement});
+
+  final Agreement agreement;
+
+  @override
+  Widget build(BuildContext context) =>
+      MoneyMoveGate(reason: tr.moneyCheckPayReason, child: _PaymentPage(agreement: agreement));
+}
+
+class _PaymentPage extends ConsumerWidget {
+  const _PaymentPage({required this.agreement});
 
   final Agreement agreement;
 

@@ -10,12 +10,20 @@ const NEXT: Record<Tier, Tier | null> = { PHONE: 'NIN', NIN: 'BUSINESS', BUSINES
 export const tierOf = (u: { kycTier?: string | null }): Tier =>
   (u.kycTier === 'NIN' || u.kycTier === 'BUSINESS') ? u.kycTier : 'PHONE';
 
+/**
+ * Where ID is required from day one (production), a phone-only account can transact nothing until it is verified.
+ * backend.ts writes the answer into every function; see idRequiredFromDayOne in business-env.ts.
+ */
+export const idRequired = (source: Record<string, string | undefined> = process.env) => source.ID_REQUIRED_FROM_DAY_ONE === 'true';
+export const limitFor = (tier: Tier, source: Record<string, string | undefined> = process.env) =>
+  tier === 'PHONE' && idRequired(source) ? 0 : TIER_LIMITS[tier];
+
 export function describeLimit(user: { kycTier?: string | null; lifetimeVolume?: number | null; reservedVolume?: number | null }) {
   const tier = tierOf(user);
-  const limit = TIER_LIMITS[tier];
+  const limit = limitFor(tier);
   const used = fromKobo(toKobo(Math.max(0, user.lifetimeVolume ?? 0)) + toKobo(Math.max(0, user.reservedVolume ?? 0)));
   const next = NEXT[tier];
-  return { tier, limit, used, remaining: Math.max(0, limit - used), nextTier: next, nextLimit: next ? TIER_LIMITS[next] : null };
+  return { tier, limit, used, remaining: Math.max(0, limit - used), nextTier: next, nextLimit: next ? limitFor(next) : null };
 }
 
 /** What the account holder can do next, by tier. The top tier has no further check to pass. */
@@ -39,10 +47,19 @@ export function limitOverage(d: { tier: Tier; remaining: number }, amount: numbe
   return { amount: fromKobo(total), fits: fromKobo(fits), overBy: fromKobo(total - fits) };
 }
 
+/** Said when ID is required before the first transaction. The app reads its own words for this from the code below. */
+export const ID_REQUIRED_TEXT = 'Verify your NIN or BVN before your first transaction. It takes about 2 minutes.';
+
 export class LimitExceededError extends Error {
+  /** True when the account has no allowance until its ID is verified, rather than having used one up. */
+  readonly idRequired: boolean;
   constructor(public userId: string, public tier: Tier, public remaining: number) {
-    super(`LIMIT_EXCEEDED|Your account can transact ₦${TIER_LIMITS[tier].toLocaleString('en-NG')} in total and has ₦${remaining.toLocaleString('en-NG')} left. ${NEXT_STEP[tier]}`);
+    // An account with no allowance at all has not reached a limit: it has not been verified yet.
+    super(limitFor(tier) === 0
+      ? `LIMIT_EXCEEDED|${ID_REQUIRED_TEXT}`
+      : `LIMIT_EXCEEDED|Your account can transact ₦${limitFor(tier).toLocaleString('en-NG')} in total and has ₦${remaining.toLocaleString('en-NG')} left. ${NEXT_STEP[tier]}`);
     this.name = 'LIMIT_EXCEEDED';
+    this.idRequired = limitFor(tier) === 0;
   }
 }
 

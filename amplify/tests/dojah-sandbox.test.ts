@@ -1,9 +1,10 @@
 import test from 'node:test';
+import { SELFIE_MATCH_THRESHOLD } from '../functions/shared/providers/dojah';
 import assert from 'node:assert/strict';
 import { FakeDb } from '../test-support/fake-backend';
 import { hmac } from '../functions/shared/limits';
 import { businessNamesMatch, identityNamesMatch } from '../functions/shared/name-match';
-import { verifyIdentityRequest } from '../functions/shared/identity-verification-flow';
+import { verifyIdentityRequest, registerName } from '../functions/shared/identity-verification-flow';
 import { DojahError, DojahIdentityProvider, dojahConfiguration } from '../functions/shared/providers/dojah';
 
 const originalFetch = globalThis.fetch;
@@ -122,8 +123,12 @@ test('match false cannot promote even with high confidence; name mismatches go t
   assert.partialDeepStrictEqual(await first.run(), { reason: 'FACE_MISMATCH' });
   assert.equal(first.db.rows('User')[0].kycTier, 'PHONE');
   const second = setup(t, path => reply(path.endsWith('liveness') ? liveness : identity), { firstName: 'Different', lastName: 'Person' });
-  assert.equal((await second.run()).status, 'MANUAL_REVIEW');
+  const review: any = await second.run();
+  assert.equal(review.status, 'MANUAL_REVIEW');
   assert.equal(second.db.rows('IdentityVerification')[0].failureReason, 'NAME_MISMATCH');
+  // The review page may show the register's name only as far as registerName allows for the saved row.
+  assert.deepEqual({ legalFirstName: review.legalFirstName, legalLastName: review.legalLastName },
+    { legalFirstName: undefined, legalLastName: undefined, ...registerName(second.db.rows('IdentityVerification')[0]) });
   assert.equal(second.db.rows('User')[0].kycTier, 'PHONE');
 });
 
@@ -212,4 +217,17 @@ test('a charged ID check that gets no answer is not sent again; the liveness cal
   const offline = setup(t, () => { throw new TypeError('fetch failed'); });
   await assert.rejects(offline.run(), /IDENTITY_SERVICE_BUSY/);
   assert.deepEqual(offline.calls, ['/api/v1/ml/liveness', '/api/v1/ml/liveness', '/api/v1/ml/liveness']);
+});
+
+test('the register name is shown on a review only for a name mismatch with a clear face match', () => {
+  const pass = SELFIE_MATCH_THRESHOLD / 100;
+  const row = { status: 'MANUAL_REVIEW', failureReason: 'NAME_MISMATCH', faceMatchScore: pass, legalFirstName: 'Tunde A.', legalLastName: 'Bakare' };
+  assert.deepEqual(registerName(row), { legalFirstName: 'Tunde A.', legalLastName: 'Bakare' });
+  // A weaker match is itself the reason for the review: that person has not shown they are the holder.
+  assert.deepEqual(registerName({ ...row, faceMatchScore: pass - 0.01 }), {});
+  assert.deepEqual(registerName({ ...row, failureReason: 'FACE_MATCH_REVIEW' }), {});
+  assert.deepEqual(registerName({ ...row, faceMatchScore: null }), {});
+  // Never on a failed check, whatever was saved with it.
+  assert.deepEqual(registerName({ ...row, status: 'FAILED' }), {});
+  assert.deepEqual(registerName({ ...row, legalLastName: '' }), {});
 });

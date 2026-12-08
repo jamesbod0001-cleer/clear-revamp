@@ -14,6 +14,7 @@ import 'package:cleer/ui/core/widgets/app_offline_banner.dart';
 import 'package:cleer/ui/home/home/view_model/notification_permission_view_model.dart';
 import 'package:cleer/ui/home/home/widgets/activity_bell_button.dart';
 import 'package:cleer/ui/home/home/widgets/escrow_summary_card.dart';
+import 'package:cleer/domain/services/home_privacy.dart';
 import 'package:cleer/ui/home/home/widgets/needs_action_copy.dart';
 import 'package:cleer/ui/home/home/widgets/notification_permission_bottom_sheet.dart';
 import 'package:cleer/ui/home/home/widgets/quick_actions_section.dart';
@@ -53,6 +54,9 @@ class HomeScreen extends HookConsumerWidget {
 
     final guest = ref.watch(guestModeProvider);
     final user = ref.watch(userProfileProvider).value;
+    // "Hide amounts on Home" (Profile → Security → Sharing this phone?): dots until the eye is tapped.
+    final hideAmounts = ref.watch(hideAmountsProvider).value ?? false;
+    final amountsHidden = hideAmounts && !ref.watch(amountsShownProvider);
     final ongoingState = ref.watch(userOngoingAgreementsProvider);
     final needsAction = ref.watch(needsActionAgreementsProvider);
     final awaiting = ref.watch(awaitingOtherPartyAgreementsProvider);
@@ -75,7 +79,9 @@ class HomeScreen extends HookConsumerWidget {
     final currentLevel = cleerLevelOf(eligibility, tier);
     // No level before the first completed transaction (Bronze needs 1+), so the Home tile stays hidden until then.
     final level = levelSpecs.where((s) => s.level == currentLevel).firstOrNull;
-    final legacyGate = !guest && tier == KycTier.phone && (limit?.used ?? 0) >= CleerRules.limitPhone;
+    // Nothing more can move until the account is verified: either it has used its phone-only allowance, or (where ID
+    // is required before the first transaction) it never had one. The figure is the server's.
+    final legacyGate = !guest && limit != null && limit.mustVerifyId;
     // The real score, or none while it loads or if it can't be read: never a stand-in number.
     final score = eligibility?.trustScore;
     final hour = DateTime.now().hour;
@@ -133,7 +139,7 @@ class HomeScreen extends HookConsumerWidget {
                       // Shops the buyer asked on Find a product, while any request is open.
                       const ProductRequestsHomeCard(),
                       if (legacyGate) ...[
-                        const LegacyNinBanner(),
+                        LegacyNinBanner(firstTime: (limit?.idRequired ?? false) && limit?.used == 0),
                         const Gap(20),
                       ],
                       EscrowSummaryCard(
@@ -146,7 +152,10 @@ class HomeScreen extends HookConsumerWidget {
                         onAllDealsTap: () => openAgreements(OngoingAgreementFilter.all),
                         // A new account has used none of its limit, so the bar would only add an empty row.
                         limitUsedFraction: isNewUser ? null : limit?.usedFraction,
-                        limitUsedLabel: limit == null ? null : tr.limitUsedOf(naira(limit.used), naira(limit.limit)),
+                        // With no allowance yet there is nothing used to show: the line says what to do instead.
+                        limitUsedLabel: limit == null || amountsHidden ? null : limit.idRequired ? tr.verifyIdToStart : tr.limitUsedOf(naira(limit.used), naira(limit.limit)),
+                        amountsHidden: amountsHidden,
+                        onAmountsToggle: hideAmounts ? () => ref.read(amountsShownProvider.notifier).toggle() : null,
                         // Verifying is what raises a limit, so the bar leads there: ID first, then the business check.
                         onLimitTap: limit == null || limit.tier == KycTier.business
                             ? null
@@ -175,7 +184,7 @@ class HomeScreen extends HookConsumerWidget {
                         ),
                         const Gap(12),
                         _Card(children: [
-                          for (final a in needsAction.take(2)) _AlertRow(agreement: a, me: user?.id),
+                          for (final a in needsAction.take(2)) _AlertRow(agreement: a, me: user?.id, hideAmounts: amountsHidden),
                         ]),
                         const Gap(20),
                       ],
@@ -313,14 +322,15 @@ class _Card extends StatelessWidget {
 }
 
 class _AlertRow extends StatelessWidget {
-  const _AlertRow({required this.agreement, required this.me});
+  const _AlertRow({required this.agreement, required this.me, this.hideAmounts = false});
   final Agreement agreement;
   final String? me;
+  final bool hideAmounts;
 
   @override
   Widget build(BuildContext context) {
     final a = agreement;
-    final (head, sub) = needsActionCopy(a, me);
+    final (head, sub) = needsActionCopy(a, me, hideAmounts: hideAmounts);
     return InkWell(
       onTap: () => AgreementDetailsRoute(id: a.id!).push(context),
       child: Padding(

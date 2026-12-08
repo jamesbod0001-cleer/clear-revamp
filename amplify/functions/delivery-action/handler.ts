@@ -924,7 +924,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     let texted = false;
     if (c.p.sms === true) {
       const { data: b } = await client.models.User.get({ id: c.agreement.senderId });
-      if (b?.phoneNumber) texted = await bestEffortSms(b.phoneNumber, `Cleer: your delivery code for "${shortDesc(c.agreement)}" is ${current.code}. Give it only after you have checked the item.`);
+      if (b?.phoneNumber && b.isPhoneVerified !== false) texted = await bestEffortSms(b.phoneNumber, `Cleer: your delivery code for "${shortDesc(c.agreement)}" is ${current.code}. Give it only after you have checked the item.`);
     }
     return { handoverCode: current.code, expiresAt: current.expiresAt, ...(c.p.sms === true ? { texted } : {}) }; // shown only to the buyer
   },

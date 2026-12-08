@@ -1,6 +1,6 @@
 import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 export const processPayouts = defineFunction({
     name: 'process-payouts',
@@ -9,6 +9,7 @@ export const processPayouts = defineFunction({
     resourceGroupName: 'data',
     timeoutSeconds: 240,
     environment: {
+      ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
         // What the bank charges to send money back to a buyer. Taken from the money returned, never paid by Cleer.
         // Left empty, the charge follows the bank's published tiers (RULES.payouts.sendCost). A number replaces them.
         REFUND_SEND_COST_NGN: process.env.REFUND_SEND_COST_NGN || '',

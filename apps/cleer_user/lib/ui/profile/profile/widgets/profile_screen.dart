@@ -68,7 +68,8 @@ class ProfileScreen extends ConsumerWidget {
     final isNew =
         stats.$1 == 0 &&
         (ref.watch(userOngoingAgreementsProvider).value?.isEmpty ?? true);
-    final legacyGate = !guest && tier == KycTier.phone && !isNew;
+    final idRequired = ref.watch(accountLimitProvider).value?.idRequired ?? false;
+    final legacyGate = !guest && tier == KycTier.phone && (!isNew || idRequired);
     final score = eligibility?.trustScore;
     final myHistory = guest ? null : ref.watch(trustHistoryProvider).value;
     final myRating = myHistory?.rating;
@@ -452,7 +453,7 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ),
                   const Gap(16),
-                  if (legacyGate) ...[const LegacyNinBanner(), const Gap(16)],
+                  if (legacyGate) ...[LegacyNinBanner(firstTime: isNew && idRequired), const Gap(16)],
                   Container(
                     decoration: HeroCard.decoration(radius: 20),
                     clipBehavior: Clip.antiAlias,

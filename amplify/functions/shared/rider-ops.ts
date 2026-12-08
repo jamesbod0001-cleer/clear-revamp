@@ -79,7 +79,8 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await appendDeliveryEvent(client, s, { type: 'AT_DOOR', source, actorId: actor });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is at the gate', `${s.riderName ?? 'Your rider'} is outside. Check the item before you give your code.`, s.agreementId);
       const { data: b } = await client.models.User.get({ id: s.buyerId });
-      if (b?.phoneNumber) await getMessaging().sendSms(b.phoneNumber, `Cleer: your rider ${s.riderName ?? ''} is at your gate with your parcel. Check it before you give your code.`.replace('  ', ' ')).catch(() => undefined);
+      // A number the buyer's account no longer holds gets no text: it would reach someone else.
+      if (b?.phoneNumber && b.isPhoneVerified !== false) await getMessaging().sendSms(b.phoneNumber, `Cleer: your rider ${s.riderName ?? ''} is at your gate with your parcel. Check it before you give your code.`.replace('  ', ' ')).catch(() => undefined);
       return 'The buyer has been told you are at the gate.';
     }
     case '6': {

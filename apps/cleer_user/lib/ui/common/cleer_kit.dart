@@ -143,6 +143,36 @@ class KitIconBox extends StatelessWidget {
       );
 }
 
+/// The head of a page that states one thing: an icon tile, the statement, and a line or two under it, centred.
+/// [caution] is the amber tile the design uses for something the person must decide about.
+class KitPageHead extends StatelessWidget {
+  const KitPageHead({super.key, required this.icon, required this.title, required this.body, this.caution = true});
+  final IconData icon;
+  final String title, body;
+  final bool caution;
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(color: caution ? AppColors.amberTint : AppColors.brandTint, borderRadius: BorderRadius.circular(20)),
+            child: Center(child: PhosphorIcon(icon, size: 32, color: caution ? AppColors.amberText : AppColors.secondary)),
+          ),
+          const Gap(14),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Text(title, textAlign: TextAlign.center, style: context.typo.titleLarge.copyWith(fontSize: 22, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.secondary)),
+          ),
+          const Gap(8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Text(body, textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grey800)),
+          ),
+        ],
+      );
+}
+
 /// Selectable option tile (delivery method, format…).
 class KitOptionTile extends StatelessWidget {
   const KitOptionTile({super.key, required this.icon, required this.title, this.subtitle, required this.selected, required this.onTap, this.trailing});
@@ -249,6 +279,99 @@ class KitNote extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Numbered steps under one heading, in one card.
+class KitSteps extends StatelessWidget {
+  const KitSteps({super.key, required this.heading, required this.steps, this.stepKeyPrefix});
+  final String heading;
+
+  /// Each step's title and the line under it.
+  final List<(String, String)> steps;
+
+  /// When set, step n carries the key `<prefix>-n`.
+  final String? stepKeyPrefix;
+  @override
+  Widget build(BuildContext context) => KitCard(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(heading, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+          for (final (i, (title, body)) in steps.indexed)
+            Padding(
+              key: stepKeyPrefix == null ? null : Key('$stepKeyPrefix-${i + 1}'),
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
+                  child: Text('${i + 1}', style: context.typo.bodySmall.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                ),
+                const Gap(12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: context.typo.labelMedium.copyWith(fontSize: 14, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                    Text(body, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.grey700)),
+                  ]),
+                ),
+              ]),
+            ),
+        ]),
+      );
+}
+
+/// One line of a [KitFacts] card: what it is on the left, its value on the right.
+class KitFact {
+  const KitFact(this.label, this.value, {this.highlight = false, this.goodValue = false});
+  final String label, value;
+
+  /// The whole line in green and bold: the one the screen is about.
+  final bool highlight;
+
+  /// Only the value in green.
+  final bool goodValue;
+}
+
+/// Facts in one card, label left and value right.
+class KitFacts extends StatelessWidget {
+  const KitFacts({super.key, required this.facts, this.fontSize = 14});
+  final List<KitFact> facts;
+  final double fontSize;
+  @override
+  Widget build(BuildContext context) => KitCard(
+        child: Column(children: [
+          for (final (i, f) in facts.indexed) ...[
+            if (i > 0) const Gap(8),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Text(
+                  f.label,
+                  style: context.typo.bodySmall.copyWith(
+                    fontSize: fontSize,
+                    height: 1.45,
+                    fontWeight: f.highlight ? FontWeight.w600 : FontWeight.w400,
+                    color: f.highlight ? AppColors.success : AppColors.grey600,
+                  ),
+                ),
+              ),
+              const Gap(12),
+              Flexible(
+                child: Text(
+                  f.value,
+                  textAlign: TextAlign.end,
+                  style: context.typo.bodySmall.copyWith(
+                    fontSize: fontSize,
+                    height: 1.45,
+                    fontWeight: FontWeight.w600,
+                    color: f.highlight || f.goodValue ? AppColors.success : AppColors.grey1000,
+                  ),
+                ),
+              ),
+            ]),
+          ],
+        ]),
+      );
 }
 
 /// "Add packing photo" style proof tile: outlined until done, then green with a tick.

@@ -15,7 +15,7 @@ import { buildStatement } from '../shared/statement';
 import { cancelAction, successfulCharge } from '../shared/cancel';
 import { answerPriceProposal, linkTarget, proposePrice } from '../shared/price-proposal';
 import { listAll } from '../shared/list-all';
-import { notificationPreferences, notificationAvailability, reminderPreferences, type ReminderPreference } from '../shared/notification-preferences';
+import { notificationPreferences, notificationAvailability, pushDetailsHidden, reminderPreferences, withPreference, type ReminderPreference } from '../shared/notification-preferences';
 import { whatsAppLinkAction } from '../shared/wa-bot/link-actions';
 
 /**
@@ -83,7 +83,8 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (result.errors?.length) fail('DEVICE_REGISTRATION_FAILED');
       return { ok: true };
     }
-    case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability(), shopReminders: me.shopRemindersOff !== true, reminders: reminderPreferences(me.notificationPreferences) };
+    case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability(), shopReminders: me.shopRemindersOff !== true,
+      reminders: reminderPreferences(me.notificationPreferences), hideDetails: pushDetailsHidden(me.notificationPreferences) };
     case 'shopRemindersSet': {
       if (typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
       const r = await client.models.User.update({ id: sub, shopRemindersOff: !p.enabled });
@@ -96,15 +97,21 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (p.enabled && !notificationAvailability()[p.channel as 'push' | 'email' | 'sms']) fail('CHANNEL_UNAVAILABLE', 'This notification channel is not available yet.');
       if (p.enabled && p.channel === 'email' && (!me.email || !me.isEmailVerified)) fail('VERIFY_EMAIL', 'Verify your email before enabling email updates.');
       const preferences = { ...notificationPreferences(me.notificationPreferences), [p.channel]: p.enabled };
-      // The reminder switches live in the same JSON: keep them.
-      await savePreferences(client, me, sub, { ...reminderPreferences(me.notificationPreferences), ...preferences });
+      // The reminder switches and the privacy switch live in the same JSON: a channel change carries them along.
+      await savePreferences(client, me, sub, withPreference(me.notificationPreferences, preferences));
       return { preferences, available: notificationAvailability() };
     }
     case 'reminderSet': {
       if (!['suggestions', 'quietHours'].includes(p.key) || typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
       const reminders = { ...reminderPreferences(me.notificationPreferences), [p.key as ReminderPreference]: p.enabled };
-      await savePreferences(client, me, sub, { ...notificationPreferences(me.notificationPreferences), ...reminders });
+      await savePreferences(client, me, sub, { ...withPreference(me.notificationPreferences, {}), ...reminders });
       return { reminders };
+    }
+    case 'notificationPrivacySet': {
+      // "Hide notification details": pushes then say only that there is an update (shared/notification-preferences.ts).
+      if (typeof p.hidden !== 'boolean') fail('INVALID_PREFERENCE');
+      await savePreferences(client, me, sub, withPreference(me.notificationPreferences, { hideDetails: p.hidden }));
+      return { hideDetails: p.hidden };
     }
     case 'recipientTrust': {
       if (!/^\d{10}$/.test(p.accountNumber ?? '') || !/^[A-Za-z0-9_-]{2,12}$/.test(p.bankCode ?? '')) fail('INVALID_ACCOUNT');

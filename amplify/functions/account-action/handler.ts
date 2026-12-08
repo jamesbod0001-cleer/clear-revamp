@@ -7,6 +7,8 @@ import { env } from '$amplify/env/account-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { resumeAccount } from '../shared/account-resume';
+import { recoverAccount } from '../shared/number-recovery';
+import { recordPasswordReset } from '../shared/password-reset-guard';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -22,6 +24,7 @@ const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS',
  *   pause       {reason}                 → accountStatus PAUSED (no marketing; log in to resume)
  *   resume      {}                       → ACTIVE
  *   close       {reason}                 → blocked while any agreement is open; CLOSED + signed out + disabled
+ *   recoverAccount {}                    → moves the caller's older, ID-matched account onto this number (number-recovery.ts)
  */
 export const handler: Schema['accountAction']['functionHandler'] = async (event) => {
   const { sub } = caller(event);
@@ -94,6 +97,18 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
         await cognito.send(new AdminDisableUserCommand({ UserPoolId: process.env.USER_POOL_ID!, Username: username }));
       }
       return JSON.stringify({ ok: true, message: 'Your account is closed. Your records are kept as required by law.' });
+    }
+    case 'recoverAccount': {
+      // Called from the "You already have a Cleer account" page by someone who no longer has that account's number.
+      const [sent, received] = await Promise.all([
+        listAll<any>((nextToken) => client.models.Agreement.list({ filter: { senderId: { eq: sub } }, limit: 1000, nextToken })),
+        listAll<any>((nextToken) => client.models.Agreement.list({ filter: { recipientId: { eq: sub } }, limit: 1000, nextToken })),
+      ]);
+      // The account being given up must have nothing on it that would be stranded.
+      if ([...sent, ...received].some(a => OPEN.includes(a.status!))) {
+        fail('RECOVERY_NEEDS_SUPPORT', 'This account has open deals of its own. Contact Cleer Support and we’ll help you get your other account back.');
+      }
+      return JSON.stringify(await recoverAccount(client, sub, { cognito, password: p.password, recordRecovery: id => recordPasswordReset(id) }));
     }
     default: fail('UNKNOWN_ACTION');
   }

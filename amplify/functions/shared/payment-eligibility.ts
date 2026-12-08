@@ -49,7 +49,9 @@ export async function assertPayable(client: any, a: any, callerId?: string) {
     // The buyer cannot fix the seller's limit and must not see the seller's figures; the seller is told instead.
     if (!(error instanceof LimitExceededError) || error.userId === callerId) throw error;
     await tellSellerLimitBlocked(client, a, error);
-    fail('SELLER_LIMIT_REACHED', 'The seller cannot take this payment yet. Ask them to raise their Cleer account limit, then try again. No payment was taken.');
+    fail('SELLER_LIMIT_REACHED', error.idRequired
+      ? 'The seller has not verified their ID on Cleer yet. Ask them to verify, then try again. No payment was taken.'
+      : 'The seller cannot take this payment yet. Ask them to raise their Cleer account limit, then try again. No payment was taken.');
   }
 }
 
@@ -60,7 +62,9 @@ async function tellSellerLimitBlocked(client: any, a: any, error: LimitExceededE
     await client.models.Activity.create({
       id, userId: error.userId, type: 'AGREEMENT', entityId: a.id, isRead: false, createdAt: new Date().toISOString(),
       heading: 'A buyer could not pay you',
-      supportingText: error.tier === 'BUSINESS'
+      supportingText: error.idRequired
+        ? 'Verify your NIN or BVN to accept payments. It takes about 2 minutes.'
+        : error.tier === 'BUSINESS'
         ? 'This payment would take your account past its limit. Contact Cleer Support to continue.'
         : `This payment would take your account past its limit. Verify your ${error.tier === 'PHONE' ? 'NIN' : 'business'} to accept it.`,
     });

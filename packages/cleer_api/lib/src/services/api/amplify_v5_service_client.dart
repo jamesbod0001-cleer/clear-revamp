@@ -125,7 +125,7 @@ class AmplifyV5ServiceClient {
     String idType = 'NIN',
   ]) async => Map<String, dynamic>.from(
     await _run(
-      r'mutation V($nin: String!, $selfieKey: String!, $idType: String) { verifyIdentity(nin: $nin, selfieKey: $selfieKey, idType: $idType) { status reason legalFirstName legalLastName attemptsLeft } }',
+      r'mutation V($nin: String!, $selfieKey: String!, $idType: String) { verifyIdentity(nin: $nin, selfieKey: $selfieKey, idType: $idType) { status reason legalFirstName legalLastName attemptsLeft otherAccountPhone otherAccountSince otherAccountSameNumber } }',
       'verifyIdentity',
       {'nin': nin, 'selfieKey': selfieKey, 'idType': idType},
       true,

@@ -1,6 +1,9 @@
+import 'package:cleer/domain/providers/account_recovery_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureCode;
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/domain/services/email_signup_session.dart';
+import 'package:cleer/domain/services/sign_in_memory.dart';
 import 'package:cleer/ui/auth/quick_unlock/widgets/quick_unlock_screen.dart'
     show sessionUnlockedProvider;
 import 'dart:async';
@@ -285,6 +288,8 @@ class AuthUseCase extends _$AuthUseCase {
       if (result.getOrNull() is SignInConfirmationRequired) {
         _pendingLogin = params;
       } else if (result.getOrNull() is SignInSuccess) {
+        // Kept on the phone so "Forgot password" opens the way this person signs in (an email, for many abroad).
+        unawaited(ref.read(signInMemoryProvider).remember(email: params.identifier.contains('@')));
         final identity = (await _authRepository.getAuthIdentity()).getOrThrow();
         await _secureStorageService.deleteTempPassword(identity.phoneNumber);
         await _secureStorageService.deleteHiddenUsername(identity.phoneNumber);
@@ -316,6 +321,7 @@ class AuthUseCase extends _$AuthUseCase {
         ? await _emailSignup.start(params)
         : await _signupSession.start(params);
     if (result.isSuccess()) {
+      unawaited(ref.read(signInMemoryProvider).remember(email: params.otpChannel == 'EMAIL'));
       await _secureStorageService.saveSignupChannel(
         params.phoneNumber,
         params.otpChannel ?? 'SMS',
@@ -380,6 +386,30 @@ class AuthUseCase extends _$AuthUseCase {
       },
     );
     return result;
+  }
+
+  /// Sign-up on a number that is already another account's sign-in, by someone who chose to start fresh on it.
+  /// The server confirms the code and moves the sign-in to this new account; sign-up then carries on as usual.
+  Future<ResultDart<SignUpDomainResult, AuthFailure>> confirmFreshStart(
+    String phoneNumber,
+    String code,
+  ) async {
+    final hiddenUsername = await _secureStorageService.getHiddenUsername(
+      phoneNumber,
+    );
+    if (hiddenUsername == null)
+      return const Failure(AuthFailure.unknown(code: 'SIGNUP_SESSION_EXPIRED'));
+    try {
+      await ref.read(freshStartConfirmProvider)(hiddenUsername, code);
+      return const Success(SignUpDomainResult.success());
+    } catch (e) {
+      return Failure(switch (failureCode(e)) {
+        'CODE_MISMATCH' => AuthFailure.codeMismatchException(),
+        'CODE_EXPIRED' => AuthFailure.expiredCodeException(),
+        final String other => AuthFailure.unknown(code: other),
+        null => const AuthFailure.unknown(code: 'FRESH_START_FAILED'),
+      });
+    }
   }
 
   Future<ResultDart<void, AuthFailure>> resendSignUpCode(

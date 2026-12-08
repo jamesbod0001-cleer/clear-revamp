@@ -6,6 +6,8 @@ import { callerContact } from '../shared/caller-contact';
 import { computeTrust, computeLevel, recordTrustMove } from '../shared/trust';
 import { contactRefresh, profileFromClaims } from '../shared/contact-verification';
 import { claimNewProfileContacts, claimRefreshedContacts } from '../shared/contact-claims';
+import { numberMovedTo } from '../shared/number-recovery';
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { hostedCardsEnabled, paymentCapabilities } from '../shared/payment-capabilities';
 import { chatAccepted, canSendChat } from '../shared/chat-policy';
 import { Amplify } from 'aws-amplify';
@@ -42,6 +44,7 @@ import { createFundingDeps } from '../shared/funding-deps';
 import { getAccessToken, resolveAccountName } from '../shared/flutterwave.client';
 import { sellerSplitPayout } from '../shared/collaborator-payouts';
 import { adoptLegacyCustomer } from '../shared/payment-customer';
+import { confirmIdentity } from '../shared/release-auth';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -86,7 +89,10 @@ export const handler = async (event: any): Promise<string> => {
         if (holders.errors?.length) fail('PROFILE_LOOKUP_FAILED');
         if (holders.data.some((u: any) => u.id !== sub)) fail('INVALID_IDENTITY', 'We couldn’t set up your account. Sign out and sign in again.');
         // One confirmed phone and one email per live account, compared in canonical form (Gmail dots and +tags ignored).
-        const contacts = await claimNewProfileContacts(client, sub, inputProfile);
+        // A number another live account holds is refused, unless Cognito now signs it in to this caller: then it has
+        // changed hands (number-recovery.ts) and the profile is made without taking it over yet.
+        const contacts = await claimNewProfileContacts(client, sub, inputProfile,
+          { phoneMoved: () => numberMovedTo(sub, inputProfile.phoneNumber, new CognitoIdentityProviderClient({})) });
         if ('inUse' in contacts) fail('CONTACT_IN_USE', contacts.inUse === 'PHONE'
           ? 'This phone number is already on another Cleer account. Sign in to that account instead.'
           : 'This email address is already on another Cleer account. Sign in to that account instead.');
@@ -188,6 +194,9 @@ export const handler = async (event: any): Promise<string> => {
     case 'saveSplitPayee':
     case 'removeSplitPayee':
       return JSON.stringify(await sellerSplitPayout(client, sub, input, event.arguments.action, s => requireReleaseApproval(client, s, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) })));
+    case 'confirmIdentity':
+      // Asked by a phone set to "ask again before money moves" when it has no fingerprint or face to check.
+      return JSON.stringify(await confirmIdentity(sub, input));
     case 'pinStatus':
       return JSON.stringify(await pinStatus(client, sub));
     case 'setPin':

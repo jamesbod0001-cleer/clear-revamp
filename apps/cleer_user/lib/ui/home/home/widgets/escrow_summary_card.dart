@@ -40,6 +40,8 @@ class EscrowSummaryCard extends StatelessWidget {
     this.limitUsedFraction,
     this.limitUsedLabel,
     this.onLimitTap,
+    this.amountsHidden = false,
+    this.onAmountsToggle,
   });
 
   final double currentlyProtectedAmount;
@@ -81,6 +83,12 @@ class EscrowSummaryCard extends StatelessWidget {
 
   /// Read out for the limit bar, such as "₦708,000 of ₦1,000,000".
   final String? limitUsedLabel;
+
+  /// "Hide amounts on Home" is on and the eye has not been tapped: every amount on the card reads as dots.
+  final bool amountsHidden;
+
+  /// Set only while "Hide amounts on Home" is on: the eye that shows or hides them.
+  final VoidCallback? onAmountsToggle;
   final VoidCallback? onLimitTap;
 
   @override
@@ -175,9 +183,22 @@ class EscrowSummaryCard extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(naira(currentlyProtectedAmount),
-                      style: context.typo.headlineMedium
-                          .copyWith(color: AppColors.onHero, fontSize: 36, fontWeight: FontWeight.w600, letterSpacing: -1.08, height: 1.1)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(amountsHidden ? tr.amountHidden : naira(currentlyProtectedAmount),
+                        key: const ValueKey('home-held-amount'),
+                        style: context.typo.headlineMedium
+                            .copyWith(color: AppColors.onHero, fontSize: 36, fontWeight: FontWeight.w600, letterSpacing: -1.08, height: 1.1)),
+                    if (onAmountsToggle != null) ...[
+                      const Gap(4),
+                      IconButton(
+                        key: const ValueKey('home-amounts-eye'),
+                        onPressed: onAmountsToggle,
+                        tooltip: amountsHidden ? tr.showAmounts : tr.hideAmounts,
+                        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                        icon: PhosphorIcon(amountsHidden ? PhosphorIconsBold.eye : PhosphorIconsBold.eyeSlash, size: 22, color: AppColors.onHero),
+                      ),
+                    ],
+                  ]),
                 ),
               if (!hasError && paidDealCount > 0) ...[
                 const Gap(4),
@@ -203,7 +224,7 @@ class EscrowSummaryCard extends StatelessWidget {
                               style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft, fontSize: 12, fontWeight: FontWeight.w500, height: 1.3)),
                         ),
                         const Gap(8),
-                        Text(naira(comingToYouAmount),
+                        Text(amountsHidden ? tr.amountHidden : naira(comingToYouAmount),
                             style: context.typo.bodyMedium.copyWith(color: AppColors.onHero, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
                       ]),
                     ),

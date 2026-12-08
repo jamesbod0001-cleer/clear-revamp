@@ -1,6 +1,6 @@
 import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 export const clientWrite = defineFunction({
   name: 'client-write',
@@ -9,6 +9,8 @@ export const clientWrite = defineFunction({
   timeoutSeconds: 20,
   resourceGroupName: 'data',
   environment: {
+    NUMBER_RECOVERY_ENABLED: process.env.NUMBER_RECOVERY_ENABLED ?? 'false',
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     FLW_PAYMENTS_READY: process.env.FLW_PAYMENTS_READY ?? 'false',
     // Checks the courier price a buyer chose, so it goes on the deal in the same write that creates it.
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),

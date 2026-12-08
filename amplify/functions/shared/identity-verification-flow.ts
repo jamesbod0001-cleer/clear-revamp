@@ -9,6 +9,7 @@ import { promoteToNin } from './kyc.utils';
 import type { IdentityProvider } from './providers/identity-provider';
 import { DojahError, SELFIE_MATCH_THRESHOLD } from './providers/dojah';
 import { attemptDecision, countsAgainstUser, lockIdentity, openAttemptReview } from './identity-attempts';
+import { canonicalPhone } from './contact-claims';
 
 const MAX_ATTEMPTS = 3;
 const FACE_PASS = SELFIE_MATCH_THRESHOLD / 100;
@@ -62,6 +63,55 @@ export function identityProviderFailure(error: unknown, alert: Dependencies['ale
   else if (status === 402) alert('DOJAH_WALLET_LOW', status, detail);
   else alert('IDENTITY_PROVIDER_UNAVAILABLE', status, detail);
   fail('IDENTITY_SERVICE_BUSY', 'The ID service is busy. Please try again later.');
+}
+
+/**
+ * The name the register holds, for the "under review" page to show beside the name on the account. Only when the
+ * names differ and the selfie clearly matched the ID photo: that person is the holder and may see their own record.
+ * A weaker face match gets nothing, so typing someone else's number never reveals their name.
+ */
+export function registerName(row: { status?: string | null; failureReason?: string | null; faceMatchScore?: number | null; legalFirstName?: string | null; legalLastName?: string | null }) {
+  if (row.status !== 'MANUAL_REVIEW' || row.failureReason !== 'NAME_MISMATCH' || !((row.faceMatchScore ?? 0) >= FACE_PASS)) return {};
+  if (!row.legalFirstName || !row.legalLastName) return {};
+  return { legalFirstName: row.legalFirstName, legalLastName: row.legalLastName };
+}
+
+const IN_USE = new Set(['NIN_IN_USE', 'BVN_IN_USE', 'IDENTITY_IN_USE']);
+/** True when this attempt showed the caller to be the holder of an ID that another account is verified with. */
+export const isOwnDuplicate = (row: { status?: string | null; failureReason?: string | null; faceMatchScore?: number | null; livenessPassed?: boolean | null }) =>
+  row.status === 'FAILED' && IN_USE.has(String(row.failureReason)) && (row.faceMatchScore ?? 0) >= FACE_PASS && row.livenessPassed !== false;
+
+/** "+234 80• ••• 0519": enough for the holder to recognise their own number, and no more. */
+export function maskPhone(phone: string) {
+  const last = phone.slice(-4);
+  return /^\+234\d{10}$/.test(phone) ? `+234 ${phone.slice(4, 6)}• ••• ${last}` : `${phone.slice(0, 3)} ••• ••• ${last}`;
+}
+
+/** The account an ID is already verified on, by the hashes kept for it, when that is not the caller's. */
+export async function identityOwner(client: any, sub: string, hashes: (string | null | undefined)[]): Promise<string | null> {
+  for (const hash of new Set(hashes.filter((h): h is string => !!h))) {
+    const owner = await get(client, 'IdentityClaim', hash);
+    if (owner && owner.userId !== sub) return owner.userId;
+    const history = await listAll<any>(nextToken =>
+      client.models.IdentityVerification.identityVerificationsByNinHash({ ninHash: hash }, { nextToken }));
+    const other = history.find(v => v.userId !== sub && v.status === 'VERIFIED');
+    if (other) return other.userId;
+  }
+  return null;
+}
+
+/**
+ * The other account, for the "You already have a Cleer account" page: its number masked and the month it opened.
+ * Only for someone whose selfie clearly matched the ID photo, because that person is the holder and the other
+ * account is theirs. Anyone else gets nothing, so typing a stranger's number never shows that it is on Cleer.
+ */
+export async function otherAccountDetails(client: any, sub: string, row: Parameters<typeof isOwnDuplicate>[0], ownerId: string | null) {
+  if (!ownerId || !isOwnDuplicate(row)) return {};
+  const owner = await get(client, 'User', ownerId);
+  const phone = canonicalPhone(owner?.phoneNumber);
+  if (!owner || owner.accountStatus === 'CLOSED' || !phone) return {};
+  const me = await get(client, 'User', sub);
+  return { otherAccountPhone: maskPhone(phone), otherAccountSince: owner.createdAt ?? null, otherAccountSameNumber: canonicalPhone(me?.phoneNumber) === phone };
 }
 
 export async function verifyIdentityRequest(client: any, sub: string, input: { nin: string; selfieKey: string; idType?: string | null }, deps: Dependencies) {
@@ -120,7 +170,9 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
     if (saved?.status === 'VERIFIED') return finishVerified(saved, left);
     if (saved) {
       if (saved.failureReason === 'LIVENESS_FAILED') await recordLivenessRisk();
-      return { status: saved.status, reason: saved.failureReason, attemptsLeft: left };
+      const duplicate = isOwnDuplicate(saved)
+        ? await otherAccountDetails(client, sub, saved, await identityOwner(client, sub, [saved.canonicalHash, saved.ninHash])) : {};
+      return { status: saved.status, reason: saved.failureReason, attemptsLeft: left, ...registerName(saved), ...duplicate };
     }
     if (recent.some(r => r.status === 'MANUAL_REVIEW')) return { status: 'MANUAL_REVIEW', reason: 'ALREADY_IN_REVIEW', attemptsLeft: left };
     if (decision.action === 'LOCKED') fail('IDENTITY_LOCKED', 'Verification is locked after repeated failed attempts. Our team will review it and contact you.');
@@ -144,18 +196,11 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
       }
       return { status, reason: extra.failureReason, attemptsLeft: status === 'MANUAL_REVIEW' || !counted ? left : left - 1 };
     };
-    const matchesAnotherAccount = async (value: string) => {
-      const hashes = [hmac(value, deps.pepper), ...(deps.previousPepper ? [hmac(value, deps.previousPepper)] : [])];
-      for (const hash of hashes) {
-        const owner = await get(client, 'IdentityClaim', hash);
-        if (owner && owner.userId !== sub) return true;
-        const history = await listAll<any>(nextToken =>
-          client.models.IdentityVerification.identityVerificationsByNinHash({ ninHash: hash }, { nextToken }));
-        if (history.some(v => v.userId !== sub && v.status === 'VERIFIED')) return true;
-      }
-      return false;
-    };
-    if (await matchesAnotherAccount(presented)) return record('FAILED', { failureReason: `${idType}_IN_USE` });
+    const ownerElsewhere = (value: string) =>
+      identityOwner(client, sub, [hmac(value, deps.pepper), deps.previousPepper ? hmac(value, deps.previousPepper) : null]);
+    // An ID another account is verified with is not refused here. Saying so before the selfie is checked would tell
+    // anyone who types a number that it is on Cleer; only its holder, shown by the face match below, is told.
+    const claimedBy = await ownerElsewhere(presented);
     // The BVN record gave no NIN to link last time; asking again would only repeat a paid check with the same answer.
     if (idType === 'BVN' && week.some(r => r.failureReason === 'IDENTITY_LINK_REQUIRED')) {
       return { status: 'FAILED', reason: 'IDENTITY_LINK_REQUIRED', attemptsLeft: left };
@@ -189,10 +234,15 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
       return record('FAILED', { ...providerFields, failureReason: 'FACE_MISMATCH' });
     }
     const canonical = canonicalNin(idType, identifier, evidence);
-    if (!canonical) return record('FAILED', { ...providerFields, failureReason: 'IDENTITY_LINK_REQUIRED' });
-    if (canonical !== presented && await matchesAnotherAccount(canonical)) {
-      return record('FAILED', { ...providerFields, failureReason: 'IDENTITY_IN_USE' });
+    const owner = claimedBy ?? (canonical && canonical !== presented ? await ownerElsewhere(canonical) : null);
+    // The selfie clearly matches the ID, so this is its holder: they already have an account, and may be told which.
+    // A weaker match carries on as any other attempt would, to a review that never mentions the other account.
+    if (owner && face >= FACE_PASS) {
+      const fields = { ...providerFields, canonicalHash: hmac(canonical ?? presented, deps.pepper), failureReason: claimedBy ? `${idType}_IN_USE` : 'IDENTITY_IN_USE' };
+      const refused = await record('FAILED', fields);
+      return { ...refused, ...await otherAccountDetails(client, sub, { ...fields, status: 'FAILED' }, owner) };
     }
+    if (!canonical) return record('FAILED', { ...providerFields, failureReason: 'IDENTITY_LINK_REQUIRED' });
     const first = evidence.firstName!, last = evidence.lastName!;
     const profileName = `${latest?.firstName ?? ''} ${latest?.lastName ?? ''}`;
     const common = { ...providerFields, adultVerified: true, canonicalHash: hmac(canonical, deps.pepper),
@@ -200,9 +250,16 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
       nameMatchScore: nameMatchScore(profileName, `${first} ${evidence.middleName ?? ''} ${last}`) };
     const match = identityNamesMatch(profileName, first, last);
     if (!match || face < FACE_PASS) {
-      return record('MANUAL_REVIEW', { ...common, failureReason: !match ? 'NAME_MISMATCH' : 'FACE_MATCH_REVIEW' });
+      const failureReason = !match ? 'NAME_MISMATCH' : 'FACE_MATCH_REVIEW';
+      const review = await record('MANUAL_REVIEW', { ...common, failureReason });
+      return { ...review, ...registerName({ ...common, status: 'MANUAL_REVIEW', failureReason }) };
     }
-    if (!await claimIdentity(client, common.canonicalHash, sub)) return record('FAILED', { ...common, failureReason: `${idType}_IN_USE` });
+    if (!await claimIdentity(client, common.canonicalHash, sub)) {
+      // Another account took the ID in the moment between the checks above and this one.
+      const fields = { ...common, failureReason: `${idType}_IN_USE` };
+      const refused = await record('FAILED', fields);
+      return { ...refused, ...await otherAccountDetails(client, sub, { ...fields, status: 'FAILED' }, await identityOwner(client, sub, [common.canonicalHash])) };
+    }
     await record('VERIFIED', common);
     return finishVerified(common, left - 1);
   } finally {
