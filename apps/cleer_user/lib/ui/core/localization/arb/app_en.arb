@@ -809,7 +809,7 @@
   "addEmailAddress": "Add Email Address",
   "usedToSecureYourAccountAndRecoverAccess": "Used to secure your account and recover access",
   "continueText": "Continue",
-  "verifyEmail": "Verify Email",
+  "verifyEmail": "Verify email",
   "activityTimeline": "Activity Timeline",
   "noRecentActivityYet": "No recent activity yet",
   "noActivityYet": "No activity yet",
@@ -9212,5 +9212,26 @@
   "idSelfieNoMatchTitle": "We couldn’t match your selfie",
   "idSelfieNoMatchBody": "Can you see your whole face clearly? If the photo is dark, blurry or cropped, tap Try again.",
   "idNothingChanged": "Nothing changed on your account. Your limit stays the same and money already held is safe.",
-  "otpSentOnWhatsApp": "Sent on WhatsApp"
+  "otpSentOnWhatsApp": "Sent on WhatsApp",
+  "emailVerifyTitle": "Check your email",
+  "emailVerifyBody": "Enter the 6-digit code we sent to {email}.",
+  "@emailVerifyBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "emailVerifyBodyNoAddress": "Enter the 6-digit code we sent to your email.",
+  "emailVerifyResendWait": "Didn’t get it? Check spam, or send a new code in {time}.",
+  "@emailVerifyResendWait": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "emailVerifyCheckSpam": "Didn’t get it? Check spam.",
+  "emailVerifySendNew": "Send a new code",
+  "changeEmail": "Change email"
 }
