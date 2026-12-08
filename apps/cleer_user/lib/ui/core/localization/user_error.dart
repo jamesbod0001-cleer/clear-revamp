@@ -177,6 +177,8 @@ String userErrorText(Object e, {String? message}) {
 String limitExceededText(String? serverText) {
   final t = serverText ?? '';
   final amounts = RegExp(r'₦([\d,]+(?:\.\d+)?)').allMatches(t).map((m) => '₦${m.group(1)}').toList();
+  // Where ID is required before the first transaction there is no limit to quote (limits.ts ID_REQUIRED_TEXT).
+  if (amounts.isEmpty && t.contains('first transaction')) return '${tr.verifyIdToStart}. ${tr.verifyIdToStartBody}';
   final next = t.contains('NIN') ? tr.verifyYourNinToContinue : t.contains('business') ? tr.verifyYourBusinessToContinue : tr.limitContactSupportToContinue;
   if (amounts.length < 2) return '${tr.accountLimitReached}. $next.';
   return tr.limitExceededAmounts(amounts[0], amounts[1], next);

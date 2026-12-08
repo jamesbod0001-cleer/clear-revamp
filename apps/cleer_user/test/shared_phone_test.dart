@@ -94,15 +94,16 @@ void main() {
       expect(find.text('Lock Cleer every time it closes'), findsOneWidget);
       expect(find.text('Fingerprint or face to open'), findsOneWidget);
       expect(find.text('Ask again before money moves'), findsOneWidget);
-      expect(find.text('Releasing money always needs your password'), findsOneWidget);
-      expect(find.text('Always on'), findsOneWidget, reason: 'the server asks every time, so there is nothing to switch');
+      expect(find.text('Fingerprint, face or password before paying or changing a bank'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byKey(const Key('shared-ask-again'))).value, false);
       expect(find.text('Hide amounts on Home'), findsOneWidget);
       expect(find.text('Tap the eye to show them'), findsOneWidget);
       expect(find.text('Hide notification details'), findsOneWidget);
       expect(find.text('Shows “Cleer: You have an update”'), findsOneWidget);
-      expect(find.text('Cleer never saves your password on the phone, and a new device always needs it.'), findsOneWidget);
+      // Releasing is not on a switch: the server asks for the password every time.
+      expect(find.text('Releasing money always needs your password. Cleer never saves it on the phone, and a new device always needs it.'), findsOneWidget);
       expect(find.text('Sign out on this phone'), findsOneWidget);
-      expect(find.byType(Switch), findsNWidgets(3));
+      expect(find.byType(Switch), findsNWidgets(4));
       expect(tester.takeException(), isNull);
     });
 

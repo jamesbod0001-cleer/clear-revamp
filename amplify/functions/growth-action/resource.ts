@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 import { pinpointAppId } from '../../config';
 
 export const growthAction = defineFunction({
@@ -9,6 +9,7 @@ export const growthAction = defineFunction({
   timeoutSeconds: 30,
   resourceGroupName: 'data',
   environment: {
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     FLW_PAYMENTS_READY: process.env.FLW_PAYMENTS_READY ?? 'false',
     // Checks the courier price a buyer chose, so it goes on the deal in the same write that creates it.
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),

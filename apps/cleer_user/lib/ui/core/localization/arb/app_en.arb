@@ -9388,5 +9388,127 @@
   },
   "idUnderageNoteNin": "No money has been taken. If the date on your NIN is wrong, NIMC can correct it.",
   "idUnderageNoteBvn": "No money has been taken. If the date on your BVN is wrong, your bank can correct it.",
-  "idUnderageWrongDob": "My date of birth is wrong"
+  "idUnderageWrongDob": "My date of birth is wrong",
+  "verifyIdToStart": "Verify your ID to start",
+  "verifyIdToStartBody": "Cleer checks who you are before any money moves. It takes about 2 minutes.",
+  "verifyIdToStartAllows": "After that you can transact up to {amount} in total.",
+  "@verifyIdToStartAllows": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "unverifiedAccountsBelow": "Unverified accounts can transact below {amount} in total. Verification is required before reaching {amount}.",
+  "@unverifiedAccountsBelow": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "kycTierPhoneNeeds": "Phone number confirmed",
+  "kycTierNinNeeds": "NIN or BVN + selfie",
+  "kycVerifyLaterRequired": "Verify later · needed before your first transaction",
+  "kycVerifyLaterBelow": "Verify later · transact below {amount} in total",
+  "@kycVerifyLaterBelow": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "abroadIdRequiredNotice": "You need to verify your NIN or BVN before you buy.",
+  "abroadIdAboveNotice": "To buy over {amount} you need to verify your NIN or BVN.",
+  "@abroadIdAboveNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sharedAskAgainSwitchSub": "Fingerprint, face or password before paying or changing a bank",
+  "sharedNoteWithRelease": "Releasing money always needs your password. Cleer never saves it on the phone, and a new device always needs it.",
+  "moneyCheckTitle": "Confirm it’s you",
+  "moneyCheckBody": "This phone asks again before money moves.",
+  "moneyCheckConfirm": "Confirm to continue",
+  "moneyCheckPayReason": "Confirm it’s you to pay",
+  "moneyCheckBankReason": "Confirm it’s you to change a bank account",
+  "moneyCheckTurnOnReason": "Confirm it’s you to turn this on",
+  "moneyCheckTurnOffReason": "Confirm it’s you to turn this off",
+  "moneyCheckPasswordBody": "Enter your Cleer password to continue. Nothing moves until you do.",
+  "idDupBarTitle": "Already have an account",
+  "idDupTitle": "You already have a Cleer account",
+  "idDupBody": "This identity is verified on another account ending ••{ending}. One person, one account: it keeps trust scores honest.",
+  "@idDupBody": {
+    "placeholders": {
+      "ending": {
+        "type": "String"
+      }
+    }
+  },
+  "idDupOtherAccount": "Other account",
+  "idDupOpened": "Opened",
+  "idDupNothingLost": "Nothing on either account is lost.",
+  "idDupLogin": "Log in to that account",
+  "idDupLostNumber": "I no longer have that number",
+  "idRecoverTitle": "Move your account to this number?",
+  "idRecoverBody": "Your other account will sign in with {phone} from now on, with all its deals and money. This new account is closed. You’ll set a new password next.",
+  "@idRecoverBody": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "idRecoverYes": "Move my account",
+  "idRecoveredTitle": "Your account is on this number now",
+  "idRecoveredBody": "It signs in with {phone}. Set a new password to get in.",
+  "@idRecoveredBody": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "idRecoveredNote": "To keep your money safe, anything you release in the next {hours} hours is sent after that.",
+  "@idRecoveredNote": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "idRecoveredSetPassword": "Set a new password",
+  "recycledBarTitle": "Phone number has a previous owner",
+  "recycledTitle": "This number was used on Cleer before",
+  "recycledBody": "Networks give old numbers to new people. To protect the last owner we don’t show you their account, deals or money.",
+  "recycledStepsHeading": "Start fresh on this number",
+  "recycledStep1": "You get a new account",
+  "recycledStep1Body": "With no history from the old one.",
+  "recycledStep2": "Verify with your own NIN or BVN",
+  "recycledStep2Body": "And a selfie.",
+  "recycledStep3": "The old account is moved off this number",
+  "recycledStep3Body": "Its owner can recover it with their ID.",
+  "recycledStartFresh": "Verify and start fresh",
+  "recycledMyAccount": "That was my account",
+  "forgotPasswordIntroConfirmed": "Enter the phone number or email you confirmed when you signed up. We’ll send a 6-digit code to reset it.",
+  "idRecoverBodyPassword": "Your other account will sign in with {phone} from now on, with all its deals and money. This new account is closed. Choose a new password for it.",
+  "@idRecoverBodyPassword": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "idRecoverPasswordLabel": "New password",
+  "idRecoveredBodyLogin": "It signs in with {phone} and the password you just chose.",
+  "@idRecoveredBodyLogin": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "idRecoveredLogIn": "Log in"
 }

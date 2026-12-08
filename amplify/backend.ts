@@ -385,7 +385,10 @@ const pool = backend.auth.resources.userPool;
 backend.adminQuery.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:ListUsersInGroup', 'cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
 (backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
 (backend.clientWrite.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
-backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers'], resources: [pool.userPoolArn] }));
+// AdminGetUser: who a phone number signs in to now, for a number that has changed hands (number-recovery.ts).
+backend.clientWrite.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
+(backend.verifyIdentity.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
+backend.verifyIdentity.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:AdminGetUser'], resources: [pool.userPoolArn] }));
 (backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
 (backend.adminAction.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
 backend.adminAction.resources.lambda.addToRolePolicy(new PolicyStatement({
@@ -394,7 +397,11 @@ backend.adminAction.resources.lambda.addToRolePolicy(new PolicyStatement({
 }));
 
 (backend.accountAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
-backend.accountAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser'], resources: [pool.userPoolArn] }));
+// AdminGetUser and AdminUpdateUserAttributes: recovering an account by ID onto the owner's new number.
+backend.accountAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminUpdateUserAttributes', 'cognito-idp:AdminSetUserPassword'], resources: [pool.userPoolArn] }));
+// A recovered account waits a day before money it releases is sent, like one whose password was reset.
+(backend.accountAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+otpLimits.grantWriteData(backend.accountAction.resources.lambda);
 
 // Compact cost-control records live separately from customer/financial source tables.
 const costStack = backend.createStack('CostControlsStack');

@@ -18,7 +18,8 @@ export async function dispatchNotifications(activity: any, user: any, deps: Noti
     if (channel === 'whatsapp' && !(deps.whatsappNumber && await deps.whatsappNumber())) continue;
     if (channel === 'push' && !user.deviceToken) continue;
     if (channel === 'email' && (!user.email || user.isEmailVerified !== true)) continue;
-    if (channel === 'sms' && !user.phoneNumber) continue;
+    // A number the account no longer holds (it has a new owner) gets no texts: they would reach someone else.
+    if (channel === 'sms' && (!user.phoneNumber || user.isPhoneVerified === false)) continue;
     const id = `${activity.id}:${channel}`;
     if (!(await deps.claim(id, channel))) continue;
     await deps.send(channel);

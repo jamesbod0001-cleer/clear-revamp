@@ -20,3 +20,13 @@ export async function requireReleaseAuthentication(sub: string, password: unknow
     fail('REAUTH_FAILED', 'Your password or verification code wasn’t accepted.');
   }
 }
+
+/**
+ * The same password check, asked before paying or changing a bank on a phone set to ask again that has no fingerprint
+ * or face to ask. It proves who is holding the phone and does nothing else: no money moves and nothing is returned.
+ */
+export async function confirmIdentity(sub: string, input: { password?: unknown; totp?: unknown }, cognito?: CognitoIdentityProviderClient) {
+  if (typeof input?.password !== 'string' || !input.password) fail('REAUTH_REQUIRED', 'Enter your password to continue.');
+  await requireReleaseAuthentication(sub, input.password, input.totp, cognito);
+  return { ok: true };
+}

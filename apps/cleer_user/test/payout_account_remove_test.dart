@@ -8,6 +8,7 @@ import 'package:cleer/ui/profile/payout_destination/view_model/payout_destinatio
 import 'package:cleer/ui/profile/payout_destination/widgets/remove_bank_account_bottom_sheet.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -22,6 +23,8 @@ class _Banks extends UserPayoutDestinations {
 }
 
 void main() {
+  // A phone with nothing switched on: "Ask again before money moves" is read from the phone's own storage.
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('Remove a payout account still used by open deals: refused with how many, then moved and removed', (tester) async {
     final calls = <(PayoutDestination, PayoutDestination?)>[];
     late WidgetRef seen;

@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv, identitySandbox } from '../shared/business-env';
+import { resolveBusinessEnv, identitySandbox, idRequiredFromDayOne } from '../shared/business-env';
 
 export const riderGateway = defineFunction({
   name: 'rider-gateway',
@@ -8,6 +8,7 @@ export const riderGateway = defineFunction({
   timeoutSeconds: 45, // identity + bank checks
   resourceGroupName: 'data',
   environment: {
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',

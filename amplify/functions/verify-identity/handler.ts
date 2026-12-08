@@ -10,6 +10,8 @@ import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { verifyIdentityRequest } from '../shared/identity-verification-flow';
+import { settleNumberMove } from '../shared/number-recovery';
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 
 const logger = new Logger({ serviceName: 'verify-identity' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -17,10 +19,11 @@ Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 const s3 = new S3Client({});
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const cognito = new CognitoIdentityProviderClient({});
 
 export const handler: Schema['verifyIdentity']['functionHandler'] = async (event) => {
   const { sub } = caller(event);
-  return verifyIdentityRequest(client, sub, event.arguments, {
+  const result = await verifyIdentityRequest(client, sub, event.arguments, {
     pepper: env.NIN_PEPPER,
     previousPepper: process.env.NIN_PEPPER_PREVIOUS,
     readSelfie: async key => {
@@ -34,4 +37,9 @@ export const handler: Schema['verifyIdentity']['functionHandler'] = async (event
     provider: getIdentityProvider,
     alert: (code, status, detail) => logger.error(code, { status, detail }),
   });
+  // Someone who started fresh on a number another account used takes that number over once their own ID is verified.
+  if (result.status === 'VERIFIED') {
+    try { await settleNumberMove(client, sub, cognito); } catch (error) { logger.error('NUMBER_MOVE_FAILED', { name: (error as Error)?.name }); }
+  }
+  return result;
 };

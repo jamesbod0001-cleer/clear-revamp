@@ -2,9 +2,11 @@ import 'package:cleer/domain/providers/notification_settings_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText, runGrowth;
 import 'package:cleer/domain/services/biometric_service.dart';
 import 'package:cleer/domain/services/home_privacy.dart';
+import 'package:cleer/domain/services/money_check.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/common/money_move_gate.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
@@ -26,6 +28,7 @@ class SharedPhoneScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final locked = ref.watch(biometricEnabledProvider).value ?? false;
     final amountsHidden = ref.watch(hideAmountsProvider).value ?? false;
+    final askAgain = ref.watch(askBeforeMoneyProvider);
     final notifications = ref.watch(notificationSettingsProvider);
     final busy = useState(false);
 
@@ -41,6 +44,12 @@ class SharedPhoneScreen extends HookConsumerWidget {
       if (on && !await service.unlock(reason: tr.confirmToTurnOnBiometricUnlock)) return;
       await service.setEnabled(on);
       ref.invalidate(biometricEnabledProvider);
+    }
+
+    // Switching it on or off is itself checked, so only the account holder can change what the phone asks for.
+    Future<void> setAskAgain(bool on) async {
+      if (!await confirmItsYou(context, ref, reason: on ? tr.moneyCheckTurnOnReason : tr.moneyCheckTurnOffReason)) return;
+      await ref.read(askBeforeMoneyProvider.notifier).set(on);
     }
 
     Future<void> setHideDetails(bool hidden) async {
@@ -87,11 +96,14 @@ class SharedPhoneScreen extends HookConsumerWidget {
                             onChanged: kIsWeb ? null : setLock,
                           ),
                           const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
-                          // Not a switch: the server asks for the password on every release, whatever the phone says.
+                          // Paying and changing a payout bank. Releasing is not on this switch: the server asks
+                          // for the password on every release, whatever the phone says (see the note below).
                           _Setting(
+                            switchKey: const Key('shared-ask-again'),
                             title: tr.sharedAskAgain,
-                            subtitle: tr.sharedAskAgainSub,
-                            trailing: KitPill(tr.alwaysOn, tone: KitTone.good),
+                            subtitle: tr.sharedAskAgainSwitchSub,
+                            value: askAgain.value ?? false,
+                            onChanged: askAgain.hasValue ? setAskAgain : null,
                           ),
                           const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
                           _Setting(
@@ -114,7 +126,7 @@ class SharedPhoneScreen extends HookConsumerWidget {
                       ),
                     ),
                     const Gap(12),
-                    KitNote(text: tr.sharedNote, icon: PhosphorIconsFill.lockSimple),
+                    KitNote(key: const Key('shared-note'), text: tr.sharedNoteWithRelease, icon: PhosphorIconsFill.lockSimple),
                   ],
                 ),
               ),
