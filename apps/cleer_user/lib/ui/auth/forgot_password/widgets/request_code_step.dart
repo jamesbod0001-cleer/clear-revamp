@@ -178,6 +178,7 @@ class _RequestCodeStep extends HookConsumerWidget {
           // What changes after a reset, said before the code is sent rather than at the first release.
           KitNote(
             key: const Key('forgot-release-note'),
+            icon: PhosphorIconsFill.lockSimple,
             text: l10n.forgotPasswordReleaseNote(
               CleerRules.passwordResetReleaseWait.inHours,
             ),

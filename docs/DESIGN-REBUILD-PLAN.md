@@ -24,7 +24,7 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 ## Done
 
 - **Home** (`home_screen.dart`, `escrow_summary_card.dart`, `quick_actions_section.dart`): the hero now shows only what the user paid that is still held, with the number of deals; money held for them as a seller has its own strip; open deals by stage; limit used beside the level; “Needs your action” sits above “Start a transaction”; smaller transaction cards. Logic in `domain/policies/home_deal_summary.dart`, tests in `test/home_deal_summary_test.dart`. Passes the pull request's checks.
-- **Getting started, first slice** (design version `1796709749-a6ef`):
+- **Getting started, first slice** (design version `1796709749-a6ef`, follow-up at `1796741938-f0ae`):
   - *Opening screen* (`splash_screen.dart`): navy wash with two rings, the app tile, name, promise and “Payments by Flutterwave”. The spinner and the failed-start state stay, because the app needs them.
   - *Where your money is* (`trust_screens.dart`): the hold card, then the four steps under “What happens to it”. Fees & deadlines is opened from Profile only.
   - *Code screen* (`otp_help_row.dart`): wait on the left, WhatsApp on the right, “Code not arriving?” underneath.

@@ -98,18 +98,30 @@ class SplashScreen extends ConsumerWidget {
                       Text(
                         tr.startupCheckFailed,
                         textAlign: TextAlign.center,
-                        style: context.typo.bodyMedium.copyWith(color: AppColors.onHero),
+                        style: context.typo.bodyMedium.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.onHero),
                       ),
                       Gap(Dimens.spacing.sp16),
-                      FilledButton(
-                        onPressed: () => ref.read(authUseCaseProvider.notifier).retryStartup(),
-                        style: FilledButton.styleFrom(backgroundColor: AppColors.onHero, foregroundColor: AppColors.secondary),
-                        child: Text(tr.tryAgain),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: FilledButton(
+                          onPressed: () => ref.read(authUseCaseProvider.notifier).retryStartup(),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: context.color.primary,
+                            foregroundColor: AppColors.secondary,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: Text(tr.tryAgain),
+                        ),
                       ),
-                      TextButton(
-                        onPressed: () => LoginRoute(redirectTo: redirectTo).go(context),
-                        style: TextButton.styleFrom(foregroundColor: AppColors.onHero),
-                        child: Text(tr.logIn),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: TextButton(
+                          onPressed: () => LoginRoute(redirectTo: redirectTo).go(context),
+                          style: TextButton.styleFrom(foregroundColor: AppColors.onHero),
+                          child: Text(tr.logIn),
+                        ),
                       ),
                       Gap(Dimens.spacing.sp16),
                       footer,
