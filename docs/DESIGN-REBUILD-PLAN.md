@@ -24,15 +24,20 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 ## Done
 
 - **Home** (`home_screen.dart`, `escrow_summary_card.dart`, `quick_actions_section.dart`): the hero now shows only what the user paid that is still held, with the number of deals; money held for them as a seller has its own strip; open deals by stage; limit used beside the level; “Needs your action” sits above “Start a transaction”; smaller transaction cards. Logic in `domain/policies/home_deal_summary.dart`, tests in `test/home_deal_summary_test.dart`. Passes the pull request's checks.
+- **Security, shared phone and ID states** (design `1796745675-2fb3` plus this slice's own design edits):
+  - *Account & Security* rows: signed-in devices, add or verify email (gone once confirmed), change password, sharing this phone.
+  - *Shared phone* (`shared_phone_screen.dart`, new): lock on close (the existing fingerprint or face lock), hide amounts on Home (kept on the phone, with an eye on Home to show them), hide notification details (saved on the account; a push then says only “You have an update”), sign out. “Ask again before money moves” is shown as always on, because the server asks for the password on every release.
+  - *Under review* now gets the register's name from the backend, only for a name mismatch with a clear face match.
+  - *Under 18*: its own page; nothing to retry.
+  - Design brought in line with the code where the code was right: the agreement tick, the *346# hint, “This isn't me” under the result, the full selfie guidance. The “use your bank account” link is gone from the design: every working Nigerian bank account already has a BVN or NIN behind it.
+  - Sign-up needed no change: the code already goes phone, code, password, done. `/signup/verify_id` is a leftover route nothing leads to.
+  - Still to build, each needing backend work: the duplicate-account page with the other account's masked number (safe only after a face match, and today the check stops before one), the recycled-number flow, and a second factor before paying or changing a bank on a shared phone.
 - **Verify ID from Profile** (design content unchanged at `1796744764-694f`; `verify_identity_screen.dart`):
   - Opens straight on the entry page for someone not yet verified: NIN or BVN, the number, what Cleer does with it. NIN shows the three limits; BVN shows “What happens next”. Someone already verified still sees their level.
   - *Selfie*: “Take a selfie” with the guide as its lead.
   - *Verified*: the name now on the account and the new limit, then Done.
   - *Under review*: what did not match, both names when the register returned one, the limit that still applies.
   - Tests in `test/getting_started_test.dart`. Shared cards `KitSteps` and `KitFacts` in `cleer_kit.dart`.
-  - Kept although the design does not draw them: the agreement tick before the register is checked (a legal step), the *346# hint for a forgotten NIN, and “This isn’t me” under the result (it opens a report).
-  - Not built: “No NIN or BVN? Use your bank account”. The ₦100 bank check compares the sender's name with a name already verified by NIN or BVN, so it cannot stand in for them.
-  - Open: the design's sign-up has no ID step (phone, code, password, done); the code's sign-up still offers one that can be skipped.
 - **Getting started, first slice** (design version `1796709749-a6ef`, follow-up at `1796741938-f0ae`):
   - *Opening screen* (`splash_screen.dart`): navy wash with two rings, the app tile, name, promise and “Payments by Flutterwave”. The spinner and the failed-start state stay, because the app needs them.
   - *Where your money is* (`trust_screens.dart`): the hold card, then the four steps under “What happens to it”. Fees & deadlines is opened from Profile only.

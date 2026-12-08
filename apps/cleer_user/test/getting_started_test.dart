@@ -418,6 +418,22 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('someone under 18 is told why, with nothing to retry', (tester) async {
+      await pumpScreen(
+        tester,
+        const VerifyIdentityScreen(initialResult: IdentityResult(status: IdentityStatus.failed, reason: 'UNDERAGE', attemptsLeft: 2)),
+        overrides: account(),
+      );
+      expect(find.text('Cleer is for people aged 18 or older'), findsOneWidget);
+      expect(find.text('Cleer is available to people aged 18 or older. Your date of birth comes from your NIN record.'), findsOneWidget);
+      expect(find.text('No money has been taken. If the date on your NIN is wrong, NIMC can correct it.'), findsOneWidget);
+      expect(find.text('Close'), findsOneWidget);
+      expect(find.text('My date of birth is wrong'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      expect(find.textContaining('attempts left'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a review with no name from the register leaves that line out', (tester) async {
       await pumpScreen(
         tester,

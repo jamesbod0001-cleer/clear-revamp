@@ -12,6 +12,7 @@ import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer/ui/auth/abroad/abroad_signup_screens.dart';
 import 'package:cleer/ui/profile/account_security/widgets/signed_in_devices_screen.dart';
+import 'package:cleer/ui/profile/account_security/widgets/shared_phone_screen.dart';
 import 'package:cleer/ui/policies/policy_screens.dart';
 import 'package:cleer/ui/statements/statement_screens.dart';
 import 'package:cleer/ui/trusted/trusted_person_screens.dart';
@@ -375,6 +376,7 @@ class VerifyLinkRoute extends GoRouteData with $VerifyLinkRoute {
         TypedGoRoute<PayoutDestinationRoute>(path: 'payout_destination'),
         TypedGoRoute<AccountSecurityRoute>(path: 'account_security'),
         TypedGoRoute<SignedInDevicesRoute>(path: 'devices'),
+        TypedGoRoute<SharedPhoneRoute>(path: 'shared_phone'),
         TypedGoRoute<ManageNotificationsRoute>(path: 'manage_notifications'),
         TypedGoRoute<TermsAndPoliciesRoute>(path: 'terms_and_policies'),
         TypedGoRoute<DataPrivacyRoute>(path: 'data_privacy'),
@@ -557,6 +559,12 @@ class SignedInDevicesRoute extends GoRouteData with $SignedInDevicesRoute {
   const SignedInDevicesRoute();
   @override
   Widget build(BuildContext context, GoRouterState state) => const SignedInDevicesScreen();
+}
+
+class SharedPhoneRoute extends GoRouteData with $SharedPhoneRoute {
+  const SharedPhoneRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const SharedPhoneScreen();
 }
 
 class ManageNotificationsRoute extends GoRouteData with $ManageNotificationsRoute {

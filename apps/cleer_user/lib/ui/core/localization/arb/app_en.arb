@@ -9356,5 +9356,37 @@
   },
   "idReviewNameOnCleer": "Name on Cleer",
   "idReviewLimit": "Limit while we check",
-  "idReviewSafe": "Money already held in your deals is safe. You can keep using Cleer within your current limit."
+  "idReviewSafe": "Money already held in your deals is safe. You can keep using Cleer within your current limit.",
+  "secDevicesSub": "Manage the phones signed in to your account",
+  "secAddOrVerifyEmail": "Add or verify email",
+  "secEmailSub": "For receipts and account recovery",
+  "secSharingThisPhone": "Sharing this phone?",
+  "secSharingSub": "Keep each account private",
+  "sharedPhoneTitle": "Shared phone",
+  "sharedPhoneLead": "If family or shop staff also use this phone, turn these on.",
+  "sharedLock": "Lock Cleer every time it closes",
+  "sharedLockSub": "Fingerprint or face to open",
+  "sharedAskAgain": "Ask again before money moves",
+  "sharedAskAgainSub": "Releasing money always needs your password",
+  "sharedHideAmounts": "Hide amounts on Home",
+  "sharedHideAmountsSub": "Tap the eye to show them",
+  "sharedHideNotifications": "Hide notification details",
+  "sharedHideNotificationsSub": "Shows “Cleer: You have an update”",
+  "sharedNote": "Cleer never saves your password on the phone, and a new device always needs it.",
+  "sharedSignOut": "Sign out on this phone",
+  "amountHidden": "₦ ••••",
+  "showAmounts": "Show amounts",
+  "hideAmounts": "Hide amounts",
+  "idUnderageTitle": "Cleer is for people aged 18 or older",
+  "idUnderageBody": "Cleer is available to people aged 18 or older. Your date of birth comes from your {id} record.",
+  "@idUnderageBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idUnderageNoteNin": "No money has been taken. If the date on your NIN is wrong, NIMC can correct it.",
+  "idUnderageNoteBvn": "No money has been taken. If the date on your BVN is wrong, your bank can correct it.",
+  "idUnderageWrongDob": "My date of birth is wrong"
 }
