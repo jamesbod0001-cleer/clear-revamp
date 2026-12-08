@@ -687,5 +687,145 @@
   "svcTrustedPersonSub": "Dem fit add prices and photos only, dem no fit move money",
   "svcNeverAskPin": "Cleer no go ever ask for your PIN, password or code for call.",
   "svcGetHelp": "Get help from person",
-  "svcOrVoiceNote": "Or run am by voice note"
+  "svcOrVoiceNote": "Or run am by voice note",
+  "xtraAddrYourAddressAbroad": "Your address for abroad",
+  "xtraAddrWhichCountry": "Which country e dey go?",
+  "xtraAddrWhichCountrySub": "The address form go change to match how dem dey write address for there, so courier go accept am first time.",
+  "xtraAddrSearchCountries": "Find country",
+  "xtraAddrNoMatch": "No country with that name.",
+  "xtraAddrCantFind": "You no see your country? DHL, UPS and FedEx no dey deliver everywhere. We only show countries wey carrier fit price.",
+  "xtraAddrUsNote": "US address need state and 5-digit ZIP code. We go check say the ZIP match the state before you continue.",
+  "xtraAddrCaNote": "Canada postal code na letter-number-letter, space, number-letter-number. We go add the space for you.",
+  "xtraAddrAeNote": "UAE no get postcode, so no postcode box. The courier go call before delivery: make sure this number dey on.",
+  "xtraAddrGhNote": "Like Naija, many streets no get number. Na the digital address and landmark the courier dey use.",
+  "xtraAddrDeNote": "For Germany, house number dey come after street name, and the 5-digit PLZ dey come before the town.",
+  "xtraAbroadTitle": "To buy from abroad",
+  "xtraAbroadSub": "Pay from anywhere, make person wey you trust collect am and check am for you.",
+  "xtraAbroadHowItWorks": "How e dey work from abroad",
+  "xtraAbroadStep1Title": "You pay · the money dey safe",
+  "xtraAbroadStep2Title": "Seller go deliver give your person",
+  "xtraAbroadStep3Title": "Dem go check am, then give the code",
+  "xtraAbroadStep4Title": "Seller go collect money",
+  "xtraAbroadStep4Body": "Only after the check pass.",
+  "xtraAbroadIdNotice": "To buy pass {amount}, you need verify your NIN or BVN.",
+  "xtraAbroadStart": "Start deal",
+  "xtraAbroadAddTrusted": "Add person wey you trust",
+  "xtraProtectTitle": "How e take dey honest",
+  "xtraProtectSub": "Same rules for both of una, una two dey see am.",
+  "xtraProtectSellerCant": "Seller no fit",
+  "xtraProtectBuyerCant": "Buyer no fit",
+  "xtraProtectNobody": "Nobody, even Cleer staff, go",
+  "xtraProtectStart": "Start deal from abroad",
+  "xtraCleerHoldsIt": "Cleer dey hold am",
+  "xtraProofHeading": "{seller} don pack your item",
+  "xtraProofLooksRight": "E correct",
+  "xtraProofNotAgreed": "No be wetin we agree",
+  "xtraProofSayNow": "Something no look like wetin una agree? Talk am now, before e comot Naija. E go easy to fix.",
+  "xtraTrackAtCustoms": "Parcel hold for customs?",
+  "xtraTrackOnCarrier": "Track for {carrier}",
+  "xtraBackToCleer": "Go back to Cleer",
+  "xtraCustomsScam": "Cleer no dey collect customs duty. If anybody tell you make you pay duty through chat, transfer or gift card, na scam.",
+  "xtraCustomsAskedToPay": "Dem send me message say make I pay",
+  "xtraCustomsWhatToDo": "Wetin to do",
+  "xtraSellerCheckTitle": "Check the seller",
+  "xtraSellerCheckContinue": "E good, continue",
+  "xtraSellerNeverOutside": "Cleer no fit protect you if you pay this seller another way. No ever send money to personal account.",
+  "xtraBandExcellent": "Excellent",
+  "xtraBandGood": "Good",
+  "xtraBandBuilding": "Dey build",
+  "xtraBandAtRisk": "For danger",
+  "xtraTrustWhatChanged": "Wetin change am",
+  "xtraTrustGetBack": "How to go back to {band}",
+  "xtraTrustReviewPrompt": "You think say one change no correct? Ask for review, person go look am.",
+  "xtraTrustAskReview": "Ask for review",
+  "xtraTrustReviewSent": "We don send am. Person go reply for your support chat.",
+  "xtraLangTitle": "Language and read am out",
+  "xtraLangHeading": "Language",
+  "xtraReadAloud": "Read important screen out for me",
+  "xtraReadAloudSub": "Money, deadline and wetin to do next",
+  "xtraBigText": "Big text and button",
+  "xtraBigTextSub": "E easy to read for sun",
+  "xtraLangListenNote": "You no understand one screen? Tap Listen for top make you hear am.",
+  "xtraLangSave": "Save",
+  "xtraLangSaved": "E don save",
+  "xtraLangListen": "Language and reading. Choose your language, on read am out, or make text big.",
+  "xtraOfflineTitle": "Network no dey",
+  "xtraOfflineRelease": "You no fit release money when network no dey. Nothing don move. Connect again to continue.",
+  "xtraOfflineAccept": "You no fit accept deal when network no dey. Nothing don change. Connect again to continue.",
+  "xtraOfflinePay": "You no fit pay from here when network no dey. If you don already send transfer, we go check am when network come back.",
+  "xtraTrustSeeWhy": "See why, and ask make dem check am again",
+  "xtraConsentTitle": "Agent help",
+  "xtraConsentHeading": "{agent} from Cleer wan help you set up",
+  "@xtraConsentHeading": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCheck": "Check say the name and face match the person wey dey your front.",
+  "xtraConsentCan": "{agent} fit",
+  "@xtraConsentCan": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCant": "{agent} no fit",
+  "@xtraConsentCant": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCan1": "Add your prices and photos",
+  "xtraConsentCan2": "Print your poster, show you how e dey work",
+  "xtraConsentCant1": "See your money, your bank or your customers",
+  "xtraConsentCant2": "Know your PIN or password, or type am for you",
+  "xtraConsentCant3": "Ask you make you pay. Set-up na free.",
+  "xtraConsentEnds": "This help go end by itself after {hours} hours, or when you tap Stop.",
+  "@xtraConsentEnds": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraConsentYes": "Yes, make {agent} help",
+  "@xtraConsentYes": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentNo": "No, I go do am myself",
+  "xtraConsentGiven": "{agent} fit help till {time}. Tap Stop anytime.",
+  "@xtraConsentGiven": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentStop": "Stop",
+  "xtraConsentStopped": "E don stop. {agent} no fit help for your account again.",
+  "@xtraConsentStopped": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentDeclined": "OK. We no share anything.",
+  "xtraBadgeWarn": "People go pretend say dem be Cleer agent. Real agent no go ever ask you for money, PIN or code from text.",
+  "xtraFindSortBest": "Best deal",
+  "xtraFindSortCheapest": "Cheapest one",
+  "xtraFindSortClosest": "Near pass",
+  "xtraFindSortTopRated": "Top rated"
 }

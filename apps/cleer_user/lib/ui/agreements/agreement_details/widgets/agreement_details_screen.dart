@@ -1,4 +1,5 @@
 import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderDealEntry;
+import 'package:cleer/ui/trust/trust_band_ui.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/release_funds_bottom_sheet.dart';
@@ -939,9 +940,8 @@ class _TrustChip extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const v5icons.PhosphorIcon(v5icons.PhosphorIconsDuotone.shootingStar, size: 13, color: AppColors.success),
-          const Gap(3),
-          Text('${r['trustScore']}', style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.success)),
+          // The other person's score in its band's colour, with the band's icon and word (Trust 91 · Excellent).
+          TrustBandPill(score: (r['trustScore'] as num).toInt(), hasHistory: deals > 0 || lost > 0),
           if (stars != null) ...[
             const Gap(8),
             const v5icons.PhosphorIcon(v5icons.PhosphorIconsFill.star, size: 13, color: AppColors.amberBright),

@@ -156,6 +156,15 @@ abstract final class CleerRules {
   /// booking time; Cleer decides if the customer disagrees. Mirrors shared/booking-no-show.ts.
   static const int bookingNoShowPercent = 30;
   static const Duration bookingNoShowWait = Duration(minutes: 30);
+  // Cleer agents: people who help a seller set up in person. The programme is not live yet; the agent screens use these.
+  /// How long a seller's yes lets an agent help on their account, unless the seller taps Stop first.
+  static const Duration agentAccess = Duration(hours: 2);
+  /// A seller an agent set up with no deal after this many days goes on the agent's follow-up list.
+  static const int agentFollowUpDays = 7;
+  /// The seller's first test deal during set-up, refunded straight after.
+  static const int agentTestDealAmount = 100;
+  /// The agent ID's check numbers change this often, so a photo of the card is useless.
+  static const Duration agentCodeStep = Duration(minutes: 1);
 
   // Sign-up codes
   // A Nigerian line with Do Not Disturb switched on can drop texts from businesses. Every network takes requests on

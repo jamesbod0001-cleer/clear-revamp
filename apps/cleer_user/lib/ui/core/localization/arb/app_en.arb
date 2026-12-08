@@ -11616,5 +11616,748 @@
   "sellSharePrint": "Print stickers for my shop and packaging",
   "sellSharePrintSub": "With my QR code",
   "sellShareLive": "Your score on the badge updates by itself. If it drops, the badge changes too.",
-  "sellShareOpen": "Share my badge"
+  "sellShareOpen": "Share my badge",
+  "xtraAddrYourAddressAbroad": "Your address abroad",
+  "xtraAddrWhichCountry": "Which country is it going to?",
+  "xtraAddrWhichCountrySub": "The address form changes to match how addresses are written there, so the courier accepts it first time.",
+  "xtraAddrSearchCountries": "Search countries",
+  "xtraAddrNoMatch": "No country by that name.",
+  "xtraAddrCantFind": "Can’t find your country? DHL, UPS and FedEx don’t all deliver everywhere. We only show countries a carrier can price.",
+  "xtraAddrHintUs": "State and ZIP code",
+  "xtraAddrHintCa": "Province and postal code",
+  "xtraAddrHintAe": "Emirate, area and building · no postcode",
+  "xtraAddrHintGh": "Region and GhanaPostGPS digital address",
+  "xtraAddrHintDe": "House number after the street · PLZ",
+  "xtraAddrHintPostcode": "Street, town and postcode",
+  "xtraAddrHintNoPostcode": "Street and town · no postcode",
+  "xtraAddrStreetOptional": "Street (optional)",
+  "xtraAddrStreetAndHouse": "Street and house (if you have one)",
+  "xtraAddrAptSuiteUnit": "Apartment, suite or unit (optional)",
+  "xtraAddrUnitOrApartment": "Unit or apartment (optional)",
+  "xtraAddrLine2": "Address line 2 (optional)",
+  "xtraAddrHouseNumber": "House number",
+  "xtraAddrBuilding": "Building or villa",
+  "xtraAddrFlat": "Flat or office",
+  "xtraAddrArea": "Area or community",
+  "xtraAddrState": "State",
+  "xtraAddrProvince": "Province",
+  "xtraAddrEmirate": "Emirate",
+  "xtraAddrRegion": "Region",
+  "xtraAddrCity": "City",
+  "xtraAddrZip": "ZIP code",
+  "xtraAddrPostalCode": "Postal code",
+  "xtraAddrPlz": "PLZ",
+  "xtraAddrGhDigital": "GhanaPostGPS digital address",
+  "xtraAddrGhDigitalHelp": "Find it in the GhanaPostGPS app",
+  "xtraAddrGhDigitalInvalid": "Write it like GA-183-8164.",
+  "xtraAddrLandmark": "Nearest landmark",
+  "xtraAddrFiveDigits": "5 digits",
+  "xtraAddrLikeA1a": "Like A1A 1A1",
+  "xtraAddrZipFormat": "Enter the 5-digit ZIP code.",
+  "xtraAddrZipWrongState": "That ZIP code is not in the state you chose.",
+  "xtraAddrPostalFormat": "Enter the postal code like A1A 1A1.",
+  "xtraAddrPostalWrongProvince": "That postal code is not in the province you chose.",
+  "xtraAddrPlzFormat": "Enter the 5-digit PLZ.",
+  "xtraAddrPostcodeFormat": "Check the postcode.",
+  "xtraAddrUsNote": "US addresses need a state and a 5-digit ZIP code. We check the ZIP matches the state before you continue.",
+  "xtraAddrCaNote": "Canadian postal codes go letter-number-letter, space, number-letter-number. We add the space for you.",
+  "xtraAddrAeNote": "The UAE has no postcodes, so there is no postcode box. The courier phones before delivery: make sure this number is on.",
+  "xtraAddrGhNote": "Like Nigeria, many streets have no numbers. The digital address and a landmark are what the courier uses.",
+  "xtraAddrDeNote": "In Germany the house number comes after the street name, and the 5-digit PLZ comes before the town.",
+  "xtraAbroadTitle": "Buying from abroad",
+  "xtraAbroadSub": "Pay from anywhere and let someone you trust receive and check it for you.",
+  "xtraAbroadHowItWorks": "How it works from abroad",
+  "xtraAbroadStep1Title": "You pay · money held safely",
+  "xtraAbroadStep1Body": "From anywhere. Naira transfer, or a foreign card converted at checkout.",
+  "xtraAbroadStep2Title": "The seller delivers to your person",
+  "xtraAbroadStep2Body": "Their own rider, a partner courier, or in person. Nobody can hand it over without their code.",
+  "xtraAbroadStep3Title": "They check it, then give the code",
+  "xtraAbroadStep3Body": "WhatsApp link, no app needed. Their photos count as evidence.",
+  "xtraAbroadStep4Title": "Seller paid",
+  "xtraAbroadStep4Body": "Only after the check passes.",
+  "xtraAbroadTimes": "Deadlines show in Lagos time and your local time. It is {lagos} in Lagos now.",
+  "@xtraAbroadTimes": {
+    "placeholders": {
+      "lagos": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAbroadIdNotice": "To buy over {amount} you need to verify your NIN or BVN.",
+  "@xtraAbroadIdNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAbroadProtectSub": "The checks at every step when you buy from abroad",
+  "xtraAbroadStart": "Start a deal",
+  "xtraAbroadAddTrusted": "Add a trusted person",
+  "xtraAbroadSampleDeal": "Preview: see how a deal shipped abroad looks, step by step.",
+  "xtraAbroadSampleOpen": "Open the sample",
+  "xtraAbroadLoadFailed": "We couldn’t load this deal. Check your connection and try again.",
+  "xtraProtectPageTitle": "Abroad · how it stays honest",
+  "xtraProtectTitle": "How this stays honest",
+  "xtraProtectSub": "The same rules for both of you, shown to both of you.",
+  "xtraProtectSellerCant": "A seller can’t",
+  "xtraProtectSeller1": "Be paid before it is marked delivered and the buyer’s {hours} hours to check it pass",
+  "@xtraProtectSeller1": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraProtectSeller2": "Use a made-up tracking number: Cleer checks it is a real DHL, UPS or FedEx number and links it to the carrier’s own page",
+  "xtraProtectSeller3": "Have the money sent to a bank account that isn’t in their verified name",
+  "xtraProtectSeller4": "Swap the item after the packing photos: they are kept in the deal as evidence",
+  "xtraProtectBuyerCant": "A buyer can’t",
+  "xtraProtectBuyer1": "Claim it never arrived when the carrier’s record shows it delivered and signed for",
+  "xtraProtectBuyer2": "Reverse the card payment quietly: Cleer is told of every chargeback on a held payment",
+  "xtraProtectBuyer3": "Report a problem after the {hours} hours to check it, or after the {coolOff} hours that follow a release",
+  "@xtraProtectBuyer3": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "coolOff": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraProtectNobody": "Nobody, not even Cleer staff, will",
+  "xtraProtectNobody1": "Ask you to pay outside Cleer, pay customs duty in a chat, or share a PIN or code",
+  "xtraProtectOutcome": "If it never arrives, the money stays held and you can ask for it back. If it arrives wrong or faulty, it stays held while Cleer decides.",
+  "xtraProtectStart": "Start a deal from abroad",
+  "xtraCleerHoldsIt": "Cleer holds it",
+  "xtraBothTimes": "{local} yours · {lagos} Lagos",
+  "@xtraBothTimes": {
+    "placeholders": {
+      "local": {
+        "type": "String"
+      },
+      "lagos": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraProofTitle": "Abroad · packing proof",
+  "xtraProofHeading": "{seller} has packed your item",
+  "@xtraProofHeading": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraProofSub": "Taken inside Cleer and stamped with the time, so they can’t be swapped later. They are evidence for both of you.",
+  "xtraProofNone": "{seller} hasn’t added packing photos yet. You’ll see them here before the parcel leaves.",
+  "@xtraProofNone": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraProofPhotos": "Packing photos",
+  "xtraProofVideo": "Packing video",
+  "xtraProofTaken": "Taken",
+  "xtraProofPlace": "Place",
+  "xtraProofPlaceRecorded": "Location recorded with the photos",
+  "xtraProofPlaceNone": "No location was shared",
+  "xtraProofFingerprint": "Fingerprint",
+  "xtraProofHeld": "{amount} is held safely. {seller} can see it but can’t touch it.",
+  "@xtraProofHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraProofSayNow": "Something looks different from what you agreed? Say so now, before it leaves Nigeria. It is much easier to fix.",
+  "xtraProofLooksRight": "Looks right",
+  "xtraProofNotAgreed": "This isn’t what we agreed",
+  "xtraTrackTitle": "Abroad · tracking",
+  "xtraTrackWaybill": "{carrier} · waybill {number}",
+  "@xtraTrackWaybill": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrackNotShipped": "{seller} hasn’t handed it to the carrier yet. Each step shows here as it is recorded.",
+  "@xtraTrackNotShipped": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrackEveryStep": "Every step, and who recorded it",
+  "xtraTrackZones": "Yours · Lagos",
+  "xtraTrackHeld": "{amount} stays held until it arrives and you’ve checked it.",
+  "@xtraTrackHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrackAtCustoms": "Parcel held at customs?",
+  "xtraTrackSeeProof": "Packing photos and video",
+  "xtraTrackOnCarrier": "Track on {carrier}",
+  "@xtraTrackOnCarrier": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTheCarrier": "the carrier",
+  "xtraStepPaid": "Paid · held safely",
+  "xtraStepPacked": "Packed, with photos and video",
+  "xtraStepHanded": "Handed to {carrier}",
+  "@xtraStepHanded": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraStepScan": "Carrier update",
+  "xtraStepCustoms": "Customs in {country} · duty, if any, is paid here",
+  "@xtraStepCustoms": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraStepDelivered": "Delivered to you",
+  "xtraStepCheck": "You check it · {hours} hours",
+  "@xtraStepCheck": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraUntil": "until",
+  "xtraByCleer": "Cleer",
+  "xtraBySeller": "Seller, inside Cleer",
+  "xtraByCarrier": "Carrier scan",
+  "xtraByYou": "You",
+  "xtraByHanded": "Tracking number checked and recorded by Cleer",
+  "xtraByCustoms": "Carrier · the receiver pays any duty",
+  "xtraCarrierTitle": "The carrier’s tracking page",
+  "xtraCarrierHeading": "{carrier}’s own tracking page",
+  "@xtraCarrierHeading": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCarrierSub": "It opens in your browser.",
+  "xtraCarrierWaybill": "Waybill",
+  "xtraCarrierStatus": "Last update",
+  "xtraCarrierOnTheWay": "On the way to {country}",
+  "@xtraCarrierOnTheWay": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCarrierNotYet": "Not handed to the carrier yet",
+  "xtraCarrierRunBy": "This page is run by {carrier}, not by Cleer. Every step Cleer records stays inside your deal too.",
+  "@xtraCarrierRunBy": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCarrierScam": "Cleer never asks you to pay customs or delivery fees through a link in a text. If you get one, check it first.",
+  "xtraCarrierOpen": "Open {carrier}’s page",
+  "@xtraCarrierOpen": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraBackToCleer": "Back to Cleer",
+  "xtraCustomsTitle": "Abroad · held at customs",
+  "xtraCustomsHeading": "Is your parcel at customs in {country}?",
+  "@xtraCustomsHeading": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsSub": "Import duty is paid by the receiver on arrival. {carrier} will text or email you the amount and a way to pay.",
+  "@xtraCustomsSub": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsWhatToDo": "What to do",
+  "xtraCustomsStep1Title": "Wait for {carrier}’s message",
+  "@xtraCustomsStep1Title": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsStep1Body": "It comes from {carrier}, to the phone and email you gave.",
+  "@xtraCustomsStep1Body": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsStep2Title": "Pay the duty on {carrier}’s own site",
+  "@xtraCustomsStep2Title": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsStep2Body": "Check the tracking number matches yours.",
+  "xtraCustomsStep3Title": "{carrier} delivers it",
+  "@xtraCustomsStep3Title": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsStep3Body": "Usually soon after the duty is paid.",
+  "xtraCustomsScam": "Cleer never collects customs duty. If anyone asks you to pay duty through a chat, a transfer or a gift card, it’s a scam.",
+  "xtraCustomsHeld": "Your {amount} stays held while it waits. The seller is not paid.",
+  "@xtraCustomsHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsSellerSees": "{seller} sees: “The parcel is at customs in {country}. The buyer pays any duty. Nothing for you to do.”",
+  "@xtraCustomsSellerSees": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsAskedToPay": "I got a message asking me to pay",
+  "xtraSellerCheckTitle": "Check the seller",
+  "xtraSellerCheckOpen": "Check this seller",
+  "xtraSellerCheckContinue": "Looks good, continue",
+  "xtraSellerSince": "Member since {month}",
+  "@xtraSellerSince": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraSellerIdOk": "Identity verified",
+  "xtraSellerIdOkSub": "NIN or BVN checked against a live selfie",
+  "xtraSellerIdNo": "Identity not verified yet",
+  "xtraSellerIdNoSub": "Keep the deal small until they verify",
+  "xtraSellerBusiness": "Registered business",
+  "xtraSellerBusinessSub": "CAC record checked",
+  "xtraSellerPayoutLocked": "Payouts go only to their own name",
+  "xtraSellerPayoutLockedSub": "Cleer sends the money only to a bank account in their verified name",
+  "xtraSellerDeals": "{count} completed deals",
+  "@xtraSellerDeals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraSellerDealsRated": "{count} completed deals · ★ {stars}",
+  "@xtraSellerDealsRated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "stars": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraSellerDisputesLost": "{count} disputes lost",
+  "@xtraSellerDisputesLost": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraSellerProofTitle": "Ask for a live proof photo",
+  "xtraSellerProofBody": "The seller photographs the item next to today’s code {code}, taken inside Cleer so it can’t be an old or copied picture.",
+  "@xtraSellerProofBody": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraSellerSampleCode": "7KQ2",
+  "xtraSellerProofRequest": "Request proof photo",
+  "xtraSellerProofRequested": "Proof photo requested",
+  "xtraSellerNeverOutside": "Cleer can’t protect you if you pay this seller any other way. Never send money to a personal account.",
+  "xtraBandExcellent": "Excellent",
+  "xtraBandGood": "Good",
+  "xtraBandBuilding": "Building",
+  "xtraBandAtRisk": "At risk",
+  "xtraBandExcellentMeaning": "A strong record. Buyers see it on your deals and your shop.",
+  "xtraBandGoodMeaning": "A good record. Keep finishing deals on time to reach Excellent.",
+  "xtraBandBuildingMeaning": "New, or recovering. Every deal finished on time adds to it.",
+  "xtraBandAtRiskMeaning": "Recent lost disputes or cancellations. Buyers see a warning before they pay you.",
+  "xtraBandNewMeaning": "No history yet. No history is not bad history.",
+  "xtraBandRange": "{band} · {from}–{to}",
+  "@xtraBandRange": {
+    "placeholders": {
+      "band": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraBandsTitle": "What the colours mean",
+  "xtraBandsColourNote": "Colour is never the only sign: every score also shows its number, a word and an icon, so it reads the same for people who can’t tell red from green.",
+  "xtraTrustPill": "Trust {score} · {band}",
+  "@xtraTrustPill": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      },
+      "band": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustUpWeek": "▲ {points} this week",
+  "@xtraTrustUpWeek": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustDownWeek": "▼ {points} this week",
+  "@xtraTrustDownWeek": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustUpMonth": "▲ {points} this month",
+  "@xtraTrustUpMonth": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustDownMonth": "▼ {points} this month",
+  "@xtraTrustDownMonth": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustWas": "was {band}",
+  "@xtraTrustWas": {
+    "placeholders": {
+      "band": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustWhatChanged": "What changed it",
+  "xtraTrustGetBack": "How to get back to {band}",
+  "@xtraTrustGetBack": {
+    "placeholders": {
+      "band": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustTip1": "Finish your next deals on time",
+  "xtraTrustTip1Body": "Each one adds to your score.",
+  "xtraTrustTip2": "Reply to buyers within a day",
+  "xtraTrustTip2Body": "Slow replies pull the score down.",
+  "xtraTrustTip3": "Add a packing photo every time",
+  "xtraTrustTip3Body": "It also wins disputes.",
+  "xtraTrustReviewPrompt": "Think a change is wrong? Ask for a review and a person looks at it.",
+  "xtraTrustAskReview": "Ask for a review",
+  "xtraTrustReviewTitle": "Ask for a review",
+  "xtraTrustReviewBody": "A person at Cleer looks at your recent score changes and replies in your support chat.",
+  "xtraTrustReviewHint": "What do you think is wrong? (optional)",
+  "xtraTrustReviewSend": "Send for review",
+  "xtraTrustReviewSent": "Sent. A person will reply in your support chat.",
+  "xtraLangTitle": "Language and read aloud",
+  "xtraLangHeading": "Language",
+  "xtraReadAloud": "Read important screens aloud",
+  "xtraReadAloudSub": "Amounts, deadlines and what to do next",
+  "xtraBigText": "Bigger text and buttons",
+  "xtraBigTextSub": "Easier to read in sunlight",
+  "xtraLangListenNote": "Not sure what a screen means? Tap Listen at the top of the screen to hear it.",
+  "xtraLangSave": "Save",
+  "xtraLangSaved": "Saved",
+  "xtraLangListen": "Language and reading. Choose your language, turn on read aloud, or make text bigger.",
+  "xtraOfflineTitle": "You’re offline",
+  "xtraOfflineRelease": "You can’t release money while offline. Nothing has moved. Reconnect to continue.",
+  "xtraOfflineAccept": "You can’t accept a deal while offline. Nothing has changed. Reconnect to continue.",
+  "xtraOfflinePay": "You can’t pay from here while offline. If you already sent a transfer, we’ll check it when you’re back online.",
+  "xtraTrustSeeWhy": "See why, and ask for a review",
+  "xtraAgentTitle": "Cleer agent",
+  "xtraAgentHello": "Cleer agent · {name}",
+  "@xtraAgentHello": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentExampleNote": "Agent pay and targets are examples.",
+  "xtraAgentWeekSetUp": "Sellers you set up this week",
+  "xtraAgentWeekFirstDeal": "Did a first deal",
+  "xtraAgentPaidRule": "You’re paid when a seller completes a real first deal, not when they sign up.",
+  "xtraAgentToday": "Today · {area}",
+  "@xtraAgentToday": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentVisitNew": "New set-up",
+  "xtraAgentVisitPhotos": "Add photos",
+  "xtraAgentVisitFollow": "Follow-up",
+  "xtraAgentSetUpNew": "Set up a new seller",
+  "xtraAgentSetUpNewSub": "Takes about 15 minutes",
+  "xtraAgentShowId": "Show my agent ID",
+  "xtraAgentShowIdSub": "So a seller can check you’re real",
+  "xtraAgentFollowUps": "Follow-ups",
+  "xtraAgentFollowUpsSub": "Sellers with no deal in {days} days",
+  "@xtraAgentFollowUpsSub": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraAgentNotOpen": "The Cleer agent programme isn’t open yet. Until it is, these numbers come from people who joined with your invite code.",
+  "xtraAgentNeedsInvite": "Agent IDs, set-up visits and the seller’s yes open when the programme starts.",
+  "xtraAgentSetupTitle": "{name} · set-up",
+  "@xtraAgentSetupTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentProgress": "{done} of {total} done",
+  "@xtraAgentProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraAgentStepConsent": "Seller agreed to your help",
+  "xtraAgentStepConsentSub": "With a code on their own phone",
+  "xtraAgentStepPhone": "Phone number confirmed",
+  "xtraAgentStepPhoneSub": "Code sent to the seller",
+  "xtraAgentStepIdentity": "Identity checked",
+  "xtraAgentStepIdentitySub": "NIN and selfie, done by the seller on their phone",
+  "xtraAgentStepPrices": "Prices and photos added",
+  "xtraAgentStepPricesSub": "You can add these with the seller",
+  "xtraAgentStepBank": "Bank account added",
+  "xtraAgentStepBankSub": "The seller types it. You must not.",
+  "xtraAgentStepPoster": "Poster printed and on the wall",
+  "xtraAgentStepPosterSub": "Scan to book and pay",
+  "xtraAgentStepTest": "First test deal",
+  "xtraAgentStepTestSub": "{amount}, refunded straight after",
+  "@xtraAgentStepTestSub": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentBySeller": "Seller",
+  "xtraAgentByYou": "You",
+  "xtraAgentSellerOnly": "Steps marked “Seller” only work on the seller’s own phone. That is deliberate.",
+  "xtraAgentHandBack": "Hand the phone back to the seller",
+  "xtraAgentMarkDone": "Mark done",
+  "xtraAgentSeeConsent": "See what the seller approves",
+  "xtraConsentTitle": "Agent help",
+  "xtraConsentHeading": "{agent} from Cleer wants to help you set up",
+  "@xtraConsentHeading": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCheck": "Check the name and face match the person in front of you.",
+  "xtraConsentCard": "Cleer agent · ID {id} · {area}",
+  "@xtraConsentCard": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCan": "{agent} can",
+  "@xtraConsentCan": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCant": "{agent} can’t",
+  "@xtraConsentCant": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCan1": "Add your prices and photos",
+  "xtraConsentCan2": "Print your poster and show you how it works",
+  "xtraConsentCant1": "See your money, your bank or your customers",
+  "xtraConsentCant2": "Know your PIN or password, or type them for you",
+  "xtraConsentCant3": "Ask you to pay. Set-up is free.",
+  "xtraConsentEnds": "This help ends by itself in {hours} hours, or when you tap Stop.",
+  "@xtraConsentEnds": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraConsentYes": "Yes, let {agent} help",
+  "@xtraConsentYes": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentNo": "No, I’ll do it myself",
+  "xtraConsentGiven": "{agent} can help until {time}. Tap Stop any time.",
+  "@xtraConsentGiven": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentStop": "Stop",
+  "xtraConsentStopped": "Stopped. {agent} can no longer help on your account.",
+  "@xtraConsentStopped": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentDeclined": "OK. Nothing was shared.",
+  "xtraBadgeTitle": "My agent ID",
+  "xtraBadgeChanges": "Changes every minute",
+  "xtraBadgeSeconds": "New numbers in {seconds}s",
+  "@xtraBadgeSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraBadgeHow": "How a seller checks you",
+  "xtraBadgeStep1": "They ask Cleer from their own phone",
+  "xtraBadgeStep1Sub": "In Help, never through a link you send them.",
+  "xtraBadgeStep2": "They give your ID and the 4 numbers",
+  "xtraBadgeStep2Sub": "The numbers change every minute, so a photo of this card won’t work.",
+  "xtraBadgeStep3": "They see your face and name",
+  "xtraBadgeStep3Sub": "If it’s not you, they’re told to stop and Cleer is alerted.",
+  "xtraBadgeWarn": "People will pretend to be Cleer agents. A real agent never asks for money, a PIN or a code from a text.",
+  "xtraFollowTitle": "Follow-ups",
+  "xtraFollowSub": "Sellers you set up who may need a hand.",
+  "xtraFollowMeta": "Set up {days} days ago · deals: {deals}",
+  "@xtraFollowMeta": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "deals": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraFollowNoDeal": "No deal in {days} days",
+  "@xtraFollowNoDeal": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraFollowNoPhotos": "No photos yet",
+  "xtraFollowDispute": "First dispute",
+  "xtraFollowCall": "Call",
+  "xtraFollowNone": "No one needs a follow-up right now.",
+  "xtraFollowTipsTitle": "What usually unblocks a seller",
+  "xtraFollowTip1": "Do one real sale with them, start to finish",
+  "xtraFollowTip2": "Put the poster where customers pay",
+  "xtraFollowTip3": "Help them tell their regular customers",
+  "xtraAgentEntry": "Helping sellers set up?",
+  "xtraAgentEntrySub": "Agent tools: who joined with your code, and who needs a hand",
+  "xtraAgentLoadFailed": "We couldn’t load your sellers. Check your connection and try again.",
+  "xtraFindSortBest": "Best deal",
+  "xtraFindSortCheapest": "Cheapest",
+  "xtraFindSortClosest": "Closest",
+  "xtraFindSortTopRated": "Top rated"
 }

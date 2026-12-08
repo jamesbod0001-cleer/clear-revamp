@@ -1,4 +1,5 @@
 import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderTermsCard;
+import 'package:cleer/ui/core/widgets/offline_money.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -412,6 +413,7 @@ class _OrchestratorFooter extends ConsumerWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
+        const OfflineMoneyNotice(OfflineMoney.pay),
         if (step == PaymentOrchestratorStep.paymentNotSecured) ...[
           // The advice is shown once, in the step above.
           PrimaryButton(

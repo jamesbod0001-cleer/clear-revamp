@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:cleer/domain/policies/find_sort.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/ui/common/cleer_kit.dart' show KitChip, KitChips;
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
@@ -80,6 +82,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     // The next search comes from Ava, so she says what was found.
     final avaNext = useRef(false);
     final sellers = useState<List<Map<String, dynamic>>>(const []);
+    final sortBy = useState(FindSort.best);
     final businesses = useState<List<Map<String, dynamic>>>(const []);
     // What Ava found at shops outside Cleer (by shop id), and the shops she is still checking.
     final foundAt = useState<Map<String, Map<String, dynamic>>>(const {});
@@ -599,7 +602,19 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                       Text(searchedRadius.value != null ? '${cleer.length} within ${searchedRadius.value} km' : '${cleer.length} in ${searchedArea.value}', style: _t(12, c: _grey)),
                     ]),
                     const SizedBox(height: 14),
-                    for (final s in cleer) _SellerCard(seller: s),
+                    if (cleer.length > 1) ...[
+                      KitChips(children: [
+                        for (final (by, label) in [
+                          (FindSort.best, tr.xtraFindSortBest),
+                          (FindSort.cheapest, tr.xtraFindSortCheapest),
+                          (FindSort.closest, tr.xtraFindSortClosest),
+                          (FindSort.topRated, tr.xtraFindSortTopRated),
+                        ])
+                          KitChip(key: ValueKey('find-sort-${by.name}'), label: label, selected: sortBy.value == by, onTap: () => sortBy.value = by),
+                      ]),
+                      const SizedBox(height: 14),
+                    ],
+                    for (final s in sortFindResults(cleer, sortBy.value)) _SellerCard(key: ValueKey('find-seller-${s['listingId'] ?? s['handle']}'), seller: s),
                   ],
                   if (cleer.isEmpty)
                     Padding(
@@ -916,7 +931,7 @@ class _HowCard extends StatelessWidget {
 }
 
 class _SellerCard extends StatelessWidget {
-  const _SellerCard({required this.seller});
+  const _SellerCard({super.key, required this.seller});
   final Map<String, dynamic> seller;
 
   @override

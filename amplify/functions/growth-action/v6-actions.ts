@@ -57,6 +57,8 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (activity.entityId === 'find:requests') return { activity: { ...activity, isRead: true }, agreementId: null, findRequests: true };
       if (typeof activity.entityId === 'string' && activity.entityId.startsWith('wanted:')) return { activity: { ...activity, isRead: true }, agreementId: null, wantedNearYou: true };
       if (activity.entityId === 'sell:start') return { activity: { ...activity, isRead: true }, agreementId: null, sellerStart: true };
+      // "Your trust score went down": open the score history, where the user can ask for a review.
+      if (activity.entityId === 'trust:score') return { activity: { ...activity, isRead: true }, agreementId: null, trustScore: true };
       let agreementId: string | null = null;
       if (activity.entityId) {
         const a = await client.models.Agreement.get({ id: activity.entityId });

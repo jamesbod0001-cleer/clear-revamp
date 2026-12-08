@@ -21,6 +21,7 @@ import { waSignup } from '../shared/wa-signup';
 import { waPinAction } from '../shared/wa-bot/pin-page';
 import { pinStatus } from '../shared/pin';
 import { sendCodeSms } from '../shared/otp-sms';
+import type { RiderChatDeps } from '../shared/wa-bot/rider-chat';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -177,6 +178,32 @@ export const handler: Handler<Incoming | Linked | PinEvent> = async event => {
   }
 };
 
+/**
+ * Riders in chat: every step runs in the rider gateway, under the same rules as the rider page. The rider is this
+ * WhatsApp number, which must be the phone the seller assigned. Only the gateway's direct-invoke path takes these.
+ */
+async function riderGateway(request: Record<string, unknown>) {
+  const fn = process.env.RIDER_GATEWAY_FUNCTION;
+  if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+  const r = await lambda.send(new InvokeCommand({ FunctionName: fn, InvocationType: 'RequestResponse', Payload: Buffer.from(JSON.stringify({ riderChat: request })) }));
+  const body = JSON.parse(Buffer.from(r.Payload ?? []).toString('utf8') || 'null');
+  if (r.FunctionError || !body) throw new Error('RIDER_CHAT_FAILED');
+  return body;
+}
+const riderDeps: RiderChatDeps = {
+  jobs: async phone => (await riderGateway({ op: 'jobs', phone })).jobs ?? [],
+  act: (phone, shipmentId, action, extra) => riderGateway({ op: 'act', phone, shipmentId, action, ...extra }),
+  setLang: async (phone, lang) => { await riderGateway({ op: 'lang', phone, lang }); },
+  bankLink: async (phone, shipmentId) => {
+    const base = process.env.RIDER_GATEWAY_URL ?? '';
+    const { token } = await riderGateway({ op: 'bankLink', phone, shipmentId });
+    if (!/^https:\/\//.test(base) || typeof token !== 'string') throw new Error('RIDER_CHAT_FAILED');
+    // The rider page opens at the bank step, with a "Back to WhatsApp" button when the chat number is set.
+    const chat = /^[1-9]\d{9,14}$/.test(process.env.WHATSAPP_CHAT_NUMBER ?? '') ? `&chat=${process.env.WHATSAPP_CHAT_NUMBER}` : '';
+    return `${base}?view=bank${chat}#${token}`;
+  },
+};
+
 function assistantFor() {
   return new WhatsAppAssistant({
     store, threads: new WhatsAppSupportStore(),
@@ -188,5 +215,6 @@ function assistantFor() {
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
     // Branded cards only from this environment's own site.
     mediaBase: process.env.WHATSAPP_MEDIA_BASE === `${webBase()}/wa` ? process.env.WHATSAPP_MEDIA_BASE : '',
+    rider: process.env.WHATSAPP_RIDER_CHAT_ENABLED === 'true' ? riderDeps : undefined,
   });
 }

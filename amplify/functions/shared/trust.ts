@@ -1,4 +1,6 @@
 import { ratingSummary, ratingTrustPoints } from './rating-summary';
+import { createActivityRecord } from './activity.utils';
+import { RULES } from './rules';
 
 /** Trust 0..100. Shown in the app, gates storefronts (≥ 60). Star ratings from others move it (see rating-summary.ts). */
 export function computeTrust(u: any) {
@@ -62,12 +64,34 @@ export async function applyTrustChange(client: any, userId: string, change: { po
   await client.models.TrustEvent.create({
     userId, heading: change.heading, points: after - before, scoreAfter: after, entityId: change.entityId ?? null, createdAt: new Date().toISOString(),
   });
+  await trustDropAlert(client, userId, before, after, change.heading);
 }
+
+/** The band a score sits in (0 highest), as the app shows it. */
+export function trustBandRank(score: number) {
+  const b = RULES.trust.bands;
+  return score >= b.excellent ? 0 : score >= b.good ? 1 : score >= b.building ? 2 : 3;
+}
+/** Whether a score change is worth an alert: a fall of RULES.trust.alertDrop points or more, or into a lower band. */
+export const trustDropWorthAlert = (before: number, after: number) => after < before && (before - after >= RULES.trust.alertDrop || trustBandRank(after) > trustBandRank(before));
+
+/**
+ * "Your trust score went down": tells the user why and opens their score history, where they can ask for a review.
+ * Best effort: a failed alert never undoes the score change.
+ */
+export async function trustDropAlert(client: any, userId: string, before: number, after: number, why: string) {
+  if (!trustDropWorthAlert(before, after)) return;
+  await createActivityRecord(client, userId, 'AGREEMENT', TRUST_DROP_HEADING, `${why}. Your score is now ${after}. See why, and ask for a review if it looks wrong.`, TRUST_ALERT_ENTITY).catch(() => undefined);
+}
+export const TRUST_DROP_HEADING = 'Your trust score went down';
+/** The entity a trust alert carries, so a tapped push opens the score history (agreement-activity.ts). */
+export const TRUST_ALERT_ENTITY = 'trust:score';
 
 /** Records a score change computed elsewhere (formula-driven changes such as a completed deal). */
 export async function recordTrustMove(client: any, userId: string, before: number, after: number, heading: string, entityId?: string) {
   if (before === after) return;
   await client.models.TrustEvent.create({ userId, heading, points: after - before, scoreAfter: after, entityId: entityId ?? null, createdAt: new Date().toISOString() });
+  await trustDropAlert(client, userId, before, after, heading);
 }
 
 /** A dispute was decided against this user: lostDisputes goes up by one and the score drop is recorded. */

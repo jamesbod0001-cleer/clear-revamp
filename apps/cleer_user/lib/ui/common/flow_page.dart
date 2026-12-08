@@ -1,4 +1,6 @@
 import 'package:cleer/ui/common/voice_reply.dart';
+import 'package:cleer/ui/core/accessibility/reading_settings.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:cleer/ui/core/localization/app_language.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -168,13 +170,28 @@ class FlowRow extends StatelessWidget {
   }
 }
 
-class _ListenChip extends ConsumerWidget {
+class _ListenChip extends HookConsumerWidget {
   const _ListenChip({required this.text});
   final String text;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final voice = ref.watch(voiceReplyProvider);
+    // "Read important screens aloud" (Profile → Language): read this page's key facts once when it opens.
+    final readAloud = ref.watch(readingSettingsProvider.select((s) => s.readAloud));
+    useEffect(() {
+      if (!readAloud) return null;
+      var live = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!live) return;
+        await voice.prime();
+        if (live) await voice.speak(text);
+      });
+      return () {
+        live = false;
+        voice.stop();
+      };
+    }, const []);
     return ValueListenableBuilder<bool>(
       valueListenable: voice.speaking,
       builder: (context, speaking, _) => _Chip(

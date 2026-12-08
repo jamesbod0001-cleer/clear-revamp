@@ -1,3 +1,5 @@
+import 'package:cleer/ui/trust/trust_band_ui.dart';
+import 'package:cleer_core/config/trust_bands.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
@@ -52,6 +54,8 @@ class TrustScoreExplainerSheet extends StatelessWidget {
           ]),
         );
 
+    // Colour by band (Excellent, Good, Building, At risk), never the only sign: the word and icon go with it.
+    final look = trustBandLook(TrustBands.of(factors.score < 0 ? null : factors.score));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,13 +67,22 @@ class TrustScoreExplainerSheet extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: context.color.successLight,
-              border: Border.all(color: context.color.green200, width: 2),
+              color: look.tint,
+              border: Border.all(color: look.color, width: 2),
             ),
-            child: Text(factors.score < 0 ? '–' : '${factors.score}', style: context.typo.headlineSmall.copyWith(color: context.color.success)),
+            child: Text(factors.score < 0 ? '–' : '${factors.score}', style: context.typo.headlineSmall.copyWith(color: look.color)),
           ),
           Gap(Dimens.spacing.sp16),
-          Expanded(child: Text(l10n.yourTrustScore, style: context.typo.titleLarge)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l10n.yourTrustScore, style: context.typo.titleLarge),
+              if (factors.score >= 0) Row(children: [
+                PhosphorIcon(look.icon, size: 14, color: look.color),
+                const Gap(4),
+                Text(look.label, style: context.typo.labelMedium.copyWith(color: look.color, fontWeight: FontWeight.w700)),
+              ]),
+            ]),
+          ),
         ]),
         Gap(Dimens.spacing.sp16),
         Text(l10n.trustScoreExplainer,
