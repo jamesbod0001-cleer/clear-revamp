@@ -17,7 +17,7 @@ class FakeDevices extends DeviceManagementService {
   @override Future<DeviceInventory> load() async {
     loads++;
     if (fail) throw StateError('Inventory unavailable');
-    return DeviceInventory(forgotten == 0 ? [const CognitoDevice(id: 'device', name: 'My phone')] : [], 'device');
+    return DeviceInventory([const CognitoDevice(id: 'device', name: 'My phone'), if (forgotten == 0) const CognitoDevice(id: 'old', name: 'Old phone')], 'device');
   }
   @override Future<void> forget(AuthDevice device) async { forgotten++; }
 }
@@ -47,14 +47,14 @@ void main() {
     expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('notification-email'))).onChanged, isNull);
     expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('notification-sms'))).value, isFalse);
   });
-  testWidgets('forgetting a real listed device refreshes its inventory', (tester) async {
+  testWidgets('signing out a listed device refreshes its inventory and leaves it marked', (tester) async {
     final service = FakeDevices();
     await pumpScreen(tester, const SignedInDevicesScreen(), overrides: [deviceManagementServiceProvider.overrideWithValue(service)]);
     expect(find.text('My phone'), findsOneWidget);
-    await tester.tap(find.text('Forget device')); await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Continue')); await tester.pumpAndSettle();
+    expect(find.text('Old phone'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('device-sign-out-old'))); await tester.pumpAndSettle();
     expect(service.forgotten, 1);
-    expect(find.text('My phone'), findsNothing);
+    expect(find.text('Signed out'), findsOneWidget);
     expect(service.loads, greaterThan(1));
   });
   testWidgets('device inventory failure offers retry instead of a false empty list', (tester) async {

@@ -14335,5 +14335,29 @@
         "type": "String"
       }
     }
-  }
+  },
+  "devIntro": "Manage the phones signed in to your account.",
+  "devActiveNow": "Active now",
+  "devThisPhone": "This phone",
+  "devSignOut": "Sign out",
+  "devSignedOut": "Signed out",
+  "devNote": "Don’t recognise a device? Sign it out, then change your password. A signed-out device can stay open for up to an hour. Releases always need your password.",
+  "devSignOutOthers": "Sign out of all other devices",
+  "devSignedOutOthers": "Signed out of all other devices",
+  "newDevTitle": "Is this your phone?",
+  "newDevBody": "This is the first time your account has been used on this {device}. Confirm it’s you before money can move from here.",
+  "@newDevBody": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "newDevBodyUnnamed": "This is the first time your account has been used on this phone. Confirm it’s you before money can move from here.",
+  "newDevDevice": "Device",
+  "newDevTime": "Time",
+  "newDevNote": "Until you confirm, paying and changing a bank on this phone ask for your password. Releases always need it. You can remove a device any time in Signed-in devices.",
+  "newDevYes": "Yes, secure this phone",
+  "newDevNo": "This isn’t me",
+  "newDevReason": "Confirm it’s you on this new phone"
 }

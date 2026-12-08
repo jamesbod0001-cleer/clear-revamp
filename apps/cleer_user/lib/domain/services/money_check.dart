@@ -11,10 +11,15 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 class AskBeforeMoney extends AsyncNotifier<bool> {
   static const _key = 'cleer.money.askAgain';
 
+  /// Set while this phone is new to the account and has not been confirmed as the owner's ("Is this your phone?").
+  /// It asks in the same way, without touching the person's own shared-phone choice.
+  static const _newDeviceKey = 'cleer.money.newDevice';
+
   @override
   Future<bool> build() async {
     try {
-      return await ref.read(devicePrefsProvider).read(key: _key) == 'true';
+      final prefs = ref.read(devicePrefsProvider);
+      return await prefs.read(key: _key) == 'true' || await prefs.read(key: _newDeviceKey) == 'true';
     } on MissingPluginException {
       return false; // No storage on this platform, so it was never switched on here.
     } catch (_) {
@@ -24,7 +29,15 @@ class AskBeforeMoney extends AsyncNotifier<bool> {
 
   Future<void> set(bool on) async {
     await ref.read(devicePrefsProvider).write(key: _key, value: '$on');
-    state = AsyncData(on);
+    ref.invalidateSelf();
+    await future;
+  }
+
+  /// A phone the account has not been confirmed on asks before money moves, until [on] is false again.
+  Future<void> holdForNewDevice(bool on) async {
+    await ref.read(devicePrefsProvider).write(key: _newDeviceKey, value: '$on');
+    ref.invalidateSelf();
+    await future;
   }
 }
 
