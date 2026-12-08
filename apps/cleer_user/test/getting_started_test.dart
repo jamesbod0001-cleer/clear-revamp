@@ -14,7 +14,6 @@ import 'package:cleer/ui/trust/trust_screens.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart';
 
 import 'screenshots/harness.dart';
