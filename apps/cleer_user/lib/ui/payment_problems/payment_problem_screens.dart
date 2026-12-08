@@ -449,3 +449,36 @@ class DebitedLink extends StatelessWidget {
     );
   }
 }
+
+/// Scam-Fake-Alert: for the seller while the deal isn't paid. A bank alert or screenshot proves nothing; only the deal
+/// showing the money held does.
+class FakeAlertWarning extends StatelessWidget {
+  const FakeAlertWarning({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(IconData icon, Color color, String label, String text) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            PhosphorIcon(icon, size: 16, color: color),
+            const Gap(8),
+            Expanded(
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: '$label  ', style: context.typo.bodySmall.copyWith(fontWeight: FontWeight.w700, color: color)),
+                TextSpan(text: text, style: context.typo.bodySmall.copyWith(color: AppColors.grey800)),
+              ])),
+            ),
+          ]),
+        );
+    return KitCard(
+      key: const Key('fake-alert-warning'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr.buyFakeAlertTitle, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+        const Gap(4),
+        Text(tr.buyFakeAlertBody, style: context.typo.bodySmall.copyWith(height: 1.4, color: AppColors.grey800)),
+        row(PhosphorIconsFill.xCircle, AppColors.error, tr.buyFakeAlertNotProof, tr.buyFakeAlertNotProofBody),
+        row(PhosphorIconsFill.checkCircle, AppColors.green700, tr.buyFakeAlertProof, tr.buyFakeAlertProofBody),
+      ]),
+    );
+  }
+}

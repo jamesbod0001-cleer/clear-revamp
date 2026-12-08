@@ -1,3 +1,4 @@
+import 'package:cleer/ui/chat/widgets/chat_link_guard.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show webSafeMaxWidth, webSafeQuality;
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -109,18 +110,26 @@ class _Msg extends StatelessWidget {
         ]),
       );
     }
-    return Align(
+    // A link from the other person that doesn't go to Cleer is hidden, with a note saying where it went.
+    final (body, hiddenHosts) = m.body == null || mine ? (m.body, const <String>[]) : hideOutsideLinks(m.body!);
+    final bubble = Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.all(10), constraints: const BoxConstraints(maxWidth: 290),
         decoration: BoxDecoration(color: mine ? context.color.primary : context.color.white, borderRadius: BorderRadius.circular(14), border: m.flagged ? Border.all(color: AppColors.error) : Border.all(color: context.color.outline)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           if (m.photoKey != null) SizedBox(width: 200, height: 200, child: ProofThumbs(keys: [m.photoKey!])),
-          if (m.body != null) Text(m.body!, style: context.typo.bodyMedium.copyWith(color: mine ? context.color.secondary : null)),
+          if (body != null) Text(body, style: context.typo.bodyMedium.copyWith(color: mine ? context.color.secondary : null)),
           const Gap(2),
           Text(t, style: context.typo.labelSmall.copyWith(color: mine ? AppColors.secondaryA60 : context.color.grey800)),
         ]),
       ),
     );
+    if (body == m.body) return bubble;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      bubble,
+      ConstrainedBox(constraints: const BoxConstraints(maxWidth: 290), child: HiddenLinkNote(hosts: hiddenHosts)),
+      const Gap(6),
+    ]);
   }
 }

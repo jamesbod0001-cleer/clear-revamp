@@ -163,6 +163,9 @@ class AgreementDetailsScreen extends ConsumerWidget {
                             _GapAbove(child: DebitedLink(agreement: agreement)),
                           if (agreement.id != null && (agreement.senderId ?? agreement.sender?.id) == user?.id)
                             _GapAbove(child: LateReportBanner(agreement: agreement)),
+                          // The seller, before the money is in: a bank alert or a screenshot is not payment.
+                          if (agreement.status == AgreementStatus.awaitingFunding && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
+                            const _GapAbove(child: FakeAlertWarning()),
                           if (agreement.id != null) _GapAbove(child: DecidedDisputeLink(agreement: agreement)),
                           if (agreement.id != null) _GapAbove(child: DealCourierQuiet(agreement: agreement, isBuyer: (agreement.senderId ?? agreement.sender?.id) == user?.id)),
                         ],

@@ -579,5 +579,17 @@
   "buyNearbySortBest": "Best deal",
   "buyNearbySortCheapest": "Cheapest",
   "buyNearbySortClosest": "Closest",
-  "buyNearbySortTopRated": "Top rated"
+  "buyNearbySortTopRated": "Top rated",
+  "buyLinkHiddenInline": "[link don hide]",
+  "buyLinkHidden": "Link don hide: e no dey go Cleer",
+  "buyLinkHiddenBody": "People fit make page like this resemble Cleer to thief password or card.",
+  "buyLinkLooksLike": "E dey go {host}",
+  "buyLinkRealCleer": "Real Cleer link dey go cleerpayments.com or cleer.ng.",
+  "buyCheckLink": "Check link for Scam Shield",
+  "buyFakeAlertTitle": "No send am yet: Cleer never hold any money",
+  "buyFakeAlertBody": "Buyer fit show you fake bank alert or screenshot. The only proof na when this deal show say e don pay and Cleer dey hold am safe.",
+  "buyFakeAlertNotProof": "No be proof",
+  "buyFakeAlertNotProofBody": "SMS alert · screenshot · “my bank say e don send”",
+  "buyFakeAlertProof": "Proof",
+  "buyFakeAlertProofBody": "This deal show say e don pay and Cleer dey hold am safe, and Cleer go message you"
 }
