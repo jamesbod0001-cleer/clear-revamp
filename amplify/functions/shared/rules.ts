@@ -48,6 +48,19 @@ export const RULES = {
   deliveryEstimate: { minSamples: 5, keep: 30, sameState: [1_500, 3_000] as const, otherState: [3_500, 8_000] as const,
     // When delivery would cost more than this share of the item, the buyer is offered meeting up or picking up instead.
     heavyShare: 0.5 },
+  // Made-to-order deposits and jobs in stages (shared/order-terms.ts). Mirror: CleerRules deposit*/event*/tailor*.
+  orders: {
+    listingMinPrice: 100,
+    depositPercentMin: 10, depositPercentMax: 90,
+    depositDefaultPercent: { cake: 50, photoVideo: 50, rentals: 50, other: 50, makeup: 30, entertainment: 30, hair: 20 } as Record<string, number>,
+    depositStartDaysMax: 3, depositStartDaysMaxExcellent: 7, depositEarlyStartTrustMin: 85, depositReminderDaysBefore: 1,
+    collectionLateAfterMs: 2 * H, collectionHoldUntilHour: 18,
+    eventPartPercents: [20, 50, 30], eventDepositHoldDays: 7, eventShoppingDueDaysBefore: 4, eventShoppingReleaseDaysBefore: 3,
+    eventBalanceDueDaysBefore: 2, eventEarlyCancelKeepPercent: 10,
+    tailorStagePercents: [40, 32, 28], jobReminderDaysBefore: 3,
+    // A service booking with no problem reported is the seller's this long after the booking time (not wired yet).
+    serviceAutoReleaseAfterBookingMs: 2 * H,
+  },
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
   guarantee: { capPerDeal: 2_000_000 },
   diaspora: { bankCheckAmount: 50 },

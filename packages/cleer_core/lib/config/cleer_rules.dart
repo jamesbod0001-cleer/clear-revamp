@@ -78,6 +78,44 @@ abstract final class CleerRules {
   static const Duration courierQuoteHold = Duration(minutes: 30);
   static const int riderLinkDays = 7;
 
+  // Made-to-order deposits and jobs in stages (rules.ts RULES.orders; logic in config/order_terms.dart and
+  // shared/order-terms.ts). The usual deposit for each kind of order is in [OrderKind]; the seller can change it.
+  /// The lowest price a shop listing (a service on a price list included) can have, in naira. Mirrors RULES.orders.listingMinPrice.
+  static const double listingMinPrice = 100;
+  static const List<int> depositPercentChoices = [30, 50, 70];
+  /// The usual deposit by kind of order (config/order_terms.dart OrderKind). Kinds paid in parts are not listed.
+  static const Map<String, int> depositDefaultPercent = {
+    'cake': 50, 'photoVideo': 50, 'rentals': 50, 'other': 50, 'makeup': 30, 'entertainment': 30, 'hair': 20,
+  };
+  static const int depositPercentMin = 10;
+  static const int depositPercentMax = 90;
+  /// How many days before the collection date the seller starts (and the deposit stage falls due).
+  static const List<int> depositStartDayChoices = [2, 3];
+  static const int depositStartDaysMax = 3;
+  /// Sellers with a trust score this high ("Excellent") may start, and ask for the deposit, earlier.
+  static const int depositEarlyStartTrustMin = 85;
+  static const int depositStartDaysMaxExcellent = 7;
+  /// The customer is reminded this many days before collection to bring the balance.
+  static const int depositReminderDaysBefore = 1;
+  /// After the collection time passes by this much, the seller is shown the "didn't come" steps.
+  static const Duration collectionLateAfter = Duration(hours: 2);
+  /// The order stays open for a late customer until this hour (Lagos time) on the collection day.
+  static const int collectionHoldUntilHour = 18;
+  /// An event paid in three parts: the share of the total in each part, and its dates counted back from the event.
+  static const List<int> eventPartPercents = [20, 50, 30];
+  static const int eventDepositHoldDays = 7;
+  static const int eventShoppingDueDaysBefore = 4;
+  static const int eventShoppingReleaseDaysBefore = 3;
+  static const int eventBalanceDueDaysBefore = 2;
+  /// Cancelling an event before its deposit is released: the seller keeps this share of the deposit for their time.
+  static const int eventEarlyCancelKeepPercent = 10;
+  /// A job in stages (tailoring, aso-ebi): the share of the price in each stage.
+  static const List<int> tailorStagePercents = [40, 32, 28];
+  /// The seller is reminded this many days before a job is due; the customer is told if it runs late.
+  static const int jobReminderDaysBefore = 3;
+  /// A service booking: when no problem is reported, the money is the seller's this long after the booking time.
+  static const Duration serviceAutoReleaseAfterBooking = Duration(hours: 2);
+
   // Sign-up codes
   // A Nigerian line with Do Not Disturb switched on can drop texts from businesses. Every network takes requests on
   // the regulator's shortcode. The keyword that lets all messages through is the regulator's below unless the

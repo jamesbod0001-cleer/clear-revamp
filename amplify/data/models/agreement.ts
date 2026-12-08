@@ -161,6 +161,9 @@ export const Agreement = a.model({
   proposedAt: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   proposalNote: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   priceAgreedAt: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  // A seller's deposit or job in stages: kind, deposit and start day, or each stage's release trigger, measurements and
+  // dates (shared/order-terms.ts). Written only by createAgreement after checking it against the stages.
+  orderTerms: a.json().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
 
   milestones: a.hasMany('Milestone', 'agreementId'),
   disputes: a.hasMany('Dispute', 'agreementId'),

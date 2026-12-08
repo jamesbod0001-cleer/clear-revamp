@@ -32,7 +32,7 @@ const LOCKED_AGREEMENT_FIELDS = [
     'participants', 'recipientAccountNumber', 'recipientBankCode', 'feeBearer', 'category', 'expectedReleaseDate',
     'inspectionWindowSec', 'isPerishable', 'deliveryMethod', 'invitedPhone', 'promoId',
     'storefrontListingId', 'storefrontQuantity', 'bookingStartsAt', 'retainerMonth',
-    'goodsDestination', 'serviceLocation', 'trustedPersonDraft',
+    'goodsDestination', 'serviceLocation', 'trustedPersonDraft', 'orderTerms',
 ];
 
 // "Shipped" decides who can cancel, so delivery progress can only move forward.

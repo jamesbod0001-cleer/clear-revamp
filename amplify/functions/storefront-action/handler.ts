@@ -1,3 +1,4 @@
+import { RULES } from '../shared/rules';
 import { cleanPickup } from '../shared/courier-quote';
 import { quoteCommitFields, storedPlace } from '../shared/delivery-commit';
 import { approximateNearbyLocation, geoCellOf } from '../shared/nearby-storefronts';
@@ -199,7 +200,7 @@ export const handler = async (event: any) => {
     }
     case 'upsertListing': {
       if (!store) fail('NOT_FOUND');
-      if (!p.title || !Number.isFinite(p.price) || p.price < 100) fail('INVALID_LISTING', 'Add a title and a price of at least ₦100.');
+      if (!p.title || !Number.isFinite(p.price) || p.price < RULES.orders.listingMinPrice) fail('INVALID_LISTING', `Add a title and a price of at least ₦${RULES.orders.listingMinPrice}.`);
       const listing = p.id ? await mustOwnListing(p.id) : null;
       if (listing && bundlePartsOf(listing)) fail('USE_BUNDLE_EDITOR', 'Edit this bundle from Bundles.');
       const date = Object.hasOwn(p, 'preOrderDeliveryDate') ? p.preOrderDeliveryDate : listing?.preOrderDeliveryDate;

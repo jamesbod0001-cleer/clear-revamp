@@ -194,9 +194,12 @@ class AgreementUseCase extends _$AgreementUseCase {
     );
   }
 
+  /// [orderTerms]: a seller's deposit or staged-job terms (config/order_terms.dart). The server keeps them only when
+  /// they match the stages.
   Future<ResultDart<Agreement, DataFailure>> initiateAgreement(
-    CreateAgreementFormData formData,
-  ) async {
+    CreateAgreementFormData formData, {
+    Map<String, dynamic>? orderTerms,
+  }) async {
     _log.info('Initiating agreement...');
 
     _log.info('Attempting to get user/initiator');
@@ -295,6 +298,7 @@ class AgreementUseCase extends _$AgreementUseCase {
         'feeBearer': formData.feeBearer,
         'invitedPhone': ?invited,
         ...destinationOptions(formData),
+        'orderTerms': ?orderTerms,
         if (courier?.quote?.quoteToken != null) 'quoteToken': courier!.quote!.quoteToken,
         if (courier?.offer != null) 'courier': Map.of(courier!.offer!)..remove('label'),
       },

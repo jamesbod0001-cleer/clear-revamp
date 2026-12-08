@@ -3,6 +3,7 @@ import { completionFollowupId } from '../shared/completed-deal-followup';
 import { restockStorefrontHandle } from '../shared/restock-watch';
 import { STAFF_INVITE_TARGET } from '../shared/store-staff';
 import { businessBooks, saveBusinessExpense } from '../shared/business-books';
+import { serviceDay, serviceMoney } from '../shared/service-desk';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { createActivityRecord } from '../shared/activity.utils';
 import { fail, isParticipant } from '../shared/auth.utils';
@@ -220,6 +221,11 @@ export async function v6Action(client: any, me: any, sub: string, action: string
     }
     case 'businessBooks':
       return businessBooks(client, sub, p.month);
+    // A service seller's bookings and orders in a window, and their money this week (shared/service-desk.ts).
+    case 'serviceDay':
+      return serviceDay(client, sub, p ?? {});
+    case 'serviceMoney':
+      return serviceMoney(client, sub);
     case 'saveBusinessExpense':
       return saveBusinessExpense(client, sub, p, now);
     case 'removeBusinessExpense': {

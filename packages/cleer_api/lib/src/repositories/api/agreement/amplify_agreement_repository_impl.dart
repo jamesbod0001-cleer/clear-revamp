@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_api/src/exceptions/backend_exception.dart';
 import 'package:cleer_api/src/mappers/agreement_preview_mappers.dart';
@@ -36,7 +37,8 @@ class AmplifyAgreementRepositoryImpl
           courierAvailable: c['courierAvailable'] == true, courierRemovable: c['courierRemovable'] == true, canOfferCourier: c['canOfferCourier'] == true, courierOffered: c['courierOffered'] == true, shipmentBooked: c['shipmentBooked'] == true, parcelToConfirmKg: (c['parcelToConfirmKg'] as num?)?.toDouble(),
           deliveryChoice: c['deliveryChoice'] as String?, deliveryArea: c['deliveryArea'] as String?, hasDeliveryAddress: c['hasDeliveryAddress'] == true,
           needsDeliveryAddress: c['needsDeliveryAddress'] == true, sellerMustChooseDelivery: c['sellerMustChooseDelivery'] == true, payoutNameHold: c['payoutNameHold'] == true, payoutAccountMissing: c['payoutAccountMissing'] == true,
-          deliveryChoiceSummary: c['deliveryChoiceSummary'] is Map ? Map<String, dynamic>.from(c['deliveryChoiceSummary'] as Map) : null));
+          deliveryChoiceSummary: c['deliveryChoiceSummary'] is Map ? Map<String, dynamic>.from(c['deliveryChoiceSummary'] as Map) : null,
+          orderTerms: _orderTerms(c['orderTerms'])));
       }
     }
     return result;
@@ -400,4 +402,17 @@ class AmplifyAgreementRepositoryImpl
           return event.data!.toDomain();
         });
   }
+}
+
+/// The deal's deposit or stage terms as the server returned them (an object, or the JSON text of one).
+Map<String, dynamic>? _orderTerms(Object? raw) {
+  Object? value = raw;
+  if (value is String) {
+    try {
+      value = jsonDecode(value);
+    } catch (_) {
+      return null;
+    }
+  }
+  return value is Map ? Map<String, dynamic>.from(value) : null;
 }

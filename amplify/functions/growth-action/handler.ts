@@ -552,6 +552,16 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
         text: `Call-back request for a big deal.\nType: ${kind}\nAmount: ₦${Math.round(amount).toLocaleString('en-NG')}${note ? `\nNote: ${note}` : ''}` });
       return out({ ok: true, threadId: t!.id });
     }
+    // "Ask Cleer to call me" and "Someone can set it up for you": a support thread a person picks up and calls back on.
+    case 'serviceHelpRequest': {
+      const topic = p.topic === 'SET_UP' ? 'SET_UP' : 'CALL_ME';
+      if (!(await withinRateLimit('serviceHelpRequest', sub, 3, 86_400))) fail('TOO_MANY', 'You already asked today. We will call you back.');
+      const { data: t } = await client.models.SupportThread.create({ userId: sub, status: 'WAITING_HUMAN', subject: topic === 'SET_UP' ? 'Set-up help · call back' : 'Call-back request', participants: [sub], createdAt: now });
+      if (!t) fail('REQUEST_FAILED', 'We could not send your request. Try again.');
+      await client.models.SupportMessage.create({ threadId: t!.id, sender: 'USER', senderName: me!.firstName, participants: t!.participants, createdAt: now,
+        text: topic === 'SET_UP' ? 'Please call me to help set up my prices and photos.' : 'Please call me back.' });
+      return out({ ok: true, threadId: t!.id });
+    }
     case 'supportEscalate': {
       const { data: t } = await client.models.SupportThread.get({ id: p.threadId });
       if (!t || t.userId !== sub || t.channel === 'WHATSAPP') fail('NOT_FOUND');
