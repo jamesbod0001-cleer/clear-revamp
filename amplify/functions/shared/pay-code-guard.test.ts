@@ -16,7 +16,9 @@ test('bands follow the score, and a seller with no completed deal is new', () =>
   assert.equal(payCodeBand({ trust: 60, completed: 2 }), 'GOOD');
   assert.equal(payCodeBand({ trust: 79, completed: 2 }), 'GOOD');
   assert.equal(payCodeBand({ trust: 80, completed: 2 }), 'EXCELLENT');
-  assert.equal(payCodeBand({ trust: null, completed: null }), 'AT_RISK');
+  assert.equal(payCodeBand({ trust: null, completed: null }), 'NEW', 'no score yet is not a low score');
+  assert.equal(payCodeBand({ trust: null, completed: 3 }), 'BUILDING');
+  assert.equal(payCodeBand({ trust: 0, completed: 3 }), 'AT_RISK');
 });
 
 test('a cheap item from a good seller goes live straight away', () => {

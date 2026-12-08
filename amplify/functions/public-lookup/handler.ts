@@ -17,6 +17,7 @@ import { riderPodLinkStatus } from '../shared/rider-pod';
 import { usersWithReferralCode } from '../shared/referral-code';
 import { contactHolder } from '../shared/contact-claims';
 import { createHash } from 'node:crypto';
+import { normalizePayCode, payCodeOpen, stateAfterReport, validPayCode } from '../shared/pay-code-guard';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -35,6 +36,27 @@ const fail = (code: string, msg: string): never => { const e = new Error(`${code
  *  verifyLink  {url}          → GENUINE | EXPIRED | REVOKED | NOT_FOUND | NOT_CLEER (/a /p /s /pod /t /r links)
  * Protect with the WAF rate rule (see HANDOFF v3).
  */
+/** What a buyer sees of a link: never the pickup address. A code being checked or paused shows as not open. */
+async function publicLinkView(l: any) {
+  if (!l) return null;
+  await client.models.PaymentLink.update({ id: l.id, views: (l.views ?? 0) + 1 });
+  const owner = await client.models.User.get({ id: l.ownerId });
+  if (owner.errors?.length) fail('PROFILE_UNAVAILABLE', 'This seller profile could not be checked.');
+  const seller = publicSeller(owner.data);
+  return {
+    id: l.id, title: l.title, slug: l.slug, handle: l.handle, amount: l.amount, monthlyRetainer: l.monthlyRetainer === true,
+    // Only that courier delivery is offered: never the pickup address.
+    deliveryEnabled: l.deliveryEnabled === true && l.amount != null,
+    retainerMonth: l.monthlyRetainer === true ? retainerPeriod(new Date().toISOString()).month : null,
+    active: l.active && sellerMayAcceptOrders(owner.data) && payCodeOpen(l.guardState), views: l.views, paidCount: l.paidCount,
+    payCode: l.payCode ?? null, guardState: l.guardState ?? null,
+    // The seller's live photo with Cleer's code, so the buyer can check who they are paying.
+    proofPhoto: l.guardState === 'LIVE' ? l.proofPhoto ?? null : null, proofAt: l.guardState === 'LIVE' ? l.proofAt ?? null : null,
+    photos: l.guardState === 'PAUSED' || l.guardState === 'REJECTED' ? [] : l.photos ?? [],
+    seller: seller ? { ...seller, since: owner.data?.createdAt ? String(owner.data.createdAt).slice(0, 4) : null } : null,
+  };
+}
+
 let numbersCache: { at: number; value: unknown } | null = null;
 export const handler = async (event: any): Promise<string | undefined> => {
   if (Array.isArray(event.Records)) { await cleanupEmailSignup(event.Records); return JSON.stringify({ ok: true }); }
@@ -139,19 +161,32 @@ export const handler = async (event: any): Promise<string | undefined> => {
     }
     case 'paymentLink': {
       const { data } = await client.models.PaymentLink.paymentLinkBySlug({ handle: String(p.handle ?? '').toLowerCase(), slug: { eq: String(p.slug ?? '') } });
-      const l = data[0];
-      if (!l) return JSON.stringify(null);
-      await client.models.PaymentLink.update({ id: l.id, views: (l.views ?? 0) + 1 });
-      const owner = await client.models.User.get({ id: l.ownerId });
-      if (owner.errors?.length) fail('PROFILE_UNAVAILABLE', 'This seller profile could not be checked.');
-      return JSON.stringify({
-        id: l.id, title: l.title, slug: l.slug, handle: l.handle, amount: l.amount, monthlyRetainer: l.monthlyRetainer === true,
-        // Only that courier delivery is offered: never the pickup address.
-        deliveryEnabled: (l as any).deliveryEnabled === true && l.amount != null,
-        retainerMonth: l.monthlyRetainer === true ? retainerPeriod(new Date().toISOString()).month : null,
-        active: l.active && sellerMayAcceptOrders(owner.data), views: l.views, paidCount: l.paidCount,
-        seller: publicSeller(owner.data),
-      });
+      return JSON.stringify(await publicLinkView(data[0]));
+    }
+    // A buyer types a pay code from a video, picture or flyer (HEAD45) and gets the same page as the link.
+    case 'payCode': {
+      const who = event.identity?.sub ?? callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown';
+      if (!(await withinRateLimit('payCodeLookup', String(who), 60, 3600))) fail('TOO_MANY', 'Too many tries. Try again in a little while.');
+      const code = normalizePayCode(p.code);
+      if (!validPayCode(code)) return JSON.stringify(null);
+      const { data } = await client.models.PaymentLink.paymentLinkByPayCode({ payCode: code });
+      return JSON.stringify(await publicLinkView(data?.[0]));
+    }
+    // "No, different name": a buyer reports the advert. Enough reports pause the code until a person has looked.
+    case 'payCodeReport': {
+      const who = event.identity?.sub ?? callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown';
+      if (!(await withinRateLimit('payCodeReport', String(who), 5, 24 * 3600))) fail('TOO_MANY', 'You have sent a few reports today. We’re looking at them.');
+      const { data: l } = await client.models.PaymentLink.get({ id: String(p.linkId ?? '') });
+      if (!l) fail('NOT_FOUND', 'We could not find that code.');
+      const sawName = String(p.sawName ?? '').trim().slice(0, 60);
+      const old = typeof (l as any).reports === 'string' ? JSON.parse((l as any).reports) : ((l as any).reports ?? []);
+      const reportCount = Number((l as any).reportCount ?? 0) + 1;
+      const next = stateAfterReport((l as any).guardState, reportCount);
+      await client.models.PaymentLink.update({
+        id: l!.id, reportCount, reports: JSON.stringify([{ sawName, at: new Date().toISOString() }, ...old].slice(0, 20)),
+        ...(next ? { guardState: next, guardReasons: ['BUYER_REPORTS'], submittedAt: new Date().toISOString() } : {}),
+      } as any);
+      return JSON.stringify({ reported: true, paused: next === 'PAUSED' || (l as any).guardState === 'PAUSED' });
     }
     case 'verifyLink': {
       const rawLink = typeof p.url === 'string' ? p.url.trim() : '';

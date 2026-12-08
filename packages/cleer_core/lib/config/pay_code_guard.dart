@@ -30,9 +30,11 @@ PayCodeBandRule payCodeBandRule(PayCodeBand band) => CleerRules.payCodeBands.fir
 
 /// A seller with no completed deal is new whatever their score; otherwise the score decides.
 PayCodeBand payCodeBand({required int? trust, required int? completed}) {
+  // No score worked out yet is not a low score: such a seller is treated as new (or building, with sales).
   final t = (trust ?? 0).clamp(0, 100);
-  if (t <= payCodeBandRule(PayCodeBand.atRisk).maxTrust) return PayCodeBand.atRisk;
+  if (trust != null && t <= payCodeBandRule(PayCodeBand.atRisk).maxTrust) return PayCodeBand.atRisk;
   if ((completed ?? 0) < 1) return PayCodeBand.newAccount;
+  if (trust == null) return PayCodeBand.building;
   for (final b in const [PayCodeBand.excellent, PayCodeBand.good, PayCodeBand.building]) {
     if (t >= payCodeBandRule(b).minTrust) return b;
   }

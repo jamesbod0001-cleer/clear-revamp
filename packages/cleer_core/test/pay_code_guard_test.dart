@@ -13,7 +13,9 @@ void main() {
     expect(payCodeBand(trust: 45, completed: 2), PayCodeBand.building);
     expect(payCodeBand(trust: 60, completed: 2), PayCodeBand.good);
     expect(payCodeBand(trust: 80, completed: 2), PayCodeBand.excellent);
-    expect(payCodeBand(trust: null, completed: null), PayCodeBand.atRisk);
+    expect(payCodeBand(trust: null, completed: null), PayCodeBand.newAccount);
+    expect(payCodeBand(trust: null, completed: 3), PayCodeBand.building);
+    expect(payCodeBand(trust: 0, completed: 3), PayCodeBand.atRisk);
   });
 
   test('a cheap item from a good seller goes live; a dear one needs a photo and a check', () {

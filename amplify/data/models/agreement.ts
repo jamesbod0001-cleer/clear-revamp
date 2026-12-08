@@ -116,12 +116,16 @@ export const Agreement = a.model({
   storefrontStockRestoredAt: a.datetime().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   storefrontSaleCountedAt: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   paymentLinkId: a.id(),
+  /** Where the buyer found the payment link: VIDEO | PICTURE | WEBSITE | STATUS | CODE | QR (server-written). */
+  paymentLinkChannel: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   retainerMonth: a.string(),
   // v5 — payouts: held after 3 failures or a name mismatch until finance retries (admin-action payout.retry)
   payoutHold: a.boolean().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   payoutHoldReason: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   collaboratorPayoutPlan: a.string().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   payoutAttemptsBase: a.integer().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  // When the seller last asked Cleer to try the same payout account again (growth-action retryPayout).
+  sellerPayoutRetryAt: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   preDisputeStatus: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   releasedAt: a.datetime().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   completionCountedAt: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),

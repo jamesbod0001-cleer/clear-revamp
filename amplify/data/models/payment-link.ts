@@ -21,13 +21,43 @@ export const PaymentLink = a.model({
   paidCount: a.integer().default(0),
   participants: a.string().array(),
   createdAt: a.datetime(),
+  // Pay codes (shared/pay-code-guard.ts). All server-written; owners only read. A link made before pay codes has no
+  // guardState and stays open as before.
+  payCode: a.string(),               // HEAD45: typed at /pay, said in videos, printed beside the QR
+  guardState: a.string(),            // SETUP | PROOF | REVIEW | LIVE | PAUSED | REJECTED
+  guardReasons: a.string().array(),  // why a person is checking it (over the photo price, new seller, copy, reports…)
+  submittedAt: a.datetime(),         // when it last went to a person's check
+  proofCode: a.string(),             // today's code to write beside the item (expires; see RULES.payCodes.proofCodeMs)
+  proofCodeAt: a.datetime(),
+  proofPhoto: a.string(),            // storefronts/{identity}/paycode/… — buyers see it on the checkout
+  proofAt: a.datetime(),
+  proofCodeShown: a.string(),        // the code that was asked for in that photo
+  photos: a.string().array(),        // the seller's product photos for this link
+  photoMarks: a.string().array(),    // their 64-bit difference hashes, to catch copies
+  copiedFromLinkId: a.id(),          // this link reused another seller's photos
+  copyAlerts: a.json(),              // on the original: [{ linkId, photos, at }] of copies Cleer paused
+  reportCount: a.integer(),
+  reports: a.json(),                 // the last reports: [{ sawName, at }]
+  watchers: a.string().array(),      // buyers who asked to hear when a paused code is checked
+  reviewedBy: a.string(),
+  reviewedAt: a.datetime(),
+  reviewNote: a.string(),
 }).secondaryIndexes((index) => [
   index("ownerId").sortKeys(["createdAt"]).queryField("paymentLinksByOwner"),
   index("handle").sortKeys(["slug"]).queryField("paymentLinkBySlug"),
+  index("payCode").queryField("paymentLinkByPayCode"),
 ]).authorization(allow => [
   // Public visitors use publicLookup('paymentLink'), which returns only the fields a buyer needs.
   allow.ownersDefinedIn('participants').identityClaim('sub').to(['read']),
 ]).disableOperations(['subscriptions']);
+
+/** A product photo's mark (64-bit difference hash) → the first link that used it. Functions only. */
+export const PhotoMark = a.model({
+  id: a.id().required(),             // the mark, 16 hex characters
+  ownerId: a.id().required(),
+  linkId: a.id().required(),
+  createdAt: a.datetime(),
+}).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
 export const ReferralWithdrawal = a.model({
   userId: a.id().required(),

@@ -1,4 +1,5 @@
 import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
+import { payoutFailure } from '../shared/seller-cash';
 import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
 import { courierName } from '../shared/delivery-rules';
 import { callerContact } from '../shared/caller-contact';
@@ -469,7 +470,9 @@ async function moveDealPayout(a: any, d: any, sub: string): Promise<boolean> {
   const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
   // A milestone already paid doesn't stop later milestones being paid to another account.
   if (payouts.some(p => p.status === 'PENDING' || (p.status === 'SUCCESSFUL' && !p.milestoneId))) fail('TOO_LATE', 'The payout has already been sent.');
-  const liftHold = !!a.payoutHold && (a.payoutHoldReason === 'NAME_MISMATCH' || await payoutAccountMissing(client, a));
+  // Also when the bank kept refusing the old account and the automatic tries are used up (shared/seller-cash.ts).
+  const triesUsedUp = a.payoutHoldReason === 'PAYOUT_FAILED' && payoutFailure(payouts.filter(p => p.agreementId === a.id), a, Date.now()).waitingForYou;
+  const liftHold = !!a.payoutHold && (a.payoutHoldReason === 'NAME_MISMATCH' || triesUsedUp || await payoutAccountMissing(client, a));
   await client.models.Agreement.update({ id: a.id, recipientAccountNumber: d.accountNumber, recipientBankCode: d.bankCode,
     ...(liftHold ? { payoutHold: false, payoutHoldReason: null, payoutAttemptsBase: await failedPayoutCount(client, a.id) } : {}), lastUpdatedBy: sub } as any);
   return liftHold;

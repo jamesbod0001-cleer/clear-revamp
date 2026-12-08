@@ -10,6 +10,7 @@ const VIEW_PERMISSIONS: Record<string, Permission[]> = {
   avaOperations: ['payout.retry', 'refund.issue'], avaRisk: ['risk.manage'],
   cancellations: ['refund.issue'],
   kycQueue: ['kyc.review'],
+  payCodes: ['risk.manage'],
   deliveries: ['delivery.manage', 'risk.manage'], shipment: ['delivery.manage', 'risk.manage'],
   support: ['support.reply'], supportThread: ['support.reply'], listingQuestions: ['support.reply'], scamReports: ['support.reply', 'risk.manage'],
   customers: ['customers.read'], customerJourney: ['customers.read'], customerSupport: ['customers.read'],

@@ -16,9 +16,12 @@ const bandRule = (band: PayCodeBand) => RULES.payCodes.bands.find(b => b.band ==
 
 /** A seller with no completed deal is "new" whatever their score; otherwise the score decides. */
 export function payCodeBand(p: { trust?: number | null; completed?: number | null }): PayCodeBand {
+  // No score worked out yet is not a low score: such a seller is treated as new (or building, with sales).
+  const known = p.trust != null && Number.isFinite(Number(p.trust));
   const trust = Math.max(0, Math.min(100, Math.round(Number(p.trust ?? 0) || 0)));
-  if (trust <= bandRule('AT_RISK').maxTrust) return 'AT_RISK';
+  if (known && trust <= bandRule('AT_RISK').maxTrust) return 'AT_RISK';
   if ((Number(p.completed ?? 0) || 0) < 1) return 'NEW';
+  if (!known) return 'BUILDING';
   for (const b of ['EXCELLENT', 'GOOD', 'BUILDING'] as const) if (trust >= bandRule(b).minTrust) return b;
   return 'BUILDING';
 }
