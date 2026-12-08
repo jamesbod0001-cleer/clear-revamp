@@ -1,4 +1,5 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/badge/widgets/trust_share_screen.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
@@ -196,6 +197,17 @@ class SellerBadgeScreen extends HookConsumerWidget {
           Text(tr.badgeSubtitle, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
         ]),
         backgroundColor: AppColors.surfaceMuted,
+        actions: [
+          // Trust-Share: every way to put the badge where the seller already sells.
+          IconButton(
+            key: const Key('badge-share'),
+            tooltip: tr.sellShareOpen,
+            icon: const PhosphorIcon(PhosphorIconsBold.shareNetwork),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (inner) => TrustShareScreen(storeName: storeName, storeUrl: storeUrl, trust: trust, onOpenBadge: () => Navigator.of(inner).pop()),
+            )),
+          ),
+        ],
       ),
       body: Center(
         child: ConstrainedBox(

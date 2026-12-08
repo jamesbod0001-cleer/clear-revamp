@@ -1,3 +1,5 @@
+import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderTermsCard;
+import 'package:cleer/ui/core/widgets/offline_money.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -30,6 +32,7 @@ import 'package:cleer/ui/payment_orchestrator/widgets/steps/pay_with_bank_transf
 import 'package:cleer/ui/payment_orchestrator/widgets/steps/pay_with_ussd_step.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/steps/payment_not_secured_step.dart';
 import 'package:flutter/material.dart';
+import 'package:cleer/ui/payment_problems/payment_problem_screens.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -200,6 +203,14 @@ class PaymentOrchestratorView extends ConsumerWidget {
         child: CustomScrollView(
           slivers: [
             _OrchestratorHeader(agreement: confirmed),
+            // A deposit order: the terms (what is paid when, and the cancel rules) are agreed here, before paying.
+            if (confirmed.orderTerms?['kind'] == 'DEPOSIT')
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(top: Dimens.spacing.sp12),
+                  child: OrderTermsCard(agreement: confirmed, canCancel: false),
+                ),
+              ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -403,6 +414,7 @@ class _OrchestratorFooter extends ConsumerWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
+        const OfflineMoneyNotice(OfflineMoney.pay),
         if (step == PaymentOrchestratorStep.paymentNotSecured) ...[
           // The advice is shown once, in the step above.
           PrimaryButton(
@@ -430,6 +442,21 @@ class _OrchestratorFooter extends ConsumerWidget {
           Gap(Dimens.spacing.sp12),
           ChangePaymentMethodButton(
             onPressed: () => viewModel.changePaymentMethod(),
+          ),
+          // The bank took the money but it hasn't arrived (Edge-Pay-Debited).
+          if (state.value != null) TextButton(
+            key: const Key('pay-debited'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (ctx) => DebitedScreen(
+                  agreement: state.value!.agreement,
+                  sentAt: state.value!.ongoingCharge?.createdAt?.toLocal() ?? DateTime.now(),
+                  bank: state.value!.selectedUSSDBank?.name ?? state.value!.ongoingVirtualAccount?.bankName,
+                  reference: state.value!.ongoingCharge?.reference,
+                  onCheckAgain: () async {
+                    Navigator.of(ctx).pop();
+                    await viewModel.verifyTransaction();
+                  },
+                ))),
+            child: Text(tr.buyDebitedLink),
           ),
           TextButton(
             onPressed: () => leavePayment(context, AgreementDetailsRoute(id: agreementId).location),

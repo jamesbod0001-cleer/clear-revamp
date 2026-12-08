@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { discoverableByPhone } from './contact-verification';
 import { maskedPayeeName } from './collaborator-payouts';
 import { withinRateLimit } from './rate-limit';
+import { publicSeller } from './public-seller';
 
 /**
  * Scam shield checker: look up a phone number, bank account number or shop handle before paying or shipping.
@@ -14,9 +15,28 @@ export const SCAM = { reportWindowDays: 90, badAt: 3, checksPerHour: 30, checksP
 
 export type Subject = { type: 'PHONE' | 'ACCOUNT' | 'HANDLE'; value: string; key: string };
 
-/** What the person typed, as a phone number, a 10-digit account number or a shop handle. */
+/** A Cleer web host (the app's isCleerLink mirrors this). */
+export const isCleerHost = (host: string) => {
+  const h = host.toLowerCase();
+  return h === 'cleer.ng' || h.endsWith('.cleer.ng') || h === 'cleerpayments.com' || h.endsWith('.cleerpayments.com');
+};
+
+/** The shop handle in a Cleer storefront link (cleerpayments.com/s/<handle>), or null for any other text or host. */
+export function storefrontLinkHandle(input: unknown): string | null {
+  const raw = String(input ?? '').trim();
+  if (!raw || raw.length > 200 || !/\/s\//i.test(raw)) return null;
+  let url: URL;
+  try { url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return null; }
+  if (url.username || url.password || !['https:', 'http:'].includes(url.protocol) || !isCleerHost(url.hostname)) return null;
+  const m = /^\/s\/([a-z0-9][a-z0-9-]{1,28}[a-z0-9])\/?$/i.exec(url.pathname);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/** What the person typed, as a phone number, a 10-digit account number, a shop handle or a Cleer shop link. */
 export function parseSubject(input: unknown): Subject | null {
   const raw = String(input ?? '').trim();
+  const linked = storefrontLinkHandle(raw);
+  if (linked) return { type: 'HANDLE', value: linked, key: `HANDLE:${linked}` };
   if (!raw || raw.length > 60) return null;
   const digits = raw.replace(/[\s().-]/g, '');
   const key = (type: Subject['type'], value: string): Subject => ({ type, value, key: `${type}:${value}` });
@@ -30,6 +50,23 @@ export function parseSubject(input: unknown): Subject | null {
   return null;
 }
 
+async function storeFor(client: any, s: Subject) {
+  if (s.type !== 'HANDLE') return null;
+  const { data } = await client.models.Storefront.storefrontByHandle({ handle: s.value.replace(/[._]/g, '-') });
+  return data?.[0] ?? null;
+}
+
+/**
+ * Trust-Verify: the live Cleer shop a handle or link names, as its public page shows it (name, trust score, ID
+ * and business checks). Null when there is no such shop, it isn't live, or its owner can't take orders.
+ */
+export function sellerMatch(store: any, user: any) {
+  if (!store || store.status !== 'LIVE' || !user) return null;
+  const p = publicSeller(user);
+  if (!p?.active) return null;
+  return { handle: store.handle, name: store.name, trust: p.trust ?? null, verified: p.verified, business: p.level === 'BUSINESS' };
+}
+
 const reportId = (subjectKey: string, reporterId: string) => createHash('sha256').update(`${subjectKey}|${reporterId}`).digest('hex').slice(0, 40);
 
 async function subjectUser(client: any, s: Subject) {
@@ -38,8 +75,7 @@ async function subjectUser(client: any, s: Subject) {
     return (data ?? []).find(discoverableByPhone) ?? null;
   }
   if (s.type === 'HANDLE') {
-    const { data } = await client.models.Storefront.storefrontByHandle({ handle: s.value.replace(/[._]/g, '-') });
-    const store = data?.[0];
+    const store = await storeFor(client, s);
     return store ? (await client.models.User.get({ id: store.ownerId })).data ?? null : null;
   }
   const { data } = await client.models.PayoutDestination.list({ accountNumber: s.value, filter: { accountNumber: { eq: s.value } }, limit: 5 });
@@ -59,10 +95,14 @@ const dayMonthYear = (iso: string) => new Date(iso).toLocaleDateString('en-NG', 
 
 export async function scamCheck(client: any, who: { sub?: string; ip?: string | null }, q: unknown, now = Date.now(), limit = withinRateLimit) {
   const s = parseSubject(q);
-  if (!s) fail('INVALID_QUERY', 'Enter a phone number, a 10-digit account number or a shop @handle.');
+  if (!s) fail('INVALID_QUERY', 'Enter a phone number, a 10-digit account number, a shop @handle or a Cleer shop link.');
   const allowed = who.sub ? await limit('scamCheck', who.sub, SCAM.checksPerHour, 3600) : !!who.ip && await limit('scamCheckIp', who.ip, SCAM.checksPerIpHour, 3600);
   if (!allowed) fail('TOO_MANY', 'Too many checks. Try again in an hour.');
-  const [user, reports] = await Promise.all([subjectUser(client, s!), recentReports(client, s!.key, now)]);
+  const [store, reports] = await Promise.all([storeFor(client, s!), recentReports(client, s!.key, now)]);
+  const user = s!.type === 'HANDLE'
+    ? (store ? (await client.models.User.get({ id: store.ownerId })).data ?? null : null)
+    : await subjectUser(client, s!);
+  const seller = sellerMatch(store, user);
   const restricted = !!user && ['FROZEN', 'CLOSED', 'SUSPENDED'].includes(user.accountStatus ?? '');
   const verified = !!user && (user.kycTier === 'NIN' || user.kycTier === 'BUSINESS');
   const completed = user?.completedCount ?? 0;
@@ -79,24 +119,24 @@ export async function scamCheck(client: any, who: { sub?: string; ip?: string | 
   if (restricted || reports.count >= SCAM.badAt) {
     return { kind: 'bad', title: restricted && !reports.count ? 'Restricted by Cleer' : `${reports.count} scam report${reports.count === 1 ? '' : 's'}`,
       body: 'Do not pay or ship to this person outside Cleer. If they send a Cleer link, check it in Verify a link first.',
-      rows: [...rows, ...(restricted ? [['Cleer status', 'Restricted'] as [string, string]] : [])], subject: s!.type };
+      rows: [...rows, ...(restricted ? [['Cleer status', 'Restricted'] as [string, string]] : [])], subject: s!.type, seller };
   }
   if (reports.count > 0) {
-    return { kind: 'fresh', title: `Reported ${reports.count} time${reports.count === 1 ? '' : 's'}`, body: 'Other users reported this. Be careful: pay only through Cleer and inspect before you release.', rows, subject: s!.type };
+    return { kind: 'fresh', title: `Reported ${reports.count} time${reports.count === 1 ? '' : 's'}`, body: 'Other users reported this. Be careful: pay only through Cleer and inspect before you release.', rows, subject: s!.type, seller };
   }
   if (!user) {
-    return { kind: 'fresh', title: 'Not on Cleer · no history', body: 'We have no record of this. Ask them to send a Cleer link, so your money is held until you have what you paid for.', rows, subject: s!.type };
+    return { kind: 'fresh', title: 'Not on Cleer · no history', body: 'We have no record of this. Ask them to send a Cleer link, so your money is held until you have what you paid for.', rows, subject: s!.type, seller };
   }
   if (!verified || completed === 0 || (joinedDays != null && joinedDays < SCAM.freshDays)) {
-    return { kind: 'fresh', title: 'New, no history yet', body: `${verified ? 'ID verified, but' : 'ID not verified and'} ${completed === 0 ? 'no completed sales' : 'only a short history'}. Use escrow and inspect before you release.`, rows, subject: s!.type };
+    return { kind: 'fresh', title: 'New, no history yet', body: `${verified ? 'ID verified, but' : 'ID not verified and'} ${completed === 0 ? 'no completed sales' : 'only a short history'}. Use escrow and inspect before you release.`, rows, subject: s!.type, seller };
   }
-  return { kind: 'clean', title: 'No reports found', body: 'ID verified with completed deals on Cleer. Still pay only through Cleer.', rows, subject: s!.type };
+  return { kind: 'clean', title: 'No reports found', body: 'ID verified with completed deals on Cleer. Still pay only through Cleer.', rows, subject: s!.type, seller };
 }
 
 /** One report per person per subject. The reporter is never shown to anyone but Cleer staff. */
 export async function addScamReport(client: any, sub: string, p: any, now = Date.now(), limit = withinRateLimit) {
   const s = parseSubject(p?.q);
-  if (!s) fail('INVALID_QUERY', 'Enter a phone number, a 10-digit account number or a shop @handle.');
+  if (!s) fail('INVALID_QUERY', 'Enter a phone number, a 10-digit account number, a shop @handle or a Cleer shop link.');
   const note = String(p?.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
   const target = await subjectUser(client, s!);
   if (target?.id === sub) fail('SELF', 'You can’t report yourself.');

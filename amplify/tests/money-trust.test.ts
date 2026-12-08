@@ -49,6 +49,21 @@ test('a payout held for a name mismatch is moved by the seller to an account in 
   await assert.rejects(write('useAnotherPayoutAccount', { agreementId: 'a', accountNumber: '0123456789', bankCode: '044' }), /TOO_LATE/);
 });
 
+test('when the bank kept refusing a payout and the tries are used up, moving it to another own account lifts the hold', async () => {
+  deal({ status: 'PROCESSING_RELEASE', recipientAccountNumber: '0987654321', recipientBankCode: '058', payoutHold: true, payoutHoldReason: 'PAYOUT_FAILED' });
+  for (const i of [1, 2, 3]) db.seed('Payout', { id: `f${i}`, agreementId: 'a', status: 'FAILED', amount: 2450, failureReason: 'Account restricted', createdAt: new Date(Date.now() - i * 3600_000).toISOString() });
+  const out = await write('useAnotherPayoutAccount', { agreementId: 'a', accountNumber: '0123456789', bankCode: '044' });
+  assert.equal(out.holdLifted, true);
+  assert.equal(db.table('Agreement').get('a')!.payoutAttemptsBase, 3);
+});
+
+test('a payout held for another reason stays held when the account changes', async () => {
+  deal({ status: 'PROCESSING_RELEASE', recipientAccountNumber: '0987654321', recipientBankCode: '058', payoutHold: true, payoutHoldReason: 'PAYOUT_FAILED' });
+  const out = await write('useAnotherPayoutAccount', { agreementId: 'a', accountNumber: '0123456789', bankCode: '044' });
+  assert.equal(out.holdLifted, false);
+  assert.equal(db.table('Agreement').get('a')!.payoutHold, true);
+});
+
 test('a payout account still used by an open deal can’t be removed; once the deal moves it can', async () => {
   deal({ status: 'FUNDED', recipientAccountNumber: '0123456789', recipientBankCode: '044' });
   db.seed('Agreement', { id: 'done', recipientId: 'seller', status: 'RELEASED', amount: 9000, recipientAccountNumber: '0123456789', recipientBankCode: '044' });

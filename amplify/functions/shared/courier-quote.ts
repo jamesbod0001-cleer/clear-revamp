@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual, createCipheriv, createDecipheriv, randomBy
 import { fail } from './auth.utils';
 import type { Addr } from './providers/courier-provider';
 import { nigerianState } from './nigerian-states';
+import { normalisePostcode, postcodeMessage, postcodeProblem } from './abroad-address';
 
 /** What a seller may book: exactly the quote, price and addresses the server priced. */
 /** price is the courier's own price; cover and markup are signed separately so booking charges exactly what was shown. */
@@ -204,7 +205,13 @@ export function courierPlaceAbroad(raw: unknown): Addr {
   if (!c) fail(code, 'Choose the country it is going to.');
   if (!place.address || place.address.length < 5) fail(code, 'Enter the street address.');
   if (!place.city) fail(code, 'Enter the town or city.');
-  if ((c as any).postcode && !(place.postcode && /^[A-Za-z0-9 -]{2,12}$/.test(place.postcode))) fail(code, 'Enter the postcode.');
+  // Countries with their own format (US ZIP against the state, Canadian A1A 1A1, German PLZ, UK) are checked as the
+  // carrier would; the rest for sensible characters only (shared/abroad-address.ts).
+  if ((c as any).postcode) {
+    const problem = postcodeProblem(place.country!, place.postcode, place.state);
+    if (problem) fail(code, postcodeMessage(place.country!, problem));
+    place.postcode = normalisePostcode(place.country!, place.postcode);
+  }
   const phone = internationalPhone(place.phone);
   if (!phone) fail('INVALID_PHONE', 'Enter the receiver’s phone number with the country code, like +44 7700 900123.');
   if (place.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(place.email)) fail(code, 'Check the email address.');

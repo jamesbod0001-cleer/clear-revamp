@@ -5,11 +5,14 @@ import 'dart:async';
 import 'package:cleer/ui/badge/widgets/seller_badge_screen.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 import 'package:cleer/ui/trust/trust_screens.dart';
+import 'package:cleer/ui/trust/score_history_screen.dart';
+import 'package:cleer/ui/trust/complaint_screen.dart';
 import 'package:cleer/ui/business/widgets/business_books_screen.dart';
 import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
 import 'package:cleer/ui/home/activity_timeline/widgets/activity_details_screen.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
+import 'package:cleer/ui/abroad/abroad_screens.dart';
 import 'package:cleer/ui/auth/abroad/abroad_signup_screens.dart';
 import 'package:cleer/ui/profile/account_security/widgets/signed_in_devices_screen.dart';
 import 'package:cleer/ui/policies/policy_screens.dart';
@@ -25,6 +28,7 @@ import 'package:cleer/ui/kyb/widgets/business_verification_screen.dart';
 import 'package:cleer/ui/kyc/widgets/verify_identity_screen.dart';
 import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/ui/payment_links/checkout/payment_link_checkout_screen.dart';
+import 'package:cleer/ui/payment_links/pay_code/pay_code_entry_screen.dart';
 import 'package:cleer/ui/payment/rider_escrow_confirmation_screen.dart';
 import 'package:cleer/ui/payment_links/widgets/payment_link_detail_screen.dart';
 import 'package:cleer/ui/payment_links/widgets/payment_links_screen.dart';
@@ -266,9 +270,20 @@ class AcceptAgreementRoute extends GoRouteData with $AcceptAgreementRoute {
 class PaymentLinkCheckoutRoute extends GoRouteData with $PaymentLinkCheckoutRoute {
   final String handle;
   final String slug;
-  const PaymentLinkCheckoutRoute({required this.handle, required this.slug});
+  /// Where the buyer came from (video, picture, website, code, qr…), so the seller sees which share sells.
+  final String? c;
+  const PaymentLinkCheckoutRoute({required this.handle, required this.slug, this.c});
   @override
-  Widget build(BuildContext context, GoRouterState state) => PaymentLinkCheckoutScreen(handle: handle, slug: slug);
+  Widget build(BuildContext context, GoRouterState state) => PaymentLinkCheckoutScreen(handle: handle, slug: slug, channel: linkChannelFrom(c));
+}
+
+/// PayBtn-5-Code: public page where a buyer types a pay code from a video, picture or flyer.
+@TypedGoRoute<PayCodeRoute>(path: '/pay')
+class PayCodeRoute extends GoRouteData with $PayCodeRoute {
+  final String? code;
+  const PayCodeRoute({this.code});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => PayCodeEntryScreen(initialCode: code);
 }
 
 @TypedGoRoute<RiderEscrowConfirmationRoute>(path: '/pod/:shortCode')
@@ -289,6 +304,7 @@ class PublicStorefrontRoute extends GoRouteData with $PublicStorefrontRoute {
         handle: handle,
         fromBadge: state.uri.queryParameters['from'] == 'badge',
         listingId: state.uri.queryParameters['listing'],
+        bringToken: state.uri.queryParameters['b'],
       );
 }
 
@@ -326,13 +342,13 @@ class ScamShieldRoute extends GoRouteData with $ScamShieldRoute {
   Widget build(BuildContext context, GoRouterState state) => const ScamShieldScreen();
 }
 
-/// Kept for old links. Buying from abroad is the normal Send funds flow, pre-set for a buyer abroad; no separate product.
+/// "Buying from abroad": how a deal works when the buyer isn't in Nigeria. Its buttons open the normal Send funds flow
+/// (pre-set for a trusted person in Nigeria from "Add a trusted person"); there is no separate product.
 @TypedGoRoute<AbroadBuyingRoute>(path: '/abroad')
 class AbroadBuyingRoute extends GoRouteData with $AbroadBuyingRoute {
   const AbroadBuyingRoute();
   @override
-  FutureOr<String?> redirect(BuildContext context, GoRouterState state) =>
-      CreateAgreementRoute(type: AgreementType.send, abroad: true).location;
+  Widget build(BuildContext context, GoRouterState state) => const AbroadBuyingScreen();
 }
 
 /// The free checker anyone can open without an account (shared as cleer.ng/check).
@@ -383,6 +399,7 @@ class VerifyLinkRoute extends GoRouteData with $VerifyLinkRoute {
         TypedGoRoute<PaymentLinksRoute>(path: 'payment_links', routes: [TypedGoRoute<PaymentLinkDetailRoute>(path: ':linkId')]),
         TypedGoRoute<WalletRoute>(path: 'wallet'),
         TypedGoRoute<LevelsRoute>(path: 'levels'),
+        TypedGoRoute<TrustScoreRoute>(path: 'trust_score'), // pushes for "Your trust score went down"
         TypedGoRoute<WhereMoneyIsRoute>(path: 'money_safety'),
         TypedGoRoute<FeesDeadlinesRoute>(path: 'fees'),
         TypedGoRoute<ComplaintRoute>(path: 'complaint'),
@@ -631,6 +648,13 @@ class ComplaintRoute extends GoRouteData with $ComplaintRoute {
   const ComplaintRoute();
   @override
   Widget build(BuildContext context, GoRouterState state) => const ComplaintScreen();
+}
+
+/// The trust score, its band and history, with "Ask for a review" (Trust-Change). Opened by a trust alert.
+class TrustScoreRoute extends GoRouteData with $TrustScoreRoute {
+  const TrustScoreRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ScoreHistoryScreen();
 }
 
 class LevelsRoute extends GoRouteData with $LevelsRoute {

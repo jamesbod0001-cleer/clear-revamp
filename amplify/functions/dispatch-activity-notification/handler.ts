@@ -5,9 +5,11 @@ import { DynamoDBClient, GetItemCommand, PutItemCommand, UpdateItemCommand } fro
 import { PinpointClient, SendMessagesCommand } from '@aws-sdk/client-pinpoint';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { dispatchNotifications } from '../shared/notification-dispatch';
+import { pushText } from '../shared/notification-copy';
 import { notificationAvailability } from '../shared/notification-preferences';
 import { getMessaging } from '../shared/providers/messaging-provider';
-import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
+import { sendTermiiWhatsAppInteractive, sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
+import { sellerAlertCard } from '../shared/wa-bot/seller-cards';
 import { WaStore } from '../shared/wa-bot/store';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Logger } from "@aws-lambda-powertools/logger";
@@ -78,8 +80,16 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                     }
                     if (channel === 'sms') { await getMessaging().sendSms(user.phoneNumber, `Cleer: ${heading}. Open the app for details.`); return; }
                     if (channel === 'whatsapp') {
+                        // A seller's new-deal, paid and paid-out alerts come with buttons while the chat is open (an
+                        // assistant session means they wrote in the last 30 minutes, well inside WhatsApp's 24 hours).
+                        const to = (await whatsappNumber())!;
+                        const card = sellerAlertCard(activity);
+                        if (card && await new WaStore().session(to)) {
+                            try { await sendTermiiWhatsAppInteractive(to, card); return; }
+                            catch (e: any) { if (e?.message !== 'WHATSAPP_SUPPORT_NOT_READY') throw e; }
+                        }
                         // One approved UTILITY template: "Hi {{1}}, Cleer update: {{2}}. {{3}} Reply MENU to see your deals."
-                        await sendTermiiWhatsAppTemplate((await whatsappNumber())!, process.env.WA_TPL_UPDATE!, {
+                        await sendTermiiWhatsAppTemplate(to, process.env.WA_TPL_UPDATE!, {
                             '1': String(user.firstName ?? 'there').slice(0, 40), '2': String(heading ?? 'Deal update').slice(0, 120),
                             '3': String(supportingText ?? '').slice(0, 250) || 'Open Cleer for details.' });
                         return;
@@ -98,7 +108,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         GCMMessage: {
                             Action: 'OPEN_APP',
                             Title: 'Cleer',
-                            Body: `${heading}: ${supportingText}`,
+                            Body: pushText(heading, supportingText),
                             Data: {
                                 route,
                                 activityType: type,
@@ -111,7 +121,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         APNSMessage: {
                             Action: 'OPEN_APP',
                             Title: 'Cleer',
-                            Body: `${heading}: ${supportingText}`,
+                            Body: pushText(heading, supportingText),
                             Data: {
                                 route,
                                 activityType: type,

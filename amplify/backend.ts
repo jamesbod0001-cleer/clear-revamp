@@ -224,6 +224,10 @@ for (const caller of [backend.whatsappWebhook, backend.growthAction]) {
 }
 // The assistant creates deals through the app's own createAgreement, as the linked customer.
 (backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('CLIENT_WRITE_FUNCTION', backend.clientWrite.resources.lambda.functionName);
+// Riders in WhatsApp chat: the assistant asks the rider gateway (same rules as the rider page) and sends its bank link.
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('RIDER_GATEWAY_FUNCTION', backend.riderGateway.resources.lambda.functionName);
+(backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('RIDER_GATEWAY_URL', riderUrl.url);
+backend.riderGateway.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 backend.clientWrite.resources.lambda.grantInvoke(backend.whatsappAssistant.resources.lambda);
 // Sign-up in chat (shared/wa-signup.ts): an unverified account whose number Cognito then proves with a texted code.
 // Never sets phone/email verified administratively. The profile comes from client-write syncProfile.

@@ -9,6 +9,7 @@ import { hearSpeech, previewSpeech } from '../shared/speech';
 import { shopProducts } from '../shared/shop-product-lookup';
 import { nearbySearch } from '../shared/nearby-search';
 import { productRequestAction } from '../shared/product-requests';
+import { reorderInfo } from '../shared/reorder';
 import { sellerMayAcceptOrders } from '../shared/public-seller';
 import { alreadyRatedDeal, canRateCompletedDeal, completedDealRatingDeadline, completedDealRatingView, dealRatingId, findDealRating, ratingEditable, ratingTags, ratingTagsFor } from '../shared/completed-deal-followup';
 import { maskedPayeeName } from '../shared/collaborator-payouts';
@@ -39,7 +40,14 @@ import { nameMatchScore, NAME_MATCH_AUTO } from '../shared/name-match';
 import { bankNameToCheck } from '../shared/payout-name';
 import { computeTrust, refreshTrust } from '../shared/trust';
 import { createActivityRecord } from '../shared/activity.utils';
+import { fileComplaint, readComplaint } from '../shared/complaint';
 import { v6Action } from './v6-actions';
+import { PAY_CODE_ACTIONS, payCodeAction, startPayCode } from '../shared/pay-code-actions';
+import { SELLER_CASH_ACTIONS, sellerCashAction } from '../shared/seller-cash-actions';
+import { BRING_ACTIONS, bringAction } from '../shared/bring-buyers';
+import { payCodeAmountAllowed, payCodeBand, payCodeMaxPerBuyer, payCodeOpen } from '../shared/pay-code-guard';
+import { linkChannel } from '../shared/link-sales';
+import { answerPayer, parsePaymentIssue, paymentIssueView } from '../shared/payment-issue';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -76,6 +84,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
 
   switch (event.arguments.action) {
     case 'scamCheck': return out(await scamCheck(client, { sub }, p.q));
+    case 'reorderInfo': return out(await reorderInfo(client, sub, p));
     case 'scamReport': return out(await addScamReport(client, sub, p));
     case 'nearbyVoiceParse': return out(await parseSpokenSearch(sub, p));
     // Ava: the words so far while the buyer is still speaking, and the details worth asking about before searching.
@@ -136,7 +145,9 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       if (!u) return out({ found: false });
       if (u.id === sub) fail('SELF', 'That’s your own number.');
       return out({ found: true, name: maskedPayeeName(u), trustScore: u.trustScore ?? null, completedCount: u.completedCount ?? 0,
-        lostDisputes: u.lostDisputes ?? 0, memberSince: u.createdAt ? String(u.createdAt).slice(0, 10) : null, verified: u.kycTier === 'NIN' || u.kycTier === 'BUSINESS' });
+        lostDisputes: u.lostDisputes ?? 0, memberSince: u.createdAt ? String(u.createdAt).slice(0, 10) : null, verified: u.kycTier === 'NIN' || u.kycTier === 'BUSINESS',
+        // The seller check before paying: a registered business, and stars once others can see them.
+        business: u.kycTier === 'BUSINESS', ...shownRating(u) });
     }
 
     // Pay to a bank account: shared with the WhatsApp assistant (shared/bank-recipient.ts).
@@ -314,8 +325,26 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       }
       const { data, errors } = await client.models.PaymentLink.create({ ownerId: sub, handle, slug, title, amount, category, monthlyRetainer, ...courier, active: true, views: 0, paidCount: 0, participants: [sub], createdAt: now } as any);
       if (errors?.length || !data) fail('SAVE_FAILED', 'We could not create this link. Try again.');
-      return out(data);
+      // Every new link gets a pay code, which opens once the checks in shared/pay-code-guard.ts pass.
+      return out(await startPayCode(client, me, sub, data, now));
     }
+    case 'payCodeStatus':
+    case 'turnOnPayCode':
+    case 'payCodeChallenge':
+    case 'submitPayCodeProof':
+    case 'setPayCodePhotos':
+    case 'watchPayCode':
+      return out(await payCodeAction(client, me, sub, event.arguments.action as (typeof PAY_CODE_ACTIONS)[number], p, now));
+    case 'moneyComing':
+    case 'payoutFailure':
+    case 'retryPayout':
+    case 'earlyPayoutStatus':
+      return out(await sellerCashAction(client, me, sub, event.arguments.action as (typeof SELLER_CASH_ACTIONS)[number], p, now));
+    case 'bringStatus':
+    case 'bringCustomers':
+    case 'bringTell':
+    case 'bringNudge':
+      return out(await bringAction(client, me, sub, event.arguments.action as (typeof BRING_ACTIONS)[number], p, now));
     case 'setPaymentLinkActive': {
       const { data: l } = await client.models.PaymentLink.get({ id: p.id });
       if (!l || l.ownerId !== sub) fail('NOT_FOUND');
@@ -334,12 +363,19 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       if (l!.ownerId === sub) fail('OWN_LINK', 'You can’t pay your own link.');
       const seller = await client.models.User.get({ id: l.ownerId });
       if (seller.errors?.length || !sellerMayAcceptOrders(seller.data)) fail('UNAVAILABLE', 'This seller cannot take payments right now.');
+      // A pay code that is still being checked, or was paused after reports, takes no money.
+      if (!payCodeOpen((l as any).guardState)) fail('PAY_CODE_NOT_OPEN', 'This pay code isn’t open yet. Nobody can pay into it until Cleer has checked it.');
 
       const openAmount = l!.amount == null;
       const amount = l!.amount ?? Number(p.amount);
       if (!Number.isFinite(amount) || amount < 100) fail('INVALID_AMOUNT', 'Enter an amount of at least ₦100.');
       if (openAmount && amount > MAX_OPEN_LINK_AMOUNT) {
         fail('OPEN_LINK_LIMIT', 'This link can take up to ₦500,000. Ask the seller for a link with the price already set.');
+      }
+      // Links with a pay code take at most the seller's band limit from one buyer (RULES.payCodes.bands).
+      if ((l as any).guardState != null) {
+        const max = payCodeMaxPerBuyer(payCodeBand({ trust: seller.data?.trustScore, completed: seller.data?.completedCount }));
+        if (!payCodeAmountAllowed(amount, max)) fail('PAY_CODE_LIMIT', `This seller can take up to ${plainMoney(max ?? 0, 'NGN')} from one buyer on this code.`);
       }
       const purpose = typeof p.purpose === 'string' ? p.purpose.trim() : '';
       if (openAmount && (purpose.length < 4 || purpose.length > 80)) {
@@ -378,7 +414,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
         // The buyer can then see a courier price for this deal and add it before paying.
         ...((l as any).deliveryEnabled && !openAmount && !period && (l as any).pickupPlace && (l as any).weightKg > 0
           ? { deliveryPickup: (l as any).pickupPlace, deliveryParcel: JSON.stringify({ weightKg: (l as any).weightKg }), deliveryParcelConfirmed: true } : {}),
-        paymentLinkId: l!.id, lastUpdatedBy: sub, createdAt: now,
+        paymentLinkId: l!.id, paymentLinkChannel: linkChannel(p.channel), lastUpdatedBy: sub, createdAt: now,
       } as any);
       if (errors?.length || !ag) {
         console.warn('CHECKOUT_CREATE_FAILED', JSON.stringify((errors ?? []).map((e: any) => ({ type: e.errorType, message: String(e.message ?? '').slice(0, 300), path: e.path }))));
@@ -538,6 +574,41 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       return out({ found: true, trustScore: u.trustScore ?? null, completedCount: u.completedCount ?? 0, lostDisputes: u.lostDisputes ?? 0,
         memberSince: u.createdAt ? String(u.createdAt).slice(0, 10) : null, verified: u.kycTier === 'NIN' || u.kycTier === 'BUSINESS', ...shownRating(u) });
     }
+    // A payment that went wrong on this deal, as this person may see it (shared/payment-issue.ts).
+    // Profile → Make a complaint: a complaint about Cleer itself becomes a staff case with a number to keep.
+    case 'complaint': {
+      if (!(await withinRateLimit('complaint', sub, 5, 86400))) fail('TOO_MANY', 'You have sent several complaints today. We will reply to those first.');
+      let input;
+      try { input = readComplaint(p); } catch (e) { fail(String((e as Error).message), 'Choose what it is about and tell us what happened.'); }
+      const filed = await fileComplaint(client, sub, input!);
+      await createActivityRecord(client, sub, 'AGREEMENT', 'Complaint received', `Your complaint number is ${filed.reference}. A person at Cleer will reply in your support chat.`, filed.agreementId ?? undefined).catch(() => undefined);
+      return out({ reference: filed.reference });
+    }
+    case 'paymentIssue': {
+      const { data: ag } = await client.models.Agreement.get({ id: String(p.agreementId ?? '') });
+      if (!ag || ![ag.senderId, ag.recipientId].includes(sub)) fail('NOT_FOUND');
+      return out(paymentIssueView(parsePaymentIssue((ag as any).paymentIssue), ag!.senderId === sub ? 'BUYER' : 'SELLER', Date.now()));
+    }
+    // The buyer says who sent a transfer from an account in another name. Family or their own business lifts the
+    // check's own hold (never a hold for another reason); an unknown sender is refunded by staff.
+    case 'answerPayerName': {
+      const { data: ag } = await client.models.Agreement.get({ id: String(p.agreementId ?? '') });
+      if (!ag || ag.senderId !== sub) fail('NOT_FOUND');
+      const issue = parsePaymentIssue((ag as any).paymentIssue);
+      if (!issue || issue.kind !== 'NAME_CHECK') fail('NO_NAME_CHECK', 'There is nothing to confirm on this payment.');
+      let next;
+      try { next = answerPayer(issue!, String(p.answer ?? '')); } catch (e) { fail(String((e as Error).message), 'Choose who sent the money.'); }
+      const lift = next!.state === 'RESOLVED' && ag!.payoutHold === true && ag!.payoutHoldReason === 'PAYER_NAME_CHECK';
+      await client.models.Agreement.update({ id: ag!.id, paymentIssue: JSON.stringify(next), ...(lift ? { payoutHold: false, payoutHoldReason: null } : {}), lastUpdatedBy: sub } as any);
+      if (issue!.chargeId) {
+        const caseId = `PAYER-NAME-${issue!.chargeId}`;
+        const { data: c } = await client.models.ExceptionCase.get({ id: caseId });
+        if (c && c.status !== 'RESOLVED') await client.models.ExceptionCase.update({ id: caseId,
+          ...(next!.state === 'RESOLVED' ? { status: 'RESOLVED', resolution: `Buyer confirmed the sender (${next!.answer === 'FAMILY' ? 'spouse or family' : 'their business account'}).` }
+            : { severity: 'HIGH', suggestedAction: 'The buyer does not know this sender. Refund the payment in full to the account it came from and cancel the deal.' }) } as any);
+      }
+      return out(paymentIssueView(next!, 'BUYER', Date.now()));
+    }
     // Large or unusual deals (property, cars, bulk stock) go to a person. This opens a support thread a human picks up.
     case 'bigDealRequest': {
       const amount = Number(p.amount);
@@ -550,6 +621,28 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       if (!t) fail('REQUEST_FAILED', 'We could not send your request. Try again.');
       await client.models.SupportMessage.create({ threadId: t!.id, sender: 'USER', senderName: me!.firstName, participants: t!.participants, createdAt: now,
         text: `Call-back request for a big deal.\nType: ${kind}\nAmount: ₦${Math.round(amount).toLocaleString('en-NG')}${note ? `\nNote: ${note}` : ''}` });
+      return out({ ok: true, threadId: t!.id });
+    }
+    // "Ask Cleer to call me" and "Someone can set it up for you": a support thread a person picks up and calls back on.
+    case 'serviceHelpRequest': {
+      const topic = p.topic === 'SET_UP' ? 'SET_UP' : 'CALL_ME';
+      if (!(await withinRateLimit('serviceHelpRequest', sub, 3, 86_400))) fail('TOO_MANY', 'You already asked today. We will call you back.');
+      const { data: t } = await client.models.SupportThread.create({ userId: sub, status: 'WAITING_HUMAN', subject: topic === 'SET_UP' ? 'Set-up help · call back' : 'Call-back request', participants: [sub], createdAt: now });
+      if (!t) fail('REQUEST_FAILED', 'We could not send your request. Try again.');
+      await client.models.SupportMessage.create({ threadId: t!.id, sender: 'USER', senderName: me!.firstName, participants: t!.participants, createdAt: now,
+        text: topic === 'SET_UP' ? 'Please call me to help set up my prices and photos.' : 'Please call me back.' });
+      return out({ ok: true, threadId: t!.id });
+    }
+    // "Ask for a review" on the Trust Score page: a person looks at the score's recent changes. Once a day.
+    case 'trustReviewRequest': {
+      const note = String(p.note ?? '').trim().slice(0, 500);
+      if (!(await withinRateLimit('trustReviewRequest', sub, 1, 86_400))) fail('TOO_MANY', 'You already asked for a review today. A person will reply in your support chat.');
+      const { data: rows } = await client.models.TrustEvent.listTrustEventsByUser({ userId: sub }, { sortDirection: 'DESC', limit: 5 });
+      const recent = (rows ?? []).map(r => `${r.heading} (${(r.points ?? 0) > 0 ? '+' : ''}${r.points ?? 0})`).join('; ');
+      const { data: t } = await client.models.SupportThread.create({ userId: sub, status: 'WAITING_HUMAN', subject: 'Trust score review', participants: [sub], createdAt: now });
+      if (!t) fail('REQUEST_FAILED', 'We could not send your request. Try again.');
+      await client.models.SupportMessage.create({ threadId: t!.id, sender: 'USER', senderName: me!.firstName, participants: t!.participants, createdAt: now,
+        text: `Please review my trust score (now ${me!.trustScore ?? 'unknown'}).${recent ? `\nRecent changes: ${recent}` : ''}${note ? `\nWhy I think it is wrong: ${note}` : ''}` });
       return out({ ok: true, threadId: t!.id });
     }
     case 'supportEscalate': {

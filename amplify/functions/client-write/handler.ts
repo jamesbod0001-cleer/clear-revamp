@@ -1,4 +1,5 @@
 import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
+import { payoutFailure } from '../shared/seller-cash';
 import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
 import { courierName } from '../shared/delivery-rules';
 import { callerContact } from '../shared/caller-contact';
@@ -35,6 +36,7 @@ import { moveAgreement } from '../shared/agreement-state';
 import { listAll } from '../shared/list-all';
 import { notifyInvitee } from '../shared/agreement-invite';
 import { agreementOptionsPatch, buildDraft, newShortCode, sameAccountName, BANK_DEAL_ACCEPT_MS } from '../shared/agreement-create';
+import { orderTermsAtCreate } from '../shared/order-terms';
 import { verifyAgreementFunding } from '../shared/funding-check';
 import { createFundingDeps } from '../shared/funding-deps';
 import { getAccessToken, resolveAccountName } from '../shared/flutterwave.client';
@@ -55,6 +57,9 @@ const token = () => getAccessToken({
 const REFUSAL_TEXT: Record<string, string> = {
   DATE_IN_PAST: 'That date has already passed in Nigeria. Choose today or a later date.',
   INVALID_DATE: 'Choose a valid date.',
+  INVALID_ORDER_TERMS: 'The stages changed while you were setting them. Check each stage and try again.',
+  INVALID_DEPOSIT: 'Check the deposit: it must be part of the price, due on the day you start.',
+  INVALID_DEPOSIT_DATES: 'Choose a start day after today and close enough to the collection day.',
   USE_DELIVERY_FLOW: 'Mark it delivered from the delivery screen, so the buyer gets proof of delivery.',
 };
 const refuse = (reason: string | null) => { if (reason) fail(reason, REFUSAL_TEXT[reason] ?? 'This action isn’t allowed right now. Pull to refresh.'); };
@@ -159,6 +164,8 @@ export const handler = async (event: any): Promise<string> => {
           // changed the price afterwards (the same rule delivery-action applies).
           courierRemovable: buyerMayDeclineDelivery(a),
           shipmentBooked: !!a.activeShipmentId,
+          // A seller's deposit or staged job: the dated terms both sides agreed (shared/order-terms.ts).
+          orderTerms: (() => { const t = (a as any).orderTerms; if (t == null) return null; try { return typeof t === 'string' ? JSON.parse(t) : t; } catch { return null; } })(),
           // The new order of things for a person-to-person sale: the buyer's address (hidden from the seller), the
           // seller's choice of delivery, then the buyer reviews the total and pays.
           deliveryChoice: (a as any).deliveryChoice ?? null, deliveryArea: (a as any).deliveryDropoffArea ?? null,
@@ -263,7 +270,15 @@ export const handler = async (event: any): Promise<string> => {
       // Bank-account deals expire 48 hours after they are published if nobody accepts them.
       const create = { ...draft, shortCode, ...agreementOptionsPatch(input.options ?? {}), ...(draft.payoutLocked ? { acceptBy: new Date(now + BANK_DEAL_ACCEPT_MS).toISOString() } : {}) };
       refuse(checkStatic('createAgreement', { input: create }, sub));
-      const created = await client.models.Agreement.create({ ...(requestId ? { id: requestId } : {}), ...create, ...(await courierAtCreate(create, input.options ?? {}, sub)) } as any);
+      // A seller's deposit or staged job: the terms are kept only if they match the stages (shared/order-terms.ts).
+      let terms: { orderTerms?: string } = {};
+      if (input.options?.orderTerms != null) {
+        const { data: me } = await client.models.User.get({ id: sub });
+        const checked = orderTermsAtCreate(input.options.orderTerms, draft as any, milestones as any, new Date(now + 3_600_000).toISOString().slice(0, 10), (me as any)?.trustScore);
+        if ('refusal' in checked) refuse(checked.refusal);
+        terms = checked as { orderTerms?: string };
+      }
+      const created = await client.models.Agreement.create({ ...(requestId ? { id: requestId } : {}), ...create, ...terms, ...(await courierAtCreate(create, input.options ?? {}, sub)) } as any);
       if (created.errors?.length || !created.data) {
         const raced = await alreadyCreated();
         if (raced) return raced;
@@ -469,7 +484,9 @@ async function moveDealPayout(a: any, d: any, sub: string): Promise<boolean> {
   const payouts = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: a.id } }, nextToken }));
   // A milestone already paid doesn't stop later milestones being paid to another account.
   if (payouts.some(p => p.status === 'PENDING' || (p.status === 'SUCCESSFUL' && !p.milestoneId))) fail('TOO_LATE', 'The payout has already been sent.');
-  const liftHold = !!a.payoutHold && (a.payoutHoldReason === 'NAME_MISMATCH' || await payoutAccountMissing(client, a));
+  // Also when the bank kept refusing the old account and the automatic tries are used up (shared/seller-cash.ts).
+  const triesUsedUp = a.payoutHoldReason === 'PAYOUT_FAILED' && payoutFailure(payouts.filter(p => p.agreementId === a.id), a, Date.now()).waitingForYou;
+  const liftHold = !!a.payoutHold && (a.payoutHoldReason === 'NAME_MISMATCH' || triesUsedUp || await payoutAccountMissing(client, a));
   await client.models.Agreement.update({ id: a.id, recipientAccountNumber: d.accountNumber, recipientBankCode: d.bankCode,
     ...(liftHold ? { payoutHold: false, payoutHoldReason: null, payoutAttemptsBase: await failedPayoutCount(client, a.id) } : {}), lastUpdatedBy: sub } as any);
   return liftHold;

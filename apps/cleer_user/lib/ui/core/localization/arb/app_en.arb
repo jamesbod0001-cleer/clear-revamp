@@ -9283,5 +9283,4277 @@
         "type": "int"
       }
     }
+  },
+  "flowListen": "Listen",
+  "flowStop": "Stop",
+  "flowPidgin": "Pidgin",
+  "flowEnglish": "English",
+  "svcTradeBarber": "Barber",
+  "svcTradeHair": "Hair",
+  "svcTradeTailor": "Tailor",
+  "svcTradeMakeup": "Make-up",
+  "svcTradeMechanic": "Mechanic",
+  "svcTradeOther": "Other",
+  "svcWorkTitle": "Your work",
+  "svcWorkListen": "What work do you do? Tap one picture, or tap the microphone and just say it.",
+  "svcNext": "Next",
+  "svcDone": "Done",
+  "svcSave": "Save",
+  "svcWorkQuestion": "What work do you do?",
+  "svcWorkTapOne": "Tap one picture.",
+  "svcJustSayIt": "Or just say it",
+  "svcSayYourWork": "Tap and say your work",
+  "svcSayYourWorkHint": "“I be barber for Ikeja”. English, Pidgin, Yorùbá, Hausa or Igbo.",
+  "svcHeardNoTrade": "We heard “{heard}”. Tap the picture that fits your work.",
+  "@svcHeardNoTrade": {
+    "placeholders": {
+      "heard": {
+        "type": "String"
+      }
+    }
+  },
+  "svcHeardTrade": "We heard “{heard}”, so we picked {trade}. Tap another picture to change it.",
+  "@svcHeardTrade": {
+    "placeholders": {
+      "heard": {
+        "type": "String"
+      },
+      "trade": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPricesTitle": "Your prices",
+  "svcPricesListen": "How much do you charge? Tap the microphone and say a service and its price, like kids’ haircut, one thousand five hundred.",
+  "svcPricesQuestion": "How much do you charge?",
+  "svcPricesSub": "Say it, we write it. Add a photo of each style in your shop so customers can point.",
+  "svcNoPricesYet": "No prices yet. Say your first one below.",
+  "svcSayNextPrice": "Tap and say the next one",
+  "svcSayNextPriceHint": "“Kids’ haircut, one thousand five hundred.”",
+  "svcTypeInstead": "Type it instead",
+  "svcPricesNote": "You can change a price any time. Customers always see the price before they pay.",
+  "svcPriceAdded": "{title} added at {price}.",
+  "@svcPriceAdded": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "svcAddPrice": "Add a price",
+  "svcServiceName": "Service, like Fade",
+  "svcPriceNaira": "Price (₦)",
+  "svcPriceInvalid": "Add a name and a price of at least {min}.",
+  "@svcPriceInvalid": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPosterTitle": "Your shop poster",
+  "svcPosterListen": "Your shop poster. Print it and put it on your wall or mirror. Customers scan it with their phone camera to book and pay. They don’t need the app.",
+  "svcScanToBook": "Scan to book and pay",
+  "svcPosterShareText": "Book and pay {name} safely with Cleer: {url}",
+  "@svcPosterShareText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSendToStatus": "Send to WhatsApp status",
+  "svcPrintPoster": "Print poster",
+  "svcOpenShopFirst": "Open your shop first. Your poster takes customers to it.",
+  "svcPosterNote": "Print it and put it on your wall or mirror. Customers scan it with their phone camera: they don’t need the app.",
+  "svcPosterShared": "Shared. Check your WhatsApp status to see it.",
+  "svcSetupCardTitle": "Set up by tapping or talking",
+  "svcSetupCardText": "Pick your work, say your prices and get a poster customers scan to book and pay.",
+  "svcSetupCardStart": "Start",
+  "svcSetupCardPrices": "Your prices and shop poster",
+  "svcStateWaiting": "Waiting",
+  "svcStateConfirmed": "Confirmed",
+  "svcStateReminded": "Reminded",
+  "svcStateFinished": "Finished",
+  "svcStateDone": "Paid to you",
+  "svcPaid": "Paid",
+  "svcNotPaid": "Not paid",
+  "svcTodayTag": "Today",
+  "svcAskToPayFirst": "{name} hasn’t paid. Ask them to pay before you start.",
+  "@svcAskToPayFirst": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcTodayTitle": "Today",
+  "svcTodayListen": "Money waiting for you today: {amount}, from {count, plural, =1{1 customer} other{{count} customers}}. A green tick means the money is already held safely. No tick? Ask them to pay before you start.",
+  "@svcTodayListen": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcIsHereStart": "{name} is here · start",
+  "@svcIsHereStart": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcWalkedIn": "Someone walked in",
+  "svcMoneyWaitingToday": "Money waiting for you today",
+  "svcCustomers": "{count, plural, =1{customer} other{customers}}",
+  "@svcCustomers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcNoCustomersToday": "No customers booked for today yet. Share your booking link or poster.",
+  "svcTickNote": "Green tick means the money is already held safely. No tick? Ask them to pay before you start.",
+  "svcFinishedTitle": "Finished?",
+  "svcFinishedListen": "Finished with {name}? Tap Get my {amount}. {name} is asked to confirm. If they don’t report a problem, the money comes to you by itself.",
+  "@svcFinishedListen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcGetMyMoney": "Get my {amount}",
+  "@svcGetMyMoney": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcFinishedWith": "Finished with {name}?",
+  "@svcFinishedWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcAlreadyPaid": "This money has already been sent to you.",
+  "svcFinishedSent": "Done. {name} has been asked to confirm. The money comes to you when they do, or by itself when their time to check ends.",
+  "@svcFinishedSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcFinishedHow": "Tap below when the work is done. {name} gets a message to say it went well.",
+  "@svcFinishedHow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcFinishedAuto": "No answer, no problem: if {name} doesn’t report a problem, the money comes to you by itself when their time to check ends.",
+  "@svcFinishedAuto": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcDidntCome": "{name} didn’t come?",
+  "@svcDidntCome": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoShowHow": "From {minutes} minutes after the booking time you can claim {percent}% of the price for a no-show, from the booking’s page. Cleer decides if the customer disagrees.",
+  "@svcNoShowHow": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "svcOpenBooking": "Open the booking",
+  "svcBookingsTitle": "Bookings",
+  "svcBookingsListen": "Your bookings: {count, plural, =0{none yet} =1{1 booking} other{{count} bookings}}.",
+  "@svcBookingsListen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcShareBookingLink": "Share my booking link",
+  "svcBookingLinkText": "Book and pay {name} safely with Cleer: {url}",
+  "@svcBookingLinkText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "svcWindowToday": "Today",
+  "svcWindowWeek": "This week",
+  "svcWindowAll": "All",
+  "svcNoBookings": "No bookings here yet.",
+  "svcBookingHeld": "{name} · {amount} held safely",
+  "@svcBookingHeld": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBookingNotPaid": "{name} · not paid yet",
+  "@svcBookingNotPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcRemindDayBefore": "Remind customers the day before",
+  "svcRemindDayBeforeSub": "By text and WhatsApp",
+  "svcNoShowKeep": "Keep {percent}% for a no-show",
+  "@svcNoShowKeep": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "svcNoShowKeepSub": "You can claim it {minutes} minutes after the booking time. The customer agrees to this when booking.",
+  "@svcNoShowKeepSub": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "svcNoShowDecided": "If the customer disagrees, Cleer looks at what happened and decides.",
+  "svcMoneyTitle": "My money",
+  "svcMoneyListen": "You made {today} today and {week} this week.",
+  "@svcMoneyListen": {
+    "placeholders": {
+      "today": {
+        "type": "String"
+      },
+      "week": {
+        "type": "String"
+      }
+    }
+  },
+  "svcMadeToday": "You made today",
+  "svcThisWeekLine": "This week {amount} · {count, plural, =1{1 customer} other{{count} customers}}",
+  "@svcThisWeekLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcSentToBank": "Sent to your bank",
+  "svcNothingSentYet": "Nothing sent yet.",
+  "svcSentTo": "{bank} · {day}, {time}",
+  "@svcSentTo": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStillHeld": "Still held safely",
+  "svcStillHeldSub": "{count, plural, =0{Nothing waiting} =1{1 customer hasn’t finished} other{{count} customers haven’t finished}}",
+  "@svcStillHeldSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcThisWeek": "This week",
+  "svcMon": "Mon",
+  "svcTue": "Tue",
+  "svcWed": "Wed",
+  "svcThu": "Thu",
+  "svcFri": "Fri",
+  "svcSat": "Sat",
+  "svcSun": "Sun",
+  "svcMoneyNote": "Your money goes to your bank by itself when each job is finished. Nothing to press.",
+  "svcPickStyle": "1 · Pick a style",
+  "svcPickTime": "2 · Pick a time",
+  "svcBookPayNote": "You pay {amount} now. It is held safely and {seller} is paid when the work is done. If {seller} can’t take you, you get it all back.",
+  "@svcBookPayNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "svcJustWalkIn": "Just walk in, pay there",
+  "svcWalkInNote": "Come when {seller} is open and scan the poster in the shop to pay safely.",
+  "@svcWalkInNote": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoAppNeeded": "No app needed",
+  "svcBookAndPay": "Book and pay {amount}",
+  "@svcBookAndPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPreviewOnly": "This is a preview. Customers book and pay on your real shop page.",
+  "svcSeeWhatCustomersSee": "See what customers see",
+  "svcKindCake": "Cake",
+  "svcKindOwambe": "Owambe food",
+  "svcKindAsoEbi": "Aso-ebi sewing",
+  "svcKindMakeup": "Make-up, gele",
+  "svcKindPhoto": "Photo, video",
+  "svcKindEntertainment": "DJ, MC, band",
+  "svcKindRentals": "Chairs, canopy",
+  "svcKindHair": "Hair, barbing",
+  "svcKindOther": "Something else",
+  "svcInParts": "{count, plural, =1{In 1 part} other{In {count} parts}}",
+  "@svcInParts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcYouChoose": "You choose",
+  "svcPercentDeposit": "{percent}% deposit",
+  "@svcPercentDeposit": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "svcNewOrder": "New order",
+  "svcKindListen": "What is the order for? Tap one. We fill in the usual deposit, and you can change it.",
+  "svcKindQuestion": "What is the order for?",
+  "svcKindSub": "We fill in the usual deposit. You can change it.",
+  "svcDepositWhy": "A deposit shows the customer is serious. It stops no-shows and pays for your materials.",
+  "svcTheCustomer": "the customer",
+  "svcOrderFor": "{kind} for {name}",
+  "@svcOrderFor": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPreviewSent": "This is a preview: nothing was sent to {name}. Here is what you see once they pay.",
+  "@svcPreviewSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcOrderDescription": "{what} · for {name}",
+  "@svcOrderDescription": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStageDeposit": "Deposit",
+  "svcStageBalance": "Balance",
+  "svcAddBankFirst": "Add the bank account you want to be paid into first, in Profile.",
+  "svcProblemPrice": "Enter the price.",
+  "svcProblemPercent": "The deposit must be between {low}% and {high}% of the price.",
+  "@svcProblemPercent": {
+    "placeholders": {
+      "low": {
+        "type": "int"
+      },
+      "high": {
+        "type": "int"
+      }
+    }
+  },
+  "svcProblemDay": "Pick the collection day. It must be after today.",
+  "svcProblemStartDays": "You can start up to {days} days before collection.",
+  "@svcProblemStartDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "svcProblemTooLate": "The start day would be today or earlier. Pick a later collection day or fewer days.",
+  "svcSetupListenEmpty": "Enter the price and the collection day, then choose the deposit.",
+  "svcSetupListen": "Deposit now {deposit}. Balance when they collect {balance}. You can start on {day}.",
+  "@svcSetupListen": {
+    "placeholders": {
+      "deposit": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSendTo": "Send to {name}",
+  "@svcSendTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCustomer": "Customer",
+  "svcCustomerName": "Customer’s name",
+  "svcCustomerPhone": "Customer’s phone (optional)",
+  "svcWhatAndPrice": "{kind} and price",
+  "@svcWhatAndPrice": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "svcWhatExactly": "What exactly, like 3 tiers, red velvet",
+  "svcPickCollectionDay": "Collection day",
+  "svcHowMuchDeposit": "How much deposit?",
+  "svcOther": "Other",
+  "svcDepositNow": "Deposit now",
+  "svcDepositNowSub": "Shows {name} is serious. Held safely until you start.",
+  "@svcDepositNowSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBalanceOnCollect": "Balance when they collect",
+  "svcBalanceOnCollectSub": "Held safely until they have it.",
+  "svcTotal": "Total",
+  "svcStartDaysQuestion": "How many days before collection do you start?",
+  "svcDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@svcDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcStartExplain": "From {day}, tap “I have started” and the {deposit} deposit is released to you so you can buy what you need. Before that day, {name} can still cancel and get it all back.",
+  "@svcStartExplain": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "deposit": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcEarlyStartNote": "Need the deposit earlier for a big order? Sellers with a trust score of {score} or more can start up to {days} days before.",
+  "@svcEarlyStartNote": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "svcTheSeller": "the seller",
+  "svcReadyOn": "Ready for collection {day}",
+  "@svcReadyOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReadyOnAt": "Ready for collection {day}, {time}",
+  "@svcReadyOnAt": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBuyerDepositSub": "Books your date. Released to {name} from {day}, when they start.",
+  "@svcBuyerDepositSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBuyerBalanceSub": "Held safely until you collect.",
+  "svcTermsAgreedNow": "The deposit terms, agreed now",
+  "svcCancelBefore": "Cancel before {day}:",
+  "@svcCancelBefore": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelBeforeText": "you can get all {amount} back.",
+  "@svcCancelBeforeText": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelFrom": "From {day}:",
+  "@svcCancelFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelFromText": "{name} has started, so the {deposit} deposit is theirs if you cancel.",
+  "@svcCancelFromText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "deposit": {
+        "type": "String"
+      }
+    }
+  },
+  "svcIfNotDelivered": "If {name} doesn’t deliver:",
+  "@svcIfNotDelivered": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcIfNotDeliveredText": "report it in the app. Money that is still held is not released while Cleer checks.",
+  "svcNeedToCancel": "I need to cancel this order",
+  "svcOpenOrder": "Open the order: deposit, dates and what to do next",
+  "svcOrderTitle": "Order",
+  "svcNotADepositOrder": "This deal has no deposit terms.",
+  "svcSharePayLink": "Share the payment link",
+  "svcPayLinkText": "{name}, pay the deposit safely here: {url}",
+  "@svcPayLinkText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "svcIHaveStarted": "I have started",
+  "svcHandedOver": "Handed over · get my {amount}",
+  "@svcHandedOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcOrderListen": "{name}’s order. Deposit {deposit}. You can start on {day}.",
+  "@svcOrderListen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "deposit": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcMessage": "Message {name} · add a photo",
+  "@svcMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPaidDeposit": "{name} paid",
+  "@svcPaidDeposit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPaidDepositSub": "They are serious. Their date is booked.",
+  "svcWaitingToPay": "Waiting for {name} to pay",
+  "@svcWaitingToPay": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcWaitingToPaySub": "Share the payment link. Their date is booked once they pay.",
+  "svcLateText": "It is past the collection time. See what you can do.",
+  "svcWhatCanIDo": "What can I do?",
+  "svcDepositReleased": "Released to you.",
+  "svcDepositComes": "Yours from {day}, when you tap “I have started”.",
+  "@svcDepositComes": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcYours": "Yours",
+  "svcHeld": "Held safely",
+  "svcBalanceHeldSub": "Held until {name} collects.",
+  "@svcBalanceHeldSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcWhatHappensWhen": "What happens when",
+  "svcStartOn": "{day} · start",
+  "@svcStartOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStartOnSub": "Tap “I have started”. The {deposit} is released when {name} confirms, or by itself after {hours} hours with no reply.",
+  "@svcStartOnSub": {
+    "placeholders": {
+      "deposit": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "svcRemindOn": "{day} · remind {name}",
+  "@svcRemindOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcRemindOnSub": "To collect on time. Send a message from the chat.",
+  "svcCollectionOn": "{day} · collection",
+  "@svcCollectionOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCollectionOnAt": "{day}, {time} · collection",
+  "@svcCollectionOnAt": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCollectionOnSub": "Hand it over to {name}. The {balance} balance is released when they confirm.",
+  "@svcCollectionOnSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStartedSent": "Done. {name} has been told you started and is asked to confirm the deposit.",
+  "@svcStartedSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStartFrom": "You can tap “I have started” from {day}.",
+  "@svcStartFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelTitle": "Cancel the order",
+  "svcCancelListen": "If you cancel now, {back} comes back to you and the seller keeps {keeps}.",
+  "@svcCancelListen": {
+    "placeholders": {
+      "back": {
+        "type": "String"
+      },
+      "keeps": {
+        "type": "String"
+      }
+    }
+  },
+  "svcKeepMyOrder": "Keep my order",
+  "svcCancelAnyway": "Cancel anyway",
+  "svcYouAreBuyer": "You’re the buyer",
+  "svcCancelQuestion": "Cancel the {item}?",
+  "@svcCancelQuestion": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelStartedSub": "Today is {today}. {name} started on {start}, so under the terms you agreed they keep the deposit.",
+  "@svcCancelStartedSub": {
+    "placeholders": {
+      "today": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelNotStartedSub": "Today is {today}. {name} starts on {start}, so under the terms you agreed you can get it all back.",
+  "@svcCancelNotStartedSub": {
+    "placeholders": {
+      "today": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "svcYouPaid": "You paid",
+  "svcBackToYou": "Back to you",
+  "svcSellerKeeps": "{name} keeps",
+  "@svcSellerKeeps": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoLongerOwe": "Balance you no longer owe",
+  "svcInsteadOfCancelling": "Instead of cancelling",
+  "svcAskMoveDate": "Ask to move the date",
+  "svcAskMoveDateSub": "{name} can say yes or no.",
+  "@svcAskMoveDateSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSendSomeoneElse": "Send someone else to collect",
+  "svcSendSomeoneElseSub": "Give them the order code #{code}. Tap to copy it.",
+  "@svcSendSomeoneElseSub": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCodeCopied": "Order code #{code} copied.",
+  "@svcCodeCopied": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelHow": "Cancelling sends {name} a request. If they don’t agree, Cleer looks at the terms you both agreed and decides.",
+  "@svcCancelHow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoShowListen": "{name} hasn’t collected. Message them. Keep the order open until {time}; after that you can close it.",
+  "@svcNoShowListen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSheCame": "They came · get the balance",
+  "svcCloseOrder": "Close the order",
+  "svcNotCollected": "{name} hasn’t collected",
+  "@svcNotCollected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNotCollectedSub": "It’s {hours} hours past the time. Here is what you can do.",
+  "@svcNotCollectedSub": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "svcHandedSent": "Done. {name} is asked to confirm, and the balance is released when they do.",
+  "@svcHandedSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReachOut": "Message or call {name}",
+  "@svcReachOut": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReachOutSub": "From the order’s chat.",
+  "svcDepositIsYours": "The deposit is yours",
+  "svcDepositInBank": "{amount} has already been released to you.",
+  "@svcDepositInBank": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcDepositUnderTerms": "Under the terms, the {amount} deposit is yours once you had started.",
+  "@svcDepositUnderTerms": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcHoldUntil": "Keep the order open until {time}",
+  "@svcHoldUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcHoldUntilSub": "If {name} comes, hand it over and the {balance} balance is released when they confirm.",
+  "@svcHoldUntilSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCloseOrderNote": "After {time}, close the order: you keep the {deposit} deposit and {name} gets the {balance} balance back. You can sell or share what you made.",
+  "@svcCloseOrderNote": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "deposit": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "svcMadeToOrder": "Made-to-order work",
+  "svcTakeDeposit": "Take a deposit so you know they are serious",
+  "svcTakeDepositSub": "Cake, make-up, photos, rentals and more",
+  "svcWhenIStart": "When I start",
+  "svcWhenApproves": "When the customer approves",
+  "svcOnADate": "On a date",
+  "svcReleasedWhenStart": "Yours when you start the work",
+  "svcReleasedWhenApproves": "Yours when {name} approves this stage",
+  "@svcReleasedWhenApproves": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReleasedFrom": "Yours from {day}",
+  "@svcReleasedFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBust": "Bust",
+  "svcWaist": "Waist",
+  "svcHip": "Hip",
+  "svcLength": "Length",
+  "svcEditStage": "Edit stage",
+  "svcWhatIsStage": "What is this stage?",
+  "svcWhenReleased": "When the money becomes yours",
+  "svcStageDue": "Done by {day}",
+  "@svcStageDue": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSaveStage": "Save stage",
+  "svcPartDeposit": "Deposit · books your date",
+  "svcPartShopping": "Food shopping",
+  "svcPartBalance": "Balance after the party",
+  "svcTailorStart": "Cutting the fabric",
+  "svcTailorFitting": "First fitting",
+  "svcTailorCollect": "Ready to collect",
+  "svcQuoteMaterials": "Deposit for materials",
+  "svcQuoteWorkDone": "Work done",
+  "svcProblemStages": "Every stage needs a name and an amount.",
+  "svcProblemEventDay": "Pick an event day far enough away for the three parts.",
+  "svcProblemStageDay": "A stage day is before today. Pick a later day.",
+  "svcProblemSum": "The stages add up to {sum}, but the price is {total}.",
+  "@svcProblemSum": {
+    "placeholders": {
+      "sum": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNewQuote": "New quote",
+  "svcQuoteListen": "A job for {total}, paid in {count, plural, =1{one stage} other{{count} stages}}.",
+  "@svcQuoteListen": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcSendQuote": "Send the quote",
+  "svcStyleSheWants": "The style they want",
+  "svcJob": "The job",
+  "svcStyleHint": "e.g. Off-shoulder mermaid gown",
+  "svcEventHint": "e.g. Food for 200 guests",
+  "svcJobHint": "e.g. Paint a 3-bedroom flat",
+  "svcMaterials": "Materials",
+  "svcLabour": "Labour",
+  "svcTotalPrice": "Total price",
+  "svcEventDay": "Pick the event day",
+  "svcReadyBy": "Pick the ready day",
+  "svcEventOn": "Event on {day}",
+  "@svcEventOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReadyOnDay": "Ready on {day}",
+  "@svcReadyOnDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPaidInStages": "{total}, paid stage by stage",
+  "@svcPaidInStages": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "svcAddStage": "Add a stage",
+  "svcQuoteNote": "When the customer accepts, the whole {total} is paid and held safely, then released to you stage by stage. A dispute freezes only the open stage.",
+  "@svcQuoteNote": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "svcIfCustomerCancels": "If the customer cancels",
+  "svcBefore": "Before {day}",
+  "@svcBefore": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcAllBackExcept": "All back to them, you keep {amount}",
+  "@svcAllBackExcept": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBetween": "{from} to {to}",
+  "@svcBetween": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "svcYouKeep": "You keep {amount}",
+  "@svcYouKeep": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcFrom": "From {day}",
+  "@svcFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSameTermsSeen": "{name} sees these same terms before paying.",
+  "@svcSameTermsSeen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcJobPayLinkText": "{name}, pay for the job safely here. The money is released stage by stage: {url}",
+  "@svcJobPayLinkText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStageDoneAsk": "{stage} done · ask {name} to confirm",
+  "@svcStageDoneAsk": {
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcEventTitle": "Event #{code}",
+  "@svcEventTitle": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "svcJobListen": "{name}'s job for {total}, in {count, plural, =1{one stage} other{{count} stages}}.",
+  "@svcJobListen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcRemindAboutNext": "Remind {name} about the next part",
+  "@svcRemindAboutNext": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcYouAreSeller": "You are the seller",
+  "svcEventSub": "For {name} · {day} · {total}",
+  "@svcEventSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "svcMoneyStepByStep": "{total}, released step by step",
+  "@svcMoneyStepByStep": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReadyByNote": "Ready on {day} for {name}.",
+  "@svcReadyByNote": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStageAsked": "We asked {name} to confirm. If they say nothing in {hours} hours, the stage becomes yours.",
+  "@svcStageAsked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "svcStageFrom": "You can mark this stage done from {day}.",
+  "@svcStageFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcDisputeFreezes": "If there is a problem, only the open stage is held. The stages already paid stay yours.",
+  "svcStagePaidToYou": "Paid to you",
+  "svcStageWaitingFor": "Waiting for {name} to confirm",
+  "@svcStageWaitingFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStageDisputed": "On hold while the problem is sorted",
+  "svcHeldDot": "Held safely ·",
+  "svcStageDisputedPill": "On hold",
+  "svcAsked": "Asked",
+  "svcJobInStages": "A job in stages",
+  "svcJobInStagesSub": "Sewing paid at each fitting or stage",
+  "svcPartyEvent": "A party or event",
+  "svcPartyEventSub": "Paid in three parts before the day",
+  "svcQuoteJob": "Quote a bigger job",
+  "svcQuoteJobSub": "Materials and labour, paid stage by stage",
+  "svcVoiceNoteTitle": "Run it by voice note",
+  "svcVoiceNoteListen": "Say the job in one voice note: the customer's name, the work, the price and the ready day.",
+  "svcHeardListen": "I heard: {line}. Is that right?",
+  "@svcHeardListen": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "svcHeardYes": "Yes, set it up",
+  "svcHeardAgain": "No, I'll say it again",
+  "svcVoiceNoteHeading": "Say the job, we fill it in",
+  "svcVoiceNoteSub": "The customer's name, the work, the price and the ready day. You check everything before it is sent.",
+  "svcVoiceNoteButton": "Tap and say the job",
+  "svcVoiceNoteHint": "e.g. \"Ngozi, dress, twenty-five thousand, ready Saturday\"",
+  "svcIHeard": "I heard:",
+  "svcIsThatRight": "Is that right?",
+  "svcHeardNote": "Next you see the job in stages. Nothing goes to the customer until you send it.",
+  "svcHelpTitle": "Help",
+  "svcHelpListen": "Talk to a person at Cleer. It's free, and we speak your language. Cleer will never ask for your PIN, password or a code.",
+  "svcTalkToPerson": "Talk to a person",
+  "svcTalkToPersonSub": "Free. We speak your language.",
+  "svcHelpChat": "Chat with Cleer",
+  "svcHelpChatSub": "Ask for a person any time",
+  "svcAskCallMe": "Ask Cleer to call me",
+  "svcAskCallMeSub": "A person calls you back",
+  "svcWeWillCall": "We'll call you shortly",
+  "svcSendVoiceNote": "Send a voice note",
+  "svcSendVoiceNoteSub": "Say the job, and we set it up for you to check",
+  "svcSetUpForYou": "Someone can set it up for you",
+  "svcSetUpForYouSub": "A Cleer agent, or a person you trust, can add your prices and photos. Your money and bank stay in your name only.",
+  "svcAskAgent": "Ask a Cleer agent",
+  "svcAskAgentSub": "We call you and add your prices and photos with you",
+  "svcTrustedPerson": "Add a person you trust",
+  "svcTrustedPersonSub": "They can add prices and photos only, never move money",
+  "svcNeverAskPin": "Cleer will never ask for your PIN, password or a code on a call.",
+  "svcGetHelp": "Get help from a person",
+  "svcOrVoiceNote": "Or run it by voice note",
+  "sellArtHeld": "Money held until you get it",
+  "sellArtPaySecurely": "Pay securely via Cleer",
+  "sellArtScanOrType": "Scan, or type code {code}",
+  "@sellArtScanOrType": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBandAtRisk": "At risk · {min}–{max}",
+  "@sellBandAtRisk": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBandBuilding": "Building · {min}–{max}",
+  "@sellBandBuilding": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBandExcellent": "Excellent · {min}–{max}",
+  "@sellBandExcellent": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBandGood": "Good · {min}–{max}",
+  "@sellBandGood": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBandNew": "New account",
+  "sellBuyerIdVerified": "ID verified",
+  "sellBuyerLivePhoto": "See the seller’s live photo",
+  "sellBuyerLivePhotoTaken": "Taken {when} with Cleer’s code",
+  "@sellBuyerLivePhotoTaken": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBuyerNo": "No, different name",
+  "sellBuyerPaidOwnName": "Paid only to their own name",
+  "sellBuyerPhotoChecked": "Item photo checked",
+  "sellBuyerSales": "{count} sales",
+  "@sellBuyerSales": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBuyerSameSeller": "Is this the seller you saw?",
+  "sellBuyerSameSellerSub": "The name on the video or picture should match the name above.",
+  "sellBuyerSince": "on Cleer since {year}",
+  "@sellBuyerSince": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBuyerTrust": "Trust {score} · {word}",
+  "@sellBuyerTrust": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      },
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBuyerYes": "Yes, same seller",
+  "sellBuyerYouArePaying": "YOU ARE PAYING",
+  "sellChannelCode": "Typed pay code",
+  "sellChannelLink": "Shared link",
+  "sellChannelPicture": "Picture and flyer QR",
+  "sellChannelQr": "Scanned QR code",
+  "sellChannelStatus": "WhatsApp status",
+  "sellChannelVideo": "Video",
+  "sellChannelVideoCode": "Video · code {code}",
+  "@sellChannelVideoCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellChannelWebsite": "Website button",
+  "sellCodeCompleted": "{count} completed",
+  "@sellCodeCompleted": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellCodeContinue": "Continue to pay",
+  "sellCodeFind": "Find this code",
+  "sellCodeFound": "Code found · check this is what you saw",
+  "sellCodeHeading": "Got a pay code?",
+  "sellCodeNoSignUp": "No sign-up needed",
+  "sellCodeNotFound": "We couldn’t find that code. Check the letters and numbers on the advert and try again.",
+  "sellCodeScanSub": "Point your camera at the picture or screen",
+  "sellCodeScanTitle": "Scan a QR code instead",
+  "sellCodeSub": "Type the code from the video, picture or flyer.",
+  "sellCodeTitle": "Pay with a code",
+  "sellDetailCleerCollects": "You don’t chase payment or ask for an address. Cleer collects both and pays you when the buyer confirms.",
+  "sellDetailCopyAlert": "We found {count} of your product photos on another seller’s pay code and paused it.",
+  "@sellDetailCopyAlert": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellDetailHeld": "Being held now",
+  "sellDetailInReview": "Cleer is checking this pay code. Nobody can pay into it until it passes.",
+  "sellDetailKitSub": "Button, picture, video and print",
+  "sellDetailNotOpen": "This pay code isn’t open yet. Finish the checks so buyers can pay.",
+  "sellDetailOrders": "{count, plural, =1{1 order} other{{count} orders}}",
+  "@sellDetailOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellDetailPaidThrough": "Paid through this link",
+  "sellDetailPaused": "This pay code is paused while Cleer looks at buyer reports. Nobody can pay into it right now.",
+  "sellDetailPreviewSub": "The page buyers open from your link",
+  "sellDetailProduct": "product",
+  "sellDetailReceived": "Money received",
+  "sellDetailRejected": "Cleer stopped this pay code. Buyers can’t pay into it.",
+  "sellDetailSeeChecks": "See the checks",
+  "sellDetailSeeWhat": "See what happened",
+  "sellDetailShareSub": "Send the link with your post or chat",
+  "sellDetailWhereFrom": "Where your sales came from",
+  "sellGuardBankDone": "Money can only be paid to {name}",
+  "@sellGuardBankDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardBankMissing": "Add a bank account in your own name",
+  "sellGuardBankNotYours": "This account isn’t in your verified name ({name}). Add one that is.",
+  "@sellGuardBankNotYours": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardBankTitle": "Your bank account is in your name",
+  "sellGuardBuyersSeePhoto": "Buyers can see this photo on your checkout page.",
+  "sellGuardBuyersWhoPaidThem": "Buyers who paid them",
+  "sellGuardCodeChanges": "Changes every time, so an old or copied picture won’t pass.",
+  "sellGuardCopiedBody": "We found {count} of your product photos on another seller’s pay code and paused it before anyone paid.",
+  "@sellGuardCopiedBody": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardCopiedHeading": "Someone used your pictures with their own code",
+  "sellGuardCopiedTitle": "Copied advert",
+  "sellGuardCreateHeading": "Turn on Pay via Cleer",
+  "sellGuardCreateIntro": "Before a button, QR or pay code goes live, Cleer checks it is really yours to sell.",
+  "sellGuardCreateTitle": "Turn on pay code",
+  "sellGuardDo1Body": "If they can’t show it, the code is removed.",
+  "sellGuardDo1Title": "We ask them for a live photo of the item",
+  "sellGuardDo2Body": "And their ID can’t open another one.",
+  "sellGuardDo2Title": "Repeat copying closes their account",
+  "sellGuardDo3Body": "A copy is flagged the moment it’s uploaded.",
+  "sellGuardDo3Title": "Your photos are now marked as yours",
+  "sellGuardIdDone": "NIN matched to a live selfie",
+  "sellGuardIdMissing": "Verify your NIN with a live selfie",
+  "sellGuardIdTitle": "Your identity is verified",
+  "sellGuardLimitsHeading": "Pay code limits",
+  "sellGuardLimitsSub": "How much one buyer can pay into a code, by the seller’s score.",
+  "sellGuardLimitsTitle": "Limits",
+  "sellGuardLiveBody": "Buyers can pay into this code now. Money is held safely until they confirm delivery.",
+  "sellGuardLiveNow": "Your pay code is live",
+  "sellGuardLiveTitle": "Pay code is live",
+  "sellGuardLookCopies": "The same pictures aren’t already used by another seller",
+  "sellGuardLookPhoto": "The live photo shows this item and today’s code",
+  "sellGuardLookPrice": "The price is in the normal range for this item",
+  "sellGuardLookReports": "Your account has no open scam reports",
+  "sellGuardMyScore": "See my trust score",
+  "sellGuardNoGallery": "No photos from your gallery, the internet or a screenshot.",
+  "sellGuardNone": "None",
+  "sellGuardNotMyPhotos": "These aren’t my photos",
+  "sellGuardNotOpenShort": "Not open yet",
+  "sellGuardNotOpenYet": "Until then the button shows “Not open yet” and nobody can pay into it.",
+  "sellGuardNothingToDo": "Nothing for you to do. Your sales and your score are not affected.",
+  "sellGuardOpenKit": "Add it where you sell",
+  "sellGuardOverLimit": "At your score one buyer can pay up to {amount} into a code. Lower the price or build your score first.",
+  "@sellGuardOverLimit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardPausedUnderReview": "Paused · under review",
+  "sellGuardPhotoDone": "Photo taken. Cleer is checking it.",
+  "sellGuardPhotoTitle": "Live photo of the item",
+  "sellGuardPhotoWhyNew": "Needed for your first pay codes",
+  "sellGuardPhotoWhyPrice": "Needed because the price is over {amount}",
+  "@sellGuardPhotoWhyPrice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardProofHeading": "Live photo",
+  "sellGuardProofIntro": "Show the item with today’s code beside it. The photo must be taken now, inside Cleer.",
+  "sellGuardProofTitle": "Live photo",
+  "sellGuardRetake": "Retake",
+  "sellGuardReviewHeading": "Cleer is checking this pay code",
+  "sellGuardReviewHours": "Usually under {hours} hour, between {opens}:00 and {closes}:00",
+  "@sellGuardReviewHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "opens": {
+        "type": "String"
+      },
+      "closes": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardReviewScreenTitle": "Being checked",
+  "sellGuardReviewSub": "It goes live as soon as it passes, usually in under {hours} hour. We’ll let you know.",
+  "@sellGuardReviewSub": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardReviewTitle": "Cleer looks at it",
+  "sellGuardScoreTooLow": "Your trust score is too low to open pay codes right now.",
+  "sellGuardSeeLimits": "See limits",
+  "sellGuardSeeOtherLinks": "See my other links",
+  "sellGuardStillWorking": "{code} · Still working",
+  "@sellGuardStillWorking": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardStoppedBody": "Cleer couldn’t confirm this item is yours to sell, so buyers can’t pay into this code.",
+  "sellGuardStoppedTitle": "This pay code was stopped",
+  "sellGuardStraightAway": "Cheaper items from sellers with a Good or Excellent score go live straight away.",
+  "sellGuardTakePhoto": "Take the live photo",
+  "sellGuardTheirCode": "Their code",
+  "sellGuardTurnOn": "Turn on",
+  "sellGuardUsePhoto": "Use this photo",
+  "sellGuardWhatCleerDoes": "What Cleer does",
+  "sellGuardWhatWeLookAt": "What we look at",
+  "sellGuardWriteCode": "Write this on paper and put it next to the item",
+  "sellGuardYourCode": "Your code",
+  "sellKitAds": "Facebook and Instagram ads",
+  "sellKitAdsSub": "Your link as the ad’s “Shop now” button",
+  "sellKitCodeCopied": "Pay code copied",
+  "sellKitHeading": "Add Pay via Cleer",
+  "sellKitIntro": "Put this button wherever you sell. Buyers tap it, pay on Cleer, and the money is held safely until they confirm delivery.",
+  "sellKitNotOpen": "This pay code isn’t open yet. You can get the kit ready, but buyers can’t pay until the checks pass.",
+  "sellKitPayCode": "Pay code, for videos and voice",
+  "sellKitPayCodeSub": "Buyers type it at {site}",
+  "@sellKitPayCodeSub": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "sellKitPicture": "A picture or flyer",
+  "sellKitPictureSub": "Button and QR code on your product photo",
+  "sellKitPrint": "Flyers, packaging and your shop counter",
+  "sellKitPrintSub": "Print the QR code",
+  "sellKitTitle": "Pay via Cleer",
+  "sellKitTurnOn": "Finish the checks",
+  "sellKitVideo": "A video",
+  "sellKitVideoSub": "End card, corner sticker and a pay code to say aloud",
+  "sellKitWebsite": "Your website or online store",
+  "sellKitWebsiteSub": "Button code for WordPress, Shopify, Wix…",
+  "sellKitWhere": "Where are you putting it?",
+  "sellLimitAccount": "Account limit",
+  "sellLimitAlways": "Always, for everyone",
+  "sellLimitAlways1": "Money is held until the buyer confirms: a scammer can’t cash out a sale they never deliver",
+  "sellLimitAlways2": "Payouts go only to a bank account in the seller’s verified name",
+  "sellLimitAlways3": "{count} reports pause a code until a person has looked",
+  "@sellLimitAlways3": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellLimitAlways4": "Electronics, cars and other high-risk items get a second check",
+  "sellLimitCantCreate": "Can’t create pay codes.",
+  "sellLimitEveryChecked": "Every code is checked.",
+  "sellLimitOff": "Off",
+  "sellLimitPhotoAlways": "Live photo always.",
+  "sellLimitPhotoOver": "Live photo over {amount}.",
+  "@sellLimitPhotoOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellLimitYou": " · you",
+  "sellNotOpenBody": "Cleer is still checking this seller’s pay code. Nobody can pay into it yet, so please don’t pay another way.",
+  "sellNotOpenHeading": "Not open yet",
+  "sellPausedAlreadyPaidBody": "Your money is still held and has not gone to the seller. We’ll let you know when the check is done, usually within a day.",
+  "sellPausedAlreadyPaidTitle": "If you already paid through Cleer",
+  "sellPausedBody": "Cleer is checking it after a report. You can’t pay into it right now.",
+  "sellPausedDontPayOther": "If the seller asks you to pay another way instead, such as a bank transfer or a different link, don’t. That is the scam.",
+  "sellPausedFindOther": "Find this item from another seller",
+  "sellPausedHeading": "This pay code is paused",
+  "sellPausedTellMe": "Tell me when it’s checked",
+  "sellPausedTellMeSub": "We’ll tell you",
+  "sellPausedTitle": "Paused",
+  "sellPausedWatching": "We’ll tell you when it’s checked",
+  "sellPausedWatchingSub": "Look in your activity for the result",
+  "sellPayCodeLine": "Pay code {code}",
+  "@sellPayCodeLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPhotosAdd": "Add photos",
+  "sellPhotosCopied": "These photos are already on another seller’s pay code. Cleer has paused this code and will look at it.",
+  "sellPhotosHeading": "Product photos",
+  "sellPhotosNone": "No photos yet. Photos you add are marked as yours, so a copy is flagged the moment it’s uploaded.",
+  "sellPhotosSaved": "Photos saved",
+  "sellPhotosSub": "Buyers see these on your checkout page.",
+  "sellPhotosTitle": "Photos",
+  "sellPictureCopiedSafe": "If a picture is copied by someone else, the QR and code still pay only you. Buyers always see your name and trust score before paying.",
+  "sellPictureOwnPhoto": "Use my own photo",
+  "sellPictureSave": "Save picture",
+  "sellPictureSaved": "Saved to your photos",
+  "sellPictureShowCode": "Show the pay code",
+  "sellPictureShowCodeSub": "For people who see it on another phone",
+  "sellPictureShowPrice": "Show the price",
+  "sellPictureShowPriceSub": "Updates if you change the price",
+  "sellPictureShowQr": "Show the QR code",
+  "sellPictureShowQrSub": "Buyers scan it straight from the picture",
+  "sellPictureSize": "Size",
+  "sellPictureTitle": "On a picture",
+  "sellQrBody": "Point your camera at the code on the picture, flyer, video or shop counter. We check the code is a real Cleer code before you pay.",
+  "sellQrHeading": "Scan a Cleer code",
+  "sellQrNotCleer": "That isn’t a Cleer link. Don’t pay through it.",
+  "sellQrOpen": "Open this link",
+  "sellQrPasteLabel": "Paste the link your camera found",
+  "sellQrStep1": "Open your phone’s camera",
+  "sellQrStep1Sub": "Point it at the QR code and tap the link that appears",
+  "sellQrStep2": "Check the address",
+  "sellQrStep2Sub": "A real Cleer code opens {site}",
+  "@sellQrStep2Sub": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "sellQrTitle": "Scan a pay code",
+  "sellQrTypeInstead": "Type the code instead",
+  "sellQrWeCheck": "We check the code is a real Cleer code before you pay.",
+  "sellSizeFlyer": "Flyer A5",
+  "sellSizeSquare": "Square post",
+  "sellSizeStatus": "WhatsApp status",
+  "sellSizeStory": "Story",
+  "sellStop1Body": "Check the name and the code again.",
+  "sellStop1Title": "Go back to the advert",
+  "sellStop2Body": "A real seller can send it in seconds.",
+  "sellStop2Title": "Ask the seller for their own Cleer link",
+  "sellStop3Body": "After {count} reports we pause the code while we look.",
+  "@sellStop3Body": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellStop3Title": "Report the advert",
+  "sellStopBody": "The seller on the advert and the seller on this code are different people. That is how copied adverts steal money.",
+  "sellStopHeading": "Stop. Don’t pay yet",
+  "sellStopNotCharged": "You have not been charged.",
+  "sellStopReport": "Report this advert",
+  "sellStopReported": "Thanks. Cleer will look at this advert.",
+  "sellStopSawLabel": "The name you saw on the advert",
+  "sellStopThisCodePays": "This code pays",
+  "sellStopTitle": "Names don’t match",
+  "sellStopTypedWrong": "I typed the code wrong, try again",
+  "sellStopWhatToDo": "What to do",
+  "sellTrustAtRisk": "At risk",
+  "sellTrustBuilding": "Building",
+  "sellTrustExcellent": "Excellent",
+  "sellTrustGood": "Good",
+  "sellVideoCaption": "Pay safely with Cleer 🔒 Your money is held until you get your order: {link}",
+  "@sellVideoCaption": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "sellVideoCaptionTitle": "Caption",
+  "sellVideoCodeLine": "Code {code} · link in bio",
+  "@sellVideoCodeLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellVideoCopyCaption": "Copy caption",
+  "sellVideoCorner": "Corner sticker with QR",
+  "sellVideoCornerSub": "Stays on screen for the whole video",
+  "sellVideoDownload": "Download stickers",
+  "sellVideoEndCard": "End card · last 3 seconds",
+  "sellVideoEndCardSub": "Big button, price and pay code",
+  "sellVideoNoButtons": "Video apps don’t allow buttons inside a video, so the code and QR do the job. The same code works in your bio link.",
+  "sellVideoSay": "“Pay with Cleer, code {spoken}. Your money is held until you get it.”",
+  "@sellVideoSay": {
+    "placeholders": {
+      "spoken": {
+        "type": "String"
+      }
+    }
+  },
+  "sellVideoSayIt": "Say it",
+  "sellVideoTitle": "In a video",
+  "sellVideoWhatToAdd": "What to add",
+  "sellComingAuto": "{title} · pays automatically",
+  "@sellComingAuto": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "sellComingConfirm": "{title} · after the buyer confirms",
+  "@sellComingConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "sellComingEmpty": "Nothing is on its way yet. Money shows here once a buyer pays into a deal.",
+  "sellComingFrom": "{count, plural, =1{from 1 deal} other{from {count} deals}}",
+  "@sellComingFrom": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellComingNext7": "Coming in the next 7 days",
+  "sellComingNoDate": "When the buyer confirms",
+  "sellComingNote": "Amounts are what reaches you after fees. Dates move if a buyer raises a problem.",
+  "sellComingStage": "{title} · {stage}",
+  "@sellComingStage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "sellComingTitle": "Money coming",
+  "sellComingToday": "Today · {date}",
+  "@sellComingToday": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyAtPickup": "Paid at pickup ({pct})",
+  "@sellEarlyAtPickup": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyLostDispute": "You lost a dispute in the last {days} days",
+  "@sellEarlyLostDispute": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyNotYet": "Early payout isn’t switched on yet. This shows where you stand.",
+  "sellEarlyOff": "Early payout opens at a trust score of {min}, with no lost disputes in the last {days} days.",
+  "@sellEarlyOff": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyOnDeal": "On your {amount} deal",
+  "@sellEarlyOnDeal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyQualify": "You qualify for early payout",
+  "sellEarlyRest": "Paid when the buyer confirms",
+  "sellEarlyRule1": "Only for deals sent with a Cleer courier, so the pickup is recorded.",
+  "sellEarlyRule2": "Up to {cap} per deal.",
+  "@sellEarlyRule2": {
+    "placeholders": {
+      "cap": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyRule3": "If the buyer wins a dispute, the early part comes out of your next payouts.",
+  "sellEarlyRules": "How it works",
+  "sellEarlyScoreLow": "You need a trust score of {min} or more",
+  "@sellEarlyScoreLow": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlySub": "Sellers with a strong record can get part of a delivery deal paid when the courier picks it up.",
+  "sellEarlyTitle": "Early payout",
+  "sellEarlyTotal": "Total",
+  "sellEarlyTrust": "Your trust score is {score}",
+  "@sellEarlyTrust": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "sellNotYet": "Not yet",
+  "sellPaidAfterCheck": "After the buyer checks it",
+  "sellPaidAfterCheckSub": "The buyer pays now. You get paid when they confirm, or automatically {hours} hours after delivery.",
+  "@sellPaidAfterCheckSub": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPaidAfterCheckTag": "Most common",
+  "sellPaidAtDoor": "At the door",
+  "sellPaidAtDoorSub": "The buyer pays the rider when the item arrives. Cleer holds it safely and pays you once it’s handed over.",
+  "sellPaidAtDoorTag": "For buyers who won’t pay first",
+  "sellPaidComingSub": "What will reach your bank, and when",
+  "sellPaidDeposit": "Deposit first",
+  "sellPaidDepositSub": "Take part of the price now to secure the order. The rest is held safely until delivery.",
+  "sellPaidDepositTag": "For made-to-order items",
+  "sellPaidEarlySub": "Part of your money at pickup, if you qualify",
+  "sellPaidHeading": "When do you want to be paid?",
+  "sellPaidNotYetNote": "This way of getting paid isn’t open yet. Use “After the buyer checks it” for now.",
+  "sellPaidStages": "In stages",
+  "sellPaidStagesSub": "Split a big job into parts. Each part is paid when it’s done.",
+  "sellPaidStagesTag": "For services and big jobs",
+  "sellPaidStart": "Start a deal this way",
+  "sellPaidSub": "Pick how a buyer’s money reaches you. Cleer holds it safely until the condition is met.",
+  "sellPaidTitle": "Getting paid",
+  "sellPayoutAmount": "Amount",
+  "sellPayoutAskedRecently": "You asked us to try again recently. You can try again in a few hours.",
+  "sellPayoutBody": "We tried to send {amount} to {bank} ••{last4}. The money is still held safely for you.",
+  "@sellPayoutBody": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      },
+      "last4": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPayoutDeal": "Deal {code}",
+  "@sellPayoutDeal": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPayoutHeading": "Your bank didn’t accept the payout",
+  "sellPayoutNextTry": "Next try",
+  "sellPayoutNotFailed": "This payout is on its way. Nothing needs you.",
+  "sellPayoutOwnName": "Payouts only go to accounts in your name, {name}",
+  "@sellPayoutOwnName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPayoutReason": "Reason",
+  "sellPayoutRetryAt": "We’ll try again {when}",
+  "@sellPayoutRetryAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPayoutRetrying": "Trying the payout again",
+  "sellPayoutTitle": "Payout failed",
+  "sellPayoutTryAgain": "Try again",
+  "sellPayoutTrying": "We’ll keep trying automatically. You can also move it to another account.",
+  "sellPayoutWaitingForYou": "Waiting for you",
+  "sellPayoutYourBank": "your bank",
+  "sellPaidHubSub": "When and how money reaches you",
+  "sellBringAdverts": "Add Pay via Cleer to my adverts",
+  "sellBringAdvertsSub": "Website, pictures and videos",
+  "sellBringClear": "Clear",
+  "sellBringCustomers": "Customers",
+  "sellBringDone": "Done",
+  "sellBringEarnAgain": "They buy from you again",
+  "sellBringEarnAgainValue": "Counts toward your level",
+  "sellBringEarnFirst": "Each new buyer’s first payment",
+  "sellBringEarnFirstValue": "{count, plural, =1{1 fee-free sale} other{{count} fee-free sales}}",
+  "@sellBringEarnFirstValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringEarnMilestone": "Every {count} new buyers",
+  "@sellBringEarnMilestone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringEarnMilestoneValue": "{count} fee-free sales + a Top seller ribbon",
+  "@sellBringEarnMilestoneValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringEarnTitle": "What you earn",
+  "sellBringFair": "A buyer counts once they complete a deal, not when they sign up. That keeps it fair and stops fake sign-ups.",
+  "sellBringGuestNoSend": "In Look around nothing is sent. Sign up to tell your customers.",
+  "sellBringLinkAdded": "Your shop link is added to the end for each customer.",
+  "sellBringMessage": "Hello! It’s {store}. You can now order and pay me safely with Cleer. Your money is held safely until you get what you paid for. Tap to see my prices:",
+  "@sellBringMessage": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringNeverMessages": "Cleer never messages your customers itself and doesn’t keep your contact list. Send to people who know you: bulk messages to strangers get numbers blocked.",
+  "sellBringNewBuyer": "New buyer",
+  "sellBringNewBuyers": "New buyers who paid through your links",
+  "sellBringNext": "{count, plural, =1{1 more and your next {free} sales have no Cleer fee} other{{count} more and your next {free} sales have no Cleer fee}}",
+  "@sellBringNext": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "free": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringNoCustomers": "Your customers show here once someone has bought from you or started an order.",
+  "sellBringNoResults": "Nobody told yet. Tell your customers and you’ll see here who opened your shop and who paid.",
+  "sellBringNoWhatsApp": "We couldn’t open WhatsApp on this phone.",
+  "sellBringNotYet": "Rewards aren’t switched on yet. Buyers you bring now are counted, and the fee-free sales will be added when rewards start.",
+  "sellBringNothingToSend": "Everyone you picked was told in the last 30 days.",
+  "sellBringNudge": "Nudge",
+  "sellBringNudgeMessage": "Hello again! It’s {store}. Just checking you saw my shop on Cleer:",
+  "@sellBringNudgeMessage": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringNudgeOnce": "A nudge can be sent once. We never let a seller message the same person again and again.",
+  "sellBringOpenWhatsApp": "Open WhatsApp",
+  "sellBringOpened": "opened",
+  "sellBringOpenedWhatsApp": "Opened",
+  "sellBringOrderedOnce": "Ordered once",
+  "sellBringOrderedTimes": "Ordered {count} times",
+  "@sellBringOrderedTimes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringPaid": "paid",
+  "sellBringPaySafely": "Pay safely with Cleer",
+  "sellBringPickSomeone": "Pick who to tell",
+  "sellBringPoster": "Print my shop poster",
+  "sellBringPosterSub": "Scan to pay, for walk-in customers",
+  "sellBringPreviewFrom": "Chat with {store} · WhatsApp",
+  "@sellBringPreviewFrom": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringPreviewSub": "A WhatsApp message from you, with your shop’s card.",
+  "sellBringPreviewTitle": "What your customer gets",
+  "sellBringPreviewWhy": "It comes from someone they already know, which is why they open it.",
+  "sellBringResultsSub": "Which customers opened it, and who paid",
+  "sellBringResultsTitle": "Who came",
+  "sellBringReturning": "Returning",
+  "sellBringRowNewSub": "New to Cleer · counts for your reward",
+  "sellBringRowOpened": "{name} opened your shop",
+  "@sellBringRowOpened": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringRowOpenedSub": "Hasn’t ordered yet",
+  "sellBringRowPaid": "{name} paid {amount}",
+  "@sellBringRowPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringRowReturningSub": "Already on Cleer",
+  "sellBringRowSent": "{name} hasn’t opened it",
+  "@sellBringRowSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringSeeWhatTheyGet": "See what they get",
+  "sellBringSelectAll": "Select all",
+  "sellBringSendHeading": "{count, plural, =1{1 message ready} other{{count} messages ready}}",
+  "@sellBringSendHeading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringSendSub": "Tap each name, then pick that person in WhatsApp. Each message has its own link, so you can see who opened it.",
+  "sellBringSendTitle": "Send on WhatsApp",
+  "sellBringSendTo": "{count, plural, =1{Send to 1 customer on WhatsApp} other{Send to {count} customers on WhatsApp}}",
+  "@sellBringSendTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringStartedOrder": "Started an order, didn’t pay",
+  "sellBringSub": "Tell the people who already buy from you that they can pay you safely with Cleer. New buyers who pay through your links count toward rewards.",
+  "sellBringTellHeadingSub": "Pick who to tell. It goes from your own WhatsApp, in your name.",
+  "sellBringTellSub": "One message to the people who already buy from you",
+  "sellBringTellTitle": "Tell my customers",
+  "sellBringTitle": "Bring your customers",
+  "sellBringTold": "told",
+  "sellBringToldDaysAgo": "{days, plural, =0{Told today} =1{Told yesterday} other{Told {days} days ago}}",
+  "@sellBringToldDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringToward": "{toward} of {milestone} new buyers",
+  "@sellBringToward": {
+    "placeholders": {
+      "toward": {
+        "type": "int"
+      },
+      "milestone": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringTowardFree": "Toward {count} fee-free sales",
+  "@sellBringTowardFree": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringTrustLine": "Trust {score} · pay safely with Cleer",
+  "@sellBringTrustLine": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringYourMessage": "Your message",
+  "sellBringHubSub": "Rewards for new buyers",
+  "sellCustRepeat": "Bought more than once",
+  "sellCustQuiet": "Haven’t bought in 90 days",
+  "sellCustOrdersLast": "{count} orders · last on {date}",
+  "@sellCustOrdersLast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sellCustLastOrder": "Last order {date}",
+  "@sellCustLastOrder": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sellCustBringBack": "Bring buyers back",
+  "sellFeeTitle": "What Cleer costs",
+  "sellFeeSub": "One fee on a deal, shown before anyone pays. Nothing else is taken.",
+  "sellFeeFirstDeals": "{count, plural, =1{Your first deal} other{Your first {count} deals}}",
+  "@sellFeeFirstDeals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellFeeFirstDealsSub": "So you can try it with nothing to lose",
+  "sellFeeSmallDeals": "Small deals, under {amount}",
+  "@sellFeeSmallDeals": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellFeeSmallDealsSub": "Haircuts, small orders, deposits",
+  "sellFeeEverythingElse": "Everything else",
+  "sellFeeEveryDeal": "Every deal",
+  "sellFeeCap": "Never more than {amount} on one deal",
+  "@sellFeeCap": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellFeeNoCap": "Of the deal amount. The buyer, the seller or both can pay it",
+  "sellFeePayouts": "Paying out to your bank",
+  "sellFeePayoutsSub": "Any Nigerian bank or wallet",
+  "sellFeePayoutsCharge": "The bank’s transfer charge, from {low} to {high}",
+  "@sellFeePayoutsCharge": {
+    "placeholders": {
+      "low": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "sellFeeBankCharge": "Bank charge",
+  "sellFeeFree": "Free",
+  "sellFeePaysFor": "What the fee pays for",
+  "sellFeePays1": "Holding the money safely until the deal is done",
+  "sellFeePays2": "A person who decides disputes on the evidence",
+  "sellFeePays3": "Delivery codes, rider updates and tracking",
+  "sellFeePays4": "Works when the other person has no Cleer account, on any bank",
+  "sellFeeCashback": "Cashback as you complete deals: up to {pct} of fees back at Gold level.",
+  "@sellFeeCashback": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "sellFeeWhoPays": "You choose who pays the fee when you set up a deal: the buyer, you, or half each.",
+  "sellFeeSeePlan": "What Cleer costs",
+  "sellFeeSeePlanSub": "The fee, what’s free, and what it pays for",
+  "sellLocTitle": "Where buyers find your shop",
+  "sellLocSub": "Choose your shop’s area and how far away buyers can see your items.",
+  "sellLocArea": "Shop area",
+  "sellLocAreaHint": "For example Computer Village, Ikeja",
+  "sellLocShowItems": "Show my items to buyers",
+  "sellLocWithin": "Within {km} km",
+  "@sellLocWithin": {
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "sellLocAllCity": "All of my city",
+  "sellLocWithinSub": "Buyers more than {km} km from your shop won’t see your items in Find.",
+  "@sellLocWithinSub": {
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "sellLocAllCitySub": "Buyers anywhere in your city or state can find your items.",
+  "sellLocInFind": "Show my shop in Find",
+  "sellLocInFindSub": "Buyers nearby see your in-stock items",
+  "sellLocPickup": "Offer pickup at my shop",
+  "sellLocPickupSub": "Buyers can collect instead of delivery",
+  "sellLocPrivate": "Cleer only keeps your shop’s rough area (about 1 km), never your exact address, and never shows it to buyers.",
+  "sellLocSave": "Save",
+  "sellLocSaved": "Saved. Buyers will find your shop this way.",
+  "sellLocPickupPill": "Pickup at the shop",
+  "sellAutoShopRules": "Shop rules",
+  "sellAutoAccept": "Accept orders from my shop",
+  "sellAutoAcceptSub": "In-stock items at my listed price",
+  "sellAutoAlwaysOn": "Always on",
+  "sellAutoCourier": "Book a courier when it’s paid",
+  "sellAutoCourierSub": "The cheapest courier that delivers on time",
+  "sellAutoSoldOut": "Pause items when stock is zero",
+  "sellAutoSoldOutSub": "Hides the item instead of showing it sold out",
+  "sellShareTitle": "Share my badge",
+  "sellShareSub": "Put your Cleer badge where you already sell. It always opens your live page, so it can’t be faked with a screenshot.",
+  "sellShareStickers": "Story and shop stickers",
+  "sellShareStickersSub": "Save your badge as a picture or sticker",
+  "sellShareBio": "Add the link to my Instagram bio",
+  "sellShareBioSub": "One link: my badge, shop and prices",
+  "sellShareBioText": "🔒 Pay me safely with Cleer · {link}",
+  "@sellShareBioText": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "sellShareStatus": "Post to my WhatsApp status",
+  "sellShareStatusSub": "Goes out with the link to your live page",
+  "sellShareStatusDone": "Ready to post",
+  "sellShareStatusText": "{store} · pay me safely with Cleer. Your money is held safely until you get your order: {link}",
+  "@sellShareStatusText": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "sellShareWebsite": "Put a “Pay via Cleer” button on my website",
+  "sellShareWebsiteSub": "Pick a link, then copy the button code",
+  "sellSharePrint": "Print stickers for my shop and packaging",
+  "sellSharePrintSub": "With my QR code",
+  "sellShareLive": "Your score on the badge updates by itself. If it drops, the badge changes too.",
+  "sellShareOpen": "Share my badge",
+  "xtraAddrYourAddressAbroad": "Your address abroad",
+  "xtraAddrWhichCountry": "Which country is it going to?",
+  "xtraAddrWhichCountrySub": "The address form changes to match how addresses are written there, so the courier accepts it first time.",
+  "xtraAddrSearchCountries": "Search countries",
+  "xtraAddrNoMatch": "No country by that name.",
+  "xtraAddrCantFind": "Can’t find your country? DHL, UPS and FedEx don’t all deliver everywhere. We only show countries a carrier can price.",
+  "xtraAddrHintUs": "State and ZIP code",
+  "xtraAddrHintCa": "Province and postal code",
+  "xtraAddrHintAe": "Emirate, area and building · no postcode",
+  "xtraAddrHintGh": "Region and GhanaPostGPS digital address",
+  "xtraAddrHintDe": "House number after the street · PLZ",
+  "xtraAddrHintPostcode": "Street, town and postcode",
+  "xtraAddrHintNoPostcode": "Street and town · no postcode",
+  "xtraAddrStreetOptional": "Street (optional)",
+  "xtraAddrStreetAndHouse": "Street and house (if you have one)",
+  "xtraAddrAptSuiteUnit": "Apartment, suite or unit (optional)",
+  "xtraAddrUnitOrApartment": "Unit or apartment (optional)",
+  "xtraAddrLine2": "Address line 2 (optional)",
+  "xtraAddrHouseNumber": "House number",
+  "xtraAddrBuilding": "Building or villa",
+  "xtraAddrFlat": "Flat or office",
+  "xtraAddrArea": "Area or community",
+  "xtraAddrState": "State",
+  "xtraAddrProvince": "Province",
+  "xtraAddrEmirate": "Emirate",
+  "xtraAddrRegion": "Region",
+  "xtraAddrCity": "City",
+  "xtraAddrZip": "ZIP code",
+  "xtraAddrPostalCode": "Postal code",
+  "xtraAddrPlz": "PLZ",
+  "xtraAddrGhDigital": "GhanaPostGPS digital address",
+  "xtraAddrGhDigitalHelp": "Find it in the GhanaPostGPS app",
+  "xtraAddrGhDigitalInvalid": "Write it like GA-183-8164.",
+  "xtraAddrLandmark": "Nearest landmark",
+  "xtraAddrFiveDigits": "5 digits",
+  "xtraAddrLikeA1a": "Like A1A 1A1",
+  "xtraAddrZipFormat": "Enter the 5-digit ZIP code.",
+  "xtraAddrZipWrongState": "That ZIP code is not in the state you chose.",
+  "xtraAddrPostalFormat": "Enter the postal code like A1A 1A1.",
+  "xtraAddrPostalWrongProvince": "That postal code is not in the province you chose.",
+  "xtraAddrPlzFormat": "Enter the 5-digit PLZ.",
+  "xtraAddrPostcodeFormat": "Check the postcode.",
+  "xtraAddrUsNote": "US addresses need a state and a 5-digit ZIP code. We check the ZIP matches the state before you continue.",
+  "xtraAddrCaNote": "Canadian postal codes go letter-number-letter, space, number-letter-number. We add the space for you.",
+  "xtraAddrAeNote": "The UAE has no postcodes, so there is no postcode box. The courier phones before delivery: make sure this number is on.",
+  "xtraAddrGhNote": "Like Nigeria, many streets have no numbers. The digital address and a landmark are what the courier uses.",
+  "xtraAddrDeNote": "In Germany the house number comes after the street name, and the 5-digit PLZ comes before the town.",
+  "xtraAbroadTitle": "Buying from abroad",
+  "xtraAbroadSub": "Pay from anywhere and let someone you trust receive and check it for you.",
+  "xtraAbroadHowItWorks": "How it works from abroad",
+  "xtraAbroadStep1Title": "You pay · money held safely",
+  "xtraAbroadStep1Body": "From anywhere. Naira transfer, or a foreign card converted at checkout.",
+  "xtraAbroadStep2Title": "The seller delivers to your person",
+  "xtraAbroadStep2Body": "Their own rider, a partner courier, or in person. Nobody can hand it over without their code.",
+  "xtraAbroadStep3Title": "They check it, then give the code",
+  "xtraAbroadStep3Body": "WhatsApp link, no app needed. Their photos count as evidence.",
+  "xtraAbroadStep4Title": "Seller paid",
+  "xtraAbroadStep4Body": "Only after the check passes.",
+  "xtraAbroadTimes": "Deadlines show in Lagos time and your local time. It is {lagos} in Lagos now.",
+  "@xtraAbroadTimes": {
+    "placeholders": {
+      "lagos": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAbroadIdNotice": "To buy over {amount} you need to verify your NIN or BVN.",
+  "@xtraAbroadIdNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAbroadProtectSub": "The checks at every step when you buy from abroad",
+  "xtraAbroadStart": "Start a deal",
+  "xtraAbroadAddTrusted": "Add a trusted person",
+  "xtraAbroadSampleDeal": "Preview: see how a deal shipped abroad looks, step by step.",
+  "xtraAbroadSampleOpen": "Open the sample",
+  "xtraAbroadLoadFailed": "We couldn’t load this deal. Check your connection and try again.",
+  "xtraProtectPageTitle": "Abroad · how it stays honest",
+  "xtraProtectTitle": "How this stays honest",
+  "xtraProtectSub": "The same rules for both of you, shown to both of you.",
+  "xtraProtectSellerCant": "A seller can’t",
+  "xtraProtectSeller1": "Be paid before it is marked delivered and the buyer’s {hours} hours to check it pass",
+  "@xtraProtectSeller1": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraProtectSeller2": "Use a made-up tracking number: Cleer checks it is a real DHL, UPS or FedEx number and links it to the carrier’s own page",
+  "xtraProtectSeller3": "Have the money sent to a bank account that isn’t in their verified name",
+  "xtraProtectSeller4": "Swap the item after the packing photos: they are kept in the deal as evidence",
+  "xtraProtectBuyerCant": "A buyer can’t",
+  "xtraProtectBuyer1": "Claim it never arrived when the carrier’s record shows it delivered and signed for",
+  "xtraProtectBuyer2": "Reverse the card payment quietly: Cleer is told of every chargeback on a held payment",
+  "xtraProtectBuyer3": "Report a problem after the {hours} hours to check it, or after the {coolOff} hours that follow a release",
+  "@xtraProtectBuyer3": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "coolOff": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraProtectNobody": "Nobody, not even Cleer staff, will",
+  "xtraProtectNobody1": "Ask you to pay outside Cleer, pay customs duty in a chat, or share a PIN or code",
+  "xtraProtectOutcome": "If it never arrives, the money stays held and you can ask for it back. If it arrives wrong or faulty, it stays held while Cleer decides.",
+  "xtraProtectStart": "Start a deal from abroad",
+  "xtraCleerHoldsIt": "Cleer holds it",
+  "xtraBothTimes": "{local} yours · {lagos} Lagos",
+  "@xtraBothTimes": {
+    "placeholders": {
+      "local": {
+        "type": "String"
+      },
+      "lagos": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraProofTitle": "Abroad · packing proof",
+  "xtraProofHeading": "{seller} has packed your item",
+  "@xtraProofHeading": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraProofSub": "Taken inside Cleer and stamped with the time, so they can’t be swapped later. They are evidence for both of you.",
+  "xtraProofNone": "{seller} hasn’t added packing photos yet. You’ll see them here before the parcel leaves.",
+  "@xtraProofNone": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraProofPhotos": "Packing photos",
+  "xtraProofVideo": "Packing video",
+  "xtraProofTaken": "Taken",
+  "xtraProofPlace": "Place",
+  "xtraProofPlaceRecorded": "Location recorded with the photos",
+  "xtraProofPlaceNone": "No location was shared",
+  "xtraProofFingerprint": "Fingerprint",
+  "xtraProofHeld": "{amount} is held safely. {seller} can see it but can’t touch it.",
+  "@xtraProofHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraProofSayNow": "Something looks different from what you agreed? Say so now, before it leaves Nigeria. It is much easier to fix.",
+  "xtraProofLooksRight": "Looks right",
+  "xtraProofNotAgreed": "This isn’t what we agreed",
+  "xtraTrackTitle": "Abroad · tracking",
+  "xtraTrackWaybill": "{carrier} · waybill {number}",
+  "@xtraTrackWaybill": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrackNotShipped": "{seller} hasn’t handed it to the carrier yet. Each step shows here as it is recorded.",
+  "@xtraTrackNotShipped": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrackEveryStep": "Every step, and who recorded it",
+  "xtraTrackZones": "Yours · Lagos",
+  "xtraTrackHeld": "{amount} stays held until it arrives and you’ve checked it.",
+  "@xtraTrackHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrackAtCustoms": "Parcel held at customs?",
+  "xtraTrackSeeProof": "Packing photos and video",
+  "xtraTrackOnCarrier": "Track on {carrier}",
+  "@xtraTrackOnCarrier": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTheCarrier": "the carrier",
+  "xtraStepPaid": "Paid · held safely",
+  "xtraStepPacked": "Packed, with photos and video",
+  "xtraStepHanded": "Handed to {carrier}",
+  "@xtraStepHanded": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraStepScan": "Carrier update",
+  "xtraStepCustoms": "Customs in {country} · duty, if any, is paid here",
+  "@xtraStepCustoms": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraStepDelivered": "Delivered to you",
+  "xtraStepCheck": "You check it · {hours} hours",
+  "@xtraStepCheck": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraUntil": "until",
+  "xtraByCleer": "Cleer",
+  "xtraBySeller": "Seller, inside Cleer",
+  "xtraByCarrier": "Carrier scan",
+  "xtraByYou": "You",
+  "xtraByHanded": "Tracking number checked and recorded by Cleer",
+  "xtraByCustoms": "Carrier · the receiver pays any duty",
+  "xtraCarrierTitle": "The carrier’s tracking page",
+  "xtraCarrierHeading": "{carrier}’s own tracking page",
+  "@xtraCarrierHeading": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCarrierSub": "It opens in your browser.",
+  "xtraCarrierWaybill": "Waybill",
+  "xtraCarrierStatus": "Last update",
+  "xtraCarrierOnTheWay": "On the way to {country}",
+  "@xtraCarrierOnTheWay": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCarrierNotYet": "Not handed to the carrier yet",
+  "xtraCarrierRunBy": "This page is run by {carrier}, not by Cleer. Every step Cleer records stays inside your deal too.",
+  "@xtraCarrierRunBy": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCarrierScam": "Cleer never asks you to pay customs or delivery fees through a link in a text. If you get one, check it first.",
+  "xtraCarrierOpen": "Open {carrier}’s page",
+  "@xtraCarrierOpen": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraBackToCleer": "Back to Cleer",
+  "xtraCustomsTitle": "Abroad · held at customs",
+  "xtraCustomsHeading": "Is your parcel at customs in {country}?",
+  "@xtraCustomsHeading": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsSub": "Import duty is paid by the receiver on arrival. {carrier} will text or email you the amount and a way to pay.",
+  "@xtraCustomsSub": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsWhatToDo": "What to do",
+  "xtraCustomsStep1Title": "Wait for {carrier}’s message",
+  "@xtraCustomsStep1Title": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsStep1Body": "It comes from {carrier}, to the phone and email you gave.",
+  "@xtraCustomsStep1Body": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsStep2Title": "Pay the duty on {carrier}’s own site",
+  "@xtraCustomsStep2Title": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsStep2Body": "Check the tracking number matches yours.",
+  "xtraCustomsStep3Title": "{carrier} delivers it",
+  "@xtraCustomsStep3Title": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsStep3Body": "Usually soon after the duty is paid.",
+  "xtraCustomsScam": "Cleer never collects customs duty. If anyone asks you to pay duty through a chat, a transfer or a gift card, it’s a scam.",
+  "xtraCustomsHeld": "Your {amount} stays held while it waits. The seller is not paid.",
+  "@xtraCustomsHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsSellerSees": "{seller} sees: “The parcel is at customs in {country}. The buyer pays any duty. Nothing for you to do.”",
+  "@xtraCustomsSellerSees": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraCustomsAskedToPay": "I got a message asking me to pay",
+  "xtraSellerCheckTitle": "Check the seller",
+  "xtraSellerCheckOpen": "Check this seller",
+  "xtraSellerCheckContinue": "Looks good, continue",
+  "xtraSellerSince": "Member since {month}",
+  "@xtraSellerSince": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraSellerIdOk": "Identity verified",
+  "xtraSellerIdOkSub": "NIN or BVN checked against a live selfie",
+  "xtraSellerIdNo": "Identity not verified yet",
+  "xtraSellerIdNoSub": "Keep the deal small until they verify",
+  "xtraSellerBusiness": "Registered business",
+  "xtraSellerBusinessSub": "CAC record checked",
+  "xtraSellerPayoutLocked": "Payouts go only to their own name",
+  "xtraSellerPayoutLockedSub": "Cleer sends the money only to a bank account in their verified name",
+  "xtraSellerDeals": "{count} completed deals",
+  "@xtraSellerDeals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraSellerDealsRated": "{count} completed deals · ★ {stars}",
+  "@xtraSellerDealsRated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "stars": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraSellerDisputesLost": "{count} disputes lost",
+  "@xtraSellerDisputesLost": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraSellerProofTitle": "Ask for a live proof photo",
+  "xtraSellerProofBody": "The seller photographs the item next to today’s code {code}, taken inside Cleer so it can’t be an old or copied picture.",
+  "@xtraSellerProofBody": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraSellerSampleCode": "7KQ2",
+  "xtraSellerProofRequest": "Request proof photo",
+  "xtraSellerProofRequested": "Proof photo requested",
+  "xtraSellerNeverOutside": "Cleer can’t protect you if you pay this seller any other way. Never send money to a personal account.",
+  "xtraBandExcellent": "Excellent",
+  "xtraBandGood": "Good",
+  "xtraBandBuilding": "Building",
+  "xtraBandAtRisk": "At risk",
+  "xtraBandExcellentMeaning": "A strong record. Buyers see it on your deals and your shop.",
+  "xtraBandGoodMeaning": "A good record. Keep finishing deals on time to reach Excellent.",
+  "xtraBandBuildingMeaning": "New, or recovering. Every deal finished on time adds to it.",
+  "xtraBandAtRiskMeaning": "Recent lost disputes or cancellations. Buyers see a warning before they pay you.",
+  "xtraBandNewMeaning": "No history yet. No history is not bad history.",
+  "xtraBandRange": "{band} · {from}–{to}",
+  "@xtraBandRange": {
+    "placeholders": {
+      "band": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraBandsTitle": "What the colours mean",
+  "xtraBandsColourNote": "Colour is never the only sign: every score also shows its number, a word and an icon, so it reads the same for people who can’t tell red from green.",
+  "xtraTrustPill": "Trust {score} · {band}",
+  "@xtraTrustPill": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      },
+      "band": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustUpWeek": "▲ {points} this week",
+  "@xtraTrustUpWeek": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustDownWeek": "▼ {points} this week",
+  "@xtraTrustDownWeek": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustUpMonth": "▲ {points} this month",
+  "@xtraTrustUpMonth": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustDownMonth": "▼ {points} this month",
+  "@xtraTrustDownMonth": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustWas": "was {band}",
+  "@xtraTrustWas": {
+    "placeholders": {
+      "band": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustWhatChanged": "What changed it",
+  "xtraTrustGetBack": "How to get back to {band}",
+  "@xtraTrustGetBack": {
+    "placeholders": {
+      "band": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraTrustTip1": "Finish your next deals on time",
+  "xtraTrustTip1Body": "Each one adds to your score.",
+  "xtraTrustTip2": "Reply to buyers within a day",
+  "xtraTrustTip2Body": "Slow replies pull the score down.",
+  "xtraTrustTip3": "Add a packing photo every time",
+  "xtraTrustTip3Body": "It also wins disputes.",
+  "xtraTrustReviewPrompt": "Think a change is wrong? Ask for a review and a person looks at it.",
+  "xtraTrustAskReview": "Ask for a review",
+  "xtraTrustReviewTitle": "Ask for a review",
+  "xtraTrustReviewBody": "A person at Cleer looks at your recent score changes and replies in your support chat.",
+  "xtraTrustReviewHint": "What do you think is wrong? (optional)",
+  "xtraTrustReviewSend": "Send for review",
+  "xtraTrustReviewSent": "Sent. A person will reply in your support chat.",
+  "xtraLangTitle": "Language and read aloud",
+  "xtraLangHeading": "Language",
+  "xtraReadAloud": "Read important screens aloud",
+  "xtraReadAloudSub": "Amounts, deadlines and what to do next",
+  "xtraBigText": "Bigger text and buttons",
+  "xtraBigTextSub": "Easier to read in sunlight",
+  "xtraLangListenNote": "Not sure what a screen means? Tap Listen at the top of the screen to hear it.",
+  "xtraLangSave": "Save",
+  "xtraLangSaved": "Saved",
+  "xtraLangListen": "Language and reading. Choose your language, turn on read aloud, or make text bigger.",
+  "xtraOfflineTitle": "You’re offline",
+  "xtraOfflineRelease": "You can’t release money while offline. Nothing has moved. Reconnect to continue.",
+  "xtraOfflineAccept": "You can’t accept a deal while offline. Nothing has changed. Reconnect to continue.",
+  "xtraOfflinePay": "You can’t pay from here while offline. If you already sent a transfer, we’ll check it when you’re back online.",
+  "xtraTrustSeeWhy": "See why, and ask for a review",
+  "xtraAgentTitle": "Cleer agent",
+  "xtraAgentHello": "Cleer agent · {name}",
+  "@xtraAgentHello": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentExampleNote": "Agent pay and targets are examples.",
+  "xtraAgentWeekSetUp": "Sellers you set up this week",
+  "xtraAgentWeekFirstDeal": "Did a first deal",
+  "xtraAgentPaidRule": "You’re paid when a seller completes a real first deal, not when they sign up.",
+  "xtraAgentToday": "Today · {area}",
+  "@xtraAgentToday": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentVisitNew": "New set-up",
+  "xtraAgentVisitPhotos": "Add photos",
+  "xtraAgentVisitFollow": "Follow-up",
+  "xtraAgentSetUpNew": "Set up a new seller",
+  "xtraAgentSetUpNewSub": "Takes about 15 minutes",
+  "xtraAgentShowId": "Show my agent ID",
+  "xtraAgentShowIdSub": "So a seller can check you’re real",
+  "xtraAgentFollowUps": "Follow-ups",
+  "xtraAgentFollowUpsSub": "Sellers with no deal in {days} days",
+  "@xtraAgentFollowUpsSub": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraAgentNotOpen": "The Cleer agent programme isn’t open yet. Until it is, these numbers come from people who joined with your invite code.",
+  "xtraAgentNeedsInvite": "Agent IDs, set-up visits and the seller’s yes open when the programme starts.",
+  "xtraAgentSetupTitle": "{name} · set-up",
+  "@xtraAgentSetupTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentProgress": "{done} of {total} done",
+  "@xtraAgentProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraAgentStepConsent": "Seller agreed to your help",
+  "xtraAgentStepConsentSub": "With a code on their own phone",
+  "xtraAgentStepPhone": "Phone number confirmed",
+  "xtraAgentStepPhoneSub": "Code sent to the seller",
+  "xtraAgentStepIdentity": "Identity checked",
+  "xtraAgentStepIdentitySub": "NIN and selfie, done by the seller on their phone",
+  "xtraAgentStepPrices": "Prices and photos added",
+  "xtraAgentStepPricesSub": "You can add these with the seller",
+  "xtraAgentStepBank": "Bank account added",
+  "xtraAgentStepBankSub": "The seller types it. You must not.",
+  "xtraAgentStepPoster": "Poster printed and on the wall",
+  "xtraAgentStepPosterSub": "Scan to book and pay",
+  "xtraAgentStepTest": "First test deal",
+  "xtraAgentStepTestSub": "{amount}, refunded straight after",
+  "@xtraAgentStepTestSub": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentBySeller": "Seller",
+  "xtraAgentByYou": "You",
+  "xtraAgentSellerOnly": "Steps marked “Seller” only work on the seller’s own phone. That is deliberate.",
+  "xtraAgentHandBack": "Hand the phone back to the seller",
+  "xtraAgentMarkDone": "Mark done",
+  "xtraAgentSeeConsent": "See what the seller approves",
+  "xtraConsentTitle": "Agent help",
+  "xtraConsentHeading": "{agent} from Cleer wants to help you set up",
+  "@xtraConsentHeading": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCheck": "Check the name and face match the person in front of you.",
+  "xtraConsentCard": "Cleer agent · ID {id} · {area}",
+  "@xtraConsentCard": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCan": "{agent} can",
+  "@xtraConsentCan": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCant": "{agent} can’t",
+  "@xtraConsentCant": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCan1": "Add your prices and photos",
+  "xtraConsentCan2": "Print your poster and show you how it works",
+  "xtraConsentCant1": "See your money, your bank or your customers",
+  "xtraConsentCant2": "Know your PIN or password, or type them for you",
+  "xtraConsentCant3": "Ask you to pay. Set-up is free.",
+  "xtraConsentEnds": "This help ends by itself in {hours} hours, or when you tap Stop.",
+  "@xtraConsentEnds": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraConsentYes": "Yes, let {agent} help",
+  "@xtraConsentYes": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentNo": "No, I’ll do it myself",
+  "xtraConsentGiven": "{agent} can help until {time}. Tap Stop any time.",
+  "@xtraConsentGiven": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentStop": "Stop",
+  "xtraConsentStopped": "Stopped. {agent} can no longer help on your account.",
+  "@xtraConsentStopped": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentDeclined": "OK. Nothing was shared.",
+  "xtraBadgeTitle": "My agent ID",
+  "xtraBadgeChanges": "Changes every minute",
+  "xtraBadgeSeconds": "New numbers in {seconds}s",
+  "@xtraBadgeSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraBadgeHow": "How a seller checks you",
+  "xtraBadgeStep1": "They ask Cleer from their own phone",
+  "xtraBadgeStep1Sub": "In Help, never through a link you send them.",
+  "xtraBadgeStep2": "They give your ID and the 4 numbers",
+  "xtraBadgeStep2Sub": "The numbers change every minute, so a photo of this card won’t work.",
+  "xtraBadgeStep3": "They see your face and name",
+  "xtraBadgeStep3Sub": "If it’s not you, they’re told to stop and Cleer is alerted.",
+  "xtraBadgeWarn": "People will pretend to be Cleer agents. A real agent never asks for money, a PIN or a code from a text.",
+  "xtraFollowTitle": "Follow-ups",
+  "xtraFollowSub": "Sellers you set up who may need a hand.",
+  "xtraFollowMeta": "Set up {days} days ago · deals: {deals}",
+  "@xtraFollowMeta": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "deals": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraFollowNoDeal": "No deal in {days} days",
+  "@xtraFollowNoDeal": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraFollowNoPhotos": "No photos yet",
+  "xtraFollowDispute": "First dispute",
+  "xtraFollowCall": "Call",
+  "xtraFollowNone": "No one needs a follow-up right now.",
+  "xtraFollowTipsTitle": "What usually unblocks a seller",
+  "xtraFollowTip1": "Do one real sale with them, start to finish",
+  "xtraFollowTip2": "Put the poster where customers pay",
+  "xtraFollowTip3": "Help them tell their regular customers",
+  "xtraAgentEntry": "Helping sellers set up?",
+  "xtraAgentEntrySub": "Agent tools: who joined with your code, and who needs a hand",
+  "xtraAgentLoadFailed": "We couldn’t load your sellers. Check your connection and try again.",
+  "xtraFindSortBest": "Best deal",
+  "xtraFindSortCheapest": "Cheapest",
+  "xtraFindSortClosest": "Closest",
+  "xtraFindSortTopRated": "Top rated",
+  "buyRoleBuyer": "You’re the buyer",
+  "buyRoleSeller": "You’re the seller",
+  "buyMoneyTitle": "Where the money is",
+  "buyMoneyBothSee": "Both of you see this",
+  "buyMoneyYou": "{name} (you)",
+  "@buyMoneyYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "buyMoneyBuyer": "Buyer",
+  "buyMoneySeller": "Seller",
+  "buyMoneyCleer": "Cleer",
+  "buyMoneyHolds": "Holds it safely",
+  "buyLineUnpaidBuyer": "Nothing has been paid yet. Nobody pays until both sides agree.",
+  "buyLineUnpaidSeller": "Nothing has been paid yet. {buyer} pays through Cleer after you accept.",
+  "@buyLineUnpaidSeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineAcceptedBuyer": "Nothing has been paid yet. {seller} accepted, so you can pay now.",
+  "@buyLineAcceptedBuyer": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineAcceptedSeller": "Nothing has been paid yet. Don’t send anything until it says Paid · held safely.",
+  "buyLineHeldBuyer": "{amount} is held safely. {seller} can see it but can’t touch it.",
+  "@buyLineHeldBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineHeldSeller": "{amount} is held safely for you. It is released when {buyer} confirms.",
+  "@buyLineHeldSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineTravelBuyer": "{amount} stays held safely while the item travels.",
+  "@buyLineTravelBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineTravelSeller": "{amount} stays held safely for you while the item travels.",
+  "@buyLineTravelSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineCheckBuyer": "{amount} is still held. It moves only when you release it or your check time ends.",
+  "@buyLineCheckBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineCheckSeller": "{amount} is held for you. You’re paid when {buyer} releases, or when the check time ends.",
+  "@buyLineCheckSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineDisputed": "{amount} stays held safely until the problem is settled.",
+  "@buyLineDisputed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineReleasingBuyer": "You released {amount}. It is on its way to {seller}’s verified bank account.",
+  "@buyLineReleasingBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineReleasingSeller": "{amount} is on its way to your bank account, in your verified name.",
+  "@buyLineReleasingSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLinePaidBuyer": "{seller} has been paid {amount}.",
+  "@buyLinePaidBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLinePaidSeller": "{amount} was paid to your bank account.",
+  "@buyLinePaidSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineRefunded": "The money went back to the buyer’s bank.",
+  "buyLineEndedUnpaid": "Nothing was paid. The deal ended.",
+  "buyLineNothingHeld": "Nothing is held for this deal yet.",
+  "buyLineHeldShort": "{amount} is held for this deal.",
+  "@buyLineHeldShort": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineNameCheck": "{amount} received and held, pending a name check.",
+  "@buyLineNameCheck": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLinePartHeld": "{amount} received and held. The deal starts once the rest arrives.",
+  "@buyLinePartHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyMirror": "{name} sees: “{quote}”",
+  "@buyMirror": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "quote": {
+        "type": "String"
+      }
+    }
+  },
+  "buyMirrorWithButton": "{name} sees: “{quote}” with a {button} button.",
+  "@buyMirrorWithButton": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "quote": {
+        "type": "String"
+      },
+      "button": {
+        "type": "String"
+      }
+    }
+  },
+  "buyBtnAccept": "Accept",
+  "buyBtnPay": "Pay",
+  "buyBtnSendItem": "Send item",
+  "buyBtnCheckRelease": "Check and release",
+  "buySeesPayingYou": "{buyer} is paying you {amount}.",
+  "@buySeesPayingYou": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesWaitAccept": "Waiting for {seller} to accept.",
+  "@buySeesWaitAccept": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesPayNow": "{seller} accepted. Pay {amount} to start the deal.",
+  "@buySeesPayNow": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesWaitPay": "Waiting for {buyer} to pay. Don’t send anything yet.",
+  "@buySeesWaitPay": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesPaidHeldSeller": "{buyer} paid {amount}. It is held safely.",
+  "@buySeesPaidHeldSeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesPaidHeldBuyer": "You paid {amount}. It is held safely.",
+  "@buySeesPaidHeldBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesOnWaySeller": "The item is on its way. You’re paid when {buyer} confirms.",
+  "@buySeesOnWaySeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesOnWayBuyer": "Your item is on its way. Check it when it arrives.",
+  "buySeesDeliveredSeller": "Delivered. Waiting for {buyer} to check it.",
+  "@buySeesDeliveredSeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesCheckBuyer": "Check your item.",
+  "buySeesReleasedSeller": "Money is on its way. It reaches your bank account soon.",
+  "buySeesReleasedBuyer": "Paying {seller}. You released the money.",
+  "@buySeesReleasedBuyer": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesDisputed": "Cleer is looking into the problem. The money stays held.",
+  "buySeesEnded": "This deal has ended.",
+  "buyDealCode": "#{code}",
+  "@buyDealCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "buyWhatNext": "What happens next",
+  "buyTalkToCleer": "Talk to Cleer",
+  "buyIssueOpen": "See what happens",
+  "buyIssueUnderTitle": "You sent {difference} less than the total",
+  "@buyIssueUnderTitle": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueUnderBody": "We received {received} of {needed}. The deal starts once the rest arrives.",
+  "@buyIssueUnderBody": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "needed": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueUnderBodyRepay": "We received {received} of {needed}. The deal starts once the full amount is paid.",
+  "@buyIssueUnderBodyRepay": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "needed": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueUnderSellerTitle": "{buyer} has paid part of the amount",
+  "@buyIssueUnderSellerTitle": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueUnderSellerBody": "Don’t send the item until it says Paid · held safely.",
+  "buyTotalToPay": "Total to pay",
+  "buyReceived": "Received",
+  "buyStillToPay": "Still to pay",
+  "buyNeeded": "Needed",
+  "buyUnderSafeTopUp": "Your {received} is safe. If you don’t top up by {deadline} we send it back to your bank.",
+  "@buyUnderSafeTopUp": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "buyUnderSafeRefund": "Your {received} is safe. Cleer sends it back to your bank. To go on with the deal, pay the full total.",
+  "@buyUnderSafeRefund": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      }
+    }
+  },
+  "buyUnderMirror": "{buyer} has paid part of the amount. Don’t send the item until it says Paid · held safely.",
+  "@buyUnderMirror": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyPayRemaining": "Pay the remaining {difference}",
+  "@buyPayRemaining": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "buyPayFullTotal": "Pay the full {needed}",
+  "@buyPayFullTotal": {
+    "placeholders": {
+      "needed": {
+        "type": "String"
+      }
+    }
+  },
+  "buyCancelRefund": "Cancel and refund {received}",
+  "@buyCancelRefund": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueOverTitle": "You sent {difference} too much",
+  "@buyIssueOverTitle": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueOverBody": "We received {received} for a {needed} deal. The deal is paid and the extra is going back to you.",
+  "@buyIssueOverBody": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "needed": {
+        "type": "String"
+      }
+    }
+  },
+  "buyGoingBack": "Going back to your bank",
+  "buyArrives": "Arrives",
+  "buyWithinWorkingDays": "{days, plural, =1{Within 1 working day} other{Within {days} working days}}",
+  "@buyWithinWorkingDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "buyIssueNameTitle": "The transfer came from a different name",
+  "buyIssueNameBody": "We received {amount} from “{payer}”, but this account is in the name {buyer}. We hold it while we check, so stolen accounts can’t be used here.",
+  "@buyIssueNameBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "payer": {
+        "type": "String"
+      },
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueNameBodyNoPayer": "We received {amount} from an account in another name. We hold it while we check, so stolen accounts can’t be used here.",
+  "@buyIssueNameBodyNoPayer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueNameSellerTitle": "Cleer is checking this payment",
+  "buyIssueNameSellerBody": "The money is held while we check who sent it. You don’t need to do anything.",
+  "buyPayerFamily": "It’s my spouse or family",
+  "buyPayerBusiness": "It’s my business account",
+  "buyPayerUnknown": "I don’t know this sender",
+  "buyPayerUnknownNote": "If you don’t know the sender, tell us. We return it to the account it came from and nobody is charged.",
+  "buyConfirmContinue": "Confirm and continue",
+  "buyRefundToSender": "Refund it to the sender",
+  "buyPayerThanks": "Thanks. The deal carries on.",
+  "buyPayerRefunding": "We’re sending it back to the account it came from.",
+  "buyNameMirror": "Cleer is checking this payment. The money is held while we check.",
+  "buyIssueReversedTitle": "The buyer’s bank reversed this card payment",
+  "buyIssueReversedBody": "The {amount} is no longer held. Don’t send the item, or stop the delivery if you can.",
+  "@buyIssueReversedBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueReversedBuyerTitle": "Your bank reversed this payment",
+  "buyIssueReversedBuyerBody": "The {amount} went back to your bank. Pay again to continue, or tell us if you didn’t ask for this.",
+  "@buyIssueReversedBuyerBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyRevStep1Title": "Cleer is asking the buyer to pay again",
+  "buyRevStep1Body": "They have until {deadline}.",
+  "@buyRevStep1Body": {
+    "placeholders": {
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "buyRevStep2Title": "If you already sent it",
+  "buyRevStep2Body": "Tell us now. We hold the buyer’s account and help you get the item or the money back.",
+  "buyRevStep3Title": "If they don’t pay",
+  "buyRevStep3Body": "The deal is cancelled and nothing counts against you.",
+  "buyRevMirror": "Your bank reversed this payment. Pay again to continue, or tell us if you didn’t ask for this.",
+  "buyRevNotSent": "I haven’t sent it",
+  "buyRevAlreadySent": "I already sent it",
+  "buyRevKeepIt": "Good. Keep the item until the money is held again.",
+  "buyPayAgain": "Pay again",
+  "buyDidntAsk": "I didn’t ask for this",
+  "buyDebTitle": "Your bank debited you, but we haven’t received it yet",
+  "buyDebBody": "This happens when the network drops mid-transfer. Don’t pay again. Banks usually deliver or reverse it within {hours} hours.",
+  "@buyDebBody": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "buyAmount": "Amount",
+  "buySent": "Sent",
+  "buySentFrom": "{when} · {bank}",
+  "@buySentFrom": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
+  "buyCleerRef": "Cleer reference",
+  "buyKeepChecking": "We’ll keep checking until",
+  "buyDebStep1Title": "We check with your bank every few minutes",
+  "buyDebStep1Body": "You’ll get a message the moment it lands.",
+  "buyDebStep2Title": "If it arrives, the deal continues",
+  "buyDebStep2Body": "{seller} is told it’s paid.",
+  "@buyDebStep2Body": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyDebStep3Title": "If it doesn’t, your bank reverses it",
+  "buyDebStep3Body": "We give you a letter for your bank if they ask.",
+  "buyDebMirror": "{buyer}’s payment is on its way from the bank. Don’t send the item yet.",
+  "@buyDebMirror": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buySendReceipt": "Send my bank receipt to Cleer",
+  "buyDebitedLink": "Debited, but the payment isn’t showing?",
+  "buyIWasDebited": "I was debited",
+  "buyUssdTitle": "Your USSD session ran out",
+  "buyUssdBody": "USSD closes after about {seconds} seconds. Nothing was taken unless your bank sent you a debit alert.",
+  "@buyUssdBody": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "buyUssdTry": "Try again in two steps",
+  "buyUssdStep1": "Copy the code {code}",
+  "@buyUssdStep1": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "buyUssdStep2Title": "Dial it and finish before it closes",
+  "buyUssdStep2Body": "Have your USSD PIN ready.",
+  "buyUssdDebitNote": "Got a debit alert? Don’t dial again. Tap “I was debited”.",
+  "buyDialAgain": "Dial again",
+  "buyUssdRanOut": "My USSD session ran out",
+  "buyCopied": "Copied",
+  "buySeeFirstLink": "Want to see it before you pay?",
+  "buySeeFirstTitle": "Used to paying on delivery? This is safer",
+  "buySeeFirstBody": "With Cleer you pay first, but the seller can’t touch the money. You still see and check the item before anyone is paid.",
+  "buySeeFirstPodTitle": "Pay on delivery",
+  "buySeeFirstPodBody": "Rider waits. Seller risks a wasted trip. Cash at the door.",
+  "buySeeFirstCleerTitle": "Pay through Cleer",
+  "buySeeFirstCleerBody": "Money is held safely. You check at the door. Wrong item? It goes back, and you’re refunded.",
+  "buySeeFirstDoor": "At the door",
+  "buySeeFirstStep1Title": "Open and check it in front of the rider",
+  "buySeeFirstStep1Body": "Take your time.",
+  "buySeeFirstStep2Title": "Happy? Give your delivery code",
+  "buySeeFirstStep2Body": "That releases the money.",
+  "buySeeFirstStep3Title": "Not happy? Keep your code",
+  "buySeeFirstStep3Body": "The rider takes it back and you get your money.",
+  "buyPaySafely": "Pay safely",
+  "buyMeetInstead": "Meet in person instead",
+  "buyForeignTitle": "Pay with a card from outside Nigeria",
+  "buyForeignItem": "Item",
+  "buyForeignFee": "Cleer fee",
+  "buyForeignDelivery": "Delivery",
+  "buyForeignExtra": "Foreign card",
+  "buyYouPay": "You pay",
+  "buyForeignRate": "Your bank converts this from naira at its own rate.",
+  "buyOpenSecurePage": "Open secure payment page",
+  "buyNairaInstead": "Pay by Naira transfer instead",
+  "buyOpayStep1Title": "Tap Continue with OPay",
+  "buyOpayStep1Body": "Your OPay app opens with {amount} and the Cleer reference already filled in.",
+  "@buyOpayStep1Body": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyOpayStep2Title": "Approve it in OPay",
+  "buyOpayStep2Body": "Use your OPay PIN or fingerprint there. Cleer never sees it.",
+  "buyOpayStep3Title": "Come back to Cleer",
+  "buyOpayStep3Body": "This screen updates by itself when OPay confirms. It usually takes a few seconds.",
+  "buyOpayWarning": "Pay only from inside this screen. Don’t send the money to an OPay number or account that anyone gives you in chat.",
+  "buyPayBankApp": "Pay with your bank app (OPay, PalmPay…)",
+  "buyHeldUntilDelivery": "Held safely until you confirm delivery.",
+  "buyPoweredBy": "Pay from any bank or wallet: card, bank transfer or USSD, through Flutterwave.",
+  "buyCourierTitle": "The courier’s tracking page",
+  "buyCourierSub": "Opens in your browser",
+  "buyCourierWaybill": "Waybill",
+  "buyCourierStatus": "Status",
+  "buyCourierNote": "This page is run by the courier, not by Cleer. Cleer shows the same updates inside your deal, so you don’t have to keep checking here.",
+  "buyCourierScam": "Cleer never asks you to pay customs or delivery fees through a link in a text. If you get one, check it in Scam Shield.",
+  "buyOpenScamShield": "Open Scam Shield",
+  "buyCourierOpen": "Open the courier’s page",
+  "buyBackToCleer": "Back to Cleer",
+  "buyLateBannerTitle": "Your check time ended",
+  "buyLateBannerBody": "The money was released to {seller}. Something wrong with what you got? Tell Cleer.",
+  "buyLateHeading": "Your check time ended, so the money was released",
+  "buyLateBody": "If something is wrong with what you got, tell Cleer now. The money has already gone to the seller, so Cleer can’t pull it back, but we still help.",
+  "buyLateStrip": "{amount} was released to {seller} on {when}.",
+  "buyLateReleased": "Released",
+  "buyLateNote": "Tell us what went wrong. A person at Cleer reads it and helps you sort it out with the seller.",
+  "buyLateReport": "Tell Cleer about a problem",
+  "buyLateFine": "Everything is fine",
+  "buyLateMirror": "Your check time ended and the money was released to you.",
+  "buyDecidedWhere": "Where the money went",
+  "buyDecidedToSeller": "To {name} ({pct}%)",
+  "buyDecidedToYou": "To you ({pct}%)",
+  "buyDecidedRefundYou": "Refunded to you ({pct}%)",
+  "buyDecidedRefundBuyer": "Refunded to {name} ({pct}%)",
+  "buyDecidedSplitBody": "Cleer split the money between both of you after reviewing the evidence from each side.",
+  "buyDecidedMirror": "{name} sees the same decision and the same amounts.",
+  "buyDecidedLinkTitle": "Dispute decided",
+  "buyDecidedLinkSub": "See where the money went",
+  "buyComplaintIntro": "Tell us what went wrong with Cleer itself. For a problem with a deal, report it from the deal so the money stays held.",
+  "buyComplaintAbout": "It’s about",
+  "buyComplaintTopicDecision": "A decision on a dispute",
+  "buyComplaintTopicFee": "A fee or refund",
+  "buyComplaintTopicStaff": "A staff member",
+  "buyComplaintTopicAccount": "My account",
+  "buyComplaintTopicOther": "Something else",
+  "buyComplaintWhat": "What happened?",
+  "buyComplaintWhatHint": "Write it in your own words",
+  "buyComplaintDeal": "Deal code (optional)",
+  "buyComplaintStep1": "You get a complaint number",
+  "buyComplaintStep1Body": "On this screen and in your activity, straight away.",
+  "buyComplaintStep2": "A person at Cleer replies",
+  "buyComplaintStep2Body": "In your support chat. Not the staff member who made the first decision.",
+  "buyComplaintStep3": "Not satisfied?",
+  "buyComplaintSend": "Send complaint",
+  "buyComplaintSent": "Complaint sent",
+  "buyComplaintSentBody": "Your complaint number is {reference}. Keep it: a person at Cleer will reply in your support chat.",
+  "buyComplaintOpenChat": "Open support chat",
+  "buyComplaintTooShort": "Tell us a little more: at least 10 characters.",
+  "buyLostBannerTitle": "No news from the courier",
+  "buyLostBannerBody": "{courier} hasn’t scanned the parcel since {when}. Cleer is chasing them.",
+  "buyLostHeading": "The courier has gone quiet on your parcel",
+  "buyLostBodyBuyer": "{courier} hasn’t scanned it since {when}. You don’t need to do anything: your money stays held.",
+  "buyLostBodySeller": "{courier} hasn’t scanned the parcel since {when}. Cleer is checking with them.",
+  "buyLostStrip": "{amount} stays held. It isn’t released while the parcel is missing.",
+  "buyLostStep1": "Cleer chases the courier",
+  "buyLostStep1Body": "You don’t have to.",
+  "buyLostStep2": "Found: delivery carries on",
+  "buyLostStep2Body": "The check time starts when it arrives.",
+  "buyLostStep3": "Not found: Cleer steps in",
+  "buyLostStep3Body": "Cleer checks the courier’s record and decides where the money goes. It stays held until then.",
+  "buyLostMirror": "The courier hasn’t updated the tracking. Cleer is checking with them.",
+  "buyLostLastScan": "Last scan",
+  "buyChatWithCleer": "Chat with Cleer",
+  "buyReturnTitle": "Refund needs the item back",
+  "buyReturnHeadBuyer": "{seller} agreed to refund you. Send the item back first",
+  "buyReturnBodyBuyer": "Your {amount} stays held. It comes back to you when the item is back with the seller.",
+  "buyReturnHeadSeller": "{buyer} is sending the item back",
+  "buyReturnBodySeller": "You don’t refund anything yourself: Cleer does it when the item is back with you.",
+  "buyReturnStep1": "Pack it and take photos",
+  "buyReturnStep1Body": "Same box if you still have it.",
+  "buyReturnStep2": "Cleer arranges the return with you",
+  "buyReturnStep2Body": "A person at Cleer contacts you in your support chat.",
+  "buyReturnStep3": "Cleer checks it’s back with the seller",
+  "buyReturnStep3Body": "The money stays held until then.",
+  "buyReturnStep4": "You’re refunded",
+  "buyReturnStep4Body": "From the money Cleer is holding.",
+  "buyLinkHiddenInline": "[link hidden]",
+  "buyLinkHidden": "Link hidden: it doesn’t go to Cleer",
+  "buyLinkHiddenBody": "Pages like this can be made to look like Cleer to steal a password or card.",
+  "buyLinkLooksLike": "It goes to {host}",
+  "buyLinkRealCleer": "Real Cleer links go to cleerpayments.com or cleer.ng.",
+  "buyCheckLink": "Check a link in Scam Shield",
+  "buyFakeAlertTitle": "Don’t send it yet: Cleer is not holding any money",
+  "buyFakeAlertBody": "A buyer can show you a fake bank alert or screenshot. The only proof is this deal showing it’s paid and held safely.",
+  "buyFakeAlertNotProof": "Not proof",
+  "buyFakeAlertNotProofBody": "SMS alert · screenshot · “my bank says sent”",
+  "buyFakeAlertProof": "Proof",
+  "buyFakeAlertProofBody": "This deal shows it’s paid and held safely, and Cleer messages you",
+  "buy2AskChange": "Change what I asked for",
+  "buy2AskClosed": "This request has closed. Search again on Find to ask sellers near you.",
+  "buy2AskForQuotes": "Ask for quotes",
+  "buy2AskHeading": "Ask sellers for a price",
+  "buy2AskMore": "We tell you when more sellers reply.",
+  "buy2AskNoRepliesYet": "No replies yet. Sellers usually answer within a few hours.",
+  "buy2AskNoShops": "No Cleer seller near you has this yet. Your request stays up for a week, and new sellers nearby can still answer.",
+  "buy2AskSellers": "Ask sellers for a price",
+  "buy2AskSent": "Sent to verified Cleer sellers near you. They reply with a price. You choose one and pay through Cleer.",
+  "buy2AskTitle": "Find · ask sellers for a price",
+  "buy2BestDealForYou": "Best deal for you",
+  "buy2BookSafely": "Book safely",
+  "buy2BudgetAny": "No budget set",
+  "buy2BudgetHint": "Leave empty for any price",
+  "buy2BudgetLabel": "Budget (up to)",
+  "buy2BudgetUpTo": "Up to {amount}",
+  "@buy2BudgetUpTo": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2BuySafely": "Buy safely",
+  "buy2CantSee": "Can’t see the right one?",
+  "buy2CantSeeBody": "Ask Cleer sellers near {area} for this exact item. They reply with a price and you pick the best offer.",
+  "@buy2CantSeeBody": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2CostFee": "Cleer fee",
+  "buy2CostFixedPrice": "Fixed price",
+  "buy2CostPrice": "Price",
+  "buy2CostTotal": "You pay in total",
+  "buy2CostTotalBeforeDelivery": "You pay, before delivery",
+  "buy2DeliveryAgree": "Agree with the seller",
+  "buy2DeliveryAtCheckout": "Priced at checkout",
+  "buy2DeliveryCourier": "Delivery · courier",
+  "buy2DeliveryPickup": "Collect from the shop",
+  "buy2DeliverySeller": "Delivery · seller’s rider or meet-up",
+  "buy2FindAnywhereIn": "Anywhere in {place}",
+  "@buy2FindAnywhereIn": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2FindEditHeading": "What are you looking for?",
+  "buy2FindEditServiceHeading": "What do you need done?",
+  "buy2FindEditServiceTitle": "Find · change the job",
+  "buy2FindEditSub": "Change any line, then show the results again.",
+  "buy2FindEditTitle": "Find · change what you want",
+  "buy2FindServiceSub": "Verified providers. Your money is held until the job is done",
+  "buy2FindServiceTitle": "Find a service",
+  "buy2FindWithinKm": "Within {km} km",
+  "@buy2FindWithinKm": {
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2HeldUntilConfirm": "Your money is held safely until you confirm you got it.",
+  "buy2IncludesLabour": "Labour only",
+  "buy2IncludesParts": "Parts and labour",
+  "buy2KindProduct": "Product",
+  "buy2KindService": "Service",
+  "buy2LineBudget": "Budget",
+  "buy2LineIncludes": "Includes",
+  "buy2LineItem": "Item",
+  "buy2LineJob": "Job",
+  "buy2LineType": "Type",
+  "buy2LineWhen": "When",
+  "buy2LineWhere": "Where",
+  "buy2LookingForTap": "Tap a line to change it",
+  "buy2LookingForTitle": "Here’s what we’re looking for",
+  "buy2NeedQuote": "Need an exact quote?",
+  "buy2NeedQuoteBody": "Describe the job once. Providers near you send a fixed price, and your money is held until the work is done.",
+  "buy2NextOpen": "Free {time}",
+  "@buy2NextOpen": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2OnlyInStock": "We only show Cleer sellers who have this item in stock.",
+  "buy2OnlyProviders": "We only show verified providers who offer this job in your area.",
+  "buy2OtherMatches": "Other matches",
+  "buy2OtherProviders": "Other providers",
+  "buy2OverBudget": "Over your budget",
+  "buy2PayAfterWork": "Held until the work is done",
+  "buy2QuoteCanCome": "can come {when}",
+  "@buy2QuoteCanCome": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2QuoteWhenHint": "For example: today, 4 PM",
+  "buy2QuoteWhenLabel": "When can you do it?",
+  "buy2QuotesChange": "Change the job",
+  "buy2QuotesCount": "{count} of {total, plural, =1{1 provider} other{{total} providers}}",
+  "@buy2QuotesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2QuotesHeading": "Ask for quotes",
+  "buy2QuotesMore": "We tell you when more providers reply.",
+  "buy2QuotesSent": "Sent to verified service providers near you. They reply with a price and a time. You book one and pay through Cleer.",
+  "buy2QuotesSoFar": "Quotes so far",
+  "buy2QuotesTitle": "Find · ask for quotes",
+  "buy2RepliesCount": "{count} of {total, plural, =1{1 seller} other{{total} sellers}}",
+  "@buy2RepliesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2RepliesSoFar": "Replies so far",
+  "buy2ReplyDelivers": "delivers by courier",
+  "buy2ReplyNote": "“{note}”",
+  "@buy2ReplyNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2ReplyPickupIn": "pickup in {place}",
+  "@buy2ReplyPickupIn": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2SeeQuotes": "{count, plural, =0{See the request} =1{See 1 quote} other{See {count} quotes}}",
+  "@buy2SeeQuotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2SeeReplies": "{count, plural, =0{See the request} =1{See 1 reply} other{See {count} replies}}",
+  "@buy2SeeReplies": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2ServiceHint": "What do you need done?",
+  "buy2ServiceSamples": "Plumber|Electrician|AC repair|Hair braiding|Tailor",
+  "buy2ShortCourier": "Courier delivery",
+  "buy2ShortPickup": "Pick up only",
+  "buy2ShortSeller": "Seller delivers",
+  "buy2ShowResults": "Show results",
+  "buy2SortSoonest": "Soonest",
+  "buy2TotalNoDelivery": "{total} total, no delivery",
+  "@buy2TotalNoDelivery": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2TotalPlusDelivery": "{total} + delivery",
+  "@buy2TotalPlusDelivery": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2TotalShort": "{total} total",
+  "@buy2TotalShort": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2TotalsInclude": "Totals include the Cleer fee",
+  "buy2TotalsIncludeFee": "Totals include the Cleer fee",
+  "buy2Trust": "Trust {score}",
+  "@buy2Trust": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2TypeHint": "Brand, size, colour…",
+  "buy2WhenPickDate": "Pick a date",
+  "buy2WhenSoon": "Today or tomorrow",
+  "buy2WhenThisWeek": "This week",
+  "buy2WhereHint": "Area, for example Ikeja",
+  "buy2CheckSellerTitle": "Check a seller",
+  "buy2CheckSellerSub": "Saw a Cleer badge on Instagram or WhatsApp? Check it before you pay.",
+  "buy2CheckSellerLabel": "Paste the seller’s link, or their phone number",
+  "buy2CheckSellerHint": "Shop link, @handle or phone number",
+  "buy2CheckSellerRun": "Check this seller",
+  "buy2CheckSellerEnter": "Paste a link or type a phone number first",
+  "buy2CheckSellerReal": "This is a real Cleer seller",
+  "buy2CheckSellerLine": "{name} · {trust} · {checks}.",
+  "@buy2CheckSellerLine": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "trust": {
+        "type": "String"
+      },
+      "checks": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2CheckIdBusiness": "ID and business verified",
+  "buy2CheckIdOnly": "ID verified",
+  "buy2CheckIdNone": "ID not verified yet",
+  "buy2CheckNoShop": "No Cleer shop matches this",
+  "buy2CheckNoShopBody": "Ask the seller for their Cleer shop link. A real one opens on {host}.",
+  "@buy2CheckNoShopBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2CheckNotCleer": "This link is not Cleer’s address",
+  "buy2CheckNotCleerBody": "It goes to {host}. A real Cleer shop link opens on {cleerHost}. Don’t pay through this link.",
+  "@buy2CheckNotCleerBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "cleerHost": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2BadgeTitle": "A picture of a badge proves nothing",
+  "buy2BadgeBody": "Anyone can screenshot one. If the seller only sends a picture and won’t send their link, don’t pay.",
+  "buy2ThreeChecks": "Three checks before you pay",
+  "buy2Check1": "The link opens on Cleer’s own address",
+  "buy2Check1Sub": "Look for the padlock and {host}.",
+  "@buy2Check1Sub": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2Check2": "The name matches who you’re chatting with",
+  "buy2Check2Sub": "Same business, same area.",
+  "buy2Check3": "You pay inside Cleer",
+  "buy2Check3Sub": "Never to a personal account. Your money is held safely until you confirm.",
+  "buy2PaySellerSafely": "Pay this seller safely",
+  "buy2ScanQrInstead": "Scan a QR code instead",
+  "buy2CheckSellerEntry": "Saw a Cleer badge? Check the seller",
+  "buy2TryShopLink": "A shop link",
+  "buy2LimitMidTitle": "Deal goes over your limit",
+  "buy2LimitYoureSeller": "You’re the seller",
+  "buy2LimitHeading": "This deal would take you over your limit",
+  "buy2LimitSub": "Your limit has {left} left and this deal is {amount}. Raise your limit to accept all of it.",
+  "@buy2LimitSub": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2LimitYours": "Your limit",
+  "buy2LimitUsed": "Already used",
+  "buy2LimitThisDeal": "This deal",
+  "buy2LimitOverBy": "Over by",
+  "buy2LimitOptions": "Your options",
+  "buy2LimitVerifyNin": "Verify your NIN",
+  "buy2LimitAddCac": "Add your CAC business",
+  "buy2LimitRaisesTo": "Raises your limit to {limit}.",
+  "@buy2LimitRaisesTo": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2LimitTopTier": "Talk to Cleer support",
+  "buy2LimitTopTierSub": "You’re on the highest limit. Support can tell you what’s possible.",
+  "buy2LimitSplit": "Ask the buyer to split it",
+  "buy2LimitSplitSub": "One deal for {now} that you can accept now, and one for {later} after you raise your limit.",
+  "@buy2LimitSplitSub": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      },
+      "later": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2LimitSplitShare": "Hi, this deal ({code}) is more than my Cleer limit allows right now. Could you send it as two deals: {now} now, and {later} after I raise my limit? Your money is still held safely until you confirm each one.",
+  "@buy2LimitSplitShare": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "now": {
+        "type": "String"
+      },
+      "later": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2LimitRaise": "Raise my limit",
+  "buy2LimitLifetime": "Your limit counts every deal you’ve done on Cleer, not just open ones, so finishing a deal doesn’t free it up.",
+  "buy2ReorderTitle": "Order again",
+  "buy2ReorderHeading": "Order again?",
+  "buy2ReorderEntry": "Order this again",
+  "buy2ReorderEntrySub": "{store} · {price} today",
+  "@buy2ReorderEntrySub": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2PriceUp": "The price went up {diff} since you last bought it on {date}.",
+  "@buy2PriceUp": {
+    "placeholders": {
+      "diff": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2PriceDown": "The price came down {diff} since you last bought it on {date}.",
+  "@buy2PriceDown": {
+    "placeholders": {
+      "diff": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2PriceSame": "Same price as when you last bought it on {date}.",
+  "@buy2PriceSame": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2ReorderUnavailable": "{store} isn’t selling this right now. Compare other sellers near you.",
+  "@buy2ReorderUnavailable": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2ReorderAddress": "You confirm the delivery address and phone at checkout.",
+  "buy2ReorderPay": "Order again · held safely",
+  "buy2ReorderCompare": "Compare other sellers first",
+  "buy2RemTitle": "Reminders",
+  "buy2RemEntrySub": "Open deals, dates you might want, quiet hours",
+  "buy2RemOpenDeals": "About your open deals",
+  "buy2RemNoDeals": "Nothing is due on your open deals.",
+  "buy2RemCheck": "Check {item}",
+  "@buy2RemCheck": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemCheckSub": "Your check time ends {when}",
+  "@buy2RemCheckSub": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemStageSub": "{deal} · {amount} released when this step is done",
+  "@buy2RemStageSub": {
+    "placeholders": {
+      "deal": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemDueBuyer": "Expected by {date}",
+  "@buy2RemDueBuyer": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemDueSeller": "Deliver by {date}",
+  "@buy2RemDueSeller": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2HoursLeft": "{hours}h left",
+  "@buy2HoursLeft": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2Today": "Today",
+  "buy2Tomorrow": "Tomorrow",
+  "buy2RemDates": "Dates you might want",
+  "buy2RemSell": "If you sell",
+  "buy2RemLow": "{item} is running low",
+  "@buy2RemLow": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemLowSub": "{count} left",
+  "@buy2RemLowSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2RemSoldOut": "{item} is sold out",
+  "@buy2RemSoldOut": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemSoldOutSub": "Buyers can’t order it until you restock",
+  "buy2RemRestock": "Restock",
+  "buy2RemWanted": "{count, plural, =1{1 buyer near you is looking for something} other{{count} buyers near you are looking for something}}",
+  "@buy2RemWanted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2RemWantedSub": "Wanted near you",
+  "buy2RemNew": "New",
+  "buy2RemSuggestions": "Dates and suggestions",
+  "buy2RemSuggestionsSub": "Birthdays, usual visits, seasons. Turn off any time.",
+  "buy2RemQuiet": "Quiet hours",
+  "buy2RemQuietSub": "No suggestions between {from} and {to}",
+  "@buy2RemQuietSub": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemFooter": "At most {count, plural, =1{one suggestion} other{{count} suggestions}} a day. Deal updates and security alerts always come through.",
+  "@buy2RemFooter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

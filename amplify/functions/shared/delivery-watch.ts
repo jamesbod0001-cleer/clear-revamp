@@ -13,6 +13,20 @@ const H = 3_600_000;
  * - Courier no-show: booked through Cleer but not collected a day later.
  * - Courier quiet: on its way but no tracking update for two days.
  */
+/** Tracking steps a courier sends; a location ping or a note from a person isn't the courier moving it. */
+const MOVING = ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'];
+
+/**
+ * For both sides of a deal: when the courier last moved a parcel that has since gone quiet, once the daily watch has
+ * flagged it (COURIER_QUIET in remindersSent) and the parcel still hasn't moved on. Null otherwise.
+ */
+export function courierQuietSince(agreement: any, shipment: any, events: any[]): string | null {
+  if (!shipment || kindOf(shipment) !== 'COURIER_BOOKED' || !MOVING.includes(shipment.status)) return null;
+  if (!(Array.isArray(agreement?.remindersSent) && agreement.remindersSent.includes('COURIER_QUIET'))) return null;
+  const last = Math.max(0, ...events.filter(e => e.type !== 'LOCATION').map(e => Date.parse(e.occurredAt ?? e.createdAt ?? '') || 0));
+  return last > 0 ? new Date(last).toISOString() : null;
+}
+
 export async function watchDeliveries(client: any, agreements: any[], now = Date.now()) {
   for (const a of agreements) {
     if (!a.activeShipmentId) continue;

@@ -1,6 +1,43 @@
 // v6 · single source of truth for product rules.
 // Mirror: amplify/functions/shared/rules.ts and web/src/rules.js. Change all three together.
 
+/// A trust band for pay codes (RULES.payCodes.bands in rules.ts).
+enum PayCodeBand { atRisk, newAccount, building, good, excellent }
+
+class PayCodeBandRule {
+  const PayCodeBandRule(this.band, {required this.minTrust, required this.maxTrust, required this.maxPerBuyer, required this.photoAlways, required this.reviewAlways});
+  final PayCodeBand band;
+  final int minTrust, maxTrust;
+  /// The most one buyer can pay into a code: null = only the account limit; 0 = no pay codes.
+  final int? maxPerBuyer;
+  final bool photoAlways, reviewAlways;
+}
+
+/// How Cleer's fee is worked out on one deal.
+class FeePlan {
+  const FeePlan({required this.id, required this.rate, this.freeFirstDeals = 0, this.freeBelow = 0, this.cap, this.freePayouts = false});
+  final String id;
+  final double rate;
+  /// A seller's first deals at no fee.
+  final int freeFirstDeals;
+  /// Deals below this amount carry no fee (0 = none).
+  final int freeBelow;
+  /// The most the fee can be on one deal (null = no cap).
+  final int? cap;
+  /// Payouts to a bank carry no transfer charge; otherwise [CleerRules.payoutSendCost] applies.
+  final bool freePayouts;
+
+  /// The fee on a deal of [amount] for a seller who has completed [completedDeals] deals.
+  double feeFor(num amount, {int completedDeals = 0}) {
+    if (amount.isNaN || amount <= 0) return 0;
+    if (completedDeals < freeFirstDeals) return 0;
+    if (amount < freeBelow) return 0;
+    final fee = (amount * rate * 100).round() / 100;
+    final c = cap;
+    return c != null && fee > c ? c.toDouble() : fee;
+  }
+}
+
 /// Account tiers. Limits are lifetime account limits, not per transaction.
 enum KycTierRule { phone, id, business }
 
@@ -14,6 +51,19 @@ abstract final class CleerRules {
         KycTierRule.id => limitId,
         KycTierRule.business => limitBusiness,
       };
+
+  // Back-3-Reminders: suggestions (dates, usual visits) never arrive in quiet hours (Lagos time), and at most this many
+  // a day. Deal updates and security alerts always come through. Mirror: RULES.comeBack in rules.ts.
+  static const int quietFromHour = 21;
+  static const int quietToHour = 7;
+  static const int suggestionsPerDay = 1;
+
+  /// A seller's listing with this many or fewer left is "running low" on Reminders.
+  static const int lowStockAt = 3;
+
+  /// True when [hour] (0–23, Lagos time) is in quiet hours.
+  static bool inQuietHours(int hour) =>
+      quietFromHour > quietToHour ? hour >= quietFromHour || hour < quietToHour : hour >= quietFromHour && hour < quietToHour;
 
   // Fees
   static const double gatewayFeeRate = 0.02;
@@ -33,6 +83,15 @@ abstract final class CleerRules {
   static const Duration inspectionPerishable = Duration(hours: 2);
   static const Duration inspectionGold = Duration(hours: 12);
   static const Duration milestoneSilence = Duration(hours: 72);
+
+  // When a payment goes wrong (rules.ts RULES.paymentIssues). An underpaid transfer is held this long for the rest; a
+  // bank debit that hasn't reached Cleer is watched this long; a reversed card payment can be paid again within this.
+  static const Duration underpaidTopUp = Duration(hours: 48);
+  static const Duration debitWatch = Duration(hours: 24);
+  static const Duration reversalRepay = Duration(hours: 24);
+  static const int overpaidRefundWorkingDays = 1;
+  /// A USSD session closes after about this long.
+  static const int ussdSessionSeconds = 30;
 
   // Disputes, refunds, payouts
   static const Duration disputeResponse = Duration(hours: 48);
@@ -78,6 +137,57 @@ abstract final class CleerRules {
   static const Duration courierQuoteHold = Duration(minutes: 30);
   static const int riderLinkDays = 7;
 
+  // Made-to-order deposits and jobs in stages (rules.ts RULES.orders; logic in config/order_terms.dart and
+  // shared/order-terms.ts). The usual deposit for each kind of order is in [OrderKind]; the seller can change it.
+  /// The lowest price a shop listing (a service on a price list included) can have, in naira. Mirrors RULES.orders.listingMinPrice.
+  static const double listingMinPrice = 100;
+  static const List<int> depositPercentChoices = [30, 50, 70];
+  /// The usual deposit by kind of order (config/order_terms.dart OrderKind). Kinds paid in parts are not listed.
+  static const Map<String, int> depositDefaultPercent = {
+    'cake': 50, 'photoVideo': 50, 'rentals': 50, 'other': 50, 'makeup': 30, 'entertainment': 30, 'hair': 20,
+  };
+  static const int depositPercentMin = 10;
+  static const int depositPercentMax = 90;
+  /// How many days before the collection date the seller starts (and the deposit stage falls due).
+  static const List<int> depositStartDayChoices = [2, 3];
+  static const int depositStartDaysMax = 3;
+  /// Sellers with a trust score this high ("Excellent") may start, and ask for the deposit, earlier.
+  static const int depositEarlyStartTrustMin = 85;
+  static const int depositStartDaysMaxExcellent = 7;
+  /// The customer is reminded this many days before collection to bring the balance.
+  static const int depositReminderDaysBefore = 1;
+  /// After the collection time passes by this much, the seller is shown the "didn't come" steps.
+  static const Duration collectionLateAfter = Duration(hours: 2);
+  /// The order stays open for a late customer until this hour (Lagos time) on the collection day.
+  static const int collectionHoldUntilHour = 18;
+  /// An event paid in three parts: the share of the total in each part, and its dates counted back from the event.
+  static const List<int> eventPartPercents = [20, 50, 30];
+  static const int eventDepositHoldDays = 7;
+  static const int eventShoppingDueDaysBefore = 4;
+  static const int eventShoppingReleaseDaysBefore = 3;
+  static const int eventBalanceDueDaysBefore = 2;
+  /// Cancelling an event before its deposit is released: the seller keeps this share of the deposit for their time.
+  static const int eventEarlyCancelKeepPercent = 10;
+  /// A job in stages (tailoring, aso-ebi): the share of the price in each stage.
+  static const List<int> tailorStagePercents = [40, 32, 28];
+  /// The seller is reminded this many days before a job is due; the customer is told if it runs late.
+  static const int jobReminderDaysBefore = 3;
+  /// A service booking: when no problem is reported, the money is the seller's this long after the booking time.
+  static const Duration serviceAutoReleaseAfterBooking = Duration(hours: 2);
+  /// A booked customer who doesn't come: the seller can claim this share of the price, once this long after the
+  /// booking time; Cleer decides if the customer disagrees. Mirrors shared/booking-no-show.ts.
+  static const int bookingNoShowPercent = 30;
+  static const Duration bookingNoShowWait = Duration(minutes: 30);
+  // Cleer agents: people who help a seller set up in person. The programme is not live yet; the agent screens use these.
+  /// How long a seller's yes lets an agent help on their account, unless the seller taps Stop first.
+  static const Duration agentAccess = Duration(hours: 2);
+  /// A seller an agent set up with no deal after this many days goes on the agent's follow-up list.
+  static const int agentFollowUpDays = 7;
+  /// The seller's first test deal during set-up, refunded straight after.
+  static const int agentTestDealAmount = 100;
+  /// The agent ID's check numbers change this often, so a photo of the card is useless.
+  static const Duration agentCodeStep = Duration(minutes: 1);
+
   // Sign-up codes
   // A Nigerian line with Do Not Disturb switched on can drop texts from businesses. Every network takes requests on
   // the regulator's shortcode. The keyword that lets all messages through is the regulator's below unless the
@@ -94,6 +204,50 @@ abstract final class CleerRules {
   static const int referralReward = 1000;
   static const int referralMinTransaction = 10000;
   static const int referralFriendDiscount = 500;
+
+  // Pay codes (Pay via Cleer button, QR and typed code). Examples for the risk team to set.
+  // Mirror: RULES.payCodes in amplify/functions/shared/rules.ts. Logic: config/pay_code_guard.dart.
+  static const int payCodePhotoAbove = 250000;
+  static const int payCodeReportsToPause = 3;
+  static const Duration payCodeProofCodeLife = Duration(minutes: 30);
+  static const Duration payCodeReviewTarget = Duration(hours: 1);
+  static const int payCodeReviewOpensHour = 8;
+  static const int payCodeReviewClosesHour = 20;
+  static const List<PayCodeBandRule> payCodeBands = [
+    PayCodeBandRule(PayCodeBand.atRisk, minTrust: 0, maxTrust: 39, maxPerBuyer: 0, photoAlways: false, reviewAlways: true),
+    PayCodeBandRule(PayCodeBand.newAccount, minTrust: 0, maxTrust: 100, maxPerBuyer: 50000, photoAlways: true, reviewAlways: true),
+    PayCodeBandRule(PayCodeBand.building, minTrust: 40, maxTrust: 59, maxPerBuyer: 150000, photoAlways: false, reviewAlways: true),
+    PayCodeBandRule(PayCodeBand.good, minTrust: 60, maxTrust: 79, maxPerBuyer: 500000, photoAlways: false, reviewAlways: false),
+    PayCodeBandRule(PayCodeBand.excellent, minTrust: 80, maxTrust: 100, maxPerBuyer: null, photoAlways: false, reviewAlways: false),
+  ];
+  static const List<String> payCodeSecondCheckWords = [
+    'iphone', 'samsung', 'phone', 'laptop', 'macbook', 'playstation', 'ps5', 'xbox', 'car', 'toyota', 'lexus', 'honda',
+    'generator', 'inverter', 'television', 'tv', 'camera', 'ipad', 'tablet',
+  ];
+  /// The most an open-amount payment link takes from one buyer (growth-action MAX_OPEN_LINK_AMOUNT).
+  static const int openLinkMaxAmount = 500000;
+
+  // Seller rewards for bringing buyers (rules.ts RULES.bringBuyers). Example figures.
+  static const int bringFirstSaleFreeSales = 1;
+  static const int bringMilestoneBuyers = 10;
+  static const int bringMilestoneFreeSales = 10;
+  static const int bringNewBuyerWindowDays = 30;
+  static const int bringTellAgainDays = 30;
+
+  // Early payout at courier pickup (rules.ts RULES.earlyPayout). Example figures.
+  static const int earlyPayoutMinTrust = 80;
+  static const double earlyPayoutShare = 0.5;
+  static const int earlyPayoutCleanDisputeDays = 90;
+  static const int earlyPayoutCapDefault = 500000;
+  static const Map<String, int> earlyPayoutCapByLevel = {'GOLD': 1000000, 'PLATINUM': 2000000};
+
+  // Fee plans. The fee charged today is [currentFeePlan] (the flat [gatewayFeeRate], what the backend charges).
+  // [simpleFeePlanProposal] is the design's proposal, kept as data for the pricing decision; switching
+  // [activeFeePlan] changes what the app shows, and the backend (rules.ts fees) must change with it.
+  static const FeePlan currentFeePlan = FeePlan(id: 'flat', rate: gatewayFeeRate);
+  static const FeePlan simpleFeePlanProposal =
+      FeePlan(id: 'simple', rate: 0.015, freeFirstDeals: 5, freeBelow: 5000, cap: 5000, freePayouts: true);
+  static const FeePlan activeFeePlan = currentFeePlan;
 
   // Guarantee: the most Cleer repays on one deal when the buyer or seller followed the steps.
   static const int guaranteeCapPerDeal = 2000000;

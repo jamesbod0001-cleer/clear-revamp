@@ -89,4 +89,10 @@ test('a push only opens an agreement when the activity points at one', () => {
   assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: 'storefront:ada-shoes' }), '/s/ada-shoes');
   assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: 'retainer:adashoes/monthly-care' }), '/p/adashoes/monthly-care');
   assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: 'something:else' }), '/home/activity/a1');
+  // Each alert opens the screen where it is acted on.
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: agreement, type: 'DELIVERY' }), `/agreements/details/${agreement}/delivery`);
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: agreement, type: 'DISPUTE' }), `/agreements/details/${agreement}/dispute`);
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: 'trust:score' }), '/profile/trust_score');
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', heading: 'That account isn’t in your name' }), '/profile/payout_destination');
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', heading: 'NIN check not approved' }), '/profile/verify_id');
 });

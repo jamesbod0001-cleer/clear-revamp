@@ -32,6 +32,7 @@ import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/storefront/widgets/seller_card_screen.dart';
+import 'package:cleer/ui/storefront/widgets/store_location_screen.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
 import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList, sellerQuestionsProvider;
 
@@ -72,30 +73,12 @@ class MyStorefrontScreen extends HookConsumerWidget {
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: Text(tr.myStorefront), backgroundColor: AppColors.surfaceMuted, actions: [
         if (store.value != null)
-          PopupMenuButton<bool>(
+          // Store-Location: area, how far items show in Find, showing in Find, and pickup at the shop.
+          IconButton(
+            key: const Key('store-location'),
             icon: PhosphorIcon(PhosphorIconsRegular.mapPin),
             tooltip: tr.nearbyLocationSettings,
-            onSelected: (enabled) async {
-              if (!enabled) {
-                await act('setNearbyLocation', {'enabled': false}, tr.nearbyLocationRemoved);
-                return;
-              }
-              final position = await currentPosition();
-              if (!context.mounted) return;
-              if (position.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.nearbyLocationUnavailable)));
-                return;
-              }
-              await act('setNearbyLocation', {
-                'enabled': true,
-                'latitude': double.parse((position['lat'] as num).toStringAsFixed(2)),
-                'longitude': double.parse((position['lng'] as num).toStringAsFixed(2)),
-              }, tr.nearbyLocationShared);
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(value: true, child: Text(tr.nearbyShareShopArea)),
-              PopupMenuItem(value: false, child: Text(tr.nearbyClearShopArea)),
-            ],
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StoreLocationScreen())),
           ),
         // Card and Badge sit together at the top of the owner's shop, as in the prototype.
         if (store.value != null) IconButton(tooltip: tr.sellerCardTooltip, icon: PhosphorIcon(PhosphorIconsRegular.identificationCard), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerCardScreen()))),

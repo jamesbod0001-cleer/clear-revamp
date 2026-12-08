@@ -12,7 +12,7 @@ export const AgreementMessage = a.model({
   body: a.string(),
   photo: a.ref('Photo'),
   flagged: a.boolean(),
-  flagReason: a.string(),           // ACCOUNT_NUMBER | PAY_DIRECT | PHONE_NUMBER | EXTERNAL_LINK
+  flagReason: a.string(),           // FAKE_STAFF | ACCOUNT_NUMBER | PAY_DIRECT | PHONE_NUMBER | EXTERNAL_LINK
   readBy: a.string().array(),
   participants: a.string().array(),
   createdAt: a.datetime(),

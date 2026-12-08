@@ -3,6 +3,7 @@ import { completionFollowupId } from '../shared/completed-deal-followup';
 import { restockStorefrontHandle } from '../shared/restock-watch';
 import { STAFF_INVITE_TARGET } from '../shared/store-staff';
 import { businessBooks, saveBusinessExpense } from '../shared/business-books';
+import { serviceDay, serviceMoney } from '../shared/service-desk';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { createActivityRecord } from '../shared/activity.utils';
 import { fail, isParticipant } from '../shared/auth.utils';
@@ -14,7 +15,7 @@ import { buildStatement } from '../shared/statement';
 import { cancelAction, successfulCharge } from '../shared/cancel';
 import { answerPriceProposal, linkTarget, proposePrice } from '../shared/price-proposal';
 import { listAll } from '../shared/list-all';
-import { notificationPreferences, notificationAvailability } from '../shared/notification-preferences';
+import { notificationPreferences, notificationAvailability, reminderPreferences, type ReminderPreference } from '../shared/notification-preferences';
 import { whatsAppLinkAction } from '../shared/wa-bot/link-actions';
 
 /**
@@ -56,6 +57,8 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (activity.entityId === 'find:requests') return { activity: { ...activity, isRead: true }, agreementId: null, findRequests: true };
       if (typeof activity.entityId === 'string' && activity.entityId.startsWith('wanted:')) return { activity: { ...activity, isRead: true }, agreementId: null, wantedNearYou: true };
       if (activity.entityId === 'sell:start') return { activity: { ...activity, isRead: true }, agreementId: null, sellerStart: true };
+      // "Your trust score went down": open the score history, where the user can ask for a review.
+      if (activity.entityId === 'trust:score') return { activity: { ...activity, isRead: true }, agreementId: null, trustScore: true };
       let agreementId: string | null = null;
       if (activity.entityId) {
         const a = await client.models.Agreement.get({ id: activity.entityId });
@@ -80,7 +83,7 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (result.errors?.length) fail('DEVICE_REGISTRATION_FAILED');
       return { ok: true };
     }
-    case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability(), shopReminders: me.shopRemindersOff !== true };
+    case 'notificationGet': return { preferences: notificationPreferences(me.notificationPreferences), available: notificationAvailability(), shopReminders: me.shopRemindersOff !== true, reminders: reminderPreferences(me.notificationPreferences) };
     case 'shopRemindersSet': {
       if (typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
       const r = await client.models.User.update({ id: sub, shopRemindersOff: !p.enabled });
@@ -92,13 +95,16 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (!channels.includes(p.channel) || typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
       if (p.enabled && !notificationAvailability()[p.channel as 'push' | 'email' | 'sms']) fail('CHANNEL_UNAVAILABLE', 'This notification channel is not available yet.');
       if (p.enabled && p.channel === 'email' && (!me.email || !me.isEmailVerified)) fail('VERIFY_EMAIL', 'Verify your email before enabling email updates.');
-      // Separate fields inside AWSJSON would otherwise race on independent switches. Use a conditional snapshot.
       const preferences = { ...notificationPreferences(me.notificationPreferences), [p.channel]: p.enabled };
-      const version = me.notificationPreferencesVersion;
-      const condition = version == null ? { notificationPreferencesVersion: { attributeExists: false } } : { notificationPreferencesVersion: { eq: version } };
-      const result = await client.graphql({ query: `mutation SetNotifications($input: UpdateUserInput!, $condition: ModelUserConditionInput) { updateUser(input: $input, condition: $condition) { id } }`, variables: { input: { id: sub, notificationPreferences: JSON.stringify(preferences), notificationPreferencesVersion: (version ?? 0) + 1 }, condition } });
-      if (result.errors?.length) fail('CHANGED', 'Your settings changed. Refresh and try again.');
+      // The reminder switches live in the same JSON: keep them.
+      await savePreferences(client, me, sub, { ...reminderPreferences(me.notificationPreferences), ...preferences });
       return { preferences, available: notificationAvailability() };
+    }
+    case 'reminderSet': {
+      if (!['suggestions', 'quietHours'].includes(p.key) || typeof p.enabled !== 'boolean') fail('INVALID_PREFERENCE');
+      const reminders = { ...reminderPreferences(me.notificationPreferences), [p.key as ReminderPreference]: p.enabled };
+      await savePreferences(client, me, sub, { ...notificationPreferences(me.notificationPreferences), ...reminders });
+      return { reminders };
     }
     case 'recipientTrust': {
       if (!/^\d{10}$/.test(p.accountNumber ?? '') || !/^[A-Za-z0-9_-]{2,12}$/.test(p.bankCode ?? '')) fail('INVALID_ACCOUNT');
@@ -220,6 +226,11 @@ export async function v6Action(client: any, me: any, sub: string, action: string
     }
     case 'businessBooks':
       return businessBooks(client, sub, p.month);
+    // A service seller's bookings and orders in a window, and their money this week (shared/service-desk.ts).
+    case 'serviceDay':
+      return serviceDay(client, sub, p ?? {});
+    case 'serviceMoney':
+      return serviceMoney(client, sub);
     case 'saveBusinessExpense':
       return saveBusinessExpense(client, sub, p, now);
     case 'removeBusinessExpense': {
@@ -297,4 +308,12 @@ async function ownTp(client: any, sub: string, id: string) {
   const { data: tp } = await client.models.TrustedPerson.get({ id });
   if (!tp || tp.ownerId !== sub) fail('NOT_FOUND');
   return tp;
+}
+
+/** Separate fields inside AWSJSON would otherwise race on independent switches. Use a conditional snapshot. */
+async function savePreferences(client: any, me: any, sub: string, all: Record<string, boolean>) {
+  const version = me.notificationPreferencesVersion;
+  const condition = version == null ? { notificationPreferencesVersion: { attributeExists: false } } : { notificationPreferencesVersion: { eq: version } };
+  const result = await client.graphql({ query: `mutation SetNotifications($input: UpdateUserInput!, $condition: ModelUserConditionInput) { updateUser(input: $input, condition: $condition) { id } }`, variables: { input: { id: sub, notificationPreferences: JSON.stringify(all), notificationPreferencesVersion: (version ?? 0) + 1 }, condition } });
+  if (result.errors?.length) fail('CHANGED', 'Your settings changed. Refresh and try again.');
 }

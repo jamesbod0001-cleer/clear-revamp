@@ -7,6 +7,7 @@ import 'package:cleer/ui/payment_links/widgets/create_payment_link_sheet.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:cleer/ui/payment_links/pay_code/pay_code_guard_screens.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -89,7 +90,14 @@ class PaymentLinksScreen extends ConsumerWidget {
             )),
           ),
           const Gap(20),
-          Text(tr.yourLinks, style: context.typo.titleMedium),
+          Row(children: [
+            Expanded(child: Text(tr.yourLinks, style: context.typo.titleMedium)),
+            TextButton(
+              key: const Key('links-pay-code-limits'),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PayCodeLimitsScreen())),
+              child: Text(tr.sellGuardLimitsHeading),
+            ),
+          ]),
           const Gap(12),
           if (links.isEmpty)
             Text(
@@ -130,6 +138,8 @@ class PaymentLinksScreen extends ConsumerWidget {
                 subtitle: Text(
                   [
                     if (!l.active) tr.payLinkOff,
+                    ?l.payCode,
+                    if (l.guardState != null && !l.payCodeIsOpen) tr.sellGuardNotOpenShort,
                     if (l.monthlyRetainer) tr.businessMonthlyRetainer,
                     tr.viewsPaid('${l.views}', '${l.paidCount}'),
                   ].join(' · '),

@@ -25,6 +25,20 @@ const NEXT_STEP: Record<Tier, string> = {
   BUSINESS: 'Contact Cleer Support to continue.',
 };
 
+/**
+ * Edge-Limit-Mid: how much of a deal fits what is left of the limit. `fits` is the most, in whole naira, one deal
+ * could be and still be accepted now (PHONE must stay below what is left, as assertWithinLimit checks; the others may
+ * reach it); `overBy` is the rest. Mirror: apps/cleer_user/lib/domain/policies/limit_overage.dart.
+ */
+export function limitOverage(d: { tier: Tier; remaining: number }, amount: number) {
+  const total = toKobo(Math.max(0, amount));
+  const left = toKobo(Math.max(0, d.remaining));
+  const room = d.tier === 'PHONE' ? left - 1 : left;
+  const fitsKobo = room <= 0 ? 0 : room - room % 100;
+  const fits = Math.min(total, fitsKobo);
+  return { amount: fromKobo(total), fits: fromKobo(fits), overBy: fromKobo(total - fits) };
+}
+
 export class LimitExceededError extends Error {
   constructor(public userId: string, public tier: Tier, public remaining: number) {
     super(`LIMIT_EXCEEDED|Your account can transact ₦${TIER_LIMITS[tier].toLocaleString('en-NG')} in total and has ₦${remaining.toLocaleString('en-NG')} left. ${NEXT_STEP[tier]}`);

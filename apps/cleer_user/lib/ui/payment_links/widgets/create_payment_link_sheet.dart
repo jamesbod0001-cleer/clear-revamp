@@ -6,6 +6,7 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:cleer/ui/payment_links/pay_code/pay_code_guard_screens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -132,8 +133,16 @@ class CreatePaymentLinkSheet extends HookConsumerWidget {
                     courier: courier.value && canCourier ? {'pickup': pickup.currentState!.place, 'weightKg': kg} : null,
                   );
                   if (!context.mounted) return;
+                  final nav = Navigator.of(context, rootNavigator: true);
                   context.pop();
                   PaymentLinkDetailRoute(linkId: link.id, $extra: link).push(context);
+                  // Guard-1: a new link's pay code opens once the seller passes the checks.
+                  if (link.guardState != null && !link.payCodeIsOpen) {
+                    // After the detail page is built, so the checks sit on top of it.
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      nav.push(MaterialPageRoute<void>(builder: (_) => TurnOnPayCodeScreen(linkId: link.id)));
+                    });
+                  }
                 } catch (error) {
                   if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(failureText(error))),

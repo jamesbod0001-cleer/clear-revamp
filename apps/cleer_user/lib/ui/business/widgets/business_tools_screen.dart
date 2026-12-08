@@ -1,6 +1,8 @@
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/business/tools/real_tools.dart';
+import 'package:cleer/ui/bring/bring_screens.dart';
+import 'package:cleer/ui/get_paid/get_paid_screens.dart';
 import 'package:cleer/ui/business/tools/real_delivery_prices.dart';
 import 'package:cleer/ui/business/tools/real_deal_picker.dart';
 import 'package:cleer/ui/business/tools/real_promote.dart';
@@ -20,6 +22,8 @@ import 'package:cleer_ui/widgets/on_mint.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:cleer/ui/business/tools/staff_tools.dart';
+import 'package:cleer/ui/service/service_setup_screens.dart';
+import 'package:cleer/ui/service/service_tools.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 export 'package:cleer/ui/business/tools/biz_mode.dart';
@@ -30,13 +34,22 @@ void openBusinessTool(BuildContext context, String key) {
     StorefrontRoute().push(context);
     return;
   }
+  // Service sellers' bookings, orders and quotes run on the same screens in preview and for real.
+  final container = ProviderScope.containerOf(context, listen: false);
+  final service = serviceToolScreen(key, container.read(bizModeProvider));
+  if (service != null) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => service));
+    return;
+  }
   // Signed-in sellers get the real tools; the prototype demos are for preview mode only.
-  if (!ProviderScope.containerOf(context, listen: false).read(guestModeProvider)) {
+  if (!container.read(guestModeProvider)) {
     _openRealTool(context, key);
     return;
   }
   final Widget screen = switch (key) {
     'auto' => const AutopilotToolScreen(),
+    'paid' => const PaidWhenScreen(),
+    'bring' => const BringRewardsScreen(),
     'today' => const TodayToolScreen(open: openBusinessTool),
     'customers' => const CustomersToolScreen(),
     'promote' => const PromoteToolScreen(),
@@ -64,7 +77,7 @@ void openBusinessTool(BuildContext context, String key) {
 
 /// Tools that run on real data for signed-in sellers, in the hub's order. USDT isn't built yet,
 /// so signed-in sellers don't see it.
-const realToolKeys = {'store', 'today', 'customers', 'staff', 'voice', 'promote', 'supplier', 'pre', 'warn', 'stock', 'delivery', 'track', 'split', 'books', 'statement', 'booking', 'plans', 'quote', 'job', 'deliver'};
+const realToolKeys = {'store', 'today', 'paid', 'customers', 'bring', 'staff', 'voice', 'promote', 'supplier', 'pre', 'warn', 'stock', 'delivery', 'track', 'split', 'books', 'statement', 'booking', 'plans', 'quote', 'job', 'deliver'};
 
 void _openRealTool(BuildContext context, String key) {
   // These tools live inside another page. The hint says where, and stays until it is read and closed
@@ -82,6 +95,10 @@ void _openRealTool(BuildContext context, String key) {
       screen = const RealAutopilotScreen();
     case 'today':
       screen = const RealTodayScreen();
+    case 'paid':
+      screen = const PaidWhenScreen();
+    case 'bring':
+      screen = const BringRewardsScreen();
     case 'customers':
       screen = const RealCustomersScreen();
     case 'staff':
@@ -207,6 +224,7 @@ class BusinessToolsScreen extends ConsumerWidget {
                       .choose(BizMode.values[i]),
                 ),
                 const SizedBox(height: 16),
+                if (mode == BizMode.services || mode == BizMode.contractors) const ServiceSetupCard(),
                 DecoratedBox(decoration: HeroCard.decoration(radius: 20), child: Material(
                   color: Colors.transparent,
                   borderRadius: BorderRadius.circular(20),
@@ -297,7 +315,12 @@ class _ToolCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = toolDefs[toolKey]!;
-    final t = (d.$1, guest ? d.$2 : realToolSubtitles[toolKey] ?? d.$2, d.$3);
+    // Tools added after the prototype carry their words in the app's languages.
+    final t = switch (toolKey) {
+      'paid' => (tr.sellPaidTitle, tr.sellPaidHubSub, d.$3),
+      'bring' => (tr.sellBringTitle, tr.sellBringHubSub, d.$3),
+      _ => (d.$1, guest ? d.$2 : realToolSubtitles[toolKey] ?? d.$2, d.$3),
+    };
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(

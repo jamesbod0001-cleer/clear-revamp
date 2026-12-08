@@ -7,6 +7,7 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer/ui/security/check_seller/check_seller_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/config/app_config.dart';
@@ -188,6 +189,21 @@ class ScamShieldScreen extends HookConsumerWidget {
                       const PhosphorIcon(PhosphorIconsFill.globe, size: 20, color: _navy),
                       const SizedBox(width: 10),
                       Expanded(child: Text(tr.shareTheFreeCheckerCheck('$host'), style: _t(13, w: FontWeight.w600))),
+                      const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: AppColors.grey300),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _Tap(
+                  key: const Key('shield-check-seller'),
+                  onTap: () => CheckSellerScreen.open(context),
+                  radius: 14, color: Colors.white, border: _line,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    child: Row(children: [
+                      const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 20, color: _navy),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(tr.buy2CheckSellerEntry, style: _t(13, w: FontWeight.w600))),
                       const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: AppColors.grey300),
                     ]),
                   ),
@@ -463,7 +479,7 @@ class _ResultCard extends StatelessWidget {
 }
 
 class _Tap extends StatelessWidget {
-  const _Tap({required this.child, required this.onTap, required this.radius, required this.color, this.border});
+  const _Tap({super.key, required this.child, required this.onTap, required this.radius, required this.color, this.border});
   final Widget child;
   final VoidCallback? onTap;
   final double radius;

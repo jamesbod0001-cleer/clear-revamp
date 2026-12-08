@@ -1,3 +1,4 @@
+import { RULES } from '../shared/rules';
 import { cleanPickup } from '../shared/courier-quote';
 import { quoteCommitFields, storedPlace } from '../shared/delivery-commit';
 import { approximateNearbyLocation, geoCellOf } from '../shared/nearby-storefronts';
@@ -31,6 +32,8 @@ Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
 export const STORE_RULES = { minCompleted: 5, minTrust: 60, maxLostDisputes: 0 };
+/** The distances a seller may choose for where their items show in Find. */
+export const SHOP_REACH_KM = [5, 10];
 const HANDLE = /^[a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9])$/;
 const lagosDay = (value: string) => new Date(Date.parse(value) + 3_600_000).toISOString().slice(0, 10);
 const unchanged = (field: string, value: string | number | null | undefined) => value == null
@@ -151,8 +154,12 @@ export const handler = async (event: any) => {
     }
     case 'update': {
       if (!store) fail('NOT_FOUND');
-      const allowed = ['name', 'bio', 'city', 'whatsapp', 'instagram', 'logo', 'deliveryInfo', 'returnsInfo', 'hours'];
+      const allowed = ['name', 'bio', 'city', 'whatsapp', 'instagram', 'logo', 'deliveryInfo', 'returnsInfo', 'hours', 'reachKm', 'offerPickup', 'hideSoldOut'];
       const patch: Record<string, any> = Object.fromEntries(Object.entries(p).filter(([k]) => allowed.includes(k)));
+      // Store-Location: show items within 5 or 10 km of the shop's area, or (empty) across its city or state.
+      if (Object.hasOwn(patch, 'reachKm') && patch.reachKm !== null && !SHOP_REACH_KM.includes(patch.reachKm)) fail('INVALID_REACH', 'Choose 5 km, 10 km or your whole city.');
+      if (Object.hasOwn(patch, 'offerPickup') && typeof patch.offerPickup !== 'boolean') fail('INVALID_PICKUP', 'Choose whether buyers can collect from your shop.');
+      if (Object.hasOwn(patch, 'hideSoldOut') && typeof patch.hideSoldOut !== 'boolean') fail('INVALID_SETTING', 'Choose whether to hide sold-out items.');
       for (const k of ['deliveryInfo', 'returnsInfo', 'hours', 'bio']) {
         if (typeof patch[k] === 'string') patch[k] = patch[k].trim().slice(0, k === 'bio' ? 500 : 140) || null;
       }
@@ -177,6 +184,11 @@ export const handler = async (event: any) => {
       if (updated.errors?.length || !updated.data) fail('SAVE_FAILED', 'We could not save your storefront. Please try again.');
       return JSON.stringify(updated.data);
     }
+    // Store-Location: the owner's own settings for where buyers find the shop. The shared area itself stays private.
+    case 'shopLocation':
+      if (!store || store.ownerId !== sub) fail('NOT_FOUND');
+      return JSON.stringify({ area: store.city ?? null, reachKm: store.reachKm ?? null, offerPickup: store.offerPickup === true,
+        inFind: store.nearbyLatitude != null && store.nearbyLongitude != null });
     case 'setNearbyLocation': {
       if (!store || store.ownerId !== sub) fail('NOT_FOUND');
       if (typeof p.enabled !== 'boolean') fail('INVALID_LOCATION', 'Choose whether to share your shop’s area.');
@@ -199,7 +211,7 @@ export const handler = async (event: any) => {
     }
     case 'upsertListing': {
       if (!store) fail('NOT_FOUND');
-      if (!p.title || !Number.isFinite(p.price) || p.price < 100) fail('INVALID_LISTING', 'Add a title and a price of at least ₦100.');
+      if (!p.title || !Number.isFinite(p.price) || p.price < RULES.orders.listingMinPrice) fail('INVALID_LISTING', `Add a title and a price of at least ₦${RULES.orders.listingMinPrice}.`);
       const listing = p.id ? await mustOwnListing(p.id) : null;
       if (listing && bundlePartsOf(listing)) fail('USE_BUNDLE_EDITOR', 'Edit this bundle from Bundles.');
       const date = Object.hasOwn(p, 'preOrderDeliveryDate') ? p.preOrderDeliveryDate : listing?.preOrderDeliveryDate;

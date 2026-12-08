@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/widgets/offline_money.dart';
 import 'package:cleer/domain/providers/milestone/milestone_provider.dart';
 import 'release_auth_dialog.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -92,8 +93,10 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
           ),
         ],
         Gap(Dimens.spacing.sp24),
+        const OfflineMoneyNotice(OfflineMoney.release),
         PrimaryButton(
           onPressed: () async {
+            if (blockedOffline(context, ref, OfflineMoney.release)) return;
             if (!await confirmReleaseAuthentication(context, ref, agreement.id!) || !context.mounted) return;
             context.pop();
           },

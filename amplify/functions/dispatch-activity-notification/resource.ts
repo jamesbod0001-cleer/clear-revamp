@@ -18,6 +18,8 @@ export const dispatchActivityNotification = defineFunction({
         MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
         WHATSAPP_NOTIFICATIONS_ENABLED: process.env.WHATSAPP_NOTIFICATIONS_ENABLED ?? 'false',
         WA_TPL_UPDATE: process.env.WA_TPL_UPDATE ?? '',
+        // In-chat buttons on seller alerts (WA-Chat-Seller) only when the WhatsApp assistant itself is on.
+        WHATSAPP_SUPPORT_ENABLED: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' && process.env.WHATSAPP_NOTIFICATIONS_ENABLED === 'true' ? 'true' : 'false',
         WHATSAPP_PROVIDER: process.env.WHATSAPP_PROVIDER ?? 'meta',
         WHATSAPP_TERMII_BASE_URL: process.env.WHATSAPP_TERMII_BASE_URL ?? '',
         WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '',

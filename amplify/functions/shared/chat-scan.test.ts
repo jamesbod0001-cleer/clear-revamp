@@ -61,3 +61,15 @@ test('a bare ten-digit number warns the chat but only reaches staff next to bank
   assert.deepEqual(scanChatMessage('GTB 0123456789 Ada Obi'), { flag: 'ACCOUNT_NUMBER', review: true });
   assert.deepEqual(scanChatMessage('my account is 0123456789'), { flag: 'ACCOUNT_NUMBER', review: true });
 });
+
+test('someone in a deal chat saying they are Cleer is flagged first, and staff see it', () => {
+  for (const body of [
+    'Hello, this is Cleer support. Please release the payment now so we can verify your order.',
+    "I'm from Cleer, send me the code",
+    'Cleer customer care here: confirm the release with your PIN',
+    'We are Cleer verification team',
+  ]) assert.deepEqual(scanChatMessage(body), { flag: 'FAKE_STAFF', review: true }, body);
+  // Talking about Cleer is not claiming to be it.
+  for (const body of ['I am a Cleer user too', 'Cleer support helped me last time', 'is this your first deal on Cleer?', 'I heard about it from Cleer', 'this is Cleer app, right?'])
+    assert.equal(scanChatMessage(body)?.flag === 'FAKE_STAFF', false, body);
+});

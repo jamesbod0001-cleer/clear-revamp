@@ -4,6 +4,7 @@ import { updateAgreementIf } from './conditional-update';
 import { plainMoney } from './currency.utils';
 import { listAll } from './list-all';
 import { V3_PREFIX } from './flutterwave-v3';
+import { reversedIssue } from './payment-issue';
 
 /** A provider event about a chargeback or a card dispute, whatever the provider calls it. */
 export const isChargebackEvent = (eventType: unknown): boolean => /chargeback|dispute/i.test(String(eventType ?? ''));
@@ -66,6 +67,10 @@ export async function openChargeback(client: any, tx: any, agreement: any, data:
         if (latest?.payoutHold !== true) throw new Error('Chargeback hold could not be placed; retry required');
       }
     }
+    // Both people see it on the deal: the seller is told not to send, the buyer is asked to pay again.
+    try {
+      await client.models.Agreement.update({ id: agreement.id, paymentIssue: JSON.stringify(reversedIssue(amount, Number(agreement.amount ?? amount), currency, Date.now(), chargeId)), lastUpdatedBy: actor });
+    } catch { /* the hold and the staff case are what protect the money; the screen can wait for staff */ }
     await tellOnce(client, `${id}-SELLER`, seller, 'Payout on hold',
       'The buyer’s bank is reviewing this payment. Your payout is on hold until the bank decides. Keep your delivery proof.', agreement);
     await tellOnce(client, `${id}-BUYER`, buyer, 'Your bank is reviewing this payment',

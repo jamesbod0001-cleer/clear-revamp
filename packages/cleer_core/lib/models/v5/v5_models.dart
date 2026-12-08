@@ -202,7 +202,7 @@ class DeliveryEvent {
   /// Sent by the rider or the courier. Only these say where the parcel is; a buyer's or seller's own position does not.
   bool get fromCarrier => source == 'COURIER_API' || source.startsWith('RIDER_');
   String get sourceText => switch (source) {
-        'COURIER_API' => 'Courier', 'RIDER_USSD' => 'Rider · USSD', 'RIDER_SMS' => 'Rider · SMS', 'RIDER_VOICE' => 'Rider · call', 'RIDER_WEB' => 'Rider · web',
+        'COURIER_API' => 'Courier', 'RIDER_USSD' => 'Rider · USSD', 'RIDER_SMS' => 'Rider · SMS', 'RIDER_VOICE' => 'Rider · call', 'RIDER_WEB' => 'Rider · web', 'RIDER_WHATSAPP' => 'Rider · WhatsApp',
         'SELLER_APP' => 'Seller', 'BUYER_APP' => 'Buyer', 'PARK_OFFICE' => 'Park office', 'ADMIN' => 'Cleer', _ => 'System' };
 }
 
@@ -242,14 +242,20 @@ class DisputeMessageItem {
 }
 
 class DisputeCase {
-  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false});
+  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false});
   final String id, agreementId, reason, status, stage;
+  /// For a SPLIT decision: the seller's share of the item price, in percent (10 to 90). The buyer gets the rest back.
+  final int? splitPercentToSeller;
+  final DateTime? decidedAt;
+  /// The seller agreed to refund after sending the item: the buyer sends it back first (staff arrange the return).
+  final bool awaitingReturn;
   final String? description, respondentId, raisedById, decision, decisionNote;
   final DateTime? respondBy;
   final bool isLateClaim;
   bool get isOpen => status == 'OPEN' || status == 'UNDER_REVIEW';
   factory DisputeCase.fromJson(Map<String, dynamic> j) => DisputeCase(id: j['id'], agreementId: j['agreementId'], reason: j['reason'], status: j['status'] ?? 'OPEN', stage: j['stage'] ?? 'AWAITING_RESPONSE',
-      description: j['description'], respondentId: j['respondentId'], raisedById: j['raisedById'], respondBy: _dt(j['respondBy']), decision: j['decision'], decisionNote: j['decisionNote'], isLateClaim: j['isLateClaim'] == true);
+      description: j['description'], respondentId: j['respondentId'], raisedById: j['raisedById'], respondBy: _dt(j['respondBy']), decision: j['decision'], decisionNote: j['decisionNote'], isLateClaim: j['isLateClaim'] == true,
+      splitPercentToSeller: (j['splitPercentToSeller'] as num?)?.toInt(), decidedAt: _dt(j['decidedAt']), awaitingReturn: j['awaitingReturn'] == true);
 }
 
 // ---------- Storefront ----------
@@ -297,9 +303,13 @@ class StoreListing {
 }
 
 class Storefront {
-  const Storefront({required this.id, required this.ownerId, required this.handle, required this.name, required this.status, this.bio, this.city, this.whatsapp, this.instagram, this.isRegisteredBusiness = false, this.verifiedSellerName, this.views = 0, this.listings = const [], this.deliveryInfo, this.returnsInfo, this.hours, this.createdAt, this.courierReady = false});
+  const Storefront({required this.id, required this.ownerId, required this.handle, required this.name, required this.status, this.bio, this.city, this.whatsapp, this.instagram, this.isRegisteredBusiness = false, this.verifiedSellerName, this.views = 0, this.listings = const [], this.deliveryInfo, this.returnsInfo, this.hours, this.createdAt, this.courierReady = false, this.offerPickup = false, this.hideSoldOut = false});
   /// The shop has saved where couriers collect from, so buyers can be shown courier prices before paying.
   final bool courierReady;
+  /// Buyers may collect from the shop instead of delivery (Store-Location).
+  final bool offerPickup;
+  /// Autopilot: sold-out items are hidden from the shop page instead of shown as sold out.
+  final bool hideSoldOut;
   final String id, ownerId, handle, name, status;
   final String? deliveryInfo, returnsInfo, hours;
   final DateTime? createdAt;
@@ -309,7 +319,7 @@ class Storefront {
   final List<StoreListing> listings;
   String get url => '${AppConfig.publicBaseUrl}/s/$handle';
   bool get isLive => status == 'LIVE';
-  factory Storefront.fromJson(Map<String, dynamic> j, [List<StoreListing> listings = const []]) => Storefront(id: j['id'], courierReady: j['courierReady'] == true, ownerId: j['ownerId'], handle: j['handle'], name: j['name'], status: j['status'] ?? 'DRAFT', bio: j['bio'], city: j['city'], whatsapp: j['whatsapp'], instagram: j['instagram'], isRegisteredBusiness: j['isRegisteredBusiness'] == true, verifiedSellerName: j['verifiedSellerName'] as String?, views: j['views'] ?? 0, listings: listings, deliveryInfo: j['deliveryInfo'] as String?, returnsInfo: j['returnsInfo'] as String?, hours: j['hours'] as String?, createdAt: _dt(j['createdAt']));
+  factory Storefront.fromJson(Map<String, dynamic> j, [List<StoreListing> listings = const []]) => Storefront(id: j['id'], courierReady: j['courierReady'] == true, offerPickup: j['offerPickup'] == true, hideSoldOut: j['hideSoldOut'] == true, ownerId: j['ownerId'], handle: j['handle'], name: j['name'], status: j['status'] ?? 'DRAFT', bio: j['bio'], city: j['city'], whatsapp: j['whatsapp'], instagram: j['instagram'], isRegisteredBusiness: j['isRegisteredBusiness'] == true, verifiedSellerName: j['verifiedSellerName'] as String?, views: j['views'] ?? 0, listings: listings, deliveryInfo: j['deliveryInfo'] as String?, returnsInfo: j['returnsInfo'] as String?, hours: j['hours'] as String?, createdAt: _dt(j['createdAt']));
 }
 
 // ---------- Chat ----------

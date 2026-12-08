@@ -119,12 +119,24 @@ export async function riderWebAction(client: any, input: any, apply: (s: any, op
   const link = access.data;
   if (access.errors?.length || !link || !Number.isFinite(Date.parse(link.expiresAt)) || Date.parse(link.expiresAt) <= Date.now()) fail('LINK_EXPIRED');
   await renewRiderLink(client, link);
+  return riderLinkAction(client, link, input, apply, payee, codeKey, 'RIDER_WEB');
+}
+
+/** Actions a rider can take in WhatsApp chat. Location, ID and bank stay on the secure web page. */
+export const RIDER_CHAT_ACTIONS = ['get', 'accept', 'decline', 'acceptFee', 'arrived', 'pickup', 'atGate', 'delivered', 'couldntDeliver', 'resume', 'problem'];
+
+/**
+ * One rider action on one job, once the rider is known: by the link's secret (the web page) or by the WhatsApp number
+ * the seller assigned (the chat, source RIDER_WHATSAPP). `link` is the RiderAccess row, or `{ phone, shipmentId }` in chat.
+ */
+export async function riderLinkAction(client: any, link: any, input: any, apply: (s: any, op: string, arg: string, source: string) => Promise<string>, payee: RiderPayeeDeps | undefined, codeKey: string, source: 'RIDER_WEB' | 'RIDER_WHATSAPP'): Promise<any> {
+  if (source === 'RIDER_WHATSAPP' && !RIDER_CHAT_ACTIONS.includes(input.action)) fail('UNKNOWN_ACTION');
   const { data: stored } = await client.models.Shipment.get({ id: link.shipmentId });
   if (!stored || stored.method !== 'RIDER' || stored.riderPhone !== link.phone) fail('LINK_EXPIRED');
   const { data: agreement } = await client.models.Agreement.get({ id: stored.agreementId });
   // A job that was replaced by another delivery is closed, except that its rider can still add the bank an earned fee goes to.
   const replaced = !agreement || agreement.activeShipmentId !== stored.id;
-  if (replaced && !(agreement && stored.riderFeeAgreementId && ['get', 'banks', 'payee'].includes(input.action))) fail('NOT_ACTIVE');
+  if (replaced && !(agreement && stored.riderFeeAgreementId && ['get', 'banks', 'payee', 'bankName'].includes(input.action))) fail('NOT_ACTIVE');
   const s = PAYABLE.includes(agreement.status) ? await bookFundedRiderShipment(client, stored) : stored;
   const canAct = !replaced && ['BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ISSUE', 'RETURNING'].includes(s.status) && PAYABLE.includes(agreement.status);
   if (input.action === 'get') {
@@ -137,7 +149,9 @@ export async function riderWebAction(client: any, input: any, apply: (s: any, op
     const step = s.status === 'BOOKED' || s.status === 'CREATED' ? (accepted ? 1 : 0) : onTheWay ? 2 : s.status === 'RETURNING' ? 2 : 3;
     const events = onTheWay ? await eventsOf(client, s.id) : [];
     const atDoor = events.some((e: any) => e.type === 'AT_DOOR');
-    return { ref: s.riderRef, status: s.status, agreementStatus: agreement.status, canAct, payment: await riderPayment(client, s),
+    return { ref: s.riderRef, status: s.status, agreementStatus: agreement.status, canAct: canAct && !current.riderDeclinedAt, declined: !!current.riderDeclinedAt,
+      canPass: !replaced && ['BOOKED', 'CREATED'].includes(s.status) && PAYABLE.includes(agreement.status) && !current.riderAcceptedAt && !current.riderDeclinedAt && !(await riderPayment(client, s))?.accepted,
+      payment: await riderPayment(client, s),
       accepted, arrived, step, atDoor, done: ['DELIVERED', 'CONFIRMED', 'RETURNED'].includes(s.status),
       item: shortItem(agreement.description),
       // Who the rider deals with. The seller handed over the job, so the rider calls them at pickup; the buyer's name,
@@ -152,13 +166,24 @@ export async function riderWebAction(client: any, input: any, apply: (s: any, op
     if (!canAct) fail('NOT_ACTIVE');
     const op = input.action === 'atGate' ? '5' : input.action === 'couldntDeliver' ? '6' : '7';
     if (op === '6' && !['UNREACHABLE', 'REFUSED', 'WRONG_ADDRESS', 'ITEM_PROBLEM'].includes(String(input.reason ?? ''))) fail('REASON_REQUIRED');
-    return { ok: true, message: await apply(s, op, String(input.reason ?? ''), 'RIDER_WEB') };
+    return { ok: true, message: await apply(s, op, String(input.reason ?? ''), source) };
   }
   // Prototype "Accept job" and "I've arrived at pickup". Both only apply to a booked job, and each records a timestamp once.
+  if (s.riderDeclinedAt && input.action !== 'get') fail('NOT_ACTIVE');
   if (input.action === 'accept') {
     if (s.status !== 'BOOKED') fail('INVALID_STEP');
     if (!s.riderAcceptedAt) await client.models.Shipment.update({ id: s.id, riderAcceptedAt: new Date().toISOString() });
     return { ok: true, message: 'Job accepted. Head to pickup.' };
+  }
+  // "Not for me": a rider who hasn't accepted can pass the job on. The seller is told to choose another rider, and this
+  // rider's link stops working. No money has moved: the fee is only paid in after a rider accepts.
+  if (input.action === 'decline') {
+    if (!['BOOKED', 'CREATED'].includes(s.status) || s.riderAcceptedAt || s.riderDeclinedAt) fail('INVALID_STEP');
+    // Once the fee is accepted the requester may already be paying it in, so the job can only be handed back by Cleer.
+    const fee = s.riderFeeAgreementId ? (await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data : null;
+    if (fee?.acceptedAt) fail('INVALID_STEP');
+    await passRiderJob(client, s, link, source);
+    return { ok: true, closed: true, message: 'Job passed on. Thank you.' };
   }
   if (input.action === 'arrived') {
     if (s.status !== 'BOOKED' || !s.riderAcceptedAt) fail('INVALID_STEP');
@@ -175,12 +200,13 @@ export async function riderWebAction(client: any, input: any, apply: (s: any, op
     await acceptRiderFeeOnly(client, s);
     return { ok: true, message: 'Fee accepted. We’ll text you when it is paid in, then you can pick up.' };
   }
-  if (input.action === 'banks' || input.action === 'payee') {
+  if (input.action === 'banks' || input.action === 'payee' || input.action === 'bankName') {
     if (!payee) fail('PAYMENTS_UNAVAILABLE');
     // After delivery the item deal may already be closed; the rider can still add the bank their earned fee goes to.
     const fee = s.riderFeeAgreementId ? (await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data : null;
     if (!PAYABLE.includes(agreement.status) && !(fee && needsRiderBank(fee) && BANK_OPEN.includes(fee.status))) fail('NOT_ACTIVE');
     if (input.action === 'banks') return { banks: await payee.banks() };
+    if (input.action === 'bankName') return { accountName: await riderBankName(link, input, payee!, fee) };
     return riderPayeeAction(client, link, s, input, payee);
   }
   if (!canAct) fail(s.status === 'CREATED' && s.riderFeeAgreementId ? 'RIDER_FEE_UNPAID' : 'NOT_ACTIVE');
@@ -211,7 +237,32 @@ export async function riderWebAction(client: any, input: any, apply: (s: any, op
     fail('NOT_AT_DESTINATION', 'You do not seem to be at the delivery address yet. Share your location again at the door, then enter the code.');
   }
   if (op === '4' && arg.length < 5) fail('NOTE_REQUIRED');
-  return { ok: true, message: await apply(s, op, arg, 'RIDER_WEB') };
+  return { ok: true, message: await apply(s, op, arg, source) };
+}
+
+/**
+ * The rider passes on a job they haven't accepted. Recorded once (riderDeclinedAt), with a delivery event, a note to the
+ * seller and the rider's link closed, so the next rider the seller picks starts clean.
+ */
+export async function passRiderJob(client: any, s: any, link: any, source: string) {
+  const at = new Date().toISOString();
+  const r = await client.graphql({ query: `mutation RiderPassJob($input: UpdateShipmentInput!, $condition: ModelShipmentConditionInput) { updateShipment(input: $input, condition: $condition) { id } }`, variables: {
+    input: { id: s.id, riderDeclinedAt: at },
+    condition: { and: [{ or: [{ status: { eq: 'BOOKED' } }, { status: { eq: 'CREATED' } }] }, { riderPhone: { eq: s.riderPhone } }, { or: [{ riderAcceptedAt: { attributeExists: false } }, { riderAcceptedAt: { attributeType: '_null' } }] }] },
+  } });
+  if (r.errors?.length || !r.data?.updateShipment) fail('CHANGED');
+  await appendDeliveryEvent(client, s, { type: 'ISSUE', source, actorId: `RIDER:${s.riderPhone}`, note: 'Rider passed on the job', occurredAt: at });
+  await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Your rider passed on this job', `${s.riderName ?? 'The rider'} said it’s not for them. Open the delivery in Cleer and choose another rider. No money has moved.`, s.agreementId);
+  if (link?.id && link.expiresAt) await client.models.RiderAccess.update({ id: link.id, expiresAt: at }).catch(() => undefined);
+}
+
+/** The name on a bank account, shown to the rider to check before it is saved. Only while their fee still needs a bank. */
+async function riderBankName(link: any, input: any, payee: RiderPayeeDeps, fee: any) {
+  if (!fee || !needsRiderBank(fee) || !BANK_OPEN.includes(fee.status)) fail('PAYEE_LOCKED');
+  const accountNumber = String(input.accountNumber ?? ''), bankCode = String(input.bankCode ?? '');
+  if (!/^\d{10}$/.test(accountNumber) || !/^\d{3,8}$/.test(bankCode)) fail('INVALID_BANK');
+  if ((link.verificationAttempts ?? 0) >= 3) fail('TOO_MANY_ATTEMPTS');
+  try { return await payee.bankName(accountNumber, bankCode); } catch { fail('BANK_UNAVAILABLE'); }
 }
 
 const firstName = (n: unknown) => String(n ?? '').trim().split(/\s+/)[0] || null;
@@ -291,6 +342,8 @@ h1{font-size:22px;line-height:1.2;letter-spacing:-.01em;margin:10px 0 6px}.lead{
 .code{display:block;width:100%;height:64px;margin:14px 0 0;border-radius:12px;background:#fff;border:2px solid #8799BB;outline:none;text-align:center;font:600 28px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.4em;color:#1C211C}.code:focus{border-color:#030551}.code::placeholder{color:#C2CBDE}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:14px;padding:0 14px;border:0;border-radius:12px;font:inherit;font-size:16px;font-weight:600;background:#60E491;color:#04190C;cursor:pointer;text-align:center}.btn:disabled{background:#CCCDCC;color:#848784}
 h2{font-size:17px;margin:0 0 6px}
+.sec{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:10px;border-radius:12px;border:1px solid #C2CBDE;background:#fff;color:#030551;font:inherit;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
+.acct{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#EEFDF3;color:#005833;font-size:14px;font-weight:600}
 .pay p{font-size:14px;line-height:1.5;margin:4px 0;color:#424742}.pay label{display:block;font-size:12px;font-weight:600;color:#6D716D;margin:12px 0 4px}.pay input,.pay select{display:block;width:100%;height:48px;border-radius:12px;border:1px solid #D5D9DF;background:#fff;padding:0 12px;font:inherit;font-size:15px;color:#1C211C}.pay input[type=file]{position:absolute;width:1px;height:1px;opacity:0}#selfieL{display:flex;align-items:center;gap:10px;min-height:52px;margin-top:12px;padding:0 14px;border:1.5px dashed #8799BB;border-radius:12px;background:#F6F7F9;color:#030551;font-size:14px;font-weight:600;cursor:pointer}#selfieL::before{content:'📷';font-size:20px}
 .pay .check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px;font-weight:500;color:#1C211C}.pay .check input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:#030551}
 .hr{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 2px;border:0;border-top:1px solid #F0F1F3;background:none;font:inherit;font-size:15px;color:#1C211C;text-decoration:none;text-align:left;cursor:pointer}.hr svg{width:20px;height:20px;fill:#365287;flex:none}.hr span{flex:1}.hr .chev{width:16px;height:16px;fill:none;stroke:#9B9E9B}#notDelivered svg{fill:#9F1B1D}#notDelivered{color:#9F1B1D;font-weight:600}
@@ -310,6 +363,7 @@ h2{font-size:17px;margin:0 0 6px}
 <section class="card" id="job"><span class="tag" id="tag"></span><h1 id="title"></h1><p class="lead" id="body"></p><div class="table" id="jobTable" hidden></div>
 <a class="call wide" id="callContact" hidden><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span id="callContactT"></span></a>
 <div id="acceptRow" hidden><button class="btn" id="acceptJob" type="button"></button></div>
+<button class="sec" id="passJob" type="button" hidden></button>
 <div id="arriveRow" hidden><button class="btn" id="arrived" type="button"></button></div>
 <div id="pickRow" hidden><input class="code" id="pcode" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="• • • •" aria-label="Pickup code"><button class="btn" id="pickup" type="button"></button></div>
 <div id="gateRow" hidden><button class="btn" id="atGate" type="button"></button></div>
@@ -319,8 +373,8 @@ h2{font-size:17px;margin:0 0 6px}
 <section class="card pay" id="pay" hidden><h2 id="payTitle"></h2><p id="payStatus"></p>
 <div id="payForm" hidden><p id="payHelp"></p>
 <div id="idFields" hidden><label for="idType" id="idTypeL"></label><select id="idType"><option value="NIN">NIN</option><option value="BVN">BVN</option></select><label for="identifier" id="identifierL"></label><input id="identifier" inputmode="numeric" maxlength="11" autocomplete="off"><label for="selfie" id="selfieL"></label><input id="selfie" type="file" accept="image/*" capture="user"></div>
-<div id="bankFields" hidden><label for="bank" id="bankL"></label><select id="bank"><option value="">…</option></select><label for="account" id="accountL"></label><input id="account" inputmode="numeric" maxlength="10" autocomplete="off"></div>
-<label class="check" id="acceptCheck"><input id="acceptFee" type="checkbox"><span id="acceptText"></span></label><button class="btn" id="payee" type="button"></button></div></section>
+<div id="bankFields" hidden><label for="bank" id="bankL"></label><select id="bank"><option value="">…</option></select><label for="account" id="accountL"></label><input id="account" inputmode="numeric" maxlength="10" autocomplete="off"><p class="acct" id="acctName" role="status" hidden></p></div>
+<label class="check" id="acceptCheck"><input id="acceptFee" type="checkbox"><span id="acceptText"></span></label><button class="btn" id="payee" type="button"></button></div><a class="sec" id="backWa" hidden></a></section>
 <section class="card" id="help" hidden><h2 id="helpTitle"></h2>
 <a class="hr" id="callSeller"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span id="callSellerT"></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 <button class="hr" id="notDelivered" type="button"><svg viewBox="0 0 24 24"><path d="M12 2 1 21h22zm1 16h-2v-2h2zm0-4h-2v-4h2z"/></svg><span id="notDeliveredT"></span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -331,7 +385,7 @@ h2{font-size:17px;margin:0 0 6px}
 </main>
 <script nonce="${nonce}">
 const T={
-en:{loading:'Checking your delivery…',offline:'No network. We’ll send it when you’re back.',introTitle:'How a Cleer delivery works',intro1:'1. Collect the parcel. The seller gives you a 4-digit code.',intro2:'2. Take it to the buyer. Let them check it in front of you.',intro3:'3. Type the buyer’s 6-digit code. Done.',introOk:'OK, got it',
+en:{pass:'Not for me',passed:'Job passed on · thank you',acctName:'Account name: {n}',acctCheck:'Check that this account is yours. No money moves until you send.',backWa:'Back to WhatsApp',loading:'Checking your delivery…',offline:'No network. We’ll send it when you’re back.',introTitle:'How a Cleer delivery works',intro1:'1. Collect the parcel. The seller gives you a 4-digit code.',intro2:'2. Take it to the buyer. Let them check it in front of you.',intro3:'3. Type the buyer’s 6-digit code. Done.',introOk:'OK, got it',
 newJob:'New delivery job',newJobBody:'Pick up a parcel from {s}.',accept:'Accept job',atPickup:'At pickup',imHere:'I’m here',pickAsk:'Ask {s} for the 4-digit code.',havePicked:'I have the parcel',rTo:'Deliver to',askDrop:'No address yet. Call {s} to ask where to deliver it.',askWhere:'No address yet. Call {s} to ask where to collect it.',stepOf:'Step {n} of 3',sAccept:'Accept',sPickup:'Pickup',sCollect:'Collect',sDeliver:'Deliver',sReturn:'Return',sDone:'Done',helpLink:'Help',tNew:'New job',tGo:'Go to pickup',tCode:'Pickup code',tDeliver:'Delivering',tDoor:'Get the code',tReturn:'Returning',tHold:'On hold',tWait:'Waiting',tDone:'Done',tClosed:'Closed',acceptHint:'Accepting links this job to your number. No app needed.',headTo:'Head to {s}',goBody:'Tap “I’m here” when you get there. {s} is told you’ve arrived.',pickBody:'Check the sealed parcel, then type the code {s} gives you. Don’t take it without the code.',doorHead:'Ask {b} for the 6-digit code',rPickup:'Pickup',rDrop:'Drop-off',rItem:'Item',rGet:'You get',payDirect:'Paid by {s} directly',feeSafe:'{f} · Cleer pays it to your bank',toPickup:'To pickup · {s}',toB:'To {b}',backTo:'Back to {s}',startMaps:'Start in Google Maps',mapsNote:'Directions open in Google Maps',footer:'No app needed. Cleer holds the buyer’s money until their code works.',
 toBuyer:'Take it to {b}',toBuyerBody:'Call {b} if you can’t find the place.',atGate:'I’m at the gate',door:'At the door',doorTip:'Let {b} check the parcel in front of you. Keep it until the code works.',done:'Done',confirm:'Confirm delivery',
 delivered:'Delivered ✓',deliveredBody:'Thank you.',returning:'Taking it back',returningBody:'If {b} calls you, tap the button below. If not, take it back to {s}.',resume:'Buyer called, go again',returned:'Parcel returned',returnedBody:'Thank you. Cleer will sort out what happens next.',
@@ -341,7 +395,7 @@ help:'Need help?',notDelivered:'I couldn’t deliver',rUNREACHABLE:'Buyer not pi
 notePh:'Other problem: write it here',problem:'Report problem',location:'Share my location',stop:'Stop sharing',seller:'the seller',buyer:'the buyer',
 payTitle:'Your delivery fee',payHelp:'Cleer keeps your fee safe and pays it to your bank account in your own name.',idType:'ID type',identifier:'11-digit NIN or BVN',selfie:'Selfie',bank:'Bank',account:'Account number',acceptFee:'I accept {f} for this delivery.',payee:'Accept fee',
 pay_AWAITING_RECIPIENT:'Accept your fee. You add your bank after the delivery.',bankDue:'Delivered. Add your bank to receive your fee.',bankHelp:'Use an account in your own name. We check your NIN or BVN once, with a selfie.',addBank:'Add bank and receive {f}',pay_AWAITING_FUNDING:'Fee accepted. Waiting for it to be paid. Don’t pick up yet.',pay_FUNDED:'Your fee is secured.',pay_IN_PROGRESS:'Your fee is secured.',pay_READY_FOR_RELEASE:'Delivered. Your payout is being prepared.',pay_PROCESSING_RELEASE:'Your payout is being sent.',pay_RELEASED:'Paid to your bank account.',pay_DISPUTED:'Your fee is on hold while Cleer checks a problem.',pay_CANCELLED:'This fee was cancelled.',pay_REJECTED:'This fee was cancelled.'},
-pcm:{loading:'We dey check your delivery…',offline:'Network no dey. We go send am when e come back.',introTitle:'How Cleer delivery dey work',intro1:'1. Collect the parcel. Seller go give you 4-digit code.',intro2:'2. Carry am go meet buyer. Make dem check am for your front.',intro3:'3. Type buyer 6-digit code. E don finish.',introOk:'I don understand',
+pcm:{pass:'No be for me',passed:'You don pass the work · thank you',acctName:'Account name: {n}',acctCheck:'Check say na your own account. Money no go move till you send.',backWa:'Go back to WhatsApp',loading:'We dey check your delivery…',offline:'Network no dey. We go send am when e come back.',introTitle:'How Cleer delivery dey work',intro1:'1. Collect the parcel. Seller go give you 4-digit code.',intro2:'2. Carry am go meet buyer. Make dem check am for your front.',intro3:'3. Type buyer 6-digit code. E don finish.',introOk:'I don understand',
 newJob:'New delivery work',newJobBody:'Collect parcel from {s}.',accept:'Accept the work',atPickup:'For pickup',imHere:'I don reach',pickAsk:'Ask {s} for the 4-digit code.',havePicked:'I don collect am',rTo:'Deliver go',askDrop:'No address yet. Call {s} make e tell you where to carry am go.',askWhere:'No address yet. Call {s} make e tell you where to collect am.',stepOf:'Step {n} of 3',sAccept:'Accept',sPickup:'Pickup',sCollect:'Collect',sDeliver:'Deliver',sReturn:'Return',sDone:'Finish',helpLink:'Help',tNew:'New work',tGo:'Go collect',tCode:'Pickup code',tDeliver:'On the way',tDoor:'Collect the code',tReturn:'Dey carry am back',tHold:'E dey wait',tWait:'Dey wait',tDone:'E don finish',tClosed:'E don close',acceptHint:'If you accept, this work go join your number. You no need app.',headTo:'Go meet {s}',goBody:'Tap “I don reach” when you reach. We go tell {s} say you don come.',pickBody:'Check the parcel well, then type the code {s} give you. No carry am without the code.',doorHead:'Ask {b} for the 6-digit code',rPickup:'Pickup',rDrop:'Drop-off',rItem:'Item',rGet:'You go get',payDirect:'{s} go pay you by hand',feeSafe:'{f} · Cleer go pay am enter your bank',toPickup:'Go collect · {s}',toB:'Go {b}',backTo:'Carry am back to {s}',startMaps:'Start for Google Maps',mapsNote:'Google Maps go show you the road',footer:'You no need app. Cleer dey hold buyer money until the code work.',
 toBuyer:'Carry am go give {b}',toBuyerBody:'Call {b} if you no see the place.',atGate:'I dey the gate',door:'For the door',doorTip:'Make {b} check the parcel for your front. Hold am till the code work.',done:'E don finish',confirm:'Confirm delivery',
 delivered:'E don deliver ✓',deliveredBody:'Thank you.',returning:'Dey carry am back',returningBody:'If {b} call you, press the button for down. If e no call, carry am back to {s}.',resume:'Buyer don call, make I go again',returned:'Parcel don go back',returnedBody:'Thank you. Cleer go handle the rest.',
@@ -351,7 +405,7 @@ help:'You need help?',notDelivered:'I no fit deliver',rUNREACHABLE:'Buyer no dey
 notePh:'Other problem: write am here',problem:'Report problem',location:'Share where I dey',stop:'Stop to share',seller:'the seller',buyer:'the buyer',
 payTitle:'Your delivery money',payHelp:'Cleer go keep your money safe, pay am enter bank account wey dey your own name.',idType:'ID type',identifier:'11-digit NIN or BVN',selfie:'Selfie',bank:'Bank',account:'Account number',acceptFee:'I gree to collect {f} for this delivery.',payee:'Accept the money',
 pay_AWAITING_RECIPIENT:'Accept your money. You go add your bank after delivery.',bankDue:'You don deliver. Add your bank make you collect your money.',bankHelp:'Use account wey dey your own name. We go check your NIN or BVN one time, with selfie.',addBank:'Add bank, collect {f}',pay_AWAITING_FUNDING:'You don accept. Dem never pay am. No collect parcel yet.',pay_FUNDED:'Your money don secure.',pay_IN_PROGRESS:'Your money don secure.',pay_READY_FOR_RELEASE:'E don deliver. Dem dey prepare your payment.',pay_PROCESSING_RELEASE:'Dem dey send your money.',pay_RELEASED:'Dem don pay am enter your bank.',pay_DISPUTED:'Your money dey on hold while Cleer dey check one problem.',pay_CANCELLED:'Dem cancel this money.',pay_REJECTED:'Dem cancel this money.'},
-yo:{loading:'À ń wo ìfijíṣẹ́ rẹ…',offline:'Kò sí nẹ́tíwọ̀ọ̀kì. A ó fi ránṣẹ́ nígbà tó bá dé.',introTitle:'Bí ìfijíṣẹ́ Cleer ṣe ń ṣiṣẹ́',intro1:'1. Gba ẹrù náà. Olùtajà yóò fún ọ ní kóòdù oní-nọ́mbà 4.',intro2:'2. Gbé e lọ fún olùrà. Jẹ́ kí wọ́n yẹ̀ ẹ́ wò níwájú rẹ.',intro3:'3. Tẹ kóòdù oní-nọ́mbà 6 ti olùrà. Ó parí.',introOk:'Ó yé mi',
+yo:{pass:'Kì í ṣe tèmi',passed:'O ti fi iṣẹ́ náà sílẹ̀ · o ṣé',acctName:'Orúkọ àkáǹtì: {n}',acctCheck:'Ṣàyẹ̀wò pé àkáǹtì rẹ ni. Owó kò ní lọ títí o fi fi ránṣẹ́.',backWa:'Padà sí WhatsApp',loading:'À ń wo ìfijíṣẹ́ rẹ…',offline:'Kò sí nẹ́tíwọ̀ọ̀kì. A ó fi ránṣẹ́ nígbà tó bá dé.',introTitle:'Bí ìfijíṣẹ́ Cleer ṣe ń ṣiṣẹ́',intro1:'1. Gba ẹrù náà. Olùtajà yóò fún ọ ní kóòdù oní-nọ́mbà 4.',intro2:'2. Gbé e lọ fún olùrà. Jẹ́ kí wọ́n yẹ̀ ẹ́ wò níwájú rẹ.',intro3:'3. Tẹ kóòdù oní-nọ́mbà 6 ti olùrà. Ó parí.',introOk:'Ó yé mi',
 newJob:'Iṣẹ́ ìfijíṣẹ́ tuntun',newJobBody:'Gba ẹrù lọ́wọ́ {s}.',accept:'Gba iṣẹ́ náà',atPickup:'Níbi ìgbàwọlé',imHere:'Mo ti dé',pickAsk:'Béèrè kóòdù oní-nọ́mbà 4 lọ́wọ́ {s}.',havePicked:'Mo ti gba ẹrù náà',rTo:'Fi jíṣẹ́ sí',askDrop:'Kò sí àdírẹ́sì síbẹ̀. Pe {s} láti béèrè ibi tí o máa gbé e lọ.',askWhere:'Kò sí àdírẹ́sì síbẹ̀. Pe {s} láti béèrè ibi tí o ti máa gbà á.',stepOf:'Ìgbésẹ̀ {n} nínú 3',sAccept:'Gbà',sPickup:'Lọ gbà',sCollect:'Gbé e',sDeliver:'Fi jíṣẹ́',sReturn:'Dá padà',sDone:'Ó parí',helpLink:'Ìrànlọ́wọ́',tNew:'Iṣẹ́ tuntun',tGo:'Lọ gbà á',tCode:'Kóòdù ìgbàwọlé',tDeliver:'Ń fi jíṣẹ́',tDoor:'Gba kóòdù',tReturn:'Ń dá a padà',tHold:'Ó dúró',tWait:'Ń dúró',tDone:'Ó parí',tClosed:'Ó ti parí',acceptHint:'Tí o bá gbà á, iṣẹ́ yìí máa so mọ́ nọ́mbà rẹ. O kò nílò app.',headTo:'Lọ bá {s}',goBody:'Tẹ “Mo ti dé” nígbà tí o bá dé. A ó sọ fún {s} pé o ti dé.',pickBody:'Ṣàyẹ̀wò ẹrù tí a dì, lẹ́yìn náà tẹ kóòdù tí {s} fún ọ. Má ṣe gbé e láìsí kóòdù.',doorHead:'Béèrè kóòdù oní-nọ́mbà 6 lọ́wọ́ {b}',rPickup:'Ibi ìgbàwọlé',rDrop:'Ibi ìfijíṣẹ́',rItem:'Ẹrù',rGet:'O máa gbà',payDirect:'{s} ni yóò san án fún ọ tààrà',feeSafe:'{f} · Cleer máa san án sí bánkì rẹ',toPickup:'Sí ibi ìgbàwọlé · {s}',toB:'Sí {b}',backTo:'Padà sí {s}',startMaps:'Bẹ̀rẹ̀ ní Google Maps',mapsNote:'Google Maps máa fi ọ̀nà hàn ọ́',footer:'O kò nílò app. Cleer di owó olùrà mú títí kóòdù rẹ̀ yóò fi ṣiṣẹ́.',
 toBuyer:'Gbé e lọ fún {b}',toBuyerBody:'Pe {b} tí o kò bá rí ibẹ̀.',atGate:'Mo wà ní ẹnu ọ̀nà',door:'Ní ẹnu ọ̀nà',doorTip:'Jẹ́ kí {b} yẹ ẹrù náà wò níwájú rẹ. Dì í mú títí kóòdù yóò fi ṣiṣẹ́.',done:'Ó parí',
 delivered:'A ti fi jíṣẹ́ ✓',deliveredBody:'O ṣé.',returning:'Ó ń dá a padà',returningBody:'Tí {b} bá pè ọ́, tẹ bọ́tìnì ìsàlẹ̀. Bí bẹ́ẹ̀ kọ́, dá a padà fún {s}.',resume:'Olùrà ti pè, mo tún ń lọ',returned:'A ti dá ẹrù padà',returnedBody:'O ṣé. Cleer yóò bójútó èyí tó kù.',
@@ -361,7 +415,7 @@ help:'Ṣé o nílò ìrànlọ́wọ́?',notDelivered:'Mi ò lè fi jíṣẹ́
 notePh:'Ìṣòro mìíràn: kọ ọ́ síbí',problem:'Sọ ìṣòro',location:'Pín ibi tí mo wà',stop:'Dá pípín dúró',seller:'olùtajà',buyer:'olùrà',
 payTitle:'Owó ìfijíṣẹ́ rẹ',payHelp:'Cleer yóò pa owó rẹ mọ́, yóò sì san án sí àkáǹtì ní orúkọ rẹ.',idType:'Irú ìdánimọ̀',identifier:'NIN tàbí BVN oní-nọ́mbà 11',selfie:'Fọ́tò ojú rẹ',bank:'Ilé ìfowópamọ́',account:'Nọ́mbà àkáǹtì',acceptFee:'Mo gbà {f} fún ìfijíṣẹ́ yìí.',payee:'Gba owó náà',
 pay_AWAITING_RECIPIENT:'Gba owó rẹ. O máa fi àkáǹtì rẹ kún un lẹ́yìn ìfijíṣẹ́.',bankDue:'O ti fi jíṣẹ́. Fi àkáǹtì rẹ kún un láti gba owó rẹ.',bankHelp:'Lo àkáǹtì ní orúkọ rẹ. A máa ṣàyẹ̀wò NIN tàbí BVN rẹ lẹ́ẹ̀kan, pẹ̀lú fọ́tò ojú rẹ.',addBank:'Fi àkáǹtì kún un, gba {f}',pay_AWAITING_FUNDING:'O ti gbà. A kò tí ì san án. Má ṣe gba ẹrù síbẹ̀.',pay_FUNDED:'Owó rẹ wà ní ààbò.',pay_IN_PROGRESS:'Owó rẹ wà ní ààbò.',pay_READY_FOR_RELEASE:'A ti fi jíṣẹ́. À ń múra owó rẹ.',pay_PROCESSING_RELEASE:'À ń fi owó rẹ ránṣẹ́.',pay_RELEASED:'A ti san án sí àkáǹtì rẹ.',pay_DISPUTED:'Owó rẹ dúró nígbà tí Cleer ń wo ìṣòro kan.',pay_CANCELLED:'A ti fagilé owó yìí.',pay_REJECTED:'A ti fagilé owó yìí.'},
-ha:{loading:'Muna duba isar da kayanka…',offline:'Babu network. Za mu tura idan ya dawo.',introTitle:'Yadda isar da kaya na Cleer yake aiki',intro1:'1. Karɓi kayan. Mai sayarwa zai ba ka lamba mai lambobi 4.',intro2:'2. Kai wa mai saye. Bari ya duba a gabanka.',intro3:'3. Rubuta lambar mai saye mai lambobi 6. An gama.',introOk:'Na gane',
+ha:{pass:'Ba nawa ba ne',passed:'Ka bar aikin · na gode',acctName:'Sunan asusu: {n}',acctCheck:'Duba cewa asusunka ne. Babu kuɗin da zai motsa har sai ka tura.',backWa:'Koma WhatsApp',loading:'Muna duba isar da kayanka…',offline:'Babu network. Za mu tura idan ya dawo.',introTitle:'Yadda isar da kaya na Cleer yake aiki',intro1:'1. Karɓi kayan. Mai sayarwa zai ba ka lamba mai lambobi 4.',intro2:'2. Kai wa mai saye. Bari ya duba a gabanka.',intro3:'3. Rubuta lambar mai saye mai lambobi 6. An gama.',introOk:'Na gane',
 newJob:'Sabon aikin kai kaya',newJobBody:'Karɓi kaya daga {s}.',accept:'Karɓi aikin',atPickup:'A wurin karɓa',imHere:'Na iso',pickAsk:'Tambayi {s} lambar mai lambobi 4.',havePicked:'Na karɓi kayan',rTo:'Kai zuwa',askDrop:'Babu adireshi tukuna. Kira {s} ka tambayi inda za ka kai.',askWhere:'Babu adireshi tukuna. Kira {s} ka tambayi inda za ka karɓa.',stepOf:'Mataki {n} cikin 3',sAccept:'Karɓa',sPickup:'Je karɓa',sCollect:'Ɗauka',sDeliver:'Kai',sReturn:'Mayar',sDone:'An gama',helpLink:'Taimako',tNew:'Sabon aiki',tGo:'Je ka karɓa',tCode:'Lambar karɓa',tDeliver:'Ana kai wa',tDoor:'Karɓi lambar',tReturn:'Ana mayarwa',tHold:'An dakata',tWait:'Ana jira',tDone:'An gama',tClosed:'An rufe',acceptHint:'Idan ka karɓa, aikin zai haɗu da lambarka. Ba ka buƙatar app.',headTo:'Je wurin {s}',goBody:'Danna “Na iso” idan ka isa. Za a gaya wa {s} cewa ka iso.',pickBody:'Duba kayan da aka rufe, sannan ka rubuta lambar da {s} ya ba ka. Kada ka ɗauka ba tare da lambar ba.',doorHead:'Tambayi {b} lambar mai lambobi 6',rPickup:'Wurin karɓa',rDrop:'Wurin kai wa',rItem:'Kaya',rGet:'Za ka samu',payDirect:'{s} ne zai biya ka kai tsaye',feeSafe:'{f} · Cleer zai biya a bankinka',toPickup:'Zuwa wurin karɓa · {s}',toB:'Zuwa {b}',backTo:'Koma wurin {s}',startMaps:'Fara a Google Maps',mapsNote:'Google Maps zai nuna maka hanya',footer:'Ba ka buƙatar app. Cleer na riƙe kuɗin mai saye har lambarsa ta yi aiki.',
 toBuyer:'Kai wa {b}',toBuyerBody:'Kira {b} idan baka ga wurin ba.',atGate:'Ina bakin ƙofa',door:'A bakin ƙofa',doorTip:'Bari {b} ya duba kayan a gabanka. Riƙe shi har lambar ta yi aiki.',done:'An gama',
 delivered:'An kai ✓',deliveredBody:'Na gode.',returning:'Ana mayar da shi',returningBody:'Idan {b} ya kira ka, danna maɓallin ƙasa. Idan ba haka ba, mayar wa {s}.',resume:'Mai saye ya kira, zan sake zuwa',returned:'An mayar da kayan',returnedBody:'Na gode. Cleer za ta kula da sauran.',
@@ -371,7 +425,7 @@ help:'Kana bukatar taimako?',notDelivered:'Ban iya kaiwa ba',rUNREACHABLE:'Mai s
 notePh:'Wata matsala: rubuta a nan',problem:'Ba da rahoto',location:'Raba inda nake',stop:'Daina rabawa',seller:'mai sayarwa',buyer:'mai saye',
 payTitle:'Kuɗin isar da kayanka',payHelp:'Cleer za ta tsare kuɗinka ta biya a asusun da ke da sunanka.',idType:'Nau’in shaida',identifier:'NIN ko BVN mai lambobi 11',selfie:'Hoton fuska',bank:'Banki',account:'Lambar asusu',acceptFee:'Na yarda da {f} don wannan isarwa.',payee:'Karɓi kuɗin',
 pay_AWAITING_RECIPIENT:'Karɓi kuɗinka. Za ka saka bankinka bayan isarwa.',bankDue:'Ka kai. Saka bankinka don karɓar kuɗinka.',bankHelp:'Yi amfani da asusu mai sunanka. Za mu duba NIN ko BVN ɗinka sau ɗaya, da hoton fuska.',addBank:'Saka banki, karɓi {f}',pay_AWAITING_FUNDING:'Ka yarda. Ba a biya ba tukuna. Kada ka karɓi kaya yanzu.',pay_FUNDED:'Kuɗinka sun tsaru.',pay_IN_PROGRESS:'Kuɗinka sun tsaru.',pay_READY_FOR_RELEASE:'An kai. Ana shirya kuɗinka.',pay_PROCESSING_RELEASE:'Ana tura kuɗinka.',pay_RELEASED:'An biya a asusun bankinka.',pay_DISPUTED:'Kuɗinka suna jira yayin da Cleer ke duba matsala.',pay_CANCELLED:'An soke wannan kuɗi.',pay_REJECTED:'An soke wannan kuɗi.'},
-ig:{loading:'Anyị na-elele nnyefe gị…',offline:'Enweghị netwọk. Anyị ga-eziga ya mgbe ọ lọghachiri.',introTitle:'Otú nnyefe Cleer si arụ ọrụ',intro1:'1. Nara ngwongwo ahụ. Onye na-ere ga-enye gị koodu ọnụọgụ 4.',intro2:'2. Buru ya gaa nye onye na-azụ. Ka ha lelee ya n’ihu gị.',intro3:'3. Tinye koodu ọnụọgụ 6 nke onye na-azụ. Ọ gwụla.',introOk:'Aghọtala m',
+ig:{pass:'Ọ bụghị nke m',passed:'Ị hapụla ọrụ a · daalụ',acctName:'Aha akaụntụ: {n}',acctCheck:'Lelee na ọ bụ akaụntụ gị. Ego agaghị aga ruo mgbe ị zitere.',backWa:'Laghachi na WhatsApp',loading:'Anyị na-elele nnyefe gị…',offline:'Enweghị netwọk. Anyị ga-eziga ya mgbe ọ lọghachiri.',introTitle:'Otú nnyefe Cleer si arụ ọrụ',intro1:'1. Nara ngwongwo ahụ. Onye na-ere ga-enye gị koodu ọnụọgụ 4.',intro2:'2. Buru ya gaa nye onye na-azụ. Ka ha lelee ya n’ihu gị.',intro3:'3. Tinye koodu ọnụọgụ 6 nke onye na-azụ. Ọ gwụla.',introOk:'Aghọtala m',
 newJob:'Ọrụ nnyefe ọhụrụ',newJobBody:'Nara ngwongwo n’aka {s}.',accept:'Nara ọrụ a',atPickup:'Ebe a na-anara',imHere:'Erutela m',pickAsk:'Jụọ {s} koodu ọnụọgụ 4.',havePicked:'Anaala m ngwongwo ahụ',rTo:'Bugara',askDrop:'Enweghị adreesị ugbu a. Kpọọ {s} jụọ ebe ị ga-ebuga ya.',askWhere:'Enweghị adreesị ugbu a. Kpọọ {s} jụọ ebe ị ga-anara ya.',stepOf:'Nzọụkwụ {n} n’ime 3',sAccept:'Nabata',sPickup:'Gaa nara',sCollect:'Were ya',sDeliver:'Nyefe',sReturn:'Weghachi',sDone:'Ọ gwụla',helpLink:'Enyemaka',tNew:'Ọrụ ọhụrụ',tGo:'Gaa nara ya',tCode:'Koodu nnara',tDeliver:'Na-ebuga',tDoor:'Nara koodu',tReturn:'Na-eweghachi',tHold:'Ọ kwụsịrị',tWait:'Na-eche',tDone:'Ọ gwụla',tClosed:'Emechiela',acceptHint:'Ọ bụrụ na ị nabata, ọrụ a ga-ejikọ na nọmba gị. Ịchọghị app.',headTo:'Gaa n’ebe {s} nọ',goBody:'Pịa “Erutela m” mgbe ị ruru. A ga-agwa {s} na ị bịarutela.',pickBody:'Lelee ngwongwo ahụ e kechiri, wee pịa koodu {s} nyere gị. Ewerela ya na-enweghị koodu.',doorHead:'Jụọ {b} koodu ọnụọgụ 6',rPickup:'Ebe nnara',rDrop:'Ebe nnyefe',rItem:'Ngwongwo',rGet:'Ị ga-enweta',payDirect:'{s} ga-akwụ gị ozugbo',feeSafe:'{f} · Cleer ga-akwụ ya n’ụlọ akụ gị',toPickup:'Gaa nara · {s}',toB:'Gaa {b}',backTo:'Laghachi n’ebe {s} nọ',startMaps:'Malite na Google Maps',mapsNote:'Google Maps ga-egosi gị ụzọ',footer:'Ịchọghị app. Cleer na-ejide ego onye na-azụ ruo mgbe koodu ya rụrụ ọrụ.',
 toBuyer:'Buru ya gaa nye {b}',toBuyerBody:'Kpọọ {b} ma ọ bụrụ na ịhụghị ebe ahụ.',atGate:'Anọ m n’ọnụ ụzọ ama',door:'N’ọnụ ụzọ',doorTip:'Ka {b} lelee ngwongwo ahụ n’ihu gị. Jide ya ruo mgbe koodu ga-arụ ọrụ.',done:'Ọ gwụla',
 delivered:'E nyefere ya ✓',deliveredBody:'Daalụ.',returning:'Na-eweghachi ya',returningBody:'Ọ bụrụ na {b} akpọọ gị, pịa bọtịnụ dị n’okpuru. Ma ọ bụghị, weghachiri {s} ya.',resume:'Onye na-azụ akpọọla, m ga-agakwa ọzọ',returned:'Eweghachila ngwongwo',returnedBody:'Daalụ. Cleer ga-elekọta ihe fọdụrụ.',
@@ -387,11 +441,14 @@ const store=(()=>{try{return window.localStorage||null;}catch(e){return null;}})
 let token=location.hash.slice(1);if(token){try{store&&store.setItem('cleerRiderToken',token);}catch(e){}}else{try{token=(store&&store.getItem('cleerRiderToken'))||'';}catch(e){token='';}}
 history.replaceState(null,'',location.pathname+location.search);
 let lang=(store&&store.getItem('cleerRiderLang'))||'en';if(!T[lang])lang='en';$('lang').value=lang;
-let busy=false,watch=null,last=0,current=null,banksLoaded=false,nextPoll=0,quiet=0,lastSnap='';
+// Opened from WhatsApp at the bank step: only the fee card, with a way back to the chat.
+const bankView=location.search.indexOf('view=bank')>=0,chatNo=(new URLSearchParams(location.search).get('chat')||'').replace(/\\D/g,'');
+if(/^[1-9]\\d{9,14}$/.test(chatNo)){$('backWa').href='https://wa.me/'+chatNo;$('backWa').hidden=false;}
+let nameOk='',busy=false,watch=null,last=0,current=null,banksLoaded=false,nextPoll=0,quiet=0,lastSnap='';
 const t=(k,v)=>{let s=(T[lang]&&T[lang][k])||T.en[k]||k;for(const n in (v||{}))s=s.split('{'+n+'}').join(v[n]);return s;};
 const naira=n=>'₦'+Number(n).toLocaleString('en-NG',{maximumFractionDigits:2});
 const show=(id,on)=>{$(id).hidden=!on;};
-const ST={introTitle:'introTitle',intro1:'intro1',intro2:'intro2',intro3:'intro3',introOk:'introOk',acceptJob:'accept',arrived:'imHere',pickup:'havePicked',atGate:'atGate',delivered:'confirm',resume:'resume',notDeliveredT:'notDelivered',rUNREACHABLE:'rUNREACHABLE',rREFUSED:'rREFUSED',rWRONG_ADDRESS:'rWRONG_ADDRESS',rITEM_PROBLEM:'rITEM_PROBLEM',problem:'problem',locationT:'location',stopT:'stop',payTitle:'payTitle',payHelp:'payHelp',payee:'payee',helpTitle:'help',helpLinkT:'helpLink',footer:'footer',mapNote:'mapsNote',mapsT:'startMaps',idTypeL:'idType',identifierL:'identifier',selfieL:'selfie',bankL:'bank',accountL:'account'};
+const ST={passJob:'pass',backWa:'backWa',introTitle:'introTitle',intro1:'intro1',intro2:'intro2',intro3:'intro3',introOk:'introOk',acceptJob:'accept',arrived:'imHere',pickup:'havePicked',atGate:'atGate',delivered:'confirm',resume:'resume',notDeliveredT:'notDelivered',rUNREACHABLE:'rUNREACHABLE',rREFUSED:'rREFUSED',rWRONG_ADDRESS:'rWRONG_ADDRESS',rITEM_PROBLEM:'rITEM_PROBLEM',problem:'problem',locationT:'location',stopT:'stop',payTitle:'payTitle',payHelp:'payHelp',payee:'payee',helpTitle:'help',helpLinkT:'helpLink',footer:'footer',mapNote:'mapsNote',mapsT:'startMaps',idTypeL:'idType',identifierL:'identifier',selfieL:'selfie',bankL:'bank',accountL:'account'};
 function staticText(){for(const id in ST){const el=$(id);if(el)el.textContent=t(ST[id]);}$('note').placeholder=t('notePh');}
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const TAGS={act:['#EBF1FC','#1D3B75'],ok:['#EEFDF3','#005833'],idle:['#F2F3F2','#6D716D'],warn:['#FFF4DB','#7A4B00']};
@@ -399,7 +456,7 @@ $('lang').onchange=()=>{lang=$('lang').value;try{store&&store.setItem('cleerRide
 // A phone link with its words in a child span, so the icon beside them stays.
 function tel(id,phone,text){const el=$(id);el.hidden=!phone;if(phone)el.href='tel:'+phone;$(id+'T').textContent=text;el.ariaLabel=text;}
 function render(d){
- const lock=location.search.indexOf('view=lock')>=0;show('job',!lock);show('lock',lock);
+ const lock=location.search.indexOf('view=lock')>=0;show('job',!lock&&!bankView&&!d.declined);show('lock',lock);show('passJob',!!d.canPass);if(d.declined)message.textContent=t('passed');
  const s=(d.pickup&&d.pickup.name)||t('seller'),b=(d.buyer&&d.buyer.name)||t('buyer');
  const bk=d.status==='BOOKED',onway=['PICKED_UP','IN_TRANSIT','OUT_FOR_DELIVERY'].includes(d.status),ret=d.status==='RETURNING'||d.status==='RETURNED',finished=!!d.done||d.status==='RETURNED';
  // The same three steps the intro names: collect the parcel, take it to the buyer (or back), hand over with the buyer's code.
@@ -451,7 +508,7 @@ function render(d){
 }
 $('selfie').onchange=()=>{$('selfieL').textContent=t('selfie')+' ✓';};
 $('helpLink').onclick=()=>{const h=$('help');if(h&&h.scrollIntoView)h.scrollIntoView({behavior:'smooth'});};
-function controls(){for(const id of ['arrived','pickup','atGate','delivered','resume','problem','notDelivered','location','payee'])$(id).disabled=busy;$('acceptJob').disabled=busy||!(current&&current.canAct&&current.status==='BOOKED'&&!current.accepted);}
+function controls(){for(const id of ['arrived','pickup','atGate','delivered','resume','problem','notDelivered','location','payee','passJob'])$(id).disabled=busy;if(current&&current.payment&&current.payment.bankDue&&nameOk!==$('bank').value+':'+$('account').value)$('payee').disabled=true;$('acceptJob').disabled=busy||!(current&&current.canAct&&current.status==='BOOKED'&&!current.accepted);}
 async function post(action,extra={}){const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({riderToken:token,action,...extra})});const d=await r.json();if(!r.ok)throw Object.assign(new Error(d.message||'Request failed'),{refused:true});return d;}
 // A tap made with no network is kept and sent when the phone is back online, instead of showing an error.
 function queued(){try{return JSON.parse((store&&store.getItem('cleerRiderQueue'))||'[]');}catch(e){return [];}}
@@ -463,7 +520,10 @@ show('pay',!!p&&(accept||bank||!['FUNDED','IN_PROGRESS'].includes(p.status)));if
 async function send(action,extra={}){if(busy)return;busy=true;controls();try{const d=await post(action,extra);if(action==='get'){current=d;render(d);showPayment(d.payment);const snap=JSON.stringify(d);quiet=snap===lastSnap?quiet+1:0;lastSnap=snap;if(!d.canAct)stop();}else{message.textContent=d.message||'';}return d;}
 catch(e){if(!e.refused){if(action!=='get'&&action!=='location'){const q=queued();q.push({action,extra});setQueue(q);}else show('offline',true),$('offline').textContent=t('offline');}else message.textContent=e.message;}
 finally{busy=false;controls();if(action!=='get'&&action!=='location')Promise.resolve().then(()=>send('get'));}}
-$('acceptJob').onclick=()=>send('accept');$('arrived').onclick=()=>send('arrived');$('pickup').onclick=()=>send('pickup',{code:$('pcode').value});
+$('acceptJob').onclick=()=>send('accept');$('passJob').onclick=async()=>{const d=await send('decline');if(d&&d.ok){message.textContent=t('passed');show('job',false);show('pay',false);}};
+// The account name is shown before anything is saved, so the rider can check it is their own account.
+async function lookName(){const key=$('bank').value+':'+$('account').value;nameOk='';show('acctName',false);controls();if(!$('bank').value||!/^\\d{10}$/.test($('account').value))return;try{const d=await post('bankName',{bankCode:$('bank').value,accountNumber:$('account').value});if(key!==$('bank').value+':'+$('account').value)return;$('acctName').textContent=t('acctName',{n:d.accountName})+' '+t('acctCheck');show('acctName',true);nameOk=key;}catch(e){message.textContent=e.message;}controls();}
+$('account').oninput=lookName;$('bank').onchange=lookName;$('arrived').onclick=()=>send('arrived');$('pickup').onclick=()=>send('pickup',{code:$('pcode').value});
 $('atGate').onclick=async()=>{if(current&&current.status==='PICKED_UP')await send('onway');send('atGate');};
 $('maps').onclick=()=>{if(current&&current.status==='PICKED_UP')send('onway');};
 $('delivered').onclick=()=>send('delivered',{code:$('code').value});$('resume').onclick=()=>send('resume');

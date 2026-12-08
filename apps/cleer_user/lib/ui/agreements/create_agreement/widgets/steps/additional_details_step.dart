@@ -1,6 +1,8 @@
 import 'package:cleer_api/cleer_api.dart' show deliveryRepositoryProvider;
 import 'package:cleer/ui/delivery/widgets/delivery_estimate_card.dart';
+import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadProtectScreen;
 import 'package:cleer/ui/core/format/lagos_date.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
 import 'package:cleer/ui/ava/widgets/ava_draft_sheet.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -213,7 +215,15 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                     Gap(Dimens.spacing.sp8),
                     Text(l10n.abroadDutiesNotice, style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4)),
                     Gap(Dimens.spacing.sp4),
-                    Text(l10n.abroadNinNotice, style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4)),
+                    Text(l10n.xtraAbroadIdNotice(naira(CleerRules.limitPhone)), style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4)),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        key: const Key('abroad-how-honest'),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AbroadProtectScreen())),
+                        child: Text(l10n.xtraProtectTitle),
+                      ),
+                    ),
                   ],
                 ]),
         );

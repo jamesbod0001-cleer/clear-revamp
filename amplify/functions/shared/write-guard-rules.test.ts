@@ -183,3 +183,9 @@ test('goods move to ready-for-release only through the delivery flow', () => {
     assert.equal(checkAgreementUpdate({ status: 'READY_FOR_RELEASE' }, { ...funded, status: 'IN_PROGRESS', category: 'services', activeShipmentId: 's1' }, 'seller'), 'USE_DELIVERY_FLOW');
     assert.equal(checkAgreementUpdate({ status: 'READY_FOR_RELEASE' }, { ...funded, status: 'IN_PROGRESS', category: 'services' }, 'seller'), null);
 });
+
+test('the app cannot write where a sale came from or when the seller last asked for a payout retry', () => {
+  const stored = { id: 'a', status: 'FUNDED', senderId: 'buyer', recipientId: 'seller', participants: ['buyer', 'seller'] };
+  assert.equal(checkAgreementUpdate({ paymentLinkChannel: 'VIDEO' }, stored, 'seller'), 'SERVER_FIELDS_ONLY');
+  assert.equal(checkAgreementUpdate({ sellerPayoutRetryAt: '2026-12-08T00:00:00Z' }, stored, 'seller'), 'SERVER_FIELDS_ONLY');
+});

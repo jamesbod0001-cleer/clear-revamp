@@ -37,6 +37,7 @@ const _actions = <String, String>{
   'dataExport.fulfil': 'Send a customer their data',
   'dataExport.close': 'Close a customer’s data request',
   'delivery.charge': 'Record a courier charge',
+  'payCode.decide': 'Approve, re-check or reject a pay code',
   'delivery.note': 'Add a delivery note',
   'nonDeliveryDay.add': 'Add a day couriers are not moving',
   'nonDeliveryDay.remove': 'Remove a day couriers are not moving',

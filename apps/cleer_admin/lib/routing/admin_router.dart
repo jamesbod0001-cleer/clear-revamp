@@ -1,3 +1,4 @@
+import 'package:cleer_admin/ui/pages/pay_codes_page.dart';
 import 'package:cleer_admin/ui/pages/customers_page.dart';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/data/staff_rules.dart';
@@ -44,6 +45,7 @@ final navItems = [
   NavItem('/verification', 'ID & business checks', Icons.badge_outlined, 'kyc.review', group: 'Checks & deliveries'),
   NavItem('/deliveries', 'Deliveries', Icons.local_shipping_outlined, 'delivery.manage', group: 'Checks & deliveries'),
   NavItem('/risk', 'Risk & links', Icons.shield_outlined, 'risk.manage', group: 'Risk'),
+  NavItem('/pay-codes', 'Pay codes', Icons.qr_code_2, 'risk.manage', group: 'Risk'),
   NavItem('/exceptions', 'Problems to fix', Icons.report_gmailerrorred, null, group: 'Risk'),
   NavItem('/team', 'Team', Icons.groups_outlined, 'team.manage', group: 'Admin'),
   NavItem('/access', 'My access & security', Icons.admin_panel_settings_outlined, null, group: 'Admin'),
@@ -84,6 +86,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
               GoRoute(path: 'user/:id', builder: (_, s) => UserDetailPage(id: s.pathParameters['id']!)),
             ]),
             GoRoute(path: '/exceptions', builder: (_, __) => ExceptionsPage()),
+            GoRoute(path: '/pay-codes', builder: (_, __) => const PayCodesPage()),
             GoRoute(path: '/team', builder: (_, __) => TeamPage()),
           ],
         ),

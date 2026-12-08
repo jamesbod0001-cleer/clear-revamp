@@ -1,5 +1,10 @@
+import 'package:cleer/domain/policies/abroad_address.dart';
+import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/common/flow_page.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
-import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show nigerianPhoneOk, mobileNumberOk;
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show nigerianPhoneOk;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -113,17 +118,12 @@ class DeliveryAddressFormState extends State<DeliveryAddressForm> implements Pla
 }
 
 /// Countries a parcel can be sent to through Cleer, and whether their post uses a postcode. Same list as the server
-/// (amplify/functions/shared/courier-quote.ts ABROAD_COUNTRIES).
-const abroadCountries = <(String, String, bool)>[
-  ('GB', 'United Kingdom', true), ('US', 'United States', true), ('CA', 'Canada', true), ('IE', 'Ireland', true), ('DE', 'Germany', true),
-  ('FR', 'France', true), ('NL', 'Netherlands', true), ('BE', 'Belgium', true), ('IT', 'Italy', true), ('ES', 'Spain', true), ('SE', 'Sweden', true),
-  ('NO', 'Norway', true), ('FI', 'Finland', true), ('DK', 'Denmark', true), ('CH', 'Switzerland', true), ('AU', 'Australia', true),
-  ('NZ', 'New Zealand', true), ('AE', 'United Arab Emirates', false), ('QA', 'Qatar', false), ('SA', 'Saudi Arabia', true),
-  ('ZA', 'South Africa', true), ('GH', 'Ghana', false), ('KE', 'Kenya', true), ('CN', 'China', true),
-];
+/// (amplify/functions/shared/courier-quote.ts ABROAD_COUNTRIES), from the per-country formats in abroad_address.dart.
+List<(String, String, bool)> get abroadCountries => [for (final f in abroadFormats) (f.code, f.name, f.usesPostcode)];
 
-/// An address outside Nigeria a carrier can deliver to: who receives it, the country, street, town, postcode where the
-/// country uses one, and a phone with its country code (plus an email, so the receiver can be sent the tracking link).
+/// An address outside Nigeria a carrier can deliver to, in the way that country writes addresses: the boxes, their
+/// names and the checks come from [abroadFormatFor] (one place for every country). The country is picked on its own
+/// screen with a search ([AbroadCountryScreen]).
 class AbroadAddressForm extends StatefulWidget {
   const AbroadAddressForm({super.key, this.onChanged, this.initialName});
   final VoidCallback? onChanged;
@@ -133,25 +133,20 @@ class AbroadAddressForm extends StatefulWidget {
 }
 
 class AbroadAddressFormState extends State<AbroadAddressForm> implements PlaceSource {
-  late final _name = TextEditingController(text: widget.initialName);
-  final _street = TextEditingController(), _city = TextEditingController(), _postcode = TextEditingController(), _phone = TextEditingController(), _email = TextEditingController();
+  final _controllers = <AddrField, TextEditingController>{};
   String? _country;
+  String? _region;
 
-  bool get _needsPostcode => abroadCountries.firstWhere((c) => c.$1 == _country, orElse: () => ('', '', false)).$3;
-  String get _phoneDigits => _phone.text.replaceAll(RegExp(r'[\s-]'), '');
-  bool get _phoneOk => mobileNumberOk(_phoneDigits) && _phoneDigits.startsWith('+') && !_phoneDigits.startsWith('+234');
-  bool get _emailOk => _email.text.trim().isEmpty || RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(_email.text.trim());
+  AbroadFormat? get _format => abroadFormatFor(_country);
+  TextEditingController _c(AddrField f) =>
+      _controllers.putIfAbsent(f, () => TextEditingController(text: f == AddrField.name ? widget.initialName : null));
+  String _v(AddrField f) => _controllers[f]?.text ?? '';
 
   @override
   Map<String, dynamic>? get place {
-    final name = _name.text.trim(), street = _street.text.trim(), city = _city.text.trim(), postcode = _postcode.text.trim();
-    if (_country == null || name.length < 2 || street.length < 5 || city.length < 2 || (_needsPostcode && postcode.length < 2) || !_phoneOk || !_emailOk) return null;
-    return {
-      'name': name, 'address': street, 'city': city, 'country': _country,
-      if (postcode.isNotEmpty) 'postcode': postcode,
-      'phone': _phoneDigits,
-      if (_email.text.trim().isNotEmpty) 'email': _email.text.trim(),
-    };
+    final f = _format;
+    if (f == null) return null;
+    return composeAbroadPlace(f, {for (final s in f.fields) s.field: s.field == AddrField.region ? (_region ?? '') : _v(s.field)});
   }
 
   void _changed() {
@@ -159,39 +154,203 @@ class AbroadAddressFormState extends State<AbroadAddressForm> implements PlaceSo
     widget.onChanged?.call();
   }
 
+  Future<void> _pickCountry() async {
+    final code = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => AbroadCountryScreen(selected: _country)));
+    if (code == null || !mounted || code == _country) return;
+    _country = code;
+    _region = null;
+    _changed();
+  }
+
   @override
   void dispose() {
-    for (final c in [_name, _street, _city, _postcode, _phone, _email]) {
+    for (final c in _controllers.values) {
       c.dispose();
     }
     super.dispose();
   }
 
+  String? _error(AbroadFormat f, AddrField field) {
+    final t = _v(field).trim();
+    switch (field) {
+      case AddrField.phone:
+        return t.replaceAll(RegExp(r'[^\d+]'), '').length >= 8 && internationalPhone(t) == null ? tr.abroadPhoneInvalid : null;
+      case AddrField.email:
+        return t.isEmpty || RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(t) ? null : tr.abroadEmailInvalid;
+      case AddrField.postcode:
+        if (t.length < (f.code == 'CA' ? 6 : 5)) return null;
+        return switch (postcodeProblem(f.code, t, region: _region)) {
+          PostcodeProblem.wrongRegion => f.code == 'US' ? tr.xtraAddrZipWrongState : tr.xtraAddrPostalWrongProvince,
+          PostcodeProblem.format => switch (f.code) { 'US' => tr.xtraAddrZipFormat, 'CA' => tr.xtraAddrPostalFormat, 'DE' => tr.xtraAddrPlzFormat, _ => tr.xtraAddrPostcodeFormat },
+          _ => null,
+        };
+      case AddrField.digitalAddress:
+        return t.length >= 6 && ghanaDigitalAddress(t) == null ? tr.xtraAddrGhDigitalInvalid : null;
+      default:
+        return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    Widget field(TextEditingController c, String label, {TextInputType? type, TextCapitalization caps = TextCapitalization.words, String? error, String? hint}) => Padding(
+    final f = _format;
+    Widget field(AddrFieldSpec s) {
+      if (s.field == AddrField.region && f!.regions.isNotEmpty) {
+        return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: TextField(controller: c, keyboardType: type, textCapitalization: caps, onChanged: (_) => _changed(), decoration: InputDecoration(labelText: label, errorText: error, hintText: hint)),
+          child: DropdownButtonFormField<String>(
+            key: ValueKey('abroad-region-${f.code}'),
+            initialValue: _region,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: abroadLabel(s.label)),
+            items: [for (final r in f.regions) DropdownMenuItem(value: r, child: Text(r))],
+            onChanged: (v) { _region = v; _changed(); },
+          ),
         );
+      }
+      final phone = s.field == AddrField.phone, email = s.field == AddrField.email;
+      final code = s.field == AddrField.postcode || s.field == AddrField.digitalAddress;
+      final help = s.field == AddrField.postcode
+          ? switch (f!.postcodeHelp) { PostcodeHelp.fiveDigits => tr.xtraAddrFiveDigits, PostcodeHelp.canadian => tr.xtraAddrLikeA1a, null => null }
+          : s.field == AddrField.digitalAddress ? tr.xtraAddrGhDigitalHelp : null;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: TextField(
+          key: ValueKey('abroad-${s.field.name}'),
+          controller: _c(s.field),
+          keyboardType: phone ? TextInputType.phone : email ? TextInputType.emailAddress : null,
+          textCapitalization: phone || email ? TextCapitalization.none : code ? TextCapitalization.characters : TextCapitalization.words,
+          onChanged: (_) => _changed(),
+          decoration: InputDecoration(
+            labelText: abroadLabel(s.label),
+            helperText: help,
+            hintText: phone ? '+44 7700 900123' : null,
+            errorText: _error(f!, s.field),
+          ),
+        ),
+      );
+    }
+
+    final note = f?.note;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      field(_name, tr.abroadReceiverName),
+      if (f == null) Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(controller: _c(AddrField.name), textCapitalization: TextCapitalization.words, onChanged: (_) => _changed(), decoration: InputDecoration(labelText: tr.abroadReceiverName))),
+      if (f != null) field(f.fields.first),
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: DropdownButtonFormField<String>(
+        child: InkWell(
           key: const ValueKey('abroad-country'),
-          initialValue: _country,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: tr.abroadCountry),
-          items: [for (final c in abroadCountries) DropdownMenuItem(value: c.$1, child: Text(c.$2))],
-          onChanged: (v) { _country = v; _changed(); },
+          onTap: _pickCountry,
+          child: InputDecorator(
+            decoration: InputDecoration(labelText: tr.abroadCountry, suffixIcon: const Icon(Icons.chevron_right)),
+            isEmpty: f == null,
+            child: Text(f?.name ?? ''),
+          ),
         ),
       ),
-      field(_street, tr.abroadStreet),
-      field(_city, tr.abroadCity),
-      if (_needsPostcode) field(_postcode, tr.abroadPostcode, caps: TextCapitalization.characters),
-      field(_phone, tr.abroadPhone, type: TextInputType.phone, caps: TextCapitalization.none, hint: '+44 7700 900123',
-          error: _phoneDigits.length >= 8 && !_phoneOk ? tr.abroadPhoneInvalid : null),
-      field(_email, tr.abroadEmail, type: TextInputType.emailAddress, caps: TextCapitalization.none, error: _emailOk ? null : tr.abroadEmailInvalid),
+      if (f != null) for (final s in f.fields.skip(1)) field(s),
+      if (note != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(abroadNote(note), key: const ValueKey('abroad-format-note'), style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey700)),
+        ),
     ]);
+  }
+}
+
+/// What each box is called, in the chosen language.
+String abroadLabel(AddrLabel l) => switch (l) {
+      AddrLabel.receiverName => tr.abroadReceiverName,
+      AddrLabel.street => tr.abroadStreet,
+      AddrLabel.streetOptional => tr.xtraAddrStreetOptional,
+      AddrLabel.streetAndHouse => tr.xtraAddrStreetAndHouse,
+      AddrLabel.aptSuiteUnit => tr.xtraAddrAptSuiteUnit,
+      AddrLabel.unitOrApartment => tr.xtraAddrUnitOrApartment,
+      AddrLabel.addressLine2 => tr.xtraAddrLine2,
+      AddrLabel.houseNumber => tr.xtraAddrHouseNumber,
+      AddrLabel.buildingOrVilla => tr.xtraAddrBuilding,
+      AddrLabel.flatOrOffice => tr.xtraAddrFlat,
+      AddrLabel.areaOrCommunity => tr.xtraAddrArea,
+      AddrLabel.state => tr.xtraAddrState,
+      AddrLabel.province => tr.xtraAddrProvince,
+      AddrLabel.emirate => tr.xtraAddrEmirate,
+      AddrLabel.region => tr.xtraAddrRegion,
+      AddrLabel.city => tr.xtraAddrCity,
+      AddrLabel.townOrCity => tr.abroadCity,
+      AddrLabel.postcode => tr.abroadPostcode,
+      AddrLabel.zipCode => tr.xtraAddrZip,
+      AddrLabel.postalCode => tr.xtraAddrPostalCode,
+      AddrLabel.plz => tr.xtraAddrPlz,
+      AddrLabel.digitalAddress => tr.xtraAddrGhDigital,
+      AddrLabel.landmark => tr.xtraAddrLandmark,
+      AddrLabel.phone => tr.abroadPhone,
+      AddrLabel.email => tr.abroadEmail,
+    };
+
+String abroadNote(AddrNote n) => switch (n) {
+      AddrNote.us => tr.xtraAddrUsNote,
+      AddrNote.ca => tr.xtraAddrCaNote,
+      AddrNote.ae => tr.xtraAddrAeNote,
+      AddrNote.gh => tr.xtraAddrGhNote,
+      AddrNote.de => tr.xtraAddrDeNote,
+    };
+
+String abroadHint(AddrHint h) => switch (h) {
+      AddrHint.usStateZip => tr.xtraAddrHintUs,
+      AddrHint.caProvincePostal => tr.xtraAddrHintCa,
+      AddrHint.aeNoPostcode => tr.xtraAddrHintAe,
+      AddrHint.ghDigital => tr.xtraAddrHintGh,
+      AddrHint.deHouseNumberPlz => tr.xtraAddrHintDe,
+      AddrHint.postcode => tr.xtraAddrHintPostcode,
+      AddrHint.noPostcode => tr.xtraAddrHintNoPostcode,
+    };
+
+/// "Which country is it going to?": a search, each country with how its addresses are written, and why a country
+/// may be missing. Returns the chosen country's code.
+class AbroadCountryScreen extends StatefulWidget {
+  const AbroadCountryScreen({super.key, this.selected});
+  final String? selected;
+  @override
+  State<AbroadCountryScreen> createState() => _AbroadCountryScreenState();
+}
+
+class _AbroadCountryScreenState extends State<AbroadCountryScreen> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final found = searchAbroadCountries(_query.text);
+    return FlowPage(
+      title: tr.xtraAddrYourAddressAbroad,
+      children: [
+        FlowHeading(tr.xtraAddrWhichCountry, sub: tr.xtraAddrWhichCountrySub),
+        TextField(
+          key: const ValueKey('abroad-country-search'),
+          controller: _query,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(hintText: tr.xtraAddrSearchCountries, prefixIcon: const Icon(Icons.search)),
+        ),
+        const SizedBox(height: 12),
+        for (final f in found) ...[
+          KitOptionTile(
+            key: ValueKey('country-${f.code}'),
+            icon: PhosphorIconsDuotone.globeHemisphereWest,
+            title: f.name,
+            subtitle: abroadHint(f.hint),
+            selected: f.code == widget.selected,
+            onTap: () => Navigator.of(context).pop(f.code),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (found.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tr.xtraAddrNoMatch, style: TextStyle(color: AppColors.grey700))),
+        const SizedBox(height: 6),
+        KitNote(text: tr.xtraAddrCantFind, icon: PhosphorIconsDuotone.info),
+      ],
+    );
   }
 }
