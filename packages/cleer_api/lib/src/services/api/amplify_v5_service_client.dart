@@ -16,7 +16,7 @@ const _eventFields =
 const _chatFields =
     'id agreementId senderId kind body photo { key width height } flagged createdAt participants';
 const _disputeFields =
-    'createdAt id agreementId reason description status stage respondentId raisedById respondBy decision decisionNote isLateClaim';
+    'createdAt id agreementId reason description status stage respondentId raisedById respondBy decision decisionNote isLateClaim splitPercentToSeller decidedAt awaitingReturn';
 const _storeFields =
     'id ownerId handle name bio city whatsapp instagram deliveryInfo returnsInfo hours createdAt status isRegisteredBusiness views courierReady offerPickup hideSoldOut';
 const _listingFields =

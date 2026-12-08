@@ -39,12 +39,14 @@ import { nameMatchScore, NAME_MATCH_AUTO } from '../shared/name-match';
 import { bankNameToCheck } from '../shared/payout-name';
 import { computeTrust, refreshTrust } from '../shared/trust';
 import { createActivityRecord } from '../shared/activity.utils';
+import { fileComplaint, readComplaint } from '../shared/complaint';
 import { v6Action } from './v6-actions';
 import { PAY_CODE_ACTIONS, payCodeAction, startPayCode } from '../shared/pay-code-actions';
 import { SELLER_CASH_ACTIONS, sellerCashAction } from '../shared/seller-cash-actions';
 import { BRING_ACTIONS, bringAction } from '../shared/bring-buyers';
 import { payCodeAmountAllowed, payCodeBand, payCodeMaxPerBuyer, payCodeOpen } from '../shared/pay-code-guard';
 import { linkChannel } from '../shared/link-sales';
+import { answerPayer, parsePaymentIssue, paymentIssueView } from '../shared/payment-issue';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -569,6 +571,41 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       if (!u) return out({ found: false });
       return out({ found: true, trustScore: u.trustScore ?? null, completedCount: u.completedCount ?? 0, lostDisputes: u.lostDisputes ?? 0,
         memberSince: u.createdAt ? String(u.createdAt).slice(0, 10) : null, verified: u.kycTier === 'NIN' || u.kycTier === 'BUSINESS', ...shownRating(u) });
+    }
+    // A payment that went wrong on this deal, as this person may see it (shared/payment-issue.ts).
+    // Profile → Make a complaint: a complaint about Cleer itself becomes a staff case with a number to keep.
+    case 'complaint': {
+      if (!(await withinRateLimit('complaint', sub, 5, 86400))) fail('TOO_MANY', 'You have sent several complaints today. We will reply to those first.');
+      let input;
+      try { input = readComplaint(p); } catch (e) { fail(String((e as Error).message), 'Choose what it is about and tell us what happened.'); }
+      const filed = await fileComplaint(client, sub, input!);
+      await createActivityRecord(client, sub, 'AGREEMENT', 'Complaint received', `Your complaint number is ${filed.reference}. A person at Cleer will reply in your support chat.`, filed.agreementId ?? undefined).catch(() => undefined);
+      return out({ reference: filed.reference });
+    }
+    case 'paymentIssue': {
+      const { data: ag } = await client.models.Agreement.get({ id: String(p.agreementId ?? '') });
+      if (!ag || ![ag.senderId, ag.recipientId].includes(sub)) fail('NOT_FOUND');
+      return out(paymentIssueView(parsePaymentIssue((ag as any).paymentIssue), ag!.senderId === sub ? 'BUYER' : 'SELLER', Date.now()));
+    }
+    // The buyer says who sent a transfer from an account in another name. Family or their own business lifts the
+    // check's own hold (never a hold for another reason); an unknown sender is refunded by staff.
+    case 'answerPayerName': {
+      const { data: ag } = await client.models.Agreement.get({ id: String(p.agreementId ?? '') });
+      if (!ag || ag.senderId !== sub) fail('NOT_FOUND');
+      const issue = parsePaymentIssue((ag as any).paymentIssue);
+      if (!issue || issue.kind !== 'NAME_CHECK') fail('NO_NAME_CHECK', 'There is nothing to confirm on this payment.');
+      let next;
+      try { next = answerPayer(issue!, String(p.answer ?? '')); } catch (e) { fail(String((e as Error).message), 'Choose who sent the money.'); }
+      const lift = next!.state === 'RESOLVED' && ag!.payoutHold === true && ag!.payoutHoldReason === 'PAYER_NAME_CHECK';
+      await client.models.Agreement.update({ id: ag!.id, paymentIssue: JSON.stringify(next), ...(lift ? { payoutHold: false, payoutHoldReason: null } : {}), lastUpdatedBy: sub } as any);
+      if (issue!.chargeId) {
+        const caseId = `PAYER-NAME-${issue!.chargeId}`;
+        const { data: c } = await client.models.ExceptionCase.get({ id: caseId });
+        if (c && c.status !== 'RESOLVED') await client.models.ExceptionCase.update({ id: caseId,
+          ...(next!.state === 'RESOLVED' ? { status: 'RESOLVED', resolution: `Buyer confirmed the sender (${next!.answer === 'FAMILY' ? 'spouse or family' : 'their business account'}).` }
+            : { severity: 'HIGH', suggestedAction: 'The buyer does not know this sender. Refund the payment in full to the account it came from and cancel the deal.' }) } as any);
+      }
+      return out(paymentIssueView(next!, 'BUYER', Date.now()));
     }
     // Large or unusual deals (property, cars, bulk stock) go to a person. This opens a support thread a human picks up.
     case 'bigDealRequest': {

@@ -122,6 +122,8 @@ export const Agreement = a.model({
   // v5 — payouts: held after 3 failures or a name mismatch until finance retries (admin-action payout.retry)
   payoutHold: a.boolean().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   payoutHoldReason: a.string().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  // A payment that went wrong (too little, too much, another name, reversed): shared/payment-issue.ts. Written by the payment webhook only.
+  paymentIssue: a.json().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   collaboratorPayoutPlan: a.string().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   payoutAttemptsBase: a.integer().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   // When the seller last asked Cleer to try the same payout account again (growth-action retryPayout).

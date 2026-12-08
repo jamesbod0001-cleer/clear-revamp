@@ -1,4 +1,4 @@
-import { flagFundingReview as flagLatePayment, flagRejectedFunding } from '../shared/collection-refresh';
+import { expectedCollection, flagFundingIssues as flagIssues, flagFundingReview as flagLatePayment, flagRejectedFunding } from '../shared/collection-refresh';
 import { createActivityRecord } from '../shared/activity.utils';
 import { formatCurrency } from '../shared/currency.utils';
 import { settleWithdrawal } from '../shared/referral-money';
@@ -20,7 +20,11 @@ export async function updatePaymentSuccess(transactionId: string, _agreementId: 
   if (!chargeId) throw new Error('Missing charge ID');
   const result = await settleFunding(client, transactionId, chargeId, gatewayFee);
   if (result.late) await flagLatePayment(client, result.agreement, await moneyRecord(client, 'Transaction', transactionId));
+  return { late: result.late, agreement: result.agreement };
 }
+/** Extra money or a payer in another name on a charge that funded the deal (shared/payment-issue.ts). Never throws. */
+export const flagFundingIssues = (fundedAgreement: any, unpaidAgreement: any, charge: any) =>
+  flagIssues(client, fundedAgreement, charge, expectedCollection(unpaidAgreement, charge));
 export const flagRejectedCharge = (agreement: any, charge: any, reason: string) => flagRejectedFunding(client, agreement, charge, reason);
 /** The payment and deal a chargeback event is about, or null when it cannot be tied to one (never a guess). */
 export async function findChargebackDeal(data: any, isV3Event: boolean) {

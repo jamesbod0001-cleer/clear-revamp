@@ -71,6 +71,15 @@ abstract final class CleerRules {
   static const Duration inspectionGold = Duration(hours: 12);
   static const Duration milestoneSilence = Duration(hours: 72);
 
+  // When a payment goes wrong (rules.ts RULES.paymentIssues). An underpaid transfer is held this long for the rest; a
+  // bank debit that hasn't reached Cleer is watched this long; a reversed card payment can be paid again within this.
+  static const Duration underpaidTopUp = Duration(hours: 48);
+  static const Duration debitWatch = Duration(hours: 24);
+  static const Duration reversalRepay = Duration(hours: 24);
+  static const int overpaidRefundWorkingDays = 1;
+  /// A USSD session closes after about this long.
+  static const int ussdSessionSeconds = 30;
+
   // Disputes, refunds, payouts
   static const Duration disputeResponse = Duration(hours: 48);
   static const Duration disputeDecision = Duration(hours: 72);

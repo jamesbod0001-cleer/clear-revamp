@@ -6,6 +6,7 @@ import 'package:cleer/ui/badge/widgets/seller_badge_screen.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 import 'package:cleer/ui/trust/trust_screens.dart';
 import 'package:cleer/ui/trust/score_history_screen.dart';
+import 'package:cleer/ui/trust/complaint_screen.dart';
 import 'package:cleer/ui/business/widgets/business_books_screen.dart';
 import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
 import 'package:cleer/ui/home/activity_timeline/widgets/activity_details_screen.dart';

@@ -32,6 +32,7 @@ import 'package:cleer/ui/payment_orchestrator/widgets/steps/pay_with_bank_transf
 import 'package:cleer/ui/payment_orchestrator/widgets/steps/pay_with_ussd_step.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/steps/payment_not_secured_step.dart';
 import 'package:flutter/material.dart';
+import 'package:cleer/ui/payment_problems/payment_problem_screens.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -441,6 +442,21 @@ class _OrchestratorFooter extends ConsumerWidget {
           Gap(Dimens.spacing.sp12),
           ChangePaymentMethodButton(
             onPressed: () => viewModel.changePaymentMethod(),
+          ),
+          // The bank took the money but it hasn't arrived (Edge-Pay-Debited).
+          if (state.value != null) TextButton(
+            key: const Key('pay-debited'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (ctx) => DebitedScreen(
+                  agreement: state.value!.agreement,
+                  sentAt: state.value!.ongoingCharge?.createdAt?.toLocal() ?? DateTime.now(),
+                  bank: state.value!.selectedUSSDBank?.name ?? state.value!.ongoingVirtualAccount?.bankName,
+                  reference: state.value!.ongoingCharge?.reference,
+                  onCheckAgain: () async {
+                    Navigator.of(ctx).pop();
+                    await viewModel.verifyTransaction();
+                  },
+                ))),
+            child: Text(tr.buyDebitedLink),
           ),
           TextButton(
             onPressed: () => leavePayment(context, AgreementDetailsRoute(id: agreementId).location),
