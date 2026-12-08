@@ -5,6 +5,7 @@ import { DynamoDBClient, GetItemCommand, PutItemCommand, UpdateItemCommand } fro
 import { PinpointClient, SendMessagesCommand } from '@aws-sdk/client-pinpoint';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { dispatchNotifications } from '../shared/notification-dispatch';
+import { pushText } from '../shared/notification-copy';
 import { notificationAvailability } from '../shared/notification-preferences';
 import { getMessaging } from '../shared/providers/messaging-provider';
 import { sendTermiiWhatsAppInteractive, sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
@@ -107,7 +108,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         GCMMessage: {
                             Action: 'OPEN_APP',
                             Title: 'Cleer',
-                            Body: `${heading}: ${supportingText}`,
+                            Body: pushText(heading, supportingText),
                             Data: {
                                 route,
                                 activityType: type,
@@ -120,7 +121,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         APNSMessage: {
                             Action: 'OPEN_APP',
                             Title: 'Cleer',
-                            Body: `${heading}: ${supportingText}`,
+                            Body: pushText(heading, supportingText),
                             Data: {
                                 route,
                                 activityType: type,
