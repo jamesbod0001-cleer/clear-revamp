@@ -1,51 +1,183 @@
-import 'package:cleer_ui/themes/tokens/app_colors.dart';
-import 'package:cleer/domain/services/device_management_service.dart';
-import 'package:cleer/ui/core/localization/tr.dart';
-import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:amplify_flutter/amplify_flutter.dart' show AuthDevice;
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
+import 'package:cleer/domain/services/device_management_service.dart';
+import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/home/home/widgets/home_returning.dart' show agoText;
+import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:intl/intl.dart';
 
+/// A browser or a computer rather than a phone, going by the name the sign-in service holds for the device.
+bool looksLikeBrowser(String? name) => RegExp(r'chrome|safari|firefox|edge|opera|windows|mac|linux|browser', caseSensitive: false).hasMatch(name ?? '');
+
+/// Sec-Devices: the devices signed in to this account. Each other device can be signed out, or all of them at once.
+/// Signing a device out stops its sign-in being renewed, so it stops working within the hour; the page says so. No
+/// place is shown: the app does not know one.
 class SignedInDevicesScreen extends HookConsumerWidget {
   const SignedInDevicesScreen({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inventory = ref.watch(deviceInventoryProvider);
     final busy = useState(false);
+    // Devices signed out on this visit stay on the page, marked, so it is plain what was done.
+    final signedOut = useState<List<AuthDevice>>(const []);
+    final allOthersOut = useState(false);
+    final now = DateTime.now();
+
     Future<void> act(Future<void> Function() action) async {
       if (busy.value) return;
       busy.value = true;
-      try { await action(); ref.invalidate(deviceInventoryProvider); }
-      catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))); }
-      finally { if (context.mounted) busy.value = false; }
+      try {
+        await action();
+        ref.invalidate(deviceInventoryProvider);
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      } finally {
+        if (context.mounted) busy.value = false;
+      }
     }
-    Future<bool> confirm(String message) async => await showDialog<bool>(context: context, builder: (d) => AlertDialog(
-      title: Text(tr.signedInDevices), content: Text(message), actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr.cancel)),
-        FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr.continueText))])) ?? false;
-    return Scaffold(appBar: AppBar(title: Text(tr.signedInDevices)), body: inventory.when(
-      loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
-      error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(failureText(e)), const SizedBox(height: 12), TextButton(onPressed: () => ref.invalidate(deviceInventoryProvider), child: Text(tr.tryAgain)),
-      ]))),
-      data: (data) => RefreshIndicator(onRefresh: () async { ref.invalidate(deviceInventoryProvider); await ref.read(deviceInventoryProvider.future); }, child: ListView(padding: const EdgeInsets.all(20), children: [
-        Text(tr.deviceTrackingExplanation), const SizedBox(height: 16),
-        if (data.devices.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Text(tr.noTrackedDevices)),
-        for (final device in data.devices) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.devices),
-          title: Text(device.name ?? tr.unnamedDevice),
-          subtitle: Text('${device.id == data.currentId ? tr.thisDevice : ''}${device.toJson()['lastAuthenticatedDate'] is int ? '\n${DateFormat.yMMMd().add_jm().format(DateTime.fromMillisecondsSinceEpoch(device.toJson()['lastAuthenticatedDate'] as int))}' : ''}'),
-          trailing: SizedBox(width: 112, child: TextButton(onPressed: busy.value ? null : () => guestGuard(context, ref, () async {
-            if (await confirm(tr.forgetDeviceExplanation)) await act(() => ref.read(deviceManagementServiceProvider).forget(device));
-          }), child: Text(tr.forgetDevice)))),
-        const SizedBox(height: 12),
-        OutlinedButton(onPressed: busy.value ? null : () => guestGuard(context, ref, () => act(ref.read(deviceManagementServiceProvider).rememberCurrent)), child: Text(tr.rememberThisDevice)),
-        const SizedBox(height: 12),
-        FilledButton(onPressed: busy.value ? null : () => guestGuard(context, ref, () async {
-          if (await confirm(tr.signOutEverywhereExplanation)) await act(ref.read(deviceManagementServiceProvider).signOutEverywhere);
-        }), child: Text(tr.signOutEverywhere)),
-        if (busy.value) const LinearProgressIndicator(),
-      ])),
-    ));
+
+    Future<void> signOut(AuthDevice device) => act(() async {
+          await ref.read(deviceManagementServiceProvider).forget(device);
+          signedOut.value = [...signedOut.value, device];
+        });
+
+    Widget row(AuthDevice device, {required bool current, required bool out}) {
+      final last = deviceFacts(device).lastUsed;
+      final sub = current ? tr.devActiveNow : last == null ? null : agoText(last, now);
+      return Padding(
+        key: Key('device-${device.id}'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            PhosphorIcon(looksLikeBrowser(device.name) ? PhosphorIconsDuotone.globe : PhosphorIconsDuotone.deviceMobile, size: 24, color: AppColors.brandDeep),
+            const Gap(12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(device.name ?? tr.unnamedDevice, style: context.typo.labelMedium.copyWith(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                  if (sub != null) Text(sub, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w500, color: AppColors.grey600)),
+                ],
+              ),
+            ),
+            const Gap(8),
+            if (current)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(color: AppColors.successLight, borderRadius: BorderRadius.circular(20)),
+                child: Text(tr.devThisPhone, style: context.typo.labelSmall.copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.success)),
+              )
+            else
+              OutlinedButton(
+                key: Key('device-sign-out-${device.id}'),
+                onPressed: out || busy.value ? null : () => guestGuard(context, ref, () => signOut(device)),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  foregroundColor: AppColors.error,
+                  side: const BorderSide(color: AppColors.errorLight),
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(out ? tr.devSignedOut : tr.devSignOut, style: context.typo.labelMedium.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: out ? AppColors.grey600 : AppColors.error)),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(title: Text(tr.signedInDevices), backgroundColor: AppColors.background),
+      body: inventory.when(
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(failureText(e)),
+              const Gap(12),
+              TextButton(onPressed: () => ref.invalidate(deviceInventoryProvider), child: Text(tr.tryAgain)),
+            ]),
+          ),
+        ),
+        data: (data) {
+          final here = [for (final d in data.devices) if (d.id == data.currentId) d];
+          final others = [for (final d in data.devices) if (d.id != data.currentId) d];
+          final gone = [for (final d in signedOut.value) if (!data.devices.any((x) => x.id == d.id)) d];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    ref.invalidate(deviceInventoryProvider);
+                    await ref.read(deviceInventoryProvider.future);
+                  },
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+                    children: [
+                      Text(tr.devIntro, style: context.typo.bodyMedium.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grey800)),
+                      const Gap(16),
+                      if (data.devices.isEmpty && gone.isEmpty)
+                        Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Text(tr.noTrackedDevices))
+                      else
+                        KitCard(
+                          padding: EdgeInsets.zero,
+                          child: Column(
+                            children: [
+                              for (final (i, (device, current, out)) in [
+                                for (final d in here) (d, true, false),
+                                for (final d in others) (d, false, false),
+                                for (final d in gone) (d, false, true),
+                              ].indexed) ...[
+                                if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
+                                row(device, current: current, out: out),
+                              ],
+                            ],
+                          ),
+                        ),
+                      const Gap(14),
+                      KitNote(key: const Key('devices-note'), text: tr.devNote, icon: PhosphorIconsFill.shieldCheck, caution: true),
+                    ],
+                  ),
+                ),
+              ),
+              if (busy.value) const LinearProgressIndicator(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+                child: SizedBox(
+                  height: 48,
+                  child: TextButton(
+                    key: const Key('devices-sign-out-others'),
+                    onPressed: others.isEmpty || busy.value
+                        ? null
+                        : () => guestGuard(context, ref, () => act(() async {
+                              final service = ref.read(deviceManagementServiceProvider);
+                              for (final d in others) {
+                                await service.forget(d);
+                                signedOut.value = [...signedOut.value, d];
+                              }
+                              allOthersOut.value = true;
+                            })),
+                    child: Text(
+                      allOthersOut.value && others.isEmpty ? tr.devSignedOutOthers : tr.devSignOutOthers,
+                      style: context.typo.labelLarge.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: others.isEmpty ? AppColors.grey600 : AppColors.error),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }

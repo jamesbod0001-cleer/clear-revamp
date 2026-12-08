@@ -23,6 +23,12 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ## Done
 
+- **Getting started: Signed-in devices and "Is this your phone?"** (design `1796770260-c33b`):
+  - *Signed-in devices* (`lib/ui/profile/account_security/widgets/signed_in_devices_screen.dart`): rebuilt to the board. Each other device can be signed out, or all others at once; this phone is marked. By decision no place is shown: the app does not know one, and the board was changed. Signing a device out stops its sign-in being renewed, so it stops working within the hour, and the note says so.
+  - *Is this your phone?* (`new_device_screen.dart`, same folder): shown once after signing in on a device the account has not been confirmed on, when the account has been used on another device before. The first device an account is ever used on is confirmed without asking. Until the person confirms, paying and changing a bank on that phone ask for the password (`AskBeforeMoney.holdForNewDevice`); the person's own shared-phone switch is not touched. "This isn't me" signs that phone out and forgets it.
+  - The existing sign-up step with the same class name (`SecureDeviceScreen`, fingerprint choice) is a different page and is unchanged.
+  - Tests: `test/page1_devices_test.dart`, `test/gap_behaviors_test.dart`.
+
 - **Getting started: invite landing, phone country, bank check, ID already in use** (design `1796769734-19ac`):
   - *Invite landing* (`lib/ui/referrals/widgets/referral_landing_screen.dart`): an invite link (`/r/CODE`) now opens a page that says who invited you, how Cleer works, and offers "Create a free account" or "I already have an account". It used to jump straight to sign-up. The inviter is read by the public lookup `referrer` (`amplify/functions/shared/referral-landing.ts`): first name and last initial, trust score, completed deals, nothing else. A code nobody holds, or a frozen or closed account, names nobody. Someone already signed in goes Home.
   - *Phone country* (`lib/ui/common/pickers.dart`): the sheet is rebuilt to the board. Nigeria first where it is offered (log in, forgot password), then the countries people abroad most often sign up from, then every country. The country in use is ticked. The board's order was changed to the real one.
@@ -133,8 +139,8 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 | Quick-Unlock | Quick unlock | In code | `auth/quick_unlock/widgets/quick_unlock_screen.dart` |
 | Forgot-Password | Forgot password | In code | `auth/login/widgets/login_form.dart` |
 | Password | Change Password | In code | `auth/change_password/widgets/change_password_screen.dart` |
-| Secure-Device | Secure this device | New | — |
-| Sec-Devices | Signed-in devices | New | — |
+| Secure-Device | Secure this device | In code | `profile/account_security/widgets/new_device_screen.dart` |
+| Sec-Devices | Signed-in devices | In code | `profile/account_security/widgets/signed_in_devices_screen.dart` |
 | Security | Account & Security | In code | `profile/account_security/widgets/account_security_screen.dart` |
 | Edge-Shared-Phone | Shared phone | In code | `profile/account_security/widgets/shared_phone_screen.dart` |
 | Edge-Money-Check | Confirm it’s you | In code | `common/money_move_gate.dart` |

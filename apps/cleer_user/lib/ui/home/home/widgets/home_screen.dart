@@ -25,6 +25,7 @@ import 'package:cleer/ui/home/home/widgets/trust_score_explainer_sheet.dart';
 import 'package:cleer/ui/kyc/widgets/legacy_nin_banner.dart';
 import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer/ui/profile/account_security/widgets/new_device_screen.dart';
 import 'package:cleer/ui/storefront/widgets/find_product_bar.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -50,6 +51,10 @@ class HomeScreen extends HookConsumerWidget {
         final viewModel = ref.read(notificationPermissionViewModelProvider.notifier);
         final shouldShow = await viewModel.checkAndShowNudge();
         if (shouldShow && context.mounted) NotificationPermissionBottomSheet.show(context);
+      });
+      // Secure-Device: a phone that is new to the account is asked "Is this your phone?" once.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) askAboutNewDevice(context, ref);
       });
       return null;
     }, const []);
