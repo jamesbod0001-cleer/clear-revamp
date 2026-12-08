@@ -13324,5 +13324,64 @@
   "buy2PaySellerSafely": "Pay this seller safely",
   "buy2ScanQrInstead": "Scan a QR code instead",
   "buy2CheckSellerEntry": "Saw a Cleer badge? Check the seller",
-  "buy2TryShopLink": "A shop link"
+  "buy2TryShopLink": "A shop link",
+  "buy2LimitMidTitle": "Deal goes over your limit",
+  "buy2LimitYoureSeller": "You’re the seller",
+  "buy2LimitHeading": "This deal would take you over your limit",
+  "buy2LimitSub": "Your limit has {left} left and this deal is {amount}. Raise your limit to accept all of it.",
+  "@buy2LimitSub": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2LimitYours": "Your limit",
+  "buy2LimitUsed": "Already used",
+  "buy2LimitThisDeal": "This deal",
+  "buy2LimitOverBy": "Over by",
+  "buy2LimitOptions": "Your options",
+  "buy2LimitVerifyNin": "Verify your NIN",
+  "buy2LimitAddCac": "Add your CAC business",
+  "buy2LimitRaisesTo": "Raises your limit to {limit}.",
+  "@buy2LimitRaisesTo": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2LimitTopTier": "Talk to Cleer support",
+  "buy2LimitTopTierSub": "You’re on the highest limit. Support can tell you what’s possible.",
+  "buy2LimitSplit": "Ask the buyer to split it",
+  "buy2LimitSplitSub": "One deal for {now} that you can accept now, and one for {later} after you raise your limit.",
+  "@buy2LimitSplitSub": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      },
+      "later": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2LimitSplitShare": "Hi, this deal ({code}) is more than my Cleer limit allows right now. Could you send it as two deals: {now} now, and {later} after I raise my limit? Your money is still held safely until you confirm each one.",
+  "@buy2LimitSplitShare": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "now": {
+        "type": "String"
+      },
+      "later": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2LimitRaise": "Raise my limit",
+  "buy2LimitLifetime": "Your limit counts every deal you’ve done on Cleer, not just open ones, so finishing a deal doesn’t free it up."
 }

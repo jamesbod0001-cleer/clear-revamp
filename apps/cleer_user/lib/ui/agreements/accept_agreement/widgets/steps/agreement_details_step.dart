@@ -22,6 +22,7 @@ import 'package:cleer/ui/agreements/accept_agreement/widgets/decline_agreement_b
 import 'package:cleer/ui/agreements/accept_agreement/widgets/link_locked_view.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' hide naira;
+import 'package:cleer/ui/kyc/widgets/limit_mid_screen.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -88,9 +89,14 @@ class AgreementDetailsStep extends HookConsumerWidget {
     void handleAccept() async {
       // v5 — account limit check before joining (join-agreement enforces it too). Only the item price counts:
       // delivery money passes through to the courier.
-      if (previewAgreement != null &&
-          !await ensureWithinLimit(context, ref, previewAgreement.amount - (previewAgreement.deliveryFee ?? 0)))
-        return;
+      // The seller (accepting a buyer's deal) sees what is over and how to raise the limit or split the deal.
+      if (previewAgreement != null) {
+        final item = previewAgreement.amount - (previewAgreement.deliveryFee ?? 0);
+        final fits = previewAgreement.initiatorRole == InitiatorRole.sender
+            ? await ensureSellerWithinLimit(context, ref, item, dealCode: shortCode)
+            : await ensureWithinLimit(context, ref, item);
+        if (!fits) return;
+      }
       if (previewAgreement?.initiatorRole == InitiatorRole.sender) {
         // The buyer gave their address: the seller chooses delivery (a courier price, or by themselves) before the
         // acceptance goes through, so the buyer reviews one total. The seller only ever sees the area.
