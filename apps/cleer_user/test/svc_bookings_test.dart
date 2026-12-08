@@ -3,7 +3,6 @@ import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'package:cleer/domain/providers/guest/sample_svc.dart';
 import 'package:cleer/domain/providers/service/service_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
-import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/service/service_booking_screens.dart';
