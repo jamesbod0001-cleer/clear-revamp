@@ -575,5 +575,9 @@
   "buyReturnStep3": "Cleer go check say e don reach the seller",
   "buyReturnStep3Body": "The money go still dey hold till then.",
   "buyReturnStep4": "You go collect your refund",
-  "buyReturnStep4Body": "From the money wey Cleer dey hold."
+  "buyReturnStep4Body": "From the money wey Cleer dey hold.",
+  "buyNearbySortBest": "Best deal",
+  "buyNearbySortCheapest": "Cheapest",
+  "buyNearbySortClosest": "Closest",
+  "buyNearbySortTopRated": "Top rated"
 }

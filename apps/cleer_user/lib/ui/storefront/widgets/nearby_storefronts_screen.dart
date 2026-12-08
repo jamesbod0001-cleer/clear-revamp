@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cleer/ui/storefront/widgets/nearby_sort.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/routes.dart';
@@ -77,6 +78,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     // What the buyer told Ava about the item (size, colour, budget, …): shown with the results and sent to shops.
     final details = useState<Map<String, String>>(const {});
     final showOverBudget = useState(false);
+    final sortBy = useState(NearbySort.best);
     // The next search comes from Ava, so she says what was found.
     final avaNext = useRef(false);
     final sellers = useState<List<Map<String, dynamic>>>(const []);
@@ -343,7 +345,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     final budget = avaBudget(details.value['budget']);
     num? priceOf(Map<String, dynamic> s) => (s['salePrice'] ?? s['price']) as num?;
     final overBudget = budget == null ? 0 : sellers.value.where((s) => priceOf(s) != null && priceOf(s)! > budget).length;
-    final cleer = budget == null || showOverBudget.value ? sellers.value : [for (final s in sellers.value) if (priceOf(s) == null || priceOf(s)! <= budget) s];
+    final cleer = sortNearby(budget == null || showOverBudget.value ? sellers.value : [for (final s in sellers.value) if (priceOf(s) == null || priceOf(s)! <= budget) s], sortBy.value);
     // The item as shops are asked for it: what was understood plus the details ("wig (18 inches, black)").
     final asked = avaItemText(understood.value, details.value);
     final done = stage.value == _Stage.done;
@@ -599,6 +601,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                       Text(searchedRadius.value != null ? '${cleer.length} within ${searchedRadius.value} km' : '${cleer.length} in ${searchedArea.value}', style: _t(12, c: _grey)),
                     ]),
                     const SizedBox(height: 14),
+                    if (cleer.length > 1) ...[NearbySortChips(value: sortBy.value, onChanged: (v) => sortBy.value = v), const SizedBox(height: 14)],
                     for (final s in cleer) _SellerCard(seller: s),
                   ],
                   if (cleer.isEmpty)

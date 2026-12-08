@@ -9961,5 +9961,9 @@
   "buyReturnStep3": "Cleer checks it’s back with the seller",
   "buyReturnStep3Body": "The money stays held until then.",
   "buyReturnStep4": "You’re refunded",
-  "buyReturnStep4Body": "From the money Cleer is holding."
+  "buyReturnStep4Body": "From the money Cleer is holding.",
+  "buyNearbySortBest": "Best deal",
+  "buyNearbySortCheapest": "Cheapest",
+  "buyNearbySortClosest": "Closest",
+  "buyNearbySortTopRated": "Top rated"
 }
