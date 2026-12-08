@@ -14,6 +14,7 @@ import 'package:cleer/ui/trust/trust_screens.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'screenshots/harness.dart';
 
@@ -294,6 +295,137 @@ void main() {
       await settle(tester);
       expect(sendCode().onPressed, isNotNull);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('verify ID from Profile', () {
+    List<Override> account({KycTier tier = KycTier.phone, double limit = 50000}) => [
+          authUseCaseProvider.overrideWith(_SignedIn.new),
+          userProfileProvider.overrideWith(_Profile.new),
+          _online,
+          accountLimitProvider.overrideWith((ref) async => AccountLimit(tier: tier, limit: limit, used: 0, remaining: limit)),
+        ];
+
+    testWidgets('opens on the NIN page with what it unlocks, and no step in front of it', (tester) async {
+      await pumpScreen(tester, const VerifyIdentityScreen(), overrides: account());
+      expect(find.text('Verify ID'), findsOneWidget);
+      expect(find.text('Verify your NIN'), findsOneWidget);
+      expect(find.text('Verify your NIN to raise your limit to ₦1,000,000. It takes about 2 minutes.'), findsOneWidget);
+      expect(find.text('National Identification Number (NIN)'), findsOneWidget);
+      expect(
+        find.text('Your NIN is checked against the national register and matched to a selfie. Cleer never shows it to the other person.'),
+        findsOneWidget,
+      );
+      // The three levels, with the figures the server enforces.
+      final ladder = find.byKey(const Key('id-limit-ladder'));
+      for (final line in ['Now · phone only', '₦50,000', 'After NIN or BVN', '₦1,000,000', 'Registered business (CAC)', '₦20,000,000']) {
+        expect(find.descendant(of: ladder, matching: find.text(line)), findsOneWidget, reason: line);
+      }
+      expect(find.text(tr.startAbout2Minutes), findsNothing);
+      expect(find.text('From NIMC'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('BVN shows its own help, privacy note and what happens next', (tester) async {
+      await pumpScreen(tester, const VerifyIdentityScreen(), size: const Size(390, 1100), overrides: account());
+      await tester.tap(find.text('BVN'));
+      await settle(tester);
+      expect(find.text('Verify with NIN or BVN'), findsOneWidget);
+      expect(find.text('Use whichever you have to hand. Either one raises your limit to ₦1,000,000.'), findsOneWidget);
+      expect(find.text('Bank Verification Number (BVN)'), findsOneWidget);
+      expect(find.text('Don’t know it? Dial *565*0# from the phone number linked to your bank.'), findsOneWidget);
+      expect(
+        find.text('We check your BVN with NIBSS and never show it to anyone. Cleer can’t see or move money in your bank accounts with it.'),
+        findsOneWidget,
+      );
+      expect(find.text('What happens next'), findsOneWidget);
+      expect(find.text('We confirm your legal name'), findsOneWidget);
+      expect(find.text('It comes from your BVN record, so nobody can pretend to be you.'), findsOneWidget);
+      expect(find.text('You take a selfie'), findsOneWidget);
+      expect(find.text('We match it to the photo on your BVN.'), findsOneWidget);
+      expect(find.text('Payouts are locked to your name'), findsOneWidget);
+      expect(find.text('Money is only ever paid to a bank account in that name.'), findsOneWidget);
+      expect(find.text('If your BVN can’t be linked securely, we’ll ask for your NIN instead.'), findsOneWidget);
+      expect(find.byKey(const Key('id-limit-ladder')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('continue needs all 11 digits and the agreement, then asks for the selfie', (tester) async {
+      await pumpScreen(tester, const VerifyIdentityScreen(), overrides: account());
+      FilledButton next() => tester.widget<FilledButton>(find.ancestor(of: find.text('Continue'), matching: find.byType(FilledButton)));
+      expect(next().onPressed, isNull);
+      await tester.enterText(find.byKey(const Key('id-number')), '1234567848');
+      await tester.tap(find.byKey(const Key('id-consent')));
+      await settle(tester);
+      expect(next().onPressed, isNull, reason: 'ten digits');
+      await tester.enterText(find.byKey(const Key('id-number')), '12345678482');
+      await settle(tester);
+      expect(next().onPressed, isNotNull);
+      await tester.tap(find.byKey(const Key('id-consent')));
+      await settle(tester);
+      expect(next().onPressed, isNull, reason: 'agreement taken back');
+      await tester.tap(find.byKey(const Key('id-consent')));
+      await settle(tester);
+      await tester.tap(find.text('Continue'));
+      await settle(tester);
+      expect(find.text('Take a selfie'), findsOneWidget);
+      expect(find.text('Tap Take selfie to open your camera.'), findsOneWidget);
+      expect(find.text('Take selfie'), findsOneWidget);
+    });
+
+    testWidgets('someone already verified sees their level, not the form', (tester) async {
+      await pumpScreen(tester, const VerifyIdentityScreen(), overrides: account(tier: KycTier.nin, limit: 1000000));
+      expect(find.text(tr.idVerified), findsOneWidget);
+      expect(find.byKey(const Key('id-number')), findsNothing);
+    });
+
+    testWidgets('a passed check shows the name now on the account and the new limit', (tester) async {
+      await pumpScreen(
+        tester,
+        const VerifyIdentityScreen(initialResult: IdentityResult(status: IdentityStatus.verified, legalFirstName: 'Tunde Adewale', legalLastName: 'Bakare')),
+        overrides: account(),
+      );
+      expect(find.text('NIN verified'), findsOneWidget);
+      expect(find.text('Your legal name is now on your profile and your payouts go only to bank accounts in that name.'), findsOneWidget);
+      final facts = find.byKey(const Key('id-result-facts'));
+      for (final line in ['Legal name · from NIN', 'TUNDE ADEWALE BAKARE', 'Account limit', '₦1,000,000']) {
+        expect(find.descendant(of: facts, matching: find.text(line)), findsOneWidget, reason: line);
+      }
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text(tr.isThisYou), findsNothing);
+      expect(find.text('Verify ID'), findsNothing, reason: 'nothing to go back to');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a check under review shows both names and the limit that still applies', (tester) async {
+      await pumpScreen(
+        tester,
+        const VerifyIdentityScreen(
+          initialResult: IdentityResult(status: IdentityStatus.manualReview, reason: 'NAME_MISMATCH', legalFirstName: 'Tunde A.', legalLastName: 'Bakare'),
+        ),
+        overrides: account(),
+      );
+      expect(find.text('Under review'), findsOneWidget);
+      expect(find.text('The name on your NIN doesn’t match your Cleer account. We’ll review it manually.'), findsOneWidget);
+      expect(find.text('We’ll notify you within 24 hours.'), findsOneWidget);
+      final facts = find.byKey(const Key('id-review-facts'));
+      for (final line in ['Name on your NIN', 'TUNDE A. BAKARE', 'Name on Cleer', 'Tunde Bakare', 'Limit while we check', '₦50,000']) {
+        expect(find.descendant(of: facts, matching: find.text(line)), findsOneWidget, reason: line);
+      }
+      expect(find.text('Money already held in your deals is safe. You can keep using Cleer within your current limit.'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Contact support'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a review with no name from the register leaves that line out', (tester) async {
+      await pumpScreen(
+        tester,
+        const VerifyIdentityScreen(initialResult: IdentityResult(status: IdentityStatus.manualReview, reason: 'NAME_MISMATCH')),
+        overrides: account(),
+      );
+      expect(find.text('Name on your NIN'), findsNothing);
+      expect(find.text('Name on Cleer'), findsOneWidget);
     });
   });
 

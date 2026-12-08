@@ -47,33 +47,7 @@ class WhereMoneyIsScreen extends StatelessWidget {
         ]),
       ),
       const Gap(12),
-      KitCard(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr.trustMoneyWhatHappens, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
-          for (final (i, (t, d)) in steps.indexed)
-            Padding(
-              key: Key('where-money-step-${i + 1}'),
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
-                  child: Text('${i + 1}', style: context.typo.bodySmall.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary)),
-                ),
-                const Gap(12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(t, style: context.typo.labelMedium.copyWith(fontSize: 14, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
-                    Text(d, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.grey700)),
-                  ]),
-                ),
-              ]),
-            ),
-        ]),
-      ),
+      KitSteps(heading: tr.trustMoneyWhatHappens, steps: steps, stepKeyPrefix: 'where-money-step'),
       const Gap(12),
       KitBanner(tone: KitTone.warn, icon: PhosphorIconsFill.shieldWarning, text: tr.trustMoneyNeverOutside),
     ]);

@@ -1850,7 +1850,7 @@
     }
   },
   "donTKnowItDial346": "Don’t know it? Dial *346# from the phone linked to your NIN.",
-  "donTKnowItDial565": "Don’t know it? Dial *565*0# from the phone linked to your bank.",
+  "donTKnowItDial565": "Don’t know it? Dial *565*0# from the phone number linked to your bank.",
   "nationalIdentificationNumberNin": "National Identification Number (NIN)",
   "bankVerificationNumberBvn": "Bank Verification Number (BVN)",
   "fromYourBank": "From your bank",
@@ -9283,5 +9283,78 @@
         "type": "int"
       }
     }
-  }
+  },
+  "idNinLead": "Verify your NIN to raise your limit to {limit}. It takes about 2 minutes.",
+  "@idNinLead": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "idBvnLead": "Use whichever you have to hand. Either one raises your limit to {limit}.",
+  "@idBvnLead": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "idNinNote": "Your NIN is checked against the national register and matched to a selfie. Cleer never shows it to the other person.",
+  "idBvnNote": "We check your BVN with NIBSS and never show it to anyone. Cleer can’t see or move money in your bank accounts with it.",
+  "idLadderNow": "Now · phone only",
+  "idLadderAfterId": "After NIN or BVN",
+  "idLadderBusiness": "Registered business (CAC)",
+  "idWhatHappensNext": "What happens next",
+  "idNext1": "We confirm your legal name",
+  "idNext1Body": "It comes from your {id} record, so nobody can pretend to be you.",
+  "@idNext1Body": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idNext2": "You take a selfie",
+  "idNext2Body": "We match it to the photo on your {id}.",
+  "@idNext2Body": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idNext3": "Payouts are locked to your name",
+  "idNext3Body": "Money is only ever paid to a bank account in that name.",
+  "idBvnFallback": "If your BVN can’t be linked securely, we’ll ask for your NIN instead.",
+  "idVerifiedTitle": "{id} verified",
+  "@idVerifiedTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idVerifiedBody": "Your legal name is now on your profile and your payouts go only to bank accounts in that name.",
+  "idLegalNameFrom": "Legal name · from {id}",
+  "@idLegalNameFrom": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idAccountLimit": "Account limit",
+  "idReviewNotify": "We’ll notify you within 24 hours.",
+  "idReviewNameOnId": "Name on your {id}",
+  "@idReviewNameOnId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idReviewNameOnCleer": "Name on Cleer",
+  "idReviewLimit": "Limit while we check",
+  "idReviewSafe": "Money already held in your deals is safe. You can keep using Cleer within your current limit."
 }

@@ -14,6 +14,7 @@ import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
 import 'package:cleer/ui/kyc/widgets/pick_selfie.dart'
     if (dart.library.js_interop) 'package:cleer/ui/kyc/widgets/pick_selfie_web.dart';
 import 'package:cleer_api/cleer_api.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -192,6 +193,10 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                   }
                 : reEnter,
           )
+        : step.value == _Step.found ||
+              (step.value == _Step.blocked && block.value == _Block.review)
+        // A finished check has nothing to go back to.
+        ? const SizedBox.shrink()
         : Row(
             children: [
               AppBackButton(
@@ -200,40 +205,72 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                     ? null
                     : reEnter,
               ),
+              if (step.value != _Step.blocked) ...[
+                const Gap(8),
+                Text(
+                  tr.verifyIdLabel,
+                  style: context.typo.titleMedium.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.secondary,
+                  ),
+                ),
+              ],
             ],
           );
 
+    final verifiedPhone =
+        ref
+                .watch(authUseCaseProvider)
+                .value
+                ?.currentUserAuthIdentity
+                ?.isPhoneVerified ==
+            true
+        ? user?.phoneNumber
+        : null;
+    void changeIdType(String v) {
+      idType.value = v;
+      nin.clear();
+      consent.value = false;
+    }
+
+    final toSelfie = nin.text.length == 11 && consent.value
+        ? () => step.value = _Step.selfie
+        : null;
+    // From Profile: one page to enter the number, as designed. Someone already verified sees their level instead.
+    final entry = _EnterFromProfile(
+      idName: idName,
+      source: source,
+      isBvn: isBvn,
+      nin: nin,
+      consent: consent.value,
+      onIdType: changeIdType,
+      onConsent: (v) => consent.value = v,
+      onContinue: toSelfie,
+    );
+
     final body = switch (step.value) {
-      _Step.intro => _Intro(
+      _Step.intro when verified => _Intro(
         limit: limit.value,
         verified: verified,
         user: user,
         onStart: () => step.value = _Step.enter,
       ),
+      _Step.intro when limit.isLoading => const Center(
+        child: CircularProgressIndicator(color: AppColors.brandDeep),
+      ),
+      _Step.intro => entry,
+      _Step.enter when !signup => entry,
       _Step.enter => _Enter(
         idName: idName,
         source: source,
         isBvn: isBvn,
         nin: nin,
         consent: consent.value,
-        phone:
-            ref
-                    .watch(authUseCaseProvider)
-                    .value
-                    ?.currentUserAuthIdentity
-                    ?.isPhoneVerified ==
-                true
-            ? user?.phoneNumber
-            : null,
-        onIdType: (v) {
-          idType.value = v;
-          nin.clear();
-          consent.value = false;
-        },
+        phone: verifiedPhone,
+        onIdType: changeIdType,
         onConsent: (v) => consent.value = v,
-        onContinue: nin.text.length == 11 && consent.value
-            ? () => step.value = _Step.selfie
-            : null,
+        onContinue: toSelfie,
       ),
       _Step.selfie || _Step.submitting => _Selfie(
         idName: idName,
@@ -249,12 +286,20 @@ class VerifyIdentityScreen extends HookConsumerWidget {
         idName: idName,
         source: source,
         nin: nin.text,
-        phone: user?.phoneNumber,
+        signup: signup,
         onYes: done,
         onNotMe: () {
           block.value = _Block.notMe;
           step.value = _Step.blocked;
         },
+      ),
+      _Step.blocked when block.value == _Block.review => _Review(
+        r: result.value,
+        idName: idName,
+        cleerName: '${user?.firstName ?? ''} ${user?.lastName ?? ''}'.trim(),
+        currentLimit: limit.value?.limit,
+        onDone: done,
+        onSupport: () => HelpSupportRoute().push(context),
       ),
       _Step.blocked => _Blocked(
         kind: block.value ?? _Block.other,
@@ -577,9 +622,176 @@ class _Enter extends StatelessWidget {
   }
 }
 
+/// Profile → Verify ID. One page: which ID, its number, what Cleer does with it and what it unlocks.
+class _EnterFromProfile extends StatelessWidget {
+  const _EnterFromProfile({
+    required this.idName,
+    required this.source,
+    required this.isBvn,
+    required this.nin,
+    required this.consent,
+    required this.onIdType,
+    required this.onConsent,
+    required this.onContinue,
+  });
+  final String idName, source;
+  final bool isBvn, consent;
+  final TextEditingController nin;
+  final ValueChanged<String> onIdType;
+  final ValueChanged<bool> onConsent;
+  final VoidCallback? onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final raised = naira(CleerRules.limitId);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              _Title(
+                isBvn ? tr.verifyWithNinOrBvn : tr.verifyYourNIN,
+                isBvn ? tr.idBvnLead(raised) : tr.idNinLead(raised),
+              ),
+              const Gap(16),
+              _IdTypeSwitch(
+                isBvn: isBvn,
+                onChanged: onIdType,
+                showSource: false,
+              ),
+              const Gap(16),
+              Text(
+                isBvn
+                    ? tr.bankVerificationNumberBvn
+                    : tr.nationalIdentificationNumberNin,
+                style: context.typo.labelMedium.copyWith(
+                  color: context.color.grey800,
+                ),
+              ),
+              const Gap(6),
+              TextField(
+                key: const Key('id-number'),
+                controller: nin,
+                keyboardType: TextInputType.number,
+                maxLength: 11,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  hintText: '000 0000 0000',
+                  counterText: '',
+                ),
+                style: context.typo.titleMedium.copyWith(letterSpacing: 2),
+              ),
+              const Gap(6),
+              Text(
+                isBvn ? tr.donTKnowItDial565 : tr.donTKnowItDial346,
+                style: context.typo.bodySmall.copyWith(
+                  color: context.color.grey500,
+                ),
+              ),
+              const Gap(12),
+              KitNote(
+                key: const Key('id-privacy-note'),
+                text: isBvn ? tr.idBvnNote : tr.idNinNote,
+                icon: PhosphorIconsFill.lockSimple,
+              ),
+              const Gap(12),
+              // The law asks for this agreement before the register is checked, so it stays although the design
+              // does not draw it.
+              InkWell(
+                key: const Key('id-consent'),
+                onTap: () => onConsent(!consent),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    PhosphorIcon(
+                      consent
+                          ? PhosphorIconsFill.checkSquare
+                          : PhosphorIconsRegular.square,
+                      size: 20,
+                      color: consent
+                          ? context.color.secondary
+                          : context.color.grey500,
+                    ),
+                    const Gap(10),
+                    Expanded(
+                      child: Text(
+                        tr.iAgreeThatCleerCanCheck(idName, source),
+                        style: context.typo.bodySmall.copyWith(
+                          color: context.color.grey800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Gap(14),
+              if (isBvn) ...[
+                KitSteps(
+                  heading: tr.idWhatHappensNext,
+                  stepKeyPrefix: 'id-next',
+                  steps: [
+                    (tr.idNext1, tr.idNext1Body(idName)),
+                    (tr.idNext2, tr.idNext2Body(idName)),
+                    (tr.idNext3, tr.idNext3Body),
+                  ],
+                ),
+                const Gap(12),
+                Text(
+                  tr.idBvnFallback,
+                  style: context.typo.bodySmall.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.grey600,
+                  ),
+                ),
+              ] else
+                // What each level allows, from the same figures the server enforces.
+                KitFacts(
+                  key: const Key('id-limit-ladder'),
+                  fontSize: 13,
+                  facts: [
+                    KitFact(tr.idLadderNow, naira(CleerRules.limitPhone)),
+                    KitFact(tr.idLadderAfterId, raised, highlight: true),
+                    KitFact(
+                      tr.idLadderBusiness,
+                      naira(CleerRules.limitBusiness),
+                    ),
+                  ],
+                ),
+              const Gap(16),
+            ],
+          ),
+        ),
+        PrimaryButton(onPressed: onContinue, child: Text(tr.continueText)),
+        if (onContinue == null) ...[
+          const Gap(6),
+          Center(
+            child: Text(
+              tr.enterYour11DigitsAndTick,
+              style: context.typo.bodySmall.copyWith(
+                color: context.color.grey500,
+              ),
+            ),
+          ),
+        ],
+        const Gap(14),
+      ],
+    );
+  }
+}
+
 class _IdTypeSwitch extends StatelessWidget {
-  const _IdTypeSwitch({required this.isBvn, required this.onChanged});
+  const _IdTypeSwitch({
+    required this.isBvn,
+    required this.onChanged,
+    this.showSource = true,
+  });
   final bool isBvn;
+
+  /// Whether each choice says where the number comes from underneath.
+  final bool showSource;
   final ValueChanged<String> onChanged;
   @override
   Widget build(BuildContext context) {
@@ -612,13 +824,14 @@ class _IdTypeSwitch extends StatelessWidget {
                     color: on ? context.color.secondary : context.color.grey600,
                   ),
                 ),
-                Text(
-                  sub,
-                  style: context.typo.labelSmall.copyWith(
-                    fontSize: 10,
-                    color: context.color.grey600,
+                if (showSource)
+                  Text(
+                    sub,
+                    style: context.typo.labelSmall.copyWith(
+                      fontSize: 10,
+                      color: context.color.grey600,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -675,34 +888,9 @@ class _Selfie extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Title(tr.quickSelfie, tr.weCompareItWithYourIdPhoto(idName)),
-              const Gap(16),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppColors.brandTint,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.light_mode_outlined,
-                        color: context.color.primaryBlue,
-                      ),
-                      const Gap(10),
-                      Expanded(
-                        child: Text(
-                          selfie == null
-                              ? tr.selfieCaptureGuide
-                              : tr.selfieReviewGuide,
-                          style: context.typo.bodySmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              _Title(
+                tr.takeASelfie,
+                selfie == null ? tr.selfieCaptureGuide : tr.selfieReviewGuide,
               ),
               const Gap(20),
               Center(
@@ -795,19 +983,20 @@ class _Selfie extends StatelessWidget {
   }
 }
 
+/// The check passed: whose name the account now carries and the new limit.
 class _Found extends StatelessWidget {
   const _Found({
     required this.r,
     required this.idName,
     required this.source,
     required this.nin,
-    required this.phone,
+    required this.signup,
     required this.onYes,
     required this.onNotMe,
   });
   final IdentityResult r;
   final String idName, source, nin;
-  final String? phone;
+  final bool signup;
   final VoidCallback onYes, onNotMe;
 
   @override
@@ -815,112 +1004,57 @@ class _Found extends StatelessWidget {
     final name = '${r.legalFirstName ?? ''} ${r.legalLastName ?? ''}'
         .trim()
         .toUpperCase();
-    final initials = name
-        .split(' ')
-        .where((w) => w.isNotEmpty)
-        .take(2)
-        .map((w) => w[0])
-        .join();
-    final last3 = nin.length >= 3 ? nin.substring(nin.length - 3) : nin;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Title(tr.isThisYou, tr.weFoundThisRecordWith(source)),
+        const Spacer(),
+        PhosphorIcon(
+          PhosphorIconsFill.sealCheck,
+          size: 72,
+          color: AppColors.success,
+        ),
         const Gap(16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: HeroCard.decoration(radius: 18),
-          child: Row(
-            children: [
-              Container(
-                width: 64,
-                height: 76,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: context.color.white,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  initials,
-                  style: context.typo.titleLarge.copyWith(
-                    color: context.color.secondary,
-                  ),
-                ),
-              ),
-              const Gap(14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr.legalNameLabel,
-                      style: context.typo.labelSmall.copyWith(
-                        color: AppColors.onHeroSoft,
-                        letterSpacing: .6,
-                      ),
-                    ),
-                    const Gap(3),
-                    Text(
-                      name,
-                      style: context.typo.titleMedium.copyWith(
-                        color: AppColors.onHero,
-                      ),
-                    ),
-                    const Gap(3),
-                    Row(
-                      children: [
-                        PhosphorIcon(
-                          PhosphorIconsFill.sealCheck,
-                          size: 12,
-                          color: AppColors.onHero,
-                        ),
-                        const Gap(4),
-                        Expanded(
-                          child: Text(
-                            tr.idMatchedTo(idName, last3, _fmtPhone(phone)),
-                            style: context.typo.bodySmall.copyWith(
-                              color: AppColors.onHeroSoft,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        Text(
+          tr.idVerifiedTitle(idName),
+          textAlign: TextAlign.center,
+          style: context.typo.headlineSmall.copyWith(
+            fontSize: 24,
+            height: 1.4,
+            fontWeight: FontWeight.w600,
+            color: AppColors.secondary,
           ),
         ),
-        const Gap(12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.cFFFBF6EF,
-            border: Border.all(color: AppColors.warningLight),
-            borderRadius: BorderRadius.circular(12),
+        const Gap(8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 300),
+          child: Text(
+            tr.idVerifiedBody,
+            textAlign: TextAlign.center,
+            style: context.typo.bodyMedium.copyWith(
+              fontSize: 14,
+              height: 1.5,
+              fontWeight: FontWeight.w500,
+              color: AppColors.grey800,
+            ),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              PhosphorIcon(
-                PhosphorIconsFill.lockKey,
-                size: 16,
-                color: context.color.warning,
-              ),
-              const Gap(10),
-              Expanded(
-                child: Text(
-                  tr.thisBecomesYourNameOnCleer,
-                  style: context.typo.bodySmall.copyWith(
-                    color: context.color.warning,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        ),
+        const Gap(20),
+        KitFacts(
+          key: const Key('id-result-facts'),
+          facts: [
+            if (name.isNotEmpty) KitFact(tr.idLegalNameFrom(idName), name),
+            KitFact(
+              tr.idAccountLimit,
+              naira(CleerRules.limitId),
+              goodValue: true,
+            ),
+          ],
         ),
         const Spacer(),
-        PrimaryButton(onPressed: onYes, child: Text(tr.yesThatsMe)),
+        PrimaryButton(
+          onPressed: onYes,
+          child: Text(signup ? tr.continueText : tr.done),
+        ),
+        // The record is already set, so this opens a report rather than another try.
         Center(
           child: TextButton(
             onPressed: onNotMe,
@@ -928,6 +1062,104 @@ class _Found extends StatelessWidget {
               tr.thisIsntMe,
               style: context.typo.titleSmall.copyWith(
                 color: AppColors.brandDeep,
+              ),
+            ),
+          ),
+        ),
+        const Gap(12),
+      ],
+    );
+  }
+}
+
+/// A person is checking the details by hand: what did not match, and what the account can do meanwhile.
+class _Review extends StatelessWidget {
+  const _Review({
+    required this.r,
+    required this.idName,
+    required this.cleerName,
+    required this.currentLimit,
+    required this.onDone,
+    required this.onSupport,
+  });
+  final IdentityResult? r;
+  final String idName, cleerName;
+  final num? currentLimit;
+  final VoidCallback onDone, onSupport;
+
+  @override
+  Widget build(BuildContext context) {
+    final nameOnId = '${r?.legalFirstName ?? ''} ${r?.legalLastName ?? ''}'
+        .trim()
+        .toUpperCase();
+    final reason = r?.reason;
+    final text = context.typo.bodyMedium.copyWith(
+      fontSize: 14,
+      height: 1.5,
+      fontWeight: FontWeight.w500,
+      color: AppColors.grey800,
+    );
+    final facts = [
+      if (nameOnId.isNotEmpty) KitFact(tr.idReviewNameOnId(idName), nameOnId),
+      if (cleerName.isNotEmpty) KitFact(tr.idReviewNameOnCleer, cleerName),
+      if (currentLimit != null) KitFact(tr.idReviewLimit, naira(currentLimit!)),
+    ];
+    return Column(
+      children: [
+        const Spacer(),
+        PhosphorIcon(
+          PhosphorIconsFill.hourglassMedium,
+          size: 72,
+          color: AppColors.brand,
+        ),
+        const Gap(16),
+        Text(
+          tr.underReview,
+          textAlign: TextAlign.center,
+          style: context.typo.headlineSmall.copyWith(
+            fontSize: 24,
+            height: 1.4,
+            fontWeight: FontWeight.w600,
+            color: AppColors.secondary,
+          ),
+        ),
+        const Gap(8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 310),
+          child: Column(
+            children: [
+              if (reason != null) ...[
+                Text(
+                  identityReasonText(reason),
+                  textAlign: TextAlign.center,
+                  style: text,
+                ),
+                const Gap(6),
+              ],
+              Text(
+                tr.idReviewNotify,
+                textAlign: TextAlign.center,
+                style: text,
+              ),
+            ],
+          ),
+        ),
+        if (facts.isNotEmpty) ...[
+          const Gap(20),
+          KitFacts(key: const Key('id-review-facts'), facts: facts),
+        ],
+        const Gap(12),
+        KitNote(text: tr.idReviewSafe, icon: PhosphorIconsFill.lockSimple),
+        const Spacer(),
+        PrimaryButton(onPressed: onDone, child: Text(tr.done)),
+        Center(
+          child: TextButton(
+            onPressed: onSupport,
+            child: Text(
+              tr.contactSupport,
+              style: TextStyle(
+                color: AppColors.brandDeep,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
