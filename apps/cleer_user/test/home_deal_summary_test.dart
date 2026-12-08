@@ -136,5 +136,34 @@ void main() {
       expect(find.text(tr.homeStageHeld(1)), findsOneWidget);
       expect(find.text(tr.homeLimitUsed('100')), findsOneWidget);
     });
+
+    testWidgets('with amounts hidden every figure is dots, and the eye asks to show them', (tester) async {
+      var taps = 0;
+      await pumpScreen(tester, Scaffold(body: EscrowSummaryCard(
+        currentlyProtectedAmount: 45000, trustScore: 60, needsActionCount: 0, awaitingOtherPartyCount: 1,
+        paidDealCount: 1, comingToYouAmount: 180000, amountsHidden: true, onAmountsToggle: () => taps++)));
+      await tester.pumpAndSettle();
+      expect(find.text(naira(45000)), findsNothing);
+      expect(find.text(naira(180000)), findsNothing);
+      expect(find.text('₦ ••••'), findsNWidgets(2), reason: 'what you paid, and what is coming to you');
+      // What is not an amount stays readable.
+      expect(find.text(tr.homePaidForDeals(1)), findsOneWidget);
+      expect(find.text(tr.homeComingToYou), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('home-amounts-eye')));
+      expect(taps, 1);
+      expect(find.byTooltip(tr.showAmounts), findsOneWidget);
+    });
+
+    testWidgets('once shown, the eye offers to hide them again; with the setting off there is no eye', (tester) async {
+      await pumpScreen(tester, Scaffold(body: EscrowSummaryCard(
+        currentlyProtectedAmount: 45000, trustScore: 60, needsActionCount: 0, awaitingOtherPartyCount: 1, onAmountsToggle: () {})));
+      await tester.pumpAndSettle();
+      expect(find.text(naira(45000)), findsOneWidget);
+      expect(find.byTooltip(tr.hideAmounts), findsOneWidget);
+      await pumpScreen(tester, const Scaffold(body: EscrowSummaryCard(
+        currentlyProtectedAmount: 45000, trustScore: 60, needsActionCount: 0, awaitingOtherPartyCount: 1)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-amounts-eye')), findsNothing);
+    });
   });
 }

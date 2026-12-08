@@ -64,6 +64,17 @@ export function identityProviderFailure(error: unknown, alert: Dependencies['ale
   fail('IDENTITY_SERVICE_BUSY', 'The ID service is busy. Please try again later.');
 }
 
+/**
+ * The name the register holds, for the "under review" page to show beside the name on the account. Only when the
+ * names differ and the selfie clearly matched the ID photo: that person is the holder and may see their own record.
+ * A weaker face match gets nothing, so typing someone else's number never reveals their name.
+ */
+export function registerName(row: { status?: string | null; failureReason?: string | null; faceMatchScore?: number | null; legalFirstName?: string | null; legalLastName?: string | null }) {
+  if (row.status !== 'MANUAL_REVIEW' || row.failureReason !== 'NAME_MISMATCH' || !((row.faceMatchScore ?? 0) >= FACE_PASS)) return {};
+  if (!row.legalFirstName || !row.legalLastName) return {};
+  return { legalFirstName: row.legalFirstName, legalLastName: row.legalLastName };
+}
+
 export async function verifyIdentityRequest(client: any, sub: string, input: { nin: string; selfieKey: string; idType?: string | null }, deps: Dependencies) {
   const idType = input.idType === 'BVN' ? 'BVN' : 'NIN';
   const identifier = input.nin.trim();
@@ -120,7 +131,7 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
     if (saved?.status === 'VERIFIED') return finishVerified(saved, left);
     if (saved) {
       if (saved.failureReason === 'LIVENESS_FAILED') await recordLivenessRisk();
-      return { status: saved.status, reason: saved.failureReason, attemptsLeft: left };
+      return { status: saved.status, reason: saved.failureReason, attemptsLeft: left, ...registerName(saved) };
     }
     if (recent.some(r => r.status === 'MANUAL_REVIEW')) return { status: 'MANUAL_REVIEW', reason: 'ALREADY_IN_REVIEW', attemptsLeft: left };
     if (decision.action === 'LOCKED') fail('IDENTITY_LOCKED', 'Verification is locked after repeated failed attempts. Our team will review it and contact you.');
@@ -200,7 +211,9 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
       nameMatchScore: nameMatchScore(profileName, `${first} ${evidence.middleName ?? ''} ${last}`) };
     const match = identityNamesMatch(profileName, first, last);
     if (!match || face < FACE_PASS) {
-      return record('MANUAL_REVIEW', { ...common, failureReason: !match ? 'NAME_MISMATCH' : 'FACE_MATCH_REVIEW' });
+      const failureReason = !match ? 'NAME_MISMATCH' : 'FACE_MATCH_REVIEW';
+      const review = await record('MANUAL_REVIEW', { ...common, failureReason });
+      return { ...review, ...registerName({ ...common, status: 'MANUAL_REVIEW', failureReason }) };
     }
     if (!await claimIdentity(client, common.canonicalHash, sub)) return record('FAILED', { ...common, failureReason: `${idType}_IN_USE` });
     await record('VERIFIED', common);

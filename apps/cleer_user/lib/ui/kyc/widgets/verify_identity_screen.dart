@@ -33,7 +33,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 
 enum _Step { intro, enter, selfie, submitting, found, blocked }
 
-enum _Block { dup, noMatch, notMe, review, other }
+enum _Block { dup, noMatch, notMe, review, underage, other }
 
 /// NIN or BVN + selfie → tier NIN. Used as sign-up step 4 (/signup/verify_id)
 /// and from Profile (/profile/verify_id).
@@ -360,6 +360,7 @@ _Block _blockFor(IdentityResult r) => switch (r.status) {
     'FACE_NOT_DETECTED' ||
     'MULTIPLE_FACES' => _Block.noMatch,
     'NIN_NOT_FOUND' || 'BVN_NOT_FOUND' => _Block.notMe,
+    'UNDERAGE' => _Block.underage,
     _ => _Block.other,
   },
 };
@@ -1264,6 +1265,18 @@ class _Blocked extends StatelessWidget {
         tr.chatWithSupport,
         onSupport,
       ),
+      // Nothing to try again: the date of birth comes from the register and only the register can change it.
+      _Block.underage => (
+        PhosphorIconsFill.handPalm,
+        c.grayComponent,
+        c.grey800,
+        tr.idUnderageTitle,
+        tr.idUnderageBody(idName),
+        tr.close,
+        onContinue,
+        tr.idUnderageWrongDob,
+        onSupport,
+      ),
       _Block.other => (
         PhosphorIconsFill.warningCircle,
         c.errorLight,
@@ -1301,11 +1314,18 @@ class _Blocked extends StatelessWidget {
             style: context.typo.bodyMedium.copyWith(color: c.grey600),
           ),
         ),
-        if (left != null && !verified && kind != _Block.review && kind != _Block.dup) ...[
+        if (left != null && !verified && kind != _Block.review && kind != _Block.dup && kind != _Block.underage) ...[
           const Gap(8),
           Text(
             tr.attemptsLeftToday('$left'),
             style: context.typo.bodySmall.copyWith(color: c.grey500),
+          ),
+        ],
+        if (kind == _Block.underage) ...[
+          const Gap(20),
+          KitNote(
+            key: const Key('id-underage-note'),
+            text: idName == tr.idTypeBvn ? tr.idUnderageNoteBvn : tr.idUnderageNoteNin,
           ),
         ],
         // A failed match changes nothing on the account; say so before they try again.

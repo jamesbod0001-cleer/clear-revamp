@@ -5,7 +5,7 @@ import { DynamoDBClient, GetItemCommand, PutItemCommand, UpdateItemCommand } fro
 import { PinpointClient, SendMessagesCommand } from '@aws-sdk/client-pinpoint';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { dispatchNotifications } from '../shared/notification-dispatch';
-import { notificationAvailability } from '../shared/notification-preferences';
+import { notificationAvailability, pushContent, pushDetailsHidden } from '../shared/notification-preferences';
 import { getMessaging } from '../shared/providers/messaging-provider';
 import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
 import { WaStore } from '../shared/wa-bot/store';
@@ -84,6 +84,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                             '3': String(supportingText ?? '').slice(0, 250) || 'Open Cleer for details.' });
                         return;
                     }
+            // Someone who hides notification details gets a push that only says there is an update.
+            const push = pushContent(activity, pushDetailsHidden(user.notificationPreferences));
             // 3. Dispatch Push Notification via Pinpoint
             const pinpointResponse = await pinpointClient.send(new SendMessagesCommand({
                 ApplicationId: process.env.PINPOINT_APP_ID,
@@ -98,26 +100,26 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         GCMMessage: {
                             Action: 'OPEN_APP',
                             Title: 'Cleer',
-                            Body: `${heading}: ${supportingText}`,
+                            Body: push.body,
                             Data: {
                                 route,
                                 activityType: type,
                                 activityId: id,
-                                formattedAmount: activity.formattedAmount || "",
-                                description: activity.description || ""
+                                formattedAmount: push.formattedAmount,
+                                description: push.description
                             },
                         },
                         // Configuration for Apple iOS devices
                         APNSMessage: {
                             Action: 'OPEN_APP',
                             Title: 'Cleer',
-                            Body: `${heading}: ${supportingText}`,
+                            Body: push.body,
                             Data: {
                                 route,
                                 activityType: type,
                                 activityId: id,
-                                formattedAmount: activity.formattedAmount || "",
-                                description: activity.description || ""
+                                formattedAmount: push.formattedAmount,
+                                description: push.description
                             },
                         }
                     }

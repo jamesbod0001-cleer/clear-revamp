@@ -163,6 +163,8 @@ void main() {
       expect(head(deal(status: AgreementStatus.awaitingFunding, iMadeIt: false)), 'Tolu Ade requested ₦50,000');
       expect(needsActionCopy(deal(status: AgreementStatus.awaitingFunding, iMadeIt: false), me).$2, 'Pay for “Wig” to lock it in');
       expect(head(deal(status: AgreementStatus.awaitingFunding)), 'Pay ₦50,000 to Tolu Ade');
+      // On a shared phone with amounts hidden, the line still says what to do, without the figure.
+      expect(needsActionCopy(deal(status: AgreementStatus.awaitingFunding), me, hideAmounts: true).$1, 'Pay ₦ •••• to Tolu Ade');
       expect(head(deal(status: AgreementStatus.readyForRelease)), 'Tolu Ade delivered your Wig');
       expect(head(deal(category: AgreementCategory.servicesWork, iAmBuyer: false, iMadeIt: false)), 'Do the work for Tolu');
       expect(head(deal(category: AgreementCategory.servicesWork, disbursement: DisbursementType.milestones, iAmBuyer: false, milestoneStatus: 'IN_PROGRESS', milestoneName: 'Design')),
