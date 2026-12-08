@@ -78,8 +78,9 @@ class PaymentIssueBanner extends ConsumerWidget {
 
 /// The shared shape of the payment problem screens: the deal's code and the person's role, the heading, the money
 /// strip, then whatever the problem needs.
-class _IssuePage extends StatelessWidget {
-  const _IssuePage({
+class DealIssuePage extends StatelessWidget {
+  const DealIssuePage({
+    super.key,
     required this.agreement,
     required this.isBuyer,
     required this.heading,
@@ -176,7 +177,7 @@ class UnderpaidScreen extends ConsumerWidget {
     final deadline = issue.deadline;
     final (heading, body) = paymentIssueSummary(issue, agreement);
     void pay() => guestGuard(context, ref, () => openPayIntoEscrow(context, agreement));
-    return _IssuePage(
+    return DealIssuePage(
       agreement: agreement,
       isBuyer: issue.isBuyer,
       heading: heading,
@@ -223,7 +224,7 @@ class OverpaidScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (heading, body) = paymentIssueSummary(issue, agreement);
-    return _IssuePage(
+    return DealIssuePage(
       agreement: agreement,
       isBuyer: issue.isBuyer,
       heading: heading,
@@ -281,7 +282,7 @@ class PayerNameScreen extends HookConsumerWidget {
 
     final answered = done.value;
     final open = issue.isBuyer && answered == null;
-    return _IssuePage(
+    return DealIssuePage(
       agreement: agreement,
       isBuyer: issue.isBuyer,
       heading: title,
@@ -329,7 +330,7 @@ class ReversedPaymentScreen extends ConsumerWidget {
     final (heading, body) = paymentIssueSummary(issue, agreement);
     final deadline = issue.deadline;
     if (issue.isBuyer) {
-      return _IssuePage(
+      return DealIssuePage(
         agreement: agreement,
         isBuyer: true,
         heading: heading,
@@ -346,7 +347,7 @@ class ReversedPaymentScreen extends ConsumerWidget {
         ],
       );
     }
-    return _IssuePage(
+    return DealIssuePage(
       agreement: agreement,
       isBuyer: false,
       heading: heading,
@@ -391,7 +392,7 @@ class DebitedScreen extends ConsumerWidget {
     final b = bank;
     final ref0 = reference;
     final sent = sentAt;
-    return _IssuePage(
+    return DealIssuePage(
       agreement: agreement,
       isBuyer: true,
       heading: tr.buyDebTitle,

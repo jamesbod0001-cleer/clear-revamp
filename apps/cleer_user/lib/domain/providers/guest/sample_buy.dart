@@ -42,4 +42,20 @@ abstract final class SampleBuy {
             difference: 2000, at: _now.subtract(const Duration(days: 20))),
         _ => null,
       };
+
+  /// The brand-kit deal (a6) was released when the guest's check time ended, 40 minutes ago.
+  static DateTime? autoReleasedAt(String agreementId) => agreementId == 'a6' ? _now.subtract(const Duration(minutes: 40)) : null;
+
+  /// Disputes on the sample deals: the open one on a5, and a split decision on a6 (60% of the item price to the
+  /// seller, the rest back to the guest).
+  static DisputeCase? dispute(String agreementId) => switch (agreementId) {
+        'a5' => DisputeCase(
+            id: 'd5', agreementId: 'a5', reason: 'not_as_described', status: 'OPEN', stage: 'AWAITING_RESPONSE', raisedById: 'guest',
+            respondentId: 's5', description: 'The colour is different from the photos.', respondBy: _now.add(const Duration(hours: 30))),
+        'a6' => DisputeCase(
+            id: 'd6', agreementId: 'a6', reason: 'not_as_described', status: 'RESOLVED', stage: 'DECIDED', raisedById: 'guest',
+            respondentId: 's6', description: 'Two of the items were missing.', decision: 'SPLIT', splitPercentToSeller: 60,
+            decidedAt: _now.subtract(const Duration(days: 19))),
+        _ => null,
+      };
 }

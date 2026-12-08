@@ -1,3 +1,4 @@
+import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show CourierPageScreen;
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'dart:convert';
 import 'package:cleer_core/models/agreement/agreement.dart' show Agreement;
@@ -597,7 +598,8 @@ class _WhoCard extends ConsumerWidget {
         // The courier's own page first, for both sides; otherwise the waybill number to copy.
         if (s.trackingUrl != null && !practice) {
           cta = tr.trackTrack;
-          go = () => launchUrl(Uri.parse(s.trackingUrl!));
+          // Through a page that says it's the courier's, not Cleer's, and warns about fee links in texts.
+          go = () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CourierPageScreen(shipment: s, courierName: courierName)));
         } else if (s.waybillNumber != null) {
           cta = tr.copy;
           go = () async {

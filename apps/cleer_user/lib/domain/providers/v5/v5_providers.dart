@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/guest/sample_buy.dart';
 import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
@@ -216,6 +217,8 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
   LiveRefreshController? _refresh;
   @override
   Future<DisputeView> build(String agreementId) async {
+    // The preview has no server: its sample disputes come from the guest records.
+    if (ref.read(guestModeProvider)) return DisputeView(dispute: SampleBuy.dispute(agreementId));
     final initial = await _load();
     if (!ref.mounted || ref.read(guestModeProvider)) return initial;
     _refresh = attachLiveRefresh(ref, () async {
