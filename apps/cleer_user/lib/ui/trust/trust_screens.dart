@@ -1,5 +1,6 @@
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/fees/fee_plan_screen.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show naira;
 import 'package:cleer_core/config/cleer_rules.dart';
@@ -115,6 +116,22 @@ class FeesDeadlinesScreen extends HookWidget {
     Widget table(List<Widget> children) => KitCard(padding: EdgeInsets.zero, child: Column(children: children));
     return _page(context, tr.trustFeesDeadlines, [
       Text(tr.trustNoHiddenCharges, style: context.typo.bodyMedium.copyWith(color: AppColors.grey800)),
+      const Gap(12),
+      KitCard(
+        key: const Key('fees-plan'),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FeePlanScreen())),
+        child: Row(children: [
+          const KitIconBox(PhosphorIconsDuotone.receipt),
+          const Gap(12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr.sellFeeSeePlan, style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+              Text(tr.sellFeeSeePlanSub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+            ]),
+          ),
+          const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: AppColors.grey600),
+        ]),
+      ),
       const Gap(14),
       KitLabel(tr.trustPriceOfItem),
       TextField(
