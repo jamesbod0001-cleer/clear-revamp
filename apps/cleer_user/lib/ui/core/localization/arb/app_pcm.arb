@@ -387,5 +387,20 @@
   "xtraTrustGetBack": "How to go back to {band}",
   "xtraTrustReviewPrompt": "You think say one change no correct? Ask for review, person go look am.",
   "xtraTrustAskReview": "Ask for review",
-  "xtraTrustReviewSent": "We don send am. Person go reply for your support chat."
+  "xtraTrustReviewSent": "We don send am. Person go reply for your support chat.",
+  "xtraLangTitle": "Language and read am out",
+  "xtraLangHeading": "Language",
+  "xtraReadAloud": "Read important screen out for me",
+  "xtraReadAloudSub": "Money, deadline and wetin to do next",
+  "xtraBigText": "Big text and button",
+  "xtraBigTextSub": "E easy to read for sun",
+  "xtraLangListenNote": "You no understand one screen? Tap Listen for top make you hear am.",
+  "xtraLangSave": "Save",
+  "xtraLangSaved": "E don save",
+  "xtraLangListen": "Language and reading. Choose your language, on read am out, or make text big.",
+  "xtraOfflineTitle": "Network no dey",
+  "xtraOfflineRelease": "You no fit release money when network no dey. Nothing don move. Connect again to continue.",
+  "xtraOfflineAccept": "You no fit accept deal when network no dey. Nothing don change. Connect again to continue.",
+  "xtraOfflinePay": "You no fit pay from here when network no dey. If you don already send transfer, we go check am when network come back.",
+  "xtraTrustSeeWhy": "See why, and ask make dem check am again"
 }

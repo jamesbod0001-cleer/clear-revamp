@@ -9,6 +9,7 @@ import 'package:cleer_ui/utils/keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:cleer/ui/core/localization/app_language.dart';
+import 'package:cleer/ui/core/accessibility/reading_settings.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class MainApp extends ConsumerWidget {
@@ -24,6 +25,7 @@ class MainApp extends ConsumerWidget {
     ref.watch(pushNotificationUseCaseProvider);
 
     final locale = ref.watch(appLanguageProvider);
+    final reading = ref.watch(readingSettingsProvider);
     return MaterialApp.router(
       restorationScopeId: 'cleer-app',
       scaffoldMessengerKey: scaffoldMessengerKey,
@@ -38,13 +40,18 @@ class MainApp extends ConsumerWidget {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       themeMode: ThemeMode.system,
-      theme: AppTheme.lightTheme,
+      theme: appThemeFor(AppTheme.lightTheme, reading),
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) {
         // Screens read text through `tr`, so rebuild them all when the language changes.
-        return KeyedSubtree(
-          key: ValueKey(locale?.languageCode ?? 'device'),
-          child: GlobalNotificationListener(child: child!),
+        // "Bigger text and buttons" (Profile → Language) raises the text size everywhere, never below the phone's own.
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(textScaler: appTextScaler(media.textScaler, reading)),
+          child: KeyedSubtree(
+            key: ValueKey(locale?.languageCode ?? 'device'),
+            child: GlobalNotificationListener(child: child!),
+          ),
         );
       },
     );

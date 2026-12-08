@@ -52,6 +52,8 @@ export const RULES = {
   guarantee: { capPerDeal: 2_000_000 },
   diaspora: { bankCheckAmount: 50 },
   support: { maxMessagesPerDay: 50 },
+  // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
+  trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
   walletEnabled: false,
 } as const;
 

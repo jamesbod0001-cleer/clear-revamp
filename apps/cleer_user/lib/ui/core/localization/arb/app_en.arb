@@ -9796,5 +9796,20 @@
   "xtraTrustReviewBody": "A person at Cleer looks at your recent score changes and replies in your support chat.",
   "xtraTrustReviewHint": "What do you think is wrong? (optional)",
   "xtraTrustReviewSend": "Send for review",
-  "xtraTrustReviewSent": "Sent. A person will reply in your support chat."
+  "xtraTrustReviewSent": "Sent. A person will reply in your support chat.",
+  "xtraLangTitle": "Language and read aloud",
+  "xtraLangHeading": "Language",
+  "xtraReadAloud": "Read important screens aloud",
+  "xtraReadAloudSub": "Amounts, deadlines and what to do next",
+  "xtraBigText": "Bigger text and buttons",
+  "xtraBigTextSub": "Easier to read in sunlight",
+  "xtraLangListenNote": "Not sure what a screen means? Tap Listen at the top of the screen to hear it.",
+  "xtraLangSave": "Save",
+  "xtraLangSaved": "Saved",
+  "xtraLangListen": "Language and reading. Choose your language, turn on read aloud, or make text bigger.",
+  "xtraOfflineTitle": "You’re offline",
+  "xtraOfflineRelease": "You can’t release money while offline. Nothing has moved. Reconnect to continue.",
+  "xtraOfflineAccept": "You can’t accept a deal while offline. Nothing has changed. Reconnect to continue.",
+  "xtraOfflinePay": "You can’t pay from here while offline. If you already sent a transfer, we’ll check it when you’re back online.",
+  "xtraTrustSeeWhy": "See why, and ask for a review"
 }

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/profile/language_settings_screen.dart';
 import 'package:cleer/ui/trust/trust_band_ui.dart';
 import 'dart:async';
 
@@ -341,7 +342,7 @@ class ProfileScreen extends ConsumerWidget {
             appLanguages.firstWhere((l) => l.$1 == ref.watch(appLanguageProvider)?.languageCode, orElse: () => ('', tr.languagePhone)).$2,
             AppColors.brandTint,
             c.secondary,
-            () => showLanguagePicker(context, ref),
+            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LanguageSettingsScreen())),
           ),
           _Item(
             PhosphorIconsDuotone.receipt,

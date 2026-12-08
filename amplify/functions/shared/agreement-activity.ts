@@ -82,12 +82,31 @@ export const sellerNeedsAgreementReleaseNotice = (newItem: any, oldItem: any) =>
  * Where a tapped push opens. Only an activity that points at an agreement opens the agreement; everything else
  * (bank check, identity, shop team, data export) opens the activity itself, which can always be loaded.
  */
-export function activityPushRoute(activity: { id?: string; userId?: string; entityId?: unknown }): string {
+export function activityPushRoute(activity: { id?: string; userId?: string; entityId?: unknown; type?: string | null; heading?: string | null }): string {
   const shop = restockStorefrontHandle(activity.entityId);
   if (shop) return `/s/${shop}`;
   const retainer = retainerAlertTarget(activity.entityId);
   if (retainer) return `/p/${retainer.handle}/${retainer.slug}`;
+  if (activity.entityId === 'trust:score') return '/profile/trust_score';
   const entity = activity.entityId;
-  if (typeof entity === 'string' && /^[A-Za-z0-9_-]{6,80}$/.test(entity) && entity !== activity.userId) return `/agreements/details/${entity}`;
+  if (typeof entity === 'string' && /^[A-Za-z0-9_-]{6,80}$/.test(entity) && entity !== activity.userId) {
+    // The exact screen to act on: a delivery alert opens the delivery, a dispute alert the dispute.
+    if (activity.type === 'DELIVERY') return `/agreements/details/${entity}/delivery`;
+    if (activity.type === 'DISPUTE') return `/agreements/details/${entity}/dispute`;
+    return `/agreements/details/${entity}`;
+  }
+  const account = ACCOUNT_ALERT_SCREENS[String(activity.heading ?? '')];
+  if (account) return account;
   return activity.id ? `/home/activity/${encodeURIComponent(activity.id)}` : '/home/activity_timeline';
 }
+
+/** Account alerts with no deal behind them, by their heading, and the screen where they are fixed. */
+export const ACCOUNT_ALERT_SCREENS: Record<string, string> = {
+  'That account isn’t in your name': '/profile/payout_destination',
+  'That account is already in use': '/profile/payout_destination',
+  'Two-step sign-in turned off': '/profile/account_security',
+  'NIN check not approved': '/profile/verify_id',
+  'ID verification removed': '/profile/verify_id',
+  'Business verification not approved': '/profile/verify_business',
+  'Business verification removed': '/profile/verify_business',
+};

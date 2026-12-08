@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:cleer/ui/badge/widgets/seller_badge_screen.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 import 'package:cleer/ui/trust/trust_screens.dart';
+import 'package:cleer/ui/trust/score_history_screen.dart';
 import 'package:cleer/ui/business/widgets/business_books_screen.dart';
 import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
 import 'package:cleer/ui/home/activity_timeline/widgets/activity_details_screen.dart';
@@ -384,6 +385,7 @@ class VerifyLinkRoute extends GoRouteData with $VerifyLinkRoute {
         TypedGoRoute<PaymentLinksRoute>(path: 'payment_links', routes: [TypedGoRoute<PaymentLinkDetailRoute>(path: ':linkId')]),
         TypedGoRoute<WalletRoute>(path: 'wallet'),
         TypedGoRoute<LevelsRoute>(path: 'levels'),
+        TypedGoRoute<TrustScoreRoute>(path: 'trust_score'), // pushes for "Your trust score went down"
         TypedGoRoute<WhereMoneyIsRoute>(path: 'money_safety'),
         TypedGoRoute<FeesDeadlinesRoute>(path: 'fees'),
         TypedGoRoute<ComplaintRoute>(path: 'complaint'),
@@ -632,6 +634,13 @@ class ComplaintRoute extends GoRouteData with $ComplaintRoute {
   const ComplaintRoute();
   @override
   Widget build(BuildContext context, GoRouterState state) => const ComplaintScreen();
+}
+
+/// The trust score, its band and history, with "Ask for a review" (Trust-Change). Opened by a trust alert.
+class TrustScoreRoute extends GoRouteData with $TrustScoreRoute {
+  const TrustScoreRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ScoreHistoryScreen();
 }
 
 class LevelsRoute extends GoRouteData with $LevelsRoute {

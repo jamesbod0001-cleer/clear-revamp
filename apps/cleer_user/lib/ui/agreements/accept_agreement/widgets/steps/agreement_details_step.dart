@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/widgets/offline_money.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/ui/storefront/widgets/courier_tiles.dart';
 import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart';
@@ -175,6 +176,7 @@ class AgreementDetailsStep extends HookConsumerWidget {
       }
 
       if (isEligible) {
+        if (blockedOffline(context, ref, OfflineMoney.accept)) return;
         handleAccept();
       }
     }
@@ -825,6 +827,7 @@ class _ActionFooter extends StatelessWidget {
                 text: 'You asked for ${naira(previewAgreement.proposedAmount!)}. We’ll tell you when the buyer answers. You can still accept the price they offered now.'),
             const Gap(12),
           ],
+          const OfflineMoneyNotice(OfflineMoney.accept),
           _BigButton(
             label: label,
             bg: isEligible ? AppColors.primary : AppColors.grey200,
