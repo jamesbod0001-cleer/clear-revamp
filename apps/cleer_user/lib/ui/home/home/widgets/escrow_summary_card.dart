@@ -1,3 +1,5 @@
+import 'package:cleer/ui/trust/trust_band_ui.dart';
+import 'package:cleer_core/config/trust_bands.dart';
 import 'package:cleer/domain/policies/home_deal_summary.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -150,7 +152,15 @@ class EscrowSummaryCard extends StatelessWidget {
                 Expanded(
                   child: Text(l10n.currentlyProtected, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft, fontSize: 13, fontWeight: FontWeight.w500, height: 1.3)),
                 ),
-                _TrustPill(label: isNewAccount ? tr.newAccount : tr.trust(trustScore == null ? '–' : '$trustScore'), onTap: onTrustScoreTap),
+                _TrustPill(
+                  // "Trust 82 · Excellent": the band's word and icon go with the number (the colour alone never says it).
+                  label: isNewAccount
+                      ? tr.newAccount
+                      : trustScore == null
+                          ? tr.trust('–')
+                          : tr.xtraTrustPill('$trustScore', trustBandLook(TrustBands.of(trustScore)).label),
+                  icon: isNewAccount || trustScore == null ? PhosphorIconsFill.sealCheck : trustBandLook(TrustBands.of(trustScore)).icon,
+                  onTap: onTrustScoreTap),
               ]),
               const Gap(6),
               if (hasError) ...[
@@ -312,8 +322,9 @@ class EscrowSummaryCard extends StatelessWidget {
 }
 
 class _TrustPill extends StatelessWidget {
-  const _TrustPill({required this.label, this.onTap});
+  const _TrustPill({required this.label, this.onTap, this.icon = PhosphorIconsFill.sealCheck});
   final String label;
+  final IconData icon;
   final VoidCallback? onTap;
 
   @override
@@ -326,7 +337,7 @@ class _TrustPill extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              PhosphorIcon(PhosphorIconsFill.sealCheck, size: 12, color: AppColors.onHero),
+              PhosphorIcon(icon, size: 12, color: AppColors.onHero),
               const Gap(5),
               Text(label, style: context.typo.bodySmall.copyWith(color: AppColors.onHero, fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
             ]),

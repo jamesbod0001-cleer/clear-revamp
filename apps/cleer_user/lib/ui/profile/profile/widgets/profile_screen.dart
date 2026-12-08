@@ -1,3 +1,4 @@
+import 'package:cleer/ui/trust/trust_band_ui.dart';
 import 'dart:async';
 
 import 'package:cleer/ui/trust/trust_more_screens.dart';
@@ -998,7 +999,8 @@ class _TrustRing extends StatelessWidget {
           CircularProgressIndicator(
             value: (score ?? 8) / 100,
             strokeWidth: 6,
-            color: AppColors.onHero,
+            // The ring takes the band's tint on the blue card; the band's word is under the number.
+            color: score == null ? AppColors.onHero : trustBandLook(TrustBands.of(score)).tint,
             backgroundColor: AppColors.onHeroFaint,
           ),
           Center(
@@ -1012,7 +1014,7 @@ class _TrustRing extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  tr.trustLabel,
+                  score == null ? tr.trustLabel : trustBandLook(TrustBands.of(score)).label.toUpperCase(),
                   style: context.typo.labelSmall.copyWith(
                     fontSize: 9,
                     color: AppColors.onHeroSoft,
