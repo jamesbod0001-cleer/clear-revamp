@@ -139,7 +139,7 @@ class HomeScreen extends HookConsumerWidget {
                       // Shops the buyer asked on Find a product, while any request is open.
                       const ProductRequestsHomeCard(),
                       if (legacyGate) ...[
-                        LegacyNinBanner(firstTime: limit.idRequired && limit.used == 0),
+                        LegacyNinBanner(firstTime: (limit?.idRequired ?? false) && limit?.used == 0),
                         const Gap(20),
                       ],
                       EscrowSummaryCard(
@@ -152,7 +152,8 @@ class HomeScreen extends HookConsumerWidget {
                         onAllDealsTap: () => openAgreements(OngoingAgreementFilter.all),
                         // A new account has used none of its limit, so the bar would only add an empty row.
                         limitUsedFraction: isNewUser ? null : limit?.usedFraction,
-                        limitUsedLabel: limit == null || amountsHidden ? null : tr.limitUsedOf(naira(limit.used), naira(limit.limit)),
+                        // With no allowance yet there is nothing used to show: the line says what to do instead.
+                        limitUsedLabel: limit == null || amountsHidden ? null : limit.idRequired ? tr.verifyIdToStart : tr.limitUsedOf(naira(limit.used), naira(limit.limit)),
                         amountsHidden: amountsHidden,
                         onAmountsToggle: hideAmounts ? () => ref.read(amountsShownProvider.notifier).toggle() : null,
                         // Verifying is what raises a limit, so the bar leads there: ID first, then the business check.

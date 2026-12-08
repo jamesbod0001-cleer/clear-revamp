@@ -358,14 +358,20 @@ class VerifyIdentityScreen extends HookConsumerWidget {
         busy: recovering.value,
         // On the same number the old account can no longer be reached by logging in, so it is recovered instead.
         onLogin: () async {
-          if (result.value!.otherAccountSameNumber && await canRecover()) return recover();
-          return logInToOther();
+          if (result.value!.otherAccountSameNumber && await canRecover()) {
+            await recover();
+          } else {
+            await logInToOther();
+          }
         },
         onLostNumber: result.value!.otherAccountSameNumber
             ? null
             : () async {
-                if (await canRecover()) return confirmRecover();
-                if (context.mounted) HelpSupportRoute().push(context);
+                if (await canRecover()) {
+                  await confirmRecover();
+                } else if (context.mounted) {
+                  HelpSupportRoute().push(context);
+                }
               },
       ),
       _Step.blocked when block.value == _Block.recovered => _Recovered(

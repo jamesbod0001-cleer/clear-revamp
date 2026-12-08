@@ -107,13 +107,13 @@ class AccountLimitCard extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text(tierTitle(l.tier), style: context.typo.titleSmall)),
-                Text(tr.limitUsedOf(naira(l.used), naira(l.limit)), style: context.typo.bodySmall.copyWith(color: context.color.grey800)),
+                if (!l.idRequired) Text(tr.limitUsedOf(naira(l.used), naira(l.limit)), style: context.typo.bodySmall.copyWith(color: context.color.grey800)),
               ]),
               const Gap(10),
               ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: l.usedFraction, minHeight: 6, color: AppColors.brandDeep, backgroundColor: context.color.grayComponent)),
               if (l.nextTier != null) ...[
                 const Gap(10),
-                Text(l.nextTier == KycTier.nin ? tr.verifyYourNinToRaiseYour : tr.addYourCacBusinessToRaise,
+                Text(l.idRequired ? tr.verifyIdToStart : l.nextTier == KycTier.nin ? tr.verifyYourNinToRaiseYour : tr.addYourCacBusinessToRaise,
                     style: context.typo.bodySmall.copyWith(color: context.color.secondary, fontWeight: FontWeight.w600)),
               ],
             ]),

@@ -69,7 +69,7 @@ class MoneyMoveGate extends HookConsumerWidget {
                     width: 64,
                     height: 64,
                     decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
-                    child: const Center(child: PhosphorIcon(PhosphorIconsFill.lockSimple, size: 28, color: AppColors.brandDeep)),
+                    child: Center(child: PhosphorIcon(PhosphorIconsFill.lockSimple, size: 28, color: AppColors.brandDeep)),
                   ),
                   const Gap(16),
                   Text(tr.moneyCheckTitle, textAlign: TextAlign.center, style: context.typo.titleLarge.copyWith(color: AppColors.grey1000)),
