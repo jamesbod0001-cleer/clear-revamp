@@ -30,7 +30,7 @@ void main() {
       tester,
       const LimitMidScreen(limit: _nin, amount: 450000, dealCode: '7KQ2M'),
       size: const Size(390, 1300),
-      extraRoutes: [GoRoute(path: '/profile/verify_business', builder: (_, __) => const Text('verify business'))],
+      extraRoutes: [GoRoute(path: '/profile/verify_business', builder: (_, _) => const Text('verify business'))],
     );
     expect(find.text('#7KQ2M'), findsOneWidget);
     expect(find.text(tr.buy2LimitHeading), findsOneWidget);

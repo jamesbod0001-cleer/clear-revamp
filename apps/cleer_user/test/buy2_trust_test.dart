@@ -5,7 +5,6 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/security/check_seller/check_seller_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
-import 'package:cleer_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
