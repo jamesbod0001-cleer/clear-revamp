@@ -4,6 +4,7 @@ import { ACTION_TITLES, dealLine, dealSummary, naira, nextActions, roleOf, STATU
 import type { WaSession, WaStore } from './store';
 import { createStep, startCreate, type CreateDeps, type Step } from './create-flow';
 import { signupStep, signupWelcome, type SignupDeps } from './signup-flow';
+import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-chat';
 
 type Row = Record<string, any>;
 /** `image` is a branded card from WHATSAPP_MEDIA_BASE, sent with the text as its caption. */
@@ -33,6 +34,8 @@ export interface AssistantDeps {
   pinPage?: boolean;
   /** Where the branded cards are served (https://…/wa). Empty: plain text only. */
   mediaBase?: string;
+  /** Riders working a delivery in chat (WHATSAPP_RIDER_CHAT_ENABLED). Without it, riders use their web link or USSD. */
+  rider?: RiderChatDeps;
   now?: () => number;
 }
 
@@ -108,6 +111,9 @@ export class WhatsAppAssistant {
     } else if (AGENT_WORDS.test(text) || m.choiceId === 'wa_agent') {
       handoff = true;
       out.push({ text: '*A Cleer team member will reply here*\nTell us what you need help with, and include the deal code if you have one.' });
+    } else if (this.d.rider && await this.riderTurn(m.number, text, m.choiceId, session, !!link)) {
+      const r = await riderChat(m.number, text, m.choiceId, session, this.d.rider);
+      out.push(...r.out); session = r.session; handoff = r.handoff;
     } else if (!link && this.d.signup) {
       const r = await this.signup(m, text, session);
       out.push(...r.out); session = r.session; linkedNow = r.userId;
@@ -126,6 +132,16 @@ export class WhatsAppAssistant {
     }
     await this.d.threads.setAssistantState(m.threadId, handoff ? 'WAITING_HUMAN' : 'AI', link?.userId ?? linkedNow, explicit || !!linkedNow);
     return 'handled';
+  }
+
+  /**
+   * A rider's message: a rider button or step, the word "rider", or any message from a number with no Cleer account that
+   * a seller has given an open delivery job to. A Cleer customer who is also a rider types "rider" to switch.
+   */
+  private async riderTurn(number: string, text: string, choiceId: string | undefined, session: WaSession | null, linked: boolean) {
+    if (isRiderTurn(session, choiceId, text)) return true;
+    if (linked || choiceId?.startsWith('wa_') || session?.step?.startsWith('s_')) return false;
+    return !!currentJob(await this.d.rider!.jobs(number).catch(() => []));
   }
 
   /** The assistant could not answer (too many messages, or it failed): queue the chat for staff and say so once. */

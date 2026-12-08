@@ -26,7 +26,7 @@ const _sides = {'BUYER': 'Buyer', 'SELLER': 'Seller', 'ADMIN': 'Cleer staff', 'S
 String _sideName(Object? code) => _sides['$code'] ?? codeWords(code);
 PillTone _sideTone(Object? code) => code == 'BUYER' ? PillTone.info : code == 'SELLER' ? PillTone.good : PillTone.neutral;
 const _kinds = {'PHOTO': 'Photo', 'VIDEO': 'Video', 'DOCUMENT': 'Document', 'CHAT_EXPORT': 'Chat history', 'DELIVERY_PROOF': 'Delivery proof', 'NOTE': 'Written note'};
-const _sources = {'COURIER_API': 'Courier company', 'RIDER_USSD': 'Rider, by phone code', 'RIDER_SMS': 'Rider, by text message', 'RIDER_VOICE': 'Rider, by phone call', 'RIDER_WEB': 'Rider, by web link',
+const _sources = {'COURIER_API': 'Courier company', 'RIDER_USSD': 'Rider, by phone code', 'RIDER_SMS': 'Rider, by text message', 'RIDER_VOICE': 'Rider, by phone call', 'RIDER_WEB': 'Rider, by web link', 'RIDER_WHATSAPP': 'Rider, on WhatsApp',
   'SELLER_APP': 'Seller', 'BUYER_APP': 'Buyer', 'PARK_OFFICE': 'Bus park office', 'TRUSTED_PERSON': 'Trusted person', 'SYSTEM': 'Cleer (automatic)', 'ADMIN': 'Cleer staff'};
 
 /// "12 min", "3 h", "2 days": the time between now and [iso], whichever way round.

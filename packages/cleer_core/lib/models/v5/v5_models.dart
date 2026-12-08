@@ -202,7 +202,7 @@ class DeliveryEvent {
   /// Sent by the rider or the courier. Only these say where the parcel is; a buyer's or seller's own position does not.
   bool get fromCarrier => source == 'COURIER_API' || source.startsWith('RIDER_');
   String get sourceText => switch (source) {
-        'COURIER_API' => 'Courier', 'RIDER_USSD' => 'Rider · USSD', 'RIDER_SMS' => 'Rider · SMS', 'RIDER_VOICE' => 'Rider · call', 'RIDER_WEB' => 'Rider · web',
+        'COURIER_API' => 'Courier', 'RIDER_USSD' => 'Rider · USSD', 'RIDER_SMS' => 'Rider · SMS', 'RIDER_VOICE' => 'Rider · call', 'RIDER_WEB' => 'Rider · web', 'RIDER_WHATSAPP' => 'Rider · WhatsApp',
         'SELLER_APP' => 'Seller', 'BUYER_APP' => 'Buyer', 'PARK_OFFICE' => 'Park office', 'ADMIN' => 'Cleer', _ => 'System' };
 }
 
