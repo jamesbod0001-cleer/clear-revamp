@@ -8668,5 +8668,19 @@
   "declineDeliveryPrice": "Decline delivery price",
   "declineDeliveryTitle": "Decline this delivery price?",
   "declineDeliveryBody": "The seller will be asked to choose a cheaper way to deliver. It costs you nothing. You can do this twice on a deal.",
-  "declineDeliverySent": "Sent back to the seller to choose delivery again."
+  "declineDeliverySent": "Sent back to the seller to choose delivery again.",
+  "acceptDeliveryChooseNext": "You’ll choose next. These figures are for the item only.",
+  "createCourierBuyerHelpAddress": "Pick a courier now to see your full total before you send the deal. If you skip this, the seller chooses delivery and you agree to the total before paying.",
+  "createCourierLetSeller": "Let the seller choose",
+  "createCourierSellerChooses": "The seller chooses delivery when they accept. You’ll see the delivery price and agree to the total before you pay.",
+  "riderFeeFromHeld": "The buyer paid {amount} for delivery. Your rider is paid from it, up to {amount}. You pay nothing. Anything left goes back to the buyer.",
+  "@riderFeeFromHeld": {"placeholders": {"amount": {"type": "String"}}},
+  "riderFeeHeldDirect": "The buyer paid {amount} for delivery. A rider you pay yourself is not paid from it: that money goes back to the buyer. To use it, pick a rider with a smartphone and pay through Cleer.",
+  "@riderFeeHeldDirect": {"placeholders": {"amount": {"type": "String"}}},
+  "riderFeeOverHeld": "The buyer paid {amount} for delivery, so the rider’s fee can be at most {amount}.",
+  "@riderFeeOverHeld": {"placeholders": {"amount": {"type": "String"}}},
+  "acceptRiderFeeFromHeld": "Pay the rider {amount} from the delivery money the buyer paid, once the item is delivered.",
+  "@acceptRiderFeeFromHeld": {"placeholders": {"amount": {"type": "String"}}},
+  "riderFeeAwaitingRiderHeld": "Waiting for the rider to accept. Their fee comes from the delivery money the buyer paid. You pay nothing.",
+  "riderFeeSecuredHeld": "Secured from the delivery money the buyer paid. Paid to the rider after delivery is confirmed."
 }

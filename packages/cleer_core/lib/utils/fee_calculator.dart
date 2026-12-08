@@ -47,6 +47,7 @@ class PaymentBreakdown {
     required this.buyerFee,
     required this.sellerFee,
     required this.feeWaived,
+    this.feeBearerCode,
   });
 
   /// [item] is the price of the goods or service. [delivery] is the courier fee paid with it, if any.
@@ -54,7 +55,7 @@ class PaymentBreakdown {
   factory PaymentBreakdown.of({required double item, double delivery = 0, String? feeBearer, bool feeWaived = false}) {
     final safeItem = item > 0 ? item : 0.0, safeDelivery = delivery > 0 ? delivery : 0.0;
     if (feeWaived) {
-      return PaymentBreakdown._(item: safeItem, delivery: safeDelivery, buyerFee: 0, sellerFee: 0, feeWaived: true);
+      return PaymentBreakdown._(item: safeItem, delivery: safeDelivery, buyerFee: 0, sellerFee: 0, feeWaived: true, feeBearerCode: feeBearer);
     }
     final fee = _kobo((safeItem + safeDelivery) * FeeCalculator.flutterwaveFeeRate);
     final (buyer, seller) = switch (feeBearer) {
@@ -62,7 +63,7 @@ class PaymentBreakdown {
       'SPLIT' => (_kobo(fee / 2), _kobo(fee - _kobo(fee / 2))),
       _ => (fee, 0.0),
     };
-    return PaymentBreakdown._(item: safeItem, delivery: safeDelivery, buyerFee: buyer, sellerFee: seller, feeWaived: false);
+    return PaymentBreakdown._(item: safeItem, delivery: safeDelivery, buyerFee: buyer, sellerFee: seller, feeWaived: false, feeBearerCode: feeBearer);
   }
 
   /// For a deal whose stored amount already includes delivery: [total] is item plus delivery.
@@ -73,6 +74,9 @@ class PaymentBreakdown {
 
   final double item, delivery, buyerFee, sellerFee;
   final bool feeWaived;
+
+  /// The server's fee-bearer value this was worked out with, so the same deal can be priced again with delivery.
+  final String? feeBearerCode;
 
   /// What is held in escrow: item plus delivery.
   double get escrow => _kobo(item + delivery);

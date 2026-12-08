@@ -68,4 +68,23 @@ void main() {
     // Item 8,000 + delivery 2,500, with the 2% fee on both.
     expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦10,710');
   });
+  testWidgets('making a deal: the buyer picks a courier to the address already given and sees the whole total', (tester) async {
+    final repo = _Couriers();
+    const home = {'name': 'Ada Buyer', 'address': '5 Bode Thomas Street, Surulere', 'state': 'Lagos', 'phone': '08098765432'};
+    await pumpScreen(
+      tester,
+      const Scaffold(body: Padding(padding: EdgeInsets.all(16), child: BuyDeliverySheet(recipientPhone: '+2348030000000', itemTotal: 8000, dropoff: home))),
+      overrides: [deliveryRepositoryProvider.overrideWithValue(repo)],
+      size: const Size(390, 1400),
+    );
+    expect(find.text('Delivering to 5 Bode Thomas Street, Surulere, Lagos'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing, reason: 'the address is not asked for twice');
+    expect(find.text('Let the seller choose'), findsOneWidget);
+    await tester.tap(find.text('See delivery prices'));
+    await tester.pumpAndSettle();
+    final (_, action, payload) = repo.calls.single;
+    expect([action, payload['recipientPhone'], payload['dropoff']], ['prequote', '+2348030000000', home]);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('payment-breakdown-total'))).data, '₦10,710');
+    await snap(tester, 'create-courier-buyer');
+  });
 }

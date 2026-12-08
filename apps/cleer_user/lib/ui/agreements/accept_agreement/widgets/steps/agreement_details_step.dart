@@ -98,7 +98,8 @@ class AgreementDetailsStep extends HookConsumerWidget {
             final id = await viewModel.claimForDeliveryChoice(payout: chosenPayout.value);
             if (id != null) {
               if (!context.mounted) return;
-              final chosen = await chooseDeliveryAsSeller(context, ref, agreementId: id, area: previewAgreement.deliveryArea, abroad: previewAgreement.goodsDestination == 'shippedAbroad');
+              final chosen = await chooseDeliveryAsSeller(context, ref, agreementId: id, area: previewAgreement.deliveryArea, abroad: previewAgreement.goodsDestination == 'shippedAbroad',
+                  deal: PaymentBreakdown.of(item: previewAgreement.amount - (previewAgreement.deliveryFee ?? 0), feeBearer: previewAgreement.feeBearer, feeWaived: previewAgreement.feeWaived));
               if (!chosen) return;
             }
           } catch (e) {
@@ -271,6 +272,9 @@ class AgreementDetailsStep extends HookConsumerWidget {
                         // The person who made the deal as the payer is asking the visitor to deliver, and the other way round.
                         viewerIsBuyer: previewAgreement.initiatorRole != InitiatorRole.sender,
                         deliveryToSeller: previewAgreement.deliveryChoice == 'SELF',
+                        // The seller has still to choose delivery: these figures are for the item only.
+                        deliveryNote: previewAgreement.initiatorRole == InitiatorRole.sender && previewAgreement.deliveryAddressGiven && previewAgreement.deliveryChoice == null
+                            ? tr.acceptDeliveryChooseNext : null,
                       ),
                     ],
                     // Only the person who can accept chooses a bank: never the creator. And only once the full deal is

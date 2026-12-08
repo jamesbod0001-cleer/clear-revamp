@@ -226,7 +226,7 @@ test('the buyer can decline the delivery price the seller picked, at no cost, tw
   const priced = db.table('Agreement').get('a')!;
   assert.equal(priced.status, 'AWAITING_FUNDING');
   // The buyer is told the whole sum, payment fee included, before paying.
-  const told = db.rows('Activity').filter((x: any) => x.userId === 'buyer').at(-1);
+  const told: any = db.rows('Activity').filter((x: any) => x.userId === 'buyer').at(-1);
   assert.match(told.heading, /check the total/);
   assert.match(told.supportingText, /Item ₦ ?40,000\.00 \+ delivery ₦ ?2,000\.00 \+ payment fee ₦ ?840\.00 = ₦ ?42,840\.00/);
   // The seller set this price, so the buyer may say no. Walking away now costs the buyer no trust points.

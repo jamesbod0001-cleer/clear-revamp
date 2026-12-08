@@ -88,7 +88,9 @@ extension ProofUpload on WidgetRef {
 // ---------------- Delivery ----------------
 /// The separate escrow for a rider's fee. Only the person who ordered the rider receives it.
 class RiderPayment {
-  const RiderPayment({required this.id, required this.amount, required this.status, this.waitingForRiderBank = false});
+  const RiderPayment({required this.id, required this.amount, required this.status, this.waitingForRiderBank = false, this.fromHeld = false});
+  /// Paid from delivery money the buyer already paid on the deal: the seller has nothing to pay.
+  final bool fromHeld;
   final String id;
   /// Delivered, but the rider hasn't added the bank their fee goes to yet (they do it after delivery).
   final bool waitingForRiderBank;
@@ -101,7 +103,7 @@ class RiderPayment {
     if (json is! Map) return null;
     final id = json['id'], amount = json['amount'], status = json['status'];
     if (id is! String || amount is! num || status is! String) return null;
-    return RiderPayment(id: id, amount: amount.toDouble(), status: status, waitingForRiderBank: json['waitingForRiderBank'] == true);
+    return RiderPayment(id: id, amount: amount.toDouble(), status: status, waitingForRiderBank: json['waitingForRiderBank'] == true, fromHeld: json['fromHeld'] == true);
   }
 }
 

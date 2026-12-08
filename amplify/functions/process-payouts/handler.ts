@@ -24,7 +24,8 @@ import { payoutNameVerdict, bankNameToCheck } from '../shared/payout-name';
 import { createActivityRecord } from '../shared/activity.utils';
 import { applyFeeRecoveries } from '../shared/cancel';
 import { formatCurrency, plainMoney } from '../shared/currency.utils';
-import { canPayOut, partiesAreDistinct, verifyAgreementFunding, type ProviderCharge } from '../shared/funding-check';
+import { canPayOut, committedPayouts, partiesAreDistinct, verifyAgreementFunding, type ProviderCharge } from '../shared/funding-check';
+import { heldClaimedFor, paidFromHeld } from '../shared/held-rider-fee';
 import { createFundingDeps, listPayouts } from '../shared/funding-deps';
 import { listAll } from '../shared/list-all';
 import { isDefiniteFailure } from '../shared/payout-outcome';
@@ -96,12 +97,42 @@ async function flagUnknownPayout(agreement: any, reference: string, userId: stri
 /** Agreement rows are client-writable, so a payout needs a provider-verified charge behind it. */
 async function fundingGate(agreement: any, amount: number, token: string, businessEnv: string, observedPayouts?: any[]): Promise<{ charge: ProviderCharge } | { blocked: string }> {
   if (!partiesAreDistinct(agreement)) return { blocked: 'SENDER_IS_RECIPIENT' };
+  if (paidFromHeld(agreement)) return heldRiderFeeGate(agreement, amount, token, businessEnv, observedPayouts);
   const funding = await verifyAgreementFunding(agreement, createFundingDeps(client, token, businessEnv));
   if (!funding.ok) return { blocked: funding.reason };
   const prior = observedPayouts ?? await listPayouts(client, agreement.id);
   const refunds = await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: agreement.id } }, nextToken }));
   const refunded = refunds.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((sum, r) => sum + r.amount, 0);
   return canPayOut(amount, prior, agreement.amount, (funding.charge.amount as number) - refunded) ? { charge: funding.charge } : { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
+}
+
+/**
+ * A rider fee paid from delivery money the buyer already paid (shared/held-rider-fee.ts). Nobody paid into the fee, so
+ * the payment that is verified is the item deal's. The payout goes ahead only if all of this holds:
+ *  - the item deal has set aside exactly this fee's amount for exactly this fee, out of its delivery money;
+ *  - the item deal's own payment verifies with the provider, as for any payout;
+ *  - this fee has not been paid out before;
+ *  - everything that has left or is leaving that payment (the item deal's payouts and refunds, and this fee) still fits
+ *    inside it once this payout is added.
+ * Anything else blocks the payout for staff to look at; it never falls back to paying without a verified payment.
+ */
+async function heldRiderFeeGate(fee: any, amount: number, token: string, businessEnv: string, observedPayouts?: any[]): Promise<{ charge: ProviderCharge } | { blocked: string }> {
+  if (!fee.deliveryParentAgreementId || fee.deliveryParentAgreementId === fee.id) return { blocked: 'HELD_DELIVERY_NOT_SET_ASIDE' };
+  const got = await client.models.Agreement.get({ id: fee.deliveryParentAgreementId });
+  const parent: any = got.data;
+  if (got.errors?.length || !parent) return { blocked: 'HELD_DELIVERY_NOT_SET_ASIDE' };
+  if (parent.recipientId !== fee.senderId || parent.currency !== fee.currency || !heldClaimedFor(parent, fee) || round2(fee.amount) > round2(deliveryFeeOf(parent))) return { blocked: 'HELD_DELIVERY_NOT_SET_ASIDE' };
+  const funding = await verifyAgreementFunding(parent, createFundingDeps(client, token, businessEnv));
+  if (!funding.ok) return { blocked: funding.reason };
+  const prior = observedPayouts ?? await listPayouts(client, fee.id);
+  if (!canPayOut(amount, prior, fee.amount, fee.amount)) return { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
+  const parentPayouts = await listPayouts(client, parent.id);
+  const parentRefunds = await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: parent.id } }, nextToken }));
+  const refunded = parentRefunds.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((sum, r) => sum + r.amount, 0);
+  const leaving = committedPayouts(parentPayouts) + refunded + committedPayouts(prior) + amount;
+  if (leaving > (funding.charge.amount as number) + 0.001) return { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
+  // Later checks on this payout are held to the fee's own amount, not the whole of the item deal's payment.
+  return { charge: { ...funding.charge, amount: fee.amount } };
 }
 
 /**

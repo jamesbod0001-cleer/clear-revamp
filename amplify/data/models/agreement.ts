@@ -132,6 +132,10 @@ export const Agreement = a.model({
   serviceKind: a.ref('ServiceKind').authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   deliveryParentAgreementId: a.id().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   deliveryShipmentId: a.id().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  // A rider fee paid from delivery money the buyer already paid on the item deal (shared/held-rider-fee.ts).
+  // riderFeeSource is on the fee ('HELD_DELIVERY'); deliveryRiderFeeId is on the item deal once the money is set aside.
+  riderFeeSource: a.string().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
+  deliveryRiderFeeId: a.id().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   // v7 — acceptance before payment, deadlines, cancellation. Participants can read these fields but only functions can write them.
   acceptBy: a.datetime().authorization((allow) => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   /** Pay to a bank account: money is paid out only to recipientAccountNumber, in the name the buyer checked. */

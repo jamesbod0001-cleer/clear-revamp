@@ -306,6 +306,10 @@ class AgreementUseCase extends _$AgreementUseCase {
     if (failure != null) {
       _log.error('Error creating agreement', failure);
       if (!keepsCreateAttempt(failure)) _createAttempt = null;
+      // The courier price ran out or no longer fits the deal: drop it, so the review step asks for prices again.
+      if (failure is UnknownDataFailure && const {'QUOTE_EXPIRED', 'QUOTE_INVALID'}.contains(failure.code)) {
+        ref.read(createCourierProvider.notifier).state = null;
+      }
     }
     if (result.isSuccess()) {
       _createAttempt = null;

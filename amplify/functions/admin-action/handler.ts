@@ -596,6 +596,11 @@ const ACTIONS: Record<string, Def> = {
   'debt.writeOff': { perm: 'refund.issue', sensitive: true, run: async (c) => {
     const row = await get(client.models.FeeRecovery, c.p.id);
     if (row.status !== 'OPEN') fail('NOT_OPEN', 'This debt is no longer open.');
+    // A courier charge still to come out of its own deal's payout is not an old debt: it is taken there.
+    if (String(row.id).startsWith('DCH-')) {
+      const deal = row.agreementId ? (await client.models.Agreement.get({ id: row.agreementId })).data : null;
+      if (deal && !['RELEASED', 'CANCELLED', 'REJECTED'].includes(deal.status ?? '')) fail('NOT_OLD_DEBT', 'This courier charge will come out of this deal’s own payout. It can’t be written off while the deal is open.');
+    }
     const r = await client.graphql({ query: `mutation WriteOffDebt($input: UpdateFeeRecoveryInput!, $condition: ModelFeeRecoveryConditionInput) { updateFeeRecovery(input: $input, condition: $condition) { id } }`,
       variables: { input: { id: row.id, status: 'WAIVED', waivedById: c.sub }, condition: { status: { eq: 'OPEN' } } } }) as any;
     if (r.errors?.length || !r.data?.updateFeeRecovery) fail('CHANGED', 'This debt just changed. Refresh and try again.');

@@ -130,7 +130,8 @@ class AgreementCancelSection extends ConsumerWidget {
       if (agreement.sellerMustChooseDelivery && !o.isBuyer)
         _Card(tone: _Tone.warn, icon: Icons.local_shipping_outlined, title: tr.sellerChooseTitle,
           body: [tr.sellerChooseBody(agreement.deliveryArea ?? ''), if ((o.acceptBy ?? o.payBy) != null) tr.sellerChooseBy(_when(o.status == 'AWAITING_RECIPIENT' ? o.acceptBy : o.payBy))].join('\n'),
-          primary: (tr.sdcTitle, () { chooseDeliveryAsSeller(context, ref, agreementId: id, area: agreement.deliveryArea, abroad: agreement.shippedAbroad); })),
+          primary: (tr.sdcTitle, () { chooseDeliveryAsSeller(context, ref, agreementId: id, area: agreement.deliveryArea, abroad: agreement.shippedAbroad,
+            deal: PaymentBreakdown.of(item: agreement.breakdown.item, feeBearer: agreement.feeBearer, feeWaived: agreement.feeWaived)); })),
       // The buyer's courier price was for a parcel they guessed: the seller confirms it or corrects the weight.
       if (agreement.parcelToConfirmKg != null && !o.isBuyer)
         _Card(tone: _Tone.warn, icon: Icons.inventory_2_outlined, title: tr.acceptParcelTitle,
@@ -478,11 +479,12 @@ class _Card extends StatelessWidget {
         ],
         if (primary != null || secondary != null) ...[
           const SizedBox(height: 12),
-          Row(children: [
-            if (primary != null) Expanded(child: SizedBox(height: 44, child: FilledButton(onPressed: primary!.$2,
+          // One under the other when the card carries a sum (longer labels); side by side otherwise.
+          Flex(direction: rows.isNotEmpty ? Axis.vertical : Axis.horizontal, crossAxisAlignment: rows.isNotEmpty ? CrossAxisAlignment.stretch : CrossAxisAlignment.center, mainAxisSize: rows.isNotEmpty ? MainAxisSize.min : MainAxisSize.max, children: [
+            if (primary != null) Flexible(flex: rows.isNotEmpty ? 0 : 1, fit: FlexFit.tight, child: SizedBox(height: 44, child: FilledButton(onPressed: primary!.$2,
               style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12), backgroundColor: tone == _Tone.bad ? _red : _mint, foregroundColor: tone == _Tone.bad ? Colors.white : AppColors.green1000), child: Text(primary!.$1)))),
-            if (primary != null && secondary != null) const SizedBox(width: 8),
-            if (secondary != null) Expanded(child: SizedBox(height: 44, child: OutlinedButton(onPressed: secondary!.$2, style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12), foregroundColor: fg, side: BorderSide(color: fg)), child: Text(secondary!.$1)))),
+            if (primary != null && secondary != null) const SizedBox(width: 8, height: 8),
+            if (secondary != null) Flexible(flex: rows.isNotEmpty ? 0 : 1, fit: FlexFit.tight, child: SizedBox(height: 44, child: OutlinedButton(onPressed: secondary!.$2, style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 12), foregroundColor: fg, side: BorderSide(color: fg)), child: Text(secondary!.$1)))),
           ]),
         ],
         if (link != null) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: link!.$2,

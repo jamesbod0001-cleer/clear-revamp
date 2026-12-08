@@ -322,5 +322,15 @@
   "declineDeliveryPrice": "No gree for delivery price",
   "declineDeliveryTitle": "You no gree for this delivery price?",
   "declineDeliveryBody": "We go ask the seller make dem choose cheaper way to deliver. E no go cost you anything. You fit do am two times for one deal.",
-  "declineDeliverySent": "We don send am back to the seller make dem choose delivery again."
+  "declineDeliverySent": "We don send am back to the seller make dem choose delivery again.",
+  "acceptDeliveryChooseNext": "You go choose am next. Dis money na for the item only.",
+  "createCourierBuyerHelpAddress": "Choose courier now make you see your full total before you send the deal. If you skip am, the seller go choose delivery and you go gree to the total before you pay.",
+  "createCourierLetSeller": "Make the seller choose",
+  "createCourierSellerChooses": "The seller go choose delivery when dem accept. You go see the delivery price and gree to the total before you pay.",
+  "riderFeeFromHeld": "The buyer don pay {amount} for delivery. Na from there we go pay your rider, up to {amount}. You no go pay anything. Anything wey remain go go back to the buyer.",
+  "riderFeeHeldDirect": "The buyer don pay {amount} for delivery. Rider wey you pay by yourself no dey collect from am: that money go go back to the buyer. To use am, choose rider wey get smartphone and pay through Cleer.",
+  "riderFeeOverHeld": "The buyer pay {amount} for delivery, so the rider fee no fit pass {amount}.",
+  "acceptRiderFeeFromHeld": "Pay the rider {amount} from the delivery money wey the buyer pay, once the item don deliver.",
+  "riderFeeAwaitingRiderHeld": "We dey wait make the rider accept. Their fee go come from the delivery money wey the buyer pay. You no go pay anything.",
+  "riderFeeSecuredHeld": "E dey secured from the delivery money wey the buyer pay. Rider go collect am after delivery don confirm."
 }

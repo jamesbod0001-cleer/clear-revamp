@@ -1524,9 +1524,9 @@ class _RiderPaymentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = payment.waitingForRiderBank ? tr.riderFeeAwaitingBank : switch (payment.status) {
-      'AWAITING_RECIPIENT' => tr.riderFeeAwaitingRider,
+      'AWAITING_RECIPIENT' => payment.fromHeld ? tr.riderFeeAwaitingRiderHeld : tr.riderFeeAwaitingRider,
       'AWAITING_FUNDING' => asStaff ? tr.staffRiderFeeOwnerPays : tr.riderFeeAwaitingFunding,
-      'FUNDED' || 'IN_PROGRESS' => tr.riderFeeSecured,
+      'FUNDED' || 'IN_PROGRESS' => payment.fromHeld ? tr.riderFeeSecuredHeld : tr.riderFeeSecured,
       'READY_FOR_RELEASE' || 'PROCESSING_RELEASE' => tr.riderFeeReleasing,
       'RELEASED' => tr.riderFeePaid,
       'DISPUTED' => tr.riderFeeOnHold,

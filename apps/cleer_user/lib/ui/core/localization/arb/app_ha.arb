@@ -6104,5 +6104,15 @@
   "declineDeliveryPrice": "Ku ƙi farashin kai kaya",
   "declineDeliveryTitle": "Ku ƙi wannan farashin kai kaya?",
   "declineDeliveryBody": "Za a nemi mai sayarwa ya zaɓi hanyar kai kaya mai rahusa. Ba zai ci ku komai ba. Kuna iya yin haka sau biyu a ciniki ɗaya.",
-  "declineDeliverySent": "An mayar wa mai sayarwa don ya sake zaɓar hanyar kai kaya."
+  "declineDeliverySent": "An mayar wa mai sayarwa don ya sake zaɓar hanyar kai kaya.",
+  "acceptDeliveryChooseNext": "Za ku zaɓa a gaba. Waɗannan kuɗaɗen na kayan ne kawai.",
+  "createCourierBuyerHelpAddress": "Ku zaɓi mai kai kaya yanzu don ku ga cikakkiyar jimilla kafin ku aika cinikin. Idan kun tsallake, mai sayarwa zai zaɓi hanyar kai kaya kuma za ku yarda da jimillar kafin ku biya.",
+  "createCourierLetSeller": "Mai sayarwa ya zaɓa",
+  "createCourierSellerChooses": "Mai sayarwa zai zaɓi hanyar kai kaya idan ya karɓa. Za ku ga farashin kai kaya ku yarda da jimillar kafin ku biya.",
+  "riderFeeFromHeld": "Mai saye ya biya {amount} don kai kaya. Daga ciki za a biya mai babur ɗinku, har zuwa {amount}. Ba za ku biya komai ba. Abin da ya rage zai koma wa mai saye.",
+  "riderFeeHeldDirect": "Mai saye ya biya {amount} don kai kaya. Mai babur da kuka biya da kanku ba a biyansa daga ciki: kuɗin zai koma wa mai saye. Don amfani da shi, ku zaɓi mai babur mai wayar zamani ku biya ta Cleer.",
+  "riderFeeOverHeld": "Mai saye ya biya {amount} don kai kaya, don haka kuɗin mai babur ba zai wuce {amount} ba.",
+  "acceptRiderFeeFromHeld": "A biya mai babur {amount} daga kuɗin kai kaya da mai saye ya biya, da zarar an kai kayan.",
+  "riderFeeAwaitingRiderHeld": "Ana jiran mai babur ya karɓa. Kuɗinsa zai fito daga kuɗin kai kaya da mai saye ya biya. Ba za ku biya komai ba.",
+  "riderFeeSecuredHeld": "An tanada daga kuɗin kai kaya da mai saye ya biya. Za a biya mai babur bayan an tabbatar da kai kayan."
 }

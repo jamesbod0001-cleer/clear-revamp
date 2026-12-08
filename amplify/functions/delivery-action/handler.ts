@@ -10,6 +10,7 @@ import { requestSellerPayment, fundedSellerPayment, spendSellerPayment, unspendS
 import { holdRelease } from '../shared/dispute-holds';
 import { finishAcceptanceAfterDeliveryChoice } from '../shared/cancel';
 import { issueRiderLink as issueSharedRiderLink } from '../shared/rider-link';
+import { heldForRider, paidFromHeld } from '../shared/held-rider-fee';
 import { needsRiderBank, BANK_OPEN, createRiderFee, riderPayee, riderFeeFunded, bookFundedRiderShipment, endRiderFee } from '../shared/rider-payments';
 import { assertOwnUploads } from '../shared/upload-ownership';
 import { checkAtDoor, MEETUP_RADIUS_M } from '../shared/door-check';
@@ -316,7 +317,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const shown = cancelRequested ? actions.filter(a => a !== 'askCancelCourier') : actions;
     return { shipment: { ...shipment, kind }, events, ...about, actions: shown, agreementStatus, canExtendInspection: canExtendInspection(c, events), deliveryTopUp, paidDeliveryFee, sellerPayment, buyerAddress, deliveryArea, addressHeld, releaseHeld, pickupCode, cancelRequested, shopPickup,
       // Only the one who ordered the rider sees the fee, and only a yes/no about the rider's bank, once delivered.
-      riderPayment: fee ? {id:fee.id,amount:fee.amount,status:fee.status,payerId:fee.senderId,
+      riderPayment: fee ? {id:fee.id,amount:fee.amount,status:fee.status,payerId:fee.senderId,fromHeld:paidFromHeld(fee),
         waitingForRiderBank: ['DELIVERED','CONFIRMED','RETURNED'].includes(c.shipment.status) && needsRiderBank(fee) && BANK_OPEN.includes(fee.status ?? "")} : null };
   },
   async extendInspection(c) {
@@ -585,6 +586,10 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     if (c.agreement.currency !== 'NGN') fail('UNSUPPORTED_CURRENCY');
     const payeeId = await riderPayee(client, riderPhone, c.p.riderUserId);
     if (payeeId === c.sub) fail('SELF_PAYMENT');
+    // The buyer already paid for delivery and no courier was booked with it: the seller's rider is paid from that money,
+    // up to that amount. The seller pays nothing more; what the rider doesn't need goes back to the buyer.
+    const held = isSeller(c.agreement, c.sub) ? heldForRider(c.agreement) : 0, fromHeld = held > 0;
+    if (fromHeld && toKobo(feeAmount) > toKobo(held)) fail('RIDER_FEE_OVER_HELD', `The buyer paid ${naira(held)} for delivery, so your rider’s fee can be at most ${naira(held)}.`);
     let s = c.shipment;
     if (isActive(s)) {
       // Retrying the same assignment (for example after a timeout) completes it; anything else is a second delivery.
@@ -597,19 +602,22 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       await appendDeliveryEvent(client, s, { type: 'RIDER_ASSIGNED', source: isSeller(c.agreement, c.sub) ? 'SELLER_APP' : 'BUYER_APP', actorId: c.sub, note: `${c.p.name ?? ''} ${riderPhone.slice(0, 7)}***`.trim() });
       if (isSeller(c.agreement, c.sub)) await recordPacking(c, s);
     }
-    const fee = await createRiderFee(client, c.agreement, s, c.sub, feeAmount, true, payeeId);
+    const fee = await createRiderFee(client, c.agreement, s, c.sub, feeAmount, true, payeeId, { fromHeld });
     const saved = await client.models.Shipment.update({ id:s.id, riderFeeAgreementId:fee.id });
     if (saved.errors?.length || !saved.data) fail('FEE_CREATE_FAILED');
     s = saved.data;
     const link = await issueRiderLink(s);
     const notificationSent = await bestEffortSms(riderPhone, riderText(s.riderLang, 'fee', { ref: s.riderRef ?? '', fee: naira(feeAmount), link }));
     if (isSeller(c.agreement, c.sub)) await rememberRider(c.sub, { name: c.p.name, phone: riderPhone, phoneType: 'SMART', lang: riderLang(c.p.lang) });
-    if (isSeller(c.agreement, c.sub)) await tell(c.agreement.senderId, 'Rider assigned', `${c.p.name ?? 'A rider'} will bring your item once their fee is paid. Check it before you share your delivery code.`, c.agreement);
+    if (fromHeld) {
+      const back = fromKobo(toKobo(held) - toKobo(feeAmount));
+      await tell(c.agreement.senderId, 'Rider assigned', `${c.p.name ?? 'A rider'} will bring your item. Their ${naira(feeAmount)} fee comes from the ${naira(held)} you paid for delivery${back > 0 ? `, and ${naira(back)} comes back to you when the deal completes` : ''}. Check the item before you share your delivery code.`, c.agreement);
+    } else if (isSeller(c.agreement, c.sub)) await tell(c.agreement.senderId, 'Rider assigned', `${c.p.name ?? 'A rider'} will bring your item once their fee is paid. Check it before you share your delivery code.`, c.agreement);
     else await tell(c.agreement.recipientId, 'Buyer ordered a rider', `The buyer ordered ${c.p.name ?? 'a rider'} to collect the item from you once the rider's fee is paid.`, c.agreement);
     const whatsappSent = await bestEffortRiderWhatsApp(riderPhone, c.p.name, s.riderRef ?? '', `Review and accept your ₦${feeAmount} fee and update this delivery: ${link}`);
     return { shipment:s, riderLink:link, notificationSent, whatsappSent, // The fee is always created with the requester as payer (createRiderFee refuses anything else), so say so directly:
       // the stored record's sender did not always come back in this reply.
-      riderPayment:{id:fee.id,amount:fee.amount ?? feeAmount,status:fee.status,payerId:c.sub} };
+      riderPayment:{id:fee.id,amount:fee.amount ?? feeAmount,status:fee.status,payerId:c.sub,fromHeld} };
   },
   async shareRiderLink(c) {
     const s = needShipment(c);

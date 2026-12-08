@@ -186,3 +186,65 @@ test('nothing is left for Cleer to cover on any ending', () => {
     }
   }
 });
+
+// ---- The seller's own rider paid from delivery money the buyer already paid (owner, 8 Dec 2026) ----
+// The buyer paid ₦10,000 + ₦2,500 delivery. No courier was booked; the seller's rider did it for ₦2,000.
+const RIDE = 'ride-fee-s1', RIDER_FEE = 2000;
+function seedHeldRider(parent: Record<string, unknown> = {}, fee: Record<string, unknown> = {}) {
+  seed({ deliveryFeeState: 'BOOKED', deliveryBookedPrice: RIDER_FEE, deliveryRiderFeeId: RIDE, activeShipmentId: 's1', ...parent });
+  db.seed('Shipment', { id: 's1', agreementId: ID, method: 'RIDER', kind: 'RIDER', status: 'DELIVERED', orderedById: 'seller', riderUserId: 'rider', riderFeeAgreementId: RIDE, participants: ['buyer', 'seller'] });
+  db.seed('DeliveryEvent', { id: 'e1', shipmentId: 's1', agreementId: ID, type: 'CODE_CONFIRMED', occurredAt: past });
+  // The test bank answers one name for every account, so the rider shares the seller's.
+  db.seed('User', { id: 'rider', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE', isPhoneVerified: true, kycTier: 'NIN' });
+  db.seed('PayoutDestination', { accountNumber: '0987654321', bankCode: '044', accountName: 'Seller Person', userId: 'rider', currency: 'NGN' });
+  db.seed('Agreement', {
+    id: RIDE, shortCode: 'RIDE-1', amount: RIDER_FEE, currency: 'NGN', status: 'PROCESSING_RELEASE', releaseEligibleAt: past, acceptedAt: past,
+    serviceKind: 'RIDER_DELIVERY', riderFeeSource: 'HELD_DELIVERY', deliveryParentAgreementId: ID, deliveryShipmentId: 's1', disbursementType: 'ONE_TIME',
+    senderId: 'seller', recipientId: 'rider', initiatorRole: 'SENDER', initiatorId: 'seller', participants: ['seller', 'rider'], feeBearer: 'SENDER',
+    recipientAccountNumber: '0987654321', recipientBankCode: '044', ...fee,
+  });
+}
+const sentTo = (flw: any, account: string) => flw.transfers.filter((t: any) => JSON.stringify(t).includes(account)).reduce((s: number, t: any) => s + t.payment_instruction.amount.value, 0);
+
+test('held delivery money: the seller gets the item, the rider their fee, the buyer the rest; it adds up to what was paid in', async () => {
+  seedHeldRider();
+  const flw = installFlutterwave({ charges: { chg_1: charge } });
+  await payouts({}); await payouts({});
+  assert.equal(sentTo(flw, '0123456789'), ITEM, 'the seller is paid the item only');
+  assert.equal(sentTo(flw, '0987654321'), RIDER_FEE, 'the rider is paid from the buyer’s delivery money');
+  assert.equal(refunded(flw), DELIVERY - RIDER_FEE, 'what the rider did not need goes back to the buyer');
+  assert.equal(sent(flw) + refunded(flw), TOTAL, 'nothing is left over and nothing is added by Cleer');
+  assert.equal(db.rows('Payout').filter((p: any) => p.agreementId === RIDE).length, 1);
+  // A second run pays nobody again.
+  await payouts({});
+  assert.equal(sent(flw) + refunded(flw), TOTAL);
+});
+
+test('held delivery money: a fee the item deal has not set money aside for is never paid out', async () => {
+  for (const parent of [{ deliveryRiderFeeId: null }, { deliveryRiderFeeId: 'ride-fee-other' }, { deliveryBookedPrice: 1500 }, { deliveryFeeState: 'QUOTED', deliveryBookedPrice: null }]) {
+    seedHeldRider(parent);
+    const flw = installFlutterwave({ charges: { chg_1: charge } });
+    await payouts({}); await payouts({});
+    assert.equal(sentTo(flw, '0987654321'), 0, JSON.stringify(parent));
+    assert.equal(db.rows('Payout').filter((p: any) => p.agreementId === RIDE).length, 0, JSON.stringify(parent));
+  }
+});
+
+test('held delivery money: a fee larger than the delivery money, or with no verified payment behind the item deal, is never paid out', async () => {
+  seedHeldRider({ deliveryBookedPrice: 3000 }, { amount: 3000 });
+  let flw = installFlutterwave({ charges: { chg_1: charge } });
+  await payouts({}); await payouts({});
+  assert.equal(sentTo(flw, '0987654321'), 0, 'more than the buyer paid for delivery');
+  seedHeldRider();
+  flw = installFlutterwave({ charges: {} });
+  await payouts({}); await payouts({});
+  assert.equal(sent(flw), 0, 'no verified payment: nobody is paid');
+});
+
+test('held delivery money: if the buyer’s payment has already gone back to them, the rider payout stops for staff', async () => {
+  seedHeldRider({ status: 'CANCELLED' });
+  db.seed('Refund', { id: 'r-all', agreementId: ID, amount: PAID - FEE, status: 'SUCCESSFUL', chargeId: 'chg_1' });
+  const flw = installFlutterwave({ charges: { chg_1: charge } });
+  await payouts({}); await payouts({});
+  assert.equal(sentTo(flw, '0987654321'), 0);
+});

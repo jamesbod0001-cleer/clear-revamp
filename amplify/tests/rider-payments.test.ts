@@ -365,3 +365,69 @@ test('a fee the rider accepted with one tap can be paid in before the rider has 
   await assert.rejects(assertPayable(db.client(), ordinary, 'buyer'), /NOT_ACCEPTED/);
   await assert.rejects(updateVolume({ ...ordinary, recipientId: 'rider-ghost' } as any, 'reserve', db.client().volumeStore), /USER_NOT_FOUND/);
 });
+
+// ---- The seller's own rider paid from delivery money the buyer already paid (owner, 8 Dec 2026) ----
+// The buyer paid ₦50,000 for the item and ₦3,000 for a courier that was never booked.
+function buyerPaidDelivery() {
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, amount: 53000, deliveryFee: 3000, deliveryFeeState: 'QUOTED', deliveryMethod: 'COURIER', deliveryChoice: 'COURIER' });
+}
+const assignFromHeld = (feeAmount: number) => call('assignRider', { dropoff: { address: '5 Bode Thomas Street, Surulere', state: 'Lagos' }, name: 'Musa', phone, feeAmount, acceptFee: true });
+
+test('held delivery money: the seller’s rider is paid from it, never more than it, and the seller has nothing to pay', async () => {
+  const { assertPayable } = await import('../functions/shared/payment-eligibility');
+  buyerPaidDelivery();
+  await assert.rejects(assignFromHeld(3500), /RIDER_FEE_OVER_HELD/);
+  assert.equal(db.rows('Agreement').length, 1, 'no fee is made for an amount the buyer did not pay');
+  const out = await assignFromHeld(2500);
+  assert.equal(out.riderPayment.fromHeld, true);
+  const feeId = out.riderPayment.id, token = tokenOf(out.riderLink);
+  assert.equal(db.table('Agreement').get(feeId)!.riderFeeSource, 'HELD_DELIVERY');
+  const told: any = db.rows('Activity').find((x: any) => x.userId === 'buyer' && x.heading === 'Rider assigned');
+  assert.match(told.supportingText, /fee comes from the .* you paid for delivery, and .*500.* comes back to you/);
+  // The rider accepts with one tap: nothing to pay in, so the job is secured at once and can be collected.
+  await riderWebAction(db.client(), { riderToken: token, action: 'acceptFee', acceptFee: true }, apply, deps());
+  assert.equal(db.table('Agreement').get(feeId)!.status, 'FUNDED');
+  await assert.rejects(assertPayable(db.client(), db.table('Agreement').get(feeId), 'seller'), /NOT_PAYABLE/);
+  const state = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, deps());
+  assert.equal(state.status, 'BOOKED');
+  // Nothing is spent until the rider collects: the deal still holds all ₦3,000.
+  let a = db.table('Agreement').get('a')!;
+  assert.deepEqual([a.deliveryFeeState, a.deliveryBookedPrice ?? null, a.deliveryRiderFeeId ?? null], ['QUOTED', null, null]);
+  db.seed('Agreement', { ...a, activeShipmentId: db.rows('Shipment')[0].id });
+  await call('markPickedUp');
+  a = db.table('Agreement').get('a')!;
+  assert.deepEqual([a.deliveryFeeState, a.deliveryBookedPrice, a.deliveryRiderFeeId, a.amount], ['BOOKED', 2500, feeId, 53000]);
+  // The rest (₦500) is what goes back to the buyer when the deal releases.
+  const { deliveryFeeOf, deliverySpentOf } = await import('../functions/shared/rules');
+  assert.equal(deliveryFeeOf(a) - deliverySpentOf(a), 500);
+});
+
+test('held delivery money: a rider cancelled before pickup costs nobody anything', async () => {
+  buyerPaidDelivery();
+  const out = await assignFromHeld(2500);
+  await riderWebAction(db.client(), { riderToken: tokenOf(out.riderLink), action: 'acceptFee', acceptFee: true }, apply, deps());
+  await riderWebAction(db.client(), { riderToken: tokenOf(out.riderLink), action: 'get' }, apply, deps());
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, activeShipmentId: db.rows('Shipment')[0].id });
+  await call('cancel', {}, 'seller');
+  assert.equal(db.table('Agreement').get(out.riderPayment.id)!.status, 'CANCELLED');
+  assert.equal(db.rows('Refund').length, 0, 'nobody paid into the fee, so nothing is refunded from it');
+  const a = db.table('Agreement').get('a')!;
+  assert.deepEqual([a.deliveryFeeState, a.deliveryBookedPrice ?? null, a.deliveryRiderFeeId ?? null], ['QUOTED', null, null]);
+});
+
+test('held delivery money: if it is gone before the rider collects, the pickup is refused', async () => {
+  buyerPaidDelivery();
+  const out = await assignFromHeld(2500);
+  await riderWebAction(db.client(), { riderToken: tokenOf(out.riderLink), action: 'acceptFee', acceptFee: true }, apply, deps());
+  await riderWebAction(db.client(), { riderToken: tokenOf(out.riderLink), action: 'get' }, apply, deps());
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, activeShipmentId: db.rows('Shipment')[0].id, deliveryFeeState: 'RETURNED' });
+  await assert.rejects(call('markPickedUp'), /RIDER_FEE_UNPAID/);
+  assert.equal(db.rows('Shipment')[0].status, 'BOOKED');
+});
+
+test('held delivery money: only the seller’s own rider uses it; a buyer’s rider and an unpaid deal do not', async () => {
+  buyerPaidDelivery();
+  const byBuyer = await call('assignRider', { name: 'Musa', phone, feeAmount: 2500, acceptFee: true }, 'buyer');
+  assert.equal(byBuyer.riderPayment.fromHeld, false);
+  assert.equal(db.table('Agreement').get(byBuyer.riderPayment.id)!.riderFeeSource ?? null, null);
+});

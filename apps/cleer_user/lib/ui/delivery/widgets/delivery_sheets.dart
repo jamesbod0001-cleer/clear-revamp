@@ -187,7 +187,10 @@ class ReportDeliveryIssueSheet extends HookConsumerWidget {
 }
 
 class AssignRiderSheet extends HookConsumerWidget {
-  const AssignRiderSheet({super.key, required this.onAssign, this.embedded = false, this.buyerName, this.requirePackingPhoto = false, this.hasPackingPhoto = false, this.packingTile, this.addressHeldByCleer = false, this.pickupPrefill, this.sellerName, this.canPayThroughCleer = true});
+  const AssignRiderSheet({super.key, required this.onAssign, this.embedded = false, this.buyerName, this.requirePackingPhoto = false, this.hasPackingPhoto = false, this.packingTile, this.addressHeldByCleer = false, this.pickupPrefill, this.sellerName, this.canPayThroughCleer = true, this.heldDelivery = 0});
+  /// Delivery money the buyer already paid on this deal that no courier was booked with. When there is some, the
+  /// rider's fee comes out of it (up to this much) and the seller pays nothing.
+  final double heldDelivery;
   /// Shop staff pay a rider directly: a fee through Cleer would be the owner's money, so the choice isn't offered.
   final bool canPayThroughCleer;
   /// The seller's saved pickup address, filled in for them. The rider's page shows the pickup with a map button.
@@ -220,7 +223,10 @@ class AssignRiderSheet extends HookConsumerWidget {
     final riderPhoto = useState<String?>(null);
     final photoBusy = useState(false);
     // Off by default: paying the rider directly needs nothing extra, so the simplest setup works first time.
-    final throughCleer = useState(false);
+    // Unless the buyer already paid for delivery: then the rider is paid from that money, with nothing for the seller to pay.
+    final fromHeld = heldDelivery > 0 && canPayThroughCleer;
+    final throughCleer = useState(fromHeld);
+    useEffect(() { if (fromHeld && phoneType.value == 'SMART') throughCleer.value = true; return null; }, [fromHeld]);
     // The language of the rider's texts and page.
     final lang = useState('en');
     // Riders this seller used before: one tap fills the form. The first is picked for them, as most sellers use one rider.
@@ -254,6 +260,7 @@ class AssignRiderSheet extends HookConsumerWidget {
         // The rider has to know where to go: when Cleer doesn't hold the buyer's address, the seller gives it.
         : !addressHeldByCleer && dropoff.text.trim().length < 5 ? tr.riderNeedsDropoff
         : throughCleer.value && (feeAmount == null || feeAmount < 100) ? tr.riderNeedsFee
+        : throughCleer.value && fromHeld && feeAmount! > heldDelivery ? tr.riderFeeOverHeld(naira(heldDelivery))
         : !feeOk ? tr.riderNeedsAcceptance
         : requirePackingPhoto && !hasPackingPhoto ? tr.shipNeedsPackingPhoto
         : null;
@@ -279,7 +286,9 @@ class AssignRiderSheet extends HookConsumerWidget {
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.outline)),
           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.brandDeep, width: 1.5)),
         );
-    final feeHelp = !canPayThroughCleer ? tr.staffRiderPayDirectly : phoneType.value != 'SMART' ? tr.riderFeeBasicPhone : throughCleer.value ? tr.riderFeeThroughCleer : tr.riderFeeDirect;
+    final feeHelp = !canPayThroughCleer ? tr.staffRiderPayDirectly
+        : fromHeld ? (phoneType.value != 'SMART' || !throughCleer.value ? tr.riderFeeHeldDirect(naira(heldDelivery)) : tr.riderFeeFromHeld(naira(heldDelivery)))
+        : phoneType.value != 'SMART' ? tr.riderFeeBasicPhone : throughCleer.value ? tr.riderFeeThroughCleer : tr.riderFeeDirect;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!embedded) ...[
         Text(tr.yourRider, style: context.typo.titleLarge),
@@ -371,7 +380,7 @@ class AssignRiderSheet extends HookConsumerWidget {
         children: [
           if (throughCleer.value) ...[
             Row(children: [
-              for (final (i, amt) in const [1000, 1500, 2500, 3500].indexed) ...[
+              for (final (i, amt) in [for (final a in const [1000, 1500, 2500, 3500]) if (!fromHeld || a <= heldDelivery) a].indexed) ...[
                 if (i > 0) const Gap(6),
                 Expanded(child: _RiderPhoneTile(label: naira(amt.toDouble()), selected: feeAmount == amt, compact: true, onTap: busy.value ? null : () { fee.text = '$amt'; accepted.value = false; })),
               ],
@@ -390,7 +399,7 @@ class AssignRiderSheet extends HookConsumerWidget {
               controlAffinity: ListTileControlAffinity.leading,
               value: accepted.value,
               onChanged: feeAmount != null && feeAmount >= 100 ? (v) => accepted.value = v ?? false : null,
-              title: Text(tr.acceptRiderFee(naira(feeAmount ?? 0)), style: context.typo.bodySmall),
+              title: Text(fromHeld ? tr.acceptRiderFeeFromHeld(naira(feeAmount ?? 0)) : tr.acceptRiderFee(naira(feeAmount ?? 0)), style: context.typo.bodySmall),
             ),
           ],
         ],

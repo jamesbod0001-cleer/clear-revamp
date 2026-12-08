@@ -68,6 +68,40 @@ void main() {
     expect(sent!['pickup'], {'name': '12 Allen Avenue, Ikeja', 'address': '12 Allen Avenue, Ikeja'});
   });
 
+  testWidgets('the buyer already paid for delivery: the rider is paid from it, capped at it, and the seller pays nothing', (tester) async {
+    Map<String, dynamic>? sent;
+    await pumpScreen(tester, Scaffold(body: Builder(builder: (c) => FilledButton(
+      onPressed: () => showModalBottomSheet(context: c, isScrollControlled: true, builder: (_) => SingleChildScrollView(child: AssignRiderSheet(onAssign: (p) async { sent = p; return null; }, heldDelivery: 3000))),
+      child: const Text('open sheet')))), size: const Size(390, 2400));
+    await tester.tap(find.text('open sheet'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('The buyer paid ₦3,000 for delivery. Your rider is paid from it'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue, reason: 'paying through Cleer is already on');
+    expect(find.text('₦3,500'), findsNothing, reason: 'no amount above what the buyer paid is offered');
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'Musa Bello');
+    await tester.enterText(fields.at(1), '803 555 1234');
+    await tester.enterText(find.byKey(const ValueKey('rider-pickup')), '12 Allen Avenue, Ikeja');
+    await tester.enterText(find.byKey(const ValueKey('rider-dropoff')), '5 Bode Thomas Street, Surulere');
+    await tester.enterText(find.byKey(const ValueKey('rider-fee')), '3500');
+    await tester.pump();
+    final submit = find.widgetWithText(FilledButton, 'Send rider link');
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull, reason: 'more than the buyer paid');
+    await tester.enterText(find.byKey(const ValueKey('rider-fee')), '2500');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rider-fee-accept')));
+    await tester.pump();
+    expect(find.textContaining('from the delivery money the buyer paid'), findsOneWidget);
+    await snap(tester, 'rider-from-held');
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('rider-fee-accept')), matching: find.byType(Checkbox)));
+    await tester.pump();
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(sent?['feeAmount'], 2500);
+    expect(RiderPayment.fromJson({'id': 'ride-fee-s', 'amount': 2500, 'status': 'FUNDED', 'fromHeld': true})!.fromHeld, isTrue);
+  });
+
   testWidgets('paying the rider directly sends no fee', (tester) async {
     Map<String, dynamic>? sent;
     await openSheet(tester, (p) async { sent = p; return null; });

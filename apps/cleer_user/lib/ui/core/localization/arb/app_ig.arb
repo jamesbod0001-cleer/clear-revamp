@@ -6104,5 +6104,15 @@
   "declineDeliveryPrice": "Jụ ọnụahịa nnyefe",
   "declineDeliveryTitle": "Ị ga-ajụ ọnụahịa nnyefe a?",
   "declineDeliveryBody": "A ga-arịọ onye na-ere ka ọ họrọ ụzọ nnyefe dị ọnụ ala karịa. Ọ gaghị efu gị ihe ọ bụla. I nwere ike ime nke a ugboro abụọ n’otu azụmahịa.",
-  "declineDeliverySent": "E zighachiri ya onye na-ere ka ọ họrọ nnyefe ọzọ."
+  "declineDeliverySent": "E zighachiri ya onye na-ere ka ọ họrọ nnyefe ọzọ.",
+  "acceptDeliveryChooseNext": "Ị ga-ahọrọ ya na-esote. Ego ndị a bụ maka ngwa ahịa naanị.",
+  "createCourierBuyerHelpAddress": "Họrọ onye na-ebuga ugbu a ka ị hụ mkpokọta gị dum tupu i ziga azụmahịa a. Ọ bụrụ na ị wụfee nke a, onye na-ere ga-ahọrọ nnyefe, ị ga-ekwenyekwa na mkpokọta tupu ị kwụọ ụgwọ.",
+  "createCourierLetSeller": "Ka onye na-ere họrọ",
+  "createCourierSellerChooses": "Onye na-ere ga-ahọrọ nnyefe mgbe ọ nabatara. Ị ga-ahụ ọnụahịa nnyefe ma kwenye na mkpokọta tupu ị kwụọ ụgwọ.",
+  "riderFeeFromHeld": "Onye na-azụ kwụrụ {amount} maka nnyefe. A ga-esi na ya kwụọ onye ọkwọ ụgbọ gị, ruo {amount}. Ị gaghị akwụ ihe ọ bụla. Ihe fọdụrụ ga-alaghachi n’aka onye na-azụ.",
+  "riderFeeHeldDirect": "Onye na-azụ kwụrụ {amount} maka nnyefe. A naghị esi na ya kwụọ onye ọkwọ ụgbọ ị na-akwụ n’onwe gị: ego ahụ ga-alaghachi n’aka onye na-azụ. Iji jiri ya, họrọ onye ọkwọ ụgbọ nwere smartphone ma kwụọ site na Cleer.",
+  "riderFeeOverHeld": "Onye na-azụ kwụrụ {amount} maka nnyefe, ya mere ụgwọ onye ọkwọ ụgbọ agaghị agafe {amount}.",
+  "acceptRiderFeeFromHeld": "Kwụọ onye ọkwọ ụgbọ {amount} site n’ego nnyefe onye na-azụ kwụrụ, ozugbo e nyefere ngwa ahịa.",
+  "riderFeeAwaitingRiderHeld": "A na-eche ka onye ọkwọ ụgbọ nabata. Ụgwọ ya ga-esi n’ego nnyefe onye na-azụ kwụrụ. Ị gaghị akwụ ihe ọ bụla.",
+  "riderFeeSecuredHeld": "E debere ya site n’ego nnyefe onye na-azụ kwụrụ. A ga-akwụ onye ọkwọ ụgbọ mgbe e kwadoro nnyefe."
 }

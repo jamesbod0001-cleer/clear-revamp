@@ -135,7 +135,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         case 'CANCELLED':
                             if (expiredPayment) break;
                             if (newItem.cancelReason === 'STOCK_UNAVAILABLE') {
-                                await notify(senderId, 'Item sold out', 'We received your payment, but the item sold out. Cleer will return your full payment.', 'PAYMENT');
+                                await notify(senderId, 'Item sold out', 'We received your payment, but the item sold out. Your money is on its way back to you, less the payment fee.', 'PAYMENT');
                                 // The shop took a paid order it could not fill, so the spent payment fee is the shop's to carry.
                                 await notify(recipientId, 'Item sold out', 'A buyer paid for an item you no longer had in stock. They are refunded and you are not paid for it. Keep your stock count up to date.', 'PAYMENT');
                             } else if (await wasFundedBeforeCancellation(client, oldItem)) {

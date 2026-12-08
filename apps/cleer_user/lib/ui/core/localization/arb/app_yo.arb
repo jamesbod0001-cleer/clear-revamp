@@ -6104,5 +6104,15 @@
   "declineDeliveryPrice": "Kọ iye owó ìfijíṣẹ́",
   "declineDeliveryTitle": "Ṣé o fẹ́ kọ iye owó ìfijíṣẹ́ yìí?",
   "declineDeliveryBody": "A máa béèrè lọ́wọ́ olùtà kí ó yan ọ̀nà ìfijíṣẹ́ tí kò wọ́n tó bẹ́ẹ̀. Kò ní ná ọ ní nǹkan kan. O lè ṣe èyí lẹ́ẹ̀mejì lórí ìdúnàádúrà kan.",
-  "declineDeliverySent": "A ti dá a padà sí olùtà kí ó tún yan ìfijíṣẹ́."
+  "declineDeliverySent": "A ti dá a padà sí olùtà kí ó tún yan ìfijíṣẹ́.",
+  "acceptDeliveryChooseNext": "O máa yàn án lẹ́yìn èyí. Iye owó yìí jẹ́ ti ọjà nìkan.",
+  "createCourierBuyerHelpAddress": "Yan aláfijíṣẹ́ báyìí kí o lè rí àpapọ̀ owó rẹ kí o tó fi ìdúnàádúrà ránṣẹ́. Tí o bá fò ó, olùtà ni yóò yan ìfijíṣẹ́, ìwọ yóò sì gbà àpapọ̀ owó kí o tó sanwó.",
+  "createCourierLetSeller": "Jẹ́ kí olùtà yàn",
+  "createCourierSellerChooses": "Olùtà yóò yan ìfijíṣẹ́ nígbà tí ó bá gbà. O máa rí iye owó ìfijíṣẹ́, o sì máa gbà àpapọ̀ owó kí o tó sanwó.",
+  "riderFeeFromHeld": "Olùrà ti san {amount} fún ìfijíṣẹ́. Inú rẹ̀ ni a ó ti san ẹni tó ń gbé ọjà rẹ, títí dé {amount}. O kò ní san ohunkóhun. Èyí tó bá kù yóò padà sí olùrà.",
+  "riderFeeHeldDirect": "Olùrà ti san {amount} fún ìfijíṣẹ́. A kì í san ẹni tí o bá san fúnra rẹ láti inú rẹ̀: owó náà yóò padà sí olùrà. Láti lò ó, yan ẹni tó ní fóònù ìgbàlódé kí o sì san nípasẹ̀ Cleer.",
+  "riderFeeOverHeld": "Olùrà san {amount} fún ìfijíṣẹ́, nítorí náà owó ẹni tó ń gbé ọjà kò lè ju {amount} lọ.",
+  "acceptRiderFeeFromHeld": "San {amount} fún ẹni tó ń gbé ọjà láti inú owó ìfijíṣẹ́ tí olùrà san, ní kété tí ọjà bá dé.",
+  "riderFeeAwaitingRiderHeld": "À ń dúró kí ẹni tó ń gbé ọjà gbà. Owó rẹ̀ yóò wá láti inú owó ìfijíṣẹ́ tí olùrà san. O kò ní san ohunkóhun.",
+  "riderFeeSecuredHeld": "A ti pa á mọ́ láti inú owó ìfijíṣẹ́ tí olùrà san. A ó san án fún ẹni tó ń gbé ọjà lẹ́yìn tí a bá fìdí ìfijíṣẹ́ múlẹ̀."
 }

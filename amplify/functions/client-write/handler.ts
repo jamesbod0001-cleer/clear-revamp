@@ -594,9 +594,11 @@ async function courierAtCreate(create: any, options: any, sub: string): Promise<
   // The price was worked out for one person: whoever holds the phone number this deal is sent to.
   if (!create.invitedPhone) fail('QUOTE_INVALID', 'Check delivery prices again.');
   const { data: matches } = await client.models.User.userByPhone({ phoneNumber: create.invitedPhone });
-  const sellers = (matches ?? []).filter((u: any) => u.isPhoneVerified === true && u.id !== sub && storedPlace(u.courierPickup));
+  const sellers = (matches ?? []).filter((u: any) => u.isPhoneVerified === true && u.id !== sub && !['FROZEN', 'CLOSED'].includes(u.accountStatus) && storedPlace(u.courierPickup));
   if (sellers.length !== 1) fail('QUOTE_EXPIRED', 'The seller’s pickup address is no longer available. Check delivery prices again.');
   const seller: any = sellers[0], pickup = storedPlace(seller.courierPickup);
   const { quote, fields } = quoteCommitFields(env.HANDOVER_CODE_KEY, token, { contexts: [{ k: 'recipient', id: seller.id }], buyer: sub, seller: seller.id, pickup, itemNgn: create.amount });
+  // Kept on the buyer's account so the next deal starts with it (sealed; only they get it back).
+  if (!abroad && fields.deliveryDropoff) await client.models.User.update({ id: sub, savedDropoff: fields.deliveryDropoff } as any).catch(() => undefined);
   return { ...fields, deliveryPickup: JSON.stringify(pickup), deliveryParcel: JSON.stringify({ weightKg: quote.weightKg, ...(quote.dims ? { dims: quote.dims } : {}) }), deliveryParcelConfirmed: false };
 }

@@ -155,6 +155,8 @@ class MarkAsShippedView extends HookConsumerWidget {
               pickupPrefill: asStaff ? ref.watch(agreementDeliveryProvider(agreementId)).value?.shopPickup : ref.watch(savedPickupProvider).value,
               sellerName: asStaff ? null : ref.watch(userProfileProvider).value?.firstName,
               canPayThroughCleer: !asStaff,
+              // Delivery money the buyer paid that no courier was booked with: the rider is paid from it.
+              heldDelivery: ref.watch(agreementDeliveryProvider(agreementId)).value?.paidDeliveryFee ?? 0,
               embedded: true,
               buyerName: buyer,
               requirePackingPhoto: true,
