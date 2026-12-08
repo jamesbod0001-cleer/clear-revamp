@@ -21,7 +21,6 @@ jobs:
         run: |
           npm install --package-lock-only --ignore-scripts
           npm audit fix --package-lock-only --omit=dev || true
-          npm install --package-lock-only --ignore-scripts
           echo "=====LOCKDIFF-BEGIN====="
           git diff package-lock.json | gzip -9 | base64 -w 4000
           echo "=====LOCKDIFF-END====="
