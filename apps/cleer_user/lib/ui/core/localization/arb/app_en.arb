@@ -9287,5 +9287,603 @@
   "flowListen": "Listen",
   "flowStop": "Stop",
   "flowPidgin": "Pidgin",
-  "flowEnglish": "English"
+  "flowEnglish": "English",
+  "buyRoleBuyer": "You’re the buyer",
+  "buyRoleSeller": "You’re the seller",
+  "buyMoneyTitle": "Where the money is",
+  "buyMoneyBothSee": "Both of you see this",
+  "buyMoneyYou": "{name} (you)",
+  "@buyMoneyYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "buyMoneyBuyer": "Buyer",
+  "buyMoneySeller": "Seller",
+  "buyMoneyCleer": "Cleer",
+  "buyMoneyHolds": "Holds it safely",
+  "buyLineUnpaidBuyer": "Nothing has been paid yet. Nobody pays until both sides agree.",
+  "buyLineUnpaidSeller": "Nothing has been paid yet. {buyer} pays through Cleer after you accept.",
+  "@buyLineUnpaidSeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineAcceptedBuyer": "Nothing has been paid yet. {seller} accepted, so you can pay now.",
+  "@buyLineAcceptedBuyer": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineAcceptedSeller": "Nothing has been paid yet. Don’t send anything until it says Paid · held safely.",
+  "buyLineHeldBuyer": "{amount} is held safely. {seller} can see it but can’t touch it.",
+  "@buyLineHeldBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineHeldSeller": "{amount} is held safely for you. It is released when {buyer} confirms.",
+  "@buyLineHeldSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineTravelBuyer": "{amount} stays held safely while the item travels.",
+  "@buyLineTravelBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineTravelSeller": "{amount} stays held safely for you while the item travels.",
+  "@buyLineTravelSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineCheckBuyer": "{amount} is still held. It moves only when you release it or your check time ends.",
+  "@buyLineCheckBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineCheckSeller": "{amount} is held for you. You’re paid when {buyer} releases, or when the check time ends.",
+  "@buyLineCheckSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineDisputed": "{amount} stays held safely until the problem is settled.",
+  "@buyLineDisputed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineReleasingBuyer": "You released {amount}. It is on its way to {seller}’s verified bank account.",
+  "@buyLineReleasingBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineReleasingSeller": "{amount} is on its way to your bank account, in your verified name.",
+  "@buyLineReleasingSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLinePaidBuyer": "{seller} has been paid {amount}.",
+  "@buyLinePaidBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLinePaidSeller": "{amount} was paid to your bank account.",
+  "@buyLinePaidSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineRefunded": "The money went back to the buyer’s bank.",
+  "buyLineEndedUnpaid": "Nothing was paid. The deal ended.",
+  "buyLineNothingHeld": "Nothing is held for this deal yet.",
+  "buyLineHeldShort": "{amount} is held for this deal.",
+  "@buyLineHeldShort": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineNameCheck": "{amount} received and held, pending a name check.",
+  "@buyLineNameCheck": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLinePartHeld": "{amount} received and held. The deal starts once the rest arrives.",
+  "@buyLinePartHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyMirror": "{name} sees: “{quote}”",
+  "@buyMirror": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "quote": {
+        "type": "String"
+      }
+    }
+  },
+  "buyMirrorWithButton": "{name} sees: “{quote}” with a {button} button.",
+  "@buyMirrorWithButton": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "quote": {
+        "type": "String"
+      },
+      "button": {
+        "type": "String"
+      }
+    }
+  },
+  "buyBtnAccept": "Accept",
+  "buyBtnPay": "Pay",
+  "buyBtnSendItem": "Send item",
+  "buyBtnCheckRelease": "Check and release",
+  "buySeesPayingYou": "{buyer} is paying you {amount}.",
+  "@buySeesPayingYou": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesWaitAccept": "Waiting for {seller} to accept.",
+  "@buySeesWaitAccept": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesPayNow": "{seller} accepted. Pay {amount} to start the deal.",
+  "@buySeesPayNow": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesWaitPay": "Waiting for {buyer} to pay. Don’t send anything yet.",
+  "@buySeesWaitPay": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesPaidHeldSeller": "{buyer} paid {amount}. It is held safely.",
+  "@buySeesPaidHeldSeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesPaidHeldBuyer": "You paid {amount}. It is held safely.",
+  "@buySeesPaidHeldBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesOnWaySeller": "The item is on its way. You’re paid when {buyer} confirms.",
+  "@buySeesOnWaySeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesOnWayBuyer": "Your item is on its way. Check it when it arrives.",
+  "buySeesDeliveredSeller": "Delivered. Waiting for {buyer} to check it.",
+  "@buySeesDeliveredSeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesCheckBuyer": "Check your item.",
+  "buySeesReleasedSeller": "Money is on its way. It reaches your bank account soon.",
+  "buySeesReleasedBuyer": "Paying {seller}. You released the money.",
+  "@buySeesReleasedBuyer": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesDisputed": "Cleer is looking into the problem. The money stays held.",
+  "buySeesEnded": "This deal has ended.",
+  "buyDealCode": "#{code}",
+  "@buyDealCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "buyWhatNext": "What happens next",
+  "buyTalkToCleer": "Talk to Cleer",
+  "buyIssueOpen": "See what happens",
+  "buyIssueUnderTitle": "You sent {difference} less than the total",
+  "@buyIssueUnderTitle": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueUnderBody": "We received {received} of {needed}. The deal starts once the rest arrives.",
+  "@buyIssueUnderBody": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "needed": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueUnderBodyRepay": "We received {received} of {needed}. The deal starts once the full amount is paid.",
+  "@buyIssueUnderBodyRepay": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "needed": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueUnderSellerTitle": "{buyer} has paid part of the amount",
+  "@buyIssueUnderSellerTitle": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueUnderSellerBody": "Don’t send the item until it says Paid · held safely.",
+  "buyTotalToPay": "Total to pay",
+  "buyReceived": "Received",
+  "buyStillToPay": "Still to pay",
+  "buyNeeded": "Needed",
+  "buyUnderSafeTopUp": "Your {received} is safe. If you don’t top up by {deadline} we send it back to your bank.",
+  "@buyUnderSafeTopUp": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "buyUnderSafeRefund": "Your {received} is safe. Cleer sends it back to your bank. To go on with the deal, pay the full total.",
+  "@buyUnderSafeRefund": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      }
+    }
+  },
+  "buyUnderMirror": "{buyer} has paid part of the amount. Don’t send the item until it says Paid · held safely.",
+  "@buyUnderMirror": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyPayRemaining": "Pay the remaining {difference}",
+  "@buyPayRemaining": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "buyPayFullTotal": "Pay the full {needed}",
+  "@buyPayFullTotal": {
+    "placeholders": {
+      "needed": {
+        "type": "String"
+      }
+    }
+  },
+  "buyCancelRefund": "Cancel and refund {received}",
+  "@buyCancelRefund": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueOverTitle": "You sent {difference} too much",
+  "@buyIssueOverTitle": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueOverBody": "We received {received} for a {needed} deal. The deal is paid and the extra is going back to you.",
+  "@buyIssueOverBody": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "needed": {
+        "type": "String"
+      }
+    }
+  },
+  "buyGoingBack": "Going back to your bank",
+  "buyArrives": "Arrives",
+  "buyWithinWorkingDays": "{days, plural, =1{Within 1 working day} other{Within {days} working days}}",
+  "@buyWithinWorkingDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "buyIssueNameTitle": "The transfer came from a different name",
+  "buyIssueNameBody": "We received {amount} from “{payer}”, but this account is in the name {buyer}. We hold it while we check, so stolen accounts can’t be used here.",
+  "@buyIssueNameBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "payer": {
+        "type": "String"
+      },
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueNameBodyNoPayer": "We received {amount} from an account in another name. We hold it while we check, so stolen accounts can’t be used here.",
+  "@buyIssueNameBodyNoPayer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueNameSellerTitle": "Cleer is checking this payment",
+  "buyIssueNameSellerBody": "The money is held while we check who sent it. You don’t need to do anything.",
+  "buyPayerFamily": "It’s my spouse or family",
+  "buyPayerBusiness": "It’s my business account",
+  "buyPayerUnknown": "I don’t know this sender",
+  "buyPayerUnknownNote": "If you don’t know the sender, tell us. We return it to the account it came from and nobody is charged.",
+  "buyConfirmContinue": "Confirm and continue",
+  "buyRefundToSender": "Refund it to the sender",
+  "buyPayerThanks": "Thanks. The deal carries on.",
+  "buyPayerRefunding": "We’re sending it back to the account it came from.",
+  "buyNameMirror": "Cleer is checking this payment. The money is held while we check.",
+  "buyIssueReversedTitle": "The buyer’s bank reversed this card payment",
+  "buyIssueReversedBody": "The {amount} is no longer held. Don’t send the item, or stop the delivery if you can.",
+  "@buyIssueReversedBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyIssueReversedBuyerTitle": "Your bank reversed this payment",
+  "buyIssueReversedBuyerBody": "The {amount} went back to your bank. Pay again to continue, or tell us if you didn’t ask for this.",
+  "@buyIssueReversedBuyerBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyRevStep1Title": "Cleer is asking the buyer to pay again",
+  "buyRevStep1Body": "They have until {deadline}.",
+  "@buyRevStep1Body": {
+    "placeholders": {
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "buyRevStep2Title": "If you already sent it",
+  "buyRevStep2Body": "Tell us now. We hold the buyer’s account and help you get the item or the money back.",
+  "buyRevStep3Title": "If they don’t pay",
+  "buyRevStep3Body": "The deal is cancelled and nothing counts against you.",
+  "buyRevMirror": "Your bank reversed this payment. Pay again to continue, or tell us if you didn’t ask for this.",
+  "buyRevNotSent": "I haven’t sent it",
+  "buyRevAlreadySent": "I already sent it",
+  "buyRevKeepIt": "Good. Keep the item until the money is held again.",
+  "buyPayAgain": "Pay again",
+  "buyDidntAsk": "I didn’t ask for this",
+  "buyDebTitle": "Your bank debited you, but we haven’t received it yet",
+  "buyDebBody": "This happens when the network drops mid-transfer. Don’t pay again. Banks usually deliver or reverse it within {hours} hours.",
+  "@buyDebBody": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "buyAmount": "Amount",
+  "buySent": "Sent",
+  "buySentFrom": "{when} · {bank}",
+  "@buySentFrom": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
+  "buyCleerRef": "Cleer reference",
+  "buyKeepChecking": "We’ll keep checking until",
+  "buyDebStep1Title": "We check with your bank every few minutes",
+  "buyDebStep1Body": "You’ll get a message the moment it lands.",
+  "buyDebStep2Title": "If it arrives, the deal continues",
+  "buyDebStep2Body": "{seller} is told it’s paid.",
+  "@buyDebStep2Body": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyDebStep3Title": "If it doesn’t, your bank reverses it",
+  "buyDebStep3Body": "We give you a letter for your bank if they ask.",
+  "buyDebMirror": "{buyer}’s payment is on its way from the bank. Don’t send the item yet.",
+  "@buyDebMirror": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buySendReceipt": "Send my bank receipt to Cleer",
+  "buyDebitedLink": "Debited, but the payment isn’t showing?",
+  "buyIWasDebited": "I was debited",
+  "buyUssdTitle": "Your USSD session ran out",
+  "buyUssdBody": "USSD closes after about {seconds} seconds. Nothing was taken unless your bank sent you a debit alert.",
+  "@buyUssdBody": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "buyUssdTry": "Try again in two steps",
+  "buyUssdStep1": "Copy the code {code}",
+  "@buyUssdStep1": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "buyUssdStep2Title": "Dial it and finish before it closes",
+  "buyUssdStep2Body": "Have your USSD PIN ready.",
+  "buyUssdDebitNote": "Got a debit alert? Don’t dial again. Tap “I was debited”.",
+  "buyDialAgain": "Dial again",
+  "buyUssdRanOut": "My USSD session ran out",
+  "buyCopied": "Copied",
+  "buySeeFirstLink": "Want to see it before you pay?",
+  "buySeeFirstTitle": "Used to paying on delivery? This is safer",
+  "buySeeFirstBody": "With Cleer you pay first, but the seller can’t touch the money. You still see and check the item before anyone is paid.",
+  "buySeeFirstPodTitle": "Pay on delivery",
+  "buySeeFirstPodBody": "Rider waits. Seller risks a wasted trip. Cash at the door.",
+  "buySeeFirstCleerTitle": "Pay through Cleer",
+  "buySeeFirstCleerBody": "Money is held safely. You check at the door. Wrong item? It goes back, and you’re refunded.",
+  "buySeeFirstDoor": "At the door",
+  "buySeeFirstStep1Title": "Open and check it in front of the rider",
+  "buySeeFirstStep1Body": "Take your time.",
+  "buySeeFirstStep2Title": "Happy? Give your delivery code",
+  "buySeeFirstStep2Body": "That releases the money.",
+  "buySeeFirstStep3Title": "Not happy? Keep your code",
+  "buySeeFirstStep3Body": "The rider takes it back and you get your money.",
+  "buyPaySafely": "Pay safely",
+  "buyMeetInstead": "Meet in person instead",
+  "buyForeignTitle": "Pay with a card from outside Nigeria",
+  "buyForeignItem": "Item",
+  "buyForeignFee": "Cleer fee",
+  "buyForeignDelivery": "Delivery",
+  "buyForeignExtra": "Foreign card",
+  "buyYouPay": "You pay",
+  "buyForeignRate": "Your bank converts this from naira at its own rate.",
+  "buyOpenSecurePage": "Open secure payment page",
+  "buyNairaInstead": "Pay by Naira transfer instead",
+  "buyOpayStep1Title": "Tap Continue with OPay",
+  "buyOpayStep1Body": "Your OPay app opens with {amount} and the Cleer reference already filled in.",
+  "@buyOpayStep1Body": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyOpayStep2Title": "Approve it in OPay",
+  "buyOpayStep2Body": "Use your OPay PIN or fingerprint there. Cleer never sees it.",
+  "buyOpayStep3Title": "Come back to Cleer",
+  "buyOpayStep3Body": "This screen updates by itself when OPay confirms. It usually takes a few seconds.",
+  "buyOpayWarning": "Pay only from inside this screen. Don’t send the money to an OPay number or account that anyone gives you in chat.",
+  "buyPayBankApp": "Pay with your bank app (OPay, PalmPay…)",
+  "buyHeldUntilDelivery": "Held safely until you confirm delivery.",
+  "buyPoweredBy": "Pay from any bank or wallet: card, bank transfer or USSD, through Flutterwave."
 }
