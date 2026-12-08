@@ -1,3 +1,4 @@
+import 'package:cleer/ui/abroad/seller_check_screen.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/utils/fee_calculator.dart';
 import 'package:cleer/ui/agreements/bank_account/bank_account_deal_screen.dart';
@@ -988,6 +989,13 @@ class _PhoneRecipient extends HookConsumerWidget {
                 ),
               ]),
             ),
+            // The full seller check: ID, business, where payouts go, deals, stars and disputes lost.
+            if (r['found'] == true)
+              TextButton(
+                key: const ValueKey('check-seller'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SellerCheckScreen(record: r))),
+                child: Text(tr.xtraSellerCheckOpen),
+              ),
           ]),
         ),
       ],

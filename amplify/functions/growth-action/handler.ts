@@ -136,7 +136,9 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       if (!u) return out({ found: false });
       if (u.id === sub) fail('SELF', 'That’s your own number.');
       return out({ found: true, name: maskedPayeeName(u), trustScore: u.trustScore ?? null, completedCount: u.completedCount ?? 0,
-        lostDisputes: u.lostDisputes ?? 0, memberSince: u.createdAt ? String(u.createdAt).slice(0, 10) : null, verified: u.kycTier === 'NIN' || u.kycTier === 'BUSINESS' });
+        lostDisputes: u.lostDisputes ?? 0, memberSince: u.createdAt ? String(u.createdAt).slice(0, 10) : null, verified: u.kycTier === 'NIN' || u.kycTier === 'BUSINESS',
+        // The seller check before paying: a registered business, and stars once others can see them.
+        business: u.kycTier === 'BUSINESS', ...shownRating(u) });
     }
 
     // Pay to a bank account: shared with the WhatsApp assistant (shared/bank-recipient.ts).
@@ -550,6 +552,18 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       if (!t) fail('REQUEST_FAILED', 'We could not send your request. Try again.');
       await client.models.SupportMessage.create({ threadId: t!.id, sender: 'USER', senderName: me!.firstName, participants: t!.participants, createdAt: now,
         text: `Call-back request for a big deal.\nType: ${kind}\nAmount: ₦${Math.round(amount).toLocaleString('en-NG')}${note ? `\nNote: ${note}` : ''}` });
+      return out({ ok: true, threadId: t!.id });
+    }
+    // "Ask for a review" on the Trust Score page: a person looks at the score's recent changes. Once a day.
+    case 'trustReviewRequest': {
+      const note = String(p.note ?? '').trim().slice(0, 500);
+      if (!(await withinRateLimit('trustReviewRequest', sub, 1, 86_400))) fail('TOO_MANY', 'You already asked for a review today. A person will reply in your support chat.');
+      const { data: rows } = await client.models.TrustEvent.listTrustEventsByUser({ userId: sub }, { sortDirection: 'DESC', limit: 5 });
+      const recent = (rows ?? []).map(r => `${r.heading} (${(r.points ?? 0) > 0 ? '+' : ''}${r.points ?? 0})`).join('; ');
+      const { data: t } = await client.models.SupportThread.create({ userId: sub, status: 'WAITING_HUMAN', subject: 'Trust score review', participants: [sub], createdAt: now });
+      if (!t) fail('REQUEST_FAILED', 'We could not send your request. Try again.');
+      await client.models.SupportMessage.create({ threadId: t!.id, sender: 'USER', senderName: me!.firstName, participants: t!.participants, createdAt: now,
+        text: `Please review my trust score (now ${me!.trustScore ?? 'unknown'}).${recent ? `\nRecent changes: ${recent}` : ''}${note ? `\nWhy I think it is wrong: ${note}` : ''}` });
       return out({ ok: true, threadId: t!.id });
     }
     case 'supportEscalate': {

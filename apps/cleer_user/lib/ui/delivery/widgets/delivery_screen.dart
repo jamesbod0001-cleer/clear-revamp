@@ -1,3 +1,4 @@
+import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadDealLinks;
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'dart:convert';
 import 'package:cleer_core/models/agreement/agreement.dart' show Agreement;
@@ -229,6 +230,8 @@ class DeliveryScreen extends ConsumerWidget {
                       ProofTimeline(events: st.events),
                     ]),
                   ),
+                  // A parcel going to another country: packing proof, both time zones, customs and the rules.
+                  if (s.destinationCountry != null && s.destinationCountry != 'NG') AbroadDealLinks(agreementId: agreementId),
                 ]),
               ),
             ),
