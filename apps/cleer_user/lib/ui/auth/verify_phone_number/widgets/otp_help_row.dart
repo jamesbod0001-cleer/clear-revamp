@@ -23,8 +23,9 @@ class OtpHelpRow extends HookWidget {
     this.onSendWhatsApp,
     this.seconds = 45,
     this.requiresSmsConsent = true,
+    this.onCallMe,
     this.lateCodeDestination,
-    this.showDndNote = false,
+    this.phoneNumber,
     this.onChangeNumber,
   });
 
@@ -33,11 +34,15 @@ class OtpHelpRow extends HookWidget {
   final int seconds;
   final bool requiresSmsConsent;
 
+  /// Reads the code out on a call to the same number. Null where calls are not switched on for this number.
+  final Future<void> Function()? onCallMe;
+
   /// The masked number the code was texted to. When set, "Code not arriving?" is offered.
   final String? lateCodeDestination;
 
-  /// Whether the number is on a network where Do Not Disturb can block the text.
-  final bool showDndNote;
+  /// The full number the code went to, in international form. A Nigerian number is shown with its network and
+  /// gets that network's Do Not Disturb instruction.
+  final String? phoneNumber;
   final VoidCallback? onChangeNumber;
 
   @override
@@ -81,6 +86,10 @@ class OtpHelpRow extends HookWidget {
     Future<bool> sendWhatsApp() => run(() async {
           await onSendWhatsApp!();
           if (context.mounted) sentOnWhatsApp.value = true;
+          return true;
+        });
+    Future<bool> callMe() => run(() async {
+          await onCallMe!();
           return true;
         });
 
@@ -148,7 +157,8 @@ class OtpHelpRow extends HookWidget {
                   secondsLeft: left,
                   onTextAgain: resendSms,
                   onWhatsApp: onSendWhatsApp == null ? null : sendWhatsApp,
-                  showDndNote: showDndNote,
+                  onCallMe: onCallMe == null ? null : callMe,
+                  phoneNumber: phoneNumber,
                   onChangeNumber: onChangeNumber,
                 ),
               ),

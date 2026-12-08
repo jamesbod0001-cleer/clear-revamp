@@ -32,8 +32,14 @@ By that count: 74 screens are in code, 85 partly, 127 new.
   - *Forgot password*, *Add your email*, *Selfie did not match*: the design's wording, notes and second buttons.
   - *Check your email* (`verify_email_address_screen.dart`): where the code went, one line for “check spam, or send a new code in 0:42”, then the new code is one tap; “Verify email” and “Change email”.
   - Tests in `test/getting_started_test.dart`.
-  - Left out until the backend exists, because the screen would promise something the app does not do: the voice-call code (“Call me and read it out”), the network name beside the number, and “payouts pause for 24 hours after a password reset”.
-  - Kept from the code where the design is thinner: the phone/email switch and country picker on Forgot password, and the reason-specific messages for a failed selfie.
+  - Follow-up (8 Dec, after review):
+    - *Call me and read it out* now works: the code screen asks for one resend by voice, and the sign-in sender hands the code to Termii's voice call API (`shared/termii-voice.ts`). Nigerian numbers only, read in English. Off until `VOICE_OTP_ENABLED=true` is set at deploy (it uses `TERMII_SMS_BASE_URL` and the `TERMII_API_KEY` secret); the app shows the row only when the backend reports `voiceOtpEnabled`. Try one real call on the Termii account before switching it on: their reference shows two paths for this endpoint.
+    - *Network name*: read from the number's range (`cleer_core/config/nigerian_networks.dart`). A ported number shows the network it was first issued on.
+    - *DND note*: per network. MTN and Airtel text ALLOW to 2442, Glo CANCEL, T2 (9mobile) START; a range we do not know gets the regulator's ALLOW. It says the change can take up to a day.
+    - *After a password reset*: no payout pause. Money a buyer releases in the 24 hours after a reset is sent when those 24 hours are up (`shared/password-reset-guard.ts`, `RULES.security`, mirrored in `CleerRules`). A new Cognito PostConfirmation function notes the reset. Payouts to a seller's own bank carry on; a new bank still waits 24 hours as before.
+    - *Opening screen*: no spinner, as designed. The failed-start state stays and is now drawn in the design.
+    - *Selfie did not match*: the design now says “tap Try again”, matching its own button and the code.
+    - *Forgot password* keeps the phone/email switch and country picker by decision.
 
 ## Screen by screen
 

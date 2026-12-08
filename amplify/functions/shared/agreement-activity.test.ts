@@ -57,6 +57,10 @@ test('release messages follow the stored release time and who released', () => {
 test('milestone release messages: buyer approval has the cool-off, auto-release is not repeated', () => {
   const deal = { senderId: 'buyer', recipientId: 'seller' };
   assert.match(milestoneReleaseNotices({ ...deal, lastUpdatedBy: 'buyer' }, 'Design')!.buyer.text, /^You approved payment for Design\. Funds will be released in about 2 hours\.$/);
+  // Released soon after a password reset: the message gives the real wait, not the usual two hours.
+  const t0 = Date.parse('2026-12-08T10:00:00Z');
+  assert.match(milestoneReleaseNotices({ ...deal, lastUpdatedBy: 'buyer', releaseEligibleAt: new Date(t0 + 23 * 3_600_000).toISOString() }, 'Design', t0)!.seller.text, /Funds will be released in about 23 hours\.$/);
+  assert.match(milestoneReleaseNotices({ ...deal, lastUpdatedBy: 'buyer', releaseEligibleAt: new Date(t0 + 2 * 3_600_000).toISOString() }, 'Design', t0)!.seller.text, /about 2 hours\.$/);
   assert.equal(milestoneReleaseNotices({ ...deal, lastUpdatedBy: 'AUTO_RELEASE' }, 'Design'), null);
   assert.doesNotMatch(milestoneReleaseNotices({ ...deal, lastUpdatedBy: 'admin-1' }, 'Design')!.seller.text, /hour|approved/);
 });

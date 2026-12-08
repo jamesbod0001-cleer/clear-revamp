@@ -222,6 +222,7 @@ test('product rules match across backend, web and app', async () => {
     assert.equal(hours('sellerAcceptWindow'), RULES.cancellation.acceptMs);
     assert.equal(hours('payAfterAcceptWindow'), RULES.cancellation.payAfterAcceptMs);
     assert.equal(hours('cancelRequestReply'), RULES.cancellation.requestReplyMs);
+    assert.equal(hours('passwordResetReleaseWait'), RULES.security.passwordResetReleaseWaitMs);
     assert.equal(num('referralReward'), RULES.referral.reward);
     assert.equal(/walletEnabled = (\w+)/.exec(dart)?.[1], String(RULES.walletEnabled));
     assert.equal(RULES.walletEnabled, false);

@@ -89,6 +89,13 @@ void main() {
       );
       expect(find.text('Send code'), findsOneWidget);
       expect(find.text('Back to log in'), findsOneWidget);
+      // What a reset changes, said before the code is sent.
+      expect(
+        find.text(
+          'For your safety, money you release in the 24 hours after a password reset is sent once that time has passed. Money in your deals stays held, and payouts to your bank are not paused.',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Use Email Instead'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'buyer@example.com');

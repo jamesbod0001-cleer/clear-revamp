@@ -87,15 +87,6 @@ class SplashScreen extends ConsumerWidget {
             const Positioned(left: 60, bottom: -420, child: _Ring(640)),
             if (!failed) ...[
               Center(child: brand),
-              // The start-up check usually ends before this shows; it sits clear of the centred mark.
-              const Positioned(
-                left: 0,
-                right: 0,
-                bottom: 92,
-                child: Center(
-                  child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onHeroLine)),
-                ),
-              ),
               Positioned(left: 24, right: 24, bottom: 44, child: footer),
             ] else
               SafeArea(

@@ -174,6 +174,14 @@ class _RequestCodeStep extends HookConsumerWidget {
               onPressed: viewModel.enterExistingCode,
               child: Text(l10n.recoveryHaveCode),
             ),
+          Gap(Dimens.spacing.sp12),
+          // What changes after a reset, said before the code is sent rather than at the first release.
+          KitNote(
+            key: const Key('forgot-release-note'),
+            text: l10n.forgotPasswordReleaseNote(
+              CleerRules.passwordResetReleaseWait.inHours,
+            ),
+          ),
           const Spacer(),
           Gap(Dimens.spacing.sp35),
           PrimaryButton(

@@ -61,17 +61,24 @@ class VerifyPhoneNumberViewModel extends _$VerifyPhoneNumberViewModel {
   }
 
   /// [viaWhatsApp] sends this one resend to the same number on WhatsApp instead of SMS (Gap 12).
+  /// [viaVoice] has it read out on a call to the same number instead.
   Future<void> resendCode(
     String phoneNumber, {
     bool viaWhatsApp = false,
+    bool viaVoice = false,
   }) async {
     if (_resending || state.isLoading) return;
     _resending = true;
     try {
       final auth = ref.read(authUseCaseProvider.notifier);
-      final result = viaWhatsApp
+      final channel = viaVoice
+          ? OtpChannelContext.voice
+          : viaWhatsApp
+          ? OtpChannelContext.whatsapp
+          : null;
+      final result = channel != null
           ? await OtpChannelContext.run(
-              OtpChannelContext.whatsapp,
+              channel,
               () => auth.resendSignUpCode(phoneNumber),
             )
           : await auth.resendSignUpCode(phoneNumber);
