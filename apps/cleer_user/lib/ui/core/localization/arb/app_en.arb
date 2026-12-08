@@ -13782,5 +13782,105 @@
       }
     }
   },
-  "idRecoveredLogIn": "Log in"
+  "idRecoveredLogIn": "Log in",
+  "firstBuyer": "Buyer",
+  "firstSeller": "Seller",
+  "firstCleerHolds": "Cleer holds it",
+  "firstHoldCaption": "Cleer holds the money in the middle until the buyer says the item is right.",
+  "firstFourSteps": "Every deal, in four steps",
+  "firstHow1": "Agree the deal",
+  "firstHow1Body": "The item, the price and the delivery date. Both of you see the same thing.",
+  "firstHow2": "The buyer pays into Cleer",
+  "firstHow2Body": "The seller sees it is paid, but can’t touch it yet.",
+  "firstHow3": "The seller delivers",
+  "firstHow3Body": "By rider, courier, bus park or in person.",
+  "firstHow4": "The buyer checks, then releases",
+  "firstHow4Body": "Only then is the seller paid.",
+  "firstFeesSub": "What you pay and how long each step has",
+  "firstStepByStep": "Your first deal, step by step",
+  "firstStepByStepSub": "We guide you through each step",
+  "firstStartDeal": "Start a deal",
+  "firstWelcomeBar": "Your first deal",
+  "firstWelcomeTitle": "Welcome. Let’s do your first deal together",
+  "firstWelcomeTitleNamed": "Welcome, {name}. Let’s do your first deal together",
+  "@firstWelcomeTitleNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "firstWelcomeSub": "It takes about 3 minutes to set up. We’ll show you each step as it happens.",
+  "firstWhatHappens": "What happens",
+  "firstWelcome1": "Tell us what you’re buying or selling",
+  "firstWelcome1Body": "Or just say it to Ava.",
+  "firstWelcome2": "The buyer pays into Cleer",
+  "firstWelcome2Body": "Nobody is paid yet. Both of you can see it.",
+  "firstWelcome3": "It’s delivered, checked, then paid",
+  "firstWelcome3Body": "You confirm, and the seller gets the money.",
+  "firstCoveredTitle": "Your first deal is covered",
+  "firstCoveredLine": "If it goes wrong, a person decides within {hours} hours.",
+  "@firstCoveredLine": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "firstStartMyFirst": "Start my first deal",
+  "firstLookAround": "Look around first",
+  "firstCoveredHead": "If your first deal goes wrong, a person decides within {hours} hours",
+  "@firstCoveredHead": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "firstCovered": "Covered",
+  "firstCovered1": "It never arrives: you are refunded",
+  "firstCovered2": "It’s not what was agreed: money stays held while a person decides",
+  "firstCovered3": "The seller stops replying: Cleer decides without them",
+  "firstNotCovered": "Not covered",
+  "firstNotCovered1": "Money you paid outside Cleer",
+  "firstNotCovered2": "A problem reported after the money was released",
+  "firstNotCovered3": "You gave your delivery code before checking the item",
+  "firstIfWrong": "If something goes wrong",
+  "firstWrong1": "Tap “Report a problem” on the deal",
+  "firstWrong1Body": "Before you release the money.",
+  "firstWrong2": "Send photos",
+  "firstWrong2Body": "Yours and the seller’s are compared.",
+  "firstWrong3": "A person decides within {hours} hours",
+  "@firstWrong3": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "firstWrong3Body": "The seller has {hours} hours to answer first.",
+  "@firstWrong3Body": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "firstKindTitle": "What are you doing?",
+  "firstKindSub": "Pick the one closest to it. Cleer sets up the right protection for you.",
+  "firstKindItem": "Buying or selling an item",
+  "firstKindItemSub": "Held until it arrives and is checked",
+  "firstKindService": "Booking a service",
+  "firstKindServiceSub": "Haircut, make-up, repairs · small deposit, paid when done",
+  "firstKindMade": "Ordering something made for me",
+  "firstKindMadeSub": "Cake, clothes, furniture · deposit now, balance on collection",
+  "firstKindEvent": "A party or event",
+  "firstKindEventSub": "Owambe food, DJ, hall, canopy · paid in parts with clear cancel dates",
+  "firstKindStages": "A job in stages",
+  "firstKindStagesSub": "Building, design, repairs · each stage paid when approved",
+  "firstKindAbroad": "Buying from abroad",
+  "firstKindAbroadSub": "Shipped to you, or checked by family in Nigeria",
+  "firstKindReceiver": "Someone else will receive it",
+  "firstKindReceiverSub": "They check it; you keep control of the money",
+  "firstKindAva": "Not sure? Tell Ava what you’re doing and she picks for you."
 }

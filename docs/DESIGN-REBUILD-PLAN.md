@@ -23,6 +23,15 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ## Done
 
+- **First deal: how it works, welcome, what is covered, what are you doing** (design `1796762494-ca24`; `lib/ui/first_deal/first_deal_screens.dart`):
+  - *How it works*: the hold strip, the four steps, and rows to the guarantee, where the money is, fees and deadlines, the first-deal welcome and Cleer in numbers. Home's "How it works" opens it.
+  - *First deal welcome*: three steps and "Your first deal is covered". Opened from a card on Home for someone with no deals yet, and from How it works. The design opens it straight after sign-up; the app goes to Home first, where the card is the first thing under the quick actions.
+  - *What is covered*: what Cleer does today, by decision. No first-deal cover amount; "a person decides within 72 hours" and "the seller has 48 hours to answer first" come from `CleerRules`. The general guarantee keeps its own page and is linked.
+  - *What are you doing?*: item (asks buying or selling), service, made to order, party or event, job in stages, buying from abroad, someone else receives. Each opens the existing set-up for that kind of deal. "Tell Ava" opens Support.
+  - *Cleer in numbers* was already built with real totals and no reviews (`trust_more_screens.dart`), as decided.
+  - Abroad: "Buying from abroad" and "Someone else will receive it" (a deal with the receiver in Nigeria) are both on the list; nothing on these pages assumes a Nigerian number.
+  - Still to build in this group: the guided deal page for a first deal (with "Ask Cleer Support", no named person), "First deal done" (with the real invite reward), and Home's additions for returning users.
+  - Tests: `test/first_deal_test.dart`.
 - **ID from day one, the shared-phone second check, the duplicate account page and number recovery** (design `1796753757-2ba7`, then `1796758649-d735`):
   - *ID from day one*: in production a phone-only account can transact nothing until its ID is verified. The `testing` branch and sandboxes keep the ₦50,000 allowance, and can rehearse the production rule with `ID_REQUIRED_FROM_DAY_ONE=true` (`shared/business-env.ts`, `shared/limits.ts`). The app reads the allowance from the server and never quotes one itself; with none it says “Verify your ID to start” on Home, Profile, the limit sheet and Verify ID. Sign-up is unchanged (phone, code, password, done); the first thing Home asks for is the ID. Design: the limit sheet, the NIN ladder and the abroad notice now show the production wording.
   - *Second check on a shared phone* (`ui/common/money_move_gate.dart`, `domain/services/money_check.dart`): “Ask again before money moves” is a real switch. When on, the payment page, adding a payout bank and removing one first ask for the phone's fingerprint or face, or the account password, which the server checks (`client-write` `confirmIdentity`). Releasing is not on the switch: it always needs the password. Two new design screens, *Confirm it’s you* and its password prompt.
@@ -74,14 +83,14 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ### 1 · Getting started
 
-25 in code, 11 partly, 11 new.
+30 in code, 10 partly, 7 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
 | Splash | Splash | Partly in code | — |
 | Main | Onboarding | In code | `onboarding/widgets/onboarding_carousel.dart` |
 | Referral-Landing | Referral link landing | Partly in code | — |
-| First-5-Proof | First deal · proof it is real | New | — |
+| First-5-Proof | First deal · proof it is real | In code | `trust/trust_more_screens.dart` |
 | Where-Money | Where your money is | In code | `trust/trust_screens.dart` |
 | Signup-1-Phone | Create account | In code | `auth/create_account/widgets/create_account_form.dart` |
 | Signup-2-Code | Verify Phone Number | In code | `auth/verify_phone_number/widgets/verify_phone_number_screen.dart` |
@@ -117,13 +126,13 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 | Edge-ID-Takeover | Account locked for safety | New | — |
 | Email-Add | Add email | In code | `auth/forgot_password/widgets/request_code_step.dart` |
 | Email-Verify | Verify email | Partly in code | — |
-| First-1-Welcome | First deal · welcome | New | — |
+| First-1-Welcome | First deal · welcome | In code | `first_deal/first_deal_screens.dart` |
 | Home | Home | In code | `home/home/widgets/quick_actions_section.dart` |
-| How-It-Works | How Cleer works | Partly in code | — |
+| How-It-Works | How Cleer works | In code | `first_deal/first_deal_screens.dart` |
 | Back-1-Home | Come back · what Home adds | New | — |
-| Deal-Kind | Start · what kind of deal | New | — |
+| Deal-Kind | Start · what kind of deal | In code | `first_deal/first_deal_screens.dart` |
 | First-2-Guide | First deal · guided step by step | Partly in code | — |
-| First-3-Covered | First deal · what is covered | New | — |
+| First-3-Covered | First deal · what is covered | In code | `first_deal/first_deal_screens.dart` |
 | First-4-Done | First deal · done | New | — |
 
 ### 2 · Buyer journey
