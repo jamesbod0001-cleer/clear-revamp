@@ -1277,7 +1277,7 @@ async function selectQuote(sub: string, agreementId: string, p: any) {
     }
     // Declining sends the choice back to the seller. Twice is enough to find a price; after that the buyer cancels (free).
     const declining = !!agreement.acceptedAt && toKobo(agreement.deliveryFee ?? 0) > 0;
-    if (declining && !await withinRateLimit(`delivery-decline:${agreement.id}`, sub, DECLINE_LIMIT, 7 * 86_400)) {
+    if (declining && !await withinRateLimit(`delivery-decline:${agreement.id}`, sub, DECLINE_LIMIT, 30 * 86_400)) {
       fail('DECLINE_LIMIT', 'You’ve declined the delivery price twice on this deal. Pay the total shown, or cancel the deal at no cost.');
     }
     // The seller gets a day to answer, so the deal doesn't run out while they choose again.

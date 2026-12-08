@@ -6098,5 +6098,11 @@
   "riderPhoneInvalid": "Ku duba lambar wayar mahayin, kamar 0803 123 4567.",
   "busDriverPhoneInvalid": "Ku duba lambar wayar direban, kamar 0803 123 4567.",
   "busAgentPhoneInvalid": "Ku duba lambar wayar wakilin tasha, kamar 0803 123 4567.",
-  "pricesExpiredGetAgain": "Waɗannan farashin sun wuce minti 30. Ku sake neman farashi."
+  "pricesExpiredGetAgain": "Waɗannan farashin sun wuce minti 30. Ku sake neman farashi.",
+  "checkTotalTitle": "Mai sayarwa ya karɓa. Ku duba jimilla",
+  "agreeAndPay": "Ku yarda ku biya {p0}",
+  "declineDeliveryPrice": "Ku ƙi farashin kai kaya",
+  "declineDeliveryTitle": "Ku ƙi wannan farashin kai kaya?",
+  "declineDeliveryBody": "Za a nemi mai sayarwa ya zaɓi hanyar kai kaya mai rahusa. Ba zai ci ku komai ba. Kuna iya yin haka sau biyu a ciniki ɗaya.",
+  "declineDeliverySent": "An mayar wa mai sayarwa don ya sake zaɓar hanyar kai kaya."
 }

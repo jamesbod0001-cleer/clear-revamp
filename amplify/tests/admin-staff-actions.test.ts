@@ -334,3 +334,86 @@ test('a name that came from an ID check changes only after a second admin approv
   const saved = db.table('User').get('cust')!;
   assert.deepEqual([saved.firstName, saved.lastName, saved.legalFirstName, saved.legalLastName, saved.nameLocked, saved.kycTier], ['Adeola', "O'Brien-Adegbaju", 'Adeola', "O'Brien-Adegbaju", true, 'NIN']);
 });
+
+// ---- No debts (owner, 8 Dec 2026): old seller debts are written off by staff, never taken from a payout.
+
+const oldDebt = (extra: Record<string, unknown> = {}) => db.seed('FeeRecovery', { id: 'FEE-old-deal', sellerId: 'seller', sellerIds: ['seller'], agreementId: 'old-deal', amount: 400, reason: 'SELLER_CANCEL', status: 'OPEN', ...extra });
+
+test('writing off an old seller debt needs a reason and a second admin, then marks it waived with who did it and an audit record', async () => {
+  oldDebt();
+  const noReason = (reason: unknown) => (handler as any)({ identity: { sub: 'staff', groups: ['SUPER_ADMIN'], claims: { jti: 'session' } }, arguments: { action: 'debt.writeOff', payload: JSON.stringify({ id: 'FEE-old-deal' }), reason } });
+  for (const reason of [undefined, '', '   ']) await assert.rejects(noReason(reason), /REASON_REQUIRED/);
+  assert.equal(db.rows('ApprovalRequest').length, 0);
+  await assert.rejects(act('debt.writeOff', 'SUPPORT_AGENT', { id: 'FEE-old-deal' }), /FORBIDDEN/);
+
+  // Asked alone, even by a super admin, nothing changes: it waits for a second admin.
+  const asked = await act('debt.writeOff', 'SUPER_ADMIN', { id: 'FEE-old-deal' });
+  assert.deepEqual([asked.ok, asked.message], [false, 'Requires a second admin. Sent for approval.']);
+  const request = db.table('ApprovalRequest').get(asked.pendingApprovalId)!;
+  assert.deepEqual([request.action, request.status, request.requestedById, JSON.parse(request.payload)], ['debt.writeOff', 'PENDING', 'staff', { id: 'FEE-old-deal' }]);
+  assert.deepEqual([db.table('FeeRecovery').get('FEE-old-deal')!.status, db.table('FeeRecovery').get('FEE-old-deal')!.waivedById], ['OPEN', undefined]);
+  assert.equal(db.rows('AdminAuditLog').filter(r => r.action === 'debt.writeOff').length, 0);
+  // The requester cannot carry it out before it is approved.
+  await assert.rejects(act('approval.execute', 'SUPER_ADMIN', { id: asked.pendingApprovalId }), /NOT_APPROVED/);
+  assert.equal(db.table('FeeRecovery').get('FEE-old-deal')!.status, 'OPEN');
+
+  await act('approval.decide', 'SUPER_ADMIN', { id: asked.pendingApprovalId, approve: true }, 'boss');
+  const done = await act('approval.execute', 'SUPER_ADMIN', { id: asked.pendingApprovalId });
+  assert.deepEqual([done.ok, done.message], [true, 'Debt written off.']);
+  const row = db.table('FeeRecovery').get('FEE-old-deal')!;
+  assert.deepEqual([row.status, row.waivedById, row.amount, row.recoveredOnPayoutId], ['WAIVED', 'staff', 400, undefined]);
+  const logs = db.rows('AdminAuditLog').filter(r => r.action === 'debt.writeOff');
+  assert.equal(logs.length, 1);
+  const [log] = logs;
+  assert.deepEqual([log.actorId, log.targetType, log.targetId, log.sensitive, log.reason], ['staff', 'FeeRecovery', 'FEE-old-deal', true, 'Checked with the customer']);
+  assert.deepEqual(JSON.parse(log.before), { status: 'OPEN', amount: 400, sellerId: 'seller', agreementId: 'old-deal', reason: 'SELLER_CANCEL' });
+  assert.deepEqual(JSON.parse(log.after), { status: 'WAIVED' });
+  // The approval is used up: the same request cannot write anything off again.
+  await assert.rejects(act('approval.execute', 'SUPER_ADMIN', { id: asked.pendingApprovalId }), /NOT_APPROVED/);
+});
+
+test('only an open debt can be written off: one already taken from a payout, or already waived, stays as it is', async () => {
+  for (const before of [{ status: 'RECOVERED', recoveredOnAgreementId: 'later-deal', recoveredOnPayoutId: 'AGREEMENT:later-deal' }, { status: 'WAIVED', waivedById: 'boss' }]) {
+    db.tables.get('ApprovalRequest')?.clear();
+    oldDebt(before);
+    await assert.rejects(actWithApproval('debt.writeOff', 'SUPER_ADMIN', { id: 'FEE-old-deal' }), /NOT_OPEN\|This debt is no longer open\./, before.status);
+    const row = db.table('FeeRecovery').get('FEE-old-deal')!;
+    assert.deepEqual([row.status, row.waivedById, row.recoveredOnPayoutId], [before.status, (before as any).waivedById, (before as any).recoveredOnPayoutId]);
+  }
+  await assert.rejects(actWithApproval('debt.writeOff', 'SUPER_ADMIN', { id: 'no-such-debt' }), /NOT_FOUND/);
+  assert.equal(db.rows('AdminAuditLog').filter(r => r.action === 'debt.writeOff').length, 0);
+});
+
+test('a debt that stops being open between the check and the write is not written off', async () => {
+  oldDebt();
+  const asked = await act('debt.writeOff', 'SUPER_ADMIN', { id: 'FEE-old-deal' });
+  await act('approval.decide', 'SUPER_ADMIN', { id: asked.pendingApprovalId, approve: true }, 'boss');
+  // The row reads as open, but the conditional write finds it already changed.
+  const realGraphql = (client as any).graphql;
+  (client as any).graphql = async (args: any) => {
+    if (/WriteOffDebt/.test(args.query)) db.seed('FeeRecovery', { ...db.table('FeeRecovery').get('FEE-old-deal')!, status: 'RECOVERED', recoveredOnPayoutId: 'AGREEMENT:later-deal' });
+    return realGraphql(args);
+  };
+  try { await assert.rejects(act('approval.execute', 'SUPER_ADMIN', { id: asked.pendingApprovalId }), /CHANGED\|This debt just changed\. Refresh and try again\./); }
+  finally { (client as any).graphql = realGraphql; }
+  const row = db.table('FeeRecovery').get('FEE-old-deal')!;
+  assert.deepEqual([row.status, row.waivedById], ['RECOVERED', undefined]);
+});
+
+test('the retired fee waiver points staff to the write-off and changes nothing', async () => {
+  oldDebt();
+  db.seed('StaffMember', { ...db.table('StaffMember').get('staff')!, refundLimit: 1_000_000 });
+  await assert.rejects(act('fee.waive', 'FINANCE_OPS', { id: 'FEE-old-deal' }), /NOT_ALLOWED\|Use “Write off” on the old seller debts list instead\./);
+  assert.equal(db.table('FeeRecovery').get('FEE-old-deal')!.status, 'OPEN');
+});
+
+test('a staff refund no longer carries a choice about the payment fee', async () => {
+  db.seed('Agreement', { id: 'deal', status: 'IN_PROGRESS', amount: 5000, senderId: 'buyer', recipientId: 'seller', adminFeeToBuyer: true, adminRecoverFee: true });
+  db.seed('StaffMember', { ...db.table('StaffMember').get('staff')!, refundLimit: 1_000_000 });
+  const done = await act('refund.issue', 'FINANCE_OPS', { agreementId: 'deal', reason: 'ADMIN', feeToBuyer: true, recoverFromSeller: true });
+  assert.equal(done.ok, true);
+  const a = db.table('Agreement').get('deal')!;
+  assert.deepEqual([a.status, a.cancelReason, a.statusReason, a.adminFeeToBuyer, a.adminRecoverFee], ['CANCELLED', 'ADMIN', 'CANCEL:ADMIN', null, null]);
+  assert.deepEqual(JSON.parse(db.rows('AdminAuditLog').find(r => r.action === 'refund.issue')!.after), { reason: 'ADMIN' });
+  assert.equal(db.rows('FeeRecovery').length, 0);
+});

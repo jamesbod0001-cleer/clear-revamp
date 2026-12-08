@@ -6098,5 +6098,11 @@
   "riderPhoneInvalid": "Lelee nọmba ekwentị onye ọkada, dịka 0803 123 4567.",
   "busDriverPhoneInvalid": "Lelee nọmba ekwentị onye ọkwọ ụgbọala, dịka 0803 123 4567.",
   "busAgentPhoneInvalid": "Lelee nọmba ekwentị onye nnọchi anya ọdụ ụgbọala, dịka 0803 123 4567.",
-  "pricesExpiredGetAgain": "Ọnụ ahịa ndị a agafeela nkeji 30. Nweta ọnụ ahịa ọzọ."
+  "pricesExpiredGetAgain": "Ọnụ ahịa ndị a agafeela nkeji 30. Nweta ọnụ ahịa ọzọ.",
+  "checkTotalTitle": "Onye na-ere anabatala. Lelee mkpokọta",
+  "agreeAndPay": "Kwenye ma kwụọ {p0}",
+  "declineDeliveryPrice": "Jụ ọnụahịa nnyefe",
+  "declineDeliveryTitle": "Ị ga-ajụ ọnụahịa nnyefe a?",
+  "declineDeliveryBody": "A ga-arịọ onye na-ere ka ọ họrọ ụzọ nnyefe dị ọnụ ala karịa. Ọ gaghị efu gị ihe ọ bụla. I nwere ike ime nke a ugboro abụọ n’otu azụmahịa.",
+  "declineDeliverySent": "E zighachiri ya onye na-ere ka ọ họrọ nnyefe ọzọ."
 }

@@ -316,5 +316,11 @@
   "riderPhoneInvalid": "Check the rider phone number, like 0803 123 4567.",
   "busDriverPhoneInvalid": "Check the driver phone number, like 0803 123 4567.",
   "busAgentPhoneInvalid": "Check the park agent phone number, like 0803 123 4567.",
-  "pricesExpiredGetAgain": "These prices don pass 30 minutes. Get prices again."
+  "pricesExpiredGetAgain": "These prices don pass 30 minutes. Get prices again.",
+  "checkTotalTitle": "Seller don accept. Check the total",
+  "agreeAndPay": "Agree and pay {p0}",
+  "declineDeliveryPrice": "No gree for delivery price",
+  "declineDeliveryTitle": "You no gree for this delivery price?",
+  "declineDeliveryBody": "We go ask the seller make dem choose cheaper way to deliver. E no go cost you anything. You fit do am two times for one deal.",
+  "declineDeliverySent": "We don send am back to the seller make dem choose delivery again."
 }

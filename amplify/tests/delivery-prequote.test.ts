@@ -85,7 +85,7 @@ test('after the seller accepted the deal with courier delivery, the buyer cannot
   await call('selectQuote', { clear: true });
   const after = db.table('Agreement').get('a')!;
   assert.deepEqual([after.amount, after.deliveryFee ?? null, after.deliveryMethod ?? null], [20000, null, null]);
-  assert.ok(db.rows('Activity').some((r: any) => r.userId === 'seller' && r.heading === 'Courier delivery removed'), 'the seller is told');
+  assert.ok(db.rows('Activity').some((r: any) => r.userId === 'seller' && r.heading === 'Buyer declined the delivery price'), 'the seller is told');
 });
 
 test('a price cannot be used by someone else, for another quantity, after the pickup changes, when expired or when forged', async () => {

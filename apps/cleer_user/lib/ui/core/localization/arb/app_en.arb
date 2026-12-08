@@ -8661,5 +8661,12 @@
     }
   },
   "breakdownBankCharge": "Bank transfer charge",
-  "trustFeeBankCharge": "Bank transfer charge (taken from the seller’s payout)"
+  "trustFeeBankCharge": "Bank transfer charge (taken from the seller’s payout)",
+  "checkTotalTitle": "Seller accepted. Check the total",
+  "agreeAndPay": "Agree and pay {p0}",
+  "@agreeAndPay": {"placeholders": {"p0": {"type": "String"}}},
+  "declineDeliveryPrice": "Decline delivery price",
+  "declineDeliveryTitle": "Decline this delivery price?",
+  "declineDeliveryBody": "The seller will be asked to choose a cheaper way to deliver. It costs you nothing. You can do this twice on a deal.",
+  "declineDeliverySent": "Sent back to the seller to choose delivery again."
 }

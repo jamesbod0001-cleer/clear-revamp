@@ -6098,5 +6098,11 @@
   "riderPhoneInvalid": "Yẹ nọ́mbà fóònù ẹni tó ń gbé ẹrù wò, bíi 0803 123 4567.",
   "busDriverPhoneInvalid": "Yẹ nọ́mbà fóònù awakọ̀ wò, bíi 0803 123 4567.",
   "busAgentPhoneInvalid": "Yẹ nọ́mbà fóònù aṣojú gáréèjì wò, bíi 0803 123 4567.",
-  "pricesExpiredGetAgain": "Àwọn iye owó yìí ti ju ìṣẹ́jú 30 lọ. Tún gba iye owó."
+  "pricesExpiredGetAgain": "Àwọn iye owó yìí ti ju ìṣẹ́jú 30 lọ. Tún gba iye owó.",
+  "checkTotalTitle": "Olùtà ti gbà. Wo àpapọ̀ owó",
+  "agreeAndPay": "Gbà kí o sì san {p0}",
+  "declineDeliveryPrice": "Kọ iye owó ìfijíṣẹ́",
+  "declineDeliveryTitle": "Ṣé o fẹ́ kọ iye owó ìfijíṣẹ́ yìí?",
+  "declineDeliveryBody": "A máa béèrè lọ́wọ́ olùtà kí ó yan ọ̀nà ìfijíṣẹ́ tí kò wọ́n tó bẹ́ẹ̀. Kò ní ná ọ ní nǹkan kan. O lè ṣe èyí lẹ́ẹ̀mejì lórí ìdúnàádúrà kan.",
+  "declineDeliverySent": "A ti dá a padà sí olùtà kí ó tún yan ìfijíṣẹ́."
 }
