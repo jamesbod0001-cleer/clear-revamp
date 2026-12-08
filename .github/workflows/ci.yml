@@ -15,15 +15,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
-      # TEMPORARY, removed in the next commit: rebuilds the lockfile for the audit fix and prints the change, so it
-      # can be committed. The rest of this job then runs against the rebuilt lockfile.
-      - name: Rebuild the lockfile for the audit fix
-        run: |
-          npm install --package-lock-only --ignore-scripts
-          npm audit fix --package-lock-only --omit=dev || true
-          echo "=====LOCKDIFF-BEGIN====="
-          git diff package-lock.json | gzip -9 | base64 -w 4000
-          echo "=====LOCKDIFF-END====="
       - run: npm ci --ignore-scripts
       - run: npm run test:backend
       - run: node --test web_reference/tests/*.js
