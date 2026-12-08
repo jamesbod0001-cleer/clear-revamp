@@ -1,4 +1,3 @@
-import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show naira;
@@ -166,46 +165,4 @@ class FeesDeadlinesScreen extends HookWidget {
   }
 }
 
-/// Profile → Trust & safety → Make a complaint: Cleer first, then the regulators.
-class ComplaintScreen extends StatelessWidget {
-  const ComplaintScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final levels = [
-      ('1', tr.trustComplaintCleer, tr.trustComplaintCleerBody),
-      ('2', tr.trustComplaintEscalate, tr.trustComplaintEscalateBody),
-      ('3', tr.trustComplaintRegulator, tr.trustComplaintRegulatorBody),
-    ];
-    return _page(context, tr.trustMakeComplaint, [
-      KitBanner(tone: KitTone.good, icon: PhosphorIconsFill.lockSimple, text: tr.trustComplaintLocked),
-      const Gap(12),
-      for (final (num, t, d) in levels)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: KitCard(
-            padding: const EdgeInsets.all(12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
-                child: Text(num, style: context.typo.labelMedium.copyWith(color: AppColors.brandDeep, fontWeight: FontWeight.w700)),
-              ),
-              const Gap(12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
-                  Text(d, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.4)),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      const Gap(8),
-      KitPrimaryButton(label: tr.trustStartWithSupport, icon: PhosphorIconsBold.chatsCircle, navy: true, onPressed: () => HelpSupportRoute().push(context)),
-      const Gap(8),
-      Text(tr.trustComplaintRef, textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
-    ]);
-  }
-}
+// Make a complaint moved to complaint_screen.dart (a form that opens a staff case).

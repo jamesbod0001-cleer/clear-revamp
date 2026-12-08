@@ -39,6 +39,7 @@ import { nameMatchScore, NAME_MATCH_AUTO } from '../shared/name-match';
 import { bankNameToCheck } from '../shared/payout-name';
 import { computeTrust, refreshTrust } from '../shared/trust';
 import { createActivityRecord } from '../shared/activity.utils';
+import { fileComplaint, readComplaint } from '../shared/complaint';
 import { v6Action } from './v6-actions';
 import { answerPayer, parsePaymentIssue, paymentIssueView } from '../shared/payment-issue';
 
@@ -540,6 +541,15 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
         memberSince: u.createdAt ? String(u.createdAt).slice(0, 10) : null, verified: u.kycTier === 'NIN' || u.kycTier === 'BUSINESS', ...shownRating(u) });
     }
     // A payment that went wrong on this deal, as this person may see it (shared/payment-issue.ts).
+    // Profile → Make a complaint: a complaint about Cleer itself becomes a staff case with a number to keep.
+    case 'complaint': {
+      if (!(await withinRateLimit('complaint', sub, 5, 86400))) fail('TOO_MANY', 'You have sent several complaints today. We will reply to those first.');
+      let input;
+      try { input = readComplaint(p); } catch (e) { fail(String((e as Error).message), 'Choose what it is about and tell us what happened.'); }
+      const filed = await fileComplaint(client, sub, input!);
+      await createActivityRecord(client, sub, 'AGREEMENT', 'Complaint received', `Your complaint number is ${filed.reference}. A person at Cleer will reply in your support chat.`, filed.agreementId ?? undefined).catch(() => undefined);
+      return out({ reference: filed.reference });
+    }
     case 'paymentIssue': {
       const { data: ag } = await client.models.Agreement.get({ id: String(p.agreementId ?? '') });
       if (!ag || ![ag.senderId, ag.recipientId].includes(sub)) fail('NOT_FOUND');
