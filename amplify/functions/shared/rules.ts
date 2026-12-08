@@ -39,7 +39,10 @@ export const RULES = {
   // A forgotten password can be replaced with only a texted code, so that code is what a scammer asks a buyer for.
   // Money the buyer releases in this time after a reset is sent when the time is up, not after the usual cool-off.
   // Nothing else waits: payouts to a seller's own bank carry on (shared/password-reset-guard.ts).
-  security: { passwordResetReleaseWaitMs: 24 * H },
+  // newDeviceWindowMs: how long a device is "new" to an account (takeover-lock.ts). While an account is locked its
+  // payouts are held for takeoverPayoutHoldMs, or until it is unlocked. A locked-out person gets
+  // takeoverFaceTriesPerDay tries a day at proving who they are with their ID and a selfie.
+  security: { passwordResetReleaseWaitMs: 24 * H, newDeviceWindowMs: 24 * H, takeoverPayoutHoldMs: 30 * 24 * H, takeoverFaceTriesPerDay: 3 },
   // When a payment goes wrong (shared/payment-issue.ts). An underpaid transfer is held this long for the rest; a bank
   // debit that hasn't reached Cleer is watched this long before the bank is expected to reverse it; a buyer whose
   // card payment was reversed has this long to pay again. USSD sessions close after about this many seconds.

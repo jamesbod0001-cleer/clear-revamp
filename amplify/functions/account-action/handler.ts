@@ -9,6 +9,8 @@ import { caller, fail } from '../shared/auth.utils';
 import { resumeAccount } from '../shared/account-resume';
 import { recoverAccount } from '../shared/number-recovery';
 import { recordPasswordReset } from '../shared/password-reset-guard';
+import { confirmIdentity } from '../shared/release-auth';
+import { callerDeviceKey, confirmItWasMe, guardBankChange, lockStatus, secureAccount } from '../shared/takeover-lock';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -25,6 +27,10 @@ const OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS',
  *   resume      {}                       → ACTIVE
  *   close       {reason}                 → blocked while any agreement is open; CLOSED + signed out + disabled
  *   recoverAccount {}                    → moves the caller's older, ID-matched account onto this number (number-recovery.ts)
+ *   securityLock {}                      → whether the account is locked, and by which phone (takeover-lock.ts)
+ *   bankChangeGuard {}                   → asked before a payout bank is added or replaced; may lock the account
+ *   lockItWasMe {password}               → lifts the lock, from a phone the account has long used
+ *   lockSecure {password, newPassword}   → new password, every device signed out, the new phone forgotten
  */
 export const handler: Schema['accountAction']['functionHandler'] = async (event) => {
   const { sub } = caller(event);
@@ -110,6 +116,15 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       }
       return JSON.stringify(await recoverAccount(client, sub, { cognito, password: p.password, recordRecovery: id => recordPasswordReset(id) }));
     }
+    // Edge-ID-Takeover. The device is read from the caller's sign-in token, never from what the app sends.
+    case 'securityLock':
+      return JSON.stringify(await lockStatus(sub, callerDeviceKey(event)));
+    case 'bankChangeGuard':
+      return JSON.stringify(await guardBankChange(client, sub, callerDeviceKey(event), { cognito }));
+    case 'lockItWasMe':
+      return JSON.stringify(await confirmItWasMe(client, sub, callerDeviceKey(event), p, { cognito, checkPassword: (id, input) => confirmIdentity(id, input, cognito) }));
+    case 'lockSecure':
+      return JSON.stringify(await secureAccount(client, sub, callerDeviceKey(event), p, { cognito, checkPassword: (id, input) => confirmIdentity(id, input, cognito) }));
     default: fail('UNKNOWN_ACTION');
   }
 };

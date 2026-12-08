@@ -10,6 +10,8 @@ export const clientWrite = defineFunction({
   resourceGroupName: 'data',
   environment: {
     NUMBER_RECOVERY_ENABLED: process.env.NUMBER_RECOVERY_ENABLED ?? 'false',
+    // The account lock (shared/takeover-lock.ts). Off until it has been rehearsed on the testing deploy.
+    TAKEOVER_LOCK_ENABLED: process.env.TAKEOVER_LOCK_ENABLED ?? 'false',
     ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     FLW_PAYMENTS_READY: process.env.FLW_PAYMENTS_READY ?? 'false',
     // Checks the courier price a buyer chose, so it goes on the deal in the same write that creates it.

@@ -11,6 +11,7 @@ import { caller, fail } from '../shared/auth.utils';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { verifyIdentityRequest } from '../shared/identity-verification-flow';
 import { settleNumberMove } from '../shared/number-recovery';
+import { proveByFace } from '../shared/takeover-lock';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 
 const logger = new Logger({ serviceName: 'verify-identity' });
@@ -23,14 +24,19 @@ const cognito = new CognitoIdentityProviderClient({});
 
 export const handler: Schema['verifyIdentity']['functionHandler'] = async (event) => {
   const { sub } = caller(event);
+  const readSelfie = async (key: string) => {
+    const obj = await s3.send(new GetObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key }));
+    if (!obj.Body || (obj.ContentLength ?? 0) > 5 * 1024 * 1024) fail('IDENTITY_BAD_INPUT', 'Take a smaller, clear selfie and try again.');
+    return Buffer.from(await obj.Body.transformToByteArray());
+  };
+  // Someone locked out after a bank change from a new phone proves who they are with the account's own ID and a selfie.
+  if (event.arguments.purpose === 'UNLOCK') {
+    return proveByFace(client, sub, event.arguments, { pepper: env.NIN_PEPPER, previousPepper: process.env.NIN_PEPPER_PREVIOUS, readSelfie, provider: getIdentityProvider });
+  }
   const result = await verifyIdentityRequest(client, sub, event.arguments, {
     pepper: env.NIN_PEPPER,
     previousPepper: process.env.NIN_PEPPER_PREVIOUS,
-    readSelfie: async key => {
-      const obj = await s3.send(new GetObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key }));
-      if (!obj.Body || (obj.ContentLength ?? 0) > 5 * 1024 * 1024) fail('IDENTITY_BAD_INPUT', 'Take a smaller, clear selfie and try again.');
-      return Buffer.from(await obj.Body.transformToByteArray());
-    },
+    readSelfie,
     readOutcome: async id => (await db.send(new GetCommand({
       TableName: process.env.IDENTITY_VERIFICATION_TABLE_NAME!, Key: { id }, ConsistentRead: true,
     }))).Item,
