@@ -1,6 +1,43 @@
 // v6 · single source of truth for product rules.
 // Mirror: amplify/functions/shared/rules.ts and web/src/rules.js. Change all three together.
 
+/// A trust band for pay codes (RULES.payCodes.bands in rules.ts).
+enum PayCodeBand { atRisk, newAccount, building, good, excellent }
+
+class PayCodeBandRule {
+  const PayCodeBandRule(this.band, {required this.minTrust, required this.maxTrust, required this.maxPerBuyer, required this.photoAlways, required this.reviewAlways});
+  final PayCodeBand band;
+  final int minTrust, maxTrust;
+  /// The most one buyer can pay into a code: null = only the account limit; 0 = no pay codes.
+  final int? maxPerBuyer;
+  final bool photoAlways, reviewAlways;
+}
+
+/// How Cleer's fee is worked out on one deal.
+class FeePlan {
+  const FeePlan({required this.id, required this.rate, this.freeFirstDeals = 0, this.freeBelow = 0, this.cap, this.freePayouts = false});
+  final String id;
+  final double rate;
+  /// A seller's first deals at no fee.
+  final int freeFirstDeals;
+  /// Deals below this amount carry no fee (0 = none).
+  final int freeBelow;
+  /// The most the fee can be on one deal (null = no cap).
+  final int? cap;
+  /// Payouts to a bank carry no transfer charge; otherwise [CleerRules.payoutSendCost] applies.
+  final bool freePayouts;
+
+  /// The fee on a deal of [amount] for a seller who has completed [completedDeals] deals.
+  double feeFor(num amount, {int completedDeals = 0}) {
+    if (amount.isNaN || amount <= 0) return 0;
+    if (completedDeals < freeFirstDeals) return 0;
+    if (amount < freeBelow) return 0;
+    final fee = (amount * rate * 100).round() / 100;
+    final c = cap;
+    return c != null && fee > c ? c.toDouble() : fee;
+  }
+}
+
 /// Account tiers. Limits are lifetime account limits, not per transaction.
 enum KycTierRule { phone, id, business }
 
@@ -94,6 +131,43 @@ abstract final class CleerRules {
   static const int referralReward = 1000;
   static const int referralMinTransaction = 10000;
   static const int referralFriendDiscount = 500;
+
+  // Pay codes (Pay via Cleer button, QR and typed code). Examples for the risk team to set.
+  // Mirror: RULES.payCodes in amplify/functions/shared/rules.ts. Logic: config/pay_code_guard.dart.
+  static const int payCodePhotoAbove = 250000;
+  static const int payCodeReportsToPause = 3;
+  static const Duration payCodeProofCodeLife = Duration(minutes: 30);
+  static const Duration payCodeReviewTarget = Duration(hours: 1);
+  static const int payCodeReviewOpensHour = 8;
+  static const int payCodeReviewClosesHour = 20;
+  static const List<PayCodeBandRule> payCodeBands = [
+    PayCodeBandRule(PayCodeBand.atRisk, minTrust: 0, maxTrust: 39, maxPerBuyer: 0, photoAlways: false, reviewAlways: true),
+    PayCodeBandRule(PayCodeBand.newAccount, minTrust: 0, maxTrust: 100, maxPerBuyer: 50000, photoAlways: true, reviewAlways: true),
+    PayCodeBandRule(PayCodeBand.building, minTrust: 40, maxTrust: 59, maxPerBuyer: 150000, photoAlways: false, reviewAlways: true),
+    PayCodeBandRule(PayCodeBand.good, minTrust: 60, maxTrust: 79, maxPerBuyer: 500000, photoAlways: false, reviewAlways: false),
+    PayCodeBandRule(PayCodeBand.excellent, minTrust: 80, maxTrust: 100, maxPerBuyer: null, photoAlways: false, reviewAlways: false),
+  ];
+  static const List<String> payCodeSecondCheckWords = [
+    'iphone', 'samsung', 'phone', 'laptop', 'macbook', 'playstation', 'ps5', 'xbox', 'car', 'toyota', 'lexus', 'honda',
+    'generator', 'inverter', 'television', 'tv', 'camera', 'ipad', 'tablet',
+  ];
+  /// The most an open-amount payment link takes from one buyer (growth-action MAX_OPEN_LINK_AMOUNT).
+  static const int openLinkMaxAmount = 500000;
+
+  // Early payout at courier pickup (rules.ts RULES.earlyPayout). Example figures.
+  static const int earlyPayoutMinTrust = 80;
+  static const double earlyPayoutShare = 0.5;
+  static const int earlyPayoutCleanDisputeDays = 90;
+  static const int earlyPayoutCapDefault = 500000;
+  static const Map<String, int> earlyPayoutCapByLevel = {'GOLD': 1000000, 'PLATINUM': 2000000};
+
+  // Fee plans. The fee charged today is [currentFeePlan] (the flat [gatewayFeeRate], what the backend charges).
+  // [simpleFeePlanProposal] is the design's proposal, kept as data for the pricing decision; switching
+  // [activeFeePlan] changes what the app shows, and the backend (rules.ts fees) must change with it.
+  static const FeePlan currentFeePlan = FeePlan(id: 'flat', rate: gatewayFeeRate);
+  static const FeePlan simpleFeePlanProposal =
+      FeePlan(id: 'simple', rate: 0.015, freeFirstDeals: 5, freeBelow: 5000, cap: 5000, freePayouts: true);
+  static const FeePlan activeFeePlan = currentFeePlan;
 
   // Guarantee: the most Cleer repays on one deal when the buyer or seller followed the steps.
   static const int guaranteeCapPerDeal = 2000000;
