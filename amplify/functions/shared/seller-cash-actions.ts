@@ -2,7 +2,7 @@ import { fail } from './auth.utils';
 import { listAll } from './list-all';
 import { payoutNameVerdict, destinationName } from './payout-name';
 import { moneyComing, payoutFailure, sellerMayRetry } from './seller-cash';
-import { earlyPayoutCap, earlyPayoutPlan } from './pay-code-guard';
+import { earlyPayoutPlan } from './pay-code-guard';
 import { RULES } from './rules';
 
 export const SELLER_CASH_ACTIONS = ['moneyComing', 'payoutFailure', 'retryPayout', 'earlyPayoutStatus'] as const;
@@ -76,7 +76,7 @@ export async function sellerCashAction(client: any, me: any, sub: string, action
         trust: me.trustScore ?? null, level: me.level ?? null, lastLostDisputeAt: await lastLostDispute(client, sub, t), now: t,
         bookedInCleer: deal?.deliveryChoice === 'COURIER', amount: Number(deal?.amount ?? 0), outstanding: 0,
       });
-      return { trust: me.trustScore ?? null, level: me.level ?? null, cap: earlyPayoutCap(me.level), deal: deal ? { id: deal.id, title: deal.description ?? '', amount: deal.amount } : null, ...plan };
+      return { trust: me.trustScore ?? null, level: me.level ?? null, deal: deal ? { id: deal.id, title: deal.description ?? '', amount: deal.amount } : null, ...plan };
     }
   }
 }

@@ -10,7 +10,7 @@ const { bringProgress, newBuyers } = await import('../functions/shared/bring-buy
 const call = (action: string, payload: any, sub = 'seller') =>
   Promise.resolve(handler({ identity: { sub }, arguments: { action, payload: JSON.stringify(payload) } } as any, {} as any, () => {})).then(r => JSON.parse(r as string));
 const open = (params: any) =>
-  Promise.resolve(lookup({ arguments: { kind: 'bringOpened', params }, request: { headers: {} } } as any, {} as any, () => {})).then(r => JSON.parse(r as string));
+  Promise.resolve((lookup as any)({ arguments: { kind: 'bringOpened', params }, request: { headers: {} } } as any, {} as any, () => {})).then(r => JSON.parse(r as string));
 
 const deal = (id: string, senderId: string, extra: any = {}) => db.seed('Agreement', {
   id, recipientId: 'seller', senderId, participants: ['seller', senderId], amount: 15000, status: 'RELEASED', storefrontListingId: 'l1',
@@ -35,7 +35,7 @@ beforeEach(() => {
 test('progress counts a buyer whose account is new, and the rewards are counted but not switched on', () => {
   assert.deepEqual(bringProgress(7), { newBuyers: 7, milestone: 10, toward: 7, toNext: 3, milestones: 0, feeFreeEarned: 7, rewardsOpen: false });
   assert.equal(bringProgress(10).feeFreeEarned, 20);
-  const users = new Map([['amaka', db.table('User').get('amaka')], ['tobi', db.table('User').get('tobi')]]);
+  const users = new Map<string, any>([['amaka', db.table('User').get('amaka')], ['tobi', db.table('User').get('tobi')]]);
   assert.deepEqual(newBuyers(db.rows('Agreement'), users, 'seller').map(b => b.buyerId), ['amaka']);
 });
 

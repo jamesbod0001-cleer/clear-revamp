@@ -50,7 +50,7 @@ test('a verified new seller sends a live photo, staff approve it, and buyers can
   const told: string[] = [];
   await decidePayCode(db.client(), { id: 'staff', name: 'Staff' }, { linkId: link.id, decision: 'APPROVE' }, async (userId) => { told.push(userId); });
   assert.deepEqual(told, ['seller']);
-  assert.equal(db.table('PaymentLink').get(link.id).guardState, 'LIVE');
+  assert.equal(db.table('PaymentLink').get(link.id)!.guardState, 'LIVE');
   const deal = await call('createAgreementFromLink', { linkId: link.id, channel: 'VIDEO' });
   assert.equal(deal.paymentLinkChannel, 'VIDEO');
   await assert.rejects(decidePayCode(db.client(), { id: 'staff', name: 'Staff' }, { linkId: link.id, decision: 'REJECT' }, async () => {}), /ALREADY_DECIDED/);
@@ -79,7 +79,7 @@ test('a seller sees why a payout failed, and may ask for another try once the au
   assert.equal(f.mayRetry, true);
   await assert.rejects(call('payoutFailure', { agreementId: 'g' }, 'buyer'), /NOT_FOUND/);
   assert.deepEqual(await call('retryPayout', { agreementId: 'g' }, 'seller'), { retrying: true });
-  const a = db.table('Agreement').get('g');
+  const a = db.table('Agreement').get('g')!;
   assert.equal(a.payoutHold, false);
   assert.equal(a.payoutAttemptsBase, 3);
   await assert.rejects(call('retryPayout', { agreementId: 'g' }, 'seller'), /NOT_FAILED|STILL_TRYING|TOO_SOON/);
