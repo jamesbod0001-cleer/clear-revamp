@@ -12,7 +12,6 @@ import 'package:cleer/ui/kyc/widgets/verify_identity_screen.dart';
 import 'package:cleer/ui/splash/widgets/splash_screen.dart';
 import 'package:cleer/ui/trust/trust_screens.dart';
 import 'package:cleer_core/cleer_core.dart';
-import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

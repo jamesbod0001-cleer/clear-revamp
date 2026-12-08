@@ -153,7 +153,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Send code'));
+      // The consent step's own button carries the same words as the one behind it.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Send code'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(auth.resets.single, '+2348012345678');
