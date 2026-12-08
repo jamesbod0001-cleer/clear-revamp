@@ -119,8 +119,8 @@ void main() {
       final third = find.byKey(const Key('covered-step-3'));
       expect(find.descendant(of: third, matching: find.text('A person decides within ${CleerRules.disputeDecision.inHours} hours')), findsOneWidget);
       expect(find.descendant(of: third, matching: find.text('The seller has ${CleerRules.disputeResponse.inHours} hours to answer first.')), findsOneWidget);
-      // Nothing from the design's example promise: no first-deal amount, no 48-hour fix, no "you can call them".
-      for (final gone in ['₦100,000', '48 hours', 'call them', 'in full']) {
+      // Nothing from the design's example promise: no first-deal amount, no fix "within 48 hours", no "you can call them".
+      for (final gone in ['₦100,000', 'within 48 hours', 'call them', 'in full']) {
         expect(find.textContaining(gone), findsNothing, reason: gone);
       }
       expect(tester.takeException(), isNull);
