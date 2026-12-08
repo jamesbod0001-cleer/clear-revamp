@@ -1079,7 +1079,7 @@ class _Blocked extends StatelessWidget {
         // A failed match changes nothing on the account; say so before they try again.
         if (kind == _Block.noMatch) ...[
           const Gap(20),
-          KitNote(key: const Key('id-nothing-changed'), text: tr.idNothingChanged),
+          KitNote(key: const Key('id-nothing-changed'), text: tr.idNothingChanged, icon: PhosphorIconsFill.lockSimple),
         ],
         const Spacer(),
         SizedBox(

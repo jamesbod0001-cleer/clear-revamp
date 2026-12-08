@@ -9182,7 +9182,7 @@
   },
   "otpLateWhatsApp": "Send it on WhatsApp",
   "otpLateSameNumber": "To the same number",
-  "otpLateDnd": "Do Not Disturb (DND) can block our texts. Text {keyword} to {shortcode} on your line to let them through, or use WhatsApp.",
+  "otpLateDnd": "Do Not Disturb (DND) can block our texts. Text {keyword} to {shortcode} on your line to let them through. It can take up to a day, so pick another way above for now.",
   "@otpLateDnd": {
     "placeholders": {
       "keyword": {
@@ -9193,7 +9193,7 @@
       }
     }
   },
-  "otpLateDndNoWhatsApp": "Do Not Disturb (DND) can block our texts. Text {keyword} to {shortcode} on your line to let them through.",
+  "otpLateDndNoWhatsApp": "Do Not Disturb (DND) can block our texts. Text {keyword} to {shortcode} on your line to let them through. It can take up to a day.",
   "@otpLateDndNoWhatsApp": {
     "placeholders": {
       "keyword": {
@@ -9233,5 +9233,55 @@
   },
   "emailVerifyCheckSpam": "Didn’t get it? Check spam.",
   "emailVerifySendNew": "Send a new code",
-  "changeEmail": "Change email"
+  "changeEmail": "Change email",
+  "otpLateOnNetwork": "{network} · {number}",
+  "@otpLateOnNetwork": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLateCall": "Call me and read it out",
+  "otpLateCallSub": "To the same number, in English",
+  "otpCallComing": "We’re calling you now. Enter the code you hear.",
+  "otpLateDndNetwork": "Do Not Disturb (DND) can block our texts. On {network}, text {keyword} to {shortcode} to let them through. It can take up to a day, so pick another way above for now.",
+  "@otpLateDndNetwork": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "keyword": {
+        "type": "String"
+      },
+      "shortcode": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLateDndNetworkOnly": "Do Not Disturb (DND) can block our texts. On {network}, text {keyword} to {shortcode} to let them through. It can take up to a day.",
+  "@otpLateDndNetworkOnly": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "keyword": {
+        "type": "String"
+      },
+      "shortcode": {
+        "type": "String"
+      }
+    }
+  },
+  "forgotPasswordReleaseNote": "For your safety, money you release in the {hours} hours after a password reset is sent once that time has passed. Money in your deals stays held, and payouts to your bank are not paused.",
+  "@forgotPasswordReleaseNote": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  }
 }

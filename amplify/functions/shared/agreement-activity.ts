@@ -53,10 +53,12 @@ export function releaseNotices(newItem: any, oldItem: any, nowMs: number): { buy
 }
 
 /** A milestone moved to PROCESSING_RELEASE. Auto-release writes its own messages; only the buyer's approval has the cool-off. */
-export function milestoneReleaseNotices(newItem: any, milestoneName: string): { buyer: Notice; seller: Notice } | null {
+export function milestoneReleaseNotices(newItem: any, milestoneName: string, nowMs?: number): { buyer: Notice; seller: Notice } | null {
   if (newItem?.lastUpdatedBy === 'AUTO_RELEASE') return null;
   if (newItem?.senderId && newItem.lastUpdatedBy === newItem.senderId) {
-    const when = `Funds will be released in ${about(BUYER_RELEASE_COOL_OFF_MS)}.`;
+    // The stored time when it is later than the usual cool-off (a release soon after a password reset).
+    const left = nowMs === undefined ? NaN : Date.parse(newItem?.releaseEligibleAt ?? '') - nowMs;
+    const when = `Funds will be released in ${about(Number.isFinite(left) && left > BUYER_RELEASE_COOL_OFF_MS ? left : BUYER_RELEASE_COOL_OFF_MS)}.`;
     return { buyer: { heading: 'Release Initiated', text: `You approved payment for ${milestoneName}. ${when}` },
       seller: { heading: 'Payment Approved', text: `The client approved ${milestoneName}! ${when}` } };
   }

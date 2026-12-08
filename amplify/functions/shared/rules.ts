@@ -30,6 +30,10 @@ export const RULES = {
   },
   // After the buyer's own release, the payout waits this long so a mistake can still be reported.
   release: { coolOffMs: 2 * H, extraCheckMs: 24 * H },
+  // A forgotten password can be replaced with only a texted code, so that code is what a scammer asks a buyer for.
+  // Money the buyer releases in this time after a reset is sent when the time is up, not after the usual cool-off.
+  // Nothing else waits: payouts to a seller's own bank carry on (shared/password-reset-guard.ts).
+  security: { passwordResetReleaseWaitMs: 24 * H },
   delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7 },
   // A parcel shipped abroad takes longer to arrive and clear customs than one inside Nigeria.
   international: {

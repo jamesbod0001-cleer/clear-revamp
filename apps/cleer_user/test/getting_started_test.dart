@@ -37,20 +37,25 @@ class _Profile extends UserProfile {
 
 final _online = connectionStatusProvider.overrideWith((ref) => Stream.value(AppConnectionStatus.connected));
 
-/// Sample sign-up: a Nigerian number, masked the way the code screen shows it.
+/// Sample sign-ups: the number as typed, and the masked form the sign-in service hands back.
+const _mtnNumber = '+2348031234567';
+const _gloNumber = '+2348051234567';
+const _unknownRangeNumber = '+2348041234567';
+const _ukNumber = '+447700900123';
 const _destination = '+234***4567';
 
 /// What the code screen's resend row was asked to do.
 class _Sends {
-  int texts = 0, whatsApps = 0, numberChanges = 0;
+  int texts = 0, whatsApps = 0, calls = 0, numberChanges = 0;
 }
 
 Future<_Sends> _pumpResendRow(
   WidgetTester tester, {
   int seconds = 45,
   bool whatsApp = true,
+  bool call = false,
   bool texted = true,
-  bool nigerian = true,
+  String phoneNumber = _mtnNumber,
 }) async {
   final sends = _Sends();
   await pumpScreen(
@@ -63,8 +68,9 @@ Future<_Sends> _pumpResendRow(
           requiresSmsConsent: false,
           onResendSms: () async => sends.texts++,
           onSendWhatsApp: whatsApp ? () async => sends.whatsApps++ : null,
+          onCallMe: call ? () async => sends.calls++ : null,
           lateCodeDestination: texted ? _destination : null,
-          showDndNote: nigerian,
+          phoneNumber: texted ? phoneNumber : null,
           onChangeNumber: () => sends.numberChanges++,
         ),
       ),
@@ -90,6 +96,8 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
       // Still checking the sign-in, so nothing to act on yet.
       expect(find.text(tr.tryAgain), findsNothing);
+      // The design draws no spinner here.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -151,20 +159,57 @@ void main() {
     });
 
     testWidgets('opens with every way to get the code and both notes', (tester) async {
-      await _pumpResendRow(tester);
+      await _pumpResendRow(tester, call: true);
       await _openLateCode(tester);
       expect(find.text('Texts can be slow on some networks. Pick another way: the newest code is the one that works.'), findsOneWidget);
       expect(find.text('Text me again'), findsOneWidget);
-      expect(find.textContaining('$_destination · wait 0:'), findsOneWidget);
+      // The network is read from the number, and the number is shown with its middle hidden.
+      expect(find.textContaining('MTN · 0803 ••• 4567 · wait 0:'), findsOneWidget);
       expect(find.text('Send it on WhatsApp'), findsOneWidget);
       expect(find.text('To the same number'), findsOneWidget);
+      expect(find.text('Call me and read it out'), findsOneWidget);
+      expect(find.text('To the same number, in English'), findsOneWidget);
       expect(
-        find.text('Do Not Disturb (DND) can block our texts. Text ${CleerRules.dndAllowKeyword} to ${CleerRules.dndShortcode} on your line to let them through, or use WhatsApp.'),
+        find.text('Do Not Disturb (DND) can block our texts. On MTN, text ALLOW to ${CleerRules.dndShortcode} to let them through. It can take up to a day, so pick another way above for now.'),
         findsOneWidget,
       );
       expect(find.text('Never share this code. Cleer staff will not ask for it.'), findsOneWidget);
       expect(find.text('Change phone number'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('each network gets its own words for lifting DND', (tester) async {
+      await _pumpResendRow(tester, phoneNumber: _gloNumber);
+      await _openLateCode(tester);
+      expect(find.textContaining('Glo · 0805 ••• 4567'), findsOneWidget);
+      expect(find.textContaining('On Glo, text CANCEL to 2442'), findsOneWidget);
+      expect(find.textContaining('ALLOW'), findsNothing);
+    });
+
+    testWidgets('a Nigerian number on a range we do not know gets the regulator\'s keyword and no network name', (tester) async {
+      await _pumpResendRow(tester, phoneNumber: _unknownRangeNumber);
+      await _openLateCode(tester);
+      expect(find.textContaining('0804 ••• 4567 · wait 0:'), findsOneWidget);
+      expect(find.textContaining(' · 0804'), findsNothing, reason: 'no network in front of the number');
+      expect(find.textContaining('Text ${CleerRules.dndAllowKeyword} to 2442 on your line'), findsOneWidget);
+    });
+
+    testWidgets('call me places one call and returns to the code screen', (tester) async {
+      final sends = await _pumpResendRow(tester, call: true);
+      await _openLateCode(tester);
+      await tester.tap(find.byKey(const Key('late-code-call')));
+      await settle(tester);
+      expect(sends.calls, 1);
+      expect(sends.texts + sends.whatsApps, 0);
+      expect(find.text(tr.otpLateTitle), findsNothing);
+      expect(find.textContaining('Resend code in'), findsOneWidget, reason: 'the wait starts again');
+    });
+
+    testWidgets('where calls are not switched on, the row is not offered', (tester) async {
+      await _pumpResendRow(tester);
+      await _openLateCode(tester);
+      expect(find.byKey(const Key('late-code-call')), findsNothing);
+      expect(find.text('Call me and read it out'), findsNothing);
     });
 
     testWidgets('another text cannot go out until the wait is over', (tester) async {
@@ -178,7 +223,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await settle(tester);
       // The wait is gone from the line under "Text me again".
-      expect(find.text(_destination), findsOneWidget);
+      expect(find.text('MTN · 0803 ••• 4567'), findsOneWidget);
       await tester.tap(find.byKey(const Key('late-code-text')));
       await settle(tester);
       expect(sends.texts, 1);
@@ -207,17 +252,18 @@ void main() {
       expect(sends.texts + sends.whatsApps, 0);
     });
 
-    testWidgets('without WhatsApp the row and its mention are left out', (tester) async {
+    testWidgets('with no other way to offer, the DND note does not point to one', (tester) async {
       await _pumpResendRow(tester, whatsApp: false);
       await _openLateCode(tester);
       expect(find.text('Send it on WhatsApp'), findsNothing);
-      expect(find.textContaining('or use WhatsApp'), findsNothing);
-      expect(find.byKey(const Key('late-code-dnd')), findsOneWidget);
+      expect(find.textContaining('pick another way above'), findsNothing);
+      expect(find.text('Do Not Disturb (DND) can block our texts. On MTN, text ALLOW to 2442 to let them through. It can take up to a day.'), findsOneWidget);
     });
 
-    testWidgets('a number outside Nigeria is not told about DND', (tester) async {
-      await _pumpResendRow(tester, nigerian: false);
+    testWidgets('a number outside Nigeria is shown as it was masked and is not told about DND', (tester) async {
+      await _pumpResendRow(tester, phoneNumber: _ukNumber);
       await _openLateCode(tester);
+      expect(find.textContaining('$_destination · wait 0:'), findsOneWidget);
       expect(find.byKey(const Key('late-code-dnd')), findsNothing);
       expect(find.text('Never share this code. Cleer staff will not ask for it.'), findsOneWidget);
     });

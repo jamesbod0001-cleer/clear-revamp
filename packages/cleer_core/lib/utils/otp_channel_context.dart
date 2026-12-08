@@ -5,6 +5,9 @@ import 'dart:async';
 /// The backend honours it for resends only, and always to the account's own phone number.
 class OtpChannelContext {
   static const whatsapp = 'WHATSAPP';
+
+  /// The code is read out on a call to the same number.
+  static const voice = 'VOICE';
   static final _key = Object();
   static Map<String, String> get metadata {
     final channel = Zone.current[_key] as String?;

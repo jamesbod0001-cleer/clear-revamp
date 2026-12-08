@@ -2,6 +2,7 @@ import 'package:cleer/ui/auth/verify_phone_number/widgets/otp_help_row.dart' sho
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/config/cleer_rules.dart';
+import 'package:cleer_core/config/nigerian_networks.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -22,7 +23,8 @@ class CodeNotArrivingScreen extends HookWidget {
     required this.secondsLeft,
     required this.onTextAgain,
     this.onWhatsApp,
-    this.showDndNote = false,
+    this.onCallMe,
+    this.phoneNumber,
     this.onChangeNumber,
   });
 
@@ -33,7 +35,13 @@ class CodeNotArrivingScreen extends HookWidget {
   final ValueListenable<int> secondsLeft;
   final Future<bool> Function() onTextAgain;
   final Future<bool> Function()? onWhatsApp;
-  final bool showDndNote;
+
+  /// Reads the code out on a call. Null where calls are not switched on for this number.
+  final Future<bool> Function()? onCallMe;
+
+  /// The full number in international form. A Nigerian number is shown with its network and gets the Do Not
+  /// Disturb note; any other number is shown as [destination].
+  final String? phoneNumber;
   final VoidCallback? onChangeNumber;
 
   @override
@@ -50,7 +58,26 @@ class CodeNotArrivingScreen extends HookWidget {
     }
 
     final whatsApp = onWhatsApp;
+    final call = onCallMe;
     final changeNumber = onChangeNumber;
+    // "MTN · 0803 ••• 4567" for a Nigerian number; otherwise the number as the sign-in service masked it.
+    final line = NigerianMobile.tryParse(phoneNumber);
+    final network = line?.network;
+    final sentTo = line == null
+        ? destination
+        : network == null
+            ? line.masked
+            : tr.otpLateOnNetwork(network.label, line.masked);
+    final anotherWay = whatsApp != null || call != null;
+    final dndNote = line == null
+        ? null
+        : network == null
+            ? (anotherWay
+                ? tr.otpLateDnd(CleerRules.dndAllowKeyword, CleerRules.dndShortcode)
+                : tr.otpLateDndNoWhatsApp(CleerRules.dndAllowKeyword, CleerRules.dndShortcode))
+            : (anotherWay
+                ? tr.otpLateDndNetwork(network.label, network.dndAllowKeyword, CleerRules.dndShortcode)
+                : tr.otpLateDndNetworkOnly(network.label, network.dndAllowKeyword, CleerRules.dndShortcode));
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -83,7 +110,7 @@ class CodeNotArrivingScreen extends HookWidget {
                               key: const Key('late-code-text'),
                               icon: PhosphorIconsDuotone.chatText,
                               title: tr.otpLateTextAgain,
-                              subtitle: left > 0 ? tr.otpLateWait(destination, otpCountdown(left)) : destination,
+                              subtitle: left > 0 ? tr.otpLateWait(sentTo, otpCountdown(left)) : sentTo,
                               onTap: left > 0 || busy.value ? null : () => choose(onTextAgain),
                             ),
                             if (whatsApp != null) ...[
@@ -96,17 +123,22 @@ class CodeNotArrivingScreen extends HookWidget {
                                 onTap: busy.value ? null : () => choose(whatsApp),
                               ),
                             ],
+                            if (call != null) ...[
+                              const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
+                              _Way(
+                                key: const Key('late-code-call'),
+                                icon: PhosphorIconsDuotone.phoneCall,
+                                title: tr.otpLateCall,
+                                subtitle: tr.otpLateCallSub,
+                                onTap: busy.value ? null : () => choose(call),
+                              ),
+                            ],
                           ],
                         ),
                       ),
-                      if (showDndNote) ...[
+                      if (dndNote != null) ...[
                         const Gap(12),
-                        KitNote(
-                          key: const Key('late-code-dnd'),
-                          text: whatsApp != null
-                              ? tr.otpLateDnd(CleerRules.dndAllowKeyword, CleerRules.dndShortcode)
-                              : tr.otpLateDndNoWhatsApp(CleerRules.dndAllowKeyword, CleerRules.dndShortcode),
-                        ),
+                        KitNote(key: const Key('late-code-dnd'), text: dndNote),
                       ],
                       const Gap(12),
                       KitNote(text: tr.otpLateNeverShare, caution: true),

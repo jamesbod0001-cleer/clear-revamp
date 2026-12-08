@@ -7,6 +7,7 @@ import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from '
 import { Table } from 'aws-cdk-lib/aws-dynamodb';
 import { publishLiveChange } from './functions/publish-live-change/resource';
 import { cognitoCustomSms } from './functions/cognito-custom-sms/resource';
+import { cognitoPostConfirmation } from './functions/cognito-post-confirmation/resource';
 import { whatsappWebhook } from './functions/whatsapp-webhook/resource';
 import { whatsappAssistant } from './functions/whatsapp-assistant/resource';
 import { defineBackend } from '@aws-amplify/backend';
@@ -74,7 +75,7 @@ const backend = defineBackend({
   evaluateDeadlines, supportAiAgent,
   verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway,
   disputeAction, scanChatMessage, storefrontAction, adminAction, adminQuery, accountAction, growthAction, publicLookup,
-  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms,
+  monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms, cognitoPostConfirmation,
 });
 
 if (process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID) {
@@ -132,6 +133,13 @@ if (process.env.OTP_DELIVERY === 'aws') {
 const otpLimits = new Table(otpSender.stack, 'OtpSendLimits', { partitionKey: { name: 'id', type: AttributeType.STRING }, billingMode: BillingMode.PAY_PER_REQUEST, timeToLiveAttribute: 'expiresAt', removalPolicy: RemovalPolicy.DESTROY });
 otpLimits.grantReadWriteData(otpSender);
 otpSender.addEnvironment('OTP_LIMIT_TABLE', otpLimits.tableName);
+// The same table holds the time of a forgotten-password reset for a day (shared/password-reset-guard.ts): the
+// sign-in service writes it, and the release path reads it to decide when released money is sent.
+const resetRecorder = backend.cognitoPostConfirmation.resources.lambda as LambdaFn;
+otpLimits.grantWriteData(resetRecorder);
+resetRecorder.addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+otpLimits.grantReadData(backend.clientWrite.resources.lambda);
+(backend.clientWrite.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Sign-up, resend and reset need no sign-in, so one address is held to a few of them; everything else on the
 // sign-in service gets a loose ceiling. Limits count per address over 5 minutes.
 const authAcl = new CfnWebACL(otpSender.stack, 'AuthRateLimit', {

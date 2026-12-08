@@ -30,6 +30,7 @@ import { withinRateLimit } from '../shared/rate-limit';
 import { assertWithinLimit } from '../shared/limits';
 import { checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from '../shared/write-guard-rules';
 import { agreementPatch, deliveryRoleRefusal, milestoneCreateInput, milestonePatch, needsVerifiedFunding, transactionCreateInput } from '../shared/client-write-rules';
+import { passwordResetAtMs, releaseCoolOffMs } from '../shared/password-reset-guard';
 import { moveAgreement } from '../shared/agreement-state';
 import { listAll } from '../shared/list-all';
 import { notifyInvitee } from '../shared/agreement-invite';
@@ -193,18 +194,20 @@ export const handler = async (event: any): Promise<string> => {
       if (agreement.status === to) return JSON.stringify({ id: agreement.id });
       // Reauthentication is bound to the caller and this operation; a local biometric flag cannot bypass it.
       await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
+      // Released soon after a forgotten password was replaced: the money waits out the rest of that day first.
+      const coolOffMs = releaseCoolOffMs(now, await passwordResetAtMs(sub));
       if (input.milestoneId) {
         const { data: milestone } = await client.models.Milestone.get({ id: input.milestoneId });
         if (!milestone || milestone.agreementId !== agreement.id || agreement.activeMilestoneId !== milestone.id) fail('NOT_FOUND');
         refuse(checkMilestoneUpdate({ id: milestone.id, status: to }, milestone as any, agreement as any, sub));
         const result: any = await client.graphql({ query: `mutation ReleaseMilestone($input: UpdateMilestoneInput!, $condition: ModelMilestoneConditionInput) { updateMilestone(input: $input, condition: $condition) { id } }`, variables: {
-          input: { id: milestone.id, status: to, lastUpdatedBy: sub, ...milestonePatch({ status: to }, milestone as any, now) }, condition: { status: { eq: milestone.status } },
+          input: { id: milestone.id, status: to, lastUpdatedBy: sub, ...milestonePatch({ status: to }, milestone as any, now, coolOffMs) }, condition: { status: { eq: milestone.status } },
         } });
         if (result.errors?.length) fail('CHANGED', 'This milestone changed. Refresh and try again.');
         return JSON.stringify({ id: milestone.id });
       }
       if (agreement.disbursementType === 'MILESTONES') fail('MILESTONE_REQUIRED');
-      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now), sub))) fail('CHANGED');
+      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now, coolOffMs), sub))) fail('CHANGED');
       return JSON.stringify({ id: agreement.id });
     }
     case 'updateAgreement': return applyAgreementUpdate(input, sub, now);

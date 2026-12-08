@@ -79,11 +79,16 @@ abstract final class CleerRules {
   static const int riderLinkDays = 7;
 
   // Sign-up codes
-  // Nigerian lines with Do Not Disturb switched on drop sender-ID texts. The NCC shortcode below takes the
-  // keyword that lets every message through; shown on the "code not arriving" screen.
+  // A Nigerian line with Do Not Disturb switched on can drop texts from businesses. Every network takes requests on
+  // the regulator's shortcode. The keyword that lets all messages through is the regulator's below unless the
+  // network has its own (config/nigerian_networks.dart).
   static const String dndShortcode = '2442';
   static const String dndAllowKeyword = 'ALLOW';
-  static const String nigeriaDialCode = '+234';
+
+  // Security
+  // Money a buyer releases in this time after replacing a forgotten password is sent once the time is up.
+  // Mirror of RULES.security.passwordResetReleaseWaitMs (amplify/functions/shared/rules.ts).
+  static const Duration passwordResetReleaseWait = Duration(hours: 24);
 
   // Growth
   static const int referralReward = 1000;

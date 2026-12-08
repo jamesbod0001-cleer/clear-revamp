@@ -59,6 +59,13 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
         details.deliveryMedium == 'SMS' &&
         ref.watch(paymentConfigurationProvider).value?['whatsappOtpEnabled'] ==
             true;
+    // "Call me and read it out": only where the backend has calls switched on, and only for the Nigerian numbers
+    // it can call.
+    final voiceReady =
+        details.deliveryMedium == 'SMS' &&
+        NigerianMobile.tryParse(details.username) != null &&
+        ref.watch(paymentConfigurationProvider).value?['voiceOtpEnabled'] ==
+            true;
     useListenable(codeController);
     final state = ref.watch(verifyPhoneNumberViewModelProvider);
     final viewmodel = ref.read(verifyPhoneNumberViewModelProvider.notifier);
@@ -269,9 +276,24 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                                     details.deliveryMedium == 'SMS'
                                     ? details.destination
                                     : null,
-                                showDndNote: details.username.startsWith(
-                                  CleerRules.nigeriaDialCode,
-                                ),
+                                phoneNumber: details.deliveryMedium == 'SMS'
+                                    ? details.username
+                                    : null,
+                                onCallMe: voiceReady
+                                    ? () async {
+                                        await viewmodel.resendCode(
+                                          details.username,
+                                          viaVoice: true,
+                                        );
+                                        if (!context.mounted) return;
+                                        codeController.clear();
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(content: Text(tr.otpCallComing)),
+                                        );
+                                      }
+                                    : null,
                                 onChangeNumber: () =>
                                     Navigator.of(context).maybePop(),
                                 onResendSms: () async {

@@ -243,7 +243,7 @@ class KitNote extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(color: caution ? AppColors.amberTint : AppColors.brandTint, borderRadius: BorderRadius.circular(12)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        PhosphorIcon(icon ?? (caution ? PhosphorIconsFill.shieldWarning : PhosphorIconsFill.info), size: 18, color: fg),
+        PhosphorIcon(icon ?? (caution ? PhosphorIconsFill.warning : PhosphorIconsFill.info), size: 18, color: fg),
         const Gap(10),
         Expanded(child: Text(text, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.45, fontWeight: FontWeight.w400, color: fg))),
       ]),
