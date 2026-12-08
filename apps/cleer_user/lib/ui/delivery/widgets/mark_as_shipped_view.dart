@@ -110,7 +110,7 @@ class MarkAsShippedView extends HookConsumerWidget {
         border: border(AppColors.outline),
         enabledBorder: border(AppColors.outline),
         disabledBorder: border(AppColors.outline),
-        focusedBorder: border(AppColors.secondary),
+        focusedBorder: border(AppColors.brandDeep),
       ),
       textTheme: Theme.of(context).textTheme.copyWith(bodyLarge: Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 14)),
     );
@@ -191,10 +191,10 @@ class _ModeTile extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? AppColors.infoLight : Colors.white,
+          color: selected ? AppColors.brandTint : Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: selected ? AppColors.secondary : AppColors.border, width: selected ? 1.5 : 1),
+            side: BorderSide(color: selected ? AppColors.brandDeep : AppColors.border, width: selected ? 1.5 : 1),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
@@ -497,8 +497,8 @@ class CourierQuoteTile extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? AppColors.infoLight : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? AppColors.secondary : AppColors.outline, width: selected ? 1.5 : 1)),
+        color: selected ? AppColors.brandTint : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? AppColors.brandDeep : AppColors.outline, width: selected ? 1.5 : 1)),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
@@ -509,7 +509,7 @@ class CourierQuoteTile extends StatelessWidget {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: selected ? Colors.white : AppColors.infoLight, borderRadius: BorderRadius.circular(11)),
+                decoration: BoxDecoration(color: selected ? Colors.white : AppColors.brandTint, borderRadius: BorderRadius.circular(11)),
                 child: Text(initials, style: context.typo.labelMedium.copyWith(color: AppColors.secondary, fontWeight: FontWeight.w700)),
               ),
               const Gap(10),

@@ -112,8 +112,11 @@ final productRequestsProvider = FutureProvider.autoDispose<List<ProductRequestVi
 });
 
 /// The first message to a shop: a normal customer question, with no link and no sign-up pitch.
-String askShopMessage({required String item, String? area, String? firstName}) {
-  final b = StringBuffer('Hello, I found your shop on Google Maps. Do you have $item? How much is it?');
+String askShopMessage({required String item, String? area, String? firstName, String? found, String? link}) {
+  // [found] and [link] are the shop's own product page or post, when Ava found the exact item there.
+  final b = StringBuffer(found == null || link == null
+      ? 'Hello, I found your shop on Google Maps. Do you have $item? How much is it?'
+      : 'Hello, I saw this on your page: $found ($link). Do you still have it? How much is it?');
   if (area != null && area.trim().isNotEmpty) b.write(' I’m in ${area.trim()}.');
   if (firstName != null && firstName.trim().isNotEmpty) b.write(' – ${firstName.trim()}');
   return b.toString();
@@ -271,7 +274,7 @@ class _RequestCard extends ConsumerWidget {
               child: TextButton(
                 onPressed: onTap,
                 style: TextButton.styleFrom(
-                  foregroundColor: quiet ? AppColors.grey700 : _blue,
+                  foregroundColor: quiet ? AppColors.grey700 : AppColors.brandDeep,
                   textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
                 ),
@@ -304,14 +307,14 @@ class _ShopRow extends ConsumerWidget {
     Widget chip(String text, VoidCallback onTap, {bool strong = false}) => Padding(
           padding: const EdgeInsets.only(right: 6, top: 6),
           child: Material(
-            color: strong ? _navy : Colors.white,
+            color: strong ? AppColors.primary : Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: strong ? BorderSide.none : const BorderSide(color: AppColors.outline)),
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                child: Text(text, style: _t(12, w: FontWeight.w600, c: strong ? Colors.white : _ink)),
+                child: Text(text, style: _t(12, w: FontWeight.w600, c: strong ? _navy : _ink)),
               ),
             ),
           ),

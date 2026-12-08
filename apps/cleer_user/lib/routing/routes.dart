@@ -34,7 +34,7 @@ import 'package:cleer/ui/referrals/widgets/referrals_screen.dart';
 import 'package:cleer/ui/security/verify_link/verify_link_screen.dart';
 import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart';
 import 'package:cleer/routing/safe_path.dart';
-import 'package:cleer/ui/storefront/widgets/find_product_bar.dart';
+import 'package:cleer/ui/storefront/voice/ava_session.dart';
 import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart';
 import 'package:cleer/ui/security/scam_shield/scam_shield_screen.dart';
 import 'package:cleer/ui/storefront/widgets/public_storefront_screen.dart';
@@ -299,7 +299,8 @@ class NearbyStorefrontsRoute extends GoRouteData with $NearbyStorefrontsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => NearbyStorefrontsScreen(
         initialQuery: state.uri.queryParameters['q'],
-        startVoice: state.extra == FindProductBar.voiceExtra,
+        // From the home mic: what Ava worked out. Not in the address, so a reload or a shared link never replays it.
+        ava: state.extra is AvaResult ? state.extra as AvaResult : null,
       );
 }
 

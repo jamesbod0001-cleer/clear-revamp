@@ -209,7 +209,7 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                                       ? tr.signupEditDetails
                                       : tr.editNumber,
                                   style: context.typo.bodyLink.copyWith(
-                                    color: context.color.blue700,
+                                    color: AppColors.brandDeep,
                                   ),
                                   recognizer: TapGestureRecognizer()
                                     ..onTap = () =>
@@ -316,7 +316,7 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
             const Positioned.fill(
               child: ColoredBox(
                 color: AppColors.whiteA53,
-                child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
               ),
             ),
         ],

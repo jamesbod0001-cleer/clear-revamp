@@ -170,10 +170,10 @@ extension AgreementUIExtensions on Agreement {
       return Row(mainAxisSize: MainAxisSize.min, children: [
         Text(
           l10n.actionRequired,
-          style: const TextStyle(fontSize: 13, height: 1.3, color: AppColors.blue700, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted, decorationColor: AppColors.blue700),
+          style: const TextStyle(fontSize: 13, height: 1.3, color: AppColors.brandDeep, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted, decorationColor: AppColors.brandDeep),
         ),
         const Gap(4),
-        const PhosphorIcon(PhosphorIconsBold.arrowRight, size: 13, color: AppColors.blue700),
+        const PhosphorIcon(PhosphorIconsBold.arrowRight, size: 13, color: AppColors.brandDeep),
       ]);
     }
 

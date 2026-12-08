@@ -65,7 +65,7 @@ class CreatePasswordScreen extends HookConsumerWidget {
         );
 
     if (isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
 
     return AuthResponsiveLayout(
@@ -163,7 +163,7 @@ class CreatePasswordScreen extends HookConsumerWidget {
                           ),
                           TextSpan(
                             text: tr.terms,
-                            style: TextStyle(color: context.color.blue700),
+                            style: TextStyle(color: AppColors.brandDeep),
                             recognizer: TapGestureRecognizer()
                               ..onTap = () =>
                                   PolicyRoute(docKey: 'tos').push(context),
@@ -171,7 +171,7 @@ class CreatePasswordScreen extends HookConsumerWidget {
                           TextSpan(text: tr.andWord),
                           TextSpan(
                             text: tr.privacyPolicy,
-                            style: TextStyle(color: context.color.blue700),
+                            style: TextStyle(color: AppColors.brandDeep),
                             recognizer: TapGestureRecognizer()
                               ..onTap = () =>
                                   PolicyRoute(docKey: 'privacy').push(context),

@@ -61,7 +61,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         allowPrinting: false, // actions live in the app bar
         allowSharing: false,
         maxPageWidth: 720,
-        loadingWidget: const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loadingWidget: const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         onError: (context, error) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(tr.couldnTBuildThePdfCheck, textAlign: TextAlign.center),
           const SizedBox(height: 12),

@@ -1,3 +1,4 @@
+import 'package:cleer_admin/ui/pages/change_name_dialog.dart';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/ui/widgets/common.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -84,6 +85,13 @@ class _Body extends HookConsumerWidget {
     }
 
     void resetPassword() => act('access.resetPassword', 'Send a password reset code to their verified phone or email? Their current password stops working.');
+    Future<void> changeName() async {
+      final verified = identity['verified'] == true;
+      final next = await askCustomerName(context, currentName: '${c['displayName']}', verified: verified);
+      if (next == null) return;
+      await act('user.changeName', 'Change the name to ${next.firstName} ${next.lastName}?${verified ? ' A second admin must approve.' : ''}', {'firstName': next.firstName, 'lastName': next.lastName});
+    }
+
     void unlock() => act('identity.unlock', 'Unlock ID verification? Earlier attempts stop counting and they get 3 new tries.');
     void accountControls() => context.go('/risk/user/${Uri.encodeComponent(id)}');
 
@@ -203,6 +211,8 @@ class _Body extends HookConsumerWidget {
             if (can('account.access')) ...[
               _Action('Send password reset code', access['canSendReset'] == true ? 'Sends a code to their verified phone or email. Their current password stops working, and they choose a new one with "Forgot password".' : 'Not possible: they have no verified phone or email, or the account is restricted.',
                   button: 'Send code', onPressed: access['canSendReset'] == true ? resetPassword : null),
+              _Action('Change name', identity['verified'] == true ? 'For a name that is wrong on the account. It came from their ID check, so a second admin must approve.' : 'Corrects a misspelt or wrong name. Confirm who they are first.',
+                  button: 'Change', outlined: true, onPressed: access['accountStatus'] == 'CLOSED' ? null : changeName),
               _Action('Sign out everywhere', 'Ends every session on every device. They sign in again with their password.', button: 'Sign out', onPressed: () => act('user.signOutAll', 'Sign them out on every device?')),
             ],
             if (can('account.actions') && mfa.isNotEmpty)

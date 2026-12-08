@@ -55,8 +55,8 @@ test('a provider-side quote expiry shortens the booking window', () => {
 
 test('two simultaneous delivery bookings create exactly one shipment', async () => {
   const results = await Promise.allSettled([
-    call('assignRider', { name: 'Musa', phone: '+2348035551234' }),
-    call('assignRider', { name: 'Ada', phone: '+2348035559999' }),
+    call('assignRider', { dropoff: { address: '5 Bode Thomas Street, Surulere', state: 'Lagos' }, name: 'Musa', phone: '+2348035551234' }),
+    call('assignRider', { dropoff: { address: '5 Bode Thomas Street, Surulere', state: 'Lagos' }, name: 'Ada', phone: '+2348035559999' }),
   ]);
   assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
   assert.match(String((results.find(r => r.status === 'rejected') as PromiseRejectedResult).reason), /CHANGED|SHIPMENT_EXISTS/);

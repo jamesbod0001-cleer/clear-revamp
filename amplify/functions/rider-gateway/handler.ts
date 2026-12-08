@@ -13,7 +13,8 @@ import { handoverCodeMatches } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
 import { startInspection } from '../shared/inspection';
 import { holdRelease } from '../shared/dispute-holds';
-import { riderWebAction, riderWebPage, riderMessage, type RiderPayeeDeps } from '../shared/rider-web';
+import { riderWebAction, riderWebPage, riderMessage, buyerForRider, type RiderPayeeDeps } from '../shared/rider-web';
+import { riderText } from '../shared/rider-texts';
 import { bookFundedRiderShipment, riderFeeFunded } from '../shared/rider-payments';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { getBaseUrl, resolveAccountName, tokenFromProcessEnv } from '../shared/flutterwave.client';
@@ -142,6 +143,14 @@ async function apply(s: any, op: string, arg: string | undefined, source: string
       await moveRiderShipment(client, s, 'PICKED_UP');
       await appendDeliveryEvent(client, s, { type: 'PICKED_UP', source, actorId: actor });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Rider picked up your item', `${s.riderName ?? 'The rider'} is on the way.`, s.agreementId);
+      // A rider without the page (basic phone, or working by SMS, USSD or a call) is texted where to deliver.
+      if (source !== 'RIDER_WEB' || (s.riderPhoneType && s.riderPhoneType !== 'SMART')) {
+        const to = await buyerForRider(client, agreement, s, env.HANDOVER_CODE_KEY).catch(() => null);
+        if (to && (to.address || to.phone)) {
+          const text = riderText(s.riderLang, 'drop', { ref: s.riderRef ?? '', who: to.name ?? 'the buyer', address: to.address ? `, ${to.address.slice(0, 110)}` : '', call: to.phone ? ` Call ${to.phone}` : '' });
+          await getMessaging().sendSms(s.riderPhone, text).catch(() => undefined);
+        }
+      }
       return 'Pickup recorded. Thank you.';
     case '2':
       await moveRiderShipment(client, s, 'OUT_FOR_DELIVERY');

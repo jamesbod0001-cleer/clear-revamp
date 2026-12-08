@@ -218,7 +218,7 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                    const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                     Gap(Dimens.spacing.sp16),
                     Text(
                       tr.payCardWebInstruction,

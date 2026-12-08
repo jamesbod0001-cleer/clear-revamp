@@ -103,29 +103,29 @@ class StoreHeader extends StatelessWidget {
     ];
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(20)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      decoration: HeroCard.decoration(radius: 20),
+      child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             width: 52,
             height: 52,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: AppColors.primaryBlueLight, borderRadius: BorderRadius.circular(16)),
-            child: Text(storeInitials(store.name), style: context.typo.titleMedium.copyWith(color: AppColors.secondary, fontWeight: FontWeight.w700)),
+            decoration: BoxDecoration(color: AppColors.onHeroTile, borderRadius: BorderRadius.circular(16)),
+            child: Text(storeInitials(store.name), style: context.typo.titleMedium.copyWith(color: AppColors.onHero, fontWeight: FontWeight.w700)),
           ),
           const Gap(12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(store.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.typo.titleLarge.copyWith(color: Colors.white)),
-              if ((store.city ?? '').isNotEmpty) Text(store.city!, style: context.typo.bodySmall.copyWith(color: AppColors.blue200)),
-              Text(store.url.replaceFirst('https://', ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.bodySmall.copyWith(color: AppColors.primaryBlueLight, fontWeight: FontWeight.w600)),
+              Text(store.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.typo.titleLarge.copyWith(color: AppColors.onHero)),
+              if ((store.city ?? '').isNotEmpty) Text(store.city!, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft)),
+              Text(store.url.replaceFirst('https://', ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.bodySmall.copyWith(color: AppColors.onHero, fontWeight: FontWeight.w600)),
             ]),
           ),
           if (trailing != null) trailing!,
         ]),
         const Gap(12),
         Wrap(spacing: 6, runSpacing: 6, children: [for (final b in badges) KitPill(b.$2, tone: b.$3, icon: b.$1)]),
-      ]),
+      ])),
     );
   }
 }
@@ -338,7 +338,7 @@ class StoreAboutTab extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                PhosphorIcon(r.$1, size: 18, color: AppColors.blue700),
+                PhosphorIcon(r.$1, size: 18, color: AppColors.brandDeep),
                 const Gap(10),
                 SizedBox(width: 104, child: Text(r.$2, style: context.typo.bodySmall.copyWith(color: AppColors.grey600))),
                 Expanded(child: Text(r.$3, style: context.typo.bodySmall.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600))),

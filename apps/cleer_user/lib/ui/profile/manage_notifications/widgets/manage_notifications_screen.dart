@@ -33,7 +33,7 @@ class ManageNotificationsScreen extends HookConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr.manageNotifications)),
       body: settings.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(failureText(e)),
           TextButton(onPressed: () => ref.invalidate(notificationSettingsProvider), child: Text(tr.tryAgain))])),
         data: (s) => ListView(padding: const EdgeInsets.all(20), children: [

@@ -25,7 +25,7 @@ class LoadingStep extends StatelessWidget {
           Gap(Dimens.spacing.sp80),
           SizedBox.square(
             dimension: Dimens.size.s80,
-            child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: Dimens.size.s8),
+            child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: Dimens.size.s8),
           ),
           Gap(Dimens.spacing.sp20),
           Text(

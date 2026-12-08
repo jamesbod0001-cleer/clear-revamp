@@ -212,7 +212,7 @@ class AgreementDetailsStep extends HookConsumerWidget {
             );
           }
           if (previewAgreement == null || isAutoProcessing.value) {
-            return Center(child: CircularProgressIndicator(color: AppColors.secondary));
+            return Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
           }
 
           return ColoredBox(
@@ -459,7 +459,7 @@ class _LockedPreview extends HookConsumerWidget {
       const Gap(12),
       Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (locked) ...[
             Row(children: [
@@ -545,7 +545,7 @@ class _BigButton extends StatelessWidget {
 }
 
 class _TextLink extends StatelessWidget {
-  const _TextLink({required this.label, this.onTap, this.color = AppColors.blue700, this.fontSize = 13});
+  const _TextLink({required this.label, this.onTap, this.color = AppColors.brandDeep, this.fontSize = 13});
   final String label;
   final VoidCallback? onTap;
   final Color color;
@@ -673,7 +673,7 @@ class _MilestoneBreakdown extends HookWidget {
                   ? PhosphorIconsRegular.caretUp
                   : PhosphorIconsRegular.caretDown,
               size: Dimens.size.s16,
-              color: context.color.blue700,
+              color: AppColors.brandDeep,
             ),
             tilePadding: .zero,
             minTileHeight: 0,
@@ -829,7 +829,7 @@ class _ActionFooter extends StatelessWidget {
           ),
           if (onPropose != null && canProposePrice(previewAgreement, signedIn: user != null)) ...[
             const Gap(14),
-            Center(child: _TextLink(label: 'Propose a different price', fontSize: 14, color: AppColors.blue700, onTap: isEligible || user != null ? onPropose : null)),
+            Center(child: _TextLink(label: 'Propose a different price', fontSize: 14, color: AppColors.brandDeep, onTap: isEligible || user != null ? onPropose : null)),
           ],
           const Gap(16),
           Center(
@@ -987,7 +987,7 @@ class _PayoutChooser extends ConsumerWidget {
                   color:
                       selected.value?.accountNumber == b.accountNumber &&
                           selected.value?.bankCode == b.bankCode
-                      ? context.color.secondary
+                      ? AppColors.brandDeep
                       : context.color.outline,
                   width: 2,
                 ),

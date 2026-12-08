@@ -37,7 +37,7 @@ class AddEmailAddressScreen extends HookConsumerWidget {
     final viewModel = ref.read(addEmailAddressViewModelProvider.notifier);
 
     if (state.isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
 
     return AppOfflineBannerWrapper(

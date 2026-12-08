@@ -5,6 +5,7 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/generated/assets.gen.dart' as ui_assets;
 import 'package:cleer_ui/themes/dimensions.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -57,9 +58,8 @@ class OnboardingCarousel extends HookWidget {
     final titleStyle = context.typo.displayMedium.copyWith(fontSize: 40, height: 1.15, letterSpacing: -0.8);
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.color.secondary,
-        image: DecorationImage(image: Assets.images.onboardingBackground.provider(), fit: BoxFit.cover),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.heroTop, AppColors.surfaceMuted]),
       ),
       child: SafeArea(
         child: Column(
@@ -78,8 +78,8 @@ class OnboardingCarousel extends HookWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(Dimens.radius.r48),
                           color: i <= currentPage.value
-                              ? context.color.primaryBlue
-                              : context.color.primaryBlue.withValues(alpha: .35),
+                              ? AppColors.onHero
+                              : AppColors.onHeroFaint,
                         ),
                       ),
                     ),
@@ -96,7 +96,7 @@ class OnboardingCarousel extends HookWidget {
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     minimumSize: const Size(44, 44),
-                    foregroundColor: context.color.primaryBlueLight,
+                    foregroundColor: AppColors.onHero,
                     textStyle: context.typo.titleSmall,
                   ),
                   child: Text(l10n.skip),
@@ -120,7 +120,7 @@ class OnboardingCarousel extends HookWidget {
                           child: Text(
                             first,
                             textAlign: TextAlign.center,
-                            style: titleStyle.copyWith(color: context.color.background),
+                            style: titleStyle.copyWith(color: AppColors.onHero),
                           ),
                         ),
                         FittedBox(
@@ -128,7 +128,7 @@ class OnboardingCarousel extends HookWidget {
                           child: Text(
                             second,
                             textAlign: TextAlign.center,
-                            style: titleStyle.copyWith(color: context.color.primary),
+                            style: titleStyle.copyWith(color: AppColors.onHero),
                           ),
                         ),
                         const Gap(14),
@@ -141,7 +141,7 @@ class OnboardingCarousel extends HookWidget {
                               fontSize: 15,
                               height: 1.5,
                               fontWeight: FontWeight.w400,
-                              color: context.color.outline,
+                              color: AppColors.onHeroSoft,
                             ),
                           ),
                         ),

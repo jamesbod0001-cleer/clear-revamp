@@ -41,6 +41,7 @@ void main() {
     await tester.enterText(fields.at(0), 'Musa Bello');
     await tester.enterText(fields.at(1), '803 555 1234');
     await tester.enterText(find.byKey(const ValueKey('rider-pickup')), '12 Allen Avenue, Ikeja');
+    await tester.enterText(find.byKey(const ValueKey('rider-dropoff')), '5 Bode Thomas Street, Surulere');
     await tester.ensureVisible(find.byType(Switch));
     await tester.pump();
     await tester.tap(find.byType(Switch)); // rider is paid directly by default: opt into paying through Cleer
@@ -78,10 +79,15 @@ void main() {
     expect(tester.widget<FilledButton>(submit).onPressed, isNull, reason: 'the rider needs to know where to collect');
     await tester.enterText(find.byKey(const ValueKey('rider-pickup')), 'Balogun Market, gate 2');
     await tester.pump();
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull, reason: 'and where to deliver, when Cleer does not hold the buyer’s address');
+    await tester.enterText(find.byKey(const ValueKey('rider-dropoff')), '5 Bode Thomas Street, Surulere');
+    await tester.enterText(find.byKey(const ValueKey('rider-drop-landmark')), 'blue gate');
+    await tester.pump();
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(sent!.containsKey('feeAmount'), isFalse);
+    expect(sent!['dropoff'], {'name': '5 Bode Thomas Street, Surulere', 'address': '5 Bode Thomas Street, Surulere', 'landmark': 'blue gate'});
   });
 
   testWidgets('when SMS fails the requester can copy the rider link', (tester) async {

@@ -37,21 +37,21 @@ class WhereMoneyIsScreen extends StatelessWidget {
     return _page(context, tr.trustWhereMoneyIs, [
       Container(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(20)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        decoration: HeroCard.decoration(radius: 20),
+        child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(
               width: 44,
               height: 44,
-              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),
-              child: Center(child: PhosphorIcon(PhosphorIconsFill.bank, size: 24, color: AppColors.secondary)),
+              decoration: BoxDecoration(color: AppColors.onHeroTile, borderRadius: BorderRadius.circular(12)),
+              child: Center(child: PhosphorIcon(PhosphorIconsFill.bank, size: 24, color: AppColors.onHero)),
             ),
             const Gap(12),
-            Expanded(child: Text(tr.trustMoneyHeldBy, style: context.typo.titleMedium.copyWith(color: Colors.white))),
+            Expanded(child: Text(tr.trustMoneyHeldBy, style: context.typo.titleMedium.copyWith(color: AppColors.onHero))),
           ]),
           const Gap(10),
-          Text(tr.trustMoneyHeldByBody, style: context.typo.bodySmall.copyWith(color: AppColors.blue200, height: 1.45)),
-        ]),
+          Text(tr.trustMoneyHeldByBody, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft, height: 1.45)),
+        ])),
       ),
       const Gap(14),
       for (final (icon, t, d) in steps)
@@ -187,8 +187,8 @@ class ComplaintScreen extends StatelessWidget {
                 width: 30,
                 height: 30,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle),
-                child: Text(num, style: context.typo.labelMedium.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+                decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
+                child: Text(num, style: context.typo.labelMedium.copyWith(color: AppColors.brandDeep, fontWeight: FontWeight.w700)),
               ),
               const Gap(12),
               Expanded(

@@ -5,8 +5,8 @@ import { publicQuestions } from '../shared/listing-questions';
 import { startLinkOtp } from '../shared/link-otp';
 import { sellerCardFigures } from '../shared/seller-card';
 import { scamCheck } from '../shared/scam-shield';
-import { hearSpeech } from '../shared/speech';
-import { splitSpokenSearch } from '../shared/voice-search';
+import { hearSpeech, previewSpeech } from '../shared/speech';
+import { avaQuestions, splitSpokenSearch, spokenAnswer, VOICE_EXPECT } from '../shared/voice-search';
 import { runEmailSignup, cleanupEmailSignup } from './email-signup-adapter';
 import { callerIp } from '../shared/email-signup';
 import { withinRateLimit } from '../shared/rate-limit';
@@ -96,8 +96,11 @@ export const handler = async (event: any): Promise<string | undefined> => {
     }
     case 'voiceSearch': {
       const { text, unsure } = await hearSpeech(p.audio, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null });
+      if (text.length >= 2 && (VOICE_EXPECT as readonly string[]).includes(p.expect)) return JSON.stringify(spokenAnswer(text, unsure, p.expect));
       return JSON.stringify(text.length < 2 ? { text: '', product: '', city: null, unsure: false } : { text, unsure, ...splitSpokenSearch(text) });
     }
+    case 'voicePreview': return JSON.stringify({ text: await previewSpeech(p.audio, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null }) });
+    case 'avaQuestions': return JSON.stringify(await avaQuestions(null, p));
     // The free checker at /check, no sign-up.
     case 'scamCheck': return JSON.stringify(await scamCheck(client, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null }, p.q));
     case 'linkOtpStart': return JSON.stringify(await startLinkOtp(client, p.shortCode, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null));

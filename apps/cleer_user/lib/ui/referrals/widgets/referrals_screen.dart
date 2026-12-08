@@ -33,7 +33,7 @@ class ReferralsScreen extends HookConsumerWidget {
     final n = NumberFormat('#,##0');
     void toast(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
     return async.when(
-      loading: () => ProtoPage(title: tr.refTitle, subtitle: tr.refSubtitle, children: const [Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.secondary)))]),
+      loading: () => ProtoPage(title: tr.refTitle, subtitle: tr.refSubtitle, children: const [Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)))]),
       error: (e, _) => ProtoPage(title: tr.refTitle, subtitle: tr.refSubtitle, children: [RequestFailureView(error: e, onRetry: () => ref.invalidate(referralSummaryProvider))]),
       data: (s) {
         // Everyone who signed up with the code, whether or not their first deal has qualified or paid out yet.
@@ -73,36 +73,38 @@ class ReferralsScreen extends HookConsumerWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(color: PP.mint, borderRadius: BorderRadius.circular(22)),
+              decoration: HeroCard.decoration(radius: 22),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr.refYouveEarned, style: pt(13, w: w6, c: AppColors.green900)),
+                Text(tr.refYouveEarned, style: pt(13, w: w6, c: AppColors.onHeroSoft)),
                 const SizedBox(height: 6),
-                Text('₦${n.format(s.earned)}', style: pt(40, w: w6, c: PP.greenInk, ls: -.03, h: 1)),
+                Text('₦${n.format(s.earned)}', style: pt(40, w: w6, c: AppColors.onHero, ls: -.03, h: 1)),
                 const SizedBox(height: 6),
-                Text(tr.refJoinedPending(joined, '₦${n.format(s.pending)}'), key: const ValueKey('ref-joined'), style: pt(13, c: AppColors.green900)),
+                Text(tr.refJoinedPending(joined, '₦${n.format(s.pending)}'), key: const ValueKey('ref-joined'), style: pt(13, c: AppColors.onHeroSoft)),
                 // What reaches the bank: the balance less the bank's transfer charge.
                 if (s.earned >= CleerRules.referralFriendDiscount) ...[
                   const SizedBox(height: 6),
                   Text('You receive ₦${n.format(s.earned - CleerRules.payoutSendCost(s.earned))} after a ₦${n.format(CleerRules.payoutSendCost(s.earned))} bank transfer charge.',
-                      key: const ValueKey('ref-receive'), style: pt(12, c: AppColors.green900)),
+                      key: const ValueKey('ref-receive'), style: pt(12, c: AppColors.onHeroSoft)),
                 ],
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(
                     child: ProtoButton(
                       withdrawing.value ? tr.refProcessing : tr.refWithdrawToBank,
+                      bg: PP.navy,
+                      fg: Colors.white,
                       height: 46,
                       onTap: withdrawing.value || s.earned < CleerRules.referralFriendDiscount ? null : () => guestGuard(context, ref, withdraw),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Material(
-                    color: AppColors.secondaryA10,
+                    color: AppColors.onHeroTile,
                     borderRadius: BorderRadius.circular(14),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: () => _howItWorks(context),
-                      child: Container(height: 46, padding: const EdgeInsets.symmetric(horizontal: 14), alignment: Alignment.center, child: Text(tr.refHowItWorks, style: pt(14, w: w6, c: PP.greenInk))),
+                      child: Container(height: 46, padding: const EdgeInsets.symmetric(horizontal: 14), alignment: Alignment.center, child: Text(tr.refHowItWorks, style: pt(14, w: w6, c: AppColors.onHero))),
                     ),
                   ),
                 ]),
@@ -129,7 +131,7 @@ class ReferralsScreen extends HookConsumerWidget {
                     ),
                     const SizedBox(width: 10),
                     Material(
-                      color: PP.navy,
+                      color: PP.mint,
                       borderRadius: BorderRadius.circular(17),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
@@ -141,9 +143,9 @@ class ReferralsScreen extends HookConsumerWidget {
                           height: 34,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const PhosphorIcon(PhosphorIconsBold.copy, size: 14, color: Colors.white),
+                            const PhosphorIcon(PhosphorIconsBold.copy, size: 14, color: PP.navy),
                             const SizedBox(width: 6),
-                            Text(tr.refCopy, style: pt(13, w: w6, c: Colors.white)),
+                            Text(tr.refCopy, style: pt(13, w: w6, c: PP.navy)),
                           ]),
                         ),
                       ),
@@ -247,8 +249,8 @@ class ReferralsScreen extends HookConsumerWidget {
                 width: 30,
                 height: 30,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle),
-                child: Text('${i + 1}', style: context.typo.labelMedium.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+                decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
+                child: Text('${i + 1}', style: context.typo.labelMedium.copyWith(color: AppColors.brandDeep, fontWeight: FontWeight.w700)),
               ),
               const Gap(12),
               Expanded(

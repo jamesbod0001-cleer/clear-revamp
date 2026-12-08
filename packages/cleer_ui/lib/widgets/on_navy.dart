@@ -42,8 +42,8 @@ class OnNavy extends StatelessWidget {
       filledButtonTheme: FilledButtonThemeData(
         style: (base.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
           backgroundColor: _states(AppColors.primary, disabled: disabledFill),
-          foregroundColor: _states(AppColors.green1000),
-          iconColor: _states(AppColors.green1000),
+          foregroundColor: _states(AppColors.secondary),
+          iconColor: _states(AppColors.secondary),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(style: ButtonStyle(foregroundColor: _states(text), iconColor: _states(text))),

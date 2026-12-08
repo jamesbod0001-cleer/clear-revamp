@@ -32,7 +32,7 @@ class RiderEscrowConfirmationScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final eligibility = ref.watch(riderPodEligibilityProvider(shortCode));
     if (eligibility.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
     if (eligibility.hasError) {
       return Scaffold(
@@ -68,7 +68,7 @@ class RiderEscrowConfirmationScreen extends ConsumerWidget {
     final state = ref.watch(acceptAgreementViewModelProvider(shortCode));
 
     if (state.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
     if (state.hasError) {
       return Scaffold(

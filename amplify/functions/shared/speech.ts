@@ -7,7 +7,9 @@ import { withinRateLimit } from './rate-limit';
  * Audio is sent for transcription only and is not stored.
  */
 const fail = (code: string, msg?: string): never => { const e = new Error(msg ? `${code}|${msg}` : code); e.name = code; throw e; };
-export const SPEECH = { model: 'mistral.voxtral-small-24b-2507', maxBytes: 600_000, perUserDay: 80, perIpHour: 12, globalPerDay: 4000 } as const;
+export const SPEECH = { model: 'mistral.voxtral-small-24b-2507', maxBytes: 600_000, perUserDay: 80, perIpHour: 12, globalPerDay: 4000,
+  // Live words while someone is still speaking (Ava): up to 6 short calls per recording, counted apart from searches.
+  previewPerUserDay: 400, previewPerIpHour: 40, previewGlobalPerDay: 15_000 } as const;
 
 type Transcriber = (wav: Buffer, prompt: string) => Promise<string>;
 const bedrock = new BedrockRuntimeClient({});
@@ -97,6 +99,25 @@ export async function hearSpeech(audio: unknown, who: { sub?: string; ip?: strin
   // Invented text from noise tends to be a long sentence, while a search is a few words, so the shorter one is the guess.
   const guesses = [first, second].filter(Boolean).sort((a, b) => a.split(' ').length - b.split(' ').length);
   return { text: guesses[0] ?? '', unsure: !!guesses[0] };
+}
+
+/**
+ * The words so far, shown while the person is still speaking. One wording and no agreement check: it is only a
+ * preview, and the full check runs on the finished recording. Never fails: over a limit, or on any error, it returns
+ * '' and the app simply shows no live words.
+ */
+export async function previewSpeech(audio: unknown, who: { sub?: string; ip?: string | null }, transcribe: Transcriber = voxtral, limit = withinRateLimit): Promise<string> {
+  try {
+    const wav = decodeWav(audio);
+    if (isSilent(wav)) return '';
+    const allowed = who.sub
+      ? await limit('speechPreviewUser', who.sub, SPEECH.previewPerUserDay, 86_400)
+      : !!who.ip && await limit('speechPreviewIp', who.ip, SPEECH.previewPerIpHour, 3600);
+    if (!allowed || !(await limit('speechPreviewAll', 'all', SPEECH.previewGlobalPerDay, 86_400))) return '';
+    return tidyTranscript(await transcribe(wav, SPEECH_PROMPTS[0])).slice(0, 200);
+  } catch {
+    return '';
+  }
 }
 
 /** The transcript as plain text, or '' when the reply is the model talking and not the speaker. */

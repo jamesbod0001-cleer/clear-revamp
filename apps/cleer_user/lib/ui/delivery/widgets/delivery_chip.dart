@@ -15,13 +15,13 @@ class DlvChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? AppColors.secondary : AppColors.grey800;
+    final fg = selected ? AppColors.brandDeep : AppColors.grey800;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? AppColors.infoLight : Colors.white,
-        shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.secondary : AppColors.outline, width: selected ? 1.5 : 1)),
+        color: selected ? AppColors.brandTint : Colors.white,
+        shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.brandDeep : AppColors.outline, width: selected ? 1.5 : 1)),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: onTap,

@@ -166,7 +166,7 @@ Still open: the compliance check on "held by Cleer"; Flutterwave's real rates an
 
 ## Update, 7 December 2026 (later): "fix all open items"
 
-Not on testing yet. Tested on this computer: backend 1,056 tests, app 612, shared packages 46, a local backend build, and a signed-in walk of the locally built app (20 screens, no browser errors).
+On testing: backend 21:58 UTC, web job 125 (deployed by the WhatsApp PIN session in one go with its own fix). After the deploy: delivery 14, rider payments 9, delivery fee 19 and payout name 5 journeys all passed, and a live walk of 21 pages (buyer, seller, and the signed-out seller link page) showed no browser errors and no old wording. Tested on this computer first: backend 1,056 tests, app 612, shared packages 46, a local backend build, and a signed-in walk of the locally built app (20 screens, no browser errors).
 
 - **Wording:** "held by Cleer" is now "held safely", and "pay Cleer" is "pay through Cleer", in all five languages and in server messages.
 - **Foreign cards:** the rate is 4.8%. A foreign card used through the normal card option is refused and sent for refund; the buyer is told to pay again with "card from outside Nigeria". A card whose country cannot be read is treated as before.
@@ -177,4 +177,4 @@ Not on testing yet. Tested on this computer: backend 1,056 tests, app 612, share
 
 Not proven by a real event: the foreign-card check and chargeback handling depend on the names Flutterwave uses in its messages, which could not be confirmed without a working payment key. Translations are still unchecked by a native speaker.
 
-Still open: confirm the 2% and 4.8% rates on the live Flutterwave account; the unused string "We cover the fees on your first deal" conflicts with the no-fee rule; the seller's link page needs the backend deployed before the web app.
+Still open: confirm the 2% and 4.8% rates on the live Flutterwave account; the unused string "We cover the fees on your first deal" conflicts with the no-fee rule.

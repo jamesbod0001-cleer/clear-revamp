@@ -10,6 +10,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 final _n = NumberFormat('#,##0');
 String naira(num v) => '₦${_n.format(v)}';
@@ -101,7 +102,7 @@ class AccountLimitCard extends ConsumerWidget {
                 Text(tr.limitUsedOf(naira(l.used), naira(l.limit)), style: context.typo.bodySmall.copyWith(color: context.color.grey800)),
               ]),
               const Gap(10),
-              ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: l.usedFraction, minHeight: 6, color: context.color.secondary, backgroundColor: context.color.grayComponent)),
+              ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: l.usedFraction, minHeight: 6, color: AppColors.brandDeep, backgroundColor: context.color.grayComponent)),
               if (l.nextTier != null) ...[
                 const Gap(10),
                 Text(l.nextTier == KycTier.nin ? tr.verifyYourNinToRaiseYour : tr.addYourCacBusinessToRaise,

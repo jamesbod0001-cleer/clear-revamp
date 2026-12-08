@@ -39,6 +39,8 @@ export interface AssistantDeps {
 export const ASSISTANT_ACTOR = 'system:whatsapp-assistant';
 const MENU_WORDS = /^(menu|hi|hello|hey|start|home|send funds|good (morning|afternoon|evening))[.! ]*$/i;
 const LEAVE_STAFF_WORDS = /^menu[.! ]*$/i;
+/** How long a chat handed to staff stays quiet if no team member picks it up. */
+const STAFF_WAIT_MS = 2 * 60 * 60 * 1000;
 const AGENT_WORDS = /^(agent|human|person|talk to (a )?(person|human|agent)|help me)[.! ]*$/i;
 const STOP_WORDS = /^(stop|unlink|disconnect|unsubscribe)[.! ]*$/i;
 const CODE = /\b([A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?)\b/i;
@@ -61,8 +63,22 @@ export class WhatsAppAssistant {
   /** A branded card for this message, or nothing when cards are off. */
   private rich(o: Outgoing) {
     if (o.interactive) return o.interactive;
+    const card = this.card(o);
+    return card && o.text.length <= 1024 ? card : undefined;
+  }
+  private card(o: Outgoing) {
     const base = this.d.mediaBase?.replace(/\/+$/, '');
-    return o.image && base && /^https:\/\//.test(base) && o.text.length <= 1024 ? { kind: 'image' as const, url: `${base}/${o.image}` } : undefined;
+    return o.image && base && /^https:\/\//.test(base) ? { kind: 'image' as const, url: `${base}/${o.image}` } : undefined;
+  }
+  /**
+   * A message with option buttons can't carry a picture through Termii, so its Cleer card goes just before it, captioned
+   * with the message's title line. Without this the card was silently dropped from every message that has buttons.
+   */
+  private expand(out: Outgoing[]): Outgoing[] {
+    return out.flatMap(o => {
+      const card = o.interactive ? this.card(o) : undefined;
+      return card ? [{ text: o.text.split('\n')[0].slice(0, 200), image: o.image }, { ...o, image: undefined }] : [o];
+    });
   }
 
   async handle(m: Incoming): Promise<'duplicate' | 'limited' | 'staff' | 'handled'> {
@@ -71,9 +87,12 @@ export class WhatsAppAssistant {
     const text = m.text.trim();
     const thread = await this.d.threads.thread(m.threadId);
     // Staff are handling this chat: stay quiet unless the customer taps a Cleer option or asks for the menu by name.
-    // A greeting is part of the conversation with staff, not a request to leave it.
-    const withStaff = thread?.status === 'HUMAN' || (thread?.status === 'WAITING_HUMAN' && !!thread.assistantHandoffAt);
-    const explicit = !!m.choiceId || (withStaff ? LEAVE_STAFF_WORDS : MENU_WORDS).test(text);
+    // A greeting is part of the conversation with staff, not a request to leave it. A hand-off no team member picked up
+    // within STAFF_WAIT_MS stops silencing the chat, so a customer is never left with no answer at all.
+    const waited = (this.d.now ?? Date.now)() - Date.parse(thread?.assistantHandoffAt ?? '');
+    const withStaff = thread?.status === 'HUMAN' || (thread?.status === 'WAITING_HUMAN' && !!thread.assistantHandoffAt && !(waited >= STAFF_WAIT_MS));
+    // STOP always works, even mid-conversation with staff: a customer must always be able to switch updates off.
+    const explicit = !!m.choiceId || STOP_WORDS.test(text) || (withStaff ? LEAVE_STAFF_WORDS : MENU_WORDS).test(text);
     if (withStaff && !explicit) return 'staff';
 
     const link = await this.d.store.link(m.number);
@@ -101,7 +120,7 @@ export class WhatsAppAssistant {
     }
 
     if (session) await this.d.store.saveSession(m.number, session); else await this.d.store.clearSession(m.number);
-    for (const [i, o] of out.entries()) {
+    for (const [i, o] of this.expand(out).entries()) {
       await this.d.threads.reply({ threadId: m.threadId, requestId: createHash('sha256').update(`bot:${m.messageId}:${i}`).digest('hex').slice(0, 32),
         text: o.interactive ? menuText(o.interactive) : o.text, interactive: this.rich(o), actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
     }

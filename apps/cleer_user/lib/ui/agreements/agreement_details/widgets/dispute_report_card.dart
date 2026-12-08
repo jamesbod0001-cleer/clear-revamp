@@ -278,7 +278,7 @@ class EvidenceTileCard extends ConsumerWidget {
           loading: () => Center(
             child: SizedBox.square(
               dimension: Dimens.size.s16,
-              child: const CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
+              child: const CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2),
             ),
           ),
           error: (_, _) => Center(
@@ -316,14 +316,14 @@ class EvidenceTileCard extends ConsumerWidget {
           children: [
             PhosphorIcon(
               PhosphorIconsRegular.fileDoc,
-              color: context.color.blue700,
+              color: AppColors.brandDeep,
               size: Dimens.size.s28,
             ),
             Gap(Dimens.spacing.sp2),
             Text(
               'DOC',
               style: context.typo.labelSmall.copyWith(
-                color: context.color.blue700,
+                color: AppColors.brandDeep,
                 fontWeight: AppFontWeights.bold,
               ),
             ),

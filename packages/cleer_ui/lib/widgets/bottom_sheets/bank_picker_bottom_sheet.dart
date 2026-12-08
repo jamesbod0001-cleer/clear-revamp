@@ -64,7 +64,7 @@ class BankPickerBottomSheet extends HookWidget {
         Expanded(
           child: switch (true) {
             _ when isLoading => const Center(
-              child: CircularProgressIndicator(color: AppColors.secondary),
+              child: CircularProgressIndicator(color: AppColors.brandDeep),
             ),
 
             _ when errorState != null => Align(

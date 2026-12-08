@@ -93,7 +93,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
             for (final t in [['BN', tr.businessName, tr.soleProprietorOrPartnershipBnNumber], ['RC', tr.limitedCompany, tr.ltdLlcOrPlcRcNumber]])
               Card(
                 margin: const EdgeInsets.only(bottom: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: type.value == t[0] ? context.color.secondary : context.color.outline, width: type.value == t[0] ? 2 : 1)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: type.value == t[0] ? AppColors.brandDeep : context.color.outline, width: type.value == t[0] ? 2 : 1)),
                 child: RadioListTile<String>(value: t[0], groupValue: type.value, onChanged: (v) { type.value = v!; role.value = null; }, title: Text(t[1]), subtitle: Text(t[2])),
               ),
             if (latest?.status == BusinessStatus.rejected) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr.lastSubmissionWasNotApproved('${latest!.reviewNote ?? tr.documentsUnclear}'), style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))),
@@ -109,7 +109,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
                 decoration: InputDecoration(prefixText: '${type.value} ', labelText: isBn ? tr.bnNumber : tr.rcNumber)),
             if (error.value != null) ...[const Gap(10), Text(error.value!, style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))],
             const Gap(16),
-            FilledButton(onPressed: number.text.length >= 4 && !busy.value ? doLookup : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : Text(tr.findMyBusiness)),
+            FilledButton(onPressed: number.text.length >= 4 && !busy.value ? doLookup : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2)) : Text(tr.findMyBusiness)),
           ]),
         3 => ListView(padding: const EdgeInsets.all(16), children: [
             Container(
@@ -138,7 +138,7 @@ class BusinessVerificationScreen extends HookConsumerWidget {
             OutlinedButton.icon(onPressed: pickDoc, icon: PhosphorIcon(PhosphorIconsBold.upload), label: Text(tr.uploadPdfOrPhoto)),
             if (error.value != null) ...[const Gap(10), Text(error.value!, style: context.typo.bodySmall.copyWith(color: Theme.of(context).colorScheme.error))],
             const Gap(16),
-            FilledButton(onPressed: role.value != null && businessName.text.trim().length >= 2 && docs.value.isNotEmpty && !busy.value ? submit : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : Text(tr.submitForReview)),
+            FilledButton(onPressed: role.value != null && businessName.text.trim().length >= 2 && docs.value.isNotEmpty && !busy.value ? submit : null, child: busy.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2)) : Text(tr.submitForReview)),
           ]),
         _ => _Status(info: submitted.value, approved: false),
       };
@@ -160,15 +160,15 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(20)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          PhosphorIcon(PhosphorIconsDuotone.buildings, size: 34, color: context.color.white),
+        decoration: HeroCard.decoration(radius: 20),
+        child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          PhosphorIcon(PhosphorIconsDuotone.buildings, size: 34, color: AppColors.onHero),
           const Gap(10),
-          Text(tr.sellAsARegisteredBusiness, style: context.typo.titleLarge.copyWith(color: context.color.white)),
+          Text(tr.sellAsARegisteredBusiness, style: context.typo.titleLarge.copyWith(color: AppColors.onHero)),
           const Gap(6),
           Text(tr.showARegisteredBusinessBadgeOn,
-              style: context.typo.bodySmall.copyWith(color: context.color.white)),
-        ]),
+              style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft)),
+        ])),
       );
 }
 
@@ -181,7 +181,7 @@ class _Status extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: Column(children: [
           const Spacer(),
-          PhosphorIcon(approved ? PhosphorIconsFill.buildings : PhosphorIconsDuotone.hourglass, size: 72, color: approved ? context.color.primary : context.color.secondary),
+          PhosphorIcon(approved ? PhosphorIconsFill.buildings : PhosphorIconsDuotone.hourglass, size: 72, color: approved ? AppColors.brandDeep : context.color.secondary),
           const Gap(16),
           Text(approved ? tr.businessVerified : tr.underReview, style: context.typo.headlineSmall),
           const Gap(8),

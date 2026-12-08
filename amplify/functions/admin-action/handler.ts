@@ -34,6 +34,7 @@ import { refreshTrust, recordLostDispute } from '../shared/trust';
 import { requireReleaseAuthentication } from '../shared/release-auth';
 import { staffSecurity, enforceLinkedAccount, sourceIp, offShift, ipAllowed, JIT_PERMISSIONS, staffSessionKey, parseJson, validTimeZone } from '../shared/staff-security';
 import { createHash } from 'node:crypto';
+import { cleanCustomerName, nameIsVerified } from '../shared/customer-name';
 
 const logger = new Logger({ serviceName: 'admin-action' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -137,7 +138,9 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
     if (amount != null && limit != null && amount > limit && !p.approvalId) return queueApproval(ctx, action, p, `Amount ₦${amount.toLocaleString()} is above your ₦${limit.toLocaleString()} limit`);
   }
   // Only a super admin may add staff alone (the first team member has nobody to approve them).
-  const needsSecondAdmin = DUAL_APPROVAL.has(action) || (action === 'staff.invite' && role !== 'SUPER_ADMIN');
+  // A name that came from an ID check decides who can be paid: changing it takes two people. A typed name does not.
+  const verifiedName = action === 'user.changeName' && typeof p.userId === 'string' && nameIsVerified((await client.models.User.get({ id: p.userId })).data);
+  const needsSecondAdmin = DUAL_APPROVAL.has(action) || (action === 'staff.invite' && role !== 'SUPER_ADMIN') || verifiedName;
   if (needsSecondAdmin && !p.approvalId) return queueApproval(ctx, action, p, 'Requires a second admin');
   if (p.approvalId) {
     const { data: ap } = await client.models.ApprovalRequest.get({ id: p.approvalId });
@@ -361,6 +364,21 @@ const ACTIONS: Record<string, Def> = {
     // Back to paused, so the seller decides when to go live again and the eligibility check runs then.
     await client.models.Storefront.update({ id: st.id, status: 'PAUSED' });
     return { message: 'Storefront restored as paused. The seller can go live again.', target: ['Storefront', st.id], before: { status: 'SUSPENDED' }, after: { status: 'PAUSED' } };
+  } },
+  /** Corrects a customer's name. Before ID verification it is the name they typed; after it, the name on their ID (four-eyes). */
+  'user.changeName': { perm: 'account.access', sensitive: true, run: async (c) => {
+    const u = await get(client.models.User, await customerOnly(c.p.userId));
+    if (u.accountStatus === 'CLOSED') fail('ACCOUNT_CLOSED', 'This account is closed.');
+    const next = cleanCustomerName(c.p.firstName, c.p.lastName);
+    if (!next) fail('INVALID', 'Enter a first and last name using letters only (2 to 40 characters each).');
+    const verified = nameIsVerified(u);
+    if (verified && !c.p.approvalId) fail('NOT_APPROVED', 'This name came from an ID check. A second admin must approve the change.');
+    const before = { firstName: u.firstName, lastName: u.lastName, ...(verified ? { legalFirstName: u.legalFirstName, legalLastName: u.legalLastName } : {}) };
+    const after = { ...next!, ...(verified ? { legalFirstName: next!.firstName, legalLastName: next!.lastName } : {}) };
+    if (JSON.stringify(before) === JSON.stringify(after)) fail('NO_CHANGE', 'That is already the name on the account.');
+    const saved = await client.models.User.update({ id: u.id, ...after });
+    if (saved.errors?.length || !saved.data) fail('SAVE_FAILED', 'The name could not be saved. Try again.');
+    return { message: `Name changed to ${next!.firstName} ${next!.lastName}.`, target: ['User', u.id], before, after };
   } },
   'user.signOutAll': { perm: 'account.access', sensitive: true, run: async (c) => {
     const id = await customerOnly(c.p.userId);

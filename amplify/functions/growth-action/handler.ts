@@ -2,10 +2,11 @@ import { RULES, payoutSendCost } from '../shared/rules';
 import { plainMoney } from '../shared/currency.utils';
 import { shownRating } from '../shared/rating-summary';
 import { withinRateLimit } from '../shared/rate-limit';
-import { parseSpokenSearch } from '../shared/voice-search';
+import { avaQuestions, parseSpokenSearch, spokenAnswer, VOICE_EXPECT } from '../shared/voice-search';
 import { ensureReferralCode, usersWithReferralCode } from '../shared/referral-code';
 import { scamCheck, addScamReport } from '../shared/scam-shield';
-import { hearSpeech } from '../shared/speech';
+import { hearSpeech, previewSpeech } from '../shared/speech';
+import { shopProducts } from '../shared/shop-product-lookup';
 import { nearbySearch } from '../shared/nearby-search';
 import { productRequestAction } from '../shared/product-requests';
 import { sellerMayAcceptOrders } from '../shared/public-seller';
@@ -35,6 +36,7 @@ import { getAccessToken, getBaseUrl, resolveAccountName } from '../shared/flutte
 
 import { bankRecipientLookup } from '../shared/bank-recipient';
 import { nameMatchScore, NAME_MATCH_AUTO } from '../shared/name-match';
+import { bankNameToCheck } from '../shared/payout-name';
 import { computeTrust, refreshTrust } from '../shared/trust';
 import { createActivityRecord } from '../shared/activity.utils';
 import { v6Action } from './v6-actions';
@@ -76,9 +78,16 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
     case 'scamCheck': return out(await scamCheck(client, { sub }, p.q));
     case 'scamReport': return out(await addScamReport(client, sub, p));
     case 'nearbyVoiceParse': return out(await parseSpokenSearch(sub, p));
+    // Ava: the words so far while the buyer is still speaking, and the details worth asking about before searching.
+    case 'voicePreview': return out({ text: await previewSpeech(p.audio, { sub }) });
+    case 'avaQuestions': return out(await avaQuestions(sub, p));
+    // Ava checks shops outside Cleer (their website, and Meta pages once approved) for the exact product.
+    case 'shopProducts': return out(await shopProducts(sub, p));
     case 'voiceSearch': {
       const { text, unsure } = await hearSpeech(p.audio, { sub });
       if (text.length < 2) return out({ text: '', product: '', city: null, unsure: false });
+      // An answer to one of Ava's questions (a place, yes or no, a detail) is not a new product request.
+      if ((VOICE_EXPECT as readonly string[]).includes(p.expect)) return out(spokenAnswer(text, unsure, p.expect));
       return out({ text, unsure, ...(await parseSpokenSearch(sub, { text })) });
     }
     case 'nearbySearch':
@@ -224,7 +233,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       // The bank's own name for the account, not the name typed in the app, must match the verified name.
       let dest: (typeof dests)[number] | undefined;
       for (const d of dests) {
-        const bankName = await resolveAccountName(d.accountNumber, d.bankCode, token, businessEnv).catch(() => '');
+        const bankName = bankNameToCheck(await resolveAccountName(d.accountNumber, d.bankCode, token, businessEnv).catch(() => ''), d.accountName, businessEnv);
         if (bankName && nameMatchScore(legal, bankName) >= NAME_MATCH_AUTO) { dest = d; break; }
       }
       if (!dest) fail('NO_PAYOUT_ACCOUNT', 'Add a payout bank account in your own name first.');

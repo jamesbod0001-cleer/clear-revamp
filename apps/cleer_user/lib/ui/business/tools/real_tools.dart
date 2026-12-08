@@ -13,6 +13,7 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider, storefrontRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart' show NotFound;
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/widgets/on_mint.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -92,14 +93,14 @@ class RealAutopilotScreen extends HookConsumerWidget {
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(color: PC.navy, borderRadius: BorderRadius.circular(20)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          decoration: HeroCard.decoration(radius: 20),
+          child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Cleer does', style: pt(12, c: PC.navySub)),
                   const SizedBox(height: 2),
-                  Text('${steps.length - yours} steps', style: pt(26, w: w6, c: PC.mint)),
+                  Text('${steps.length - yours} steps', style: pt(26, w: w6, c: AppColors.onHero)),
                 ]),
               ),
               const SizedBox(width: 10),
@@ -107,13 +108,13 @@ class RealAutopilotScreen extends HookConsumerWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('You do', style: pt(12, c: PC.navySub)),
                   const SizedBox(height: 2),
-                  Text('$yours ${yours == 1 ? 'step' : 'steps'}', style: pt(26, w: w6, c: PC.page)),
+                  Text('$yours ${yours == 1 ? 'step' : 'steps'}', style: pt(26, w: w6, c: AppColors.onHero)),
                 ]),
               ),
             ]),
             const SizedBox(height: 10),
             Text(realAutoHeadline(mode), style: pt(13, c: PC.navyText, h: 1.45)),
-          ]),
+          ])),
         ),
         Column(children: [
           for (final (i, s) in steps.indexed)
@@ -211,7 +212,7 @@ class RealTodayScreen extends ConsumerWidget {
             ongoing.isLoading && !ongoing.hasValue
                 ? '…'
                 : '${needs.length + waiting.length} open ${needs.length + waiting.length == 1 ? 'deal' : 'deals'} · ${naira(held + needs.fold<double>(0, (t, a) => t + a.amount))}',
-            style: pt(22, w: w6, c: PC.page, h: 1.25),
+            style: pt(22, w: w6, c: AppColors.onHero, h: 1.25),
           ),
         ]),
         Text('Needs you · ${needs.isEmpty ? 'all clear' : '${needs.length} left'}', style: pt(15, w: w6, c: PC.navy)),
@@ -243,8 +244,8 @@ class RealTodayScreen extends ConsumerWidget {
               const SizedBox(width: 12),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: PC.navy, borderRadius: BorderRadius.circular(10)),
-                child: Text('Open', style: pt(13, w: w6, c: PC.page)),
+                decoration: BoxDecoration(color: PC.mint, borderRadius: BorderRadius.circular(10)),
+                child: Text('Open', style: pt(13, w: w6, c: PC.navy)),
               ),
             ]),
           ),
@@ -257,7 +258,7 @@ class RealTodayScreen extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   child: Row(children: [
-                    const PhosphorIcon(PhosphorIconsFill.hourglassMedium, size: 18, color: PC.blue),
+                    const PhosphorIcon(PhosphorIconsFill.hourglassMedium, size: 18, color: PC.brand),
                     const SizedBox(width: 10),
                     Expanded(child: Text(a.description.isEmpty ? a.shortCode : a.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(13, h: 1.35))),
                     const SizedBox(width: 10),
@@ -337,7 +338,7 @@ class WarmLeadsCard extends HookConsumerWidget {
         const SizedBox(height: 4),
         Text('People who started buying, asked about or wanted one of your items back, and haven’t bought yet.', style: pt(12, c: PC.slate, h: 1.4)),
         const SizedBox(height: 10),
-        if (leads.isLoading && !leads.hasValue) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(color: AppColors.secondary))),
+        if (leads.isLoading && !leads.hasValue) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(color: AppColors.brandDeep))),
         if (leads.hasError)
           TextButton(
             onPressed: () => ref.invalidate(warmLeadsProvider),
@@ -357,7 +358,7 @@ class WarmLeadsCard extends HookConsumerWidget {
               ),
               const SizedBox(width: 8),
               PBtn(sent.value.contains(l.id) ? 'Sent' : pending.value.contains(l.id) ? 'Sending…' : 'Remind', expand: false, height: 36, size: 13,
-                  kind: sent.value.contains(l.id) || pending.value.contains(l.id) ? PBtnKind.greyMuted : PBtnKind.navy,
+                  kind: sent.value.contains(l.id) || pending.value.contains(l.id) ? PBtnKind.greyMuted : PBtnKind.mint,
                   onTap: sent.value.contains(l.id) || pending.value.contains(l.id) ? null : () => remind(l)),
             ]),
           ),
@@ -381,7 +382,7 @@ class RealCustomersScreen extends ConsumerWidget {
           ]),
         );
     return PScreen(title: 'Customers', children: [
-      if (data.isLoading && !data.hasValue) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.secondary))),
+      if (data.isLoading && !data.hasValue) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep))),
       if (data.hasError && !data.isLoading) LoadFailedNote(error: data.error!, onRetry: () => ref.invalidate(_customersProvider)),
       if (data.hasValue && !data.hasError && c == null) const PNote(tone: PTone.grey, body: 'Customers appear here once you have a storefront and completed shop orders.'),
       if (c != null) ...[
@@ -493,7 +494,7 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
         ],
         Text('Lookups are limited each hour to protect buyers’ privacy.', style: pt(12, c: PC.mute, h: 1.45)),
       ],
-      footer: [PBtn('Check', icon: PhosphorIconsBold.magnifyingGlass, kind: PBtnKind.navy, spin: busy.value, onTap: validPhone && !busy.value ? check : null)],
+      footer: [PBtn('Check', icon: PhosphorIconsBold.magnifyingGlass, kind: PBtnKind.mint, spin: busy.value, onTap: validPhone && !busy.value ? check : null)],
     );
   }
 }

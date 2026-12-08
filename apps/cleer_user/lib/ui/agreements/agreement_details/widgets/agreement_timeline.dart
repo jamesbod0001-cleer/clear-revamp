@@ -241,8 +241,8 @@ class _MilestoneTimelineTile extends HookConsumerWidget {
         bottom: isLast ? Dimens.padding.p0 : Dimens.padding.p12,
       ),
       child: ExpansionTile(
-        backgroundColor: context.color.infoLight,
-        collapsedBackgroundColor: context.color.infoLight,
+        backgroundColor: AppColors.brandTint,
+        collapsedBackgroundColor: AppColors.brandTint,
         shape: RoundedRectangleBorder(
           borderRadius: .circular(Dimens.radius.r8),
         ),
@@ -267,7 +267,7 @@ class _MilestoneTimelineTile extends HookConsumerWidget {
           isExpanded.value
               ? PhosphorIconsRegular.caretUp
               : PhosphorIconsRegular.caretDown,
-          color: context.color.blue700,
+          color: AppColors.brandDeep,
         ),
         title: Row(
           crossAxisAlignment: .start,
@@ -1089,7 +1089,7 @@ class _ProgressNode extends StatelessWidget {
               color: context.color.white,
               border: Border.all(
                 color: isSelected
-                    ? context.color.secondary
+                    ? AppColors.brandDeep
                     : context.color.outline,
                 width: isSelected ? Dimens.size.s2 : Dimens.size.s1,
               ),
@@ -1115,12 +1115,12 @@ class _ProgressNode extends StatelessWidget {
               shape: BoxShape.circle,
               color: context.color.white,
               border: Border.all(
-                color: context.color.secondary,
+                color: AppColors.brandDeep,
                 width: Dimens.size.s8,
                 strokeAlign: BorderSide.strokeAlignInside,
               ),
               boxShadow: const [
-                BoxShadow(color: AppColors.c1E050857, spreadRadius: 4),
+                BoxShadow(color: AppColors.primaryA20, spreadRadius: 4),
               ],
             ),
           ),
@@ -1136,7 +1136,7 @@ class _ProgressNode extends StatelessWidget {
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: context.color.secondary.withValues(alpha: 0.3),
+                        color: AppColors.primaryA45,
                         spreadRadius: 4,
                       ),
                     ]

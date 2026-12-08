@@ -46,7 +46,7 @@ class ActivityDetailsScreen extends ConsumerWidget {
     body: ref
         .watch(activityDetailsProvider(id))
         .when(
-          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
           error: (e, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),

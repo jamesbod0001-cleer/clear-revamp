@@ -305,3 +305,32 @@ test('yes/no flags about a phone reach the console; phone numbers stay masked', 
   assert.equal(out.phoneNumber, '••••1234');
   assert.equal(out.phone, undefined);
 });
+
+test('support can correct a typed name alone; the change is cleaned up and written to the audit log', async () => {
+  db.seed('User', { id: 'cust', firstName: 'Adeolla', lastName: 'Adegbaju', kycTier: 'PHONE' });
+  const done = await act('user.changeName', 'SUPPORT_AGENT', { userId: 'cust', firstName: '  adeola ', lastName: 'ADEGBAJU' });
+  assert.equal(done.ok, true);
+  const saved = db.table('User').get('cust')!;
+  assert.deepEqual([saved.firstName, saved.lastName, saved.legalFirstName ?? null], ['Adeola', 'Adegbaju', null]);
+  const log = db.rows('AdminAuditLog').find(r => r.action === 'user.changeName')!;
+  assert.equal(log.targetId, 'cust');
+  assert.match(log.before, /Adeolla/);
+  assert.match(log.after, /Adeola/);
+  await assert.rejects(act('user.changeName', 'SUPPORT_AGENT', { userId: 'cust', firstName: 'Adeola', lastName: 'Adegbaju' }), /NO_CHANGE/);
+  await assert.rejects(act('user.changeName', 'SUPPORT_AGENT', { userId: 'cust', firstName: 'A', lastName: 'Adegbaju' }), /INVALID/);
+  await assert.rejects(act('user.changeName', 'SUPPORT_AGENT', { userId: 'cust', firstName: 'Adeola1', lastName: 'Adegbaju' }), /INVALID/);
+  await assert.rejects(act('user.changeName', 'FINANCE_OPS', { userId: 'cust', firstName: 'Ade', lastName: 'Ola' }), /FORBIDDEN/);
+  await assert.rejects(act('user.changeName', 'SUPPORT_AGENT', { userId: 'staff', firstName: 'Ade', lastName: 'Ola' }), /FORBIDDEN/);
+});
+
+test('a name that came from an ID check changes only after a second admin approves, and the ID name changes with it', async () => {
+  db.seed('User', { id: 'cust', firstName: 'John', lastName: 'Doe', legalFirstName: 'John', legalLastName: 'Doe', kycTier: 'NIN', nameLocked: true });
+  const payload = { userId: 'cust', firstName: 'Adeola', lastName: "O'Brien-Adegbaju" };
+  const asked = await act('user.changeName', 'SUPPORT_AGENT', payload);
+  assert.equal(asked.ok, false);
+  assert.equal(db.table('User').get('cust')!.firstName, 'John');
+  const done = await actWithApproval('user.changeName', 'SUPPORT_AGENT', payload);
+  assert.equal(done.ok, true);
+  const saved = db.table('User').get('cust')!;
+  assert.deepEqual([saved.firstName, saved.lastName, saved.legalFirstName, saved.legalLastName, saved.nameLocked, saved.kycTier], ['Adeola', "O'Brien-Adegbaju", 'Adeola', "O'Brien-Adegbaju", true, 'NIN']);
+});

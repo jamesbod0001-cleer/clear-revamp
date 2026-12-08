@@ -81,7 +81,7 @@ extension _Grow on StoreProtoState {
         ]),
       );
 
-  Widget _smallBtn(String label, {IconData? icon, Color bg = SC.navy, Color fg = Colors.white, double height = 30, double size = 12, VoidCallback? onTap}) => GestureDetector(
+  Widget _smallBtn(String label, {IconData? icon, Color bg = SC.mint, Color fg = SC.navy, double height = 30, double size = 12, VoidCallback? onTap}) => GestureDetector(
         onTap: onTap,
         child: Container(
           height: height,
@@ -124,26 +124,25 @@ extension _Grow on StoreProtoState {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Material(
-          color: SC.navy,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
+        Ink(
+          decoration: HeroCard.decoration(radius: 16),
           child: InkWell(
+            borderRadius: BorderRadius.circular(16),
             onTap: () => const BusinessToolsRoute().push(context),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(children: [
-                Container(width: 40, height: 40, decoration: BoxDecoration(color: AppColors.primaryA15, borderRadius: BorderRadius.circular(12)), child: const Center(child: PhosphorIcon(PhosphorIconsFill.briefcase, size: 20, color: SC.mint))),
+                Container(width: 40, height: 40, decoration: BoxDecoration(color: AppColors.onHeroTile, borderRadius: BorderRadius.circular(12)), child: const Center(child: PhosphorIcon(PhosphorIconsFill.briefcase, size: 20, color: AppColors.onHero))),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Business tools · Autopilot', style: pt(14, w: w6, c: AppColors.background)),
+                    Text('Business tools · Autopilot', style: pt(14, w: w6, c: AppColors.onHero)),
                     const SizedBox(height: 2),
-                    Text('Autopilot, stock, customers, promote, split payouts and more.', style: pt(12, c: AppColors.blue200, h: 1.4)),
+                    Text('Autopilot, stock, customers, promote, split payouts and more.', style: pt(12, c: AppColors.onHeroSoft, h: 1.4)),
                   ]),
                 ),
                 const SizedBox(width: 12),
-                const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: SC.mint),
+                const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: AppColors.onHero),
               ]),
             ),
           ),
@@ -198,7 +197,7 @@ extension _Grow on StoreProtoState {
             const SizedBox(height: 4),
             ClipRRect(
               borderRadius: BorderRadius.circular(5),
-              child: LinearProgressIndicator(value: (f.$2 / 1284).clamp(.03, 1.0), minHeight: 8, backgroundColor: SC.hair, valueColor: AlwaysStoppedAnimation(i == 3 ? SC.green : SC.navy), borderRadius: BorderRadius.circular(5)),
+              child: LinearProgressIndicator(value: (f.$2 / 1284).clamp(.03, 1.0), minHeight: 8, backgroundColor: SC.hair, valueColor: AlwaysStoppedAnimation(i == 3 ? SC.mint : AppColors.brandDeep), borderRadius: BorderRadius.circular(5)),
             ),
             if (f.$3.isNotEmpty) ...[const SizedBox(height: 4), Text(f.$3, style: pt(10, w: w6, c: i == 3 ? SC.red : SC.grey))],
           ],
@@ -243,7 +242,7 @@ extension _Grow on StoreProtoState {
                 child: Text(t.$4, style: pt(10, w: w7, c: SC.greenDark)),
               ),
               const SizedBox(width: 10),
-              _smallBtn(done ? '✓ Done' : t.$5, bg: done ? SC.greenBg : SC.navy, fg: done ? SC.greenDark : Colors.white, onTap: () {
+              _smallBtn(done ? '✓ Done' : t.$5, bg: done ? SC.greenBg : SC.mint, fg: done ? SC.greenDark : SC.navy, onTap: () {
                 if (done) return;
                 if (t.$1 == 'dep') {
                   set(() {
@@ -336,35 +335,35 @@ extension _Grow on StoreProtoState {
               width: 136,
               height: 242,
               clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(color: SC.navy, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(gradient: AppColors.heroGradient, borderRadius: BorderRadius.circular(14)),
               child: Stack(fit: StackFit.expand, children: [
                 Opacity(opacity: .35, child: Image.asset('assets/images/store_header.jpg', fit: BoxFit.cover)),
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 9, color: AppColors.green400),
+                      const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 9, color: AppColors.onHero),
                       const SizedBox(width: 3),
-                      Text('Tunde’s Gadgets', style: pt(9, w: w6, c: AppColors.green400)),
+                      Text('Tunde’s Gadgets', style: pt(9, w: w6, c: AppColors.onHero)),
                     ]),
                     const SizedBox(height: 6),
                     Expanded(child: Container(decoration: BoxDecoration(color: p.$4, borderRadius: BorderRadius.circular(10)), child: Center(child: PhosphorIcon(p.$3, size: 40, color: p.$5)))),
                     const SizedBox(height: 6),
-                    Text(p.$1, style: pt(11, w: w6, c: AppColors.background, h: 1.25)),
+                    Text(p.$1, style: pt(11, w: w6, c: AppColors.onHero, h: 1.25)),
                     const SizedBox(height: 6),
-                    Text(naira(p.$2), style: pt(14, w: w7, c: SC.mint)),
+                    Text(naira(p.$2), style: pt(14, w: w7, c: AppColors.onHero)),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                      decoration: BoxDecoration(color: SC.mint, borderRadius: BorderRadius.circular(6)),
+                      decoration: BoxDecoration(color: AppColors.onHeroTile, borderRadius: BorderRadius.circular(6)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const PhosphorIcon(PhosphorIconsFill.lockSimple, size: 8, color: SC.greenInk),
+                        const PhosphorIcon(PhosphorIconsFill.lockSimple, size: 8, color: AppColors.onHero),
                         const SizedBox(width: 3),
-                        Text('Protected by Cleer', style: pt(8, w: w6, c: SC.greenInk)),
+                        Text('Protected by Cleer', style: pt(8, w: w6, c: AppColors.onHero)),
                       ]),
                     ),
                     const SizedBox(height: 6),
-                    Text(link, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(8, c: AppColors.blue200)),
+                    Text(link, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(8, c: AppColors.onHeroSoft)),
                   ]),
                 ),
               ]),
@@ -379,12 +378,12 @@ extension _Grow on StoreProtoState {
                     onTap: () => set(() => gFmt = k),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: gFmt == k ? SC.navy : SC.chipLine, width: 1.5)),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: gFmt == k ? AppColors.brandDeep : SC.chipLine, width: 1.5)),
                       child: Row(children: [
                         PhosphorIcon(icon, size: 16, color: SC.navy),
                         const SizedBox(width: 8),
                         Expanded(child: Text(t, style: pt(12, w: w6, c: SC.ink))),
-                        PhosphorIcon(gFmt == k ? PhosphorIconsFill.radioButton : PhosphorIconsRegular.circle, size: 16, color: SC.navy),
+                        PhosphorIcon(gFmt == k ? PhosphorIconsFill.radioButton : PhosphorIconsRegular.circle, size: 16, color: gFmt == k ? AppColors.brandDeep : SC.grey2),
                       ]),
                     ),
                   ),
@@ -400,7 +399,7 @@ extension _Grow on StoreProtoState {
           const SizedBox(width: 8),
           Expanded(child: _solidButton('Instagram Story', icon: PhosphorIconsBold.instagramLogo, onTap: () => share('ig'))),
         ]),
-        _solidButton('Copy product link', icon: PhosphorIconsBold.linkSimple, bg: Colors.white, fg: SC.navy, border: AppColors.blue200, onTap: () => share('copy')),
+        _solidButton('Copy product link', icon: PhosphorIconsBold.linkSimple, bg: Colors.white, fg: SC.navy, border: AppColors.brandLine, onTap: () => share('copy')),
       ]),
       _sectionCard(icon: PhosphorIconsFill.whatsappLogo, title: 'WhatsApp catalogue', sub: 'Your products appear in your WhatsApp Business catalogue. Buyers tap Order and get a chat with a safe pay link.', children: [
         Container(
@@ -423,7 +422,7 @@ extension _Grow on StoreProtoState {
                 set(() => synced = true);
                 toast('Catalogue synced');
               },
-              child: Text('Sync now', style: pt(12, w: w6, c: SC.blue)),
+              child: Text('Sync now', style: pt(12, w: w6, c: AppColors.brandDeep)),
             ),
           ]),
         ),
@@ -524,9 +523,9 @@ extension _Grow on StoreProtoState {
               ]),
             ),
             const SizedBox(width: 10),
-            GestureDetector(onTap: () => b.$6 ? set(() => gSec = 'listings') : toast('Bundle editor opened'), child: Text(b.$5, style: pt(12, w: w6, c: SC.blue))),
+            GestureDetector(onTap: () => b.$6 ? set(() => gSec = 'listings') : toast('Bundle editor opened'), child: Text(b.$5, style: pt(12, w: w6, c: AppColors.brandDeep))),
           ])),
-        _solidButton('Create a bundle', icon: PhosphorIconsBold.plus, bg: Colors.white, fg: SC.navy, border: AppColors.blue200, onTap: () => toast('Pick 2–4 products and a saving')),
+        _solidButton('Create a bundle', icon: PhosphorIconsBold.plus, bg: Colors.white, fg: SC.navy, border: AppColors.brandLine, onTap: () => toast('Pick 2–4 products and a saving')),
       ]),
       _sectionCard(icon: PhosphorIconsBold.ticket, title: 'Promo codes & repeat buyers', sub: 'Reward people who come back. The discount comes off your payout.', children: [
         _toggleRow('TUNDE5K · ₦5,000 off', 'Orders over ₦100,000 · ${promo ? '7 of 50 used' : 'Paused'}', promo, () => set(() => promo = !promo)),
@@ -662,7 +661,7 @@ extension _Grow on StoreProtoState {
                   set(() => vids = {...vids, v.$4});
                   toast(offline && v.$4 == 'air' ? 'Saved · uploads when you’re back on Wi-Fi' : (v.$4 == 'mba' ? 'Too long and too large · trimmed to 30s and compressed for you' : 'Video added'));
                 },
-                child: Text('Add video', style: pt(12, w: w6, c: SC.blue)),
+                child: Text('Add video', style: pt(12, w: w6, c: AppColors.brandDeep)),
               ),
             ],
           ])),

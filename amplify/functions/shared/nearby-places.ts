@@ -1,9 +1,12 @@
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { distanceKm } from './nearby-storefronts';
+import { classifyLink, rememberShopLinks } from './shop-product-lookup';
 
 /** A shop outside Cleer. Only what the buyer needs to call, find or invite it. */
 export type Business = {
   name: string; address: string; mapUrl: string;
+  /** Google's id for the shop, and whether it lists a website or social page Ava can check for the product. */
+  id: string; online: boolean;
   phone: string | null; rating: number | null; ratingCount: number | null; openNow: boolean | null; distanceKm: number | null;
 };
 type PlacesResult = { externalStatus: 'ready' | 'unavailable' | 'disabled' | 'unneeded'; businesses: Business[] };
@@ -62,7 +65,7 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': await key(),
         // Phone and opening hours are Enterprise-SKU fields; rating and location are Pro. See docs/HANDOFF.md.
-        'X-Goog-FieldMask': 'places.id,places.displayName.text,places.formattedAddress,places.businessStatus,places.location,places.rating,places.userRatingCount,places.currentOpeningHours.openNow,places.internationalPhoneNumber',
+        'X-Goog-FieldMask': 'places.id,places.displayName.text,places.formattedAddress,places.businessStatus,places.location,places.rating,places.userRatingCount,places.currentOpeningHours.openNow,places.internationalPhoneNumber,places.websiteUri',
       },
       body: JSON.stringify({
         // Around a location the place name stays out of the words: it is only the nearest place we know, and naming it
@@ -75,6 +78,7 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
     const payload = await response.json();
     const seenNames = new Set(sellers.map(seller => seller.name.trim().toLowerCase()));
     const businesses: Business[] = [];
+    const linksById = new Map<string, ReturnType<typeof classifyLink>>();
     for (const place of Array.isArray(payload?.places) ? payload.places : []) {
       if (place?.businessStatus !== 'OPERATIONAL' || typeof place.id !== 'string' ||
           typeof place.displayName?.text !== 'string' || typeof place.formattedAddress !== 'string' ||
@@ -89,8 +93,11 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
       const distance = location && latitude != null && longitude != null
         ? Math.round(distanceKm(location, { latitude, longitude }) * 10) / 10 : null;
       if (radiusKm != null && (distance == null || distance > radiusKm)) continue;
+      const links = classifyLink(place.websiteUri);
+      linksById.set(place.id, links);
       businesses.push({
         name, address: place.formattedAddress, mapUrl: maps.toString(),
+        id: place.id, online: Object.keys(links).length > 0,
         phone: phoneOf(place.internationalPhoneNumber),
         rating: finite(place.rating), ratingCount: finite(place.userRatingCount),
         openNow: typeof place.currentOpeningHours?.openNow === 'boolean' ? place.currentOpeningHours.openNow : null,
@@ -99,7 +106,10 @@ export async function nearbyPlaces(city: string, product: string, sellers: { nam
     }
     // Closest first, then cut: cutting first could drop a closer shop that Google listed later.
     if (location) businesses.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
-    return { externalStatus: 'ready', businesses: businesses.slice(0, MAX_BUSINESSES) };
+    const shown = businesses.slice(0, MAX_BUSINESSES);
+    // The web address stays on the server: a later product check names the shop by id, so it can't be pointed elsewhere.
+    await Promise.all(shown.filter(b => b.online).map(b => rememberShopLinks(b.id, linksById.get(b.id) ?? {})));
+    return { externalStatus: 'ready', businesses: shown };
   } catch {
     return { externalStatus: 'unavailable', businesses: [] };
   }

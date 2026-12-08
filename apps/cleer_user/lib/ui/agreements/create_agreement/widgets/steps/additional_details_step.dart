@@ -20,6 +20,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class AdditionalDetailsStep extends HookConsumerWidget {
   const AdditionalDetailsStep({super.key, required this.type});
@@ -268,7 +269,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                           ),
                           icon: PhosphorIcon(
                             PhosphorIconsDuotone.calendarDot,
-                            color: context.color.blue700,
+                            color: AppColors.brandDeep,
                           ),
                         ),
                         onTap: () => _showDatePickerBottomSheet(
@@ -377,14 +378,14 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         children: [
                           PhosphorIcon(
                             PhosphorIconsRegular.arrowLeft,
-                            color: context.color.blue700,
+                            color: AppColors.brandDeep,
                             size: Dimens.size.s20,
                           ),
                           Gap(Dimens.spacing.sp8),
                           Text(
                             l10n.back,
                             style: context.typo.bodyMedium.copyWith(
-                              color: context.color.blue700,
+                              color: AppColors.brandDeep,
                             ),
                           ),
                         ],
@@ -411,7 +412,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                           ),
                           icon: PhosphorIcon(
                             PhosphorIconsDuotone.calendarDot,
-                            color: context.color.blue700,
+                            color: AppColors.brandDeep,
                           ),
                         ),
                         onTap: () => _showDatePickerBottomSheet(
@@ -692,10 +693,10 @@ class _MoneyMoves extends StatelessWidget {
               width: 22,
               height: 22,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: context.color.infoLight, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
               child: Text(
                 '${i + 1}',
-                style: context.typo.labelSmall.copyWith(fontWeight: AppFontWeights.semiBold, color: context.color.blue700),
+                style: context.typo.labelSmall.copyWith(fontWeight: AppFontWeights.semiBold, color: AppColors.brandDeep),
               ),
             ),
             const Gap(10),
@@ -734,7 +735,7 @@ class _DestinationChoice extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected ? context.color.infoLight : Colors.white,
+          color: selected ? AppColors.brandTint : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selected ? context.color.primaryBlue : context.color.outline,

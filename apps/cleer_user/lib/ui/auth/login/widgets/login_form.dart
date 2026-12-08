@@ -298,7 +298,7 @@ class LoginForm extends HookConsumerWidget {
                 TextSpan(
                   text: tr.createAnAccount,
                   style: context.typo.bodyLink.copyWith(
-                    color: context.color.blue700,
+                    color: AppColors.brandDeep,
                   ),
                   recognizer: TapGestureRecognizer()
                     ..onTap = () => CreateAccountRoute(

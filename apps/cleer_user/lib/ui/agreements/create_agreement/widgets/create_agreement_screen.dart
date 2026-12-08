@@ -51,9 +51,9 @@ class CreateAgreementScreen extends ConsumerWidget {
     // The first step reads the form once when it opens, so the pre-fill goes in before it is shown.
     if (prefill != null && state.value != null && viewModel.prefill == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.applyPrefill(prefill!));
-      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
-    if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+    if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     if (state.hasError) return Scaffold(body: SafeArea(child: RequestFailureView(
       error: state.error!, onRetry: () => ref.invalidate(createAgreementViewModelProvider(type)),
     )));
@@ -153,7 +153,7 @@ class CreateAgreementScreen extends ConsumerWidget {
                                 child: Container(
                                   height: 4,
                                   decoration: BoxDecoration(
-                                    color: i <= stepNo ? context.color.secondary : context.color.outline,
+                                    color: i <= stepNo ? AppColors.brandDeep : context.color.outline,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                 ),
@@ -192,7 +192,7 @@ class CreateAgreementScreen extends ConsumerWidget {
             if (state.isLoading)
               Positioned.fill(
                 child: Material(
-                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                 ),
               ),
           ],

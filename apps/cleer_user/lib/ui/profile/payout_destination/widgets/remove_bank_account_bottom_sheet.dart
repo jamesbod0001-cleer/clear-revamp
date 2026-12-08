@@ -151,7 +151,7 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
               return Positioned.fill(
                 child: Material(
                   color: context.color.background,
-                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                 ),
               );
             }

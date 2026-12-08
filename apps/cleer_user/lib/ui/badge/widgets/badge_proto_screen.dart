@@ -19,7 +19,7 @@ class _Theme {
 
 const _themes = {
   'navy': _Theme(AppColors.secondary, AppColors.background, AppColors.blue300, AppColors.primary, AppColors.primaryA45, AppColors.primaryBlueA28, AppColors.primary, AppColors.green1000, AppColors.primaryA16, AppColors.green400, AppColors.backgroundA08),
-  'green': _Theme(AppColors.primary, AppColors.green1000, AppColors.green900, AppColors.secondary, AppColors.secondaryA35, AppColors.backgroundA45, AppColors.secondary, AppColors.background, AppColors.secondary, AppColors.primary, AppColors.secondaryA08),
+  'green': _Theme(AppColors.green500, AppColors.green1000, AppColors.green900, AppColors.secondary, AppColors.secondaryA35, AppColors.backgroundA45, AppColors.secondary, AppColors.background, AppColors.secondary, AppColors.primary, AppColors.secondaryA08),
   'light': _Theme(AppColors.white, AppColors.secondary, AppColors.grey600, AppColors.green700, AppColors.primaryBlueLight, AppColors.primaryBlueA18, AppColors.secondary, AppColors.background, AppColors.infoLight, AppColors.secondary, AppColors.surfaceMuted),
 };
 
@@ -197,12 +197,12 @@ class BadgeProtoScreen extends HookWidget {
               padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
               child: ProtoCard(
                 radius: 14,
-                border: bio.value == i ? PP.navy : PP.line,
+                border: bio.value == i ? PP.brand : PP.line,
                 borderWidth: 2,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 onTap: () => bio.value = i,
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Padding(padding: const EdgeInsets.only(top: 1), child: PhosphorIcon(bio.value == i ? PhosphorIconsFill.radioButton : PhosphorIconsRegular.circle, size: 18, color: PP.navy)),
+                  Padding(padding: const EdgeInsets.only(top: 1), child: PhosphorIcon(bio.value == i ? PhosphorIconsFill.radioButton : PhosphorIconsRegular.circle, size: 18, color: bio.value == i ? PP.brand : PP.grey2)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -237,9 +237,9 @@ class BadgeProtoScreen extends HookWidget {
                       boxShadow: fmt.value == k ? const [BoxShadow(color: AppColors.blackA08, blurRadius: 2, offset: Offset(0, 1))] : null,
                     ),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      PhosphorIcon(icon, size: 12, color: fmt.value == k ? PP.navy : PP.grey),
+                      PhosphorIcon(icon, size: 12, color: fmt.value == k ? PP.brand : PP.grey),
                       const SizedBox(width: 5),
-                      Text(label, style: pt(12, w: w6, c: fmt.value == k ? PP.navy : PP.grey)),
+                      Text(label, style: pt(12, w: w6, c: fmt.value == k ? PP.brand : PP.grey)),
                     ]),
                   ),
                 ),
@@ -273,7 +273,7 @@ class BadgeProtoScreen extends HookWidget {
                           decoration: BoxDecoration(
                             color: _themes[k]!.bg,
                             shape: BoxShape.circle,
-                            boxShadow: [BoxShadow(color: themeKey.value == k ? PP.navy : AppColors.outline, spreadRadius: themeKey.value == k ? 4 : 3), const BoxShadow(color: Colors.white, spreadRadius: 2)],
+                            boxShadow: [BoxShadow(color: themeKey.value == k ? PP.brand : AppColors.outline, spreadRadius: themeKey.value == k ? 4 : 3), const BoxShadow(color: Colors.white, spreadRadius: 2)],
                           ),
                         ),
                       ),
@@ -309,7 +309,7 @@ class BadgeProtoScreen extends HookWidget {
             ]),
           ),
         Column(children: [
-          ProtoButton(primary.$2, icon: primary.$1, onTap: () async {
+          ProtoButton(primary.$2, icon: primary.$1, bg: PP.mint, fg: PP.navy, onTap: () async {
             if (fmt.value == 'bio') {
               await Clipboard.setData(ClipboardData(text: bios[bio.value].$2));
               if (context.mounted) say(context, primary.$3);

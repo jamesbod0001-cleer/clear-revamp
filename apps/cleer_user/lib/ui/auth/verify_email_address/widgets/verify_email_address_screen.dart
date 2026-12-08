@@ -73,7 +73,7 @@ class VerifyEmailAddressScreen extends HookConsumerWidget {
       );
     }
     if (form == null) {
-      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
 
     final codeDeliveryDetails = form.codeDeliveryDetails;

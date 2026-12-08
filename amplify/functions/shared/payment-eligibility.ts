@@ -15,7 +15,10 @@ export async function assertPayable(client: any, a: any, callerId?: string) {
   if (a.initiatorRole === 'SENDER' && !a.acceptedAt) fail('NOT_ACCEPTED', 'The seller hasn’t accepted yet. You’ll pay once they do.');
   if (a.payBy && Date.parse(a.payBy) <= Date.now()) fail('PAY_EXPIRED', 'The time to pay has passed. Start a new agreement.');
   // Money must have somewhere to go: a named seller with a chosen payout bank (not the invite placeholder).
-  if (!a.recipientId || !a.recipientAccountNumber || !a.recipientBankCode || a.recipientAccountNumber === 'PENDING') fail('NOT_ACCEPTED', 'The seller hasn’t chosen where to be paid yet.');
+  // A rider's fee is the exception: the rider accepts with one tap and adds a bank after delivery, before any payout
+  // (rider-payments acceptRiderFeeOnly). The fee is held until then, so it can be paid in without a bank on file.
+  const riderFee = a.serviceKind === 'RIDER_DELIVERY' && !!a.deliveryShipmentId && !!a.acceptedAt;
+  if (!a.recipientId || (!riderFee && (!a.recipientAccountNumber || !a.recipientBankCode || a.recipientAccountNumber === 'PENDING'))) fail('NOT_ACCEPTED', 'The seller hasn’t chosen where to be paid yet.');
   // Delivery to the buyer's address must be settled first, so the total they review is the total they pay.
   const sellerPicks = !a.paymentLinkId && !a.storefrontListingId && a.disbursementType === 'ONE_TIME' && String(a.category ?? '').toLowerCase() === 'physical_goods';
   if (sellerPicks && !a.deliveryDropoff && (a.deliveryPickup || a.goodsDestination === 'shippedAbroad') && !a.deliveryFeeState && a.deliveryChoice !== 'SELF') {

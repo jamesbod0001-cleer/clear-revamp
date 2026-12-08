@@ -5,6 +5,7 @@ import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
@@ -95,20 +96,20 @@ class GuestBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(guestModeProvider)) return const SizedBox.shrink();
     return Material(
-      color: context.color.secondary,
+      color: AppColors.brandTint,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(children: [
           CircleAvatar(
             radius: 15,
-            backgroundColor: context.color.primary.withValues(alpha: .14),
-            child: PhosphorIcon(PhosphorIconsBold.eye, size: 16, color: context.color.primary),
+            backgroundColor: AppColors.white,
+            child: PhosphorIcon(PhosphorIconsBold.eye, size: 16, color: AppColors.brandDeep),
           ),
           const Gap(10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(tr.youReInPreview, style: context.typo.titleSmall.copyWith(color: context.color.white)),
-              Text(tr.sampleDataNoRealMoney, style: context.typo.bodySmall.copyWith(color: context.color.blue300, fontSize: 11)),
+              Text(tr.youReInPreview, style: context.typo.titleSmall.copyWith(color: context.color.secondary)),
+              Text(tr.sampleDataNoRealMoney, style: context.typo.bodySmall.copyWith(color: AppColors.grey700, fontSize: 11)),
             ]),
           ),
           FilledButton(

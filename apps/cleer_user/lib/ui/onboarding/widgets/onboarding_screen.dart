@@ -15,10 +15,10 @@ class OnboardingScreen extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final background = context.color.background;
+    final background = AppColors.secondary;
 
     return Scaffold(
-      backgroundColor: context.color.secondary,
+      backgroundColor: AppColors.surfaceMuted,
       body: OnboardingCarousel(
         footer: Padding(
           padding: Dimens.of(context).edgeInsetsScreenHorizontal,
@@ -39,7 +39,7 @@ class OnboardingScreen extends HookWidget {
                   onPressed: () => LoginRoute().push(context),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: background,
-                    side: const BorderSide(color: AppColors.whiteA60),
+                    side: const BorderSide(color: AppColors.secondaryA55),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     textStyle: context.typo.titleMedium,
                   ),

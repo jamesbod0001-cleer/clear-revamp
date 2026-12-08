@@ -334,14 +334,14 @@ class AgreementSetupStep extends HookConsumerWidget {
                         children: [
                           PhosphorIcon(
                             PhosphorIconsRegular.arrowLeft,
-                            color: context.color.blue700,
+                            color: AppColors.brandDeep,
                             size: Dimens.size.s20,
                           ),
                           Gap(Dimens.spacing.sp8),
                           Text(
                             l10n.back,
                             style: context.typo.bodyMedium.copyWith(
-                              color: context.color.blue700,
+                              color: AppColors.brandDeep,
                             ),
                           ),
                         ],
@@ -440,7 +440,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                                 ),
                                 icon: PhosphorIcon(
                                   PhosphorIconsRegular.caretDown,
-                                  color: context.color.blue700,
+                                  color: AppColors.brandDeep,
                                 ),
                               ),
                               validator: (value) {
@@ -707,8 +707,8 @@ class _PaymentDestinationSection extends ConsumerWidget {
                           child: Text(
                             AppLocalizations.of(context)!.change,
                             style: context.typo.bodyLink.copyWith(
-                              color: context.color.blue700,
-                              decorationColor: context.color.blue700,
+                              color: AppColors.brandDeep,
+                              decorationColor: AppColors.brandDeep,
                             ),
                           ),
                         ),
@@ -719,7 +719,7 @@ class _PaymentDestinationSection extends ConsumerWidget {
                       child: TextButton(
                         style: TextButton.styleFrom(
                           backgroundColor: context.color.transparent,
-                          foregroundColor: context.color.blue700,
+                          foregroundColor: AppColors.brandDeep,
                           minimumSize: const Size(0, 0),
                           padding: EdgeInsets.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -739,8 +739,8 @@ class _PaymentDestinationSection extends ConsumerWidget {
                             Text(
                               l10n.selectPayoutDestination,
                               style: context.typo.bodyLink.copyWith(
-                                color: context.color.blue700,
-                                decorationColor: context.color.blue700,
+                                color: AppColors.brandDeep,
+                                decorationColor: AppColors.brandDeep,
                               ),
                             ),
                           ],
@@ -752,7 +752,7 @@ class _PaymentDestinationSection extends ConsumerWidget {
                 error: (Object error, StackTrace stackTrace) {
                   return const SizedBox.shrink();
                 },
-                loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
               );
             },
           ),
@@ -769,7 +769,7 @@ class _PaymentDestinationSection extends ConsumerWidget {
                       _showBankPickerBottomSheet(context, selectedBank),
                   icon: PhosphorIcon(
                     PhosphorIconsRegular.caretDown,
-                    color: context.color.blue700,
+                    color: AppColors.brandDeep,
                   ),
                 ),
               ),
@@ -889,7 +889,7 @@ class _CategoryCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: context.color.white,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: selected ? context.color.secondary : context.color.outline, width: 2),
+              border: Border.all(color: selected ? AppColors.brandDeep : context.color.outline, width: 2),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -969,7 +969,7 @@ class _PhoneRecipient extends HookConsumerWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: r['found'] == true ? c.successLight : c.infoLight,
+            color: r['found'] == true ? c.successLight : AppColors.brandTint,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(children: [
@@ -1008,7 +1008,7 @@ class _PrefillNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(14)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text.rich(TextSpan(style: const TextStyle(fontSize: 14, height: 1.4, color: AppColors.grey1000), children: [
             const TextSpan(text: 'Buying '),

@@ -56,7 +56,7 @@ class BooksToolScreen extends HookWidget {
             Text('Profit this week', style: pt(13, c: PC.navySub)),
             Text(
               naira(186000 - total),
-              style: pt(32, w: w6, c: PC.page, ls: -.02),
+              style: pt(32, w: w6, c: AppColors.onHero, ls: -.02),
             ),
             Row(
               children: [
@@ -71,7 +71,7 @@ class BooksToolScreen extends HookWidget {
                       const SizedBox(height: 2),
                       Text(
                         '₦186,000',
-                        style: pt(15, w: w6, c: PC.page),
+                        style: pt(15, w: w6, c: AppColors.onHero),
                       ),
                     ],
                   ),
@@ -85,7 +85,7 @@ class BooksToolScreen extends HookWidget {
                       const SizedBox(height: 2),
                       Text(
                         naira(total),
-                        style: pt(15, w: w6, c: PC.page),
+                        style: pt(15, w: w6, c: AppColors.onHero),
                       ),
                     ],
                   ),
@@ -108,7 +108,7 @@ class BooksToolScreen extends HookWidget {
                 ),
                 child: Row(
                   children: [
-                    PhosphorIcon(e.$4, size: 20, color: PC.blue),
+                    PhosphorIcon(e.$4, size: 20, color: PC.brand),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -136,7 +136,7 @@ class BooksToolScreen extends HookWidget {
               const PhosphorIcon(
                 PhosphorIconsBold.fileText,
                 size: 20,
-                color: PC.blue,
+                color: PC.brand,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -151,7 +151,7 @@ class BooksToolScreen extends HookWidget {
                 onTap: () => const BusinessBooksRoute().push(context),
                 child: Text(
                   'View',
-                  style: pt(13, w: w6, c: PC.blue),
+                  style: pt(13, w: w6, c: PC.brand),
                 ),
               ),
             ],
@@ -208,8 +208,8 @@ class StatementToolScreen extends HookWidget {
               if (i > 0) const SizedBox(width: 8),
               Expanded(
                 child: Material(
-                  color: period.value == m ? PC.navy : PC.chip,
-                  borderRadius: BorderRadius.circular(10),
+                  color: period.value == m ? PC.brandTint : PC.chip,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: period.value == m ? PC.brand : PC.chip)),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () {
@@ -224,7 +224,7 @@ class StatementToolScreen extends HookWidget {
                         style: pt(
                           14,
                           w: w6,
-                          c: period.value == m ? PC.page : PC.navy,
+                          c: period.value == m ? PC.brand : PC.navy,
                         ),
                       ),
                     ),
@@ -358,7 +358,7 @@ class _CheckerPainter extends CustomPainter {
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(6)),
     );
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
-    final navy = Paint()..color = PC.navy;
+    final navy = Paint()..color = PC.brand;
     const cell = 5.0;
     for (var y = 0; y * cell < size.height; y++) {
       for (var x = 0; x * cell < size.width; x++) {
@@ -526,11 +526,11 @@ class BookingToolScreen extends HookWidget {
             Text('Amaka N. · Ikeja', style: pt(13, c: PC.navySub)),
             Text(
               'Bridal makeup · Sat 7:00 am',
-              style: pt(22, w: w6, c: PC.page),
+              style: pt(22, w: w6, c: AppColors.onHero),
             ),
             Text(
               '₦80,000 paid & locked',
-              style: pt(14, w: w6, c: PC.mint),
+              style: pt(14, w: w6, c: AppColors.onHero),
             ),
           ],
         ),
@@ -548,7 +548,7 @@ class BookingToolScreen extends HookWidget {
             ),
             rule(
               PhosphorIconsBold.arrowUUpLeft,
-              PC.blue,
+              PC.navy,
               'You cancel → client gets a full refund',
             ),
           ],
@@ -760,11 +760,11 @@ class JobToolScreen extends HookWidget {
             Text('Released to you', style: pt(13, c: PC.navySub)),
             Text(
               naira(released),
-              style: pt(28, w: w6, c: PC.page, ls: -.02),
+              style: pt(28, w: w6, c: AppColors.onHero, ls: -.02),
             ),
             Text(
               '${naira(all - released)} still locked',
-              style: pt(13, w: w6, c: PC.mint),
+              style: pt(13, w: w6, c: AppColors.onHero),
             ),
           ],
         ),
@@ -788,7 +788,7 @@ class JobToolScreen extends HookWidget {
         ),
         if (!change.value && open)
           DottedBox(
-            color: PC.dash,
+            color: PC.line2,
             radius: 14,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             onTap: () => change.value = true,
@@ -797,7 +797,7 @@ class JobToolScreen extends HookWidget {
                 const PhosphorIcon(
                   PhosphorIconsBold.plusCircle,
                   size: 20,
-                  color: PC.blue,
+                  color: PC.brand,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -884,7 +884,7 @@ class DeliverToolScreen extends HookWidget {
             Text('Zuri Foods paid & locked', style: pt(13, c: PC.navySub)),
             Text(
               '₦150,000',
-              style: pt(28, w: w6, c: PC.page, ls: -.02),
+              style: pt(28, w: w6, c: AppColors.onHero, ls: -.02),
             ),
             Text(
               'Revisions used: ${rev.value.clamp(0, 2)} of 2 included',
@@ -934,7 +934,7 @@ class DeliverToolScreen extends HookWidget {
               ),
               (
                 PhosphorIconsFill.hourglass,
-                PC.blue,
+                PC.navy,
                 'Goes silent',
                 () => del.value = 4,
               ),
@@ -1002,12 +1002,12 @@ class CryptoToolScreen extends HookWidget {
         height: 26,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: last ? PC.mint : PC.navy,
+          color: last ? PC.mint : PC.brandTint,
           shape: BoxShape.circle,
         ),
         child: Text(
           '$n',
-          style: pt(12, w: w7, c: last ? PC.greenInk : PC.page),
+          style: pt(12, w: w7, c: last ? PC.greenInk : PC.brand),
         ),
       ),
       child: Column(
@@ -1102,18 +1102,18 @@ class CryptoToolScreen extends HookWidget {
                   const PhosphorIcon(
                     PhosphorIconsFill.sealCheck,
                     size: 22,
-                    color: PC.mint,
+                    color: AppColors.onHero,
                   ),
                   const SizedBox(width: 8),
                   Text(
                     'Paid & locked',
-                    style: pt(16, w: w6, c: PC.page),
+                    style: pt(16, w: w6, c: AppColors.onHero),
                   ),
                 ],
               ),
               Text(
                 '₦52,100',
-                style: pt(28, w: w6, c: PC.page, ls: -.02),
+                style: pt(28, w: w6, c: AppColors.onHero, ls: -.02),
               ),
               Text(
                 '35.20 USDT at ₦1,480 · converted by partner. Same rules as any Cleer deal: released when Chioma confirms delivery.',
@@ -1243,7 +1243,7 @@ class SplitToolScreen extends HookConsumerWidget {
             Text('Example deal released', style: pt(13, c: PC.navySub)),
             Text(
               naira(d.deal),
-              style: pt(26, w: w6, c: PC.page),
+              style: pt(26, w: w6, c: AppColors.onHero),
             ),
           ],
         ),
@@ -1329,7 +1329,7 @@ class PlansToolScreen extends HookConsumerWidget {
                 children: [
                   TextSpan(
                     text: naira(p.$2),
-                    style: pt(26, w: w6, c: PC.page, ls: -.02),
+                    style: pt(26, w: w6, c: AppColors.onHero, ls: -.02),
                   ),
                   TextSpan(
                     text: ' / month',
@@ -1339,7 +1339,7 @@ class PlansToolScreen extends HookConsumerWidget {
               ),
             ),
             Text(p.$3, style: pt(13, c: PC.navyText)),
-            const Divider(height: 9, color: AppColors.blue200A20),
+            const Divider(height: 9, color: AppColors.onHeroFaint),
             Row(
               children: [
                 Expanded(
@@ -1350,7 +1350,7 @@ class PlansToolScreen extends HookConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         '${p.$4}',
-                        style: pt(18, w: w6, c: PC.page),
+                        style: pt(18, w: w6, c: AppColors.onHero),
                       ),
                     ],
                   ),
@@ -1364,7 +1364,7 @@ class PlansToolScreen extends HookConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         naira(p.$2 * p.$4),
-                        style: pt(18, w: w6, c: PC.mint),
+                        style: pt(18, w: w6, c: AppColors.onHero),
                       ),
                     ],
                   ),

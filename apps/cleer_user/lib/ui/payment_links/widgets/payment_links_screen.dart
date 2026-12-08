@@ -27,7 +27,7 @@ class PaymentLinksScreen extends ConsumerWidget {
                 error: result.error!,
                 onRetry: () => ref.invalidate(userPaymentLinksProvider),
               )
-            : const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+            : const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
       );
     }
     final links = result.value ?? const [];
@@ -43,11 +43,8 @@ class PaymentLinksScreen extends ConsumerWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: context.color.secondary,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
+            decoration: HeroCard.decoration(radius: 22),
+            child: OnMint(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -70,7 +67,7 @@ class PaymentLinksScreen extends ConsumerWidget {
                 Text(
                   tr.buyersPayThroughYourLinkThe,
                   style: context.typo.bodySmall.copyWith(
-                    color: context.color.blue200,
+                    color: AppColors.onHeroSoft,
                   ),
                 ),
                 const Gap(14),
@@ -89,7 +86,7 @@ class PaymentLinksScreen extends ConsumerWidget {
                   ),
                 ),
               ],
-            ),
+            )),
           ),
           const Gap(20),
           Text(tr.yourLinks, style: context.typo.titleMedium),
@@ -166,12 +163,12 @@ class _Stat extends StatelessWidget {
         Text(
           v,
           style: context.typo.titleLarge.copyWith(
-            color: context.color.background,
+            color: AppColors.onHero,
           ),
         ),
         Text(
           k,
-          style: context.typo.bodySmall.copyWith(color: context.color.blue300),
+          style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft),
         ),
       ],
     ),

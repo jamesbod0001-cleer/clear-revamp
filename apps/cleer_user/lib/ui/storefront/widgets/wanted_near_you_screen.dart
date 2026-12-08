@@ -43,7 +43,7 @@ class WantedNearYouScreen extends ConsumerWidget {
             child: RefreshIndicator(
               onRefresh: () async => ref.invalidate(wantedNearYouProvider),
               child: data.when(
-                loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                 error: (e, _) => ListView(padding: const EdgeInsets.all(24), children: [
                   Text(failureText(e), textAlign: TextAlign.center, style: const TextStyle(color: _grey)),
                   TextButton(onPressed: () => ref.invalidate(wantedNearYouProvider), child: const Text('Try again')),

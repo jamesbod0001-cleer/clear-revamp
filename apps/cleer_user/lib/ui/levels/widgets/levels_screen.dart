@@ -28,7 +28,7 @@ List<LevelSpec> get levelSpecs => [
   LevelSpec(CleerLevel.bronze, tr.bronze, tr.t1CompletedTransaction, 1, [tr.buyerProtection, tr.standardSupport], AppColors.successLight, AppColors.green800),
   LevelSpec(CleerLevel.silver, tr.silver, tr.t25Completed0LostDisputes, 25, [tr.standard24hAutoRelease, tr.feeCashback10, tr.silverBadge], AppColors.blue100, AppColors.secondary),
   LevelSpec(CleerLevel.gold, tr.gold, tr.t50CompletedIdVerified, 50, [tr.t12hAutoRelease, tr.feeCashback25, tr.prioritySupport, tr.featuredStorefront], AppColors.primary, AppColors.secondary),
-  LevelSpec(CleerLevel.platinum, tr.platinum, tr.t200CompletedBusinessVerified, 200, [tr.lowestFees, tr.accountManager, tr.sameDayDisputeDecisions], AppColors.secondary, AppColors.primary),
+  LevelSpec(CleerLevel.platinum, tr.platinum, tr.t200CompletedBusinessVerified, 200, [tr.lowestFees, tr.accountManager, tr.sameDayDisputeDecisions], AppColors.brandDeep, AppColors.white),
 ];
 
 /// The level the backend holds for this customer (amplify/functions/shared/trust.ts computeLevel). The completed
@@ -68,25 +68,22 @@ class LevelsScreen extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
         Container(
           padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [context.color.secondary, context.color.blue900], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          decoration: HeroCard.decoration(radius: 22),
+          child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              CircleAvatar(radius: 26, backgroundColor: cur == null || cur.bg == AppColors.secondary ? AppColors.backgroundA12 : cur.bg, child: PhosphorIcon(PhosphorIconsFill.medal, color: cur?.fg ?? context.color.blue200)),
+              CircleAvatar(radius: 26, backgroundColor: AppColors.onHeroTile, child: PhosphorIcon(PhosphorIconsFill.medal, color: AppColors.onHero)),
               const Gap(12),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr.yourLevel, style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
-                Text(cur?.name ?? tr.levelNoneYet, style: context.typo.headlineSmall.copyWith(color: context.color.background)),
+                Text(tr.yourLevel, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft)),
+                Text(cur?.name ?? tr.levelNoneYet, style: context.typo.headlineSmall.copyWith(color: AppColors.onHero)),
               ]),
             ]),
             const Gap(14),
-            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 8, color: context.color.primary, backgroundColor: context.color.blue700)),
+            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: progress, minHeight: 8, color: AppColors.onHero, backgroundColor: AppColors.onHeroFaint)),
             const Gap(6),
             Text(next == null ? tr.topLevelReached : cur == null ? tr.levelFirstTransactionToBronze : completed >= next.threshold ? next.requirement : tr.ofCompletedMoreTo('${completed}', '${next.threshold}', '${next.threshold - completed}', '${next.name}'),
-                style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
-          ]),
+                style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft)),
+          ])),
         ),
         const Gap(16),
         for (final (j, l) in specs.indexed) ...[
@@ -95,7 +92,7 @@ class LevelsScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: context.color.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: j == i ? context.color.secondary : context.color.outline, width: 2),
+              border: Border.all(color: j == i ? AppColors.brandDeep : context.color.outline, width: 2),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [

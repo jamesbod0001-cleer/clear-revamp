@@ -136,7 +136,7 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
             if (saved.value != null)
               PBtn('Cancel', kind: PBtnKind.outline, onTap: () => editingPickup.value = false),
             if (saved.value != null) const SizedBox(width: 10),
-            PBtn('Save pickup address', key: const ValueKey('price-save-pickup'), kind: PBtnKind.navy, spin: savingPickup.value, onTap: savePickup),
+            PBtn('Save pickup address', key: const ValueKey('price-save-pickup'), kind: PBtnKind.mint, spin: savingPickup.value, onTap: savePickup),
           ]),
         ],
         // To
@@ -177,7 +177,7 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
           onChanged: (_) => inputChanged(),
           decoration: const InputDecoration(labelText: 'Item price (₦)', helperText: 'Some couriers price cover by what the item is worth.'),
         ),
-        Row(children: [PBtn('See courier prices', key: const ValueKey('price-check'), icon: PhosphorIconsBold.truck, kind: PBtnKind.navy, spin: busy.value, onTap: check)]),
+        Row(children: [PBtn('See courier prices', key: const ValueKey('price-check'), icon: PhosphorIconsBold.truck, kind: PBtnKind.mint, spin: busy.value, onTap: check)]),
         if (error.value != null) PNote(tone: PTone.red, body: error.value),
         if (result.value != null && quotes.isEmpty)
           const PNote(

@@ -550,6 +550,8 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const payThroughCleer = c.p.feeAmount != null && c.p.feeAmount !== '' && Number(c.p.feeAmount) !== 0;
     // A fee through Cleer is the shop owner's money: their staff send riders paid directly.
     if (payThroughCleer && c.role === 'STAFF') fail('FORBIDDEN', 'Only the shop owner can pay a rider through Cleer. Pay the rider directly.');
+    // A rider with nowhere to go: when Cleer doesn't hold the buyer's address, the seller sending the rider gives it.
+    if (isSeller(c.agreement, c.sub) && !c.agreement.deliveryDropoff && !riderDropoff(c.p.dropoff)?.address) fail('DROPOFF_REQUIRED', 'Enter the buyer’s delivery address so the rider knows where to go.');
     if (!payThroughCleer) {
       if (!isSeller(c.agreement, c.sub)) fail('FORBIDDEN', 'Only the seller can assign a rider without a Cleer fee.');
       const riderPhoneType = phoneTypeOf(c.p.phoneType), lang = riderLang(c.p.lang);
@@ -619,6 +621,17 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const s = needShipment(c);
     const pickup = riderDropoff(c.p.pickup) ?? fail('INVALID_ADDRESS', 'Enter where the rider collects the parcel.');
     const r = await client.models.Shipment.update({ id: s.id, pickup } as any);
+    if (r.errors?.length || !r.data) fail('UPDATE_FAILED');
+    return { shipment: r.data };
+  },
+  // Where the rider delivers, when Cleer doesn't hold the buyer's own address. The sender can add or correct it until delivery.
+  async setRiderDropoff(c) {
+    const s = needShipment(c);
+    if (s.method !== 'RIDER' || (s.orderedById ?? c.agreement.recipientId) !== c.sub) fail('FORBIDDEN');
+    if (!['CREATED', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ISSUE'].includes(s.status)) fail('INVALID_STEP', 'This delivery has already finished.');
+    const dropoff = riderDropoff(c.p.dropoff);
+    if (!dropoff?.address) fail('INVALID_ADDRESS', 'Enter where the rider delivers the parcel.');
+    const r = await client.models.Shipment.update({ id: s.id, dropoff } as any);
     if (r.errors?.length || !r.data) fail('UPDATE_FAILED');
     return { shipment: r.data };
   },
@@ -1023,7 +1036,8 @@ function riderDropoff(p: any) {
   if (!p || typeof p !== 'object') return undefined;
   const str = (v: any, max: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
   const num = (v: any, lim: number) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim ? v : undefined;
-  const address = str(p.address, 300), name = str(p.name, 200) ?? address;
+  // A landmark is how most Nigerian addresses are found, so it travels with the address (a stored place has no field for it).
+  const address = str([str(p.address, 300), str(p.landmark, 120)].filter(Boolean).join(' · '), 300), name = str(p.name, 200) ?? address;
   if (!name) return undefined;
   return Object.fromEntries(Object.entries({ name, address, state: str(p.state, 40), lat: num(p.lat, 90), lng: num(p.lng, 180) }).filter(([, v]) => v !== undefined));
 }

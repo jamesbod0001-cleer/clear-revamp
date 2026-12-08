@@ -44,7 +44,7 @@ class AgreementCard extends ConsumerWidget {
               AgreementStatus.disputed => (PhosphorIconsDuotone.flag, AppColors.errorLight, AppColors.error),
               AgreementStatus.cancelled || AgreementStatus.rejected => (PhosphorIconsDuotone.prohibit, AppColors.grayComponent, AppColors.grey600),
               AgreementStatus.released => (PhosphorIconsDuotone.checkCircle, AppColors.successLight, AppColors.success),
-              _ => (agreement.category == AgreementCategory.physicalGoods ? PhosphorIconsDuotone.package : PhosphorIconsDuotone.briefcase, AppColors.infoLight, AppColors.secondary),
+              _ => (agreement.category == AgreementCategory.physicalGoods ? PhosphorIconsDuotone.package : PhosphorIconsDuotone.briefcase, AppColors.brandTint, AppColors.secondary),
             };
             return Ink(
               decoration: BoxDecoration(shape: BoxShape.circle, color: bg),

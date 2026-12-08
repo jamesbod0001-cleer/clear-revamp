@@ -4,6 +4,7 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class MenuActionTile extends StatelessWidget {
   final String title;
@@ -38,7 +39,7 @@ class MenuActionTile extends StatelessWidget {
                     if (icon != null) ...[
                       PhosphorIcon(
                         icon!,
-                        color: iconColor ?? context.color.blue700,
+                        color: iconColor ?? AppColors.brandDeep,
                         size: Dimens.size.s20,
                       ),
                       Gap(Dimens.spacing.sp8),
@@ -59,7 +60,7 @@ class MenuActionTile extends StatelessWidget {
               PhosphorIcon(
                 PhosphorIconsRegular.caretRight,
                 size: Dimens.size.s20,
-                color: context.color.blue700,
+                color: AppColors.brandDeep,
               ),
             ],
           ),

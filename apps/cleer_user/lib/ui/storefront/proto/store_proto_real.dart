@@ -249,7 +249,7 @@ extension _RealStore on StoreProtoState {
       child: Column(children: [
         Row(children: [
           Expanded(child: Text('Last 30 days', style: pt(13, w: w6, c: SC.ink))),
-          if (s.isLive) GestureDetector(onTap: () => _act('setStatus', {'status': 'PAUSED'}, 'Storefront paused'), child: Text('Pause shop', style: pt(11, w: w6, c: SC.blue))),
+          if (s.isLive) GestureDetector(onTap: () => _act('setStatus', {'status': 'PAUSED'}, 'Storefront paused'), child: Text('Pause shop', style: pt(11, w: w6, c: AppColors.brandDeep))),
         ]),
         const SizedBox(height: 8),
         Row(children: [
@@ -291,8 +291,8 @@ extension _RealStore on StoreProtoState {
                   boxShadow: current == t.$1 ? const [BoxShadow(color: AppColors.blackA08, blurRadius: 2, offset: Offset(0, 1))] : null,
                 ),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(t.$2, style: pt(13, w: w6, c: current == t.$1 ? SC.navy : SC.grey)),
-                  if (t.$3.isNotEmpty) ...[const SizedBox(width: 5), Text(t.$3, style: pt(11, w: w6, c: (current == t.$1 ? SC.navy : SC.grey).withValues(alpha: .6)))],
+                  Text(t.$2, style: pt(13, w: w6, c: current == t.$1 ? AppColors.brandDeep : SC.grey)),
+                  if (t.$3.isNotEmpty) ...[const SizedBox(width: 5), Text(t.$3, style: pt(11, w: w6, c: current == t.$1 ? AppColors.brandDeep : SC.grey))],
                 ]),
               ),
             ),
@@ -313,7 +313,7 @@ extension _RealStore on StoreProtoState {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Container(width: 44, height: 44, decoration: const BoxDecoration(color: SC.blueBg, shape: BoxShape.circle), child: const Center(child: PhosphorIcon(PhosphorIconsBold.plus, size: 22, color: SC.blue))),
             const SizedBox(height: 6),
-            Text('Add product', style: pt(13, w: w6, c: SC.blue)),
+            Text('Add product', style: pt(13, w: w6, c: AppColors.brandDeep)),
             const SizedBox(height: 6),
             Text('Buyers pay through Cleer', style: pt(11, c: SC.grey)),
           ]),
@@ -464,11 +464,11 @@ extension _RealStore on StoreProtoState {
                     else if (l.active && !oos && s.isLive)
                       GestureDetector(onTap: () => _boost(l), child: Text('Boost', style: pt(10, w: w6, c: SC.green))),
                     const SizedBox(width: 10),
-                    Text('Edit', style: pt(10, w: w6, c: SC.blue)),
+                    Text('Edit', style: pt(10, w: w6, c: AppColors.brandDeep)),
                   ]),
                 ] else ...[
                   const SizedBox(height: 8),
-                  _solidButton('Buy safely', icon: PhosphorIconsFill.lockSimple, iconColor: SC.mint, fg: Colors.white, height: 32, radius: 9, size: 12, onTap: () => toast('Buyers order this from your shop link')),
+                  _solidButton('Buy safely', icon: PhosphorIconsFill.lockSimple, iconColor: SC.navy, fg: SC.navy, height: 32, radius: 9, size: 12, onTap: () => toast('Buyers order this from your shop link')),
                 ],
               ]),
             ),
@@ -572,7 +572,7 @@ extension _RealStore on StoreProtoState {
       if (owner)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: _solidButton('Edit shop details', icon: PhosphorIconsBold.pencilSimple, bg: Colors.white, fg: SC.navy, border: AppColors.blue200, onTap: () => CustomBottomSheet.show(context: context, child: StoreDetailsSheet(store: s, act: _act))),
+          child: _solidButton('Edit shop details', icon: PhosphorIconsBold.pencilSimple, bg: Colors.white, fg: SC.navy, border: AppColors.brandLine, onTap: () => CustomBottomSheet.show(context: context, child: StoreDetailsSheet(store: s, act: _act))),
         ),
     ]);
   }

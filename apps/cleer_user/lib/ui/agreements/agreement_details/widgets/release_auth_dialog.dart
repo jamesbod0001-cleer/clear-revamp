@@ -44,7 +44,7 @@ class _ReleaseAuthDialog extends HookConsumerWidget {
           final result = ref.read(releaseFundsViewModelProvider(agreementId));
           if (!result.hasError) { Navigator.pop(context, true); return; }
           error.value = failureText(result.error!); busy.value = false;
-        }, child: busy.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : Text(tr.releaseFunds))],
+        }, child: busy.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2)) : Text(tr.releaseFunds))],
     ));
   }
 }

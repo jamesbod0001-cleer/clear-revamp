@@ -173,7 +173,7 @@ class HomeScreen extends HookConsumerWidget {
                           onAction: () => const ActivityTimelineRoute().push(context),
                         ),
                         const Gap(12),
-                        if (activityState.isLoading && activities.isEmpty) const Center(child: CircularProgressIndicator(color: AppColors.secondary))
+                        if (activityState.isLoading && activities.isEmpty) const Center(child: CircularProgressIndicator(color: AppColors.brandDeep))
                         else if (activityState.hasError) TextButton(onPressed: () => ref.invalidate(userActivitiesProvider), child: Text(tr.retryActivity))
                         else if (activities.isEmpty)
                           const _NoActivity()
@@ -192,7 +192,7 @@ class HomeScreen extends HookConsumerWidget {
                         GestureDetector(
                           onTap: () => const WhereMoneyIsRoute().push(context),
                           child: Text(tr.howItWorks,
-                              style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.blue700)),
+                              style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.brandDeep)),
                         ),
                       ]),
                     ],
@@ -221,7 +221,7 @@ class _Header extends StatelessWidget {
             child: Row(children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: AppColors.primaryBlueLight,
+                backgroundColor: AppColors.primary,
                 child: Text(initials,
                     style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.secondary)),
               ),
@@ -268,7 +268,7 @@ class _SectionTitle extends StatelessWidget {
         if (action != null)
           GestureDetector(
             onTap: onAction,
-            child: Text(action!, style: context.typo.bodySmall.copyWith(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.blue700)),
+            child: Text(action!, style: context.typo.bodySmall.copyWith(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.brandDeep)),
           ),
       ]);
 }
@@ -310,7 +310,7 @@ class _AlertRow extends StatelessWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(12)),
             child: Center(child: Assets.images.handshake.image(width: 24)),
           ),
           const Gap(12),
@@ -332,8 +332,8 @@ class _AlertRow extends StatelessWidget {
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(15)),
-            child: Text(tr.review, style: context.typo.labelSmall.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
+            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(15)),
+            child: Text(tr.review, style: context.typo.labelSmall.copyWith(color: AppColors.secondary, fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
           ),
         ]),
       ),
@@ -351,7 +351,7 @@ class _ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = activity;
     final (Color bg, Widget icon) = switch (a.type) {
-      ActivityType.agreement => (AppColors.infoLight, Assets.images.handshake.image(width: 22)),
+      ActivityType.agreement => (AppColors.brandTint, Assets.images.handshake.image(width: 22)),
       ActivityType.payment => (AppColors.successLight, const PhosphorIcon(PhosphorIconsDuotone.moneyWavy, size: 20, color: AppColors.success)),
       ActivityType.delivery => (AppColors.amberTint, const PhosphorIcon(PhosphorIconsDuotone.truck, size: 20, color: AppColors.amberText)),
       ActivityType.dispute => (AppColors.errorLight, const PhosphorIcon(PhosphorIconsDuotone.flag, size: 20, color: AppColors.error)),
@@ -406,7 +406,7 @@ class _NoActivity extends StatelessWidget {
           border: Border.all(color: AppColors.border),
         ),
         child: Column(children: [
-          const PhosphorIcon(PhosphorIconsDuotone.clockCounterClockwise, size: 24, color: AppColors.blue400),
+          const PhosphorIcon(PhosphorIconsDuotone.clockCounterClockwise, size: 24, color: AppColors.brandDeep),
           const Gap(4),
           Text(tr.noActivityYet, style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
           const Gap(4),

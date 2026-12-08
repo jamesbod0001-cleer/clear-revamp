@@ -81,6 +81,7 @@ const _actions = <String, String>{
   'support.createCase': 'Open a support case',
   'support.reply': 'Reply to a customer',
   'support.resolve': 'Close a support case',
+  'user.changeName': 'Change a customer’s name',
   'user.freeze': 'Freeze a customer account',
   'user.signOutAll': 'Sign a customer out everywhere',
   'user.suspend': 'Suspend a customer account',

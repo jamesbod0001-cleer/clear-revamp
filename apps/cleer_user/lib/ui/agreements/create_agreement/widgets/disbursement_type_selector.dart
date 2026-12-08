@@ -5,6 +5,7 @@ import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class DisbursementTypeSelector extends StatelessWidget {
   const DisbursementTypeSelector({
@@ -74,10 +75,10 @@ class _DisbursementTypeTile extends StatelessWidget {
         duration: Duration(milliseconds: 300),
         padding: EdgeInsets.all(Dimens.padding.p12),
         decoration: BoxDecoration(
-          color: isSelected ? context.color.infoLight : Colors.white,
+          color: isSelected ? AppColors.brandTint : Colors.white,
           borderRadius: BorderRadius.circular(Dimens.radius.r12),
           border: Border.all(
-            color: isSelected ? context.color.blue700 : context.color.outline,
+            color: isSelected ? AppColors.brandDeep : context.color.outline,
           ),
         ),
         child: Row(
@@ -87,7 +88,7 @@ class _DisbursementTypeTile extends StatelessWidget {
               child: Radio<DisbursementType?>(
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 visualDensity: VisualDensity.compact,
-                activeColor: context.color.blue700,
+                activeColor: AppColors.brandDeep,
                 fillColor: WidgetStatePropertyAll(
                   isSelected ? context.color.blue700 : context.color.blue200,
                 ),

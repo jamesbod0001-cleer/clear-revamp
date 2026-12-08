@@ -68,7 +68,7 @@ class AcceptAgreementScreen extends ConsumerWidget {
     final blocked = state.hasError ? linkBlockReasonFrom(state.error!) : null;
     if (blocked != null) return Scaffold(body: SafeArea(child: LinkLockedView(reason: blocked)));
 
-    if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+    if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     if (state.hasError) return Scaffold(body: SafeArea(child: RequestFailureView(
       error: state.error!, onRetry: () => ref.invalidate(acceptAgreementViewModelProvider(shortCode)),
     )));
@@ -83,7 +83,7 @@ class AcceptAgreementScreen extends ConsumerWidget {
             if (state.isLoading)
               Positioned.fill(
                 child: Material(
-                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                 ),
               ),
           ],

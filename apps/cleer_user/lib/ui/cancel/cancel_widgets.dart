@@ -55,7 +55,7 @@ class AgreementCancelSection extends ConsumerWidget {
     final o = options.value;
     if (o == null) {
       if (options.hasError) return _LoadFailed(text: tr.cancelOptionsLoadFailed, onRetry: () => ref.invalidate(cancelOptionsProvider(id)));
-      return inSheet ? const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator(color: AppColors.secondary))) : const SizedBox.shrink();
+      return inSheet ? const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep))) : const SizedBox.shrink();
     }
     // These options are fetched once, but the deal updates live (for example when the payment webhook funds it).
     // If the live deal has moved past the before-payment stage, the fetched options are stale: refresh them and
@@ -440,6 +440,7 @@ class _Card extends StatelessWidget {
 /// The buyer's "Pay" step on an accepted deal. Also opened by a `?action=pay` link (WhatsApp).
 /// Ava's floating button stays hidden while it is open, so it never sits on the bank-transfer footer.
 Future<void> openPayIntoEscrow(BuildContext context, Agreement agreement) => pushOverAppActions<void>(Navigator.of(context), MaterialPageRoute(fullscreenDialog: true,
+    settings: const RouteSettings(name: payOverDealRouteName),
     builder: (_) => Scaffold(appBar: AppBar(title: Text(tr.payIntoEscrow)), body: SafeArea(child: PaymentOrchestratorView(agreement: agreement)))));
 
 

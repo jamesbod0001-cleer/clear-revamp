@@ -120,7 +120,7 @@ class LinkLockedView extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: Text(tr.verifyADifferentLink, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.blue700)),
+                    child: Text(tr.verifyADifferentLink, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.brandDeep)),
                   ),
                 ),
               ),
@@ -148,7 +148,7 @@ class LinkHeaderBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text(tr.linkClose, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.blue700)),
+            child: Text(tr.linkClose, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.brandDeep)),
           ),
         ),
         const Gap(8),

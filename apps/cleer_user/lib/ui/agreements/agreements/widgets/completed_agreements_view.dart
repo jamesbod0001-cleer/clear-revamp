@@ -46,7 +46,7 @@ class CompletedAgreementsView extends ConsumerWidget {
     final loadingMore = page.value?.hasNextPage == true && query.isEmpty;
     return Column(children: [
       Expanded(child: rows.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Text(failureText(e), textAlign: TextAlign.center)), TextButton(onPressed: () {
           ref.invalidate(userCompletedAgreementsProvider); ref.invalidate(closedAgreementSearchProvider(query));
         }, child: Text(tr.tryAgain))])),

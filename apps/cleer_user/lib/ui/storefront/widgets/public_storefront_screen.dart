@@ -77,7 +77,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         title: Text(async.value?.name ?? tr.storefront),
       ),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         // A failed load is not a missing shop: offer another try instead of a dead end.
         error: (e, _) => RequestFailureView(error: e, onRetry: () => ref.invalidate(publicStorefrontProvider(handle))),
         data: (s) {

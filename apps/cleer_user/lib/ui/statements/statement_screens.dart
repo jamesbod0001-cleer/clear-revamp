@@ -56,7 +56,7 @@ class ReceiptScreen extends ConsumerWidget {
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Text(tr.receipt)),
       body: r.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(failureText(e), textAlign: TextAlign.center))),
         data: (m) {
           final st = _statusText[m['status']] ?? ('${m['status']}', AppColors.grayComponent, AppColors.grey800);
@@ -112,7 +112,7 @@ class ReceiptScreen extends ConsumerWidget {
                 Container(color: AppColors.surfaceMuted, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), child: Row(children: [
                   PhosphorIcon(PhosphorIconsBold.shieldCheck, size: 16, color: AppColors.green700), const SizedBox(width: 8),
                   Expanded(child: Text(tr.cleerReference, style: TextStyle(fontSize: 12, color: _muted))),
-                  Text('#${m['code']}', style: TextStyle(fontFamily: tr.jetbrainsMono, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.blue700)),
+                  Text('#${m['code']}', style: TextStyle(fontFamily: tr.jetbrainsMono, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.brandDeep)),
                 ])),
               ]),
             ),
@@ -150,7 +150,7 @@ class StatementsScreen extends ConsumerWidget {
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
           child: SwitchListTile.adaptive(
             value: verified && ((em.value?['enabled'] as bool?) ?? true),
-            activeTrackColor: AppColors.green700,
+            activeTrackColor: AppColors.brandDeep,
             onChanged: em.hasValue && email != null && verified ? (v) async {
               try { await setStatementEmail(ref, v); } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))); }
             } : null,
@@ -170,7 +170,7 @@ class StatementsScreen extends ConsumerWidget {
                 shape: i == 0 ? null : Border(top: BorderSide(color: _div)),
                 leading: PhosphorIcon(PhosphorIconsBold.fileText, color: AppColors.secondary),
                 title: Text(DateFormat('MMMM yyyy').format(months[i]), style: const TextStyle(fontWeight: FontWeight.w600)),
-                trailing: Text(tr.view, style: TextStyle(color: AppColors.blue700, fontWeight: FontWeight.w600)),
+                trailing: Text(tr.view, style: TextStyle(color: AppColors.brandDeep, fontWeight: FontWeight.w600)),
                 onTap: () => onOpenMonth(DateFormat('yyyy-MM').format(months[i])),
               ),
           ]),
@@ -195,7 +195,7 @@ class StatementScreen extends ConsumerWidget {
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(backgroundColor: AppColors.surfaceMuted, title: Text('$title statement')),
       body: s.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(failureText(e), textAlign: TextAlign.center),
           TextButton(onPressed: () => ref.invalidate(statementProvider(month)), child: Text(tr.tryAgain)),

@@ -73,12 +73,12 @@ class AgreementsScreen extends HookConsumerWidget {
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Expanded(child: Text(l10n.agreements, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -.56, height: 1.3, color: AppColors.grey1000))),
                   Material(
-                    color: AppColors.secondary,
+                    color: AppColors.primary,
                     shape: const CircleBorder(),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: () => CreateAgreementRoute(type: AgreementType.send).go(context),
-                      child: const SizedBox(width: 40, height: 40, child: Center(child: PhosphorIcon(PhosphorIconsBold.plus, size: 20, color: AppColors.primary))),
+                      child: const SizedBox(width: 40, height: 40, child: Center(child: PhosphorIcon(PhosphorIconsBold.plus, size: 20, color: AppColors.secondary))),
                     ),
                   ),
                 ]),
@@ -168,7 +168,7 @@ class _TabBar extends ConsumerWidget {
 
     Widget count(String n) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: AppColors.brandDeep, borderRadius: BorderRadius.circular(10)),
           child: Text(n, style: const TextStyle(fontSize: 11, height: 18 / 11, color: Colors.white)),
         );
     return Container(

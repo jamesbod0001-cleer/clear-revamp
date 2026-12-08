@@ -8,8 +8,8 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
-/// Home summary: a white card with the amount Cleer is holding, the trust pill, two tappable counts and a
-/// one-line reassurance. Navy is for text only; mint and blue are the only accents.
+/// Home summary: the amount held sits on the mint hero (the theme colour) with the trust pill; the two tappable
+/// counts and the one-line reassurance sit on white below it. Navy is for text only.
 class EscrowSummaryCard extends StatelessWidget {
   const EscrowSummaryCard({
     super.key,
@@ -87,24 +87,25 @@ class EscrowSummaryCard extends StatelessWidget {
       child: Material(
         color: Colors.white,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.border)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.brandLine)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+            child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(
-                  child: Text(l10n.currentlyProtected, style: context.typo.bodySmall.copyWith(color: label, fontSize: 13, height: 1.3)),
+                  child: Text(l10n.currentlyProtected, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft, fontSize: 13, fontWeight: FontWeight.w500, height: 1.3)),
                 ),
                 _TrustPill(label: isNewAccount ? tr.newAccount : tr.trust(trustScore == null ? '–' : '$trustScore'), onTap: onTrustScoreTap),
               ]),
               const Gap(6),
               if (hasError) ...[
-                Text(l10n.pleaseCheckYourInternetConnectionAndTryAgain, style: context.typo.bodySmall.copyWith(color: label)),
+                Text(l10n.pleaseCheckYourInternetConnectionAndTryAgain, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft)),
                 if (onRetry != null)
                   TextButton(
                     onPressed: onRetry,
-                    style: TextButton.styleFrom(foregroundColor: AppColors.blue700, padding: EdgeInsets.zero),
+                    style: TextButton.styleFrom(foregroundColor: AppColors.onHero, padding: EdgeInsets.zero),
                     child: Text(tr.tryAgain),
                   ),
               ] else
@@ -113,25 +114,25 @@ class EscrowSummaryCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(naira(currentlyProtectedAmount),
                       style: context.typo.headlineMedium
-                          .copyWith(color: ink, fontSize: 36, fontWeight: FontWeight.w600, letterSpacing: -1.08, height: 1.1)),
+                          .copyWith(color: AppColors.onHero, fontSize: 36, fontWeight: FontWeight.w600, letterSpacing: -1.08, height: 1.1)),
                 ),
-            ]),
+            ])),
           ),
           if (!hasError)
             DecoratedBox(
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: divider))),
               child: IntrinsicHeight(
                 child: Row(children: [
-                  stat('$needsActionCount', tr.needsYourActionTitle, AppColors.success, onNeedsActionTap, PhosphorIconsFill.bellRinging),
+                  stat('$needsActionCount', tr.needsYourActionTitle, AppColors.brandDeep, onNeedsActionTap, PhosphorIconsFill.bellRinging),
                   const VerticalDivider(width: 1, thickness: 1, color: divider),
-                  stat('$awaitingOtherPartyCount', tr.awaitingOthers, AppColors.blue700, onAwaitingTap, PhosphorIconsFill.hourglassMedium),
+                  stat('$awaitingOtherPartyCount', tr.awaitingOthers, AppColors.amberStrong, onAwaitingTap, PhosphorIconsFill.hourglassMedium),
                 ]),
               ),
             ),
           if (!hasError && levelName != null)
             DecoratedBox(
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: divider))),
-              child: Row(children: [stat(levelName!, tr.cleerLevel, AppColors.blue700, onLevelTap, PhosphorIconsFill.medal)]),
+              child: Row(children: [stat(levelName!, tr.cleerLevel, AppColors.brandDeep, onLevelTap, PhosphorIconsFill.medal)]),
             ),
           Container(
             decoration: const BoxDecoration(color: AppColors.surfaceMuted, border: Border(top: BorderSide(color: divider))),
@@ -161,7 +162,7 @@ class _TrustPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: AppColors.successLight,
+        color: AppColors.onHeroTile,
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
@@ -169,9 +170,9 @@ class _TrustPill extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              PhosphorIcon(PhosphorIconsFill.sealCheck, size: 12, color: AppColors.success),
+              PhosphorIcon(PhosphorIconsFill.sealCheck, size: 12, color: AppColors.onHero),
               const Gap(5),
-              Text(label, style: context.typo.bodySmall.copyWith(color: AppColors.success, fontSize: 12, fontWeight: FontWeight.w500, height: 1.3)),
+              Text(label, style: context.typo.bodySmall.copyWith(color: AppColors.onHero, fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
             ]),
           ),
         ),

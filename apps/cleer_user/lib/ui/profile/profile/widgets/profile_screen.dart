@@ -87,7 +87,7 @@ class ProfileScreen extends ConsumerWidget {
     final c = context.color;
 
     if (userState.isLoading || ref.watch(logOutViewModelProvider).isLoading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
+      return const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
     }
 
     final name = guest
@@ -214,7 +214,7 @@ class ProfileScreen extends ConsumerWidget {
             PhosphorIconsDuotone.wallet,
             tr.cleerWallet,
             tr.comingSoon,
-            c.infoLight,
+            AppColors.brandTint,
             c.secondary,
             () => WalletRoute().push(context),
           ),
@@ -222,7 +222,7 @@ class ProfileScreen extends ConsumerWidget {
             PhosphorIconsDuotone.sealCheck,
             tr.sellerBadge,
             tr.stickersStoryForInstagram,
-            c.infoLight,
+            AppColors.brandTint,
             c.secondary,
             () => guestGuard(
               context,
@@ -234,7 +234,7 @@ class ProfileScreen extends ConsumerWidget {
             PhosphorIconsDuotone.linkSimple,
             tr.paymentLinks,
             links == null || links.isEmpty ? tr.forYourWebsiteAds : tr.profileLinksActive(links.where((l) => l.active).length),
-            c.infoLight,
+            AppColors.brandTint,
             c.secondary,
             () => guestGuard(
               context,
@@ -285,7 +285,7 @@ class ProfileScreen extends ConsumerWidget {
             PhosphorIconsDuotone.password,
             tr.changePasswordLabel,
             '',
-            c.infoLight,
+            AppColors.brandTint,
             c.secondary,
             () => guestGuard(
               context,
@@ -297,7 +297,7 @@ class ProfileScreen extends ConsumerWidget {
             PhosphorIconsDuotone.deviceMobile,
             tr.signedInDevices,
             tr.manageYourDevices,
-            c.infoLight,
+            AppColors.brandTint,
             c.secondary,
             () => guestGuard(
               context,
@@ -312,9 +312,9 @@ class ProfileScreen extends ConsumerWidget {
         [
           _Item(PhosphorIconsDuotone.bank, tr.trustWhereMoneyIs, tr.profileMoneySub, c.successLight, c.success, () => const WhereMoneyIsRoute().push(context)),
           _Item(PhosphorIconsDuotone.shieldCheck, tr.trustGuarantee, tr.profileGuaranteeSub, c.successLight, c.success, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GuaranteeScreen()))),
-          _Item(PhosphorIconsDuotone.receipt, tr.trustFeesDeadlines, tr.profileFeesSub, c.infoLight, c.secondary, () => const FeesDeadlinesRoute().push(context)),
-          _Item(PhosphorIconsDuotone.chartBar, tr.trustNumbers, tr.profileNumbersSub, c.infoLight, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CleerNumbersScreen()))),
-          _Item(PhosphorIconsDuotone.shieldStar, tr.trustBigDeal, tr.profileBigDealSub, c.infoLight, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BigDealScreen()))),
+          _Item(PhosphorIconsDuotone.receipt, tr.trustFeesDeadlines, tr.profileFeesSub, AppColors.brandTint, c.secondary, () => const FeesDeadlinesRoute().push(context)),
+          _Item(PhosphorIconsDuotone.chartBar, tr.trustNumbers, tr.profileNumbersSub, AppColors.brandTint, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CleerNumbersScreen()))),
+          _Item(PhosphorIconsDuotone.shieldStar, tr.trustBigDeal, tr.profileBigDealSub, AppColors.brandTint, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BigDealScreen()))),
           _Item(PhosphorIconsDuotone.shieldWarning, tr.scamShieldTitle, tr.profileScamShieldSub, c.errorLight, c.error, () => const ScamShieldRoute().push(context)),
           _Item(PhosphorIconsDuotone.megaphone, tr.trustMakeComplaint, tr.profileComplaintSub, c.grayComponent, c.grey800, () => const ComplaintRoute().push(context)),
         ],
@@ -338,7 +338,7 @@ class ProfileScreen extends ConsumerWidget {
             PhosphorIconsDuotone.translate,
             tr.languageLabel,
             appLanguages.firstWhere((l) => l.$1 == ref.watch(appLanguageProvider)?.languageCode, orElse: () => ('', tr.languagePhone)).$2,
-            c.infoLight,
+            AppColors.brandTint,
             c.secondary,
             () => showLanguagePicker(context, ref),
           ),
@@ -372,7 +372,7 @@ class ProfileScreen extends ConsumerWidget {
             PhosphorIconsDuotone.chatsCircle,
             tr.helpSupportLabel,
             tr.chatWithAvaOrOurTeam,
-            c.infoLight,
+            AppColors.brandTint,
             c.secondary,
             () => HelpSupportRoute().push(context),
           ),
@@ -422,8 +422,8 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                   const Gap(14),
                   Material(
-                    color: AppColors.secondary,
-                    borderRadius: BorderRadius.circular(16),
+                    color: AppColors.brandTint,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.brandLine)),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: () => const BusinessToolsRoute().push(context),
@@ -433,29 +433,30 @@ class ProfileScreen extends ConsumerWidget {
                           Container(
                             width: 40,
                             height: 40,
-                            decoration: BoxDecoration(color: AppColors.primaryA15, borderRadius: BorderRadius.circular(12)),
-                            child: const Center(child: PhosphorIcon(PhosphorIconsFill.briefcase, size: 20, color: AppColors.primary)),
+                            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),
+                            child: const Center(child: PhosphorIcon(PhosphorIconsFill.briefcase, size: 20, color: AppColors.secondary)),
                           ),
                           const Gap(12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(tr.profileBusinessTools, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.background)),
+                              Text(tr.profileBusinessTools, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.secondary)),
                               const Gap(2),
-                              Text(tr.profileBusinessToolsSub, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.blue200)),
+                              Text(tr.profileBusinessToolsSub, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey700)),
                             ]),
                           ),
-                          const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: AppColors.primary),
+                          const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: AppColors.brandDeep),
                         ]),
                       ),
                     ),
                   ),
                   const Gap(16),
                   if (legacyGate) ...[const LegacyNinBanner(), const Gap(16)],
-                  Material(
-                    color: c.secondary,
-                    borderRadius: BorderRadius.circular(20),
+                  Container(
+                    decoration: HeroCard.decoration(radius: 20),
                     clipBehavior: Clip.antiAlias,
-                    child: Column(
+                    child: Material(
+                    type: MaterialType.transparency,
+                    child: OnMint(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // The name, phone and photo card opens Personal details (name, phone, email, photo, password).
@@ -471,7 +472,7 @@ class ProfileScreen extends ConsumerWidget {
                                 children: [
                                   CircleAvatar(
                                     radius: 34,
-                                    backgroundColor: c.primaryBlueLight,
+                                    backgroundColor: c.white,
                                     child: Text(
                                       initials.isEmpty ? '·' : initials,
                                       style: context.typo.headlineSmall
@@ -487,9 +488,9 @@ class ProfileScreen extends ConsumerWidget {
                                         height: 24,
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
-                                          color: c.primary,
+                                          color: c.secondary,
                                           border: Border.all(
-                                            color: c.secondary,
+                                            color: c.white,
                                             width: 3,
                                           ),
                                         ),
@@ -497,7 +498,7 @@ class ProfileScreen extends ConsumerWidget {
                                           child: PhosphorIcon(
                                             PhosphorIconsBold.check,
                                             size: 11,
-                                            color: c.secondary,
+                                            color: c.white,
                                           ),
                                         ),
                                       ),
@@ -512,7 +513,7 @@ class ProfileScreen extends ConsumerWidget {
                                     Text(
                                       name,
                                       style: context.typo.titleLarge.copyWith(
-                                        color: c.background,
+                                        color: AppColors.onHero,
                                       ),
                                     ),
                                     if (idVerified) ...[
@@ -554,13 +555,13 @@ class ProfileScreen extends ConsumerWidget {
                                     Text(
                                       phone,
                                       style: context.typo.bodySmall.copyWith(
-                                        color: c.blue200,
+                                        color: AppColors.onHeroSoft,
                                       ),
                                     ),
                                     Text(
                                       since,
                                       style: context.typo.bodySmall.copyWith(
-                                        color: c.blue300,
+                                        color: AppColors.onHeroSoft,
                                       ),
                                     ),
                                     // Your star rating from the people you traded with, as on a ride app.
@@ -568,7 +569,7 @@ class ProfileScreen extends ConsumerWidget {
                                       Text(
                                         myRating == null || myRatings == 0 ? tr.profileRatingNone : tr.profileRatingLine(myRating.toStringAsFixed(1), myRatings),
                                         key: const ValueKey('profile-rating'),
-                                        style: context.typo.bodySmall.copyWith(color: c.blue200),
+                                        style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft),
                                       ),
                                   ],
                                 ),
@@ -596,6 +597,7 @@ class ProfileScreen extends ConsumerWidget {
                           ),
                         ),
                       ],
+                    )),
                     ),
                   ),
                   const Gap(16),
@@ -625,8 +627,8 @@ class ProfileScreen extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: c.infoLight,
-                        border: Border.all(color: c.blue200),
+                        color: AppColors.brandTint,
+                        border: Border.all(color: AppColors.brandLine),
                         borderRadius: BorderRadius.circular(18),
                       ),
                       child: Row(
@@ -660,7 +662,7 @@ class ProfileScreen extends ConsumerWidget {
                                 Text(
                                   tr.getReceiptsAndAdd5,
                                   style: context.typo.bodySmall.copyWith(
-                                    color: c.blue700,
+                                    color: AppColors.brandDeep,
                                   ),
                                 ),
                               ],
@@ -694,7 +696,7 @@ class ProfileScreen extends ConsumerWidget {
                         child: Text(
                           tr.manage,
                           style: context.typo.labelMedium.copyWith(
-                            color: c.blue700,
+                            color: AppColors.brandDeep,
                           ),
                         ),
                       ),
@@ -714,7 +716,7 @@ class ProfileScreen extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: c.white,
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: c.blue300, width: 1.5),
+                          border: Border.all(color: AppColors.brandLine, width: 1.5),
                         ),
                         child: Row(
                           children: [
@@ -722,7 +724,7 @@ class ProfileScreen extends ConsumerWidget {
                               width: 44,
                               height: 44,
                               decoration: BoxDecoration(
-                                color: c.infoLight,
+                                color: AppColors.brandTint,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Center(
@@ -944,16 +946,10 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.color;
     final (bg, fg) = switch (tone) {
-      _BadgeTone.ok => (c.primary.withValues(alpha: .12), c.green400),
-      _BadgeTone.warn => (
-        AppColors.warningLight.withValues(alpha: .12),
-        AppColors.warningLight,
-      ),
-      _BadgeTone.info => (
-        c.primaryBlue.withValues(alpha: .12),
-        c.primaryBlueLight,
-      ),
-      _BadgeTone.neutral => (c.background.withValues(alpha: .08), c.blue200),
+      _BadgeTone.ok => (AppColors.white, c.success),
+      _BadgeTone.warn => (AppColors.white, AppColors.warning),
+      _BadgeTone.info => (AppColors.onHeroTile, AppColors.onHero),
+      _BadgeTone.neutral => (AppColors.onHeroTile, AppColors.onHero),
     };
     return InkWell(
       onTap: onTap,
@@ -963,7 +959,7 @@ class _Badge extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: fg.withValues(alpha: .3)),
+          border: Border.all(color: AppColors.onHeroTile),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1002,8 +998,8 @@ class _TrustRing extends StatelessWidget {
           CircularProgressIndicator(
             value: (score ?? 8) / 100,
             strokeWidth: 6,
-            color: context.color.primary,
-            backgroundColor: context.color.background.withValues(alpha: .12),
+            color: AppColors.onHero,
+            backgroundColor: AppColors.onHeroFaint,
           ),
           Center(
             child: Column(
@@ -1012,14 +1008,14 @@ class _TrustRing extends StatelessWidget {
                 Text(
                   score == null ? tr.newLabel : '$score',
                   style: context.typo.titleMedium.copyWith(
-                    color: context.color.background,
+                    color: AppColors.onHero,
                   ),
                 ),
                 Text(
                   tr.trustLabel,
                   style: context.typo.labelSmall.copyWith(
                     fontSize: 9,
-                    color: context.color.blue300,
+                    color: AppColors.onHeroSoft,
                     letterSpacing: .5,
                   ),
                 ),
@@ -1069,9 +1065,9 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.color;
     return Material(
-      color: dark ? c.secondary : c.white,
+      color: dark ? c.primary : c.white,
       shape: StadiumBorder(
-        side: BorderSide(color: dark ? c.secondary : c.outline),
+        side: BorderSide(color: dark ? c.primary : c.outline),
       ),
       child: InkWell(
         customBorder: const StadiumBorder(),
@@ -1084,7 +1080,7 @@ class _Pill extends StatelessWidget {
               Text(
                 label,
                 style: context.typo.labelMedium.copyWith(
-                  color: dark ? c.white : c.blue700,
+                  color: dark ? c.secondary : AppColors.brandDeep,
                 ),
               ),
             ],
@@ -1188,7 +1184,7 @@ class _MenuRow extends StatelessWidget {
             Switch.adaptive(
               value: item.toggle!,
               onChanged: item.onToggle,
-              activeTrackColor: context.color.green700,
+              activeTrackColor: AppColors.brandDeep,
             )
           else
             PhosphorIcon(

@@ -11,6 +11,7 @@ import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/widgets/on_mint.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -125,7 +126,7 @@ class ScamShieldScreen extends HookConsumerWidget {
                         child: _Tap(
                           onTap: () => tab.value = tb.$1,
                           radius: 9, color: tab.value == tb.$1 ? Colors.white : Colors.transparent,
-                          child: SizedBox(height: 34, child: Center(child: Text(tb.$2, maxLines: 1, style: _t(12, w: FontWeight.w600, c: tab.value == tb.$1 ? _navy : _grey)))),
+                          child: SizedBox(height: 34, child: Center(child: Text(tb.$2, maxLines: 1, style: _t(12, w: FontWeight.w600, c: tab.value == tb.$1 ? AppColors.brandDeep : _grey)))),
                         ),
                       ),
                     ],
@@ -140,7 +141,7 @@ class ScamShieldScreen extends HookConsumerWidget {
                   height: 52,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.blue400, width: 2)),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.brandLine, width: 2)),
                   child: TextField(
                     controller: q,
                     maxLength: 60,
@@ -159,21 +160,21 @@ class ScamShieldScreen extends HookConsumerWidget {
                     for (final s in const [('Verified seller', '0803 123 4567'), ('Reported account', '0123456789 · OPay'), ('New store', '@quickgadgets_ng')])
                       _Tap(
                         onTap: () { q.text = s.$2; result.value = null; },
-                        radius: 20, color: Colors.white, border: AppColors.blue200,
-                        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Text(s.$1, style: _t(11, w: FontWeight.w600, c: AppColors.blue700))),
+                        radius: 20, color: Colors.white, border: AppColors.brandLine,
+                        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Text(s.$1, style: _t(11, w: FontWeight.w600, c: AppColors.brandDeep))),
                       ),
                   ]),
                 ],
                 const SizedBox(height: 14),
                 _Tap(
                   onTap: busy.value ? null : run,
-                  radius: 14, color: _navy,
+                  radius: 14, color: AppColors.primary,
                   child: SizedBox(
                     height: 50,
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      if (busy.value) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) else const PhosphorIcon(PhosphorIconsBold.magnifyingGlass, size: 16, color: AppColors.background),
+                      if (busy.value) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: _navy)) else const PhosphorIcon(PhosphorIconsBold.magnifyingGlass, size: 16, color: _navy),
                       const SizedBox(width: 8),
-                      Text('Check reports', style: _t(15, w: FontWeight.w600, c: AppColors.background)),
+                      Text('Check reports', style: _t(15, w: FontWeight.w600, c: _navy)),
                     ]),
                   ),
                 ),
@@ -228,12 +229,12 @@ class ScamShieldScreen extends HookConsumerWidget {
     return [
       Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(18)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Ignore the alert. Check Cleer.', style: _t(16, w: FontWeight.w600, c: AppColors.background)),
+        decoration: HeroCard.decoration(radius: 18),
+        child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Ignore the alert. Check Cleer.', style: _t(16, w: FontWeight.w600, c: AppColors.onHero)),
           const SizedBox(height: 8),
-          Text('SMS alerts, bank emails and WhatsApp screenshots can all be faked. Only ship when the order below says Funds secured.', style: _t(13, c: AppColors.blue200, h: 1.5)),
-        ]),
+          Text('SMS alerts, bank emails and WhatsApp screenshots can all be faked. Only ship when the order below says Funds secured.', style: _t(13, c: AppColors.onHeroSoft, h: 1.5)),
+        ])),
       ),
       const SizedBox(height: 14),
       _Card(
@@ -304,7 +305,7 @@ class ScamShieldScreen extends HookConsumerWidget {
               if (offApp.value == null) ...[
                 const SizedBox(height: 8),
                 Row(children: [
-                  Expanded(child: _Tap(onTap: () => offApp.value = 'kept', radius: 10, color: _navy, child: SizedBox(height: 38, child: Center(child: Text('Keep it on Cleer', style: _t(12, w: FontWeight.w600, c: Colors.white)))))),
+                  Expanded(child: _Tap(onTap: () => offApp.value = 'kept', radius: 10, color: AppColors.primary, child: SizedBox(height: 38, child: Center(child: Text('Keep it on Cleer', style: _t(12, w: FontWeight.w600, c: _navy)))))),
                   const SizedBox(width: 8),
                   Expanded(
                     child: _Tap(

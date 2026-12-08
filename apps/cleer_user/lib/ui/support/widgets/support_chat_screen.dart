@@ -73,9 +73,9 @@ class SupportChatScreen extends HookConsumerWidget {
         title: Row(children: [
           CircleAvatar(
             radius: 19,
-            backgroundColor: s.isHuman ? context.color.primaryBlueLight : context.color.secondary,
+            backgroundColor: AppColors.brandTint,
             child: PhosphorIcon(s.isHuman ? PhosphorIconsBold.headset : PhosphorIconsFill.sparkle,
-                size: 18, color: s.isHuman ? context.color.secondary : context.color.primary),
+                size: 18, color: AppColors.brandDeep),
           ),
           const Gap(10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -156,7 +156,7 @@ class SupportChatScreen extends HookConsumerWidget {
                   if (context.mounted) uploading.value = false;
                 }
                 if (!sent) messenger.showSnackBar(SnackBar(content: Text(tr.supportPhotoNotSent)));
-              }, icon: uploading.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : PhosphorIcon(PhosphorIconsRegular.paperclip)),
+              }, icon: uploading.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2)) : PhosphorIcon(PhosphorIconsRegular.paperclip)),
               Expanded(
                 child: TextField(
                   controller: input,
@@ -167,7 +167,7 @@ class SupportChatScreen extends HookConsumerWidget {
               ),
               const Gap(8),
               IconButton.filled(
-                style: IconButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: context.color.primary),
+                style: IconButton.styleFrom(backgroundColor: context.color.primary, foregroundColor: context.color.secondary),
                 onPressed: send,
                 icon: PhosphorIcon(PhosphorIconsFill.paperPlaneTilt),
               ),
@@ -205,7 +205,7 @@ class _Bubble extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
           decoration: BoxDecoration(
-            color: me ? context.color.secondary : admin ? context.color.infoLight : context.color.white,
+            color: me ? context.color.primary : admin ? context.color.infoLight : context.color.white,
             border: me ? null : Border.all(color: admin ? context.color.blue200 : context.color.outline),
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(16),
@@ -217,9 +217,9 @@ class _Bubble extends StatelessWidget {
           child: attachmentKey != null
               ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   ProofThumbs(keys: [attachmentKey!]),
-                  if (text.isNotEmpty && text != '[photo]' && text != '[attachment]') ...[const Gap(6), Text(text, style: context.typo.bodyMedium.copyWith(color: me ? context.color.background : context.color.grey1000, fontWeight: AppFontWeights.regular))],
+                  if (text.isNotEmpty && text != '[photo]' && text != '[attachment]') ...[const Gap(6), Text(text, style: context.typo.bodyMedium.copyWith(color: me ? context.color.secondary : context.color.grey1000, fontWeight: AppFontWeights.regular))],
                 ])
-              : Text(text, style: context.typo.bodyMedium.copyWith(color: me ? context.color.background : context.color.grey1000, fontWeight: AppFontWeights.regular)),
+              : Text(text, style: context.typo.bodyMedium.copyWith(color: me ? context.color.secondary : context.color.grey1000, fontWeight: AppFontWeights.regular)),
         ),
       ),
       if (meta.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 3, 4, 0), child: Text(meta, style: context.typo.bodySmall.copyWith(color: context.color.grey400, fontSize: 11))),

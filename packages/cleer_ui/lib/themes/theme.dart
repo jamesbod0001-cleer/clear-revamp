@@ -131,12 +131,17 @@ abstract class AppTheme {
   static final _appBarTheme = AppBarThemeData(
     centerTitle: false,
     elevation: Dimens.size.s0,
+    scrolledUnderElevation: Dimens.size.s0,
+    backgroundColor: _Palette.background,
+    surfaceTintColor: _Palette.transparent,
+    foregroundColor: _Palette.secondary,
   );
 
   static final _navigationBarTheme = NavigationBarThemeData(
     elevation: Dimens.size.s0,
     backgroundColor: _Palette.navbarBg,
-    indicatorColor: _Palette.primaryBlue,
+    indicatorColor: _Palette.brandTint,
+    surfaceTintColor: _Palette.transparent,
     indicatorShape: FixedWidthIndicatorShape(
       width: Dimens.size.s56,
       height: Dimens.size.s32,
@@ -146,13 +151,13 @@ abstract class AppTheme {
     labelPadding: EdgeInsets.only(top: Dimens.padding.p4),
     iconTheme: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.selected)) {
-        return IconThemeData(color: _Palette.background, size: Dimens.size.s24);
+        return IconThemeData(color: _Palette.brandDeep, size: Dimens.size.s24);
       }
       return IconThemeData(color: _Palette.grey600, size: Dimens.size.s24);
     }),
     labelTextStyle: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.selected)) {
-        return _bodySmall.copyWith(color: _Palette.secondary);
+        return _bodySmall.copyWith(color: _Palette.brandDeep, fontWeight: FontWeight.w700);
       }
       return _bodySmall.copyWith(color: _Palette.grey600);
     }),
@@ -175,7 +180,7 @@ abstract class AppTheme {
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(Dimens.radius.r8),
       borderSide: BorderSide(
-        color: _Palette.blue400,
+        color: _Palette.brandDeep,
         width: Dimens.size.s2,
         strokeAlign: BorderSide.strokeAlignInside,
       ),
@@ -193,10 +198,10 @@ abstract class AppTheme {
 
   static final _filledButtonTheme = FilledButtonThemeData(
     style: FilledButton.styleFrom(
-      foregroundColor: _Palette.grey1000,
+      foregroundColor: _Palette.secondary,
       backgroundColor: _Palette.primary,
       minimumSize: Dimens.mobile.buttonMinimumSize,
-      disabledBackgroundColor: _Palette.grey200,
+      disabledBackgroundColor: _Palette.disabledFill,
       disabledForegroundColor: _Palette.grey600,
       textStyle: _labelMedium,
       padding: EdgeInsets.symmetric(vertical: Dimens.padding.p16),
@@ -208,12 +213,12 @@ abstract class AppTheme {
 
   static final _outlinedButtonTheme = OutlinedButtonThemeData(
     style: OutlinedButton.styleFrom(
-      foregroundColor: _Palette.blue700,
+      foregroundColor: _Palette.brandDeep,
       backgroundColor: _Palette.transparent,
       minimumSize: Dimens.mobile.buttonMinimumSize,
       textStyle: _labelMedium,
       padding: EdgeInsets.symmetric(vertical: Dimens.padding.p16),
-      side: BorderSide(color: _Palette.blue700),
+      side: BorderSide(color: _Palette.brandDeep),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Dimens.radius.r8),
       ),
@@ -226,7 +231,7 @@ abstract class AppTheme {
   static final _textButtonTheme = TextButtonThemeData(
     style: OutlinedButton.styleFrom(
       backgroundColor: _Palette.transparent,
-      foregroundColor: _Palette.blue700,
+      foregroundColor: _Palette.brandDeep,
       minimumSize: Size(48, Dimens.mobile.buttonMinimumSize.height),
       textStyle: _labelMedium,
       padding: EdgeInsets.symmetric(vertical: Dimens.padding.p16, horizontal: Dimens.padding.p12),
@@ -236,10 +241,20 @@ abstract class AppTheme {
     ),
   );
 
+  // On: deep green track with a white thumb. The default put a navy thumb on a green track.
+  static final _switchTheme = SwitchThemeData(
+    thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? _Palette.white : _Palette.grey500),
+    trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? _Palette.brandDeep : _Palette.grayComponent),
+    trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? _Palette.brandDeep : _Palette.grey300),
+  );
+
+  static final _progressTheme = ProgressIndicatorThemeData(color: _Palette.brandDeep, linearTrackColor: _Palette.brandTint);
+
   static final ThemeData lightTheme = ThemeData(
     fontFamily: _AppFontConstants.rethinkSans,
     brightness: Brightness.light,
     colorScheme: _lightColorScheme,
+    scaffoldBackgroundColor: _Palette.background,
     textTheme: _textTheme,
     appBarTheme: _appBarTheme,
     inputDecorationTheme: _inputDecorationTheme,
@@ -249,6 +264,8 @@ abstract class AppTheme {
     textButtonTheme: _textButtonTheme,
     iconTheme: _iconTheme,
     navigationBarTheme: _navigationBarTheme,
+    switchTheme: _switchTheme,
+    progressIndicatorTheme: _progressTheme,
     useMaterial3: true,
     extensions: [_appColorExtension, _appTypographyExtension],
   );

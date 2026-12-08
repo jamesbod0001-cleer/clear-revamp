@@ -7245,6 +7245,24 @@
   "riderPickupHelp": "Street, area and a landmark, like “12 Allen Avenue, Ikeja, opposite First Bank”.",
   "riderPickupHere": "I’m at the pickup place now: add my location as a map pin",
   "riderNeedsPickup": "Add the pickup address so the rider can find you.",
+  "avaName": "Ava",
+  "avaAsk": "Ask Ava",
+  "avaListening": "Listening…",
+  "avaThinking": "Got it…",
+  "avaHint": "Say what you need, like “50kg bag of rice”",
+  "avaLanguages": "English, Pidgin, Yorùbá, Hausa or Igbo",
+  "avaTapToFinish": "Tap the circle when you finish",
+  "avaVoiceOn": "Ava’s voice is on. Tap to turn it off.",
+  "avaVoiceOff": "Ava’s voice is off. Tap to turn it on.",
+  "avaTypeIt": "Or type it",
+  "avaTypeAnswer": "Or type your answer",
+  "avaSend": "Send",
+  "avaPickArea": "Pick area",
+  "avaTryAgain": "Try again",
+  "avaClose": "Close Ava",
+  "riderNeedsDropoff": "Add the buyer’s delivery address so the rider knows where to go.",
+  "riderDropAddress": "Buyer’s delivery address",
+  "riderDropLandmark": "Landmark near it (optional)",
   "riderAddPickup": "Add pickup address for the rider",
   "riderChangePickup": "Change pickup address",
   "riderPickupSaved": "Pickup address sent to the rider’s page.",
@@ -8616,7 +8634,21 @@
   "waPinDoneBody": "Cleer is now paying the seller. We’ve sent the details to your WhatsApp.",
   "waPinBackToWhatsApp": "Back to WhatsApp",
   "waPinCloseHint": "You can close this page and go back to WhatsApp.",
-  "waPinNeverAsk": "Cleer will never ask for your PIN or password in chat, by phone or by text.",
+  "waPinNeverAsk": "Cleer will never ask for your PIN or password, or ask you to release a payment, in chat, by phone or by text.",
+  "waPinReleaseToSeller": "Release {p0} to {p1}",
+  "@waPinReleaseToSeller": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "waPinHaveItem": "I have the item in my hands and I’ve checked it",
+  "waPinWorkDone": "The work is done and I’ve checked it",
+  "waPinScamWarning": "If anyone asks you to release before you have it, even someone who says they’re from Cleer, stop. It’s a scam.",
   "waPinLinkDead": "Go back to WhatsApp and tap Confirm & release again for a new link.",
   "statusWaitingSeller": "Waiting for seller",
   "statusWaitingBuyer": "Waiting for buyer",

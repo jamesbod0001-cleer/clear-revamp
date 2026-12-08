@@ -58,6 +58,9 @@ export async function runAutoRelease(client: any, track: Track = liveTrack) {
   const due = await listAll<any>((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'READY_FOR_RELEASE' }, { limit: 500, nextToken }));
   await eachSafely(due, 'auto-releases', async (a) => {
     if (!a.releaseEligibleAt || a.releaseEligibleAt > now || a.autoReleaseBlocked || a.payoutHold) return;
+    // A rider's fee is released by its own sweep (advanceRiderFees), which waits for the rider's bank account.
+    // Released from here it went to payout with no account, was put on hold, and could never be paid.
+    if (a.serviceKind === 'RIDER_DELIVERY') return;
     // A release window that ran across a day couriers were not moving is extended by that day: a buyer waiting on a
     // second attempt or a return must not be released against because nothing could move.
     if (a.activeShipmentId && a.inspectionWindowSec > 0) {

@@ -64,7 +64,7 @@ class ListingQuestionsSheet extends HookConsumerWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (isOwner) SellerQuestionsList(listingId: listingId),
                 answered.when(
-                  loading: () => const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: AppColors.secondary))),
+                  loading: () => const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep))),
                   error: (e, _) => Text(failureText(e)),
                   data: (rows) => rows.isEmpty
                       ? Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(tr.qaNone, style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.grey600)))

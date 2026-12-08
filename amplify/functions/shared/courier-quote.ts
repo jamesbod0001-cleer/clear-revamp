@@ -35,7 +35,7 @@ export function cleanPlace(p: any): Addr {
   const str = (v: any, max: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
   const num = (v: any, lim: number) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim ? v : undefined;
   const place = { name: str(p.name, 200), address: str(p.address, 300), state: str(p.state, 40), phone: str(p.phone, 20), contactName: str(p.contactName, 80), lat: num(p.lat, 90), lng: num(p.lng, 180),
-    country: str(p.country, 2)?.toUpperCase(), city: str(p.city, 80), postcode: str(p.postcode, 12), email: str(p.email, 120), altPhone: str(p.altPhone, 20) };
+    country: str(p.country, 2)?.toUpperCase(), city: str(p.city, 80), postcode: str(p.postcode, 12), email: str(p.email, 120), altPhone: str(p.altPhone, 20), landmark: str(p.landmark, 120) };
   if (!place.name && !place.address) fail('INVALID_ADDRESS', 'Enter pickup and delivery addresses.');
   const clean = Object.fromEntries(Object.entries(place).filter(([, v]) => v !== undefined));
   return { ...clean, name: place.name ?? place.address! } as Addr;

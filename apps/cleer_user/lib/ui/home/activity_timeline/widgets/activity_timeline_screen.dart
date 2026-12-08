@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class ActivityTimelineScreen extends HookConsumerWidget {
   const ActivityTimelineScreen({super.key});
@@ -57,7 +58,7 @@ class ActivityTimelineScreen extends HookConsumerWidget {
       onTap: guest ? null : markAllRead,
       child: Text(
         tr.markAllRead,
-        style: context.typo.labelMedium.copyWith(color: context.color.blue700),
+        style: context.typo.labelMedium.copyWith(color: AppColors.brandDeep),
       ),
     );
 
@@ -136,7 +137,7 @@ class ActivityTimelineScreen extends HookConsumerWidget {
                         width: Dimens.size.s80,
                         height: Dimens.size.s80,
                         colorFilter: ColorFilter.mode(
-                          context.color.blue1000,
+ AppColors.brandDeep,
                           BlendMode.srcIn,
                         ),
                       ),

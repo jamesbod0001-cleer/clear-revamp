@@ -4,6 +4,7 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// Shown to accounts opened before NIN became mandatory.
 class LegacyNinBanner extends StatelessWidget {
@@ -11,8 +12,8 @@ class LegacyNinBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: context.color.secondary,
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.brandTint,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.brandLine)),
         child: InkWell(
           onTap: () => VerifyIdentityRoute().push(context),
           borderRadius: BorderRadius.circular(16),
@@ -32,13 +33,13 @@ class LegacyNinBanner extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(tr.verifyYourNinToKeepUsingCleer,
-                      style: context.typo.titleSmall.copyWith(color: context.color.background)),
+                      style: context.typo.titleSmall.copyWith(color: context.color.secondary)),
                   const Gap(2),
-                  Text(tr.newRuleForEveryAccount, style: context.typo.bodySmall.copyWith(color: context.color.blue200)),
+                  Text(tr.newRuleForEveryAccount, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
                 ]),
               ),
               const Gap(8),
-              PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: context.color.blue300),
+              PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.brandDeep),
             ]),
           ),
         ),

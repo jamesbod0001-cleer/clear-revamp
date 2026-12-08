@@ -488,7 +488,7 @@ class _Enter extends StatelessWidget {
                             TextSpan(
                               text: tr.privacy,
                               style: TextStyle(
-                                color: context.color.blue700,
+                                color: AppColors.brandDeep,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -678,7 +678,7 @@ class _Selfie extends StatelessWidget {
               const Gap(16),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: context.color.infoLight,
+                  color: AppColors.brandTint,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Padding(
@@ -714,7 +714,7 @@ class _Selfie extends StatelessWidget {
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(24),
-                      color: context.color.infoLight,
+                      color: AppColors.brandTint,
                       border: Border.all(color: ring, width: 4),
                     ),
                     child: selfie == null
@@ -760,7 +760,7 @@ class _Selfie extends StatelessWidget {
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
+                          child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2),
                         )
                       : Text(error == null ? tr.checkItsReallyMe : tr.tryAgain),
                 ),
@@ -828,10 +828,7 @@ class _Found extends StatelessWidget {
         const Gap(16),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: context.color.secondary,
-            borderRadius: BorderRadius.circular(18),
-          ),
+          decoration: HeroCard.decoration(radius: 18),
           child: Row(
             children: [
               Container(
@@ -839,7 +836,7 @@ class _Found extends StatelessWidget {
                 height: 76,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: context.color.primaryBlueLight,
+                  color: context.color.white,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -857,7 +854,7 @@ class _Found extends StatelessWidget {
                     Text(
                       tr.legalNameLabel,
                       style: context.typo.labelSmall.copyWith(
-                        color: context.color.blue300,
+                        color: AppColors.onHeroSoft,
                         letterSpacing: .6,
                       ),
                     ),
@@ -865,7 +862,7 @@ class _Found extends StatelessWidget {
                     Text(
                       name,
                       style: context.typo.titleMedium.copyWith(
-                        color: context.color.white,
+                        color: AppColors.onHero,
                       ),
                     ),
                     const Gap(3),
@@ -874,14 +871,14 @@ class _Found extends StatelessWidget {
                         PhosphorIcon(
                           PhosphorIconsFill.sealCheck,
                           size: 12,
-                          color: context.color.primary,
+                          color: AppColors.onHero,
                         ),
                         const Gap(4),
                         Expanded(
                           child: Text(
                             tr.idMatchedTo(idName, last3, _fmtPhone(phone)),
                             style: context.typo.bodySmall.copyWith(
-                              color: context.color.blue200,
+                              color: AppColors.onHeroSoft,
                             ),
                           ),
                         ),
@@ -929,7 +926,7 @@ class _Found extends StatelessWidget {
             child: Text(
               tr.thisIsntMe,
               style: context.typo.titleSmall.copyWith(
-                color: context.color.blue700,
+                color: AppColors.brandDeep,
               ),
             ),
           ),
@@ -973,7 +970,7 @@ class _Blocked extends StatelessWidget {
     ) = switch (kind) {
       _Block.dup => (
         PhosphorIconsFill.userSwitch,
-        c.infoLight,
+        AppColors.brandTint,
         c.secondary,
         tr.thisIdAlreadyHasAnAccount(idName),
         tr.onePersonOneCleerAccount,
@@ -1025,7 +1022,7 @@ class _Blocked extends StatelessWidget {
       ),
       _Block.review => (
         PhosphorIconsDuotone.hourglass,
-        c.infoLight,
+        AppColors.brandTint,
         c.secondary,
         tr.weReReviewingIt,
         tr.aCleerAgentWillCheckYour,
@@ -1084,8 +1081,8 @@ class _Blocked extends StatelessWidget {
           height: 52,
           child: FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: c.secondary,
-              foregroundColor: c.white,
+              backgroundColor: c.primary,
+              foregroundColor: c.secondary,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -1098,7 +1095,7 @@ class _Blocked extends StatelessWidget {
           onPressed: onSecondary,
           child: Text(
             secondary,
-            style: TextStyle(color: c.blue700, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppColors.brandDeep, fontWeight: FontWeight.w600),
           ),
         ),
         const Gap(12),

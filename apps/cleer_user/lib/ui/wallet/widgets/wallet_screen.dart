@@ -135,7 +135,7 @@ class WalletScreen extends ConsumerWidget {
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: Text(tr.cleerWallet), backgroundColor: AppColors.surfaceMuted),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         error: (_, __) => Center(child: Text(tr.couldnTLoadYourWallet)),
         data: (w) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           Container(

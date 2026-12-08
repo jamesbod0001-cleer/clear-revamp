@@ -89,7 +89,7 @@ class SellerBadgeScreen extends HookConsumerWidget {
     }, const []);
     // Solid colour pairs only, so the badge stays sharp when it is saved as an image.
     final t = switch (theme.value) {
-      'green' => (bg: AppColors.primary, fg: AppColors.green1000, sub: AppColors.green800, pillBg: AppColors.secondary, pillFg: Colors.white, stepBg: AppColors.secondary, stepFg: AppColors.primary, border: AppColors.primary),
+      'green' => (bg: AppColors.green500, fg: AppColors.green1000, sub: AppColors.green800, pillBg: AppColors.secondary, pillFg: Colors.white, stepBg: AppColors.secondary, stepFg: AppColors.primary, border: AppColors.primary),
       'light' => (bg: Colors.white, fg: AppColors.secondary, sub: AppColors.grey600, pillBg: AppColors.secondary, pillFg: Colors.white, stepBg: AppColors.infoLight, stepFg: AppColors.secondary, border: AppColors.outline),
       _ => (bg: AppColors.secondary, fg: Colors.white, sub: AppColors.blue200, pillBg: AppColors.primary, pillFg: AppColors.green1000, stepBg: AppColors.blue800, stepFg: AppColors.primary, border: AppColors.secondary),
     };
@@ -212,11 +212,11 @@ class SellerBadgeScreen extends HookConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: KitCard(
-                    borderColor: bioPick.value == i ? AppColors.secondary : null,
+                    borderColor: bioPick.value == i ? AppColors.brandDeep : null,
                     padding: const EdgeInsets.all(12),
                     onTap: () => bioPick.value = i,
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      PhosphorIcon(bioPick.value == i ? PhosphorIconsFill.radioButton : PhosphorIconsRegular.circle, size: 20, color: bioPick.value == i ? AppColors.secondary : AppColors.grey300),
+                      PhosphorIcon(bioPick.value == i ? PhosphorIconsFill.radioButton : PhosphorIconsRegular.circle, size: 20, color: bioPick.value == i ? AppColors.brandDeep : AppColors.grey300),
                       const Gap(10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -235,7 +235,7 @@ class SellerBadgeScreen extends HookConsumerWidget {
                 child: Column(children: [
                   Row(children: [
                     Expanded(child: Text(tr.badgeColour, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600))),
-                    for (final (k, colour, name) in [('navy', AppColors.secondary, tr.badgeNavy), ('green', AppColors.primary, tr.badgeGreen), ('light', Colors.white, tr.badgeLight)])
+                    for (final (k, colour, name) in [('navy', AppColors.secondary, tr.badgeNavy), ('green', AppColors.green500, tr.badgeGreen), ('light', Colors.white, tr.badgeLight)])
                       Padding(
                         padding: const EdgeInsets.only(left: 10),
                         child: Semantics(
@@ -248,7 +248,7 @@ class SellerBadgeScreen extends HookConsumerWidget {
                             child: Container(
                               width: 34,
                               height: 34,
-                              decoration: BoxDecoration(color: colour, shape: BoxShape.circle, border: Border.all(color: theme.value == k ? AppColors.blue700 : AppColors.outline, width: theme.value == k ? 3 : 1)),
+                              decoration: BoxDecoration(color: colour, shape: BoxShape.circle, border: Border.all(color: theme.value == k ? AppColors.brandDeep : AppColors.outline, width: theme.value == k ? 3 : 1)),
                               child: theme.value == k ? Center(child: PhosphorIcon(PhosphorIconsBold.check, size: 14, color: k == 'navy' ? Colors.white : AppColors.secondary)) : null,
                             ),
                           ),

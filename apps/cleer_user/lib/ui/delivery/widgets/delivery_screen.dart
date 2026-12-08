@@ -94,7 +94,7 @@ class DeliveryScreen extends ConsumerWidget {
           // would put the buyer's screen (handover code card included) in front of the seller.
           Expanded(child: asStaff || (agreement != null && me != null)
               ? _body(context, ref, async, agreement, isSeller, sellerName, buyerName, setMeetup)
-              : const Center(child: CircularProgressIndicator(color: AppColors.secondary))),
+              : const Center(child: CircularProgressIndicator(color: AppColors.brandDeep))),
         ]),
       ),
     );
@@ -103,7 +103,7 @@ class DeliveryScreen extends ConsumerWidget {
   Widget _body(BuildContext context, WidgetRef ref, AsyncValue<DeliveryState> async, Agreement? agreement, bool isSeller, String? sellerName, String? buyerName, Future<String?> Function(Map<String, dynamic>) setMeetup) {
     return Container(
       child: async.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         error: (e, _) => _ErrorView(text: failureText(e), onRetry: () => ref.invalidate(agreementDeliveryProvider(agreementId))),
         data: (st) {
           final s = st.shipment;
@@ -332,7 +332,7 @@ class _NowCard extends StatelessWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(12)),
             child: Center(child: PhosphorIcon(icon, size: 22, color: AppColors.secondary)),
           ),
           const Gap(12),
@@ -441,7 +441,7 @@ class _MeetupCheckIn extends ConsumerWidget {
         Container(
           key: const ValueKey('meetupProposal'),
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(12)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(tr.meetupProposalText(other, [if (proposal['place'] != null) '${proposal['place']}', if (proposal['at'] != null) _when((DateTime.tryParse('${proposal['at']}') ?? DateTime.now()).toLocal())].join(' · ')), style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey1000)),
             TextButton(
@@ -529,7 +529,7 @@ class _BusCollect extends ConsumerWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(12)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const PhosphorIcon(PhosphorIconsFill.videoCamera, size: 16, color: AppColors.blue700),
+          const PhosphorIcon(PhosphorIconsFill.videoCamera, size: 16, color: AppColors.brandDeep),
           const Gap(8),
           Expanded(child: Text(tr.trackUnboxingTip, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey800))),
         ]),
@@ -657,7 +657,7 @@ class _WhoCard extends ConsumerWidget {
           width: 34,
           height: 34,
           alignment: Alignment.center,
-          decoration: const BoxDecoration(color: AppColors.infoLight, shape: BoxShape.circle),
+          decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
           child: person
               ? Text(initials(s.method == DeliveryMethod.meetup ? otherName ?? name : s.riderName ?? name), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1, color: AppColors.secondary))
               : PhosphorIcon(s.method == DeliveryMethod.bus ? PhosphorIconsBold.bus : PhosphorIconsBold.barcode, size: 16, color: AppColors.secondary),
@@ -674,7 +674,7 @@ class _WhoCard extends ConsumerWidget {
           InkWell(
             onTap: go,
             borderRadius: BorderRadius.circular(8),
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6), child: Text(cta, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.blue700))),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6), child: Text(cta, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.brandDeep))),
           ),
         ],
       ]),
@@ -773,7 +773,7 @@ class _MeetupCard extends ConsumerWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(12)),
             child: const Center(child: PhosphorIcon(PhosphorIconsFill.calendarCheck, size: 20, color: AppColors.secondary)),
           ),
           const Gap(12),
@@ -1427,7 +1427,7 @@ class ProofTimeline extends StatelessWidget {
                     const Gap(4),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(8)),
+                      decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(8)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const PhosphorIcon(PhosphorIconsFill.camera, size: 11, color: AppColors.blue800),
                         const Gap(5),

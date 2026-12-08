@@ -73,7 +73,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
               onPressed: () => _showBankPickerBottomSheet(context, viewModel),
               icon: PhosphorIcon(
                 PhosphorIconsRegular.caretDown,
-                color: context.color.blue700,
+                color: AppColors.brandDeep,
               ),
             ),
           ),
@@ -84,7 +84,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
               if (isRunning) {
                 return SizedBox(
                   height: Dimens.size.s100,
-                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                 );
               }
               return ValueListenableBuilder<CommandResult<Bank?, String>>(
@@ -93,7 +93,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                   if (result.isRunning) {
                     return SizedBox(
                       height: Dimens.size.s100,
-                      child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                      child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                     );
                   }
 
@@ -114,7 +114,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                         ),
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: context.color.infoLight,
+                          color: AppColors.brandTint,
                           borderRadius: .circular(Dimens.radius.r15),
                         ),
                         child: Column(
@@ -142,11 +142,11 @@ class PayWithUSSDStep extends HookConsumerWidget {
                                       ussd,
                                       style: context.typo.headlineSmall
                                           .copyWith(
-                                            color: context.color.blue700,
+                                            color: AppColors.brandDeep,
                                             decoration: .underline,
                                             decorationStyle: .dotted,
                                             decorationColor:
-                                                context.color.blue700,
+                                                AppColors.brandDeep,
                                             decorationThickness: 1.5,
                                           ),
                                     ),
@@ -154,7 +154,7 @@ class PayWithUSSDStep extends HookConsumerWidget {
                                   Gap(Dimens.spacing.sp12),
                                   TextButton(
                                     style: TextButton.styleFrom(
-                                      foregroundColor: context.color.blue700,
+                                      foregroundColor: AppColors.brandDeep,
                                       padding: .symmetric(
                                         vertical: Dimens.padding.p4,
                                       ),

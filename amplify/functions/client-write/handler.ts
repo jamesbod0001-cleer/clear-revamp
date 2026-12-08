@@ -24,7 +24,7 @@ import { createHostedLink, HOSTED_PREFIX } from '../shared/flutterwave-v3';
 import { feeShares, foreignCardExtra, waiverStands } from '../shared/level-perks';
 import { dropUnpaidWaiver } from '../shared/promo-use';
 import { gatewayFeeFor, inspectionWindowMs, RULES } from '../shared/rules';
-import { payoutNameVerdict, destinationName } from '../shared/payout-name';
+import { payoutNameVerdict, destinationName, bankNameToCheck } from '../shared/payout-name';
 import { failedPayoutCount, openDealsOnAccount, payoutAccountMissing } from '../shared/payout-hold';
 import { withinRateLimit } from '../shared/rate-limit';
 import { assertWithinLimit } from '../shared/limits';
@@ -367,7 +367,8 @@ export const handler = async (event: any): Promise<string> => {
       const bankName = await token().then(t => resolveAccountName(accountNumber, bankCode, t, env.AMPLIFY_DATA_BUSINESS_ENV!))
         .catch(() => fail('ACCOUNT_LOOKUP_FAILED', 'We couldn’t confirm the name on this account. Check the account number and bank, then try again.'));
       const { data: me } = await client.models.User.get({ id: sub });
-      const v = payoutNameVerdict(me, bankName);
+      // The sandbox bank answers one fixed name for every account: there, the caller's own verified name stands in.
+      const v = payoutNameVerdict(me, bankNameToCheck(bankName, payoutNameVerdict(me, '').expected));
       // The bank's name is returned only when it is the caller's own: a stranger's name is never shown.
       return JSON.stringify({ ok: v.ok, bankName: v.ok ? bankName : null, expected: v.expected });
     }

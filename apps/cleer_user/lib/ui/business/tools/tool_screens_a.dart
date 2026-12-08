@@ -8,6 +8,7 @@ import 'package:cleer/ui/business/tools/biz_mode.dart';
 import 'package:cleer/ui/business/tools/proto_kit.dart';
 import 'package:cleer/ui/business/tools/tools_data.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/widgets/on_mint.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -70,11 +71,10 @@ class AutopilotToolScreen extends HookConsumerWidget {
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(
-            color: PC.navy,
-            borderRadius: BorderRadius.circular(20),
+          decoration: HeroCard.decoration(
+            radius: 20,
           ),
-          child: Column(
+          child: OnMint(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -87,7 +87,7 @@ class AutopilotToolScreen extends HookConsumerWidget {
                         const SizedBox(height: 2),
                         Text(
                           '$cleer steps',
-                          style: pt(26, w: w6, c: PC.mint),
+                          style: pt(26, w: w6, c: AppColors.onHero),
                         ),
                       ],
                     ),
@@ -101,7 +101,7 @@ class AutopilotToolScreen extends HookConsumerWidget {
                         const SizedBox(height: 2),
                         Text(
                           '$you step',
-                          style: pt(26, w: w6, c: PC.page),
+                          style: pt(26, w: w6, c: AppColors.onHero),
                         ),
                       ],
                     ),
@@ -111,7 +111,7 @@ class AutopilotToolScreen extends HookConsumerWidget {
               const SizedBox(height: 10),
               Text(flow.deal, style: pt(13, c: PC.navyText, h: 1.45)),
             ],
-          ),
+          )),
         ),
         Column(
           children: [
@@ -254,7 +254,7 @@ class TodayToolScreen extends HookConsumerWidget {
             Text('While you were away', style: pt(13, c: PC.navySub)),
             Text(
               d.head,
-              style: pt(22, w: w6, c: PC.page, h: 1.25),
+              style: pt(22, w: w6, c: AppColors.onHero, h: 1.25),
             ),
           ],
         ),
@@ -292,7 +292,7 @@ class TodayToolScreen extends HookConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     Material(
-                      color: done ? PC.greenBg : PC.navy,
+                      color: done ? PC.greenBg : PC.mint,
                       borderRadius: BorderRadius.circular(10),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
@@ -310,7 +310,7 @@ class TodayToolScreen extends HookConsumerWidget {
                           ),
                           child: Text(
                             done ? 'Done' : n.$4,
-                            style: pt(13, w: w6, c: done ? PC.green : PC.page),
+                            style: pt(13, w: w6, c: done ? PC.green : PC.navy),
                           ),
                         ),
                       ),
@@ -413,7 +413,7 @@ class CustomersToolScreen extends HookConsumerWidget {
                 PBtn(
                   cm.$3,
                   icon: PhosphorIconsBold.paperPlaneTilt,
-                  kind: PBtnKind.navy,
+                  kind: PBtnKind.mint,
                   size: 14,
                   height: 44,
                   radius: 10,
@@ -523,21 +523,20 @@ class PromoteToolScreen extends HookConsumerWidget {
         Container(
           constraints: const BoxConstraints(minHeight: 300),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-          decoration: BoxDecoration(
-            color: PC.navy,
-            borderRadius: BorderRadius.circular(22),
+          decoration: HeroCard.decoration(
+            radius: 22,
           ),
-          child: Column(
+          child: OnMint(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  PAvatar(d.ini, bg: PC.sky, size: 34),
+                  PAvatar(d.ini, bg: PC.heroTile, fg: AppColors.onHero, size: 34),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       d.name,
-                      style: pt(14, w: w6, c: PC.page),
+                      style: pt(14, w: w6, c: AppColors.onHero),
                     ),
                   ),
                   Container(
@@ -546,7 +545,7 @@ class PromoteToolScreen extends HookConsumerWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: PC.mint,
+                      color: AppColors.white,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -570,12 +569,12 @@ class PromoteToolScreen extends HookConsumerWidget {
               const SizedBox(height: 14),
               Text(
                 p.$1.toUpperCase(),
-                style: pt(13, w: w6, c: PC.mint, ls: .06),
+                style: pt(13, w: w6, c: AppColors.onHero, ls: .06),
               ),
               const SizedBox(height: 14),
               Text(
                 p.$2,
-                style: pt(28, w: w6, c: PC.page, ls: -.02, h: 1.15),
+                style: pt(28, w: w6, c: AppColors.onHero, ls: -.02, h: 1.15),
               ),
               const SizedBox(height: 14),
               Text(p.$3, style: pt(14, c: PC.navyText, h: 1.5)),
@@ -586,13 +585,13 @@ class PromoteToolScreen extends HookConsumerWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.backgroundA10,
+                  color: PC.heroTile,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(d.link, style: pt(13, c: PC.page)),
+                child: Text(d.link, style: pt(13, c: AppColors.onHero)),
               ),
             ],
-          ),
+          )),
         ),
         if (posted.value)
           Container(
@@ -654,7 +653,7 @@ class SupplierToolScreen extends HookWidget {
             ),
             Text(
               '60 yards Ankara, 6 designs',
-              style: pt(22, w: w6, c: PC.page),
+              style: pt(22, w: w6, c: AppColors.onHero),
             ),
             Row(
               children: [
@@ -663,7 +662,7 @@ class SupplierToolScreen extends HookWidget {
                 ),
                 Text(
                   '${naira(locked)} still locked',
-                  style: pt(14, w: w6, c: PC.mint),
+                  style: pt(14, w: w6, c: AppColors.onHero),
                 ),
               ],
             ),
@@ -885,7 +884,7 @@ class VoiceListingToolScreen extends HookWidget {
                   width: 110,
                   height: 110,
                   decoration: BoxDecoration(
-                    color: v.value == 1 ? PC.red : PC.navy,
+                    color: v.value == 1 ? PC.red : PC.brandTint,
                     shape: BoxShape.circle,
                   ),
                   child: Center(
@@ -894,7 +893,7 @@ class VoiceListingToolScreen extends HookWidget {
                           ? PhosphorIconsFill.microphone
                           : PhosphorIconsBold.sparkle,
                       size: 44,
-                      color: PC.page,
+                      color: v.value == 1 ? PC.page : PC.brand,
                     ),
                   ),
                 ),
@@ -964,7 +963,7 @@ class VoiceListingToolScreen extends HookWidget {
                 const PhosphorIcon(
                   PhosphorIconsBold.link,
                   size: 16,
-                  color: PC.blue,
+                  color: PC.brand,
                 ),
                 const SizedBox(width: 10),
                 Expanded(child: Text('pay.cleer.ng/d/A7Q1', style: pt(13))),
@@ -973,7 +972,7 @@ class VoiceListingToolScreen extends HookWidget {
                       say(context, 'Payment link copied: pay.cleer.ng/d/A7Q1'),
                   child: Text(
                     'Copy',
-                    style: pt(13, w: w6, c: PC.blue),
+                    style: pt(13, w: w6, c: PC.brand),
                   ),
                 ),
               ],
@@ -986,7 +985,7 @@ class VoiceListingToolScreen extends HookWidget {
           PBtn(
             'Hold to record',
             icon: PhosphorIconsFill.microphone,
-            kind: PBtnKind.navy,
+            kind: PBtnKind.mint,
             size: 16,
             onTap: () {
               v.value = 1;
@@ -1102,7 +1101,7 @@ class BuyerWarningsToolScreen extends HookWidget {
               buyer.value = i;
               flagged.value = null;
             },
-            border: buyer.value == i ? PC.blue : PC.line,
+            border: buyer.value == i ? PC.brand : PC.line,
             borderWidth: buyer.value == i ? 2 : 1,
             child: Row(
               children: [
@@ -1232,23 +1231,22 @@ class StockToolScreen extends HookWidget {
         if (toast.value.isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: PC.navy,
-              borderRadius: BorderRadius.circular(14),
+            decoration: HeroCard.decoration(
+              radius: 14,
             ),
-            child: Row(
+            child: OnMint(child: Row(
               children: [
                 const PhosphorIcon(
                   PhosphorIconsFill.lockKey,
                   size: 20,
-                  color: PC.mint,
+                  color: AppColors.onHero,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(toast.value, style: pt(14, c: PC.page)),
+                  child: Text(toast.value, style: pt(14, c: AppColors.onHero)),
                 ),
               ],
-            ),
+            )),
           ),
         for (final (i, name) in _names.indexed)
           Builder(

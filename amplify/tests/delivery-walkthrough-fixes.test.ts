@@ -55,7 +55,7 @@ test('while a Cleer courier is booked the address stays hidden and cannot be ask
 });
 
 test('the rider pickup code is on the seller’s delivery screen until pickup, never the buyer’s, and never in a notice', async () => {
-  await silently(() => call('assignRider', { name: 'Musa', phone: '08031234567', phoneType: 'SMART', pickup: { address: '12 Allen Avenue, Ikeja' } }));
+  await silently(() => call('assignRider', { dropoff: { address: '5 Bode Thomas Street, Surulere', state: 'Lagos' }, name: 'Musa', phone: '08031234567', phoneType: 'SMART', pickup: { address: '12 Allen Avenue, Ikeja' } }));
   const s = db.rows('Shipment')[0];
   const seller = await call('get');
   assert.match(seller.pickupCode, /^\d{4}$/);

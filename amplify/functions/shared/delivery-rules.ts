@@ -120,6 +120,7 @@ export const SHIPMENT_ACTIONS: Record<string, Rule> = {
   callRider: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: MOVING } },
   // Where the rider collects: added or corrected by the seller until the parcel is picked up.
   setRiderPickup: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['CREATED', 'BOOKED'] } },
+  setRiderDropoff: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['CREATED', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ISSUE'] } },
   markPickedUp: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['BOOKED'] } },
   // The parcel a rider couldn't deliver is back with the seller.
   itemReturned: { roles: ['SELLER', 'STAFF'], kinds: { RIDER: ['RETURNING'] } },

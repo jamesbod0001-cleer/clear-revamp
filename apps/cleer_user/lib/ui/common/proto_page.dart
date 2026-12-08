@@ -8,7 +8,7 @@ abstract final class PP {
   static const page = AppColors.surfaceMuted, line = AppColors.border, hair = AppColors.surfaceSoft, ink = AppColors.grey1000;
   static const grey = AppColors.grey600, grey2 = AppColors.grey500, text = AppColors.grey800, body = AppColors.grey700, soft = AppColors.grayComponent;
   static const navy = AppColors.secondary, mint = AppColors.primary, greenInk = AppColors.green1000, greenBg = AppColors.successLight, greenDark = AppColors.success, green = AppColors.green700;
-  static const blueBg = AppColors.infoLight, blue = AppColors.blue700, navyText = AppColors.blue200, redBg = AppColors.errorLight, red = AppColors.error;
+  static const blueBg = AppColors.infoLight, blue = AppColors.blue700, navyText = AppColors.onHeroSoft, brand = AppColors.brandDeep, brandTint = AppColors.brandTint, redBg = AppColors.errorLight, red = AppColors.error;
 }
 
 class ProtoPage extends StatelessWidget {

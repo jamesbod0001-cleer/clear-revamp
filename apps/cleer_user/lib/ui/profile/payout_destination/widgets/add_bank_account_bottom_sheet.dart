@@ -185,7 +185,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                   ),
                   icon: PhosphorIcon(
                     PhosphorIconsRegular.caretDown,
-                    color: context.color.blue700,
+                    color: AppColors.brandDeep,
                   ),
                 ),
               ),
@@ -234,7 +234,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                   if (isRunning) {
                     return Padding(
                       padding: EdgeInsets.only(top: Dimens.padding.p16),
-                      child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                      child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                     );
                   }
                   return ValueListenableBuilder(
@@ -346,7 +346,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
               return Positioned.fill(
                 child: Material(
                   color: context.color.background,
-                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                 ),
               );
             }
@@ -362,7 +362,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                       return Positioned.fill(
                         child: Material(
                           color: context.color.background,
-                          child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                          child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                         ),
                       );
                     }

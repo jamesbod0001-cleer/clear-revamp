@@ -44,14 +44,14 @@ class OngoingAgreementsView extends ConsumerWidget {
                     width: 72,
                     height: 72,
                     decoration: const BoxDecoration(
-                      color: AppColors.infoLight,
+                      color: AppColors.brandTint,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
                     child: const PhosphorIcon(
                       PhosphorIconsDuotone.handshake,
                       size: 34,
-                      color: AppColors.blue700,
+                      color: AppColors.brandDeep,
                     ),
                   ),
                   title: l10n.noAgreementsHereYet,
@@ -65,8 +65,8 @@ class OngoingAgreementsView extends ConsumerWidget {
                         TextSpan(
                           text: l10n.sendFunds,
                           style: context.typo.bodyLink.copyWith(
-                            color: context.color.blue700,
-                            decorationColor: context.color.blue700,
+                            color: AppColors.brandDeep,
+                            decorationColor: AppColors.brandDeep,
                           ),
                           recognizer: TapGestureRecognizer()
                             ..onTap = () =>
@@ -78,8 +78,8 @@ class OngoingAgreementsView extends ConsumerWidget {
                         TextSpan(
                           text: l10n.requestPayment,
                           style: context.typo.bodyLink.copyWith(
-                            color: context.color.blue700,
-                            decorationColor: context.color.blue700,
+                            color: AppColors.brandDeep,
+                            decorationColor: AppColors.brandDeep,
                           ),
                           recognizer: TapGestureRecognizer()
                             ..onTap = () => CreateAgreementRoute(
@@ -222,14 +222,14 @@ class _OngoingFiltersRow extends ConsumerWidget {
                   _ => l10n.all,
                 };
                 return Material(
-                  color: isSelected ? AppColors.secondary : Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: isSelected ? AppColors.secondary : AppColors.outline)),
+                  color: isSelected ? AppColors.brandTint : Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: isSelected ? AppColors.brandDeep : AppColors.outline, width: isSelected ? 1.5 : 1)),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => ref.read(agreementsViewModelProvider.notifier).setFilter(filter),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                      child: Text(label, style: TextStyle(fontSize: 13, height: 1.3, color: isSelected ? Colors.white : AppColors.grey800)),
+                      child: Text(label, style: TextStyle(fontSize: 13, height: 1.3, color: isSelected ? AppColors.brandDeep : AppColors.grey800, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400)),
                     ),
                   ),
                 );
@@ -237,8 +237,8 @@ class _OngoingFiltersRow extends ConsumerWidget {
             if (extra != null)
               Material(
                 key: const ValueKey('activeFilterChip'),
-                color: AppColors.secondary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.secondary)),
+                color: AppColors.brandTint,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.brandDeep, width: 1.5)),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => ref.read(agreementsViewModelProvider.notifier).setFilter(OngoingAgreementFilter.all),
@@ -251,10 +251,10 @@ class _OngoingFiltersRow extends ConsumerWidget {
                           OngoingAgreementFilter.disputed => tr.inDispute9b98a,
                           _ => l10n.all,
                         },
-                        style: const TextStyle(fontSize: 13, height: 1.3, color: Colors.white),
+                        style: const TextStyle(fontSize: 13, height: 1.3, color: AppColors.brandDeep, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(width: 4),
-                      Semantics(label: tr.clearFilter, child: const Icon(Icons.close, size: 14, color: Colors.white)),
+                      Semantics(label: tr.clearFilter, child: const Icon(Icons.close, size: 14, color: AppColors.brandDeep)),
                     ]),
                   ),
                 ),

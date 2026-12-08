@@ -4,6 +4,7 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
@@ -47,28 +48,25 @@ class SplashScreen extends ConsumerWidget {
     final failed = startup.hasError && !startup.isLoading;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        image: DecorationImage(
-          image: Assets.images.onboardingBackground.provider(),
-          fit: BoxFit.cover,
-        ),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.heroTop, AppColors.surfaceMuted]),
       ),
       child: Scaffold(
         backgroundColor: context.color.transparent,
         body: Column(
           mainAxisAlignment: .center,
           children: [
-            Assets.icons.cleerPrimaryLogo.svg(),
+            Assets.icons.cleerPrimaryLogo.svg(colorFilter: const ColorFilter.mode(AppColors.secondary, BlendMode.srcIn)),
             Gap(Dimens.spacing.sp24),
             if (!failed)
-              Center(child: CircularProgressIndicator())
+              Center(child: CircularProgressIndicator(color: AppColors.secondary))
             else ...[
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: Dimens.spacing.sp24),
                 child: Text(
                   tr.startupCheckFailed,
                   textAlign: TextAlign.center,
-                  style: context.typo.bodyMedium.copyWith(color: context.color.background),
+                  style: context.typo.bodyMedium.copyWith(color: AppColors.secondary),
                 ),
               ),
               Gap(Dimens.spacing.sp16),
@@ -78,7 +76,7 @@ class SplashScreen extends ConsumerWidget {
               ),
               TextButton(
                 onPressed: () => LoginRoute(redirectTo: redirectTo).go(context),
-                style: TextButton.styleFrom(foregroundColor: context.color.primaryBlueLight),
+                style: TextButton.styleFrom(foregroundColor: AppColors.secondary),
                 child: Text(tr.logIn),
               ),
             ],

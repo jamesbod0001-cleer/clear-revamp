@@ -3,7 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:cleer_ui/icons/cleer_icons.dart';
-import 'package:cleer_ui/widgets/on_navy.dart';
+import 'package:cleer_ui/widgets/on_mint.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -12,10 +12,10 @@ abstract final class PC {
   static const navy = AppColors.secondary;
   static const mint = AppColors.primary;
   static const ink = AppColors.grey1000;
-  static const slate = AppColors.blue600;
-  static const mute = AppColors.blue500;
-  static const line = AppColors.blue100;
-  static const line2 = AppColors.blue200;
+  static const slate = AppColors.grey600;
+  static const mute = AppColors.grey500;
+  static const line = AppColors.outline;
+  static const line2 = AppColors.brandLine;
   static const chip = AppColors.border;
   static const soft = AppColors.grayComponent;
   static const hair = AppColors.surfaceSoft;
@@ -36,8 +36,12 @@ abstract final class PC {
   static const blueBg = AppColors.infoLight;
   static const blue = AppColors.blue700;
   static const blueInk = AppColors.blue800;
-  static const navySub = AppColors.blue300;
-  static const navyText = AppColors.blue200;
+  // Second-line text on a hero card. Heroes are mint now, so both are navy ink (lighter).
+  static const navySub = AppColors.onHeroSoft;
+  static const navyText = AppColors.onHeroSoft;
+  static const heroTile = AppColors.onHeroTile;
+  static const brand = AppColors.brandDeep;
+  static const brandTint = AppColors.brandTint;
   static const sky = AppColors.primaryBlueLight;
   static const peach = AppColors.goldTint;
   static const dash = AppColors.blue300;
@@ -233,10 +237,10 @@ class PBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg, border) = switch (kind) {
-      PBtnKind.mint => (PC.mint, PC.greenInk, null),
-      PBtnKind.mintBusy => (AppColors.green150, PC.greenInk, null),
-      PBtnKind.navy => (PC.navy, PC.page, null),
-      PBtnKind.outline => (Colors.transparent, PC.navy, PC.line2),
+      PBtnKind.mint => (PC.mint, PC.navy, null),
+      PBtnKind.mintBusy => (AppColors.brandLine, PC.navy, null),
+      PBtnKind.navy => (PC.navy, Colors.white, null),
+      PBtnKind.outline => (Colors.white, AppColors.brandDeep, AppColors.brandDeep),
       PBtnKind.grey => (PC.chip, PC.navy, null),
       PBtnKind.greyMuted => (PC.chip, kindMuted, null),
       PBtnKind.greenSoft => (PC.greenBg, PC.green, null),
@@ -311,7 +315,8 @@ class PSquareBtn extends StatelessWidget {
   );
 }
 
-/// Navy summary card at the top of most screens.
+/// Mint summary card at the top of most screens. Content on it is navy ink: use [PC.navyText] and [PC.navySub]
+/// for second-line text, [PC.heroTile] for inner tiles, never white or mint text.
 class PHero extends StatelessWidget {
   const PHero({
     super.key,
@@ -326,12 +331,9 @@ class PHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: padding,
-    decoration: BoxDecoration(
-      color: PC.navy,
-      borderRadius: BorderRadius.circular(radius),
-    ),
-    // Anything without its own colour (a button, link, icon or spinner) takes one that reads on navy.
-    child: OnNavy(
+    decoration: HeroCard.decoration(radius: radius),
+    // Anything without its own colour (a button, link, icon or spinner) takes navy ink, which reads on mint.
+    child: OnMint(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -441,7 +443,7 @@ class PNote extends StatelessWidget {
   }
 }
 
-/// Navy-when-selected pill used for business types, areas and segments.
+/// Green-tint-when-selected pill used for business types, areas and segments.
 class PPill extends StatelessWidget {
   const PPill(
     this.label, {
@@ -454,8 +456,11 @@ class PPill extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? PC.navy : PC.chip,
-    borderRadius: BorderRadius.circular(20),
+    color: selected ? PC.brandTint : PC.chip,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: BorderSide(color: selected ? PC.brand : PC.chip),
+    ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -463,7 +468,7 @@ class PPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         child: Text(
           label,
-          style: pt(13, w: w6, c: selected ? PC.page : PC.navy),
+          style: pt(13, w: w6, c: selected ? PC.brand : PC.navy),
         ),
       ),
     ),
@@ -764,7 +769,7 @@ Widget stageMarker(int index, int current, {double size = 22}) => PhosphorIcon(
             ? PhosphorIconsFill.circleDashed
             : PhosphorIconsRegular.circle),
   size: size,
-  color: index < current ? PC.green : (index == current ? PC.blue : PC.line2),
+  color: index < current ? PC.green : (index == current ? PC.brand : PC.line2),
 );
 
 /// Rotating circle-notch, the prototype's "working" indicator.

@@ -31,7 +31,7 @@ class PerishableToggleTile extends StatelessWidget {
                 style: TextStyle(fontSize: 12, height: 1.35, color: AppColors.grey600)),
           ])),
           const SizedBox(width: 8),
-          Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: AppColors.green700),
+          Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: AppColors.brandDeep),
         ]),
       ),
     );

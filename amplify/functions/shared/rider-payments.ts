@@ -31,7 +31,7 @@ export async function riderPayee(client: any, phone: string, registeredId?: stri
 export async function createRiderFee(client: any, parent: any, shipment: any, payerId: string, amount: number, accepted: boolean, payeeId: string) {
   if (!(parent.participants ?? []).includes(payerId)) fail('FORBIDDEN');
   if (accepted !== true || moneyKobo(amount) < 10000 || amount >= parent.amount + 1_000_000) fail('FEE_ACCEPTANCE_REQUIRED', 'Accept the delivery fee (minimum ₦100).');
-  if (payerId === payeeId) fail('SELF_PAYMENT');
+  if (payerId === payeeId) fail('SELF_PAYMENT', 'You can’t be the rider on your own delivery. Enter the rider’s own phone number.');
   const id = riderFeeId(shipment.id), old = await client.models.Agreement.get({ id });
   if (old.errors?.length) fail('LOOKUP_FAILED');
   if (old.data) {
@@ -65,7 +65,8 @@ export async function acceptRiderFeeOnly(client: any, shipment: any) {
   return { ...fee, status: 'AWAITING_FUNDING', acceptedAt: now };
 }
 /** Fee states in which the rider may still add (or, before payment, set) the bank the fee is paid to. */
-export const BANK_OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'];
+// PROCESSING_RELEASE is here for a fee that reached payout before the rider added a bank: it waits on hold for one.
+export const BANK_OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE'];
 export const needsRiderBank = (fee: any) => !!fee && fee.serviceKind === 'RIDER_DELIVERY' && !/^\d{10}$/.test(fee.recipientAccountNumber ?? '');
 /**
  * Points the fee at a verified bank account of the rider's own. Before acceptance this also accepts the fee (the old
@@ -83,7 +84,10 @@ export async function setRiderFeeBank(client: any, shipment: any, payeeId: strin
     if (!await moveAgreement(client, fee, 'AWAITING_FUNDING', { acceptedAt: now, payBy: new Date(Date.now()+48*3600000).toISOString(), recipientAccountNumber: accountNumber, recipientBankCode: bankCode }, payeeId)) fail('CHANGED');
     return { ...fee, status: 'AWAITING_FUNDING', acceptedAt: now, recipientAccountNumber: accountNumber, recipientBankCode: bankCode };
   }
-  const ok = await updateAgreementIf(client, { id: fee.id, recipientAccountNumber: accountNumber, recipientBankCode: bankCode, lastUpdatedBy: payeeId },
+  // A fee held only because it had no account to be sent to is freed by the account arriving. Any other hold stays.
+  const freed = fee.status === 'PROCESSING_RELEASE' && fee.payoutHold === true && fee.payoutHoldReason === 'PAYOUT_FAILED'
+    ? { payoutHold: false, payoutHoldReason: null } : {};
+  const ok = await updateAgreementIf(client, { id: fee.id, recipientAccountNumber: accountNumber, recipientBankCode: bankCode, ...freed, lastUpdatedBy: payeeId },
     { recipientAccountNumber: { eq: fee.recipientAccountNumber ?? 'PENDING' }, status: { eq: fee.status } });
   if (!ok) fail('CHANGED');
   return { ...fee, recipientAccountNumber: accountNumber, recipientBankCode: bankCode };

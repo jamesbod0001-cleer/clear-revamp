@@ -14,6 +14,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class ReportIssueFormStep extends HookConsumerWidget {
   const ReportIssueFormStep({
@@ -130,7 +131,7 @@ class ReportIssueFormStep extends HookConsumerWidget {
                     onPressed: openReasonPicker,
                     icon: PhosphorIcon(
                       PhosphorIconsRegular.caretDown,
-                      color: context.color.blue700,
+                      color: AppColors.brandDeep,
                     ),
                   ),
                 ),
@@ -230,7 +231,7 @@ class ReportIssueFormStep extends HookConsumerWidget {
                                       children: [
                                         PhosphorIcon(
                                           icon,
-                                          color: context.color.blue700,
+                                          color: AppColors.brandDeep,
                                           size: Dimens.size.s20,
                                         ),
                                         Gap(Dimens.spacing.sp8),
@@ -288,8 +289,8 @@ class ReportIssueFormStep extends HookConsumerWidget {
                                 child: Text(
                                   l10n.selectFileToUpload,
                                   style: context.typo.bodyLink.copyWith(
-                                    color: context.color.blue700,
-                                    decorationColor: context.color.blue700,
+                                    color: AppColors.brandDeep,
+                                    decorationColor: AppColors.brandDeep,
                                     decorationThickness: (17 / 100) * 14,
                                   ),
                                 ),
@@ -303,8 +304,8 @@ class ReportIssueFormStep extends HookConsumerWidget {
                 ),
                 Gap(Dimens.spacing.sp32),
                 ExpansionTile(
-                  backgroundColor: context.color.infoLight,
-                  collapsedBackgroundColor: context.color.infoLight,
+                  backgroundColor: AppColors.brandTint,
+                  collapsedBackgroundColor: AppColors.brandTint,
                   shape: RoundedRectangleBorder(
                     borderRadius: .circular(Dimens.radius.r8),
                   ),
@@ -348,7 +349,7 @@ class ReportIssueFormStep extends HookConsumerWidget {
                     isExpanded.value
                         ? PhosphorIconsRegular.caretUp
                         : PhosphorIconsRegular.caretDown,
-                    color: context.color.blue700,
+                    color: AppColors.brandDeep,
                   ),
                   children: [
                     Text(

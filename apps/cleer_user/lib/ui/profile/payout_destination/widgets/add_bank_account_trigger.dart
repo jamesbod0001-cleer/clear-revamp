@@ -7,6 +7,7 @@ import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_bot
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 enum _AddAccountType { button, card }
 
@@ -82,7 +83,7 @@ class _AddBankAccountButton extends StatelessWidget {
     return TextButton(
       style: TextButton.styleFrom(
         backgroundColor: context.color.transparent,
-        foregroundColor: context.color.blue700,
+        foregroundColor: AppColors.brandDeep,
         minimumSize: Size(0, 0),
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -94,14 +95,14 @@ class _AddBankAccountButton extends StatelessWidget {
           PhosphorIcon(
             PhosphorIconsRegular.plus,
             size: Dimens.size.s16,
-            color: context.color.blue700,
+            color: AppColors.brandDeep,
           ),
           Gap(Dimens.spacing.sp5),
           Text(
             AppLocalizations.of(context)!.addBankAccount,
             style: context.typo.bodyLink.copyWith(
-              color: context.color.blue700,
-              decorationColor: context.color.blue700,
+              color: AppColors.brandDeep,
+              decorationColor: AppColors.brandDeep,
             ),
           ),
         ],

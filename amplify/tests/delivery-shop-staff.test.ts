@@ -30,10 +30,10 @@ test('staff are given the shop’s pickup, not their own, and the owner sees non
 });
 
 test('staff send a rider paid directly; paying through Cleer is the owner’s choice', async () => {
-  await assert.rejects(call('assignRider', { name: 'Musa', phone: '08035551234', phoneType: 'SMART', feeAmount: 2500, acceptFee: true, pickup: { address: '12 Allen Avenue, Ikeja' } }),
+  await assert.rejects(call('assignRider', { dropoff: { address: '5 Bode Thomas Street, Surulere', state: 'Lagos' }, name: 'Musa', phone: '08035551234', phoneType: 'SMART', feeAmount: 2500, acceptFee: true, pickup: { address: '12 Allen Avenue, Ikeja' } }),
     /Only the shop owner can pay a rider through Cleer/);
   assert.equal(db.rows('Agreement').length, 1, 'no fee deal is made for the owner to pay');
-  await call('assignRider', { name: 'Musa', phone: '08035551234', phoneType: 'SMART', pickup: { address: '12 Allen Avenue, Ikeja' } });
+  await call('assignRider', { dropoff: { address: '5 Bode Thomas Street, Surulere', state: 'Lagos' }, name: 'Musa', phone: '08035551234', phoneType: 'SMART', pickup: { address: '12 Allen Avenue, Ikeja' } });
   assert.equal(db.rows('Shipment')[0].status, 'BOOKED');
   // They correct the pickup before collection, and record a parcel brought back.
   assert.ok((await call('get')).actions.includes('setRiderPickup'));

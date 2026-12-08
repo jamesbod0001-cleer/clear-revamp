@@ -20,7 +20,7 @@ import { env } from '$amplify/env/process-payouts';
 import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
 import { getAccessToken, getBaseUrl, createRefund, resolveAccountName } from "../shared/flutterwave.client";
-import { payoutNameVerdict } from '../shared/payout-name';
+import { payoutNameVerdict, bankNameToCheck } from '../shared/payout-name';
 import { createActivityRecord } from '../shared/activity.utils';
 import { applyFeeRecoveries } from '../shared/cancel';
 import { formatCurrency, plainMoney } from '../shared/currency.utils';
@@ -28,6 +28,8 @@ import { canPayOut, partiesAreDistinct, verifyAgreementFunding, type ProviderCha
 import { createFundingDeps, listPayouts } from '../shared/funding-deps';
 import { listAll } from '../shared/list-all';
 import { isDefiniteFailure } from '../shared/payout-outcome';
+import { refreshOutflow } from '../shared/outflow-refresh';
+import { stuckItems } from '../shared/ledger';
 
 const logger = new Logger({ serviceName: "process-payouts-sweeper" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -276,7 +278,7 @@ async function payCollaborators(a: any, prior: any[], flwBaseUrl: string, token:
       await blockPayout(a, 'SPLIT_PAYEE_NOT_READY');
       return;
     }
-    const bankName = await resolveAccountName(destination.accountNumber, destination.bankCode, token, businessEnv);
+    const bankName = bankNameToCheck(await resolveAccountName(destination.accountNumber, destination.bankCode, token, businessEnv), destination.accountName, businessEnv);
     if (!(await nameAllowed(part.id, bankName, destination)).ok) {
       await hold(a.id, 'NAME_MISMATCH', isSeller ? 'The seller’s payout bank name does not match.' :
         'A collaborator’s payout bank name does not match. Check their latest payout account before retrying.', part.id);
@@ -368,6 +370,20 @@ async function settleBuyerSide(agreement: any, owedToBuyer: number, charge: Prov
   return done;
 }
 
+/** Give the provider this long to answer by itself before asking. */
+const REFRESH_AFTER_MS = 2 * 60_000;
+/** Ask the provider about transfers and refunds that were sent and are still unanswered. One failure never stops the rest. */
+async function refreshSentOutflows(nowMs: number, ensureToken: () => Promise<string>, businessEnv: string) {
+  for (const kind of ['Payout', 'Refund'] as const) {
+    const pending = await listAll<any>(nextToken => (client.models as any)[kind].list({ filter: { status: { eq: 'PENDING' } }, nextToken }));
+    for (const row of stuckItems(pending, nowMs, REFRESH_AFTER_MS)) {
+      if (!(kind === 'Payout' ? row.flutterwaveId : row.flutterwaveRefundId)) continue; // never reached the provider: staff case, not a lookup
+      try { await refreshOutflow(client, kind, row.id, await ensureToken(), businessEnv); }
+      catch (error) { logger.error('OUTFLOW_REFRESH_FAILED', { kind, id: row.id, agreementId: row.agreementId, error }); }
+    }
+  }
+}
+
 export const handler = async (_event: any) => {
   logger.info('Starting CRON Sweeper for Escrow Payouts');
   const now = new Date();
@@ -385,6 +401,10 @@ export const handler = async (_event: any) => {
     try { await advanceRiderFees(client); } catch (error) { logger.error('Rider fee sweep failed', { error }); }
     try { await advanceTopUps(client); } catch (error) { logger.error('Delivery top-up sweep failed', { error }); }
     await advanceSellerPayments(client).catch((error: unknown) => logger.error('seller courier payments failed', { error }));
+    // A transfer or refund already sent is finished by asking the provider how it ended, on every run. The provider's
+    // own message (webhook) does the same when it arrives, but a deal must not sit at "processing" for a day, until
+    // the daily reconciliation, when that message is late or lost. Only the provider's answer settles anything.
+    try { await refreshSentOutflows(now.getTime(), ensureToken, businessEnv); } catch (error) { logger.error('Outflow refresh failed', { error }); }
     // 1. One-time agreements (incl. SPLIT decisions)
     const agreements = await listAll<any>((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'PROCESSING_RELEASE' }, { nextToken }));
     for (const a of agreements) {
@@ -406,7 +426,7 @@ export const handler = async (_event: any) => {
         const { data: dest } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
         if (!dest || dest.userId !== a.recipientId) { await hold(a.id, 'PAYOUT_FAILED', 'Payout destination missing', a.recipientId, ACCOUNT_GONE_TEXT); continue; }
         const token = await ensureToken();
-        const bankName = await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv);
+        const bankName = bankNameToCheck(await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv), dest.accountName, businessEnv);
         const nm = await nameAllowed(a.recipientId, bankName, dest);
         if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${bankName}” doesn’t match the seller (score ${nm.score.toFixed(2)})`, a.recipientId); continue; }
         const pct = splitOf(a.statusReason);
@@ -463,7 +483,7 @@ export const handler = async (_event: any) => {
         const { data: dest } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
         if (!dest || dest.userId !== a.recipientId) { await hold(a.id, 'PAYOUT_FAILED', 'Payout destination missing', a.recipientId, ACCOUNT_GONE_TEXT); continue; }
         const token = await ensureToken();
-        const bankName = await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv);
+        const bankName = bankNameToCheck(await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv), dest.accountName, businessEnv);
         const nm = await nameAllowed(a.recipientId, bankName, dest);
         if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${bankName}” doesn’t match the seller`, a.recipientId); continue; }
         const gate = await fundingGate(a, m.amount, token, businessEnv);

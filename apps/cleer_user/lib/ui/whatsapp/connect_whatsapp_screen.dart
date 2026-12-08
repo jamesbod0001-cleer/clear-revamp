@@ -121,7 +121,7 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
 
     final preview = ref.watch(whatsAppLinkPreviewProvider(token));
     return preview.when(
-      loading: () => Scaffold(appBar: AppBar(title: Text(tr.whatsAppConnectTitle)), body: const Center(child: CircularProgressIndicator(color: AppColors.secondary))),
+      loading: () => Scaffold(appBar: AppBar(title: Text(tr.whatsAppConnectTitle)), body: const Center(child: CircularProgressIndicator(color: AppColors.brandDeep))),
       error: (e, _) {
         final expired = failureCode(e) == 'NOT_AVAILABLE';
         return page([
@@ -185,7 +185,7 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
             ),
             onPressed: busy.value ? null : connect,
             child: busy.value
-                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2))
+                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2))
                 : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     const PhosphorIcon(PhosphorIconsFill.whatsappLogo, size: 20, color: Colors.white),
                     const SizedBox(width: 8),

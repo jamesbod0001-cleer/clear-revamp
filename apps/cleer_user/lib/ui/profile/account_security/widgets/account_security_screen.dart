@@ -191,8 +191,8 @@ class AccountSecurityScreen extends HookConsumerWidget {
                                     Text(
                                       l10n.addEmail,
                                       style: context.typo.bodyLink.copyWith(
-                                        color: context.color.blue700,
-                                        decorationColor: context.color.blue700,
+                                        color: AppColors.brandDeep,
+                                        decorationColor: AppColors.brandDeep,
                                       ),
                                     ),
                                     Gap(Dimens.spacing.sp8),
@@ -219,7 +219,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                                     PhosphorIcon(
                                       PhosphorIconsRegular.caretRight,
                                       size: Dimens.size.s20,
-                                      color: context.color.blue700,
+                                      color: AppColors.brandDeep,
                                     ),
                                   ],
                                 ),
@@ -261,7 +261,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                                       PhosphorIcon(
                                         PhosphorIconsRegular.caretRight,
                                         size: Dimens.size.s20,
-                                        color: context.color.blue700,
+                                        color: AppColors.brandDeep,
                                       ),
                                     ],
                                   ],
@@ -307,7 +307,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                             children: [
                               PhosphorIcon(
                                 PhosphorIconsDuotone.password,
-                                color: context.color.blue700,
+                                color: AppColors.brandDeep,
                               ),
                               Gap(Dimens.spacing.sp12),
                               Expanded(
@@ -322,7 +322,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                               PhosphorIcon(
                                 PhosphorIconsRegular.caretRight,
                                 size: Dimens.size.s20,
-                                color: context.color.blue700,
+                                color: AppColors.brandDeep,
                               ),
                             ],
                           ),
@@ -341,7 +341,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
               ref.invalidate(userProfileProvider);
             },
           ),
-          loading: () => Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+          loading: () => Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         ),
       ),
     );
@@ -381,7 +381,7 @@ class ProfilePicture extends ConsumerWidget {
                     return Center(
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: context.color.blue700,
+                        color: AppColors.brandDeep,
                       ),
                     );
                   }

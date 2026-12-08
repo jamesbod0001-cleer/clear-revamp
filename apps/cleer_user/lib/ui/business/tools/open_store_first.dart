@@ -19,7 +19,7 @@ class OpenStoreFirstNote extends StatelessWidget {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         const PNote(tone: PTone.amber, icon: PhosphorIconsFill.storefront, title: openStoreFirstTitle, body: openStoreFirstBody),
         const SizedBox(height: 10),
-        PBtn('Open my storefront', expand: false, kind: PBtnKind.navy, onTap: () => StorefrontRoute().push(context)),
+        PBtn('Open my storefront', expand: false, kind: PBtnKind.mint, onTap: () => StorefrontRoute().push(context)),
       ]);
 }
 
@@ -31,7 +31,7 @@ class _OpenStoreFirstSheet extends StatelessWidget {
         const SizedBox(height: 8),
         Text(openStoreFirstBody, style: pt(14, c: PC.slate, h: 1.45)),
         const SizedBox(height: 18),
-        PBtn('Open my storefront', expand: false, kind: PBtnKind.navy, onTap: () {
+        PBtn('Open my storefront', expand: false, kind: PBtnKind.mint, onTap: () {
           final router = GoRouter.of(context);
           Navigator.of(context).pop();
           router.push(StorefrontRoute().location);

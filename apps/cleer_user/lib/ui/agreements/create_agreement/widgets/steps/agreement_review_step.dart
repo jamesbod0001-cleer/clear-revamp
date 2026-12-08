@@ -90,7 +90,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                               ? PhosphorIconsRegular.caretUp
                               : PhosphorIconsRegular.caretDown,
                           size: Dimens.size.s16,
-                          color: context.color.blue700,
+                          color: AppColors.brandDeep,
                         ),
                         tilePadding: .zero,
                         minTileHeight: 0,
