@@ -1,3 +1,4 @@
+import 'package:cleer/ui/first_deal/first_deal_screens.dart';
 import 'package:cleer/ui/storefront/widgets/product_requests.dart';
 import 'package:cleer/domain/providers/activity/activity_provider.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
@@ -191,6 +192,9 @@ class HomeScreen extends HookConsumerWidget {
                       const QuickActionsSection(),
                       const Gap(20),
                       if (isNewUser) ...[
+                        // Someone with no deals yet is offered the guided first deal.
+                        FirstDealCard(firstName: guest ? null : user?.firstName),
+                        const Gap(12),
                         const SetupChecklistCard(),
                         const Gap(12),
                         const _NoActivity(),
@@ -218,7 +222,8 @@ class HomeScreen extends HookConsumerWidget {
                         Text(tr.homeProtectedByCleer, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey500)),
                         const Gap(6),
                         GestureDetector(
-                          onTap: () => const WhereMoneyIsRoute().push(context),
+                          key: const Key('home-how-it-works'),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HowItWorksScreen())),
                           child: Text(tr.howItWorks,
                               style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.brandDeep)),
                         ),
