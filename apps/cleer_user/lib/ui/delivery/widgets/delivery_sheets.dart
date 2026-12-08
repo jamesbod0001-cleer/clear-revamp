@@ -924,7 +924,7 @@ class OverseasTrackingDialog extends HookWidget {
             ),
             OutlinedButton(
               onPressed: busy.value ? null : () async {
-                final picked = await showCountryPicker(context);
+                final picked = await showCountryPicker(context, selectedIso: country.value?.iso, title: tr.pickCountryTitle);
                 if (picked != null && context.mounted) {
                   country.value = (iso: picked.iso, name: picked.name);
                 }

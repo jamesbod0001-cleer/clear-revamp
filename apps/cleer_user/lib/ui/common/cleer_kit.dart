@@ -144,20 +144,22 @@ class KitIconBox extends StatelessWidget {
 }
 
 /// The head of a page that states one thing: an icon tile, the statement, and a line or two under it, centred.
-/// [caution] is the amber tile the design uses for something the person must decide about.
+/// [caution] is the amber tile the design uses for something the person must decide about. [tileColor] and
+/// [iconColor] set the tile for the pages that are neither (good news in green, a refusal in red).
 class KitPageHead extends StatelessWidget {
-  const KitPageHead({super.key, required this.icon, required this.title, required this.body, this.caution = true});
+  const KitPageHead({super.key, required this.icon, required this.title, required this.body, this.caution = true, this.tileColor, this.iconColor});
   final IconData icon;
   final String title, body;
   final bool caution;
+  final Color? tileColor, iconColor;
   @override
   Widget build(BuildContext context) => Column(
         children: [
           Container(
             width: 64,
             height: 64,
-            decoration: BoxDecoration(color: caution ? AppColors.amberTint : AppColors.brandTint, borderRadius: BorderRadius.circular(20)),
-            child: Center(child: PhosphorIcon(icon, size: 32, color: caution ? AppColors.amberText : AppColors.secondary)),
+            decoration: BoxDecoration(color: tileColor ?? (caution ? AppColors.amberTint : AppColors.brandTint), borderRadius: BorderRadius.circular(20)),
+            child: Center(child: PhosphorIcon(icon, size: 32, color: iconColor ?? (caution ? AppColors.amberText : AppColors.secondary))),
           ),
           const Gap(14),
           ConstrainedBox(
@@ -312,7 +314,8 @@ class KitSteps extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(title, style: context.typo.labelMedium.copyWith(fontSize: 14, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
-                    Text(body, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.grey700)),
+                    // A step that needs no second line has none.
+                    if (body.isNotEmpty) Text(body, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.grey700)),
                   ]),
                 ),
               ]),

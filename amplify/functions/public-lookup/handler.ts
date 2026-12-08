@@ -17,6 +17,7 @@ import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-
 import { paymentCapabilities } from '../shared/payment-capabilities';
 import { riderPodLinkStatus } from '../shared/rider-pod';
 import { usersWithReferralCode } from '../shared/referral-code';
+import { referrerView } from '../shared/referral-landing';
 import { contactHolder } from '../shared/contact-claims';
 import { createHash } from 'node:crypto';
 import { normalizePayCode, payCodeOpen, stateAfterReport, validPayCode } from '../shared/pay-code-guard';
@@ -37,6 +38,7 @@ const fail = (code: string, msg: string): never => { const e = new Error(`${code
  * publicLookup(kind, params) — API-key query for signed-out pages. Returns only non-sensitive fields.
  *  paymentLink {handle, slug} → link + seller preview (first name + last initial, verified, trust, completed)
  *  verifyLink  {url}          → GENUINE | EXPIRED | REVOKED | NOT_FOUND | NOT_CLEER (/a /p /s /pod /t /r links)
+ *  referrer    {code}         → who an invite link is from (first name + last initial, trust, completed)
  * Protect with the WAF rate rule (see HANDOFF v3).
  */
 /** What a buyer sees of a link: never the pickup address. A code being checked or paused shows as not open. */
@@ -136,6 +138,12 @@ export const handler = async (event: any): Promise<string | undefined> => {
     case 'scamCheck': return JSON.stringify(await scamCheck(client, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null }, p.q));
     case 'linkOtpStart': return JSON.stringify(await startLinkOtp(client, p.shortCode, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null));
     case 'listingQuestions': return JSON.stringify(await publicQuestions(client, p.listingId));
+    // Referral-Landing: who an invite link is from. The lookup reads the user table, so each visitor gets a few an hour.
+    case 'referrer': {
+      const who = callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown';
+      if (!(await withinRateLimit('referrerLookup', String(who), 30, 3600))) fail('TOO_MANY', 'Too many checks. Try again in a little while.');
+      return JSON.stringify(await referrerView(client, p.code));
+    }
     case 'sellerProfile': {
       const handle = typeof p.handle === 'string' ? p.handle.toLowerCase() : '';
       if (!/^[a-z0-9-]{3,24}$/.test(handle)) return JSON.stringify(null);

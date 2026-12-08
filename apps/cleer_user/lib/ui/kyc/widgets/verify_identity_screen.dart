@@ -370,6 +370,20 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                 }
               },
       ),
+      // Edge-ID-NIN-Used: the ID is on an account that was not shown to be this person's.
+      // The server says which ID it found in use; the one the person chose is the fallback.
+      _Step.blocked when block.value == _Block.dup => () {
+          final usedBvn = switch (result.value?.reason) { 'BVN_IN_USE' => true, 'NIN_IN_USE' => false, _ => isBvn };
+          return _IdInUse(
+            idName: usedBvn ? tr.idTypeBvn : tr.idTypeNin,
+            otherIdName: usedBvn ? tr.idTypeNin : tr.idTypeBvn,
+            onHelp: () => HelpSupportRoute().push(context),
+            onUseOther: () {
+              changeIdType(usedBvn ? 'NIN' : 'BVN');
+              reEnter();
+            },
+          );
+        }(),
       _Step.blocked when block.value == _Block.recovered => _Recovered(
         phone: recoveredPhone.value ?? '',
         passwordSet: recoveredWithPassword.value,
@@ -1309,6 +1323,44 @@ class _OwnDuplicate extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Edge-ID-NIN-Used: this NIN (or BVN) is already on a Cleer account that is not this person's to open. They can ask
+/// Cleer Support to look into it, or verify with their other ID. What support does is said as it is today: a person
+/// checks both accounts and can freeze the other one.
+class _IdInUse extends StatelessWidget {
+  const _IdInUse({required this.idName, required this.otherIdName, required this.onHelp, required this.onUseOther});
+  final String idName, otherIdName;
+  final VoidCallback onHelp, onUseOther;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Spacer(),
+          KitPageHead(
+            key: const Key('id-used-head'),
+            icon: PhosphorIconsDuotone.identificationCard,
+            title: tr.idUsedTitle(idName),
+            body: tr.idUsedBody(idName),
+            tileColor: AppColors.errorLight,
+            iconColor: AppColors.error,
+          ),
+          const Gap(18),
+          KitNote(key: const Key('id-used-note'), text: tr.idUsedNote(idName), icon: PhosphorIconsFill.shieldCheck, caution: true),
+          const Spacer(),
+          KitPrimaryButton(key: const Key('id-used-help'), label: tr.idUsedHelp(idName), onPressed: onHelp),
+          SizedBox(
+            height: 48,
+            child: TextButton(
+              key: const Key('id-used-other'),
+              onPressed: onUseOther,
+              child: Text(tr.idUsedOther(otherIdName), style: const TextStyle(fontSize: 16, color: AppColors.brandDeep, fontWeight: FontWeight.w600)),
+            ),
+          ),
+          const Gap(12),
+        ],
+      );
 }
 
 /// "Move your account to this number?": says what will happen and takes the password the older account will have.

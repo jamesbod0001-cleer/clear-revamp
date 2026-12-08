@@ -97,10 +97,7 @@ class _RequestCodeStep extends HookConsumerWidget {
                           onPressed: state.isLoading
                               ? null
                               : () async {
-                                  final picked = await showCountryPicker(
-                                    context,
-                                    includeNigeria: true,
-                                  );
+                                  final picked = await showCountryPicker(context, includeNigeria: true, selectedIso: country.value);
                                   if (picked == null || !context.mounted) {
                                   return;
                                 }

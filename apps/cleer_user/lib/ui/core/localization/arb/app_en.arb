@@ -14228,5 +14228,112 @@
     }
   },
   "backComingUp": "Coming up",
-  "backAllReminders": "All reminders"
+  "backAllReminders": "All reminders",
+  "refLandTitle": "{name} invited you to Cleer",
+  "@refLandTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refLandTitleAnon": "You’re invited to Cleer",
+  "refLandBody": "Buy and sell with anyone, safely. Cleer holds the payment until the buyer confirms delivery.",
+  "refLandRecord": "Trust {score} · {count, plural, =1{1 completed deal} other{{count} completed deals}}",
+  "@refLandRecord": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refLandStep1": "Buyer and seller agree a deal on Cleer.",
+  "refLandStep2": "The buyer pays into Cleer. The seller can see it’s paid.",
+  "refLandStep3": "The buyer confirms, and Cleer pays the seller.",
+  "refLandFree": "Free to join. Cleer never asks you to pay to receive money.",
+  "refLandCreate": "Create a free account",
+  "refLandHaveAccount": "I already have an account",
+  "phoneCountryTitle": "Phone number country",
+  "pickCountryTitle": "Country",
+  "bankChkTitle": "Prove the bank account is yours",
+  "bankChkBody": "Send {amount} from a Nigerian bank account in your own name. We read the name on the transfer, add it as your payout bank, and refund the {amount}.",
+  "@bankChkBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bankChkAccountNumber": "Account number",
+  "bankChkAccountName": "Account name",
+  "bankChkNarrationHelp": "Type the narration exactly. It is how we find your transfer.",
+  "bankChkCopied": "{what} copied",
+  "@bankChkCopied": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "bankChkNoNumber": "No Nigerian number needed. Your NIN or BVN and a Nigerian bank account in your name prove it’s you.",
+  "bankChkInUseNote": "If the account is already linked to another Cleer account, it isn’t added and we refund your {amount}.",
+  "@bankChkInUseNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bankChkNotSeen": "We haven’t seen your {amount} yet. Transfers can take a few minutes. Tap “I’ve sent {amount}” again to keep checking.",
+  "@bankChkNotSeen": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bankChkOtherWay": "Use another way",
+  "idUsedTitle": "This {id} is already on another account",
+  "@idUsedTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idUsedBody": "This {id} is already linked to another Cleer account. Contact support if this is you.",
+  "@idUsedBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idUsedNote": "If someone used your {id} without asking, tell Cleer Support. A person checks both accounts and can freeze the other one. You may need a selfie and one more ID.",
+  "@idUsedNote": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idUsedHelp": "This is my {id}, help me",
+  "@idUsedHelp": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idUsedOther": "Use my {other} instead",
+  "@idUsedOther": {
+    "placeholders": {
+      "other": {
+        "type": "String"
+      }
+    }
+  }
 }
