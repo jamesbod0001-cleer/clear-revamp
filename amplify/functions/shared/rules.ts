@@ -34,6 +34,10 @@ export const RULES = {
   // Money the buyer releases in this time after a reset is sent when the time is up, not after the usual cool-off.
   // Nothing else waits: payouts to a seller's own bank carry on (shared/password-reset-guard.ts).
   security: { passwordResetReleaseWaitMs: 24 * H },
+  // When a payment goes wrong (shared/payment-issue.ts). An underpaid transfer is held this long for the rest; a bank
+  // debit that hasn't reached Cleer is watched this long before the bank is expected to reverse it; a buyer whose
+  // card payment was reversed has this long to pay again. USSD sessions close after about this many seconds.
+  paymentIssues: { underpaidTopUpMs: 48 * H, debitWatchMs: 24 * H, reversalRepayMs: 24 * H, overpaidRefundWorkingDays: 1, ussdSessionSeconds: 30 },
   delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7 },
   // A parcel shipped abroad takes longer to arrive and clear customs than one inside Nigeria.
   international: {
