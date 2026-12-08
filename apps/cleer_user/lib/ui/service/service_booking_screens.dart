@@ -12,6 +12,7 @@ import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/service/service_common.dart';
 import 'package:cleer/ui/service/service_deposit_screens.dart';
+import 'package:cleer/ui/service/service_staged_screens.dart';
 import 'package:cleer/ui/service/service_setup_screens.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
@@ -146,6 +147,33 @@ class SvcTodayScreen extends ConsumerWidget {
           subtitle: tr.svcTakeDepositSub,
           selected: false,
           onTap: () => svcPush<void>(context, const DepKindScreen()),
+        ),
+        const Gap(8),
+        KitOptionTile(
+          key: const Key('svc-today-staged'),
+          icon: PhosphorIconsFill.stack,
+          title: tr.svcJobInStages,
+          subtitle: tr.svcJobInStagesSub,
+          selected: false,
+          onTap: () => svcPush<void>(context, const SvcQuoteScreen(kind: OrderKind.asoEbi)),
+        ),
+        const Gap(8),
+        KitOptionTile(
+          key: const Key('svc-today-event'),
+          icon: PhosphorIconsFill.confetti,
+          title: tr.svcPartyEvent,
+          subtitle: tr.svcPartyEventSub,
+          selected: false,
+          onTap: () => svcPush<void>(context, const SvcQuoteScreen(kind: OrderKind.owambeFood)),
+        ),
+        const Gap(8),
+        KitOptionTile(
+          key: const Key('svc-today-quote'),
+          icon: PhosphorIconsFill.filePlus,
+          title: tr.svcQuoteJob,
+          subtitle: tr.svcQuoteJobSub,
+          selected: false,
+          onTap: () => svcPush<void>(context, const SvcQuoteScreen()),
         ),
       ],
     );

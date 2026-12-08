@@ -11,6 +11,7 @@ import 'package:cleer/ui/common/flow_page.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/service/service_common.dart';
+import 'package:cleer/ui/service/service_staged_screens.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/milestone/milestone_enums.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -57,21 +58,18 @@ String orderKindDeposit(OrderKind k) {
   return tr.svcPercentDeposit(k.depositPercent ?? CleerRules.depositPercentChoices.first);
 }
 
-/// The kinds of order taken with a deposit (the others are paid in parts, on the staged-job screens).
-List<OrderKind> get depositKinds => [for (final k in OrderKind.values) if (k.partPercents == null) k];
-
 // ---------------- Dep-1 · What is the order for? ----------------
 
 class DepKindScreen extends HookWidget {
   const DepKindScreen({super.key, this.kinds});
 
-  /// The kinds offered; all deposit kinds by default.
+  /// The kinds offered; every kind by default (the ones paid in parts open the staged set-up).
   final List<OrderKind>? kinds;
 
   @override
   Widget build(BuildContext context) {
     final picked = useState<OrderKind?>(null);
-    final list = kinds ?? depositKinds;
+    final list = kinds ?? OrderKind.values;
     return FlowPage(
       title: tr.svcNewOrder,
       listenText: tr.svcKindListen,
@@ -100,7 +98,9 @@ class DepKindScreen extends HookWidget {
 }
 
 /// Where each kind of order is set up.
-void openOrderSetup(BuildContext context, OrderKind kind) => svcPush<void>(context, DepSetupScreen(kind: kind));
+/// Deposit kinds go to the deposit set-up; kinds paid in parts (an event, a tailor's fittings) to the staged set-up.
+void openOrderSetup(BuildContext context, OrderKind kind) =>
+    svcPush<void>(context, kind.partPercents == null ? DepSetupScreen(kind: kind) : SvcQuoteScreen(kind: kind));
 
 // ---------------- Dep-2 · Set the deposit ----------------
 
@@ -397,7 +397,8 @@ class OrderDealEntry extends ConsumerWidget {
 }
 
 /// Opens the seller's screen for a made-to-order deal.
-void openOrderDeal(BuildContext context, String id, {bool staged = false}) => svcPush<void>(context, DepOrderScreen(id: id));
+void openOrderDeal(BuildContext context, String id, {bool staged = false}) =>
+    svcPush<void>(context, staged ? StagedJobScreen(id: id) : DepOrderScreen(id: id));
 
 // ---------------- Dep-4 · Deposit paid: the seller's view ----------------
 

@@ -10265,5 +10265,296 @@
   },
   "svcMadeToOrder": "Made-to-order work",
   "svcTakeDeposit": "Take a deposit so you know they are serious",
-  "svcTakeDepositSub": "Cake, make-up, photos, rentals and more"
+  "svcTakeDepositSub": "Cake, make-up, photos, rentals and more",
+  "svcWhenIStart": "When I start",
+  "svcWhenApproves": "When the customer approves",
+  "svcOnADate": "On a date",
+  "svcReleasedWhenStart": "Yours when you start the work",
+  "svcReleasedWhenApproves": "Yours when {name} approves this stage",
+  "@svcReleasedWhenApproves": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReleasedFrom": "Yours from {day}",
+  "@svcReleasedFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBust": "Bust",
+  "svcWaist": "Waist",
+  "svcHip": "Hip",
+  "svcLength": "Length",
+  "svcEditStage": "Edit stage",
+  "svcWhatIsStage": "What is this stage?",
+  "svcWhenReleased": "When the money becomes yours",
+  "svcStageDue": "Done by {day}",
+  "@svcStageDue": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSaveStage": "Save stage",
+  "svcPartDeposit": "Deposit · books your date",
+  "svcPartShopping": "Food shopping",
+  "svcPartBalance": "Balance after the party",
+  "svcTailorStart": "Cutting the fabric",
+  "svcTailorFitting": "First fitting",
+  "svcTailorCollect": "Ready to collect",
+  "svcQuoteMaterials": "Deposit for materials",
+  "svcQuoteWorkDone": "Work done",
+  "svcProblemStages": "Every stage needs a name and an amount.",
+  "svcProblemEventDay": "Pick an event day far enough away for the three parts.",
+  "svcProblemStageDay": "A stage day is before today. Pick a later day.",
+  "svcProblemSum": "The stages add up to {sum}, but the price is {total}.",
+  "@svcProblemSum": {
+    "placeholders": {
+      "sum": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNewQuote": "New quote",
+  "svcQuoteListen": "A job for {total}, paid in {count, plural, =1{one stage} other{{count} stages}}.",
+  "@svcQuoteListen": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcSendQuote": "Send the quote",
+  "svcStyleSheWants": "The style they want",
+  "svcJob": "The job",
+  "svcStyleHint": "e.g. Off-shoulder mermaid gown",
+  "svcEventHint": "e.g. Food for 200 guests",
+  "svcJobHint": "e.g. Paint a 3-bedroom flat",
+  "svcMaterials": "Materials",
+  "svcLabour": "Labour",
+  "svcTotalPrice": "Total price",
+  "svcEventDay": "Pick the event day",
+  "svcReadyBy": "Pick the ready day",
+  "svcEventOn": "Event on {day}",
+  "@svcEventOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReadyOnDay": "Ready on {day}",
+  "@svcReadyOnDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPaidInStages": "{total}, paid stage by stage",
+  "@svcPaidInStages": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "svcAddStage": "Add a stage",
+  "svcQuoteNote": "When the customer accepts, the whole {total} is paid and held safely, then released to you stage by stage. A dispute freezes only the open stage.",
+  "@svcQuoteNote": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "svcIfCustomerCancels": "If the customer cancels",
+  "svcBefore": "Before {day}",
+  "@svcBefore": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcAllBackExcept": "All back to them, you keep {amount}",
+  "@svcAllBackExcept": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBetween": "{from} to {to}",
+  "@svcBetween": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "svcYouKeep": "You keep {amount}",
+  "@svcYouKeep": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcFrom": "From {day}",
+  "@svcFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSameTermsSeen": "{name} sees these same terms before paying.",
+  "@svcSameTermsSeen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcJobPayLinkText": "{name}, pay for the job safely here. The money is released stage by stage: {url}",
+  "@svcJobPayLinkText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStageDoneAsk": "{stage} done · ask {name} to confirm",
+  "@svcStageDoneAsk": {
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcEventTitle": "Event #{code}",
+  "@svcEventTitle": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "svcJobListen": "{name}'s job for {total}, in {count, plural, =1{one stage} other{{count} stages}}.",
+  "@svcJobListen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcRemindAboutNext": "Remind {name} about the next part",
+  "@svcRemindAboutNext": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcYouAreSeller": "You are the seller",
+  "svcEventSub": "For {name} · {day} · {total}",
+  "@svcEventSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "svcMoneyStepByStep": "{total}, released step by step",
+  "@svcMoneyStepByStep": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReadyByNote": "Ready on {day} for {name}.",
+  "@svcReadyByNote": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStageAsked": "We asked {name} to confirm. If they say nothing in {hours} hours, the stage becomes yours.",
+  "@svcStageAsked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "svcStageFrom": "You can mark this stage done from {day}.",
+  "@svcStageFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcDisputeFreezes": "If there is a problem, only the open stage is held. The stages already paid stay yours.",
+  "svcStagePaidToYou": "Paid to you",
+  "svcStageWaitingFor": "Waiting for {name} to confirm",
+  "@svcStageWaitingFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStageDisputed": "On hold while the problem is sorted",
+  "svcHeldDot": "Held safely ·",
+  "svcStageDisputedPill": "On hold",
+  "svcAsked": "Asked",
+  "svcJobInStages": "A job in stages",
+  "svcJobInStagesSub": "Sewing paid at each fitting or stage",
+  "svcPartyEvent": "A party or event",
+  "svcPartyEventSub": "Paid in three parts before the day",
+  "svcQuoteJob": "Quote a bigger job",
+  "svcQuoteJobSub": "Materials and labour, paid stage by stage"
 }
