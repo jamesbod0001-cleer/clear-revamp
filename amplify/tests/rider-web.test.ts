@@ -251,8 +251,8 @@ test('a rider can pass on a job before accepting it: the seller is told and the 
   const done = await riderWebAction(client, { riderToken: token, action: 'decline' }, apply, undefined, 'k');
   assert.equal(done.closed, true);
   assert.ok(db.table('Shipment').get('s')!.riderDeclinedAt);
-  assert.equal(db.rows('DeliveryEvent').at(-1).note, 'Rider passed on the job');
-  assert.equal(db.rows('Activity').at(-1).userId, 'seller');
+  assert.equal(db.rows('DeliveryEvent').at(-1)!.note, 'Rider passed on the job');
+  assert.equal(db.rows('Activity').at(-1)!.userId, 'seller');
   await assert.rejects(riderWebAction(client, { riderToken: token, action: 'get' }, apply), /LINK_EXPIRED/);
 });
 test('passing on is refused once the rider has accepted', async () => {
