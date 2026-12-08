@@ -83,7 +83,7 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
             if (state.isLoading)
               Padding(
                 padding: EdgeInsets.symmetric(vertical: Dimens.padding.p20),
-                child: const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                child: const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
               )
             else
               Column(
@@ -140,7 +140,7 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                                       ),
                                       child: Material(
                                         clipBehavior: .antiAlias,
-                                        color: AppColors.infoLight,
+                                        color: AppColors.brandTint,
                                         shape: const StadiumBorder(
                                           side: BorderSide(color: AppColors.blue200),
                                         ),

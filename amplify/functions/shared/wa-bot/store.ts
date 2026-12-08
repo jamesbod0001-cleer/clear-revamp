@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 
@@ -11,6 +11,7 @@ import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCo
  *   WABOT#<messageId>     → claim, so a webhook retry never runs an action twice
  *   WAPIN#<sha256>        → a one-time link to the secure PIN page for one money step on one deal, 10 minutes
  *   WASIGNUP#<userId>     → this account was created in WhatsApp (it has no password the customer knows)
+ *   WAPINCODE#<userId>    → the texted code that must come with a first PIN set from a PIN-page link, 10 minutes, 5 tries
  */
 type Db = { send(command: any): Promise<any> };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -18,6 +19,8 @@ export const LINK_TOKEN_TTL_SEC = 15 * 60;
 export const SESSION_TTL_SEC = 30 * 60;
 export const PIN_TOKEN_TTL_SEC = 10 * 60;
 export const PIN_TOKEN_TRIES = 5;
+export const PIN_CODE_TTL_SEC = 10 * 60;
+export const PIN_CODE_TRIES = 5;
 export type PinAction = 'release';
 export type PinToken = { number: string; userId: string; action: PinAction; dealId: string; tries: number };
 
@@ -131,6 +134,30 @@ export class WaStore {
         ExpressionAttributeValues: { ':now': new Date(this.clock()).toISOString(), ':u': userId, ':t': this.now() } }));
       return true;
     } catch (e: any) { if (e?.name === 'ConditionalCheckFailedException') return false; throw e; }
+  }
+  /** A new 6-digit code for setting a first PIN, texted to the account's own phone. Replaces any earlier code. Only its hash is kept. */
+  async newPinCode(userId: string) {
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WAPINCODE#${userId}`, codeHash: sha(`${userId}:${code}`), attempts: 0,
+      expiresAt: this.now() + PIN_CODE_TTL_SEC } }));
+    return code;
+  }
+  /** True when the code is right; it is then used up. Each try is counted before comparing, in one conditional write,
+   *  so parallel guesses can't slip under the cap; after five the code is spent and a new one must be sent. */
+  async usePinCode(userId: string, code: string) {
+    if (!/^\d{6}$/.test(code)) return false;
+    const Key = { id: `WAPINCODE#${userId}` };
+    try {
+      await this.db.send(new UpdateCommand({ TableName: this.name(), Key, UpdateExpression: 'ADD attempts :one',
+        ConditionExpression: 'attribute_exists(codeHash) AND attempts < :max AND expiresAt > :t',
+        ExpressionAttributeValues: { ':one': 1, ':max': PIN_CODE_TRIES, ':t': this.now() } }));
+    } catch (e: any) { if (e?.name === 'ConditionalCheckFailedException') return false; throw e; }
+    const row = await this.get(Key.id);
+    if (!row || row.codeHash !== sha(`${userId}:${code}`)) return false;
+    try {
+      await this.db.send(new DeleteCommand({ TableName: this.name(), Key, ConditionExpression: 'codeHash = :h', ExpressionAttributeValues: { ':h': row.codeHash } }));
+    } catch (e: any) { if (e?.name === 'ConditionalCheckFailedException') return false; throw e; }
+    return true;
   }
   /** Accounts made in chat set their first PIN from a WhatsApp link: they have no password to confirm with. */
   async markChatAccount(userId: string) {

@@ -7,6 +7,7 @@ import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/virtual_account/virtual_account.dart';
 import 'package:command_it/command_it.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'screenshots/harness.dart';
 
@@ -75,6 +76,8 @@ Future<_Checkout> _open(
 }
 
 void main() {
+  // A phone with nothing switched on: "Ask again before money moves" is read from the phone's own storage.
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('waiting for confirmation offers a way to check again, leave or change method', (tester) async {
     final vm = await _open(tester, PaymentOrchestratorStep.waitingForConfirmation);
     expect(find.textContaining('Don’t pay again'), findsOneWidget);

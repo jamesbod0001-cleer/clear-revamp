@@ -50,8 +50,8 @@ class _Numbered extends StatelessWidget {
             width: 30,
             height: 30,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle),
-            child: Text('$n', style: context.typo.labelMedium.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+            decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
+            child: Text('$n', style: context.typo.labelMedium.copyWith(color: AppColors.brandDeep, fontWeight: FontWeight.w700)),
           ),
           const Gap(12),
           Expanded(child: Text(text, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600, height: 1.35))),
@@ -68,20 +68,20 @@ class GuaranteeScreen extends StatelessWidget {
         [
           Container(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(20)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            decoration: HeroCard.decoration(radius: 20),
+            child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(
                 width: 48,
                 height: 48,
-                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(14)),
-                child: const Center(child: PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 26, color: AppColors.secondary)),
+                decoration: BoxDecoration(color: AppColors.onHeroTile, borderRadius: BorderRadius.circular(14)),
+                child: const Center(child: PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 26, color: AppColors.onHero)),
               ),
               const Gap(14),
-              Text(tr.trustGuaranteeHead, style: context.typo.headlineSmall.copyWith(color: Colors.white, height: 1.15)),
-              Text(tr.trustGuaranteeHead2, style: context.typo.headlineSmall.copyWith(color: AppColors.primary, height: 1.15)),
+              Text(tr.trustGuaranteeHead, style: context.typo.headlineSmall.copyWith(color: AppColors.onHero, height: 1.15)),
+              Text(tr.trustGuaranteeHead2, style: context.typo.headlineSmall.copyWith(color: AppColors.onHero, height: 1.15)),
               const Gap(10),
-              Text(tr.trustGuaranteeCap(naira(CleerRules.guaranteeCapPerDeal)), style: context.typo.bodyMedium.copyWith(color: AppColors.blue200)),
-            ]),
+              Text(tr.trustGuaranteeCap(naira(CleerRules.guaranteeCapPerDeal)), style: context.typo.bodyMedium.copyWith(color: AppColors.onHeroSoft)),
+            ])),
           ),
           const Gap(16),
           KitLabel(tr.trustGuaranteeSteps),
@@ -121,22 +121,22 @@ class CleerNumbersScreen extends ConsumerWidget {
     num v(Map<String, dynamic> m, String k) => (m[k] as num?) ?? 0;
     return _page(tr.trustNumbers, [
       numbers.when(
-        loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.secondary))),
+        loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep))),
         error: (_, _) => KitBanner(tone: KitTone.bad, text: tr.trustNumbersUnavailable, action: tr.businessRetry, onAction: () => ref.invalidate(cleerNumbersProvider)),
         data: (m) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(20)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            decoration: HeroCard.decoration(radius: 20),
+            child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                const PhosphorIcon(PhosphorIconsFill.broadcast, size: 16, color: AppColors.primary),
+                const PhosphorIcon(PhosphorIconsFill.broadcast, size: 16, color: AppColors.onHero),
                 const Gap(6),
-                Text(tr.trustNumbersLive, style: context.typo.labelSmall.copyWith(color: AppColors.primary, fontWeight: FontWeight.w700)),
+                Text(tr.trustNumbersLive, style: context.typo.labelSmall.copyWith(color: AppColors.onHero, fontWeight: FontWeight.w700)),
               ]),
               const Gap(12),
-              Text(n.format(v(m, 'completedDeals')), style: context.typo.headlineLarge.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
-              Text(tr.trustNumbersDeals, style: context.typo.bodyMedium.copyWith(color: AppColors.blue200)),
-            ]),
+              Text(n.format(v(m, 'completedDeals')), style: context.typo.headlineLarge.copyWith(color: AppColors.onHero, fontWeight: FontWeight.w700)),
+              Text(tr.trustNumbersDeals, style: context.typo.bodyMedium.copyWith(color: AppColors.onHeroSoft)),
+            ])),
           ),
           const Gap(10),
           for (final (icon, label, value) in [
@@ -197,7 +197,7 @@ class BigDealScreen extends HookConsumerWidget {
       tr.trustBigDeal,
       [
         Row(children: [
-          const KitIconBox(PhosphorIconsFill.shieldStar, bg: AppColors.secondary, fg: AppColors.primary, size: 46),
+          const KitIconBox(PhosphorIconsFill.shieldStar, bg: AppColors.brandTint, fg: AppColors.brandDeep, size: 46),
           const Gap(12),
           Expanded(child: Text(tr.trustBigDealHead, style: context.typo.titleMedium.copyWith(color: AppColors.grey1000))),
         ]),

@@ -20,14 +20,17 @@ import { env } from '$amplify/env/process-payouts';
 import type { Schema } from '../../data/resource';
 import { Logger } from "@aws-lambda-powertools/logger";
 import { getAccessToken, getBaseUrl, createRefund, resolveAccountName } from "../shared/flutterwave.client";
-import { payoutNameVerdict } from '../shared/payout-name';
+import { payoutNameVerdict, bankNameToCheck } from '../shared/payout-name';
 import { createActivityRecord } from '../shared/activity.utils';
 import { applyFeeRecoveries } from '../shared/cancel';
 import { formatCurrency, plainMoney } from '../shared/currency.utils';
-import { canPayOut, partiesAreDistinct, verifyAgreementFunding, type ProviderCharge } from '../shared/funding-check';
+import { canPayOut, committedPayouts, partiesAreDistinct, verifyAgreementFunding, type ProviderCharge } from '../shared/funding-check';
+import { heldClaimedFor, paidFromHeld } from '../shared/held-rider-fee';
 import { createFundingDeps, listPayouts } from '../shared/funding-deps';
 import { listAll } from '../shared/list-all';
 import { isDefiniteFailure } from '../shared/payout-outcome';
+import { refreshOutflow } from '../shared/outflow-refresh';
+import { stuckItems } from '../shared/ledger';
 
 const logger = new Logger({ serviceName: "process-payouts-sweeper" });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -94,12 +97,42 @@ async function flagUnknownPayout(agreement: any, reference: string, userId: stri
 /** Agreement rows are client-writable, so a payout needs a provider-verified charge behind it. */
 async function fundingGate(agreement: any, amount: number, token: string, businessEnv: string, observedPayouts?: any[]): Promise<{ charge: ProviderCharge } | { blocked: string }> {
   if (!partiesAreDistinct(agreement)) return { blocked: 'SENDER_IS_RECIPIENT' };
+  if (paidFromHeld(agreement)) return heldRiderFeeGate(agreement, amount, token, businessEnv, observedPayouts);
   const funding = await verifyAgreementFunding(agreement, createFundingDeps(client, token, businessEnv));
   if (!funding.ok) return { blocked: funding.reason };
   const prior = observedPayouts ?? await listPayouts(client, agreement.id);
   const refunds = await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: agreement.id } }, nextToken }));
   const refunded = refunds.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((sum, r) => sum + r.amount, 0);
   return canPayOut(amount, prior, agreement.amount, (funding.charge.amount as number) - refunded) ? { charge: funding.charge } : { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
+}
+
+/**
+ * A rider fee paid from delivery money the buyer already paid (shared/held-rider-fee.ts). Nobody paid into the fee, so
+ * the payment that is verified is the item deal's. The payout goes ahead only if all of this holds:
+ *  - the item deal has set aside exactly this fee's amount for exactly this fee, out of its delivery money;
+ *  - the item deal's own payment verifies with the provider, as for any payout;
+ *  - this fee has not been paid out before;
+ *  - everything that has left or is leaving that payment (the item deal's payouts and refunds, and this fee) still fits
+ *    inside it once this payout is added.
+ * Anything else blocks the payout for staff to look at; it never falls back to paying without a verified payment.
+ */
+async function heldRiderFeeGate(fee: any, amount: number, token: string, businessEnv: string, observedPayouts?: any[]): Promise<{ charge: ProviderCharge } | { blocked: string }> {
+  if (!fee.deliveryParentAgreementId || fee.deliveryParentAgreementId === fee.id) return { blocked: 'HELD_DELIVERY_NOT_SET_ASIDE' };
+  const got = await client.models.Agreement.get({ id: fee.deliveryParentAgreementId });
+  const parent: any = got.data;
+  if (got.errors?.length || !parent) return { blocked: 'HELD_DELIVERY_NOT_SET_ASIDE' };
+  if (parent.recipientId !== fee.senderId || parent.currency !== fee.currency || !heldClaimedFor(parent, fee) || round2(fee.amount) > round2(deliveryFeeOf(parent))) return { blocked: 'HELD_DELIVERY_NOT_SET_ASIDE' };
+  const funding = await verifyAgreementFunding(parent, createFundingDeps(client, token, businessEnv));
+  if (!funding.ok) return { blocked: funding.reason };
+  const prior = observedPayouts ?? await listPayouts(client, fee.id);
+  if (!canPayOut(amount, prior, fee.amount, fee.amount)) return { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
+  const parentPayouts = await listPayouts(client, parent.id);
+  const parentRefunds = await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: parent.id } }, nextToken }));
+  const refunded = parentRefunds.filter(r => r.status === 'PENDING' || r.status === 'SUCCESSFUL').reduce((sum, r) => sum + r.amount, 0);
+  const leaving = committedPayouts(parentPayouts) + refunded + committedPayouts(prior) + amount;
+  if (leaving > (funding.charge.amount as number) + 0.001) return { blocked: 'EXCEEDS_FUNDED_AMOUNT' };
+  // Later checks on this payout are held to the fee's own amount, not the whole of the item deal's payment.
+  return { charge: { ...funding.charge, amount: fee.amount } };
 }
 
 /**
@@ -276,7 +309,7 @@ async function payCollaborators(a: any, prior: any[], flwBaseUrl: string, token:
       await blockPayout(a, 'SPLIT_PAYEE_NOT_READY');
       return;
     }
-    const bankName = await resolveAccountName(destination.accountNumber, destination.bankCode, token, businessEnv);
+    const bankName = bankNameToCheck(await resolveAccountName(destination.accountNumber, destination.bankCode, token, businessEnv), destination.accountName, businessEnv);
     if (!(await nameAllowed(part.id, bankName, destination)).ok) {
       await hold(a.id, 'NAME_MISMATCH', isSeller ? 'The seller’s payout bank name does not match.' :
         'A collaborator’s payout bank name does not match. Check their latest payout account before retrying.', part.id);
@@ -368,6 +401,20 @@ async function settleBuyerSide(agreement: any, owedToBuyer: number, charge: Prov
   return done;
 }
 
+/** Give the provider this long to answer by itself before asking. */
+const REFRESH_AFTER_MS = 2 * 60_000;
+/** Ask the provider about transfers and refunds that were sent and are still unanswered. One failure never stops the rest. */
+async function refreshSentOutflows(nowMs: number, ensureToken: () => Promise<string>, businessEnv: string) {
+  for (const kind of ['Payout', 'Refund'] as const) {
+    const pending = await listAll<any>(nextToken => (client.models as any)[kind].list({ filter: { status: { eq: 'PENDING' } }, nextToken }));
+    for (const row of stuckItems(pending, nowMs, REFRESH_AFTER_MS)) {
+      if (!(kind === 'Payout' ? row.flutterwaveId : row.flutterwaveRefundId)) continue; // never reached the provider: staff case, not a lookup
+      try { await refreshOutflow(client, kind, row.id, await ensureToken(), businessEnv); }
+      catch (error) { logger.error('OUTFLOW_REFRESH_FAILED', { kind, id: row.id, agreementId: row.agreementId, error }); }
+    }
+  }
+}
+
 export const handler = async (_event: any) => {
   logger.info('Starting CRON Sweeper for Escrow Payouts');
   const now = new Date();
@@ -385,6 +432,10 @@ export const handler = async (_event: any) => {
     try { await advanceRiderFees(client); } catch (error) { logger.error('Rider fee sweep failed', { error }); }
     try { await advanceTopUps(client); } catch (error) { logger.error('Delivery top-up sweep failed', { error }); }
     await advanceSellerPayments(client).catch((error: unknown) => logger.error('seller courier payments failed', { error }));
+    // A transfer or refund already sent is finished by asking the provider how it ended, on every run. The provider's
+    // own message (webhook) does the same when it arrives, but a deal must not sit at "processing" for a day, until
+    // the daily reconciliation, when that message is late or lost. Only the provider's answer settles anything.
+    try { await refreshSentOutflows(now.getTime(), ensureToken, businessEnv); } catch (error) { logger.error('Outflow refresh failed', { error }); }
     // 1. One-time agreements (incl. SPLIT decisions)
     const agreements = await listAll<any>((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'PROCESSING_RELEASE' }, { nextToken }));
     for (const a of agreements) {
@@ -406,7 +457,7 @@ export const handler = async (_event: any) => {
         const { data: dest } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
         if (!dest || dest.userId !== a.recipientId) { await hold(a.id, 'PAYOUT_FAILED', 'Payout destination missing', a.recipientId, ACCOUNT_GONE_TEXT); continue; }
         const token = await ensureToken();
-        const bankName = await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv);
+        const bankName = bankNameToCheck(await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv), dest.accountName, businessEnv);
         const nm = await nameAllowed(a.recipientId, bankName, dest);
         if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${bankName}” doesn’t match the seller (score ${nm.score.toFixed(2)})`, a.recipientId); continue; }
         const pct = splitOf(a.statusReason);
@@ -440,13 +491,19 @@ export const handler = async (_event: any) => {
         if (unusedDelivery > 0 && a.deliveryFeeState !== 'RETURNED') await client.models.Agreement.update({ id: a.id, deliveryFeeState: 'RETURNED' } as any);
         const stillOwed = round2(charges - chargesTaken);
         if (stillOwed > 0 && a.senderId) {
-          // A fixed id, so a repeat sweep cannot record the debt twice.
-          const debt = await client.models.FeeRecovery.create({ id: `DCB-${a.id}`, sellerId: a.senderId, sellerIds: [a.senderId], agreementId: a.id, amount: stillOwed, reason: 'DELIVERY_CHARGE_BUYER', status: 'OPEN', createdAt: new Date().toISOString() } as any);
-          if (!debt.errors?.length) await client.models.Agreement.update({ id: a.id, deliveryChargesTaken: round2(Number(a.deliveryChargesTaken ?? 0) + charges) } as any);
-          else if (!(await client.models.FeeRecovery.get({ id: `DCB-${a.id}` })).data) {
+          // No debts: this is not carried to the buyer's later payouts. What the deal's own money could not cover is
+          // put in front of staff once (a fixed id), who ask the buyer to pay it. Nothing is hidden and nothing repeats.
+          const caseId = `DCB-${a.id}`;
+          const seen = await client.models.ExceptionCase.get({ id: caseId });
+          if (seen.errors?.length) throw new Error(`Buyer courier charge could not be checked for ${a.id}`);
+          if (!seen.data) {
+            const made = await client.models.ExceptionCase.create({ id: caseId, kind: 'FEE_RECOVERY', severity: 'MEDIUM', status: 'OPEN', agreementId: a.id, userId: a.senderId,
+              summary: `Courier charge of ${plainMoney(stillOwed, a.currency)} on the buyer was not covered by this deal`,
+              suggestedAction: 'The money going back to the buyer was less than the courier charge put on them. Ask the buyer to pay the difference. It is not taken from any later payout.', createdAt: new Date().toISOString() } as any);
             // Never pay out with the buyer's courier charge unrecorded: stop here and try again on the next run.
-            throw new Error(`Buyer courier charge could not be recorded for ${a.id}`);
+            if (made.errors?.length && !(await client.models.ExceptionCase.get({ id: caseId })).data) throw new Error(`Buyer courier charge could not be recorded for ${a.id}`);
           }
+          await client.models.Agreement.update({ id: a.id, deliveryChargesTaken: round2(Number(a.deliveryChargesTaken ?? 0) + charges) } as any);
         }
         await createAndExecutePayout('AGREEMENT', a.id, a, sellerAmount, a.participants as string[], dest, flwBaseUrl, token, businessEnv, gate.charge.amount as number, undefined, pct || !delivery ? undefined : round2(a.amount - milestonesPaid));
       } catch (error) { logger.error(`Agreement ${a.id} failed`, { error }); }
@@ -463,7 +520,7 @@ export const handler = async (_event: any) => {
         const { data: dest } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
         if (!dest || dest.userId !== a.recipientId) { await hold(a.id, 'PAYOUT_FAILED', 'Payout destination missing', a.recipientId, ACCOUNT_GONE_TEXT); continue; }
         const token = await ensureToken();
-        const bankName = await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv);
+        const bankName = bankNameToCheck(await resolveAccountName(dest.accountNumber, dest.bankCode, token, businessEnv), dest.accountName, businessEnv);
         const nm = await nameAllowed(a.recipientId, bankName, dest);
         if (!nm.ok) { await hold(a.id, 'NAME_MISMATCH', `Payout account name “${bankName}” doesn’t match the seller`, a.recipientId); continue; }
         const gate = await fundingGate(a, m.amount, token, businessEnv);

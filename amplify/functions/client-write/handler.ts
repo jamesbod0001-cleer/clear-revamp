@@ -1,10 +1,12 @@
-import { quoteCommitFields, storedPlace } from '../shared/delivery-commit';
+import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
 import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
 import { courierName } from '../shared/delivery-rules';
 import { callerContact } from '../shared/caller-contact';
 import { computeTrust, computeLevel, recordTrustMove } from '../shared/trust';
 import { contactRefresh, profileFromClaims } from '../shared/contact-verification';
 import { claimNewProfileContacts, claimRefreshedContacts } from '../shared/contact-claims';
+import { numberMovedTo } from '../shared/number-recovery';
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { hostedCardsEnabled, paymentCapabilities } from '../shared/payment-capabilities';
 import { chatAccepted, canSendChat } from '../shared/chat-policy';
 import { Amplify } from 'aws-amplify';
@@ -21,15 +23,16 @@ import { agreementForKey, isProofKey, ownerFolderOf, partyUploadForDeal } from '
 import { caller, fail, isBuyer, isParticipant, isSeller } from '../shared/auth.utils';
 import { assertPayable } from '../shared/payment-eligibility';
 import { createHostedLink, HOSTED_PREFIX } from '../shared/flutterwave-v3';
-import { feeShares, waiverStands } from '../shared/level-perks';
+import { feeShares, foreignCardExtra, waiverStands } from '../shared/level-perks';
 import { dropUnpaidWaiver } from '../shared/promo-use';
 import { gatewayFeeFor, inspectionWindowMs, RULES } from '../shared/rules';
-import { payoutNameVerdict, destinationName } from '../shared/payout-name';
+import { payoutNameVerdict, destinationName, bankNameToCheck } from '../shared/payout-name';
 import { failedPayoutCount, openDealsOnAccount, payoutAccountMissing } from '../shared/payout-hold';
 import { withinRateLimit } from '../shared/rate-limit';
 import { assertWithinLimit } from '../shared/limits';
 import { checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from '../shared/write-guard-rules';
 import { agreementPatch, deliveryRoleRefusal, milestoneCreateInput, milestonePatch, needsVerifiedFunding, transactionCreateInput } from '../shared/client-write-rules';
+import { passwordResetAtMs, releaseCoolOffMs } from '../shared/password-reset-guard';
 import { moveAgreement } from '../shared/agreement-state';
 import { listAll } from '../shared/list-all';
 import { notifyInvitee } from '../shared/agreement-invite';
@@ -39,6 +42,7 @@ import { createFundingDeps } from '../shared/funding-deps';
 import { getAccessToken, resolveAccountName } from '../shared/flutterwave.client';
 import { sellerSplitPayout } from '../shared/collaborator-payouts';
 import { adoptLegacyCustomer } from '../shared/payment-customer';
+import { confirmIdentity } from '../shared/release-auth';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -80,7 +84,10 @@ export const handler = async (event: any): Promise<string> => {
         if (holders.errors?.length) fail('PROFILE_LOOKUP_FAILED');
         if (holders.data.some((u: any) => u.id !== sub)) fail('INVALID_IDENTITY', 'We couldn’t set up your account. Sign out and sign in again.');
         // One confirmed phone and one email per live account, compared in canonical form (Gmail dots and +tags ignored).
-        const contacts = await claimNewProfileContacts(client, sub, inputProfile);
+        // A number another live account holds is refused, unless Cognito now signs it in to this caller: then it has
+        // changed hands (number-recovery.ts) and the profile is made without taking it over yet.
+        const contacts = await claimNewProfileContacts(client, sub, inputProfile,
+          { phoneMoved: () => numberMovedTo(sub, inputProfile.phoneNumber, new CognitoIdentityProviderClient({})) });
         if ('inUse' in contacts) fail('CONTACT_IN_USE', contacts.inUse === 'PHONE'
           ? 'This phone number is already on another Cleer account. Sign in to that account instead.'
           : 'This email address is already on another Cleer account. Sign in to that account instead.');
@@ -156,7 +163,7 @@ export const handler = async (event: any): Promise<string> => {
           courierOffered: !!(a as any).deliveryPickup,
           // Once the seller has accepted a deal with courier delivery, the buyer can only take it out if the seller
           // changed the price afterwards (the same rule delivery-action applies).
-          courierRemovable: !!(a as any).deliveryFee && (!a.acceptedAt || (() => { try { return JSON.parse((a as any).deliveryQuote ?? 'null')?.changedBySeller === true; } catch { return false; } })()),
+          courierRemovable: buyerMayDeclineDelivery(a),
           shipmentBooked: !!a.activeShipmentId,
           // The new order of things for a person-to-person sale: the buyer's address (hidden from the seller), the
           // seller's choice of delivery, then the buyer reviews the total and pays.
@@ -180,6 +187,9 @@ export const handler = async (event: any): Promise<string> => {
     case 'saveSplitPayee':
     case 'removeSplitPayee':
       return JSON.stringify(await sellerSplitPayout(client, sub, input, event.arguments.action, s => requireReleaseApproval(client, s, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) })));
+    case 'confirmIdentity':
+      // Asked by a phone set to "ask again before money moves" when it has no fingerprint or face to check.
+      return JSON.stringify(await confirmIdentity(sub, input));
     case 'pinStatus':
       return JSON.stringify(await pinStatus(client, sub));
     case 'setPin':
@@ -193,18 +203,20 @@ export const handler = async (event: any): Promise<string> => {
       if (agreement.status === to) return JSON.stringify({ id: agreement.id });
       // Reauthentication is bound to the caller and this operation; a local biometric flag cannot bypass it.
       await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
+      // Released soon after a forgotten password was replaced: the money waits out the rest of that day first.
+      const coolOffMs = releaseCoolOffMs(now, await passwordResetAtMs(sub));
       if (input.milestoneId) {
         const { data: milestone } = await client.models.Milestone.get({ id: input.milestoneId });
         if (!milestone || milestone.agreementId !== agreement.id || agreement.activeMilestoneId !== milestone.id) fail('NOT_FOUND');
         refuse(checkMilestoneUpdate({ id: milestone.id, status: to }, milestone as any, agreement as any, sub));
         const result: any = await client.graphql({ query: `mutation ReleaseMilestone($input: UpdateMilestoneInput!, $condition: ModelMilestoneConditionInput) { updateMilestone(input: $input, condition: $condition) { id } }`, variables: {
-          input: { id: milestone.id, status: to, lastUpdatedBy: sub, ...milestonePatch({ status: to }, milestone as any, now) }, condition: { status: { eq: milestone.status } },
+          input: { id: milestone.id, status: to, lastUpdatedBy: sub, ...milestonePatch({ status: to }, milestone as any, now, coolOffMs) }, condition: { status: { eq: milestone.status } },
         } });
         if (result.errors?.length) fail('CHANGED', 'This milestone changed. Refresh and try again.');
         return JSON.stringify({ id: milestone.id });
       }
       if (agreement.disbursementType === 'MILESTONES') fail('MILESTONE_REQUIRED');
-      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now), sub))) fail('CHANGED');
+      if (!(await moveAgreement(client, agreement, to, agreementPatch(change, agreement as any, now, coolOffMs), sub))) fail('CHANGED');
       return JSON.stringify({ id: agreement.id });
     }
     case 'updateAgreement': return applyAgreementUpdate(input, sub, now);
@@ -367,7 +379,8 @@ export const handler = async (event: any): Promise<string> => {
       const bankName = await token().then(t => resolveAccountName(accountNumber, bankCode, t, env.AMPLIFY_DATA_BUSINESS_ENV!))
         .catch(() => fail('ACCOUNT_LOOKUP_FAILED', 'We couldn’t confirm the name on this account. Check the account number and bank, then try again.'));
       const { data: me } = await client.models.User.get({ id: sub });
-      const v = payoutNameVerdict(me, bankName);
+      // The sandbox bank answers one fixed name for every account: there, the caller's own verified name stands in.
+      const v = payoutNameVerdict(me, bankNameToCheck(bankName, payoutNameVerdict(me, '').expected));
       // The bank's name is returned only when it is the caller's own: a stranger's name is never shown.
       return JSON.stringify({ ok: v.ok, bankName: v.ok ? bankName : null, expected: v.expected });
     }
@@ -415,7 +428,7 @@ export const handler = async (event: any): Promise<string> => {
       // A card from outside Nigeria costs more to take. The buyer chose it, so the buyer pays the whole difference.
       const foreignCard = input.foreignCard === true;
       if (foreignCard && !paymentCapabilities().internationalCardEnabled) fail('PAYMENT_METHOD_UNAVAILABLE', 'Foreign cards aren’t available yet. Choose bank transfer.');
-      const cardExtra = foreignCard ? Math.max(0, Math.round((agreement.amount * RULES.fees.internationalCardRate - gatewayFeeFor(agreement.amount)) * 100) / 100) : 0;
+      const cardExtra = foreignCard ? foreignCardExtra(agreement.amount) : 0;
       const amount = Math.round((agreement.amount + shares.buyer + cardExtra) * 100) / 100;
       // The total the buyer reviewed must be the one charged: a delivery price changed meanwhile sends them back to review.
       if (input.expectedTotal != null && Math.round(Number(input.expectedTotal) * 100) !== Math.round(amount * 100)) {
@@ -593,9 +606,11 @@ async function courierAtCreate(create: any, options: any, sub: string): Promise<
   // The price was worked out for one person: whoever holds the phone number this deal is sent to.
   if (!create.invitedPhone) fail('QUOTE_INVALID', 'Check delivery prices again.');
   const { data: matches } = await client.models.User.userByPhone({ phoneNumber: create.invitedPhone });
-  const sellers = (matches ?? []).filter((u: any) => u.isPhoneVerified === true && u.id !== sub && storedPlace(u.courierPickup));
+  const sellers = (matches ?? []).filter((u: any) => u.isPhoneVerified === true && u.id !== sub && !['FROZEN', 'CLOSED'].includes(u.accountStatus) && storedPlace(u.courierPickup));
   if (sellers.length !== 1) fail('QUOTE_EXPIRED', 'The seller’s pickup address is no longer available. Check delivery prices again.');
   const seller: any = sellers[0], pickup = storedPlace(seller.courierPickup);
   const { quote, fields } = quoteCommitFields(env.HANDOVER_CODE_KEY, token, { contexts: [{ k: 'recipient', id: seller.id }], buyer: sub, seller: seller.id, pickup, itemNgn: create.amount });
+  // Kept on the buyer's account so the next deal starts with it (sealed; only they get it back).
+  if (!abroad && fields.deliveryDropoff) await client.models.User.update({ id: sub, savedDropoff: fields.deliveryDropoff } as any).catch(() => undefined);
   return { ...fields, deliveryPickup: JSON.stringify(pickup), deliveryParcel: JSON.stringify({ weightKg: quote.weightKg, ...(quote.dims ? { dims: quote.dims } : {}) }), deliveryParcelConfirmed: false };
 }

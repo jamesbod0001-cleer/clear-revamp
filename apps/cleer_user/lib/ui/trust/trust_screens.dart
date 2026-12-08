@@ -29,51 +29,27 @@ class WhereMoneyIsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final steps = [
-      (PhosphorIconsFill.lockSimple, tr.trustMoneyStep1, tr.trustMoneyStep1Body),
-      (PhosphorIconsFill.eye, tr.trustMoneyStep2, tr.trustMoneyStep2Body),
-      (PhosphorIconsFill.lockSimpleOpen, tr.trustMoneyStep3, tr.trustMoneyStep3Body),
-      (PhosphorIconsFill.flag, tr.trustMoneyStep4, tr.trustMoneyStep4Body),
+      (tr.trustMoneyStep1, tr.trustMoneyStep1Body),
+      (tr.trustMoneyStep2, tr.trustMoneyStep2Body),
+      (tr.trustMoneyStep3, tr.trustMoneyStep3Body),
+      (tr.trustMoneyStep4, tr.trustMoneyStep4Body),
     ];
     return _page(context, tr.trustWhereMoneyIs, [
-      Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(20)),
+      KitCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),
-              child: Center(child: PhosphorIcon(PhosphorIconsFill.bank, size: 24, color: AppColors.secondary)),
-            ),
-            const Gap(12),
-            Expanded(child: Text(tr.trustMoneyHeldBy, style: context.typo.titleMedium.copyWith(color: Colors.white))),
+            PhosphorIcon(PhosphorIconsFill.lockSimple, size: 22, color: AppColors.brand),
+            const Gap(10),
+            Expanded(child: Text(tr.trustMoneyHeldBy, style: context.typo.titleMedium.copyWith(fontSize: 16, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.secondary))),
           ]),
-          const Gap(10),
-          Text(tr.trustMoneyHeldByBody, style: context.typo.bodySmall.copyWith(color: AppColors.blue200, height: 1.45)),
+          const Gap(8),
+          Text(tr.trustMoneyHeldByBody, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.5, fontWeight: FontWeight.w400, color: AppColors.grey800)),
         ]),
       ),
-      const Gap(14),
-      for (final (icon, t, d) in steps)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: KitCard(
-            padding: const EdgeInsets.all(12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              KitIconBox(icon, size: 38),
-              const Gap(12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
-                  Text(d, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.4)),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      KitBanner(tone: KitTone.warn, icon: PhosphorIconsFill.shieldWarning, text: tr.trustMoneyNeverOutside),
       const Gap(12),
-      OutlinedButton.icon(onPressed: () => const FeesDeadlinesRoute().push(context), icon: PhosphorIcon(PhosphorIconsBold.receipt, size: 16), label: Text(tr.trustFeesDeadlines)),
+      KitSteps(heading: tr.trustMoneyWhatHappens, steps: steps, stepKeyPrefix: 'where-money-step'),
+      const Gap(12),
+      KitBanner(tone: KitTone.warn, icon: PhosphorIconsFill.shieldWarning, text: tr.trustMoneyNeverOutside),
     ]);
   }
 }
@@ -187,8 +163,8 @@ class ComplaintScreen extends StatelessWidget {
                 width: 30,
                 height: 30,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle),
-                child: Text(num, style: context.typo.labelMedium.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+                decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
+                child: Text(num, style: context.typo.labelMedium.copyWith(color: AppColors.brandDeep, fontWeight: FontWeight.w700)),
               ),
               const Gap(12),
               Expanded(

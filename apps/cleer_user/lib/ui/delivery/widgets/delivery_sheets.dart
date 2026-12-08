@@ -187,7 +187,10 @@ class ReportDeliveryIssueSheet extends HookConsumerWidget {
 }
 
 class AssignRiderSheet extends HookConsumerWidget {
-  const AssignRiderSheet({super.key, required this.onAssign, this.embedded = false, this.buyerName, this.requirePackingPhoto = false, this.hasPackingPhoto = false, this.packingTile, this.addressHeldByCleer = false, this.pickupPrefill, this.sellerName, this.canPayThroughCleer = true});
+  const AssignRiderSheet({super.key, required this.onAssign, this.embedded = false, this.buyerName, this.requirePackingPhoto = false, this.hasPackingPhoto = false, this.packingTile, this.addressHeldByCleer = false, this.pickupPrefill, this.sellerName, this.canPayThroughCleer = true, this.heldDelivery = 0});
+  /// Delivery money the buyer already paid on this deal that no courier was booked with. When there is some, the
+  /// rider's fee comes out of it (up to this much) and the seller pays nothing.
+  final double heldDelivery;
   /// Shop staff pay a rider directly: a fee through Cleer would be the owner's money, so the choice isn't offered.
   final bool canPayThroughCleer;
   /// The seller's saved pickup address, filled in for them. The rider's page shows the pickup with a map button.
@@ -208,6 +211,7 @@ class AssignRiderSheet extends HookConsumerWidget {
     final name = useTextEditingController();
     final phone = useTextEditingController();
     final dropoff = useTextEditingController();
+    final dropLandmark = useTextEditingController();
     final pickup = useTextEditingController(text: pickupPrefill ?? '');
     // The saved address arrives after the sheet opens: fill it in unless the seller has started typing.
     useEffect(() { if (pickup.text.isEmpty && (pickupPrefill ?? '').isNotEmpty) pickup.text = pickupPrefill!; return null; }, [pickupPrefill]);
@@ -219,7 +223,10 @@ class AssignRiderSheet extends HookConsumerWidget {
     final riderPhoto = useState<String?>(null);
     final photoBusy = useState(false);
     // Off by default: paying the rider directly needs nothing extra, so the simplest setup works first time.
-    final throughCleer = useState(false);
+    // Unless the buyer already paid for delivery: then the rider is paid from that money, with nothing for the seller to pay.
+    final fromHeld = heldDelivery > 0 && canPayThroughCleer;
+    final throughCleer = useState(fromHeld);
+    useEffect(() { if (fromHeld && phoneType.value == 'SMART') throughCleer.value = true; return null; }, [fromHeld]);
     // The language of the rider's texts and page.
     final lang = useState('en');
     // Riders this seller used before: one tap fills the form. The first is picked for them, as most sellers use one rider.
@@ -242,7 +249,7 @@ class AssignRiderSheet extends HookConsumerWidget {
     final preview = useState(false);
     final busy = useState(false);
     final error = useState<String?>(null);
-    useListenable(name); useListenable(phone); useListenable(fee); useListenable(pickup);
+    useListenable(name); useListenable(phone); useListenable(fee); useListenable(pickup); useListenable(dropoff);
     final feeAmount = double.tryParse(fee.text.replaceAll(RegExp(r'[,\s₦]'), ''));
     final feeOk = !throughCleer.value || (feeAmount != null && feeAmount >= 100 && accepted.value);
     // Say what is missing instead of leaving a silent, greyed-out button.
@@ -250,7 +257,10 @@ class AssignRiderSheet extends HookConsumerWidget {
         : phone.text.replaceAll(RegExp(r'\D'), '').length < 10 ? tr.riderNeedsPhone
         : !mobileNumberOk(phone.text) ? tr.riderPhoneInvalid
         : pickup.text.trim().length < 5 ? tr.riderNeedsPickup
+        // The rider has to know where to go: when Cleer doesn't hold the buyer's address, the seller gives it.
+        : !addressHeldByCleer && dropoff.text.trim().length < 5 ? tr.riderNeedsDropoff
         : throughCleer.value && (feeAmount == null || feeAmount < 100) ? tr.riderNeedsFee
+        : throughCleer.value && fromHeld && feeAmount! > heldDelivery ? tr.riderFeeOverHeld(naira(heldDelivery))
         : !feeOk ? tr.riderNeedsAcceptance
         : requirePackingPhoto && !hasPackingPhoto ? tr.shipNeedsPackingPhoto
         : null;
@@ -274,9 +284,11 @@ class AssignRiderSheet extends HookConsumerWidget {
           suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.outline)),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.outline)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.secondary, width: 1.5)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.brandDeep, width: 1.5)),
         );
-    final feeHelp = !canPayThroughCleer ? tr.staffRiderPayDirectly : phoneType.value != 'SMART' ? tr.riderFeeBasicPhone : throughCleer.value ? tr.riderFeeThroughCleer : tr.riderFeeDirect;
+    final feeHelp = !canPayThroughCleer ? tr.staffRiderPayDirectly
+        : fromHeld ? (phoneType.value != 'SMART' || !throughCleer.value ? tr.riderFeeHeldDirect(naira(heldDelivery)) : tr.riderFeeFromHeld(naira(heldDelivery)))
+        : phoneType.value != 'SMART' ? tr.riderFeeBasicPhone : throughCleer.value ? tr.riderFeeThroughCleer : tr.riderFeeDirect;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!embedded) ...[
         Text(tr.yourRider, style: context.typo.titleLarge),
@@ -342,14 +354,17 @@ class AssignRiderSheet extends HookConsumerWidget {
       // 2. Pickup: where the rider collects it. Cleer gives them the buyer's address once they have the parcel.
       _RiderCard(title: tr.riderCardPickup, helper: addressHeldByCleer ? tr.riderGetsAddressShort : null, children: [
         TextField(key: const ValueKey('rider-pickup'), controller: pickup, textCapitalization: TextCapitalization.sentences, maxLines: 2, minLines: 1,
-            decoration: filled(tr.riderPickupAddress, prefix: const Padding(padding: EdgeInsets.only(left: 12, right: 8), child: PhosphorIcon(PhosphorIconsFill.mapPin, size: 18, color: AppColors.blue700)))),
+            decoration: filled(tr.riderPickupAddress, prefix: const Padding(padding: EdgeInsets.only(left: 12, right: 8), child: PhosphorIcon(PhosphorIconsFill.mapPin, size: 18, color: AppColors.brandDeep)))),
         _RiderToggleRow(
           icon: pickupHere.value ? PhosphorIconsFill.checkCircle : PhosphorIconsBold.navigationArrow,
           text: tr.riderPickupHereShort,
           on: pickupHere.value,
           onTap: busy.value ? null : () => pickupHere.value = !pickupHere.value,
         ),
-        if (!addressHeldByCleer) TextField(controller: dropoff, decoration: filled(tr.deliveryAddressOptional)),
+        if (!addressHeldByCleer) ...[
+          TextField(key: const ValueKey('rider-dropoff'), controller: dropoff, textCapitalization: TextCapitalization.sentences, maxLines: 2, minLines: 1, decoration: filled(tr.riderDropAddress)),
+          TextField(key: const ValueKey('rider-drop-landmark'), controller: dropLandmark, textCapitalization: TextCapitalization.sentences, decoration: filled(tr.riderDropLandmark)),
+        ],
       ]),
       const Gap(12),
       // 3. Fee: paid by hand (the default), or held by Cleer until the item is delivered.
@@ -359,13 +374,13 @@ class AssignRiderSheet extends HookConsumerWidget {
         trailing: !canPayThroughCleer ? null : Row(mainAxisSize: MainAxisSize.min, children: [
           Text(tr.riderFeeSwitch, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
           const Gap(6),
-          Switch.adaptive(key: const ValueKey('rider-fee-through-cleer'), value: throughCleer.value, activeTrackColor: AppColors.green700,
+          Switch.adaptive(key: const ValueKey('rider-fee-through-cleer'), value: throughCleer.value, activeTrackColor: AppColors.brandDeep,
               onChanged: phoneType.value != 'SMART' || busy.value ? null : (v) { throughCleer.value = v; accepted.value = false; }),
         ]),
         children: [
           if (throughCleer.value) ...[
             Row(children: [
-              for (final (i, amt) in const [1000, 1500, 2500, 3500].indexed) ...[
+              for (final (i, amt) in [for (final a in const [1000, 1500, 2500, 3500]) if (!fromHeld || a <= heldDelivery) a].indexed) ...[
                 if (i > 0) const Gap(6),
                 Expanded(child: _RiderPhoneTile(label: naira(amt.toDouble()), selected: feeAmount == amt, compact: true, onTap: busy.value ? null : () { fee.text = '$amt'; accepted.value = false; })),
               ],
@@ -384,7 +399,7 @@ class AssignRiderSheet extends HookConsumerWidget {
               controlAffinity: ListTileControlAffinity.leading,
               value: accepted.value,
               onChanged: feeAmount != null && feeAmount >= 100 ? (v) => accepted.value = v ?? false : null,
-              title: Text(tr.acceptRiderFee(naira(feeAmount ?? 0)), style: context.typo.bodySmall),
+              title: Text(fromHeld ? tr.acceptRiderFeeFromHeld(naira(feeAmount ?? 0)) : tr.acceptRiderFee(naira(feeAmount ?? 0)), style: context.typo.bodySmall),
             ),
           ],
         ],
@@ -427,7 +442,7 @@ class AssignRiderSheet extends HookConsumerWidget {
                   'lang': lang.value,
                   if (riderPhoto.value != null) 'riderPhotoKey': riderPhoto.value,
                   'pickup': {'name': where, 'address': where, if (here['lat'] != null && here['lng'] != null) ...{'lat': here['lat'], 'lng': here['lng']}},
-                  if (!addressHeldByCleer && dropoff.text.isNotEmpty) 'dropoff': {'name': dropoff.text, 'address': dropoff.text},
+                  if (!addressHeldByCleer && dropoff.text.trim().isNotEmpty) 'dropoff': {'name': dropoff.text.trim(), 'address': dropoff.text.trim(), if (dropLandmark.text.trim().isNotEmpty) 'landmark': dropLandmark.text.trim()},
                   if (throughCleer.value) ...{'feeAmount': feeAmount, 'acceptFee': true},
                 });
                 if (!context.mounted) return;
@@ -497,8 +512,8 @@ class _RiderMore extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [
-                Expanded(child: Text(label, style: context.typo.bodySmall.copyWith(fontWeight: FontWeight.w600, color: AppColors.blue700))),
-                PhosphorIcon(open ? PhosphorIconsBold.caretUp : PhosphorIconsBold.caretDown, size: 14, color: AppColors.blue700),
+                Expanded(child: Text(label, style: context.typo.bodySmall.copyWith(fontWeight: FontWeight.w600, color: AppColors.brandDeep))),
+                PhosphorIcon(open ? PhosphorIconsBold.caretUp : PhosphorIconsBold.caretDown, size: 14, color: AppColors.brandDeep),
               ]),
             ),
           ),
@@ -520,8 +535,8 @@ class _RiderChoice extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? AppColors.infoLight : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: selected ? AppColors.secondary : AppColors.border, width: 1.5)),
+          color: selected ? AppColors.brandTint : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: selected ? AppColors.brandDeep : AppColors.border, width: 1.5)),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: onTap,
@@ -530,7 +545,7 @@ class _RiderChoice extends StatelessWidget {
               child: Row(children: [
                 Container(
                   width: 34, height: 34,
-                  decoration: BoxDecoration(color: icon != null ? AppColors.infoLight : AppColors.successLight, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: icon != null ? AppColors.brandTint : AppColors.successLight, shape: BoxShape.circle),
                   alignment: Alignment.center,
                   child: icon != null
                       ? PhosphorIcon(icon!, size: 17, color: AppColors.secondary)
@@ -563,8 +578,8 @@ class _RiderPhoneTile extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? AppColors.infoLight : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: selected ? AppColors.secondary : AppColors.outline, width: selected ? 1.5 : 1)),
+          color: selected ? AppColors.brandTint : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: selected ? AppColors.brandDeep : AppColors.outline, width: selected ? 1.5 : 1)),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: onTap,
@@ -601,9 +616,9 @@ class _RiderToggleRow extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               child: Row(children: [
-                PhosphorIcon(icon, size: 18, color: on ? AppColors.green700 : AppColors.blue700),
+                PhosphorIcon(icon, size: 18, color: on ? AppColors.green700 : AppColors.brandDeep),
                 const Gap(8),
-                Expanded(child: Text(text, style: context.typo.bodySmall.copyWith(fontWeight: FontWeight.w600, color: on ? AppColors.success : AppColors.blue700))),
+                Expanded(child: Text(text, style: context.typo.bodySmall.copyWith(fontWeight: FontWeight.w600, color: on ? AppColors.success : AppColors.brandDeep))),
               ]),
             ),
           ),
@@ -900,10 +915,10 @@ class OverseasTrackingDialog extends HookWidget {
             DropdownButtonFormField<String>(
               initialValue: carrier.value,
               decoration: InputDecoration(labelText: tr.courier),
-              items: const [
-                DropdownMenuItem(value: 'DHL', child: Text('DHL')),
-                DropdownMenuItem(value: 'UPS', child: Text('UPS')),
-                DropdownMenuItem(value: 'FedEx', child: Text('FedEx')),
+              items: [
+                DropdownMenuItem(value: 'DHL', child: Text(tr.dhl)),
+                DropdownMenuItem(value: 'UPS', child: Text(tr.ups)),
+                DropdownMenuItem(value: 'FedEx', child: Text(tr.fedex)),
               ],
               onChanged: busy.value ? null : (value) => carrier.value = value!,
             ),
@@ -945,7 +960,7 @@ class OverseasTrackingDialog extends HookWidget {
                 if (context.mounted) busy.value = false;
               }
             },
-            child: busy.value ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : Text(tr.save),
+            child: busy.value ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2)) : Text(tr.save),
           ),
         ],
       ),

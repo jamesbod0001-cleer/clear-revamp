@@ -2,6 +2,8 @@ import { flagFundingReview as flagLatePayment, flagRejectedFunding } from '../sh
 import { createActivityRecord } from '../shared/activity.utils';
 import { formatCurrency } from '../shared/currency.utils';
 import { settleWithdrawal } from '../shared/referral-money';
+import { findChargebackTransaction, openChargeback as openChargebackCase } from '../shared/chargeback';
+import { payoutSendCost } from '../shared/rules';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../data/resource';
 import { listAll } from '../shared/list-all';
@@ -20,6 +22,14 @@ export async function updatePaymentSuccess(transactionId: string, _agreementId: 
   if (result.late) await flagLatePayment(client, result.agreement, await moneyRecord(client, 'Transaction', transactionId));
 }
 export const flagRejectedCharge = (agreement: any, charge: any, reason: string) => flagRejectedFunding(client, agreement, charge, reason);
+/** The payment and deal a chargeback event is about, or null when it cannot be tied to one (never a guess). */
+export async function findChargebackDeal(data: any, isV3Event: boolean) {
+  const transaction = await findChargebackTransaction(client, data, isV3Event);
+  if (!transaction) return null;
+  const { data: agreement } = await client.models.Agreement.get({ id: transaction.agreementId });
+  return agreement ? { transaction, agreement } : null;
+}
+export const openChargeback = (transaction: any, agreement: any, data: any) => openChargebackCase(client, transaction, agreement, data);
 export const updateTransactionFailed = (id: string) => settleMoneyFailure(client, 'Transaction', id, 'FAILED', undefined, 'FLUTTERWAVE_WEBHOOK');
 export const updateTransactionCancelled = (id: string) => settleMoneyFailure(client, 'Transaction', id, 'CANCELLED', undefined, 'FLUTTERWAVE_WEBHOOK');
 export async function findPayoutByRef(reference: string) {
@@ -56,12 +66,17 @@ export async function updateRefundSuccess(id: string) {
   }
 }
 export const updateRefundFailed = (id: string, reason: string) => settleMoneyFailure(client, 'Refund', id, 'FAILED', reason, 'FLUTTERWAVE_WEBHOOK');
+/**
+ * What a rewards withdrawal may have sent: the amount that left the balance less the bank transfer charge. One sent
+ * before the charge existed went out in full, so that still settles.
+ */
+const referralTransferAmounts = (amount: number) => [Math.round((amount - payoutSendCost(amount)) * 100) / 100, amount];
 export async function settleReferralTransfer(data: any) {
     if (typeof data?.reference !== 'string' || !data.reference.startsWith('REF-')) return false;
     const rows = await listAll((nextToken) => client.models.ReferralWithdrawal.referralWithdrawalByReference({ reference: data.reference }, { nextToken }));
     const w = rows.length === 1 ? rows[0] : null;
     if (!w) return false;
-    if ((w.flutterwaveId && w.flutterwaveId !== data.id) || !Number.isFinite(data.amount) || Math.abs(data.amount - w.amount) > 0.005 || String(data.destination_currency ?? data.currency ?? '').toUpperCase() !== 'NGN') throw new Error('REFERRAL_TRANSFER_MISMATCH');
+    if ((w.flutterwaveId && w.flutterwaveId !== data.id) || !Number.isFinite(data.amount) || !referralTransferAmounts(w.amount).some(sent => Math.abs(data.amount - sent) <= 0.005) || String(data.destination_currency ?? data.currency ?? '').toUpperCase() !== 'NGN') throw new Error('REFERRAL_TRANSFER_MISMATCH');
     const status = String(data.status).toUpperCase();
     if (['SUCCESSFUL', 'SUCCEEDED', 'COMPLETED', 'FAILED'].includes(status)) {
         await settleWithdrawal(client, w, status !== 'FAILED');

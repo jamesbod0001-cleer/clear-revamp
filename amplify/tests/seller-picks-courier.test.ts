@@ -11,7 +11,8 @@ const db = new FakeDb();
 const client = db.client();
 const { handler: deliveryAction } = await import('../functions/delivery-action/handler');
 const { handler: clientWrite } = await import('../functions/client-write/handler');
-const { cancelAction } = await import('../functions/shared/cancel');
+const { cancelAction, cancelOptions } = await import('../functions/shared/cancel');
+const { buyerMayDeclineDelivery } = await import('../functions/shared/delivery-commit');
 const { assertPayable } = await import('../functions/shared/payment-eligibility');
 const { courierPlaceAbroad, openAddress } = await import('../functions/shared/courier-quote');
 
@@ -213,26 +214,48 @@ test('a seller who tapped Accept and then chose delivery is accepted: the buyer 
   assert.ok(Date.parse(a.payBy) > Date.now());
   const told = db.rows('Activity').filter((x: any) => x.userId === 'buyer');
   assert.equal(told.length, 1);
-  assert.match(told[0].heading, /review and pay/);
+  assert.match(told[0].heading, /check the total/);
   await assertPayable(client, a, 'buyer');
 });
 
-test('the courier the seller picked while accepting can’t be removed by the buyer; a later re-price can be declined', async () => {
+test('the buyer can decline the delivery price the seller picked, at no cost, twice; it goes back to the seller each time', async () => {
   await buyerDeal();
   db.seed('Agreement', { ...db.table('Agreement').get('a')!, initiatorRole: 'SENDER', acceptedAt: new Date().toISOString(), recipientAccountNumber: '0123456789', recipientBankCode: '044' });
   const pick = (await call('sellerQuotes', { pickup: shop, weightKg: 1 })).quotes[0];
   await call('sellerChooseDelivery', { quoteToken: pick.quoteToken, pickup: shop, weightKg: 1 });
-  assert.equal(db.table('Agreement').get('a')!.status, 'AWAITING_FUNDING');
-  await assert.rejects(call('selectQuote', { clear: true }, 'buyer'), /SELLER_ACCEPTED_DELIVERY/);
-  // The buyer moves; the seller prices again after accepting: that new price may be declined, and declining sends
-  // delivery back to the seller to choose.
-  await call('setDropoff', { dropoff: { ...home, address: '20 Adeniran Ogunsanya, Surulere' } }, 'buyer');
-  const again = (await call('sellerQuotes', { pickup: shop, weightKg: 1 })).quotes[0];
-  await call('sellerChooseDelivery', { quoteToken: again.quoteToken, pickup: shop, weightKg: 1 });
+  const priced = db.table('Agreement').get('a')!;
+  assert.equal(priced.status, 'AWAITING_FUNDING');
+  // The buyer is told the whole sum, payment fee included, before paying.
+  const told: any = db.rows('Activity').filter((x: any) => x.userId === 'buyer').at(-1);
+  assert.match(told.heading, /check the total/);
+  assert.match(told.supportingText, /Item ₦ ?40,000\.00 \+ delivery ₦ ?2,000\.00 \+ payment fee ₦ ?840\.00 = ₦ ?42,840\.00/);
+  // The seller set this price, so the buyer may say no. Walking away now costs the buyer no trust points.
+  assert.equal((await cancelOptions(client, priced, 'buyer')).cancelTrustPenalty ?? 0, 0);
   await call('selectQuote', { clear: true }, 'buyer');
+  let a = db.table('Agreement').get('a')!;
+  assert.deepEqual([a.deliveryChoice ?? null, a.amount, a.deliveryFee ?? null], [null, 40000, null]);
+  assert.ok(Date.parse(a.payBy) >= Date.now() + 23 * 3_600_000, 'the buyer gets another day');
+  assert.ok(db.rows('Activity').some((x: any) => x.userId === 'seller' && x.heading === 'Buyer declined the delivery price'));
+  // Second price, second decline; a third is refused: pay or cancel.
+  (globalThis as any).__rateCounts = new Map([[`delivery-decline:a#buyer`, 1]]);
+  for (const n of [2, 3]) {
+    const again = (await call('sellerQuotes', { pickup: shop, weightKg: 1 })).quotes[0];
+    await call('sellerChooseDelivery', { quoteToken: again.quoteToken, pickup: shop, weightKg: 1 });
+    if (n === 2) await call('selectQuote', { clear: true }, 'buyer');
+    else await assert.rejects(call('selectQuote', { clear: true }, 'buyer'), /DECLINE_LIMIT/);
+  }
+  delete (globalThis as any).__rateCounts;
+  a = db.table('Agreement').get('a')!;
+  assert.ok(a.deliveryFee > 0, 'the third price stays on the deal');
+});
+
+test('a seller delivering themselves at no charge leaves the buyer nothing to decline', async () => {
+  await buyerDeal();
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, initiatorRole: 'SENDER', acceptedAt: new Date().toISOString(), recipientAccountNumber: '0123456789', recipientBankCode: '044' });
+  await call('sellerChooseDelivery', { self: true });
   const a = db.table('Agreement').get('a')!;
-  assert.equal(a.deliveryChoice ?? null, null);
-  assert.equal(a.amount, 40000);
+  assert.equal(buyerMayDeclineDelivery(a), false);
+  assert.equal((await call('get', {}, 'buyer')).courierRemovable ?? false, false);
 });
 
 test('a seller who sends their own rider after paid courier delivery is cancelled sees the address; a buyer’s rider does not reveal it', async () => {

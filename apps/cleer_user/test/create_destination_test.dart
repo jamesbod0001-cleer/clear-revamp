@@ -94,7 +94,7 @@ void main() {
     expect(find.text('Where abroad is it going?'), findsOneWidget);
     expect(find.text('Postcode'), findsNothing, reason: 'asked once the country is known to use one');
     // How the money moves is three short lines, the same for every choice.
-    expect(find.text('You pay. Cleer holds it.'), findsOneWidget);
+    expect(find.text('You pay. It is held safely.'), findsOneWidget);
     expect(find.text('Import duty is paid by the receiver on arrival.'), findsOneWidget, reason: 'said once');
     expect(_form(tester).dropoff, isNull, reason: 'no address yet');
 

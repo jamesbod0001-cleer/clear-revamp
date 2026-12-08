@@ -107,7 +107,7 @@ export function checkStatic(field: string, args: Row, callerId: string): string 
     if (field === 'createAgreement') {
         if (Object.keys(input).some(field => field === 'collaboratorPayoutPlan' || field === 'bookingReminderStage' || field === 'bookingNoShowPercent' || field === 'bookingLateCancelAccepted' || field === 'storefrontStockReserved' || field === 'storefrontStockRestoredAt' || field === 'storefrontReservedItems' || PROPOSAL_FIELDS.includes(field))) return 'SERVER_FIELDS_ONLY';
         if (input.storefrontListingId != null || input.storefrontQuantity != null || input.bookingStartsAt != null || input.retainerMonth != null) return 'SERVER_FIELDS_ONLY';
-        if (input.serviceKind || input.deliveryParentAgreementId || input.deliveryShipmentId || input.activeDisputeId || input.pendingDispute) return 'SERVER_FIELDS_ONLY';
+        if (input.serviceKind || input.deliveryParentAgreementId || input.deliveryShipmentId || input.riderFeeSource || input.deliveryRiderFeeId || input.activeDisputeId || input.pendingDispute) return 'SERVER_FIELDS_ONLY';
         if (input.status !== 'DRAFT') return 'MUST_START_AS_DRAFT';
         return input.initiatorId === callerId ? null : 'INITIATOR_MUST_BE_CALLER';
     }

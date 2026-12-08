@@ -12,7 +12,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
 /// v6 · F8 Terms & policies list, plain-English reader, Data & privacy.
-const _muted = AppColors.grey600, _div = AppColors.surfaceSoft, _link = AppColors.blue700;
+const _muted = AppColors.grey600, _div = AppColors.surfaceSoft, _link = AppColors.brandDeep;
 
 Widget _group(String head, List<Widget> rows) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(2, 0, 2, 8), child: Text(head.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .7, color: AppColors.grey500))),
@@ -105,7 +105,7 @@ class PrivacyScreen extends HookConsumerWidget {
     final busy = useState(false);
     bool pref(String k, bool d) => (prefs.value?[k] as bool?) ?? d;
     Widget toggle(String k, bool d) => Switch.adaptive(
-        value: pref(k, d), activeTrackColor: AppColors.green700,
+        value: pref(k, d), activeTrackColor: AppColors.brandDeep,
         onChanged: prefs.hasValue ? (v) async { try { await setPrivacyPref(ref, k, v); } catch (e) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))); } } : null);
     const grey = AppColors.grayComponent, greyFg = AppColors.grey800, ok = AppColors.successLight, okFg = AppColors.success;
     Text tag(String t, [Color c = _muted]) => Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c));
@@ -129,7 +129,7 @@ class PrivacyScreen extends HookConsumerWidget {
         ]),
         _group(tr.yourData, [
           _row(PhosphorIconsBold.downloadSimple, tr.downloadMyData, exportState.value == null ? tr.transactionsChatsAndIdRecordsNdpa : tr.requestedWeLlEmailYouWithin,
-              trailing: busy.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : tag(exportState.value == null ? tr.request : tr.requested, exportState.value == null ? _link : okFg),
+              trailing: busy.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2)) : tag(exportState.value == null ? tr.request : tr.requested, exportState.value == null ? _link : okFg),
               onTap: exportState.value != null || busy.value ? null : () async {
                 busy.value = true;
                 try { final r = await requestDataExport(ref); exportState.value = r['status'] as String? ?? 'REQUESTED'; }

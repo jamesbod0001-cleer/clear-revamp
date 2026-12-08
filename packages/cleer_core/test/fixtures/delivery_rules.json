@@ -68,6 +68,7 @@
     "setDropoff",
     "setMeetup",
     "setPickup",
+    "setRiderDropoff",
     "setRiderPickup",
     "shareRiderLink"
   ],
@@ -248,6 +249,7 @@
       "paidCourierOptions",
       "quotes",
       "reportIssue",
+      "setRiderDropoff",
       "setRiderPickup",
       "shareRiderLink"
     ],
@@ -265,6 +267,7 @@
       "paidCourierOptions",
       "quotes",
       "reportIssue",
+      "setRiderDropoff",
       "setRiderPickup",
       "shareRiderLink"
     ],
@@ -279,6 +282,7 @@
       "paidCourierOptions",
       "quotes",
       "reportIssue",
+      "setRiderDropoff",
       "shareRiderLink"
     ],
     "RIDER/PICKED_UP/BUYER": [
@@ -293,6 +297,7 @@
       "paidCourierOptions",
       "quotes",
       "reportIssue",
+      "setRiderDropoff",
       "shareRiderLink"
     ],
     "RIDER/IN_TRANSIT/BUYER": [
@@ -316,6 +321,7 @@
       "paidCourierOptions",
       "quotes",
       "reportIssue",
+      "setRiderDropoff",
       "shareRiderLink"
     ],
     "RIDER/OUT_FOR_DELIVERY/BUYER": [
@@ -356,7 +362,8 @@
     "RIDER/ISSUE/SELLER": [
       "paidCourierOptions",
       "quotes",
-      "reportIssue"
+      "reportIssue",
+      "setRiderDropoff"
     ],
     "RIDER/ISSUE/BUYER": [
       "buyerConfirm",

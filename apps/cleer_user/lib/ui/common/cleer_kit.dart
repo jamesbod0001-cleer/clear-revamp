@@ -17,7 +17,7 @@ enum KitTone { info, good, warn, bad, neutral }
       KitTone.neutral => (bg: AppColors.grayComponent, fg: AppColors.grey800, bd: AppColors.outline, icon: AppColors.grey600),
     };
 
-/// Pill choice: navy when selected, white with a grey outline otherwise.
+/// Pill choice: mint tint with a green outline when selected, white with a soft outline otherwise.
 class KitChip extends StatelessWidget {
   const KitChip({super.key, required this.label, required this.selected, required this.onTap, this.icon, this.badge});
   final String label;
@@ -28,13 +28,13 @@ class KitChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : AppColors.grey800;
+    final fg = selected ? AppColors.brandDeep : AppColors.grey800;
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? AppColors.secondary : Colors.white,
-        shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.secondary : AppColors.outline)),
+        color: selected ? AppColors.brandTint : Colors.white,
+        shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.brandDeep : AppColors.outline, width: selected ? 1.5 : 1)),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: onTap,
@@ -43,13 +43,13 @@ class KitChip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 11),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon != null) ...[PhosphorIcon(icon!, size: 12, color: fg), const Gap(5)],
-              Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.2, color: fg)),
+              Text(label, style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w700 : FontWeight.w600, height: 1.2, color: fg)),
               if (badge != null && badge!.isNotEmpty) ...[
                 const Gap(6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(color: selected ? AppColors.primary : AppColors.error, borderRadius: BorderRadius.circular(10)),
-                  child: Text(badge!, style: context.typo.labelSmall.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? AppColors.green1000 : Colors.white)),
+                  decoration: BoxDecoration(color: selected ? AppColors.brandDeep : AppColors.error, borderRadius: BorderRadius.circular(10)),
+                  child: Text(badge!, style: context.typo.labelSmall.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
                 ),
               ],
             ]),
@@ -95,12 +95,12 @@ class KitSegments<T> extends StatelessWidget {
                       height: 30,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        if (icon != null) ...[PhosphorIcon(icon, size: 15, color: v == value ? AppColors.secondary : AppColors.grey600), const Gap(5)],
+                        if (icon != null) ...[PhosphorIcon(icon, size: 15, color: v == value ? AppColors.brandDeep : AppColors.grey600), const Gap(5)],
                         Flexible(
                           child: Text(label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: context.typo.labelMedium.copyWith(fontSize: 12, letterSpacing: 0, color: v == value ? AppColors.secondary : AppColors.grey600, fontWeight: FontWeight.w600)),
+                              style: context.typo.labelMedium.copyWith(fontSize: 12, letterSpacing: 0, color: v == value ? AppColors.brandDeep : AppColors.grey600, fontWeight: v == value ? FontWeight.w700 : FontWeight.w600)),
                         ),
                       ]),
                     ),
@@ -130,7 +130,7 @@ class KitCard extends StatelessWidget {
 
 /// Rounded square holding an icon.
 class KitIconBox extends StatelessWidget {
-  const KitIconBox(this.icon, {super.key, this.bg = AppColors.infoLight, this.fg = AppColors.secondary, this.size = 40});
+  const KitIconBox(this.icon, {super.key, this.bg = AppColors.brandTint, this.fg = AppColors.brandDeep, this.size = 40});
   final IconData icon;
   final Color bg, fg;
   final double size;
@@ -140,6 +140,36 @@ class KitIconBox extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(size * .28)),
         child: Center(child: PhosphorIcon(icon, size: size * .5, color: fg)),
+      );
+}
+
+/// The head of a page that states one thing: an icon tile, the statement, and a line or two under it, centred.
+/// [caution] is the amber tile the design uses for something the person must decide about.
+class KitPageHead extends StatelessWidget {
+  const KitPageHead({super.key, required this.icon, required this.title, required this.body, this.caution = true});
+  final IconData icon;
+  final String title, body;
+  final bool caution;
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(color: caution ? AppColors.amberTint : AppColors.brandTint, borderRadius: BorderRadius.circular(20)),
+            child: Center(child: PhosphorIcon(icon, size: 32, color: caution ? AppColors.amberText : AppColors.secondary)),
+          ),
+          const Gap(14),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Text(title, textAlign: TextAlign.center, style: context.typo.titleLarge.copyWith(fontSize: 22, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.secondary)),
+          ),
+          const Gap(8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Text(body, textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grey800)),
+          ),
+        ],
       );
 }
 
@@ -157,10 +187,10 @@ class KitOptionTile extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: Colors.white,
+          color: selected ? AppColors.brandTint : Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: selected ? AppColors.secondary : AppColors.outline, width: selected ? 2 : 1),
+            side: BorderSide(color: selected ? AppColors.brandDeep : AppColors.outline, width: selected ? 2 : 1),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
@@ -168,7 +198,7 @@ class KitOptionTile extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Row(children: [
-                PhosphorIcon(icon, size: 22, color: selected ? AppColors.secondary : AppColors.grey600),
+                PhosphorIcon(icon, size: 22, color: selected ? AppColors.brandDeep : AppColors.grey600),
                 const Gap(10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -176,7 +206,7 @@ class KitOptionTile extends StatelessWidget {
                     if (subtitle != null) Text(subtitle!, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
                   ]),
                 ),
-                if (trailing != null) trailing! else if (selected) PhosphorIcon(PhosphorIconsFill.checkCircle, size: 18, color: AppColors.secondary),
+                if (trailing != null) trailing! else if (selected) PhosphorIcon(PhosphorIconsFill.checkCircle, size: 18, color: AppColors.brandDeep),
               ]),
             ),
           ),
@@ -230,6 +260,120 @@ class KitBanner extends StatelessWidget {
   }
 }
 
+/// A tinted note with an icon and no outline: navy on the brand tint by default, amber for a caution.
+class KitNote extends StatelessWidget {
+  const KitNote({super.key, required this.text, this.icon, this.caution = false});
+  final String text;
+  final IconData? icon;
+  final bool caution;
+  @override
+  Widget build(BuildContext context) {
+    final fg = caution ? AppColors.amberText : AppColors.secondary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(color: caution ? AppColors.amberTint : AppColors.brandTint, borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PhosphorIcon(icon ?? (caution ? PhosphorIconsFill.warning : PhosphorIconsFill.info), size: 18, color: fg),
+        const Gap(10),
+        Expanded(child: Text(text, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.45, fontWeight: FontWeight.w400, color: fg))),
+      ]),
+    );
+  }
+}
+
+/// Numbered steps under one heading, in one card.
+class KitSteps extends StatelessWidget {
+  const KitSteps({super.key, required this.heading, required this.steps, this.stepKeyPrefix});
+  final String heading;
+
+  /// Each step's title and the line under it.
+  final List<(String, String)> steps;
+
+  /// When set, step n carries the key `<prefix>-n`.
+  final String? stepKeyPrefix;
+  @override
+  Widget build(BuildContext context) => KitCard(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(heading, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+          for (final (i, (title, body)) in steps.indexed)
+            Padding(
+              key: stepKeyPrefix == null ? null : Key('$stepKeyPrefix-${i + 1}'),
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
+                  child: Text('${i + 1}', style: context.typo.bodySmall.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                ),
+                const Gap(12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: context.typo.labelMedium.copyWith(fontSize: 14, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                    Text(body, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.grey700)),
+                  ]),
+                ),
+              ]),
+            ),
+        ]),
+      );
+}
+
+/// One line of a [KitFacts] card: what it is on the left, its value on the right.
+class KitFact {
+  const KitFact(this.label, this.value, {this.highlight = false, this.goodValue = false});
+  final String label, value;
+
+  /// The whole line in green and bold: the one the screen is about.
+  final bool highlight;
+
+  /// Only the value in green.
+  final bool goodValue;
+}
+
+/// Facts in one card, label left and value right.
+class KitFacts extends StatelessWidget {
+  const KitFacts({super.key, required this.facts, this.fontSize = 14});
+  final List<KitFact> facts;
+  final double fontSize;
+  @override
+  Widget build(BuildContext context) => KitCard(
+        child: Column(children: [
+          for (final (i, f) in facts.indexed) ...[
+            if (i > 0) const Gap(8),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Text(
+                  f.label,
+                  style: context.typo.bodySmall.copyWith(
+                    fontSize: fontSize,
+                    height: 1.45,
+                    fontWeight: f.highlight ? FontWeight.w600 : FontWeight.w400,
+                    color: f.highlight ? AppColors.success : AppColors.grey600,
+                  ),
+                ),
+              ),
+              const Gap(12),
+              Flexible(
+                child: Text(
+                  f.value,
+                  textAlign: TextAlign.end,
+                  style: context.typo.bodySmall.copyWith(
+                    fontSize: fontSize,
+                    height: 1.45,
+                    fontWeight: FontWeight.w600,
+                    color: f.highlight || f.goodValue ? AppColors.success : AppColors.grey1000,
+                  ),
+                ),
+              ),
+            ]),
+          ],
+        ]),
+      );
+}
+
 /// "Add packing photo" style proof tile: outlined until done, then green with a tick.
 class KitProofTile extends StatelessWidget {
   const KitProofTile({super.key, required this.icon, required this.title, required this.subtitle, required this.done, required this.onTap, this.busy = false});
@@ -250,7 +394,7 @@ class KitProofTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(children: [
                 if (busy)
-                  const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2))
+                  const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2))
                 else
                   PhosphorIcon(done ? PhosphorIconsFill.checkCircle : icon, size: 20, color: done ? AppColors.green700 : AppColors.secondary),
                 const Gap(10),
@@ -383,11 +527,12 @@ class KitSwitchRow extends StatelessWidget {
             if (subtitle != null) Text(subtitle!, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
           ]),
         ),
-        Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: AppColors.green700),
+        Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: AppColors.brandDeep),
       ]);
 }
 
-/// Mint primary button used at the bottom of prototype flows; grey when not ready.
+/// Mint primary button used at the bottom of prototype flows; soft green-grey when not ready.
+/// [navy] is kept for callers but no longer changes the colour: every main button is mint (7 Dec 2026).
 /// While busy it is the same grey with a dark spinner: the theme's mint spinner cannot be seen on grey.
 class KitPrimaryButton extends StatelessWidget {
   const KitPrimaryButton({super.key, required this.label, required this.onPressed, this.busy = false, this.icon, this.navy = false});
@@ -401,9 +546,9 @@ class KitPrimaryButton extends StatelessWidget {
         height: 52,
         child: FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: navy ? AppColors.secondary : AppColors.primary,
-            foregroundColor: navy ? Colors.white : AppColors.green1000,
-            disabledBackgroundColor: AppColors.grey200,
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.secondary,
+            disabledBackgroundColor: AppColors.cFFE4E7EC,
             disabledForegroundColor: AppColors.grey600,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),

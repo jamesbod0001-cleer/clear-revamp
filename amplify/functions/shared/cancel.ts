@@ -8,7 +8,9 @@ import { fail, isParticipant } from './auth.utils';
 import { formatCurrency } from './currency.utils';
 import { loadNonDeliveryDays, pausedDeadline, dealStates, type NonDeliveryDay } from './non-delivery-days';
 import { buyerChargesOf } from './delivery-charges';
-import { RULES, refundBreakdown, refundGatewayFee, deliverySpentOf, itemAmountOf, type CancelReason } from './rules';
+import { RULES, refundBreakdown, refundGatewayFee, deliverySpentOf, deliveryFeeOf, itemAmountOf, type CancelReason } from './rules';
+import { buyerMayDeclineDelivery } from './delivery-commit';
+import { feeShares } from './level-perks';
 import { feeBackCredited } from './promo-use';
 import { updateAgreementIfStatus } from './conditional-update';
 import { listAll } from './list-all';
@@ -192,7 +194,7 @@ export async function cancelOptions(client: any, a: any, sub: string) {
   return {
     status: a.status, isBuyer: buyer, paid, shipped,
     // Points the canceller loses if they cancel now (accepted by the other side, not yet funded).
-    cancelTrustPenalty: a.status === 'AWAITING_FUNDING' ? CANCEL_AFTER_ACCEPT_PENALTY : 0,
+    cancelTrustPenalty: a.status === 'AWAITING_FUNDING' && !freeToWalkAway(a, sub) ? CANCEL_AFTER_ACCEPT_PENALTY : 0,
     lateBookingCancelled: isLateBookingSettlement(a),
     autoReleaseBlocked: !!a.autoReleaseBlocked, inspectionWindowSec: a.inspectionWindowSec ?? null,
     // instant cancel: anything before payment; legacy pay-first before the seller accepted
@@ -287,14 +289,14 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
         ].map(unchanged)] });
         if (!moved) fail('CHANGED', 'This booking changed. Open it again before you cancel.');
         await notify(client, otherParty(a, sub), a, 'Booking cancelled', sellerCancelled
-          ? 'The seller cancelled. Your full payment, including the payment fee, will be refunded.'
+          ? 'The seller cancelled. Your payment will be refunded. The payment fee isn’t refundable.'
           : 'The buyer cancelled close to the booking time. Cleer will process the agreed 30% booking deposit.', 'PAYMENT');
         return { ok: true, reason: o.cancelNowReason };
       }
       const r = o.cancelNowReason as CancelReason;
       await finalizeCancel(client, a, r, sub);
       // Cancelling an agreement the other side has accepted, before it is funded, costs the canceller points.
-      if (a.status === 'AWAITING_FUNDING') await applyTrustChange(client, sub, { points: -CANCEL_AFTER_ACCEPT_PENALTY, heading: CANCEL_AFTER_ACCEPT_HEADING, entityId: a.id });
+      if (a.status === 'AWAITING_FUNDING' && !freeToWalkAway(a, sub)) await applyTrustChange(client, sub, { points: -CANCEL_AFTER_ACCEPT_PENALTY, heading: CANCEL_AFTER_ACCEPT_HEADING, entityId: a.id });
       await notify(client, otherParty(a, sub), a, 'Agreement cancelled', reason ? `Cancelled: “${reason}”.` : 'The other side cancelled before any work started.');
       return { ok: true, reason: r, refund: r === 'BUYER_BEFORE_ACCEPT' ? o.refundPreview.BUYER_BEFORE_ACCEPT : null };
     }
@@ -345,7 +347,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
     case 'cancelNoDelivery': {
       if (!o.canNoDelivery) fail('NOT_ALLOWED', o.noDeliveryFrom ? `You can cancel for non-delivery from ${new Date(o.noDeliveryFrom).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' })}.` : 'Not available for this agreement.');
       await finalizeCancel(client, a, 'SELLER_NO_DELIVERY', sub);
-      await notify(client, sellerOf(a), a, 'Cancelled: not delivered', `The buyer cancelled because nothing was sent by the delivery date. The ${RULES.fees.gatewayRate * 100}% payment fee will be taken from your next payout.`);
+      await notify(client, sellerOf(a), a, 'Cancelled: not delivered', 'The buyer cancelled because nothing was sent by the delivery date. They are refunded, and you are not paid for this deal.');
       return { ok: true, refund: o.refundPreview.SELLER_NO_DELIVERY };
     }
 
@@ -523,6 +525,19 @@ function assertPaymentLinkAcceptanceWindow(a: any) {
 export function needsDeliveryChoice(a: any) {
   return !!a.deliveryDropoff && !a.deliveryChoice && !a.deliveryFeeState && !a.storefrontListingId && !a.paymentLinkId;
 }
+/**
+ * The buyer never agreed to this total: the seller set the delivery price (or has still to set it again after the
+ * buyer declined one). Walking away before paying costs the buyer nothing. The seller's own cancel is unchanged.
+ */
+export function freeToWalkAway(a: any, sub: string) {
+  return buyerOf(a) === sub && !!a.acceptedAt && (buyerMayDeclineDelivery(a) || needsDeliveryChoice(a));
+}
+/** What the buyer will be charged: the deal (item plus delivery) plus their share of the payment fee. */
+function buyerTotalLine(a: any) {
+  const total = Number(a.amount ?? 0), delivery = deliveryFeeOf(a), fee = feeShares(total, a.feeBearer, a.feeWaived).buyer;
+  const parts = [`Item ${naira(a, itemAmountOf(a))}`, ...(delivery > 0 ? [`delivery ${naira(a, delivery)}`] : []), ...(fee > 0 ? [`payment fee ${naira(a, fee)}`] : [])];
+  return parts.length > 1 ? `${parts.join(' + ')} = ${naira(a, Math.round((total + fee) * 100) / 100)}` : naira(a, total);
+}
 const payWindowMs = (a: any) => a.goodsDestination === 'shippedAbroad' ? RULES.international.payAfterAcceptMs : C.payAfterAcceptMs;
 /** The delivery part of the "seller accepted" message: what was chosen, never where it goes. */
 function deliveryLine(a: any) {
@@ -545,7 +560,7 @@ export async function finishAcceptanceAfterDeliveryChoice(client: any, a: any, s
   if (a.initiatorRole !== 'SENDER' || a.status !== 'AWAITING_RECIPIENT' || !a.acceptedAt || a.recipientId !== sellerId) return false;
   if (a.disbursementType !== 'ONE_TIME') return false;
   if (!await updateAgreementIfStatus(client, { id: a.id, status: 'AWAITING_FUNDING', payBy: iso(Date.now() + payWindowMs(a)), lastUpdatedBy: sellerId }, 'AWAITING_RECIPIENT')) return false;
-  await notify(client, buyerOf(a), a, 'Seller accepted · review and pay', `${deliveryLine(a)}Pay ${naira(a)} within ${payWindowMs(a) / 3_600_000} hours to lock it in.`, 'PAYMENT');
+  await notify(client, buyerOf(a), a, 'Seller accepted · check the total', `${deliveryLine(a)}${buyerTotalLine(a)}. Agree and pay within ${payWindowMs(a) / 3_600_000} hours${buyerMayDeclineDelivery(a) ? ', or decline the delivery price at no cost' : ''}.`, 'PAYMENT');
   return true;
 }
 
@@ -557,7 +572,7 @@ export async function markAcceptedAwaitingPayment(client: any, a: any, sellerId:
   const payBy = iso(Date.now() + payWindowMs(a));
   // Conditional: a buyer cancelling at the same moment must not be overwritten by the acceptance.
   if (!await updateAgreementIfStatus(client, { id: a.id, status: 'AWAITING_FUNDING', acceptedAt: iso(), payBy, lastUpdatedBy: sellerId }, 'AWAITING_RECIPIENT')) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
-  await notify(client, buyerOf(a), a, 'Seller accepted · review and pay', `${deliveryLine(a)}Pay ${naira(a)} within ${payWindowMs(a) / 3_600_000} hours to lock it in. Your money stays held by Cleer until you confirm delivery.`, 'PAYMENT');
+  await notify(client, buyerOf(a), a, 'Seller accepted · review and pay', `${deliveryLine(a)}${buyerTotalLine(a)}. Pay within ${payWindowMs(a) / 3_600_000} hours to lock it in. Your money stays held safely until you confirm delivery.`, 'PAYMENT');
   return true;
 }
 
@@ -641,7 +656,7 @@ export async function sweepCancellations(client: any) {
       }
       if (!a.noDeliveryNotifiedAt && a.deliverBy && now >= await noDeliveryStart(client, a) && !(await isShipped(client, a))) {
         await client.models.Agreement.update({ id: a.id, noDeliveryNotifiedAt: iso(), lastUpdatedBy: sys });
-        await notify(client, buyerOf(a), a, 'Seller hasn’t delivered', 'You can now cancel and get a full refund, including the payment fee. Open the agreement to cancel.', 'PAYMENT');
+        await notify(client, buyerOf(a), a, 'Seller hasn’t delivered', 'You can now cancel and get your money back. The payment fee isn’t refundable. Open the agreement to cancel.', 'PAYMENT');
         await notify(client, sellerOf(a), a, 'Delivery overdue', 'The buyer can now cancel for non-delivery. If you’ve sent it, add tracking now.');
       }
     } catch (error) { console.warn('NO_DELIVERY_CHECK_RETRY', a.id, (error as Error).name); } // one unreadable deal must not stop the rest
@@ -676,12 +691,20 @@ const CLAIM_RECOVERY = /* GraphQL */ `mutation ClaimFeeRecovery($input: UpdateFe
   updateFeeRecovery(input: $input, condition: $condition) { id }
 }`;
 
-/** Bind each debt to one payout entity. Its retries reuse the deduction; other milestones cannot. */
+/**
+ * No debts (owner, 8 Dec 2026): nothing owed from an earlier deal is taken from a payout any more, so an OPEN row is
+ * never claimed here. Old OPEN rows stay as history until staff write them off (admin `debt.writeOff`).
+ * Two things are still taken:
+ *  - a courier's extra charge on THIS deal that staff put on the seller (`DCH-…`, a re-weigh or a wasted trip): it is
+ *    settled from this deal's own payout, never from another deal's;
+ *  - the retry case: a deduction this same payout already claimed is applied again when that payout is retried, so a
+ *    retry cannot pay the seller more than its first attempt recorded.
+ */
 export async function applyFeeRecoveries(client: any, sellerId: string | null | undefined, payoutAgreementId: string, grossAmount: number, payoutEntityId: string) {
   if (!sellerId) return { deduct: 0, ids: [] as string[] };
   const data = await listAll<any>((nextToken) => client.models.FeeRecovery.feeRecoveriesBySeller({ sellerId }, { limit: 200, nextToken }));
-  // Reapply this entity's existing claims first, even if an eventually consistent index still shows OPEN.
-  const mine = data.filter((r: any) => r.status === 'OPEN' || (r.status === 'RECOVERED' && r.recoveredOnPayoutId === payoutEntityId))
+  const ownCharge = (r: any) => r.status === 'OPEN' && r.agreementId === payoutAgreementId && String(r.id).startsWith('DCH-');
+  const mine = data.filter((r: any) => ownCharge(r) || (r.status === 'RECOVERED' && r.recoveredOnPayoutId === payoutEntityId))
     .sort((a: any, b: any) => Number(b.recoveredOnPayoutId === payoutEntityId) - Number(a.recoveredOnPayoutId === payoutEntityId));
   let deduct = 0; const ids: string[] = [];
   const cap = Math.max(0, grossAmount - 100); // always leave something to pay out
@@ -729,7 +752,7 @@ export async function applyFeeRecoveries(client: any, sellerId: string | null | 
   return { deduct: Math.round(deduct * 100) / 100, ids };
 }
 
-/** Who asked decides who carries the fee: buyer's choice → MUTUAL (fee kept); seller's request → SELLER_CANCEL (buyer made whole, fee recovered from seller). */
+/** Who asked is kept for the label and for trust points. The money is the same either way: the payment fee and courier money already spent stay out of the refund, and nobody owes anything afterwards. */
 export const agreedCancelReason = (a: any): CancelReason => (a.cancelRequestedById && a.cancelRequestedById === sellerOf(a) ? 'SELLER_CANCEL' : 'MUTUAL');
 
 let dayCache: { at: number; days: NonDeliveryDay[] } | null = null;

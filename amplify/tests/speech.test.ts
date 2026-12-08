@@ -62,3 +62,21 @@ test('one steady sound with no speech never reaches the model', async () => {
   assert.equal(await transcribeSpeech(clip, { sub: 'u' }, async () => { called = true; return 'The first is the fact'; }, allow), '');
   assert.equal(called, false);
 });
+
+test('live words while speaking: one call, their own limits, and never an error', async () => {
+  const { previewSpeech } = await import('../functions/shared/speech');
+  let calls = 0;
+  const model = async (_w: Buffer, prompt: string) => { calls++; assert.equal(prompt, SPEECH_PROMPTS[0]); return ' "I need a wig" '; };
+  assert.equal(await previewSpeech(wav(), { sub: 'u' }, model, allow), 'I need a wig');
+  assert.equal(calls, 1, 'a preview is one transcription, not the two-wording check');
+  const used: string[] = [];
+  await previewSpeech(wav(), { sub: 'u' }, model, async name => { used.push(name); return true; });
+  assert.deepEqual(used, ['speechPreviewUser', 'speechPreviewAll'], 'previews never use up the search allowance');
+  assert.equal(await previewSpeech(wav(), { sub: 'u' }, model, async name => name !== 'speechPreviewUser'), '');
+  assert.equal(await previewSpeech(wav(), { ip: '1.2.3.4' }, model, async name => name !== 'speechPreviewIp'), '');
+  assert.equal(await previewSpeech(wav(), {}, model, allow), '', 'signed out with no IP');
+  assert.equal(await previewSpeech(wav(), { sub: 'u' }, model, async name => name !== 'speechPreviewAll'), '');
+  assert.equal(await previewSpeech(wav(20000, false), { sub: 'u' }, model, allow), '', 'silence');
+  assert.equal(await previewSpeech('not audio', { sub: 'u' }, model, allow), '');
+  assert.equal(await previewSpeech(wav(), { sub: 'u' }, async () => { throw new Error('down'); }, allow), '');
+});

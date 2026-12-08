@@ -6,6 +6,7 @@ import 'package:cleer/ui/support/view_model/support_chat_view_model.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show runGrowth;
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -125,8 +126,8 @@ class AvaButton extends HookConsumerWidget {
           FloatingActionButton.small(
             heroTag: 'ava',
             tooltip: tr.askAva,
-            backgroundColor: context.color.secondary,
-            foregroundColor: context.color.primary,
+            backgroundColor: context.color.primary,
+            foregroundColor: context.color.secondary,
             onPressed: () {
               resetIdle();
               ref.read(avaContextProvider.notifier).set(avaContextFor(uri));
@@ -141,13 +142,13 @@ class AvaButton extends HookConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: context.color.secondary,
+                  color: AppColors.brandTint,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   l10n.keepChatting,
                   style: context.typo.labelSmall.copyWith(
-                    color: context.color.primary,
+                    color: AppColors.brandDeep,
                   ),
                 ),
               ),

@@ -1,9 +1,11 @@
+import 'package:cleer/ui/common/money_move_gate.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
+import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_ui/generated/assets.gen.dart' as ui_assets;
 import 'package:cleer_core/models/agreement/agreement.dart';
@@ -30,10 +32,33 @@ import 'package:cleer/ui/payment_orchestrator/widgets/steps/pay_with_ussd_step.d
 import 'package:cleer/ui/payment_orchestrator/widgets/steps/payment_not_secured_step.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class PaymentOrchestratorView extends ConsumerWidget {
+/// The name of the payment page when it is opened on top of a deal (the deal's "Pay" button).
+const payOverDealRouteName = 'pay-over-deal';
+
+/// Leaves the payment page for [location]. Opened from a deal, the payment page sits on top of that deal page, so
+/// going to the same deal changed nothing and the payment page stayed up: it is closed first.
+void leavePayment(BuildContext context, String location, {Object? extra}) {
+  final router = GoRouter.of(context);
+  if (ModalRoute.of(context)?.settings.name == payOverDealRouteName) Navigator.of(context).pop();
+  router.go(location, extra: extra);
+}
+
+/// The payment page. On a phone set to ask again before money moves, it opens behind the second check.
+class PaymentOrchestratorView extends StatelessWidget {
   const PaymentOrchestratorView({super.key, required this.agreement});
+
+  final Agreement agreement;
+
+  @override
+  Widget build(BuildContext context) =>
+      MoneyMoveGate(reason: tr.moneyCheckPayReason, child: _PaymentPage(agreement: agreement));
+}
+
+class _PaymentPage extends ConsumerWidget {
+  const _PaymentPage({required this.agreement});
 
   final Agreement agreement;
 
@@ -47,7 +72,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
         if (next.value?.agreement.status == .cancelled ||
             next.value?.agreement.status == .rejected) {
           // Nothing is left to pay on a cancelled or declined deal, so leave the payment page for Home.
-          HomeRoute().go(context);
+          leavePayment(context, HomeRoute().location);
         }
         if (next.value?.agreement.initiatorRole == .sender &&
             next.value?.agreement.status == .awaitingRecipient) {
@@ -70,7 +95,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
       paymentOrchestratorViewModelProvider(agreement.id!),
     );
     if (state.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
     if (state.hasError) {
       return Scaffold(
@@ -132,14 +157,15 @@ class PaymentOrchestratorView extends ConsumerWidget {
                     ),
                     const SizedBox(height: 24),
                     FilledButton(
-                      onPressed: () => AgreementDetailsRoute(
-                        id: confirmed.id!,
-                        $extra: confirmed,
-                      ).go(context),
+                      onPressed: () {
+                        // The deal page underneath still holds the unpaid deal: have it read the paid one.
+                        ref.invalidate(agreementDetailsProvider(confirmed.id!));
+                        leavePayment(context, AgreementDetailsRoute(id: confirmed.id!).location, extra: confirmed);
+                      },
                       child: Text(tr.viewDeal),
                     ),
                     TextButton(
-                      onPressed: () => HomeRoute().go(context),
+                      onPressed: () => leavePayment(context, HomeRoute().location),
                       child: Text(l10n.home),
                     ),
                   ],
@@ -175,7 +201,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
         canPop: false,
         child: Material(
           color: context.color.background,
-          child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+          child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         ),
       );
     }
@@ -205,7 +231,7 @@ class PaymentOrchestratorView extends ConsumerWidget {
                         : context.typo.bodySmall.copyWith(color: context.color.grey600),
                   ),
                   loading: () =>
-                      const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                      const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                   error: (_, _) => TextButton(
                     onPressed: () => ref.invalidate(paymentEnvironmentProvider),
                     child: Text(tr.payModeCheckFailed),
@@ -397,7 +423,7 @@ class _OrchestratorFooter extends ConsumerWidget {
           ),
           // Cancelling happens in one place, the deal screen, with its rules and warnings.
           TextButton(
-            onPressed: () => AgreementDetailsRoute(id: agreementId).go(context),
+            onPressed: () => leavePayment(context, AgreementDetailsRoute(id: agreementId).location),
             child: Text(tr.viewDeal),
           ),
         ] else if (step == PaymentOrchestratorStep.waitingForConfirmation) ...[
@@ -418,7 +444,7 @@ class _OrchestratorFooter extends ConsumerWidget {
             onPressed: () => viewModel.changePaymentMethod(),
           ),
           TextButton(
-            onPressed: () => AgreementDetailsRoute(id: agreementId).go(context),
+            onPressed: () => leavePayment(context, AgreementDetailsRoute(id: agreementId).location),
             child: Text(tr.viewDeal),
           ),
         ] else ...[
@@ -448,7 +474,7 @@ class _OrchestratorFooter extends ConsumerWidget {
           ],
           Material(
             borderRadius: BorderRadius.circular(Dimens.radius.r8),
-            color: context.color.infoLight,
+            color: AppColors.brandTint,
             child: Padding(
               padding: EdgeInsets.all(Dimens.padding.p12),
               child: Row(

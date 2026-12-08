@@ -1,18 +1,22 @@
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'dart:ui' as ui;
 
+import 'package:cleer/domain/providers/account_recovery_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart'
     show abroadSignupProvider;
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/auth/create_password/widgets/password_validation_checklist.dart';
 import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
+import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
 import 'package:cleer/ui/kyc/widgets/pick_selfie.dart'
     if (dart.library.js_interop) 'package:cleer/ui/kyc/widgets/pick_selfie_web.dart';
 import 'package:cleer_api/cleer_api.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -27,11 +31,12 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
 enum _Step { intro, enter, selfie, submitting, found, blocked }
 
-enum _Block { dup, noMatch, notMe, review, other }
+enum _Block { dup, ownDup, recovered, noMatch, notMe, review, underage, other }
 
 /// NIN or BVN + selfie → tier NIN. Used as sign-up step 4 (/signup/verify_id)
 /// and from Profile (/profile/verify_id).
@@ -64,6 +69,9 @@ class VerifyIdentityScreen extends HookConsumerWidget {
     final block = useState(
       initialResult == null ? null : _blockFor(initialResult!),
     );
+    final recovering = useState(false);
+    final recoveredPhone = useState<String?>(null);
+    final recoveredWithPassword = useState(true);
     final nin = useTextEditingController();
     final consent = useState(false);
     final idType = useState('NIN');
@@ -191,6 +199,10 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                   }
                 : reEnter,
           )
+        : step.value == _Step.found ||
+              (step.value == _Step.blocked && (block.value == _Block.review || block.value == _Block.recovered))
+        // A finished check has nothing to go back to.
+        ? const SizedBox.shrink()
         : Row(
             children: [
               AppBackButton(
@@ -199,40 +211,114 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                     ? null
                     : reEnter,
               ),
+              if (step.value != _Step.blocked) ...[
+                const Gap(8),
+                Text(
+                  tr.verifyIdLabel,
+                  style: context.typo.titleMedium.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.secondary,
+                  ),
+                ),
+              ],
             ],
           );
 
+    final verifiedPhone =
+        ref
+                .watch(authUseCaseProvider)
+                .value
+                ?.currentUserAuthIdentity
+                ?.isPhoneVerified ==
+            true
+        ? user?.phoneNumber
+        : null;
+    void changeIdType(String v) {
+      idType.value = v;
+      nin.clear();
+      consent.value = false;
+    }
+
+    final toSelfie = nin.text.length == 11 && consent.value
+        ? () => step.value = _Step.selfie
+        : null;
+    // From Profile: one page to enter the number, as designed. Someone already verified sees their level instead.
+    Future<void> logInToOther() async {
+      await ref.read(authUseCaseProvider.notifier).signOut();
+      if (context.mounted) LoginRoute().go(context);
+    }
+
+    // Moving the older account onto this number is offered only where the server has it switched on. Asked when
+    // the button is tapped, so the page itself needs nothing from the network.
+    Future<bool> canRecover() async {
+      try {
+        return (await ref.read(paymentConfigurationProvider.future))['numberRecoveryEnabled'] == true;
+      } catch (_) {
+        return false;
+      }
+    }
+    Future<void> recover(String password) async {
+      if (recovering.value) return;
+      recovering.value = true;
+      try {
+        final out = await ref.read(accountRecoveryProvider)(password);
+        if (!context.mounted) return;
+        recoveredPhone.value = '${out['maskedPhone'] ?? ''}';
+        recoveredWithPassword.value = out['passwordSet'] == true;
+        block.value = _Block.recovered;
+      } catch (e) {
+        if (!context.mounted) return;
+        // Anything the page cannot do itself goes to a person: the account is never left half-moved.
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      } finally {
+        if (context.mounted) recovering.value = false;
+      }
+    }
+
+    Future<void> confirmRecover() async {
+      // The new password is chosen here, so no reset code has to reach an old email or a number we cannot text.
+      final password = await showDialog<String>(
+        context: context,
+        builder: (_) => _RecoverDialog(phone: _fmtPhone(user?.phoneNumber)),
+      );
+      if (password != null) await recover(password);
+    }
+
+    final entry = _EnterFromProfile(
+      limit: limit.value,
+      idName: idName,
+      source: source,
+      isBvn: isBvn,
+      nin: nin,
+      consent: consent.value,
+      onIdType: changeIdType,
+      onConsent: (v) => consent.value = v,
+      onContinue: toSelfie,
+    );
+
     final body = switch (step.value) {
-      _Step.intro => _Intro(
+      _Step.intro when verified => _Intro(
         limit: limit.value,
         verified: verified,
         user: user,
         onStart: () => step.value = _Step.enter,
       ),
+      _Step.intro when limit.isLoading => const Center(
+        child: CircularProgressIndicator(color: AppColors.brandDeep),
+      ),
+      _Step.intro => entry,
+      _Step.enter when !signup => entry,
       _Step.enter => _Enter(
         idName: idName,
         source: source,
         isBvn: isBvn,
         nin: nin,
         consent: consent.value,
-        phone:
-            ref
-                    .watch(authUseCaseProvider)
-                    .value
-                    ?.currentUserAuthIdentity
-                    ?.isPhoneVerified ==
-                true
-            ? user?.phoneNumber
-            : null,
-        onIdType: (v) {
-          idType.value = v;
-          nin.clear();
-          consent.value = false;
-        },
+        phone: verifiedPhone,
+        onIdType: changeIdType,
         onConsent: (v) => consent.value = v,
-        onContinue: nin.text.length == 11 && consent.value
-            ? () => step.value = _Step.selfie
-            : null,
+        onContinue: toSelfie,
       ),
       _Step.selfie || _Step.submitting => _Selfie(
         idName: idName,
@@ -248,11 +334,54 @@ class VerifyIdentityScreen extends HookConsumerWidget {
         idName: idName,
         source: source,
         nin: nin.text,
-        phone: user?.phoneNumber,
+        signup: signup,
         onYes: done,
         onNotMe: () {
           block.value = _Block.notMe;
           step.value = _Step.blocked;
+        },
+      ),
+      _Step.blocked when block.value == _Block.review => _Review(
+        r: result.value,
+        idName: idName,
+        cleerName: '${user?.firstName ?? ''} ${user?.lastName ?? ''}'.trim(),
+        currentLimit: limit.value?.limit,
+        onDone: done,
+        onSupport: () => HelpSupportRoute().push(context),
+      ),
+      _Step.blocked when block.value == _Block.ownDup => _OwnDuplicate(
+        r: result.value!,
+        busy: recovering.value,
+        // On the same number the old account can no longer be reached by logging in, so it is recovered instead.
+        onLogin: () async {
+          if (result.value!.otherAccountSameNumber && await canRecover()) {
+            await confirmRecover();
+          } else {
+            await logInToOther();
+          }
+        },
+        onLostNumber: result.value!.otherAccountSameNumber
+            ? null
+            : () async {
+                if (await canRecover()) {
+                  await confirmRecover();
+                } else if (context.mounted) {
+                  HelpSupportRoute().push(context);
+                }
+              },
+      ),
+      _Step.blocked when block.value == _Block.recovered => _Recovered(
+        phone: recoveredPhone.value ?? '',
+        passwordSet: recoveredWithPassword.value,
+        onContinue: () async {
+          await ref.read(authUseCaseProvider.notifier).signOut();
+          if (!context.mounted) return;
+          // With the password already set they log in; only if that step failed do they reset it with a code.
+          if (recoveredWithPassword.value) {
+            LoginRoute().go(context);
+          } else {
+            ForgotPasswordRoute().go(context);
+          }
         },
       ),
       _Step.blocked => _Blocked(
@@ -266,10 +395,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
           step.value = _Step.selfie;
         },
         onContinue: done,
-        onLogin: () async {
-          await ref.read(authUseCaseProvider.notifier).signOut();
-          if (context.mounted) LoginRoute().go(context);
-        },
+        onLogin: logInToOther,
         onSupport: () => HelpSupportRoute().push(context),
       ),
     };
@@ -294,7 +420,9 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                     phoneNumber: user?.phoneNumber ?? '',
                     redirectTo: redirectTo,
                   ).go(context),
-                  child: Text(tr.kycVerifyLater),
+                  child: Text(limit.value?.idRequired == true
+                      ? tr.kycVerifyLaterRequired
+                      : tr.kycVerifyLaterBelow(naira(limit.value?.limit ?? CleerRules.limitPhone))),
                 ),
               if (signup) const Gap(12),
             ],
@@ -308,12 +436,14 @@ class VerifyIdentityScreen extends HookConsumerWidget {
 _Block _blockFor(IdentityResult r) => switch (r.status) {
   IdentityStatus.manualReview => _Block.review,
   _ => switch (r.reason) {
-    'NIN_IN_USE' || 'BVN_IN_USE' || 'IDENTITY_IN_USE' => _Block.dup,
+    // Shown to be the ID's holder (the server sends the other account only then): their own second account.
+    'NIN_IN_USE' || 'BVN_IN_USE' || 'IDENTITY_IN_USE' => r.ownsOtherAccount ? _Block.ownDup : _Block.dup,
     'FACE_MISMATCH' ||
     'LIVENESS_FAILED' ||
     'FACE_NOT_DETECTED' ||
     'MULTIPLE_FACES' => _Block.noMatch,
     'NIN_NOT_FOUND' || 'BVN_NOT_FOUND' => _Block.notMe,
+    'UNDERAGE' => _Block.underage,
     _ => _Block.other,
   },
 };
@@ -488,7 +618,7 @@ class _Enter extends StatelessWidget {
                             TextSpan(
                               text: tr.privacy,
                               style: TextStyle(
-                                color: context.color.blue700,
+                                color: AppColors.brandDeep,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -576,9 +706,181 @@ class _Enter extends StatelessWidget {
   }
 }
 
+/// Profile → Verify ID. One page: which ID, its number, what Cleer does with it and what it unlocks.
+class _EnterFromProfile extends StatelessWidget {
+  const _EnterFromProfile({
+    required this.limit,
+    required this.idName,
+    required this.source,
+    required this.isBvn,
+    required this.nin,
+    required this.consent,
+    required this.onIdType,
+    required this.onConsent,
+    required this.onContinue,
+  });
+  /// What the server allows this account now and after the check; the shared rules stand in until it answers.
+  final AccountLimit? limit;
+  final String idName, source;
+  final bool isBvn, consent;
+  final TextEditingController nin;
+  final ValueChanged<String> onIdType;
+  final ValueChanged<bool> onConsent;
+  final VoidCallback? onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final phoneOnly = limit?.tier == KycTier.phone ? limit : null;
+    final raised = naira(phoneOnly?.nextLimit ?? CleerRules.limitId);
+    final now = naira(phoneOnly?.limit ?? CleerRules.limitPhone);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              _Title(
+                isBvn ? tr.verifyWithNinOrBvn : tr.verifyYourNIN,
+                isBvn ? tr.idBvnLead(raised) : tr.idNinLead(raised),
+              ),
+              const Gap(16),
+              _IdTypeSwitch(
+                isBvn: isBvn,
+                onChanged: onIdType,
+                showSource: false,
+              ),
+              const Gap(16),
+              Text(
+                isBvn
+                    ? tr.bankVerificationNumberBvn
+                    : tr.nationalIdentificationNumberNin,
+                style: context.typo.labelMedium.copyWith(
+                  color: context.color.grey800,
+                ),
+              ),
+              const Gap(6),
+              TextField(
+                key: const Key('id-number'),
+                controller: nin,
+                keyboardType: TextInputType.number,
+                maxLength: 11,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  hintText: '000 0000 0000',
+                  counterText: '',
+                ),
+                style: context.typo.titleMedium.copyWith(letterSpacing: 2),
+              ),
+              const Gap(6),
+              Text(
+                isBvn ? tr.donTKnowItDial565 : tr.donTKnowItDial346,
+                style: context.typo.bodySmall.copyWith(
+                  color: context.color.grey500,
+                ),
+              ),
+              const Gap(12),
+              KitNote(
+                key: const Key('id-privacy-note'),
+                text: isBvn ? tr.idBvnNote : tr.idNinNote,
+                icon: PhosphorIconsFill.lockSimple,
+              ),
+              const Gap(12),
+              // The law asks for this agreement before the register is checked, so it stays although the design
+              // does not draw it.
+              InkWell(
+                key: const Key('id-consent'),
+                onTap: () => onConsent(!consent),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    PhosphorIcon(
+                      consent
+                          ? PhosphorIconsFill.checkSquare
+                          : PhosphorIconsRegular.square,
+                      size: 20,
+                      color: consent
+                          ? context.color.secondary
+                          : context.color.grey500,
+                    ),
+                    const Gap(10),
+                    Expanded(
+                      child: Text(
+                        tr.iAgreeThatCleerCanCheck(idName, source),
+                        style: context.typo.bodySmall.copyWith(
+                          color: context.color.grey800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Gap(14),
+              if (isBvn) ...[
+                KitSteps(
+                  heading: tr.idWhatHappensNext,
+                  stepKeyPrefix: 'id-next',
+                  steps: [
+                    (tr.idNext1, tr.idNext1Body(idName)),
+                    (tr.idNext2, tr.idNext2Body(idName)),
+                    (tr.idNext3, tr.idNext3Body),
+                  ],
+                ),
+                const Gap(12),
+                Text(
+                  tr.idBvnFallback,
+                  style: context.typo.bodySmall.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.grey600,
+                  ),
+                ),
+              ] else
+                // What each level allows, from the same figures the server enforces.
+                KitFacts(
+                  key: const Key('id-limit-ladder'),
+                  fontSize: 13,
+                  facts: [
+                    KitFact(tr.idLadderNow, now),
+                    KitFact(tr.idLadderAfterId, raised, highlight: true),
+                    KitFact(
+                      tr.idLadderBusiness,
+                      naira(CleerRules.limitBusiness),
+                    ),
+                  ],
+                ),
+              const Gap(16),
+            ],
+          ),
+        ),
+        PrimaryButton(onPressed: onContinue, child: Text(tr.continueText)),
+        if (onContinue == null) ...[
+          const Gap(6),
+          Center(
+            child: Text(
+              tr.enterYour11DigitsAndTick,
+              style: context.typo.bodySmall.copyWith(
+                color: context.color.grey500,
+              ),
+            ),
+          ),
+        ],
+        const Gap(14),
+      ],
+    );
+  }
+}
+
 class _IdTypeSwitch extends StatelessWidget {
-  const _IdTypeSwitch({required this.isBvn, required this.onChanged});
+  const _IdTypeSwitch({
+    required this.isBvn,
+    required this.onChanged,
+    this.showSource = true,
+  });
   final bool isBvn;
+
+  /// Whether each choice says where the number comes from underneath.
+  final bool showSource;
   final ValueChanged<String> onChanged;
   @override
   Widget build(BuildContext context) {
@@ -611,13 +913,14 @@ class _IdTypeSwitch extends StatelessWidget {
                     color: on ? context.color.secondary : context.color.grey600,
                   ),
                 ),
-                Text(
-                  sub,
-                  style: context.typo.labelSmall.copyWith(
-                    fontSize: 10,
-                    color: context.color.grey600,
+                if (showSource)
+                  Text(
+                    sub,
+                    style: context.typo.labelSmall.copyWith(
+                      fontSize: 10,
+                      color: context.color.grey600,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -674,34 +977,9 @@ class _Selfie extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Title(tr.quickSelfie, tr.weCompareItWithYourIdPhoto(idName)),
-              const Gap(16),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: context.color.infoLight,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.light_mode_outlined,
-                        color: context.color.primaryBlue,
-                      ),
-                      const Gap(10),
-                      Expanded(
-                        child: Text(
-                          selfie == null
-                              ? tr.selfieCaptureGuide
-                              : tr.selfieReviewGuide,
-                          style: context.typo.bodySmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              _Title(
+                tr.takeASelfie,
+                selfie == null ? tr.selfieCaptureGuide : tr.selfieReviewGuide,
               ),
               const Gap(20),
               Center(
@@ -714,7 +992,7 @@ class _Selfie extends StatelessWidget {
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(24),
-                      color: context.color.infoLight,
+                      color: AppColors.brandTint,
                       border: Border.all(color: ring, width: 4),
                     ),
                     child: selfie == null
@@ -760,7 +1038,7 @@ class _Selfie extends StatelessWidget {
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
+                          child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2),
                         )
                       : Text(error == null ? tr.checkItsReallyMe : tr.tryAgain),
                 ),
@@ -794,19 +1072,20 @@ class _Selfie extends StatelessWidget {
   }
 }
 
+/// The check passed: whose name the account now carries and the new limit.
 class _Found extends StatelessWidget {
   const _Found({
     required this.r,
     required this.idName,
     required this.source,
     required this.nin,
-    required this.phone,
+    required this.signup,
     required this.onYes,
     required this.onNotMe,
   });
   final IdentityResult r;
   final String idName, source, nin;
-  final String? phone;
+  final bool signup;
   final VoidCallback onYes, onNotMe;
 
   @override
@@ -814,122 +1093,64 @@ class _Found extends StatelessWidget {
     final name = '${r.legalFirstName ?? ''} ${r.legalLastName ?? ''}'
         .trim()
         .toUpperCase();
-    final initials = name
-        .split(' ')
-        .where((w) => w.isNotEmpty)
-        .take(2)
-        .map((w) => w[0])
-        .join();
-    final last3 = nin.length >= 3 ? nin.substring(nin.length - 3) : nin;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Title(tr.isThisYou, tr.weFoundThisRecordWith(source)),
+        const Spacer(),
+        PhosphorIcon(
+          PhosphorIconsFill.sealCheck,
+          size: 72,
+          color: AppColors.success,
+        ),
         const Gap(16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: context.color.secondary,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 64,
-                height: 76,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: context.color.primaryBlueLight,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  initials,
-                  style: context.typo.titleLarge.copyWith(
-                    color: context.color.secondary,
-                  ),
-                ),
-              ),
-              const Gap(14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr.legalNameLabel,
-                      style: context.typo.labelSmall.copyWith(
-                        color: context.color.blue300,
-                        letterSpacing: .6,
-                      ),
-                    ),
-                    const Gap(3),
-                    Text(
-                      name,
-                      style: context.typo.titleMedium.copyWith(
-                        color: context.color.white,
-                      ),
-                    ),
-                    const Gap(3),
-                    Row(
-                      children: [
-                        PhosphorIcon(
-                          PhosphorIconsFill.sealCheck,
-                          size: 12,
-                          color: context.color.primary,
-                        ),
-                        const Gap(4),
-                        Expanded(
-                          child: Text(
-                            tr.idMatchedTo(idName, last3, _fmtPhone(phone)),
-                            style: context.typo.bodySmall.copyWith(
-                              color: context.color.blue200,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        Text(
+          tr.idVerifiedTitle(idName),
+          textAlign: TextAlign.center,
+          style: context.typo.headlineSmall.copyWith(
+            fontSize: 24,
+            height: 1.4,
+            fontWeight: FontWeight.w600,
+            color: AppColors.secondary,
           ),
         ),
-        const Gap(12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.cFFFBF6EF,
-            border: Border.all(color: AppColors.warningLight),
-            borderRadius: BorderRadius.circular(12),
+        const Gap(8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 300),
+          child: Text(
+            tr.idVerifiedBody,
+            textAlign: TextAlign.center,
+            style: context.typo.bodyMedium.copyWith(
+              fontSize: 14,
+              height: 1.5,
+              fontWeight: FontWeight.w500,
+              color: AppColors.grey800,
+            ),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              PhosphorIcon(
-                PhosphorIconsFill.lockKey,
-                size: 16,
-                color: context.color.warning,
-              ),
-              const Gap(10),
-              Expanded(
-                child: Text(
-                  tr.thisBecomesYourNameOnCleer,
-                  style: context.typo.bodySmall.copyWith(
-                    color: context.color.warning,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        ),
+        const Gap(20),
+        KitFacts(
+          key: const Key('id-result-facts'),
+          facts: [
+            if (name.isNotEmpty) KitFact(tr.idLegalNameFrom(idName), name),
+            KitFact(
+              tr.idAccountLimit,
+              naira(CleerRules.limitId),
+              goodValue: true,
+            ),
+          ],
         ),
         const Spacer(),
-        PrimaryButton(onPressed: onYes, child: Text(tr.yesThatsMe)),
+        PrimaryButton(
+          onPressed: onYes,
+          child: Text(signup ? tr.continueText : tr.done),
+        ),
+        // The record is already set, so this opens a report rather than another try.
         Center(
           child: TextButton(
             onPressed: onNotMe,
             child: Text(
               tr.thisIsntMe,
               style: context.typo.titleSmall.copyWith(
-                color: context.color.blue700,
+                color: AppColors.brandDeep,
               ),
             ),
           ),
@@ -938,6 +1159,216 @@ class _Found extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A person is checking the details by hand: what did not match, and what the account can do meanwhile.
+class _Review extends StatelessWidget {
+  const _Review({
+    required this.r,
+    required this.idName,
+    required this.cleerName,
+    required this.currentLimit,
+    required this.onDone,
+    required this.onSupport,
+  });
+  final IdentityResult? r;
+  final String idName, cleerName;
+  final num? currentLimit;
+  final VoidCallback onDone, onSupport;
+
+  @override
+  Widget build(BuildContext context) {
+    final nameOnId = '${r?.legalFirstName ?? ''} ${r?.legalLastName ?? ''}'
+        .trim()
+        .toUpperCase();
+    final reason = r?.reason;
+    final text = context.typo.bodyMedium.copyWith(
+      fontSize: 14,
+      height: 1.5,
+      fontWeight: FontWeight.w500,
+      color: AppColors.grey800,
+    );
+    final facts = [
+      if (nameOnId.isNotEmpty) KitFact(tr.idReviewNameOnId(idName), nameOnId),
+      if (cleerName.isNotEmpty) KitFact(tr.idReviewNameOnCleer, cleerName),
+      if (currentLimit != null) KitFact(tr.idReviewLimit, naira(currentLimit!)),
+    ];
+    return Column(
+      children: [
+        const Spacer(),
+        PhosphorIcon(
+          PhosphorIconsFill.hourglassMedium,
+          size: 72,
+          color: AppColors.brand,
+        ),
+        const Gap(16),
+        Text(
+          tr.underReview,
+          textAlign: TextAlign.center,
+          style: context.typo.headlineSmall.copyWith(
+            fontSize: 24,
+            height: 1.4,
+            fontWeight: FontWeight.w600,
+            color: AppColors.secondary,
+          ),
+        ),
+        const Gap(8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 310),
+          child: Column(
+            children: [
+              if (reason != null) ...[
+                Text(
+                  identityReasonText(reason),
+                  textAlign: TextAlign.center,
+                  style: text,
+                ),
+                const Gap(6),
+              ],
+              Text(
+                tr.idReviewNotify,
+                textAlign: TextAlign.center,
+                style: text,
+              ),
+            ],
+          ),
+        ),
+        if (facts.isNotEmpty) ...[
+          const Gap(20),
+          KitFacts(key: const Key('id-review-facts'), facts: facts),
+        ],
+        const Gap(12),
+        KitNote(text: tr.idReviewSafe, icon: PhosphorIconsFill.lockSimple),
+        const Spacer(),
+        PrimaryButton(onPressed: onDone, child: Text(tr.done)),
+        Center(
+          child: TextButton(
+            onPressed: onSupport,
+            child: Text(
+              tr.contactSupport,
+              style: TextStyle(
+                color: AppColors.brandDeep,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        const Gap(12),
+      ],
+    );
+  }
+}
+
+/// "You already have a Cleer account": for someone whose selfie matched an ID another account is verified with.
+/// The other account is theirs, so they may see its masked number and when it opened.
+class _OwnDuplicate extends StatelessWidget {
+  const _OwnDuplicate({required this.r, required this.busy, required this.onLogin, required this.onLostNumber});
+  final IdentityResult r;
+  final bool busy;
+  final VoidCallback onLogin;
+  /// Null when the other account is on this same number: there is no other number to have lost.
+  final VoidCallback? onLostNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = r.otherAccountPhone ?? '';
+    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final since = r.otherAccountSince;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Spacer(),
+        KitPageHead(
+          icon: PhosphorIconsDuotone.users,
+          title: tr.idDupTitle,
+          body: tr.idDupBody(digits.length >= 4 ? digits.substring(digits.length - 4) : digits),
+        ),
+        const Gap(18),
+        KitFacts(
+          key: const Key('id-dup-facts'),
+          fontSize: 13,
+          facts: [
+            KitFact(tr.idDupOtherAccount, phone),
+            if (since != null) KitFact(tr.idDupOpened, DateFormat.yMMMM().format(since)),
+          ],
+        ),
+        const Gap(18),
+        KitNote(key: const Key('id-dup-note'), text: tr.idDupNothingLost, icon: PhosphorIconsFill.lockSimple),
+        const Spacer(),
+        KitPrimaryButton(key: const Key('id-dup-login'), label: tr.idDupLogin, busy: busy, onPressed: onLogin),
+        if (onLostNumber != null)
+          SizedBox(
+            height: 48,
+            child: TextButton(
+              key: const Key('id-dup-lost-number'),
+              onPressed: busy ? null : onLostNumber,
+              child: Text(tr.idDupLostNumber, style: const TextStyle(fontSize: 16, color: AppColors.brandDeep, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        const Gap(12),
+      ],
+    );
+  }
+}
+
+/// "Move your account to this number?": says what will happen and takes the password the older account will have.
+/// Pops with that password, or null when the person backs out.
+class _RecoverDialog extends HookWidget {
+  const _RecoverDialog({required this.phone});
+  final String phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final password = useTextEditingController();
+    final valid = useState(false);
+    return AlertDialog(
+      key: const Key('id-recover-confirm'),
+      title: Text(tr.idRecoverTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr.idRecoverBodyPassword(phone)),
+            const Gap(16),
+            CustomTextFormField(key: const Key('id-recover-password'), controller: password, labelText: tr.idRecoverPasswordLabel, isPassword: true),
+            const Gap(12),
+            PasswordValidationChecklist(passwordController: password, isPasswordValid: (ok) => valid.value = ok),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
+        FilledButton(
+          key: const Key('id-recover-yes'),
+          onPressed: valid.value ? () => Navigator.pop(context, password.text) : null,
+          child: Text(tr.idRecoverYes),
+        ),
+      ],
+    );
+  }
+}
+
+/// After the older account has been moved onto this number: one thing left to do, which is to set a password for it.
+class _Recovered extends StatelessWidget {
+  const _Recovered({required this.phone, required this.passwordSet, required this.onContinue});
+  final String phone;
+  final bool passwordSet;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Spacer(),
+          KitPageHead(icon: PhosphorIconsFill.sealCheck, caution: false, title: tr.idRecoveredTitle, body: passwordSet ? tr.idRecoveredBodyLogin(phone) : tr.idRecoveredBody(phone)),
+          const Gap(18),
+          KitNote(key: const Key('id-recovered-note'), text: tr.idRecoveredNote(CleerRules.passwordResetReleaseWait.inHours), icon: PhosphorIconsFill.lockSimple),
+          const Spacer(),
+          KitPrimaryButton(key: const Key('id-recovered-continue'), label: passwordSet ? tr.idRecoveredLogIn : tr.idRecoveredSetPassword, onPressed: onContinue),
+          const Gap(12),
+        ],
+      );
 }
 
 class _Blocked extends StatelessWidget {
@@ -971,9 +1402,10 @@ class _Blocked extends StatelessWidget {
       secondary,
       onSecondary,
     ) = switch (kind) {
-      _Block.dup => (
+      // The last two have pages of their own (_OwnDuplicate, _Recovered) and never reach this one.
+      _Block.dup || _Block.ownDup || _Block.recovered => (
         PhosphorIconsFill.userSwitch,
-        c.infoLight,
+        AppColors.brandTint,
         c.secondary,
         tr.thisIdAlreadyHasAnAccount(idName),
         tr.onePersonOneCleerAccount,
@@ -986,16 +1418,16 @@ class _Blocked extends StatelessWidget {
         PhosphorIconsFill.xCircle,
         c.errorLight,
         c.error,
-        tr.weCouldntVerifyYou,
+        tr.idSelfieNoMatchTitle,
         switch (r?.reason) {
           'MULTIPLE_FACES' => tr.kycSelfieMultipleFaces,
           'FACE_NOT_DETECTED' => tr.kycSelfieNoFace,
           'LIVENESS_FAILED' => tr.kycSelfieLiveness,
-          _ => tr.theSelfieDidntMatchYourIdPhoto(idName),
+          _ => tr.idSelfieNoMatchBody,
         },
         tr.tryAgain,
         onRetrySelfie,
-        tr.chatWithSupport,
+        tr.contactSupport,
         onSupport,
       ),
       // Once the ID is verified the name is set; entering the number again only returns the same record.
@@ -1025,13 +1457,25 @@ class _Blocked extends StatelessWidget {
       ),
       _Block.review => (
         PhosphorIconsDuotone.hourglass,
-        c.infoLight,
+        AppColors.brandTint,
         c.secondary,
         tr.weReReviewingIt,
         tr.aCleerAgentWillCheckYour,
         tr.continueText,
         onContinue,
         tr.chatWithSupport,
+        onSupport,
+      ),
+      // Nothing to try again: the date of birth comes from the register and only the register can change it.
+      _Block.underage => (
+        PhosphorIconsFill.handPalm,
+        c.grayComponent,
+        c.grey800,
+        tr.idUnderageTitle,
+        tr.idUnderageBody(idName),
+        tr.close,
+        onContinue,
+        tr.idUnderageWrongDob,
         onSupport,
       ),
       _Block.other => (
@@ -1071,12 +1515,24 @@ class _Blocked extends StatelessWidget {
             style: context.typo.bodyMedium.copyWith(color: c.grey600),
           ),
         ),
-        if (left != null && !verified && kind != _Block.review && kind != _Block.dup) ...[
+        if (left != null && !verified && kind != _Block.review && kind != _Block.dup && kind != _Block.underage) ...[
           const Gap(8),
           Text(
             tr.attemptsLeftToday('$left'),
             style: context.typo.bodySmall.copyWith(color: c.grey500),
           ),
+        ],
+        if (kind == _Block.underage) ...[
+          const Gap(20),
+          KitNote(
+            key: const Key('id-underage-note'),
+            text: idName == tr.idTypeBvn ? tr.idUnderageNoteBvn : tr.idUnderageNoteNin,
+          ),
+        ],
+        // A failed match changes nothing on the account; say so before they try again.
+        if (kind == _Block.noMatch) ...[
+          const Gap(20),
+          KitNote(key: const Key('id-nothing-changed'), text: tr.idNothingChanged, icon: PhosphorIconsFill.lockSimple),
         ],
         const Spacer(),
         SizedBox(
@@ -1084,8 +1540,8 @@ class _Blocked extends StatelessWidget {
           height: 52,
           child: FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: c.secondary,
-              foregroundColor: c.white,
+              backgroundColor: c.primary,
+              foregroundColor: c.secondary,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -1098,7 +1554,7 @@ class _Blocked extends StatelessWidget {
           onPressed: onSecondary,
           child: Text(
             secondary,
-            style: TextStyle(color: c.blue700, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppColors.brandDeep, fontWeight: FontWeight.w600),
           ),
         ),
         const Gap(12),
@@ -1125,7 +1581,7 @@ class _Intro extends StatelessWidget {
     children: [
       Text(tr.verifyYourId, style: context.typo.headlineSmall),
       const Gap(16),
-      _Tiers(current: limit?.tier ?? KycTier.phone, used: limit?.used),
+      _Tiers(current: limit?.tier ?? KycTier.phone, used: limit?.used, limit: limit),
       const Gap(16),
       if (verified)
         _Info(
@@ -1157,9 +1613,16 @@ class _Intro extends StatelessWidget {
 }
 
 class _Tiers extends StatelessWidget {
-  const _Tiers({required this.current, this.used});
+  const _Tiers({required this.current, this.used, this.limit});
   final KycTier current;
   final double? used;
+  final AccountLimit? limit;
+  /// The server's figure for this account's level and the next one; the shared rule for the rest.
+  num _limitOf(TierSpec t) => t.tier == limit?.tier
+      ? limit!.limit
+      : t.tier == limit?.nextTier && limit?.nextLimit != null
+          ? limit!.nextLimit!
+          : t.limit;
   @override
   Widget build(BuildContext context) => Material(
     color: context.color.white,
@@ -1193,7 +1656,7 @@ class _Tiers extends StatelessWidget {
                   : tierRequirement(t.tier),
             ),
             trailing: Text(
-              tr.kycTierLimit(naira(t.limit).replaceAll(',000,000', 'm').replaceAll(',000', 'k')),
+              tr.kycTierLimit(naira(_limitOf(t)).replaceAll(',000,000', 'm').replaceAll(',000', 'k')),
               style: context.typo.labelLarge,
             ),
           ),

@@ -54,7 +54,13 @@ bool? paidAgreementSellerActs(Agreement agreement) {
 }
 
 /// An accepted seller must be able to view details while the buyer pays.
+/// So must a buyer who has accepted a seller's deal but can't pay yet (their address is missing, or the seller is
+/// still pricing delivery): the deal page holds those steps, and sending them back to accept made "View deal" a loop.
 bool agreementUsesAcceptanceRoute(Agreement agreement, String? userId) =>
     pendingAgreementNeedsAction(agreement, userId) &&
     (agreement.status == AgreementStatus.awaitingRecipient ||
-     agreement.initiatorRole == InitiatorRole.recipient);
+     (agreement.initiatorRole == InitiatorRole.recipient && !deliveryPendingBeforePayment(agreement)));
+
+/// Delivery has to be settled before the buyer pays: they add their address, then the seller picks the price.
+bool deliveryPendingBeforePayment(Agreement agreement) =>
+    agreement.needsDeliveryAddress || (agreement.hasDeliveryAddress && agreement.deliveryChoice == null);

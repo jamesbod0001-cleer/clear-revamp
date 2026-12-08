@@ -3,7 +3,7 @@
   "nearbyExternalTitle": "Nearby, not on Cleer",
   "nearbyFromGoogle": "From Google",
   "nearbyNotProtected": "Not protected",
-  "nearbyExternalWarning": "Cleer can’t protect money you send straight to these shops. Tap Pay via Cleer to send them a secure link on WhatsApp, so your money stays held by Cleer until you have the item.",
+  "nearbyExternalWarning": "Cleer can’t protect money you send straight to these shops. Tap Pay via Cleer to send them a secure link on WhatsApp, so your money stays held safely until you have the item.",
   "nearbyExternalUnavailable": "Search outside Cleer is unavailable right now.",
   "nearbyMapUnavailable": "We couldn’t open Google Maps. Try again.",
   "nearbyCallUnavailable": "We couldn’t start a call. The number is copied: {phone}",
@@ -74,7 +74,7 @@
   "nearbyHowVoiceTitle": "Type it or say it",
   "nearbyHowVoiceBody": "Speak in English, Pidgin, Yorùbá, Hausa or Igbo.",
   "nearbyHowCleerTitle": "Cleer sellers first",
-  "nearbyHowCleerBody": "Verified sellers who have it in stock, closest first. Your money stays held by Cleer.",
+  "nearbyHowCleerBody": "Verified sellers who have it in stock, closest first. Your money stays held safely.",
   "nearbyHowGoogleTitle": "Then shops near you",
   "nearbyHowGoogleBody": "If fewer than 3 Cleer sellers have it, we check Google for shops nearby.",
   "nearbyStepCleer": "Checking Cleer sellers near you",
@@ -191,7 +191,7 @@
   "inspectThenRelease": "Inspect, Then Release.",
   "confirmDeliveryOrServiceTapReleaseToPayInstantlyOrRequestARefundIfSomethingIsWrong": "Confirm delivery or service. Tap “Release” to pay instantly — or request a refund if something’s wrong.",
   "tradeWithConfidence": "Trade With Confidence.",
-  "weHoldTheMoneySafelyAndReleaseItOnlyWhenYouApproveProtectingBothBuyersAndSellersFromScamsDelaysAndBadDeliveries": "We hold the money safely and release it only when you approve — protecting both buyers and sellers from scams, delays, and bad deliveries.",
+  "weHoldTheMoneySafelyAndReleaseItOnlyWhenYouApproveProtectingBothBuyersAndSellersFromScamsDelaysAndBadDeliveries": "The money is held safely and released only when you approve — protecting both buyers and sellers from scams, delays, and bad deliveries.",
   "letsGetYouStarted": "Let’s get you started.",
   "justAFewStepsToSetUpYourAccountAndKeepYourMoneySafe": "Just a few steps to set up your account and keep your money safe.",
   "firstName": "First Name",
@@ -368,7 +368,7 @@
   "chooseHowYouReceiveAlertsForReleasesNewDealsAndStatusChanges": "Choose how you receive alerts for releases, new deals, and status changes.",
   "legalAndPolicies": "Legal & Policies",
   "termsAndPolicies": "Terms & Policies",
-  "viewTheRulesAndAgreementsThatGovernYourUseOfTheCleerPlatform": "View the rules and deals that govern your use of the Cleer platform.",
+  "viewTheRulesAndAgreementsThatGovernYourUseOfTheCleerPlatform": "View the rules and agreements that govern your use of the Cleer platform.",
   "dataUsageAndPrivacy": "Data Usage & Privacy",
   "seeHowYourTransactionAndIdentityDataIsUsedToSecureYourDeals": "See how your transaction and identity data is used to secure your deals.",
   "assistanceAndFeedback": "Assistance & Feedback",
@@ -475,7 +475,7 @@
   "payWithBankTransfer": "Pay with bank transfer",
   "payWithOpay": "Pay with Opay",
   "cancelPayment": "Cancel payment",
-  "fundsAreHeldSecurelyUntilYouConfirmRelease": "Held by Cleer until you confirm delivery.",
+  "fundsAreHeldSecurelyUntilYouConfirmRelease": "Held safely until you confirm delivery.",
   "continueWithOpay": "Continue with Opay",
   "youllBeRedirectedToAuthorizeThisPayment": "You’ll be redirected to authorize this\npayment.",
   "changePaymentMethod": "Change payment method",
@@ -741,7 +741,7 @@
   },
   "thisAgreementDoesNotBelongToYou": "This deal is not yours.",
   "accept": "Accept",
-  "fundsHeld": "Held by Cleer",
+  "fundsHeld": "Held safely",
   "released": "Released",
   "agreementStatus": "Deal status",
   "agreementInitiated": "Deal initiated",
@@ -809,7 +809,7 @@
   "addEmailAddress": "Add Email Address",
   "usedToSecureYourAccountAndRecoverAccess": "Used to secure your account and recover access",
   "continueText": "Continue",
-  "verifyEmail": "Verify Email",
+  "verifyEmail": "Verify email",
   "activityTimeline": "Activity Timeline",
   "noRecentActivityYet": "No recent activity yet",
   "noActivityYet": "No activity yet",
@@ -947,7 +947,7 @@
   "wellLetYouKnowWhenItMatters": "We’ll let you know when it matters",
   "noSpamJustImportantUpdatesAboutYourAgreementsPaymentsDeliveriesAndDisputes": "No spam. Just important updates about your deals, payments, deliveries, and disputes.",
   "enableNotifications": "Enable Notifications",
-  "skipForNow": "Skip for Now",
+  "skipForNow": "Skip for now",
   "reportAnIssueWithThisAgreement": "Report a problem with this deal",
   "weWillPauseTheReleaseOfFundsWhileWeReviewWhatHappenedYouWillBeAskedToExplainTheIssueAndUploadAndyPhotosOrEvidenceThatCanHelpUsResolveItFairly": "We'll pause the release of money while we review what happened.\n\nYou'll be asked to explain the issue and upload any photos or evidence that can help us resolve it fairly.",
   "yourClientHasBeenNotifiedThatTheServiceIsCompleteAndCanNowReleasePayment": "The buyer has been notified that the service is complete and can now release payment.",
@@ -1088,7 +1088,7 @@
   "cancelledByOtherPartyNoMoneyMoved": "Cancelled by the other party · no money moved",
   "declinedByYouNoMoneyMoved": "Declined by you · no money moved",
   "declinedByOtherPartyNoMoneyMoved": "Declined by the other party · no money moved",
-  "milestoneProgressLabel": "Milestone {current} of {total} · {amount} held by Cleer",
+  "milestoneProgressLabel": "Milestone {current} of {total} · {amount} held safely",
   "@milestoneProgressLabel": {
     "placeholders": {
       "current": {
@@ -1217,7 +1217,7 @@
   "sendRequest": "Send request",
   "sendingcf765": "Sending…",
   "requestSentTheyHave24Hours": "Request sent. They have 24 hours to reply.",
-  "ifTheyAgreeTheBuyerGets": "If they agree, the buyer gets the full {p0} back, including the payment fee. The {p1} fee comes out of your next payout.",
+  "ifTheyAgreeTheBuyerGets": "If they agree, the buyer gets {p0} back. The {p1} payment fee isn’t refundable. You owe nothing afterwards.",
   "@ifTheyAgreeTheBuyerGets": {
     "placeholders": {
       "p0": {
@@ -1264,7 +1264,7 @@
       }
     }
   },
-  "theBuyerGetsBackIncludingThe": "The buyer gets {p0} back, including the payment fee.",
+  "theBuyerGetsBackIncludingThe": "The buyer gets {p0} back. The payment fee isn’t refundable.",
   "@theBuyerGetsBackIncludingThe": {
     "placeholders": {
       "p0": {
@@ -1286,7 +1286,7 @@
       }
     }
   },
-  "ifYouAgreeYouGetThe": "If you agree you get the full {p0} back, including the payment fee.",
+  "ifYouAgreeYouGetThe": "If you agree you get {p0} back. The payment fee isn’t refundable.",
   "@ifYouAgreeYouGetThe": {
     "placeholders": {
       "p0": {
@@ -1294,7 +1294,7 @@
       }
     }
   },
-  "ifNothingIsSentYouCan": "If nothing is sent, you can cancel for a full refund from {p0}.",
+  "ifNothingIsSentYouCan": "If nothing is sent, you can cancel from {p0} and get your money back. The payment fee isn’t refundable.",
   "@ifNothingIsSentYouCan": {
     "placeholders": {
       "p0": {
@@ -1315,7 +1315,7 @@
     }
   },
   "cancelForNonDelivery": "Cancel for non-delivery?",
-  "nothingWasSentByTheDelivery": "Nothing was sent by the delivery date. Cancel now for a full refund of {p0}, including the payment fee.",
+  "nothingWasSentByTheDelivery": "Nothing was sent by the delivery date. Cancel now and get {p0} back. The payment fee isn’t refundable.",
   "@nothingWasSentByTheDelivery": {
     "placeholders": {
       "p0": {
@@ -1356,7 +1356,7 @@
     }
   },
   "youAskedToCancel": "You asked to cancel",
-  "theyHaveUntilDonTSend": "They have until {p0}. Don’t send anything until the money is held by Cleer.",
+  "theyHaveUntilDonTSend": "They have until {p0}. Don’t send anything until the money is held safely.",
   "@theyHaveUntilDonTSend": {
     "placeholders": {
       "p0": {
@@ -1374,7 +1374,7 @@
       }
     }
   },
-  "payWithin48HoursYourMoney": "Pay within 48 hours ({p0}). Your money stays held by Cleer until you confirm delivery.",
+  "payWithin48HoursYourMoney": "Pay within 48 hours ({p0}). Your money stays held safely until you confirm delivery.",
   "@payWithin48HoursYourMoney": {
     "placeholders": {
       "p0": {
@@ -1422,7 +1422,7 @@
   "turnOnNotifications": "Turn on notifications",
   "neededBeforeAnyoneCanPayYou": "Needed before anyone can pay you",
   "addAPayoutBank": "Add a payout bank",
-  "heldInEscrowUntilYouApprove": "Held by Cleer until you approve · Payments by Flutterwave",
+  "heldInEscrowUntilYouApprove": "Held safely until you approve · Payments by Flutterwave",
   "trust": "Trust {p0}",
   "@trust": {
     "placeholders": {
@@ -1549,7 +1549,7 @@
       }
     }
   },
-  "askedYouToReceiveTheFrom": "{p0} asked you to receive the {p1} from {p2} ({p3}, held safely by Cleer). Check it, then give the rider the code.",
+  "askedYouToReceiveTheFrom": "{p0} asked you to receive the {p1} from {p2} ({p3}, held safely). Check it, then give the rider the code.",
   "@askedYouToReceiveTheFrom": {
     "placeholders": {
       "p0": {
@@ -1753,7 +1753,7 @@
       }
     }
   },
-  "addYourFirstProductOrService": "Add your first product or service. Buyers pay Cleer from your link.",
+  "addYourFirstProductOrService": "Add your first product or service. Buyers pay through Cleer from your link.",
   "listings": "Listings",
   "preview": "Preview",
   "goLive": "Go live",
@@ -1850,7 +1850,7 @@
     }
   },
   "donTKnowItDial346": "Don’t know it? Dial *346# from the phone linked to your NIN.",
-  "donTKnowItDial565": "Don’t know it? Dial *565*0# from the phone linked to your bank.",
+  "donTKnowItDial565": "Don’t know it? Dial *565*0# from the phone number linked to your bank.",
   "nationalIdentificationNumberNin": "National Identification Number (NIN)",
   "bankVerificationNumberBvn": "Bank Verification Number (BVN)",
   "fromYourBank": "From your bank",
@@ -1866,7 +1866,7 @@
   "verifyWithNinOrBvn": "Verify with NIN or BVN",
   "addYourBusinessCac20mLimit": "Add your business (CAC) · ₦20m limit",
   "startAbout2Minutes": "Start · about 2 minutes",
-  "nigerianLawRequiresUsToVerify": "Nigerian law requires us to verify who holds money held by Cleer. We check your NIN with NIMC or your BVN with NIBSS and never show it to anyone. We keep only the last 4 digits.",
+  "nigerianLawRequiresUsToVerify": "Nigerian law requires us to check who is sending and receiving money. We check your NIN with NIMC or your BVN with NIBSS and never show it to anyone. We keep only the last 4 digits.",
   "whyWeAsk": "Why we ask",
   "yourLegalNameIsLockedTo": "Your legal name is locked to {p0} {p1}. Payouts must go to a bank account in this name.",
   "@yourLegalNameIsLockedTo": {
@@ -1905,7 +1905,7 @@
   "chat": "Chat",
   "cardBankTransferUssdOpayPowered": "Card · Bank transfer · USSD · OPay — powered by Flutterwave",
   "enterAnAmountToPay": "Enter an amount to pay",
-  "payIntoEscrow4ec35": "Pay ₦{p0} to Cleer",
+  "payIntoEscrow4ec35": "Pay ₦{p0} through Cleer",
   "@payIntoEscrow4ec35": {
     "placeholders": {
       "p0": {
@@ -1927,7 +1927,7 @@
   "forServicesTipsOrDeposits": "For services, tips or deposits",
   "letBuyerEnterTheAmount": "Let buyer enter the amount",
   "whatAreYouSelling": "What are you selling?",
-  "shareItAnywhereBuyersPayInto": "Share it anywhere. Buyers pay Cleer.",
+  "shareItAnywhereBuyersPayInto": "Share it anywhere. Buyers pay through Cleer.",
   "newPaymentLink": "New payment link",
   "previewWhatBuyersSee": "Preview what buyers see",
   "copyEmbedCode": "Copy embed code",
@@ -1959,7 +1959,7 @@
   },
   "yourLinks": "Your links",
   "createPaymentLink": "Create payment link",
-  "buyersPayThroughYourLinkThe": "Buyers pay through your link. The money goes to Cleer and is released to you when they confirm delivery.",
+  "buyersPayThroughYourLinkThe": "Buyers pay through your link. The money is held safely and is released to you when they confirm delivery.",
   "paid": "Paid",
   "views": "Views",
   "activeLinks": "Active links",
@@ -2228,7 +2228,7 @@
   "friendsGet500OffTheirFirst": "Your friend gets ₦500 and you get ₦1,000 when they complete their first transaction of ₦10,000 or more with someone else.",
   "give500Get1000": "Give ₦500, get ₦1,000",
   "paidToYourPayoutBankSelf": "Paid to your payout bank. Self-referrals and duplicate accounts don’t qualify.",
-  "t1ShareYourCodeOrLink": "1. Share your code or link.\n2. Your friend signs up using your code.\n3. You get ₦1,000 when they complete a ₦10,000+ transaction with someone else. Verification is required at that amount.",
+  "t1ShareYourCodeOrLink": "1. Share your code or link.\n2. Your friend signs up using your code.\n3. You get ₦1,000 when they complete a ₦10,000+ transaction with someone else. You both need to be verified.",
   "howReferralsWork": "How referrals work",
   "invited": "Invited",
   "earned1000": "Earned ₦1,000",
@@ -2352,7 +2352,7 @@
       }
     }
   },
-  "hiIVeCreatedOurAgreement": "Hi! I’ve created our {p0}{p1} deal on Cleer. Click the link to review the terms and deposit the money to Cleer: {p2}",
+  "hiIVeCreatedOurAgreement": "Hi! I’ve created our {p0}{p1} deal on Cleer. Click the link to review the terms and pay through Cleer: {p2}",
   "@hiIVeCreatedOurAgreement": {
     "placeholders": {
       "p0": {
@@ -2659,7 +2659,7 @@
   "refunded": "Refunded",
   "inDispute9b98a": "In dispute",
   "deliveredAwaitingRelease": "Delivered · awaiting release",
-  "heldInEscrow": "Held by Cleer",
+  "heldInEscrow": "Held safely",
   "generatedAmountsInNigerianNaira": "Generated {p0}. Amounts in Nigerian naira.",
   "@generatedAmountsInNigerianNaira": {
     "placeholders": {
@@ -2703,7 +2703,7 @@
       }
     }
   },
-  "fundsAreHeldInEscrowUntil": "Money is held by Cleer until released, refunded or decided by Cleer. Questions: Help & support in the Cleer app.",
+  "fundsAreHeldInEscrowUntil": "Money is held safely until released, refunded or decided by Cleer. Questions: Help & support in the Cleer app.",
   "escrowPaymentsCleerNg": "Safe payments · cleerpayments.com",
   "download": "Download",
   "couldnTSaveThePdfTry": "Couldn’t save the PDF. Try again.",
@@ -2738,12 +2738,12 @@
   "sellerBadge": "Seller badge",
   "fasterReleasesAndCashbackAsYou": "Faster releases and cashback as you complete deals",
   "cleerLevels": "Cleer Levels",
-  "getPaidIntoEscrowFromInstagram": "Get paid to Cleer from Instagram, WhatsApp or your website",
+  "getPaidIntoEscrowFromInstagram": "Get paid through Cleer from Instagram, WhatsApp or your website",
   "sellFromOneLinkUnlocksAfter": "Sell from one link · unlocks after 5 completed deals",
   "growWithCleer": "Grow with Cleer",
   "registeredBusinessBadge20000000": "Registered business badge · ₦20,000,000 limit",
   "businessCac": "Business (CAC)",
-  "raiseYourAccountLimitFrom10": "Raise your account limit from ₦10,000 to ₦1,000,000",
+  "raiseYourAccountLimitFrom10": "Raise your account limit from ₦50,000 to ₦1,000,000",
   "verifyIdNin": "Verify ID (NIN)",
   "verification": "Verification",
   "theResolvedAccountNameDoesNot": "This account isn’t in your name. Use a bank account registered in your own name.",
@@ -2860,7 +2860,7 @@
   "poweredOnWorks": "Powered on / works",
   "report": "Report",
   "whatHappened": "What happened?",
-  "fundsStayInEscrowAndAuto": "The money stays held by Cleer until we review the proof.",
+  "fundsStayInEscrowAndAuto": "The money stays held safely until we review the proof.",
   "reportAProblem": "Report a problem",
   "packageTampered": "Package tampered",
   "wrongItem": "Wrong item",
@@ -2881,7 +2881,7 @@
   "worksOnAnyPhoneUssdSms": "Works on any phone · USSD & SMS updates",
   "myOwnRider": "My own rider",
   "gigKwikAndOthersLiveTracking": "GIG, Kwik and others · live tracking",
-  "theBuyerSIsSafeIn": "The buyer’s {p0} is held by Cleer. Every step is recorded as proof.",
+  "theBuyerSIsSafeIn": "The buyer’s {p0} is held safely. Every step is recorded as proof.",
   "@theBuyerSIsSafeIn": {
     "placeholders": {
       "p0": {
@@ -2904,11 +2904,11 @@
   },
   "cancelDelivery": "Cancel delivery",
   "keep": "Keep",
-  "theBuyerWillBeNotifiedFunds": "The buyer will be notified. Money stays held by Cleer until you arrange another delivery.",
+  "theBuyerWillBeNotifiedFunds": "The buyer will be notified. Money stays held safely until you arrange another delivery.",
   "cancelDeliveryd5243": "Cancel delivery?",
   "deliveryConfirmedFundsReleasedToThe": "Delivery confirmed. Money released to the seller.",
   "openADispute": "Open a dispute",
-  "reportedFundsStayInEscrowUntil": "Reported. The money stays held by Cleer until we review it.",
+  "reportedFundsStayInEscrowUntil": "Reported. The money stays held safely until we review it.",
   "iReceivedItReleaseFunds": "I received it. Release money",
   "thanksFundsAreOnTheWay": "Thanks! The money is on its way to the seller.",
   "checkTheItem": "Check the item",
@@ -3032,7 +3032,7 @@
   "saveSticker": "Save sticker",
   "shareToInstagramStory": "Share to Instagram story",
   "paySafelyWithCleer78647": "Pay safely\nwith Cleer",
-  "yourMoneyStaysInEscrowUntil": "Your money stays held by Cleer until you receive your order.",
+  "yourMoneyStaysInEscrowUntil": "Your money stays held safely until you receive your order.",
   "payMeSafelyWithCleer": "Pay me safely with Cleer: {p0}",
   "@payMeSafelyWithCleer": {
     "placeholders": {
@@ -3109,7 +3109,7 @@
       }
     }
   },
-  "unverifiedAccountsCanTransactUpTo": "Unverified accounts can transact below ₦10,000 in total. Verification is required before reaching ₦10,000.",
+  "unverifiedAccountsCanTransactUpTo": "Unverified accounts can transact below ₦50,000 in total. Verification is required before reaching ₦50,000.",
   "trust51794": " · trust {p0}",
   "@trust51794": {
     "placeholders": {
@@ -3193,7 +3193,7 @@
   "orderedByMistake": "Ordered by mistake",
   "iNoLongerNeedIt": "I no longer need it",
   "doesnTWork": "Doesn’t work",
-  "t1YouPayIntoCleerEscrow": "1. You pay into Cleer — not to the seller directly.",
+  "t1YouPayIntoCleerEscrow": "1. You pay through Cleer — not to the seller directly.",
   "shareholder": "Shareholder",
   "director": "Director",
   "partner": "Partner",
@@ -3254,7 +3254,7 @@
   "onboardingBody2": "Confirm the delivery or service. Release to pay instantly, or report an issue if something’s wrong.",
   "onboardingTitle3a": "Trade with",
   "onboardingTitle3b": "confidence.",
-  "onboardingBody3": "We hold the money and release it only when you approve. Buyers and sellers are both protected.",
+  "onboardingBody3": "The money is held safely and released only when you approve. Buyers and sellers are both protected.",
   "iAlreadyHaveAnAccount": "I already have an account",
   "lookAroundWithoutAnAccount": "Look around without an account",
   "liveOutsideNigeriaSignUpWithAForeignNumber": "Live outside Nigeria? Sign up with a foreign number",
@@ -3407,7 +3407,7 @@
   "verifyLink": "Verify link",
   "youReTheBuyer": "You’re the buyer",
   "youReTheSeller": "You’re the seller",
-  "heldUntilYouConfirmDelivery": "Your money is held by Cleer until you confirm delivery.",
+  "heldUntilYouConfirmDelivery": "Your money is held safely until you confirm delivery.",
   "securedBeforeYouDeliver": "Secured before you deliver.",
   "startATransactionTitle": "Start a transaction",
   "sendFundsTitle": "Pay someone",
@@ -3715,7 +3715,7 @@
   "avaCopyDraft": "Copy draft",
   "avaDraftCopied": "Draft copied. Review it before publishing.",
   "paymentConfirmedTitle": "Payment confirmed",
-  "paymentConfirmedDetails": "Cleer holds it until you confirm delivery.",
+  "paymentConfirmedDetails": "It is held safely until you confirm delivery.",
   "signupSmsTitle": "Verify your phone by text message",
   "signupSmsDescription": "We send the verification code to your phone by SMS. Email verification is separate.",
   "signupEmailPurpose": "For receipts and account recovery.",
@@ -3759,7 +3759,7 @@
   "payRiderDirectlyHint": "You pay the rider yourself. Cleer only tracks the delivery.",
   "riderFee": "Rider’s fee (₦)",
   "riderFeeMinimum": "Minimum ₦100",
-  "acceptRiderFee": "I’ll pay {amount} for this delivery. Cleer holds it until the item is delivered.",
+  "acceptRiderFee": "I’ll pay {amount} for this delivery. It is held safely until the item is delivered.",
   "@acceptRiderFee": {
     "placeholders": {
       "amount": {
@@ -3780,7 +3780,7 @@
   "trackFailedBackWithSeller": "The delivery failed and the courier has returned the parcel to the seller. Your money stays held. The seller can send it again, or you can agree to cancel.",
   "riderFeeAwaitingBank": "Delivered. The fee is paid to the rider once they add their bank account.",
   "riderFeeAwaitingFunding": "The rider accepted. Pay the fee so they can pick up.",
-  "riderFeeSecured": "Fee held by Cleer. Paid to the rider after delivery is confirmed.",
+  "riderFeeSecured": "Fee held safely. Paid to the rider after delivery is confirmed.",
   "riderFeeReleasing": "Delivery confirmed. Paying the rider.",
   "riderFeePaid": "Paid to the rider.",
   "riderFeeOnHold": "On hold while a problem is reviewed.",
@@ -3867,7 +3867,7 @@
       }
     }
   },
-  "businessPreOrderBuyerHelp": "This item is coming later. Check the delivery date before you pay. Cleer holds the payment until release.",
+  "businessPreOrderBuyerHelp": "This item is coming later. Check the delivery date before you pay. The payment is held safely until release.",
   "businessPreOrderClosed": "Pre-orders closed",
   "scamShieldTitle": "Scam Shield",
   "scamShieldIntro": "Paste a Cleer payment, deal or shop link to check it before you pay.",
@@ -3966,7 +3966,7 @@
   },
   "businessEndPriceDropHelp": "New buyers will see the regular price. Buyers already in checkout keep their price until their payment window ends.",
   "splitPayouts": "Split payouts",
-  "splitPayoutExplanation": "When Cleer releases the money, each person gets their share in their own bank account. Shares come from the amount left after your payment fee.",
+  "splitPayoutExplanation": "When the money is released, each person gets their share in their own bank account. Shares come from the amount left after your payment fee.",
   "splitPayoutEmpty": "Nobody has been added to this deal yet.",
   "splitPayoutOnHold": "Payout is on hold. Contact Cleer Support if you need help.",
   "splitPayoutPaid": "Paid",
@@ -4347,7 +4347,7 @@
   "trackMeetupEyebrow": "In-person meetup",
   "trackConfirmedTitle": "Delivery confirmed",
   "trackIssueTitle": "Problem reported",
-  "trackIssueDetail": "The money stays held by Cleer while we review the proof.",
+  "trackIssueDetail": "The money stays held safely while we review the proof.",
   "trackMeetupDoneTitle": "Handed over · money released",
   "trackMeetupDoneSeller": "The buyer checked the item and gave you their code.",
   "trackMeetupDoneBuyer": "You checked it before giving your code, so the money went to {name} straight away.",
@@ -4752,7 +4752,7 @@
   "storeNotOpenTitle": "This store isn’t open yet",
   "storeNotOpenBody": "Cleer only opens storefronts for verified sellers with a proven record. If this seller sent you a payment link, you can still pay safely through it.",
   "storeNotFoundBody": "Check the link, or ask the seller to send it again.",
-  "storeEscrowBar": "Pay into Cleer. {name} only gets paid after you confirm delivery.",
+  "storeEscrowBar": "Pay through Cleer. {name} only gets paid after you confirm delivery.",
   "@storeEscrowBar": {
     "placeholders": {
       "name": {
@@ -4772,7 +4772,7 @@
     }
   },
   "storeOrderOnWhatsapp": "Order on WhatsApp",
-  "storeWhatsappPayNote": "Chat on WhatsApp, but pay only through the seller’s cleer link.",
+  "storeWhatsappPayNote": "Chat on WhatsApp, but pay only through the seller’s Cleer link.",
   "growInsights": "Insights",
   "growOffers": "Offers",
   "growStock": "Stock",
@@ -4784,7 +4784,7 @@
   "growFunnelViewsNote": "",
   "growFunnelCheckouts": "Started checkout",
   "growFunnelCheckoutsNote": "",
-  "growFunnelPaid": "Paid to Cleer",
+  "growFunnelPaid": "Paid through Cleer",
   "growFunnelPaidNote": "{count}% of checkouts weren’t paid",
   "@growFunnelPaidNote": {
     "placeholders": {
@@ -4849,7 +4849,7 @@
   "growOrderOnWhatsappHelp": "Shows on your storefront. Buyers open a chat with you.",
   "growOn": "On",
   "growWhatBuyerSends": "What happens next",
-  "growBuyerMessage": "The buyer messages you. You reply with the product link, for example {title} · {price}: {link}. They pay through the link, to Cleer.",
+  "growBuyerMessage": "The buyer messages you. You reply with the product link, for example {title} · {price}: {link}. They pay through the link.",
   "@growBuyerMessage": {
     "placeholders": {
       "title": {
@@ -4899,7 +4899,7 @@
   "growPromoCodes": "Promo codes & repeat buyers",
   "growPromoCodesHelp": "Reward people who come back.",
   "growPaySmallSmall": "Pay small-small",
-  "growPaySmallSmallHelp": "Deposit now, balance later, both held by Cleer.",
+  "growPaySmallSmallHelp": "Deposit now, balance later, both held safely.",
   "growStockTitle": "Stock",
   "growStockHelp": "“Only X left” shows to buyers only when it’s true. Sold-out items can’t be bought.",
   "growStockNone": "Add stock numbers to your products to manage them here.",
@@ -4969,8 +4969,8 @@
   "profileBusinessToolsSub": "Sell, book, quote and get paid. Cleer runs the steps for you.",
   "profileBusinessToolsLocked": "Stock, customers, bookings and books for your shop.",
   "trustWhereMoneyIs": "Where your money is",
-  "trustMoneyHeldBy": "Held by Cleer through Flutterwave",
-  "trustMoneyHeldByBody": "When you pay on Cleer, the payment is collected by Flutterwave, our payment partner, and held for that deal. The seller can see it is secured but cannot receive it until release.",
+  "trustMoneyHeldBy": "Held safely through Flutterwave",
+  "trustMoneyHeldByBody": "When you pay on Cleer, the payment is collected by Flutterwave, our payment partner, and held until the deal is done.",
   "trustMoneyStep1": "Locked when you pay",
   "trustMoneyStep1Body": "The money is tied to one deal and its reference. It is not sent to the seller.",
   "trustMoneyStep2": "Both sides can see it",
@@ -5079,7 +5079,7 @@
       }
     }
   },
-  "badgeStep1": "You pay into Cleer",
+  "badgeStep1": "You pay through Cleer",
   "badgeStep2": "I ship your order",
   "badgeStep3": "You check it, then release",
   "badgeBuyWithConfidence": "BUY WITH CONFIDENCE",
@@ -5164,7 +5164,7 @@
   "linkLockedTo": "This deal is locked to",
   "linkLockedHelp": "Log in or sign up with this number to open it. If it isn’t yours, you can’t open this deal.",
   "linkNumberVerified": "Number verified. This link is now tied to you.",
-  "linkFundsSecured": "Money already held by Cleer",
+  "linkFundsSecured": "Money already held safely",
   "linkFundsSecuredBody": "Paid out to your payout bank when the buyer releases.",
   "linkLogInToView": "Log in to see the deal",
   "agreementsNothingHere": "Nothing here right now.",
@@ -5316,7 +5316,7 @@
   "bizHintJob": "Open the job to mark a stage done or see what is locked.",
   "bizHintDelivery": "Open a paid order and tap Mark as shipped to compare courier prices.",
   "bizStepP1": "Buyer pays · money is locked",
-  "bizStepP1n": "You see Held by Cleer before you ship",
+  "bizStepP1n": "You see Held safely before you ship",
   "bizStepP2": "Stock is reserved for that buyer",
   "bizStepP2n": "The last piece can't be sold twice",
   "bizStepP3": "Pack it and hand it over",
@@ -5377,7 +5377,7 @@
     }
   },
   "bizCheckClean": "No disputes lost",
-  "bizCheckCleanBody": "Still wait for Held by Cleer in the deal before you hand anything over.",
+  "bizCheckCleanBody": "Still wait for Held safely in the deal before you hand anything over.",
   "bizCheckWarn": "Disputes lost: {count}",
   "@bizCheckWarn": {
     "placeholders": {
@@ -5386,9 +5386,9 @@
       }
     }
   },
-  "bizCheckWarnBody": "Ship with a packing photo and tracking, and only after the deal shows Held by Cleer.",
+  "bizCheckWarnBody": "Ship with a packing photo and tracking, and only after the deal shows Held safely.",
   "bizCheckNew": "New to Cleer",
-  "bizCheckNewBody": "No completed deals yet. That is normal for a first-time buyer. Wait for Held by Cleer before you ship.",
+  "bizCheckNewBody": "No completed deals yet. That is normal for a first-time buyer. Wait for Held safely before you ship.",
   "bizCheckLimit": "Lookups are limited each hour to protect buyers' privacy.",
   "referGiveGet": "Give ₦500, get ₦1,000",
   "trustGuarantee": "Cleer guarantee",
@@ -5410,7 +5410,7 @@
   "trustGuaranteeSellers": "For sellers too",
   "trustGuaranteeSellersBody": "Ship with a packing photo and tracking. If the buyer's claim is false, you still get paid.",
   "trustGuaranteeClaim": "Make a claim",
-  "trustGuaranteeTerms": "Covers deals paid and held inside Cleer. It does not cover money sent outside Cleer, or deals where the steps above were skipped. Claims are reviewed by a person.",
+  "trustGuaranteeTerms": "Covers deals paid through Cleer. It does not cover money sent outside Cleer, or deals where the steps above were skipped. Claims are reviewed by a person.",
   "trustNumbers": "Cleer in numbers",
   "profileNumbersSub": "Live totals from real deals",
   "trustNumbersLive": "Live from Cleer's own records",
@@ -5529,7 +5529,7 @@
     }
   },
   "detailsRecordVerified": "ID verified",
-  "detailsRecordVerifiedNote": "Their ID has been checked. Your money is still held by Cleer until you confirm or the deadline passes.",
+  "detailsRecordVerifiedNote": "Their ID has been checked. Your money is still held safely until you confirm or the deadline passes.",
   "detailsRecordUnverifiedNote": "Their ID is not verified yet. Keep everything inside Cleer and never pay or hand over outside this deal.",
   "agreementsNeedsAction": "Needs action",
   "checkYourNamedItemSoon": "Check your {item} soon",
@@ -5608,7 +5608,7 @@
       }
     }
   },
-  "tlFunded": "Paid · held by Cleer",
+  "tlFunded": "Paid · held safely",
   "tlFundWaiting": "Waiting for payment",
   "tlOnTheWay": "On its way",
   "tlWorkInProgress": "Work in progress",
@@ -5883,7 +5883,7 @@
   "nearbyVoiceDone": "Done · search",
   "payGuideOpen": "How to add Pay via Cleer",
   "payGuideTitle": "Add Pay via Cleer",
-  "payGuideIntro": "Put this button wherever you sell. Buyers tap it, pay on Cleer, and the money is held by Cleer until they confirm delivery.",
+  "payGuideIntro": "Put this button wherever you sell. Buyers tap it, pay on Cleer, and the money is held safely until they confirm delivery.",
   "payGuideWebTitle": "Your website or online store",
   "payGuideWebBody": "Paste this code where the button should appear. It works anywhere you can add HTML: WordPress (Custom HTML block), Shopify (Custom liquid), Wix (Embed code), Squarespace (Code block).",
   "payGuideWebCopy": "Copy button code",
@@ -5939,7 +5939,7 @@
   "riderIsAtYourDoor": "Rider is at your door",
   "riderEscrowConfirmation": "Rider payment confirmation",
   "scanRidersCleerQr": "Show this QR to your rider",
-  "neverGiveRiderCash": "Do not give the rider cash or transfer. This payment is held in Cleer.",
+  "neverGiveRiderCash": "Do not give the rider cash or transfer. This payment is held safely.",
   "orderNumber": "Order #{shortCode}",
   "@orderNumber": {
     "placeholders": {
@@ -6134,7 +6134,7 @@
   "youBuyerParens": "You",
   "otherPartyBuyerParens": "Other party (buyer)",
   "paymentLabel": "Payment",
-  "paidFundsHeld": "Paid · held by Cleer",
+  "paidFundsHeld": "Paid · held safely",
   "notYetPaid": "Not yet paid",
   "paidFundsReleased": "Paid · released",
   "offlineCannotStartPayment": "You can’t start a payment while offline",
@@ -6485,7 +6485,7 @@
   "disputeConfirmCancelTitle": "Agree to cancel this deal?",
   "disputeConfirmCancelBody": "The deal is cancelled and the buyer is refunded. Cleer checks larger cancellations first. This cannot be undone.",
   "disputeConfirmRefundTitle": "Accept and refund the buyer?",
-  "disputeConfirmRefundBody": "This {amount} deal is cancelled and the money Cleer is still holding for it goes back to the buyer. You are not paid for it, and any payment fee or courier cost already spent is taken from your next payout. This cannot be undone.",
+  "disputeConfirmRefundBody": "This {amount} deal is cancelled and the money Cleer is still holding for it goes back to the buyer. You are not paid for it, and the payment fee and any courier cost already spent are not refunded to the buyer. You owe nothing afterwards. This cannot be undone.",
   "@disputeConfirmRefundBody": {
     "placeholders": {
       "amount": {
@@ -6599,7 +6599,7 @@
     }
   },
   "tpJobHeader": "Cleer · protected job",
-  "tpJobAsked": "{owner} asked you to check {item} by {seller} on site ({amount}, held safely by Cleer). Confirm each stage when it looks right, or report a problem.",
+  "tpJobAsked": "{owner} asked you to check {item} by {seller} on site ({amount}, held safely). Confirm each stage when it looks right, or report a problem.",
   "@tpJobAsked": {
     "placeholders": {
       "owner": {
@@ -6675,7 +6675,7 @@
     }
   },
   "refundStatusLoadFailed": "We couldn’t load the refund status. Check your connection and try again.",
-  "shipStaffEscrowNote": "The buyer’s payment is held by Cleer. Every step is recorded as proof.",
+  "shipStaffEscrowNote": "The buyer’s payment is held safely. Every step is recorded as proof.",
   "shipMoreFromShopPayout": "{amount} more, from the shop’s payout",
   "@shipMoreFromShopPayout": {
     "placeholders": {
@@ -6758,7 +6758,7 @@
   "trackCourierOnWayBuyer": "Check the item when it arrives, then confirm it in Cleer.",
   "trackCourierDeliveredBanner": "The courier recorded the delivery. If the item is fine, confirm it. If not, report a problem.",
   "trackWaybillBuyerHelp": "Ask the seller or the courier for updates using the waybill number. Confirm in Cleer only after you get and check the parcel.",
-  "trackLastDeliveryFailed": "The delivery failed and the parcel is going back to the seller. Your money stays held by Cleer.",
+  "trackLastDeliveryFailed": "The delivery failed and the parcel is going back to the seller. Your money stays held safely.",
   "deliveryUnknownKind": "Update Cleer to see the full details of this delivery.",
   "shipPaySellerTitle": "Pay for the courier first",
   "shipPaySellerBody": "This courier costs {amount} more than the buyer paid for delivery. Pay it now, then book once your payment arrives. If no courier is booked with it, it comes back to you.",
@@ -6834,7 +6834,7 @@
   "busDriverPhoneInvalid": "Check the driver’s phone number, like 0803 123 4567.",
   "busAgentPhoneInvalid": "Check the park agent’s phone number, like 0803 123 4567.",
   "pricesExpiredGetAgain": "These prices are over 30 minutes old. Get prices again.",
-  "nextSellerPaidTitle": "{name} paid {amount}. Cleer is holding it",
+  "nextSellerPaidTitle": "{name} paid {amount}. It is held safely",
   "@nextSellerPaidTitle": {
     "placeholders": {
       "name": {
@@ -6879,7 +6879,7 @@
       }
     }
   },
-  "nextBuyerPaidTitle": "You paid {amount}. Cleer is holding it",
+  "nextBuyerPaidTitle": "You paid {amount}. It is held safely",
   "@nextBuyerPaidTitle": {
     "placeholders": {
       "amount": {
@@ -6923,7 +6923,7 @@
   "whereDeliverTitle": "Where should it be delivered?",
   "addressOnlyForPricing": "Only used to price delivery. The seller sees the area, never the street or phone.",
   "abroadDutiesNotice": "Import duty is paid by the receiver on arrival.",
-  "abroadNinNotice": "To buy over ₦10,000 you need to verify your NIN or BVN.",
+  "abroadNinNotice": "To buy over ₦50,000 you need to verify your NIN or BVN.",
   "mmSellerShipsAbroad": "The seller ships it abroad",
   "mmCarrierTracking": "DHL, UPS or FedEx, with tracking",
   "mmReceiverChecks": "It arrives and is checked",
@@ -7245,6 +7245,24 @@
   "riderPickupHelp": "Street, area and a landmark, like “12 Allen Avenue, Ikeja, opposite First Bank”.",
   "riderPickupHere": "I’m at the pickup place now: add my location as a map pin",
   "riderNeedsPickup": "Add the pickup address so the rider can find you.",
+  "avaName": "Ava",
+  "avaAsk": "Ask Ava",
+  "avaListening": "Listening…",
+  "avaThinking": "Got it…",
+  "avaHint": "Say what you need, like “50kg bag of rice”",
+  "avaLanguages": "English, Pidgin, Yorùbá, Hausa or Igbo",
+  "avaTapToFinish": "Tap the circle when you finish",
+  "avaVoiceOn": "Ava’s voice is on. Tap to turn it off.",
+  "avaVoiceOff": "Ava’s voice is off. Tap to turn it on.",
+  "avaTypeIt": "Or type it",
+  "avaTypeAnswer": "Or type your answer",
+  "avaSend": "Send",
+  "avaPickArea": "Pick area",
+  "avaTryAgain": "Try again",
+  "avaClose": "Close Ava",
+  "riderNeedsDropoff": "Add the buyer’s delivery address so the rider knows where to go.",
+  "riderDropAddress": "Buyer’s delivery address",
+  "riderDropLandmark": "Landmark near it (optional)",
   "riderAddPickup": "Add pickup address for the rider",
   "riderChangePickup": "Change pickup address",
   "riderPickupSaved": "Pickup address sent to the rider’s page.",
@@ -7331,7 +7349,7 @@
   "payEnvLive": "Live payments · You are using real money.",
   "payEnvTest": "Test payments · No real money is moved.",
   "payModeCheckFailed": "Could not check payment mode. Tap to retry.",
-  "paySecuredLine": "Secured by Flutterwave · paying into Cleer",
+  "paySecuredLine": "Secured by Flutterwave · paying through Cleer",
   "payAmountToPay": "Amount to pay",
   "payToEscrowFor": "Paying for",
   "dlvBookingCheckTitle": "Cleer is checking the courier booking",
@@ -7622,7 +7640,7 @@
       }
     }
   },
-  "naSendItemSub": "{name} paid {amount}. It’s held by Cleer",
+  "naSendItemSub": "{name} paid {amount}. It’s held safely",
   "@naSendItemSub": {
     "placeholders": {
       "name": {
@@ -7654,7 +7672,7 @@
       }
     }
   },
-  "naDoWorkSub": "{amount} is held by Cleer. Mark it done when finished",
+  "naDoWorkSub": "{amount} is held safely. Mark it done when finished",
   "@naDoWorkSub": {
     "placeholders": {
       "amount": {
@@ -7772,7 +7790,7 @@
       }
     }
   },
-  "acceptedPayNowBody": "Cleer holds the money. {seller} is only paid after you confirm you got what you paid for.",
+  "acceptedPayNowBody": "The money is held safely. {seller} is only paid after you confirm you got what you paid for.",
   "@acceptedPayNowBody": {
     "placeholders": {
       "seller": {
@@ -7792,7 +7810,7 @@
       }
     }
   },
-  "shareSendFunds": "Hi! I’ve set up a {amount} payment to you on Cleer. Open the link to review and accept it. I pay Cleer once you accept, and you’re paid when the deal is done: {link}",
+  "shareSendFunds": "Hi! I’ve set up a {amount} payment to you on Cleer. Open the link to review and accept it. I pay through Cleer once you accept, and you’re paid when the deal is done: {link}",
   "@shareSendFunds": {
     "placeholders": {
       "amount": {
@@ -7803,7 +7821,7 @@
       }
     }
   },
-  "shareRequestFunds": "Hi! I’ve sent you a {amount} payment request on Cleer. Open the link to review it and pay Cleer. Your money stays locked until you get what you paid for: {link}",
+  "shareRequestFunds": "Hi! I’ve sent you a {amount} payment request on Cleer. Open the link to review it and pay through Cleer. Your money stays locked until you get what you paid for: {link}",
   "@shareRequestFunds": {
     "placeholders": {
       "amount": {
@@ -7966,7 +7984,7 @@
     }
   },
   "awaitYouPayAfter": "You pay only after they accept.",
-  "awaitTheyPayAfter": "They pay Cleer after accepting.",
+  "awaitTheyPayAfter": "They pay through Cleer after accepting.",
   "awaitPayTitleUnknown": "Waiting for the buyer to pay",
   "awaitPayTitle": "Waiting for {name} to pay",
   "@awaitPayTitle": {
@@ -8057,8 +8075,8 @@
   "kycTierPhoneTitle": "Phone verified",
   "kycTierNinTitle": "NIN verified",
   "kycTierBusinessTitle": "Business",
-  "kycTierPhoneRequirement": "Up to ₦10,000 total on your account",
-  "kycTierNinRequirement": "Needed to go past ₦10,000 · NIN + selfie",
+  "kycTierPhoneRequirement": "Up to ₦50,000 total on your account",
+  "kycTierNinRequirement": "Needed to go past ₦50,000 · NIN + selfie",
   "kycTierBusinessRequirement": "CAC registration (BN or RC)",
   "kycTierLimit": "{amount} limit",
   "@kycTierLimit": {
@@ -8079,7 +8097,7 @@
   "idReasonNinInUse": "This NIN is already linked to another Cleer account. Contact support if this is you.",
   "idReasonAlreadyInReview": "Your NIN is already being reviewed. We’ll notify you within 24 hours.",
   "idReasonOther": "Verification didn’t go through. Please try again.",
-  "kycVerifyLater": "Verify later · transact below ₦10,000 in total",
+  "kycVerifyLater": "Verify later · transact below ₦50,000 in total",
   "kycSelfieMultipleFaces": "Retake the selfie with only your face in the photo.",
   "kycSelfieNoFace": "We couldn’t see your face clearly. Retake the selfie in good light.",
   "kycSelfieLiveness": "Take a new selfie with your camera so we can confirm it’s you.",
@@ -8266,13 +8284,13 @@
       }
     }
   },
-  "moneyMovesBuyer1": "You pay. Cleer holds it.",
+  "moneyMovesBuyer1": "You pay. It is held safely.",
   "moneyMovesBuyer2": "The seller delivers.",
   "moneyMovesBuyer3": "You confirm. The seller is paid.",
-  "moneyMovesSeller1": "The buyer pays. Cleer holds it.",
+  "moneyMovesSeller1": "The buyer pays. It is held safely.",
   "moneyMovesSeller2": "You deliver.",
   "moneyMovesSeller3": "The buyer confirms. You are paid.",
-  "paymentHeldTitle": "Cleer is holding your payment",
+  "paymentHeldTitle": "Your payment is held safely",
   "fundsSecuredShareLine": "Send this link to the seller. The money is released only when you confirm.",
   "sendLinkToBuyerToPay": "Send this link to the buyer so they can pay.",
   "bnNoAction": "No action needed from you",
@@ -8356,7 +8374,7 @@
   },
   "bnWaitReleaseBody": "We told them it is done.",
   "bnDoWorkTitle": "Do the agreed work",
-  "bnDoWorkBody": "{buyer} has paid. Cleer is holding the money until the work is done.",
+  "bnDoWorkBody": "{buyer} has paid. The money is held safely until the work is done.",
   "@bnDoWorkBody": {
     "placeholders": {
       "buyer": {
@@ -8414,7 +8432,7 @@
       }
     }
   },
-  "payByToKeepDeal": "Pay by {time} to keep this deal. Your money is held by Cleer until you confirm delivery.",
+  "payByToKeepDeal": "Pay by {time} to keep this deal. Your money is held safely until you confirm delivery.",
   "@payByToKeepDeal": {
     "placeholders": {
       "time": {
@@ -8432,7 +8450,7 @@
     }
   },
   "sdcModeCourier": "Use a courier",
-  "shipBuyerMoneyHeld": "The buyer’s {amount} is held by Cleer.",
+  "shipBuyerMoneyHeld": "The buyer’s {amount} is held safely.",
   "@shipBuyerMoneyHeld": {
     "placeholders": {
       "amount": {
@@ -8440,7 +8458,7 @@
       }
     }
   },
-  "shipStaffHeldNote": "The buyer’s payment is held by Cleer.",
+  "shipStaffHeldNote": "The buyer’s payment is held safely.",
   "shipMeetupWhat": "Meet the buyer. They give you their delivery code when they have the item.",
   "shipMeetupWhatStaff": "Meet the buyer. They give you their delivery code when they have the item. The money goes to the shop owner.",
   "shipMoreDetails": "More details",
@@ -8452,7 +8470,7 @@
   "riderPickupHereShort": "I’m at the pickup place now",
   "riderFeeSwitch": "Pay through Cleer",
   "riderFeeDirect": "You pay the rider yourself.",
-  "riderFeeThroughCleer": "Held by Cleer and paid to the rider after delivery.",
+  "riderFeeThroughCleer": "Held safely and paid to the rider after delivery.",
   "riderFeeBasicPhone": "A rider on a basic phone is paid directly by you.",
   "trackCourierConfirmsLine": "Live updates. The courier confirms delivery.",
   "trackCheckBy": "Check by {when}",
@@ -8517,7 +8535,7 @@
       }
     }
   },
-  "dlvHeldByCleer": "Held by Cleer",
+  "dlvHeldByCleer": "Held safely",
   "earlyReleaseOneLine": "The courier hasn’t recorded delivery. Release only if the item is in your hands.",
   "pkgUploadTitle": "Add package photos",
   "pkgUploadHelp": "Take clear photos before you hand it over. They protect you if there’s a problem.",
@@ -8586,6 +8604,20 @@
   "waPinCreate": "Create your Cleer PIN",
   "waPinCreateHelp": "Choose 6 digits you’ll remember. You’ll use this PIN whenever money leaves Cleer. Avoid 123456, repeats and your birthday.",
   "waPinConfirm": "Type the same PIN again",
+  "waPinCodeTitle": "Enter the code we text you",
+  "waPinCodeHelp": "To keep your money safe, we text a 6-digit code to {phone}. It shows the PIN is being set by you.",
+  "@waPinCodeHelp": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "waPinCodeHelpNoPhone": "To keep your money safe, we text a 6-digit code to the phone number on your Cleer account. It shows the PIN is being set by you.",
+  "waPinSendCode": "Text me a code",
+  "waPinResendCode": "Send a new code",
+  "waPinCodeSent": "Code sent. It can take a minute to arrive.",
+  "waPinCodeLabel": "6-digit code",
   "waPinPassword": "Enter your Cleer password",
   "waPinPasswordHelp": "You haven’t set a Cleer PIN yet, so confirm with the password you use to sign in to Cleer.",
   "waPinUseApp": "Use the Cleer app instead",
@@ -8602,7 +8634,21 @@
   "waPinDoneBody": "Cleer is now paying the seller. We’ve sent the details to your WhatsApp.",
   "waPinBackToWhatsApp": "Back to WhatsApp",
   "waPinCloseHint": "You can close this page and go back to WhatsApp.",
-  "waPinNeverAsk": "Cleer will never ask for your PIN or password in chat, by phone or by text.",
+  "waPinNeverAsk": "Cleer will never ask for your PIN or password, or ask you to release a payment, in chat, by phone or by text.",
+  "waPinReleaseToSeller": "Release {p0} to {p1}",
+  "@waPinReleaseToSeller": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "waPinHaveItem": "I have the item in my hands and I’ve checked it",
+  "waPinWorkDone": "The work is done and I’ve checked it",
+  "waPinScamWarning": "If anyone asks you to release before you have it, even someone who says they’re from Cleer, stop. It’s a scam.",
   "waPinLinkDead": "Go back to WhatsApp and tap Confirm & release again for a new link.",
   "statusWaitingSeller": "Waiting for seller",
   "statusWaitingBuyer": "Waiting for buyer",
@@ -8615,5 +8661,854 @@
     }
   },
   "breakdownBankCharge": "Bank transfer charge",
-  "trustFeeBankCharge": "Bank transfer charge (taken from the seller’s payout)"
+  "trustFeeBankCharge": "Bank transfer charge (taken from the seller’s payout)",
+  "checkTotalTitle": "Seller accepted. Check the total",
+  "agreeAndPay": "Agree and pay {p0}",
+  "@agreeAndPay": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "declineDeliveryPrice": "Decline delivery price",
+  "declineDeliveryTitle": "Decline this delivery price?",
+  "declineDeliveryBody": "The seller will be asked to choose a cheaper way to deliver. It costs you nothing. You can do this twice on a deal.",
+  "declineDeliverySent": "Sent back to the seller to choose delivery again.",
+  "acceptDeliveryChooseNext": "You’ll choose next. These figures are for the item only.",
+  "createCourierBuyerHelpAddress": "Pick a courier now to see your full total before you send the deal. If you skip this, the seller chooses delivery and you agree to the total before paying.",
+  "createCourierLetSeller": "Let the seller choose",
+  "createCourierSellerChooses": "The seller chooses delivery when they accept. You’ll see the delivery price and agree to the total before you pay.",
+  "riderFeeFromHeld": "The buyer paid {amount} for delivery. Your rider is paid from it, up to {amount}. You pay nothing. Anything left goes back to the buyer.",
+  "@riderFeeFromHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "riderFeeHeldDirect": "The buyer paid {amount} for delivery. A rider you pay yourself is not paid from it: that money goes back to the buyer. To use it, pick a rider with a smartphone and pay through Cleer.",
+  "@riderFeeHeldDirect": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "riderFeeOverHeld": "The buyer paid {amount} for delivery, so the rider’s fee can be at most {amount}.",
+  "@riderFeeOverHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "acceptRiderFeeFromHeld": "Pay the rider {amount} from the delivery money the buyer paid, once the item is delivered.",
+  "@acceptRiderFeeFromHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "riderFeeAwaitingRiderHeld": "Waiting for the rider to accept. Their fee comes from the delivery money the buyer paid. You pay nothing.",
+  "riderFeeSecuredHeld": "Secured from the delivery money the buyer paid. Paid to the rider after delivery is confirmed.",
+  "homePaidForDeals": "{count, plural, =1{You paid this for 1 deal. It moves only when you confirm.} other{You paid this for {count} deals. It moves only when you confirm.}}",
+  "@homePaidForDeals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeComingToYou": "Coming to you · not paid yet",
+  "homeOpenDealsByStage": "{count, plural, =1{Your 1 open deal, by stage} other{Your {count} open deals, by stage}}",
+  "@homeOpenDealsByStage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeAllDeals": "All deals",
+  "homeStageAgreed": "Agreed · {count}",
+  "@homeStageAgreed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeStageHeld": "Held · {count}",
+  "@homeStageHeld": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeStageToCheck": "To check · {count}",
+  "@homeStageToCheck": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeStageDispute": "Dispute · {count}",
+  "@homeStageDispute": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeLimitUsed": "Limit used · {percent}%",
+  "@homeLimitUsed": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "trustCompleted0Disputes": "Trust {p0} · {p1} completed · 0 disputes",
+  "@trustCompleted0Disputes": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "paidViaCleer": "Paid via\nCleer",
+  "escrowProtected": "ESCROW PROTECTED",
+  "yourMoneyIsSafeUntilYour": "Your money is safe until your order arrives.",
+  "payThroughCleerIOnlyGet": "Pay through Cleer. I only get paid after you confirm delivery.",
+  "trustCompletedTransactions": "Trust {p0} · {p1} completed transactions",
+  "@trustCompletedTransactions": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "badgeStatsFromTheLast30": "Badge stats from the last 30 days",
+  "youReceiveAfterABankTransfer": "You receive ₦{p0} after a ₦{p1} bank transfer charge.",
+  "@youReceiveAfterABankTransfer": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "dhl": "DHL",
+  "ups": "UPS",
+  "fedex": "FedEx",
+  "pdf": "PDF",
+  "doc": "DOC",
+  "video": "VIDEO",
+  "filed4f0a": "FILE",
+  "youHaventPaidAnythingIfYou": "You haven’t paid anything. If you agree, they accept and you pay through Cleer as usual.",
+  "agreeTo": "Agree to {p0}",
+  "@agreeTo": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "keepd6423": "Keep {p0}",
+  "@keepd6423": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "agreedAPriceWithTheShop": "Agreed a price with the shop? Enter it below. Not sure? Call them first.",
+  "numberCopied": "Number copied: {p0}",
+  "@numberCopied": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "callTheShop": "Call the shop",
+  "enterThe6DigitCode": "Enter the 6-digit code",
+  "sentToe6328": "Sent to {p0}",
+  "@sentToe6328": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "sentWellTellYouWhenThe": "Sent. We’ll tell you when the buyer answers.",
+  "proposeADifferentPrice": "Propose a different price",
+  "theBuyerOfferedTheyCanAgree": "The buyer offered {p0}. They can agree to your price or keep theirs. Nothing is paid until you accept.",
+  "@theBuyerOfferedTheyCanAgree": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "shopsYouHelpWith": "Shops you help with",
+  "yourTeamUpTo5": "Your team · up to 5",
+  "noStaffYet": "No staff yet.",
+  "addSomeone": "Add someone",
+  "nothingToShipRightNow": "Nothing to ship right now.",
+  "profitThisWeek": "Profit this week",
+  "salesFromCleerDeals": "Sales (from Cleer deals)",
+  "expenses": "Expenses",
+  "taxReadyYearlySummaryBuildsItself": "Tax-ready yearly summary builds itself from these records.",
+  "showABankLandlordOrSupplier": "Show a bank, landlord or supplier your real, checked sales. Cleer doesn't lend; this helps you get credit elsewhere.",
+  "verified": "Verified",
+  "adaezeStylesAdaezeOkaforNinChecked": "Adaeze Styles · Adaeze Okafor (NIN checked)",
+  "scanToConfirmOnCleerNg": "Scan to confirm on cleer.ng. Anyone who edits the PDF will fail this check.",
+  "statementDownloaded": "Statement downloaded",
+  "bisiIbrahim": "Bisi Ibrahim",
+  "salesAssistantJoinedOct": "Sales assistant · joined Oct",
+  "whatBisiCanDo": "What Bisi can do",
+  "changePayoutBank": "Change payout bank",
+  "ownerOnlyNeedsYourFaceCheck": "Owner only · needs your face check",
+  "amakaNIkeja": "Amaka N. · Ikeja",
+  "bridalMakeupSat700Am": "Bridal makeup · Sat 7:00 am",
+  "saturdayCameWhatHappened": "Saturday came. What happened?",
+  "forMrsBelloLekki": "For Mrs. Bello · Lekki",
+  "kitchenRenovation": "Kitchen renovation",
+  "paidIn3Stages": "Paid in 3 stages",
+  "releasedToYou": "Released to you",
+  "clientWantsSomethingExtra": "Client wants something extra?",
+  "sendAChangeRequestMarbleWorktop": "Send a change request: marble worktop, +₦180,000",
+  "sitePhotosCarryTheTimeAnd": "Site photos carry the time and your location, so they can't be reused from another job.",
+  "zuriFoodsPaidLocked": "Zuri Foods paid & locked",
+  "revisionsUsedOf2Included": "Revisions used: {p0} of 2 included",
+  "@revisionsUsedOf2Included": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "zuriSeesAWatermarkedPreviewYour": "Zuri sees a watermarked preview. Your final files unlock only when you're paid.",
+  "whatDoesZuriDo": "What does Zuri do?",
+  "acceptUsdtOnMyLinks": "Accept USDT on my links",
+  "buyersAbroadCanPayWithCrypto": "Buyers abroad can pay with crypto",
+  "paidLocked": "Paid & locked",
+  "refundsGoBackAsNairaTo": "Refunds go back as naira to a bank, or as USDT at that day's rate. The amount can differ from what was paid. Cleer never holds crypto.",
+  "turnOnUsdtFirst": "Turn on USDT first",
+  "whenADealIsReleasedEveryone": "When a deal is released, everyone who worked on it is paid straight to their own bank. No more sending transfers one by one.",
+  "exampleDealReleased": "Example deal released",
+  "tapAPersonToSwitchTheir": "Tap a person to switch their share on or off. The rest goes to you.",
+  "clientsPayAtTheStartOf": "Clients pay at the start of each month. The money is locked and released as you deliver.",
+  "clientsOnPlan": "Clients on plan",
+  "expectedThisMonth": "Expected this month",
+  "cleerComparesCouriersForEveryOrder": "Cleer compares couriers for every order and adds the right delivery fee to the payment link.",
+  "fromLekkiTo": "From Lekki to",
+  "pricesShownAreExamplesUntilCourier": "Prices shown are examples until courier partnerships are signed.",
+  "arriving": "Arriving",
+  "cleerNeverMovesMoneyWithoutThe": "Cleer never moves money without the buyer’s confirmation or the deadline both sides agreed.",
+  "yourSalesRightNow": "Your sales right now",
+  "needsYou": "Needs you · {p0}",
+  "@needsYou": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "otherOpenSales": "Other open sales",
+  "reminderSentTo5e638": "Reminder sent to {p0}",
+  "@reminderSentTo5e638": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "warmLeadsLast14Days": "Warm leads · last 14 days",
+  "peopleWhoStartedBuyingAskedAbout": "People who started buying, asked about or wanted one of your items back, and haven’t bought yet.",
+  "noWarmLeadsRightNow": "No warm leads right now.",
+  "shopBuyersLast12Months": "Shop buyers · last 12 months",
+  "shopCheckoutsLast30Days": "Shop checkouts · last 30 days",
+  "builtFromYourCleerDealsSellers": "Built from your Cleer deals. Sellers see first names only, never numbers. Cleer sends reminders for you, at most once a week each, and buyers can turn shop reminders off.",
+  "beforeYouShipSeeThisPhone": "Before you ship, see this phone number’s record on Cleer.",
+  "onCleerSince": "On Cleer since {p0}",
+  "@onCleerSince": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "lookupsAreLimitedEachHourTo": "Lookups are limited each hour to protect buyers’ privacy.",
+  "seeWhatCouriersChargeFromYour": "See what couriers charge from your pickup to your buyer’s area, before you agree a price.",
+  "from": "From",
+  "to": "To",
+  "whatTheBuyerWouldPayFor": "What the buyer would pay for delivery today. Prices can change by the time you ship, so the order shows the price again before the buyer pays.",
+  "postsMadeFromYourRealCleer": "Posts made from your real Cleer sales. Share one, or ask Ava to write it your way.",
+  "cleerVerified": "Cleer verified",
+  "cleerDid": "Cleer did",
+  "youDid": "You did",
+  "whileYouWereAway": "While you were away",
+  "cleerHandled": "Cleer handled",
+  "sendingOnWhatsapp": "Sending on WhatsApp…",
+  "builtFromYourCleerDealsAutomatically": "Built from your Cleer deals automatically. Customers only get messages they agreed to.",
+  "postsMadeFromYourRealCleer40828": "Posts made from your real Cleer sales. Ready every morning; post with one tap or let Autopilot do it.",
+  "postedToWhatsappStatusAndInstagram": "Posted to WhatsApp status and Instagram story",
+  "yourePayingChidiFabricsBalogun": "You're paying · Chidi Fabrics, Balogun",
+  "total450000": "Total ₦450,000",
+  "paidInStages": "Paid in stages",
+  "boneStraightWigsDecemberBatch": "Bone-straight wigs · December batch",
+  "buyersSeeYourMoneyStaysLocked": "Buyers see \"Your money stays locked until the batch arrives.\" Released to you when each wig is delivered.",
+  "whenTheShipmentLandsTapOne": "When the shipment lands, tap one",
+  "nowSayWhatItIs": "Now say what it is",
+  "pidginYorubaIgboHausaOrEnglish": "Pidgin, Yoruba, Igbo, Hausa or English. Say the name, sizes, colours and price.",
+  "listingReadyCheckBeforePosting": "Listing ready · check before posting",
+  "ankaraGown": "Ankara gown",
+  "payCleerNgDA7q1": "pay.cleer.ng/d/A7Q1",
+  "beforeYouShipSeeWhatOther": "Before you ship, see what other Cleer sellers reported about this phone number.",
+  "ordersWaitingToShip": "Orders waiting to ship",
+  "reportAProblemWithThisBuyer": "Report a problem with this buyer",
+  "reportsAreTiedToRealCleer": "Reports are tied to real Cleer deals only. Buyers can see and challenge reports about them.",
+  "whenABuyerPaysOnePiece": "When a buyer pays, one piece is reserved for them. The last piece can't be sold twice.",
+  "itMayHaveBeenUsedAlready": "It may have been used already, cancelled or typed incorrectly. Ask the sender for the current link.",
+  "openTheDeal": "Open the deal",
+  "seeYourRequests": "See your requests",
+  "seeWhatBuyersWant": "See what buyers want",
+  "createAPaymentLink": "Create a payment link",
+  "seeHowToOpenMyShop": "See how to open my shop",
+  "demo": "Demo:",
+  "last7Days": "Last 7 days",
+  "tundesGadgets": "Tunde’s Gadgets",
+  "syncNow": "Sync now",
+  "youReplyTheBuyerPaysThrough": "You reply. The buyer pays through the link, and the money is held safely.",
+  "priceDropsUnlockAtTrust70": "Price drops unlock at trust 70. Yours is 64. Finish 2 more sales without disputes to get there.",
+  "exampleIphone15ProMax1": "Example · iPhone 15 Pro Max · ₦1,150,000",
+  "itContainedAPhoneNumberAnd": "It contained a phone number and asked to deal off Cleer. Off-platform deals aren’t protected, so we hid it.",
+  "boostUnlocksAtTrust70": "Boost unlocks at trust 70",
+  "yoursIs64WeOnlyPromote": "Yours is 64. We only promote shops buyers can rely on. Reply within an hour, ship on time and avoid disputes to raise it.",
+  "seeHowTrustIsWorkedOut": "See how trust is worked out",
+  "stop": "Stop",
+  "payThroughCleerTheSellerOnly": "Pay through Cleer. The seller only gets paid after you confirm delivery.",
+  "boost": "Boost {p0}",
+  "@boost": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "pauseShop": "Pause shop",
+  "addProduct": "Add product",
+  "buyersPayThroughCleer": "Buyers pay through Cleer",
+  "noProductsYet": "No products yet.",
+  "noProductsMatch": "No products match “{p0}”.",
+  "@noProductsMatch": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "removeBundle": "Remove bundle",
+  "noReviewsYetBuyersCanRate": "No reviews yet. Buyers can rate the shop after a completed deal.",
+  "card": "Card",
+  "demoSeller": "Demo seller:",
+  "payThroughCleerTundeOnlyGets": "Pay through Cleer. Tunde only gets paid after you confirm delivery.",
+  "thisWeek": "This week",
+  "createsAPaymentLink": "Creates a payment link",
+  "verifiedPurchaseViaCleer": "Verified purchase via Cleer · {p0}",
+  "@verifiedPurchaseViaCleer": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "newAndUkUsedPhonesAnd": "New and UK-used phones and laptops, tested before dispatch. Every device comes with its IMEI on the listing and a 7-day swap if it isn’t as described.",
+  "yourSellerCard": "Your seller card",
+  "openYourStorefrontFirstYourSeller": "Open your storefront first. Your seller card is made from your shop and your finished Cleer deals.",
+  "addToInstagramBio": "Add to Instagram bio",
+  "shareOnWhatsappStatus": "Share on WhatsApp status",
+  "notACleerSeller": "Not a Cleer seller",
+  "noShopOnCleerHasThis": "No shop on Cleer has this link (@{p0}). Don’t pay anyone who sent it to you.",
+  "@noShopOnCleerHasThis": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "buyersLookingNearYou": "Buyers looking near you",
+  "openYourCleerShopToSee": "Open your Cleer shop to see what buyers near you are looking for, and answer them with your price.",
+  "openMyShop": "Open my shop",
+  "buyersInPostedTheseOnFind": "Buyers in {p0} posted these on Find a product. Send your price: if they take it, they pay through Cleer before you deliver.",
+  "@buyersInPostedTheseOnFind": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingRightNowWellTellYou": "Nothing right now. We’ll tell you when a buyer near you posts something.",
+  "budgetAbout": "Budget about {p0}",
+  "@budgetAbout": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "theyTookYourOfferOpenThe": "They took your offer · open the deal",
+  "theBuyerWentWithAnotherOffer": "The buyer went with another offer.",
+  "yourOffer": "Your offer: {p0}",
+  "@yourOffer": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "sentWellTellYouIfThe": "Sent. We’ll tell you if the buyer takes it.",
+  "yourPriceFor": "Your price for {p0}",
+  "@yourPriceFor": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "ifTheBuyerTakesItThey": "If the buyer takes it, they pay through Cleer and you deliver. Don’t add phone numbers or links: they are removed.",
+  "googleMaps": "Google Maps",
+  "askCleerShopsNearYou": "Ask Cleer shops near you",
+  "postWhatYouWantVerifiedCleer": "Post what you want. Verified Cleer shops nearby send their price, and you pay through Cleer only if you take an offer.",
+  "postWhatIWant": "Post what I want",
+  "avaFoundThis": "Ava found this · {p0}",
+  "@avaFoundThis": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "priceOnTheirSiteConfirmWith": "Price on their site. Confirm with the shop.",
+  "noPriceShownAskTheShop": "No price shown. Ask the shop.",
+  "seeIt": "See it",
+  "avaIsCheckingThisShop": "Ava is checking this shop…",
+  "messageCopiedPasteItIntoWhatsapp": "Message copied. Paste it into WhatsApp or a text message.",
+  "yourRequests": "Your requests",
+  "shopsYouAskedTapWhatEach": "Shops you asked. Tap what each one answered.",
+  "alsoPostedToCleerShopNear": "Also posted to {p0} Cleer shop{p1} near you. Offers show here.",
+  "@alsoPostedToCleerShopNear": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "alsoAskCleerShopsNearYou": "Also ask Cleer shops near you",
+  "noReplyForAWhileCall": "No reply for a while? Call, send a reminder, or ask another shop.",
+  "openTheDealAndPay": "Open the deal and pay",
+  "viewShop": "View shop",
+  "noThanks": "No thanks",
+  "searchWithYourAreaFirstSo": "Search with your area first, so we know which shops to ask.",
+  "weCantFindThatPage": "We can’t find that page",
+  "theAddressMayBeMistypedOr": "The address may be mistyped, or the page may have moved. If someone sent you a payment link, check it before you pay.",
+  "scamShield": "Scam shield",
+  "protectionForBuyersAndSellers": "Protection for buyers and sellers",
+  "beforeYouPayOrShipCheck": "Before you pay or ship, check a phone number, bank account or store handle against Cleer’s scam reports.",
+  "tryLabel": "Try:",
+  "checkReports": "Check reports",
+  "shareTheFreeCheckerCheck": "Share the free checker · {p0}/check",
+  "@shareTheFreeCheckerCheck": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "ignoreTheAlertCheckCleer": "Ignore the alert. Check Cleer.",
+  "smsAlertsBankEmailsAndWhatsapp": "SMS alerts, bank emails and WhatsApp screenshots can all be faked. Only ship when the order below says Funds secured.",
+  "buyerSaysIDonPayCheck": "Buyer says “I don pay, check your alert”",
+  "youHaveNoOrdersWaitingOn": "You have no orders waiting on a buyer right now. When you do, they show here as Funds secured or Not paid.",
+  "whenAChatGoesOffApp": "When a chat goes off-app",
+  "abegLetMePayDirectTo": "Abeg let me pay direct to my OPay 813 •••• 2290, Cleer fee too much 🙏",
+  "keepItOnCleer": "Keep it on Cleer",
+  "thisIsAnExampleCleerShows": "This is an example. Cleer shows this warning in your deal chats when someone asks to pay or be paid outside Cleer.",
+  "theseAreBuiltIntoCleerAnd": "These are built into Cleer and can’t be switched off, so a stolen phone can’t switch them off either.",
+  "alwaysOn": "Always on",
+  "cleerWillNever": "Cleer will never",
+  "checkAPersonSpotFakeAlerts": "Check a person, spot fake alerts, see what protects you",
+  "requestsVerifiedShopsSeeIt": "Verified Cleer shops see what you want and send their price. If you take an offer, your money is held safely until you receive it. Your phone number is not shared.",
+  "requestsVerifiedShopsInAreaSeeIt": "Verified Cleer shops in {area} see what you want and send their price. If you take an offer, your money is held safely until you receive it. Your phone number is not shared.",
+  "@requestsVerifiedShopsInAreaSeeIt": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "splashTagline": "Payment held safely until delivery",
+  "splashPaymentsBy": "Payments by Flutterwave",
+  "trustMoneyWhatHappens": "What happens to it",
+  "otpCodeNotArriving": "Code not arriving?",
+  "otpLateTitle": "Didn’t get the code?",
+  "otpLateBody": "Texts can be slow on some networks. Pick another way: the newest code is the one that works.",
+  "otpLateTextAgain": "Text me again",
+  "otpLateWait": "{destination} · wait {time}",
+  "@otpLateWait": {
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLateWhatsApp": "Send it on WhatsApp",
+  "otpLateSameNumber": "To the same number",
+  "otpLateDnd": "Do Not Disturb (DND) can block our texts. Text {keyword} to {shortcode} on your line to let them through. It can take up to a day, so pick another way above for now.",
+  "@otpLateDnd": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      },
+      "shortcode": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLateDndNoWhatsApp": "Do Not Disturb (DND) can block our texts. Text {keyword} to {shortcode} on your line to let them through. It can take up to a day.",
+  "@otpLateDndNoWhatsApp": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      },
+      "shortcode": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLateNeverShare": "Never share this code. Cleer staff will not ask for it.",
+  "otpLateChangeNumber": "Change phone number",
+  "forgotPasswordIntro": "Enter the phone number or email on your account. We’ll send a 6-digit code to reset it.",
+  "emailAddWhy": "We send receipts and statements there, and it’s a second way back into your account if you lose your number.",
+  "emailAddPrivacy": "We never show your email to the other person in a deal.",
+  "idSelfieNoMatchTitle": "We couldn’t match your selfie",
+  "idSelfieNoMatchBody": "Can you see your whole face clearly? If the photo is dark, blurry or cropped, tap Try again.",
+  "idNothingChanged": "Nothing changed on your account. Your limit stays the same and money already held is safe.",
+  "otpSentOnWhatsApp": "Sent on WhatsApp",
+  "emailVerifyTitle": "Check your email",
+  "emailVerifyBody": "Enter the 6-digit code we sent to {email}.",
+  "@emailVerifyBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "emailVerifyBodyNoAddress": "Enter the 6-digit code we sent to your email.",
+  "emailVerifyResendWait": "Didn’t get it? Check spam, or send a new code in {time}.",
+  "@emailVerifyResendWait": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "emailVerifyCheckSpam": "Didn’t get it? Check spam.",
+  "emailVerifySendNew": "Send a new code",
+  "changeEmail": "Change email",
+  "otpLateOnNetwork": "{network} · {number}",
+  "@otpLateOnNetwork": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLateCall": "Call me and read it out",
+  "otpLateCallSub": "To the same number, in English",
+  "otpCallComing": "We’re calling you now. Enter the code you hear.",
+  "otpLateDndNetwork": "Do Not Disturb (DND) can block our texts. On {network}, text {keyword} to {shortcode} to let them through. It can take up to a day, so pick another way above for now.",
+  "@otpLateDndNetwork": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "keyword": {
+        "type": "String"
+      },
+      "shortcode": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLateDndNetworkOnly": "Do Not Disturb (DND) can block our texts. On {network}, text {keyword} to {shortcode} to let them through. It can take up to a day.",
+  "@otpLateDndNetworkOnly": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      },
+      "keyword": {
+        "type": "String"
+      },
+      "shortcode": {
+        "type": "String"
+      }
+    }
+  },
+  "forgotPasswordReleaseNote": "For your safety, money you release in the {hours} hours after a password reset is sent once that time has passed. Money in your deals stays held, and payouts to your bank are not paused.",
+  "@forgotPasswordReleaseNote": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "idNinLead": "Verify your NIN to raise your limit to {limit}. It takes about 2 minutes.",
+  "@idNinLead": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "idBvnLead": "Use whichever you have to hand. Either one raises your limit to {limit}.",
+  "@idBvnLead": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "idNinNote": "Your NIN is checked against the national register and matched to a selfie. Cleer never shows it to the other person.",
+  "idBvnNote": "We check your BVN with NIBSS and never show it to anyone. Cleer can’t see or move money in your bank accounts with it.",
+  "idLadderNow": "Now · phone only",
+  "idLadderAfterId": "After NIN or BVN",
+  "idLadderBusiness": "Registered business (CAC)",
+  "idWhatHappensNext": "What happens next",
+  "idNext1": "We confirm your legal name",
+  "idNext1Body": "It comes from your {id} record, so nobody can pretend to be you.",
+  "@idNext1Body": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idNext2": "You take a selfie",
+  "idNext2Body": "We match it to the photo on your {id}.",
+  "@idNext2Body": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idNext3": "Payouts are locked to your name",
+  "idNext3Body": "Money is only ever paid to a bank account in that name.",
+  "idBvnFallback": "If your BVN can’t be linked securely, we’ll ask for your NIN instead.",
+  "idVerifiedTitle": "{id} verified",
+  "@idVerifiedTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idVerifiedBody": "Your legal name is now on your profile and your payouts go only to bank accounts in that name.",
+  "idLegalNameFrom": "Legal name · from {id}",
+  "@idLegalNameFrom": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idAccountLimit": "Account limit",
+  "idReviewNotify": "We’ll notify you within 24 hours.",
+  "idReviewNameOnId": "Name on your {id}",
+  "@idReviewNameOnId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idReviewNameOnCleer": "Name on Cleer",
+  "idReviewLimit": "Limit while we check",
+  "idReviewSafe": "Money already held in your deals is safe. You can keep using Cleer within your current limit.",
+  "secDevicesSub": "Manage the phones signed in to your account",
+  "secAddOrVerifyEmail": "Add or verify email",
+  "secEmailSub": "For receipts and account recovery",
+  "secSharingThisPhone": "Sharing this phone?",
+  "secSharingSub": "Keep each account private",
+  "sharedPhoneTitle": "Shared phone",
+  "sharedPhoneLead": "If family or shop staff also use this phone, turn these on.",
+  "sharedLock": "Lock Cleer every time it closes",
+  "sharedLockSub": "Fingerprint or face to open",
+  "sharedAskAgain": "Ask again before money moves",
+  "sharedAskAgainSub": "Releasing money always needs your password",
+  "sharedHideAmounts": "Hide amounts on Home",
+  "sharedHideAmountsSub": "Tap the eye to show them",
+  "sharedHideNotifications": "Hide notification details",
+  "sharedHideNotificationsSub": "Shows “Cleer: You have an update”",
+  "sharedNote": "Cleer never saves your password on the phone, and a new device always needs it.",
+  "sharedSignOut": "Sign out on this phone",
+  "amountHidden": "₦ ••••",
+  "showAmounts": "Show amounts",
+  "hideAmounts": "Hide amounts",
+  "idUnderageTitle": "Cleer is for people aged 18 or older",
+  "idUnderageBody": "Cleer is available to people aged 18 or older. Your date of birth comes from your {id} record.",
+  "@idUnderageBody": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "idUnderageNoteNin": "No money has been taken. If the date on your NIN is wrong, NIMC can correct it.",
+  "idUnderageNoteBvn": "No money has been taken. If the date on your BVN is wrong, your bank can correct it.",
+  "idUnderageWrongDob": "My date of birth is wrong",
+  "verifyIdToStart": "Verify your ID to start",
+  "verifyIdToStartBody": "Cleer checks who you are before any money moves. It takes about 2 minutes.",
+  "verifyIdToStartAllows": "After that you can transact up to {amount} in total.",
+  "@verifyIdToStartAllows": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "unverifiedAccountsBelow": "Unverified accounts can transact below {amount} in total. Verification is required before reaching {amount}.",
+  "@unverifiedAccountsBelow": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "kycTierPhoneNeeds": "Phone number confirmed",
+  "kycTierNinNeeds": "NIN or BVN + selfie",
+  "kycVerifyLaterRequired": "Verify later · needed before your first transaction",
+  "kycVerifyLaterBelow": "Verify later · transact below {amount} in total",
+  "@kycVerifyLaterBelow": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "abroadIdRequiredNotice": "You need to verify your NIN or BVN before you buy.",
+  "abroadIdAboveNotice": "To buy over {amount} you need to verify your NIN or BVN.",
+  "@abroadIdAboveNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sharedAskAgainSwitchSub": "Fingerprint, face or password before paying or changing a bank",
+  "sharedNoteWithRelease": "Releasing money always needs your password. Cleer never saves it on the phone, and a new device always needs it.",
+  "moneyCheckTitle": "Confirm it’s you",
+  "moneyCheckBody": "This phone asks again before money moves.",
+  "moneyCheckConfirm": "Confirm to continue",
+  "moneyCheckPayReason": "Confirm it’s you to pay",
+  "moneyCheckBankReason": "Confirm it’s you to change a bank account",
+  "moneyCheckTurnOnReason": "Confirm it’s you to turn this on",
+  "moneyCheckTurnOffReason": "Confirm it’s you to turn this off",
+  "moneyCheckPasswordBody": "Enter your Cleer password to continue. Nothing moves until you do.",
+  "idDupBarTitle": "Already have an account",
+  "idDupTitle": "You already have a Cleer account",
+  "idDupBody": "This identity is verified on another account ending ••{ending}. One person, one account: it keeps trust scores honest.",
+  "@idDupBody": {
+    "placeholders": {
+      "ending": {
+        "type": "String"
+      }
+    }
+  },
+  "idDupOtherAccount": "Other account",
+  "idDupOpened": "Opened",
+  "idDupNothingLost": "Nothing on either account is lost.",
+  "idDupLogin": "Log in to that account",
+  "idDupLostNumber": "I no longer have that number",
+  "idRecoverTitle": "Move your account to this number?",
+  "idRecoverBody": "Your other account will sign in with {phone} from now on, with all its deals and money. This new account is closed. You’ll set a new password next.",
+  "@idRecoverBody": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "idRecoverYes": "Move my account",
+  "idRecoveredTitle": "Your account is on this number now",
+  "idRecoveredBody": "It signs in with {phone}. Set a new password to get in.",
+  "@idRecoveredBody": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "idRecoveredNote": "To keep your money safe, anything you release in the next {hours} hours is sent after that.",
+  "@idRecoveredNote": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "idRecoveredSetPassword": "Set a new password",
+  "recycledBarTitle": "Phone number has a previous owner",
+  "recycledTitle": "This number was used on Cleer before",
+  "recycledBody": "Networks give old numbers to new people. To protect the last owner we don’t show you their account, deals or money.",
+  "recycledStepsHeading": "Start fresh on this number",
+  "recycledStep1": "You get a new account",
+  "recycledStep1Body": "With no history from the old one.",
+  "recycledStep2": "Verify with your own NIN or BVN",
+  "recycledStep2Body": "And a selfie.",
+  "recycledStep3": "The old account is moved off this number",
+  "recycledStep3Body": "Its owner can recover it with their ID.",
+  "recycledStartFresh": "Verify and start fresh",
+  "recycledMyAccount": "That was my account",
+  "forgotPasswordIntroConfirmed": "Enter the phone number or email you confirmed when you signed up. We’ll send a 6-digit code to reset it.",
+  "idRecoverBodyPassword": "Your other account will sign in with {phone} from now on, with all its deals and money. This new account is closed. Choose a new password for it.",
+  "@idRecoverBodyPassword": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "idRecoverPasswordLabel": "New password",
+  "idRecoveredBodyLogin": "It signs in with {phone} and the password you just chose.",
+  "@idRecoveredBodyLogin": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "idRecoveredLogIn": "Log in"
 }

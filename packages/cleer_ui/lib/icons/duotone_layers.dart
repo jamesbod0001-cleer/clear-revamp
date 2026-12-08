@@ -6,7 +6,6 @@ const _p = 'phosphor_flutter';
 
 /// Primary duotone code point -> its faint background layer.
 const Map<int, IconData> duotoneLayers = {
-  0xe5d7: IconData(0xe5d6, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // airplaneTilt
   0xe041: IconData(0xe040, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // arrowDownLeft
   0xe099: IconData(0xe098, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // arrowsDownUp
   0xe0b5: IconData(0xe0b4, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // bank
@@ -26,6 +25,7 @@ const Map<int, IconData> duotoneLayers = {
   0xe245: IconData(0xe244, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // flag
   0xe271: IconData(0xe270, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // gear
   0xe277: IconData(0xe276, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // gift
+  0xe28d: IconData(0xe28c, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // globeHemisphereWest
   0xec69: IconData(0xec68, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // grains
   0xe583: IconData(0xe582, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // handshake
   0xe2a3: IconData(0xe2a2, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // hash
@@ -39,7 +39,6 @@ const Map<int, IconData> duotoneLayers = {
   0xe2df: IconData(0xe2de, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // lightning
   0xe2e7: IconData(0xe2e6, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // linkSimple
   0xe2ff: IconData(0xe2fe, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // lockKey
-  0xec1f: IconData(0xec1e, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // mailbox
   0xe321: IconData(0xe320, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // medal
   0xe325: IconData(0xe324, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // megaphone
   0xee69: IconData(0xee68, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // moneyWavy
@@ -48,7 +47,6 @@ const Map<int, IconData> duotoneLayers = {
   0xe399: IconData(0xe398, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // paperPlaneTilt
   0xe753: IconData(0xe752, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // password
   0xe39d: IconData(0xe39c, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // path
-  0xe3b9: IconData(0xe3b8, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // phone
   0xeb5d: IconData(0xeb5c, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // plugCharging
   0xe3df: IconData(0xe3de, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // prohibit
   0xe3eb: IconData(0xe3e8, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // question
@@ -68,11 +66,10 @@ const Map<int, IconData> duotoneLayers = {
   0xe4b5: IconData(0xe4b4, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // truck
   0xe6fd: IconData(0xe6fc, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // userFocus
   0xe4cf: IconData(0xe4ce, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // userMinus
-  0xe4db: IconData(0xe4da, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // videoCamera
   0xe68b: IconData(0xe68a, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // wallet
   0xe4e1: IconData(0xe4e0, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // warning
   0xe4f9: IconData(0xe4f8, fontFamily: _f, fontPackage: _p, matchTextDirection: true), // xCircle
 };
 
 /// Icons covered by [duotoneLayers]; a test fails if the apps use one that is missing.
-const duotoneIconNames = <String>{'airplaneTilt', 'arrowDownLeft', 'arrowsDownUp', 'bank', 'bellRinging', 'briefcase', 'buildings', 'calendarDot', 'chartBar', 'chatsCircle', 'checkCircle', 'clockCounterClockwise', 'creditCard', 'deviceMobile', 'deviceMobileCamera', 'envelopeSimple', 'fingerprint', 'flag', 'gear', 'gift', 'grains', 'handshake', 'hash', 'headphones', 'hourglass', 'house', 'identificationCard', 'images', 'info', 'laptop', 'lightning', 'linkSimple', 'lockKey', 'mailbox', 'medal', 'megaphone', 'moneyWavy', 'numpad', 'package', 'paperPlaneTilt', 'password', 'path', 'phone', 'plugCharging', 'prohibit', 'question', 'receipt', 'scanSmiley', 'scroll', 'sealCheck', 'shieldCheck', 'shieldStar', 'shieldWarning', 'shootingStar', 'signOut', 'storefront', 'timer', 'translate', 'trash', 'truck', 'userFocus', 'userMinus', 'videoCamera', 'wallet', 'warning', 'xCircle'};
+const duotoneIconNames = <String>{'arrowDownLeft', 'arrowsDownUp', 'bank', 'bellRinging', 'briefcase', 'buildings', 'calendarDot', 'chartBar', 'chatsCircle', 'checkCircle', 'clockCounterClockwise', 'creditCard', 'deviceMobile', 'deviceMobileCamera', 'envelopeSimple', 'fingerprint', 'flag', 'gear', 'gift', 'globeHemisphereWest', 'grains', 'handshake', 'hash', 'headphones', 'hourglass', 'house', 'identificationCard', 'images', 'info', 'laptop', 'lightning', 'linkSimple', 'lockKey', 'medal', 'megaphone', 'moneyWavy', 'numpad', 'package', 'paperPlaneTilt', 'password', 'path', 'plugCharging', 'prohibit', 'question', 'receipt', 'scanSmiley', 'scroll', 'sealCheck', 'shieldCheck', 'shieldStar', 'shieldWarning', 'shootingStar', 'signOut', 'storefront', 'timer', 'translate', 'trash', 'truck', 'userFocus', 'userMinus', 'wallet', 'warning', 'xCircle'};

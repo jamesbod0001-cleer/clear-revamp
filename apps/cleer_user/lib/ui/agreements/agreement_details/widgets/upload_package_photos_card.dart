@@ -69,7 +69,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
           if (state.isLoading)
             Padding(
               padding: EdgeInsets.symmetric(vertical: Dimens.padding.p20),
-              child: const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+              child: const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
             )
           else
             Column(
@@ -145,7 +145,7 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                       padding: EdgeInsets.only(bottom: Dimens.padding.p2),
                       child: PhosphorIcon(
                         PhosphorIconsDuotone.info,
-                        color: AppColors.blue700,
+                        color: AppColors.brandDeep,
                         size: Dimens.size.s14,
                       ),
                     ),
@@ -235,7 +235,7 @@ class AddPhotoPlaceHolder extends StatelessWidget {
             valueListenable: pickAndProcessImagesCommand.isRunning,
             builder: (context, bool isRunning, child) {
               if (isRunning) {
-                return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
+                return const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
               }
               return Column(
                 crossAxisAlignment: .stretch,

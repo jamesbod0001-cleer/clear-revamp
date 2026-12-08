@@ -103,12 +103,12 @@ class MyStorefrontScreen extends HookConsumerWidget {
         if (store.value != null) IconButton(tooltip: tr.share, icon: PhosphorIcon(PhosphorIconsRegular.shareNetwork), onPressed: () => shareText(context, tr.shopWithMeSafelyOnCleer('${store.value!.url}'))),
       ]),
       body: store.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         error: (e, _) => Center(child: Text(failureText(e))),
         data: (s) {
           if (s == null) {
             return elig.when(
-              loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+              loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
               error: (e, _) => Center(child: Text(failureText(e))),
               data: (e) {
                 final hasBank = ref.watch(userPayoutDestinationsProvider).value?.isNotEmpty ?? true;
@@ -233,10 +233,10 @@ class MyStorefrontScreen extends HookConsumerWidget {
         },
       ),
       floatingActionButton: store.value == null || tab.value != _StoreTab.shop ? null : FloatingActionButton.extended(
-        backgroundColor: AppColors.secondary,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.secondary,
         onPressed: () => CustomBottomSheet.show(context: context, child: ListingEditorSheet(shelves: storeShelves(store.value!.listings), onSave: (p) => act('upsertListing', p, tr.listingAdded))),
-        icon: PhosphorIcon(PhosphorIconsBold.plus, size: 18, color: Colors.white), label: Text(tr.addListing, style: context.typo.labelMedium.copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+        icon: PhosphorIcon(PhosphorIconsBold.plus, size: 18, color: AppColors.secondary), label: Text(tr.addListing, style: context.typo.labelMedium.copyWith(color: AppColors.secondary, fontWeight: FontWeight.w600)),
       ),
     );
   }

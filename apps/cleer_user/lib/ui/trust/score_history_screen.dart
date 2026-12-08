@@ -25,7 +25,7 @@ class ScoreHistoryScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l10n.trustScoreHeading)),
       body: SafeArea(
         child: history.when(
-          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
           error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(userErrorText(e)))),
           data: (h) => ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -50,7 +50,7 @@ class ScoreHistoryScreen extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     child: Row(children: [
-                      PhosphorIcon(PhosphorIconsBold.listBullets, size: 18, color: context.color.blue700),
+                      PhosphorIcon(PhosphorIconsBold.listBullets, size: 18, color: AppColors.brandDeep),
                       const SizedBox(width: 10),
                       Expanded(child: Text(l10n.scoreHistoryViewAll, style: context.typo.bodyLink)),
                       Text(l10n.scoreHistoryChanges(h.changes.length), style: context.typo.bodySmall.copyWith(color: _muted)),
@@ -78,7 +78,7 @@ class ScoreChangesScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l10n.scoreHistory)),
       body: SafeArea(
         child: history.when(
-          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
           error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(userErrorText(e)))),
           data: (h) {
             if (h.changes.isEmpty) {

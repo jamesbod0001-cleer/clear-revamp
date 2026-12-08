@@ -4,9 +4,11 @@ import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer_core/cleer_core.dart' show AuthFailure;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/add_email_address/view_model/add_email_address_view_model.dart';
+import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
 import 'package:cleer_ui/cleer_ui.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:cleer_core/utils/validators/validators.dart';
@@ -37,7 +39,7 @@ class AddEmailAddressScreen extends HookConsumerWidget {
     final viewModel = ref.read(addEmailAddressViewModelProvider.notifier);
 
     if (state.isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
 
     return AppOfflineBannerWrapper(
@@ -52,7 +54,7 @@ class AddEmailAddressScreen extends HookConsumerWidget {
               Gap(Dimens.spacing.sp12),
               AppBackButton(),
               Gap(Dimens.spacing.sp24),
-              Text(l10n.addEmailAddress),
+              Text(l10n.addYourEmail),
             ],
           ),
           toolbarHeight: 102,
@@ -66,7 +68,7 @@ class AddEmailAddressScreen extends HookConsumerWidget {
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
                   Text(
-                    l10n.usedToSecureYourAccountAndRecoverAccess,
+                    l10n.emailAddWhy,
                     style: context.typo.bodyMedium.copyWith(
                       fontWeight: AppFontWeights.regular,
                       color: context.color.grey600,
@@ -94,6 +96,8 @@ class AddEmailAddressScreen extends HookConsumerWidget {
                     textInputType: .emailAddress,
                     validator: context.emailValidator(),
                   ),
+                  Gap(Dimens.spacing.sp12),
+                  KitNote(text: l10n.emailAddPrivacy, icon: PhosphorIconsFill.lockSimple),
                 ]),
               ),
             ),
@@ -112,7 +116,17 @@ class AddEmailAddressScreen extends HookConsumerWidget {
                           ? () =>
                                 viewModel.addEmailAddress(emailController.text)
                           : null,
-                      child: Text(l10n.continueText),
+                      child: Text(l10n.sendCode),
+                    ),
+                    Gap(Dimens.spacing.sp8),
+                    SizedBox(
+                      height: 48,
+                      child: TextButton(
+                        key: const Key('add-email-skip'),
+                        style: TextButton.styleFrom(foregroundColor: AppColors.brand),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        child: Text(l10n.skipForNow),
+                      ),
                     ),
                     Gap(Dimens.spacing.sp20),
                   ],

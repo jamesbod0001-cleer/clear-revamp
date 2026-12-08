@@ -96,7 +96,7 @@ class FundsSecuredStep extends ConsumerWidget {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.linkCopied)));
                         }
                       },
-                      icon: const PhosphorIcon(PhosphorIconsRegular.copySimple, size: 20, color: AppColors.blue700),
+                      icon: const PhosphorIcon(PhosphorIconsRegular.copySimple, size: 20, color: AppColors.brandDeep),
                     ),
                   ],
                 ),

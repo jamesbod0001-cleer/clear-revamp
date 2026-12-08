@@ -1,6 +1,6 @@
 import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 export const flutterwaveWebhook = defineFunction({
     name: 'flutterwave-webhook',
@@ -9,6 +9,7 @@ export const flutterwaveWebhook = defineFunction({
     timeoutSeconds: 15,
     resourceGroupName: 'data',
     environment: {
+      ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
         // This makes the secret available as an environment variable in the handler
         FLW_SECRET_HASH: secret(resolveBusinessEnv() === 'prod' ? 'FLW_LIVE_SECRET_HASH' : 'FLW_SECRET_HASH'),
         FLW_PROD_CLIENT_ID: secret('FLW_PROD_CLIENT_ID'),

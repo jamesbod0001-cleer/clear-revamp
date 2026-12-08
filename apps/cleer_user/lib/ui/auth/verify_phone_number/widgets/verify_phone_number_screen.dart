@@ -1,5 +1,6 @@
 import 'package:cleer_api/cleer_api.dart' show secureStorageServiceProvider;
 import 'package:cleer/ui/auth/verify_phone_number/widgets/otp_help_row.dart';
+import 'package:cleer/ui/auth/verify_phone_number/widgets/recycled_number_screen.dart';
 import 'package:cleer/ui/auth/verify_phone_number/widgets/sms_code_retriever.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart'
     show paymentConfigurationProvider;
@@ -53,11 +54,25 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
     // offer to retry the next step, never ask for the code again (a reused code reads "expired").
     final codeAccepted = useState(false);
     final codeController = useTextEditingController();
+    // The person chose to start fresh on a number that is another account's sign-in: codes are then confirmed by
+    // the server, which moves the sign-in to this new account, and sign-up ends on Verify ID.
+    final fresh = useState(false);
+    final recycledOpen = useRef(false);
+    final canStartFresh = !details.isLoginConfirmation &&
+        details.deliveryMedium != 'EMAIL' &&
+        ref.watch(paymentConfigurationProvider).value?['numberRecoveryEnabled'] == true;
     // Gap 12: Android fills the code from the SMS; WhatsApp is offered only once the backend says it is on.
     final smsRetriever = useMemoized(androidSmsCodeRetriever);
     final whatsappReady =
         details.deliveryMedium == 'SMS' &&
         ref.watch(paymentConfigurationProvider).value?['whatsappOtpEnabled'] ==
+            true;
+    // "Call me and read it out": only where the backend has calls switched on, and only for the Nigerian numbers
+    // it can call.
+    final voiceReady =
+        details.deliveryMedium == 'SMS' &&
+        NigerianMobile.tryParse(details.username) != null &&
+        ref.watch(paymentConfigurationProvider).value?['voiceOtpEnabled'] ==
             true;
     useListenable(codeController);
     final state = ref.watch(verifyPhoneNumberViewModelProvider);
@@ -80,9 +95,9 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
           // The code really was never accepted; Cognito has just sent a fresh one.
           codeController.clear();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'A new code has been sent. Use the latest code you receive.',
+                tr.otpNewCodeSent,
               ),
             ),
           );
@@ -100,16 +115,49 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
       } else {
         CreatePasswordRoute(
           phoneNumber: details.username,
-          redirectTo: redirectTo,
+          redirectTo: fresh.value ? VerifyIdentityRoute().location : redirectTo,
         ).go(context);
       }
       return true;
+    }
+
+    void submit(String code) => fresh.value
+        ? viewmodel.startFresh(details.username, code)
+        : viewmodel.verifyPhoneNumber(details.username, code, emailHandle: emailHandle);
+
+    // The code was right, but this number already signs in to another account.
+    Future<void> offerFreshStart() async {
+      if (recycledOpen.value) return;
+      recycledOpen.value = true;
+      final choice = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const RecycledNumberScreen()));
+      recycledOpen.value = false;
+      if (!context.mounted || choice == null) return;
+      if (choice == false) {
+        LoginRoute().go(context);
+        return;
+      }
+      fresh.value = true;
+      if (RegExp(r'^\d{6}$').hasMatch(codeController.text.trim())) {
+        await viewmodel.startFresh(details.username, codeController.text);
+        return;
+      }
+      // The code is no longer on the page, so a new one is sent for them to type.
+      try {
+        await viewmodel.resendCode(details.username);
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.otpNewCodeSent)));
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(userErrorText(e))));
+      }
     }
 
     ref.listen(verifyPhoneNumberViewModelProvider, (prev, next) {
       // The code may already have been accepted (e.g. the next step failed earlier, or the page was
       // reloaded). Cognito then reports the code as expired/used; if the account signs in, carry on.
       final error = next.error;
+      if (next.hasError && !next.isLoading && error is UsernameExistsException && canStartFresh && !fresh.value) {
+        offerFreshStart();
+        return;
+      }
       if (next.hasError &&
           !next.isLoading &&
           (error is ExpiredCodeException ||
@@ -209,7 +257,7 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                                       ? tr.signupEditDetails
                                       : tr.editNumber,
                                   style: context.typo.bodyLink.copyWith(
-                                    color: context.color.blue700,
+                                    color: AppColors.brandDeep,
                                   ),
                                   recognizer: TapGestureRecognizer()
                                     ..onTap = () =>
@@ -251,13 +299,7 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                                   ? userErrorText(state.error!)
                                   : null,
                               onCompleted: (code) {
-                                if (code != null) {
-                                  viewmodel.verifyPhoneNumber(
-                                    details.username,
-                                    code,
-                                    emailHandle: emailHandle,
-                                  );
-                                }
+                                if (code != null) submit(code);
                               },
                             ),
                             Gap(Dimens.spacing.sp20),
@@ -265,6 +307,30 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                               child: OtpHelpRow(
                                 requiresSmsConsent:
                                     details.deliveryMedium == 'SMS',
+                                lateCodeDestination:
+                                    details.deliveryMedium == 'SMS'
+                                    ? details.destination
+                                    : null,
+                                phoneNumber: details.deliveryMedium == 'SMS'
+                                    ? details.username
+                                    : null,
+                                onCallMe: voiceReady
+                                    ? () async {
+                                        await viewmodel.resendCode(
+                                          details.username,
+                                          viaVoice: true,
+                                        );
+                                        if (!context.mounted) return;
+                                        codeController.clear();
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(content: Text(tr.otpCallComing)),
+                                        );
+                                      }
+                                    : null,
+                                onChangeNumber: () =>
+                                    Navigator.of(context).maybePop(),
                                 onResendSms: () async {
                                   await viewmodel.resendCode(details.username);
                                   if (!context.mounted) return;
@@ -294,11 +360,7 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                             FilledButton(
                               onPressed:
                                   !isLoading && codeController.text.length == 6
-                                  ? () => viewmodel.verifyPhoneNumber(
-                                      details.username,
-                                      codeController.text,
-                                      emailHandle: emailHandle,
-                                    )
+                                  ? () => submit(codeController.text)
                                   : null,
                               child: Text(tr.verify),
                             ),
@@ -316,7 +378,7 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
             const Positioned.fill(
               child: ColoredBox(
                 color: AppColors.whiteA53,
-                child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
               ),
             ),
         ],

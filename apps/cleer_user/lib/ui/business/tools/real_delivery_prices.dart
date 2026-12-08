@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 const _sizeNames = {'S': 'Small · up to 1 kg', 'M': 'Medium · up to 3.5 kg', 'L': 'Large · up to 8 kg'};
 
@@ -114,9 +115,9 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
     return PScreen(
       title: 'Delivery prices',
       children: [
-        Text('See what couriers charge from your pickup to your buyer’s area, before you agree a price.', style: pt(14, c: PC.slate, h: 1.5)),
+        Text(tr.seeWhatCouriersChargeFromYour, style: pt(14, c: PC.slate, h: 1.5)),
         // From
-        Text('From', style: pt(13, w: w6, c: PC.navy)),
+        Text(tr.from, style: pt(13, w: w6, c: PC.navy)),
         if (saved.isLoading && !saved.hasValue)
           const PNote(tone: PTone.grey, spin: true, body: 'Loading your pickup address…')
         else if (hasPickup)
@@ -125,7 +126,7 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
               const PhosphorIcon(PhosphorIconsBold.storefront, size: 20, color: PC.navy),
               const SizedBox(width: 12),
               Expanded(child: Text(saved.value!, style: pt(14, h: 1.4))),
-              TextButton(key: const ValueKey('price-change-pickup'), onPressed: () => editingPickup.value = true, child: const Text('Change')),
+              TextButton(key: const ValueKey('price-change-pickup'), onPressed: () => editingPickup.value = true, child: Text(tr.change)),
             ]),
           )
         else ...[
@@ -136,11 +137,11 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
             if (saved.value != null)
               PBtn('Cancel', kind: PBtnKind.outline, onTap: () => editingPickup.value = false),
             if (saved.value != null) const SizedBox(width: 10),
-            PBtn('Save pickup address', key: const ValueKey('price-save-pickup'), kind: PBtnKind.navy, spin: savingPickup.value, onTap: savePickup),
+            PBtn('Save pickup address', key: const ValueKey('price-save-pickup'), kind: PBtnKind.mint, spin: savingPickup.value, onTap: savePickup),
           ]),
         ],
         // To
-        Text('To', style: pt(13, w: w6, c: PC.navy)),
+        Text(tr.to, style: pt(13, w: w6, c: PC.navy)),
         TextField(
           key: const ValueKey('price-area'),
           controller: area,
@@ -160,7 +161,7 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
           },
         ),
         // Parcel
-        Text('Parcel size', style: pt(13, w: w6, c: PC.navy)),
+        Text(tr.sdcParcelSize, style: pt(13, w: w6, c: PC.navy)),
         PPills(
           labels: [for (final s in parcelSizes) _sizeNames[s.$1]!],
           index: size.value,
@@ -177,7 +178,7 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
           onChanged: (_) => inputChanged(),
           decoration: const InputDecoration(labelText: 'Item price (₦)', helperText: 'Some couriers price cover by what the item is worth.'),
         ),
-        Row(children: [PBtn('See courier prices', key: const ValueKey('price-check'), icon: PhosphorIconsBold.truck, kind: PBtnKind.navy, spin: busy.value, onTap: check)]),
+        Row(children: [PBtn('See courier prices', key: const ValueKey('price-check'), icon: PhosphorIconsBold.truck, kind: PBtnKind.mint, spin: busy.value, onTap: check)]),
         if (error.value != null) PNote(tone: PTone.red, body: error.value),
         if (result.value != null && quotes.isEmpty)
           const PNote(
@@ -207,7 +208,7 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(color: PC.mint, borderRadius: BorderRadius.circular(20)),
-                        child: Text('Cheapest', style: pt(11, w: w7, c: PC.greenInk)),
+                        child: Text(tr.shipCheapest, style: pt(11, w: w7, c: PC.greenInk)),
                       ),
                     ],
                   ]),
@@ -220,7 +221,7 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
             ]),
           ),
         if (quotes.isNotEmpty)
-          Text('What the buyer would pay for delivery today. Prices can change by the time you ship, so the order shows the price again before the buyer pays.',
+          Text(tr.whatTheBuyerWouldPayFor,
               style: pt(12, c: PC.mute, h: 1.45)),
       ],
     );

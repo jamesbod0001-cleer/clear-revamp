@@ -89,7 +89,7 @@ void main() {
       // One card of three short lines: who pays first, how the shop is paid, and the rule that spots a fake.
       final steps = find.byKey(const ValueKey('seller-steps'));
       expect(steps, findsOneWidget);
-      expect(find.descendant(of: steps, matching: find.text('The buyer pays Cleer first.')), findsOneWidget);
+      expect(find.descendant(of: steps, matching: find.text('The buyer pays through Cleer first.')), findsOneWidget);
       expect(find.descendant(of: steps, matching: find.text('You deliver. Cleer pays your bank account.')), findsOneWidget);
       expect(find.descendant(of: steps, matching: find.text('Free to join. Cleer never asks you to pay to receive money.')), findsOneWidget);
       expect(find.text('Text me a code to see the deal'), findsOneWidget);
@@ -109,7 +109,7 @@ void main() {
     testWidgets('a buyer opening a seller’s request is not shown the seller’s steps', (tester) async {
       await _openLink(tester, _locked(role: InitiatorRole.recipient, verified: true));
       expect(find.byKey(const ValueKey('seller-steps')), findsNothing);
-      expect(find.text('The buyer pays Cleer first.'), findsNothing);
+      expect(find.text('The buyer pays through Cleer first.'), findsNothing);
     });
   });
 

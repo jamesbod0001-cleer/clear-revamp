@@ -14,6 +14,7 @@ import 'package:cleer_ui/generated/assets.gen.dart' as ui_assets;
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// Gaps 14 + 15 — personal welcome, setup checklist, and the invite that
 /// brought the user here (pendingRouteProvider holds the /a/:shortCode link).
@@ -74,7 +75,7 @@ class RegistrationSuccessScreen extends HookConsumerWidget {
                     child: Text(tr.exploreCleerFirst),
                   )
                 : FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: context.color.white),
+                    
                     onPressed: () => ref.read(registrationSuccessViewModelProvider.notifier).finish(),
                     child: Text(tr.goToHome),
                   ),
@@ -93,17 +94,17 @@ class _InviteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(16)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr.waitingForYou, style: context.typo.bodySmall.copyWith(color: context.color.blue300)),
+        decoration: HeroCard.decoration(radius: 16),
+        child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr.waitingForYou, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft)),
           const Gap(4),
           Consumer(builder: (context, ref, _) {
             final who = ref.watch(_inviteFromProvider(path)).value;
-            return Text(who == null ? tr.someoneSentYouAPaymentAgreement : tr.sentYouAPaymentAgreement(who), style: context.typo.titleMedium.copyWith(color: context.color.white));
+            return Text(who == null ? tr.someoneSentYouAPaymentAgreement : tr.sentYouAPaymentAgreement(who), style: context.typo.titleMedium.copyWith(color: AppColors.onHero));
           }),
           const Gap(12),
           FilledButton(onPressed: onReview, child: Text(tr.reviewIt)),
-        ]),
+        ])),
       );
 }
 

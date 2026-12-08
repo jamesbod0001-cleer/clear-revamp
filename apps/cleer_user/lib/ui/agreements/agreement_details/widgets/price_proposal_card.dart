@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 String _naira(num v) => naira(v);
 
@@ -66,12 +67,12 @@ class PriceProposalCard extends HookConsumerWidget {
           Text('“${note!.trim()}”', style: const TextStyle(fontSize: 13, height: 1.4, fontStyle: FontStyle.italic, color: AppColors.grey700)),
         ],
         const SizedBox(height: 6),
-        const Text('You haven’t paid anything. If you agree, they accept and you pay Cleer as usual.',
+        Text(tr.youHaventPaidAnythingIfYou,
             style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey600)),
         const SizedBox(height: 12),
-        FilledButton(onPressed: busy.value ? null : () => answer(true), child: Text('Agree to ${_naira(proposed)}')),
+        FilledButton(onPressed: busy.value ? null : () => answer(true), child: Text(tr.agreeTo('${_naira(proposed)}'))),
         const SizedBox(height: 6),
-        OutlinedButton(onPressed: busy.value ? null : () => answer(false), child: Text('Keep ${_naira(agreement.amount)}')),
+        OutlinedButton(onPressed: busy.value ? null : () => answer(false), child: Text(tr.keepd6423('${_naira(agreement.amount)}'))),
       ]),
     );
   }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nearbyPlaces } from './nearby-places';
+import { shopProducts } from './shop-product-lookup';
 
 test('Places only fills the gap below three verified Cleer results', async () => {
   const sellers = Array.from({ length: 3 }, (_, index) => ({ name: `Seller ${index}` }));
@@ -84,4 +85,25 @@ test('Places shows up to ten shops, closest first, and names the area only witho
     assert.equal(body.locationRestriction, undefined);
     return Response.json({ places: [] });
   }, {});
+});
+
+test('Places marks the shops Ava can check online, and their links stay on the server', async () => {
+  const place = (n: number, websiteUri?: string) => ({
+    id: `ChIJonlineshop${n}`, displayName: { text: `Shop ${n}` }, formattedAddress: 'Yaba, Nigeria', businessStatus: 'OPERATIONAL', websiteUri,
+  });
+  const response = await nearbyPlaces('Yaba', 'wig', [], async () => 'test-key', async (_url, options) => {
+    assert.match(new Headers(options?.headers).get('x-goog-fieldmask') ?? '', /places\.websiteUri/);
+    return Response.json({ places: [place(1, 'https://wigsbyada.example/shop'), place(2, 'https://www.instagram.com/wigs_by.ada/'), place(3, 'https://wa.me/2348012345678'), place(4)] });
+  }, {});
+  assert.deepEqual(response.businesses.map(b => [b.id, b.online]), [['ChIJonlineshop1', true], ['ChIJonlineshop2', true], ['ChIJonlineshop3', false], ['ChIJonlineshop4', false]]);
+  // The app gets an id and a yes or no, never an address it could send back for the server to read.
+  assert.doesNotMatch(JSON.stringify(response), /wigsbyada|instagram/);
+  const looked: string[] = [];
+  const out = await shopProducts('u', { product: 'wig', shops: response.businesses.map(b => b.id) }, {
+    website: async site => { looked.push(site); return null; },
+    instagram: async name => { looked.push(`ig:${name}`); return null; },
+    facebook: async () => null,
+  }, async () => true);
+  assert.deepEqual(looked.sort(), ['https://wigsbyada.example/shop', 'ig:wigs_by.ada']);
+  assert.deepEqual(out.checked.sort(), ['ChIJonlineshop1', 'ChIJonlineshop2']);
 });

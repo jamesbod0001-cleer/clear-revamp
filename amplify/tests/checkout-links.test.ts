@@ -157,7 +157,7 @@ test('link checkout answers with the deal id only, never the seller’s bank det
 
 test('a buyer blocked by the seller’s limit is told so without the seller’s figures, and the seller is told once', async () => {
   const a = await call('createAgreementFromLink', { linkId: 'l' });
-  db.seed('User', { ...db.table('User').get('seller'), kycTier: 'PHONE', lifetimeVolume: 8000 });
+  db.seed('User', { ...db.table('User').get('seller'), kycTier: 'PHONE', lifetimeVolume: 48000 });
   db.seed('User', { ...db.table('User').get('buyer'), kycTier: 'NIN' });
   const attempt = () => assertPayable(db.client(), db.table('Agreement').get(a.id), 'buyer');
   await assert.rejects(attempt(), (e: Error) => e.name === 'SELLER_LIMIT_REACHED' && /^SELLER_LIMIT_REACHED\|The seller cannot take this payment yet\./.test(e.message) && !/₦|NIN/.test(e.message));
@@ -171,7 +171,7 @@ test('a buyer blocked by the seller’s limit is told so without the seller’s 
 test('a buyer over their own limit still gets their own limit message', async () => {
   const a = await call('createAgreementFromLink', { linkId: 'l' });
   db.seed('User', { ...db.table('User').get('seller'), kycTier: 'NIN' });
-  db.seed('User', { ...db.table('User').get('buyer'), kycTier: 'PHONE', lifetimeVolume: 8000 });
+  db.seed('User', { ...db.table('User').get('buyer'), kycTier: 'PHONE', lifetimeVolume: 48000 });
   await assert.rejects(assertPayable(db.client(), db.table('Agreement').get(a.id), 'buyer'), /LIMIT_EXCEEDED\|.*Verify your NIN to continue\./);
 });
 

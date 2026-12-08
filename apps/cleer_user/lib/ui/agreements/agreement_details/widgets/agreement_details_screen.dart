@@ -75,7 +75,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
     final agreement = state.value ?? initialAgreement;
 
     if (agreement == null && state.isLoading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
+      return const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
     }
     if (agreement == null && state.hasError) {
       return Scaffold(
@@ -93,7 +93,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
         // A "pay" link for a deal the buyer still has to accept goes through the existing accept-and-pay step.
         if (context.mounted) AcceptAgreementRoute(shortCode: agreement.shortCode, action: linkAction == 'pay' ? 'accept' : null).go(context);
       });
-      return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
+      return const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
     }
 
 
@@ -102,7 +102,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
     );
 
     if (state.hasValue && state.isLoading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
+      return const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
     }
 
     return AppOfflineBannerWrapper(
@@ -658,7 +658,7 @@ class _NextStepCard extends StatelessWidget {
     final (String title, String body, String? cta, IconData icon) = nextStepCopy(agreement, isBuyer: isBuyer, shipment: shipment);
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
@@ -775,7 +775,7 @@ class _DetailsLinkTile extends StatelessWidget {
               Container(
                 width: 38,
                 height: 38,
-                decoration: BoxDecoration(color: dark ? AppColors.primaryA14 : (danger ? AppColors.errorLight : AppColors.infoLight), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: dark ? AppColors.primaryA14 : (danger ? AppColors.errorLight : AppColors.brandTint), borderRadius: BorderRadius.circular(12)),
                 child: Center(child: v5icons.PhosphorIcon(icon, size: 19, color: dark ? AppColors.primary : (danger ? AppColors.error : AppColors.secondary))),
               ),
               const Gap(12),
@@ -899,7 +899,7 @@ class _DealHeader extends StatelessWidget {
       AgreementStatus.disputed => (AppColors.errorLight, AppColors.error),
       AgreementStatus.released => (AppColors.successLight, AppColors.success),
       AgreementStatus.cancelled || AgreementStatus.rejected => (AppColors.grayComponent, AppColors.grey800),
-      _ => (AppColors.infoLight, AppColors.secondary),
+      _ => (AppColors.brandTint, AppColors.secondary),
     };
 
 String _sentence(String label) => label.isEmpty ? label : label[0] + label.substring(1).toLowerCase();
@@ -1043,13 +1043,13 @@ class _ProtoTimeline extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: switch (r.$3) { 0 => AppColors.success, 3 => AppColors.error, _ => Colors.white },
-                    border: switch (r.$3) { 1 => Border.all(color: AppColors.secondary, width: 2), 2 => Border.all(color: AppColors.outline, width: 2), _ => null },
+                    border: switch (r.$3) { 1 => Border.all(color: AppColors.brandDeep, width: 2), 2 => Border.all(color: AppColors.outline, width: 2), _ => null },
                   ),
                   child: Center(
                     child: switch (r.$3) {
                       0 => const v5icons.PhosphorIcon(v5icons.PhosphorIconsBold.check, size: 12, color: Colors.white),
                       3 => const v5icons.PhosphorIcon(v5icons.PhosphorIconsBold.warning, size: 12, color: Colors.white),
-                      1 => Container(width: 10, height: 10, decoration: const BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle)),
+                      1 => Container(width: 10, height: 10, decoration: const BoxDecoration(color: AppColors.brandDeep, shape: BoxShape.circle)),
                       _ => const SizedBox.shrink(),
                     },
                   ),

@@ -135,9 +135,9 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         case 'CANCELLED':
                             if (expiredPayment) break;
                             if (newItem.cancelReason === 'STOCK_UNAVAILABLE') {
-                                await notify(senderId, 'Item sold out', 'We received your payment, but the item sold out. Cleer will return your full payment.', 'PAYMENT');
+                                await notify(senderId, 'Item sold out', 'We received your payment, but the item sold out. Your money is on its way back to you, less the payment fee.', 'PAYMENT');
                                 // The shop took a paid order it could not fill, so the spent payment fee is the shop's to carry.
-                                await notify(recipientId, 'Item sold out', 'A buyer paid for an item you no longer had in stock. They get all their money back. The 2% payment fee will be taken from your next payout. Keep your stock count up to date.', 'PAYMENT');
+                                await notify(recipientId, 'Item sold out', 'A buyer paid for an item you no longer had in stock. They are refunded and you are not paid for it. Keep your stock count up to date.', 'PAYMENT');
                             } else if (await wasFundedBeforeCancellation(client, oldItem)) {
                                 await notify(initiatorId, 'Agreement Cancelled', 'You cancelled this agreement. Your refund is being processed.');
                             } else {
@@ -162,7 +162,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         switch (newStatus) {
                             case 'FUNDED':
                                 await notify(initiatorId, 'Check your payment in Cleer', 'Open the agreement in Cleer. Do not ship until Cleer shows Funded.', 'PAYMENT');
-                                await notify(senderId, 'Funds Secured', 'Your funds have been securely locked held by Cleer.', 'PAYMENT');
+                                await notify(senderId, 'Funds Secured', 'Your funds have been securely locked held safely.', 'PAYMENT');
                                 break;
                             case 'REJECTED':
                                 // declineInvitation already told the seller, with the buyer's reason.
@@ -293,7 +293,9 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                                 break;
 
                             case 'PROCESSING_RELEASE':
-                                const milestoneRelease = milestoneReleaseNotices(newItem, milestoneName);
+                                // The payout time sits on the milestone, not on this agreement record. Unreadable: the usual wording.
+                                const releasing: any = newMilestoneId ? (await client.models.Milestone.get({ id: newMilestoneId }).catch(() => null))?.data : null;
+                                const milestoneRelease = milestoneReleaseNotices({ ...newItem, releaseEligibleAt: releasing?.releaseEligibleAt ?? null }, milestoneName, Date.now());
                                 if (milestoneRelease) {
                                     await notify(senderId, milestoneRelease.buyer.heading, milestoneRelease.buyer.text, 'PAYMENT', formattedMilestoneAmount, milestoneName);
                                     await notify(recipientId, milestoneRelease.seller.heading, milestoneRelease.seller.text, 'PAYMENT', formattedMilestoneAmount, milestoneName);

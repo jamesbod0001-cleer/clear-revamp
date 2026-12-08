@@ -34,6 +34,7 @@ import { refreshTrust, recordLostDispute } from '../shared/trust';
 import { requireReleaseAuthentication } from '../shared/release-auth';
 import { staffSecurity, enforceLinkedAccount, sourceIp, offShift, ipAllowed, JIT_PERMISSIONS, staffSessionKey, parseJson, validTimeZone } from '../shared/staff-security';
 import { createHash } from 'node:crypto';
+import { cleanCustomerName, nameIsVerified } from '../shared/customer-name';
 
 const logger = new Logger({ serviceName: 'admin-action' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -61,7 +62,7 @@ const ROLES: Role[] = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALY
 
 type Ctx = { sub: string; name: string; role: Role; overrides: any; permanent: any; staff: any; event: any; ip?: string; p: any; reason?: string | null };
 type Def = { perm: Permission; sensitive?: boolean; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
-const MONEY_ACTIONS = new Set(['delivery.charge', 'delivery.close', 'dispute.decide', 'refund.issue', 'cancel.approve', 'fee.waive', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil']);
+const MONEY_ACTIONS = new Set(['delivery.charge', 'delivery.close', 'dispute.decide', 'refund.issue', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil']);
 
 /**
  * adminAction(action, payload, reason). Every call: role check → (four-eyes if required) → run → audit log.
@@ -137,7 +138,9 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
     if (amount != null && limit != null && amount > limit && !p.approvalId) return queueApproval(ctx, action, p, `Amount ₦${amount.toLocaleString()} is above your ₦${limit.toLocaleString()} limit`);
   }
   // Only a super admin may add staff alone (the first team member has nobody to approve them).
-  const needsSecondAdmin = DUAL_APPROVAL.has(action) || (action === 'staff.invite' && role !== 'SUPER_ADMIN');
+  // A name that came from an ID check decides who can be paid: changing it takes two people. A typed name does not.
+  const verifiedName = action === 'user.changeName' && typeof p.userId === 'string' && nameIsVerified((await client.models.User.get({ id: p.userId })).data);
+  const needsSecondAdmin = DUAL_APPROVAL.has(action) || (action === 'staff.invite' && role !== 'SUPER_ADMIN') || verifiedName;
   if (needsSecondAdmin && !p.approvalId) return queueApproval(ctx, action, p, 'Requires a second admin');
   if (p.approvalId) {
     const { data: ap } = await client.models.ApprovalRequest.get({ id: p.approvalId });
@@ -185,9 +188,9 @@ async function notAboveActor(c: Ctx, staffId: unknown) {
 const validLimit = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1_000_000_000;
 
 /** Actions held to the staff member's own money limit. */
-const LIMITED_ACTIONS = new Set(['dispute.decide', 'refund.issue', 'cancel.approve', 'release.unblock', 'fee.waive']);
+const LIMITED_ACTIONS = new Set(['dispute.decide', 'refund.issue', 'cancel.approve', 'release.unblock', 'fee.waive', 'debt.writeOff']);
 async function limitedAmount(action: string, p: any): Promise<number | null> {
-  if (action === 'fee.waive') return typeof p.id === 'string' ? ((await client.models.FeeRecovery.get({ id: p.id })).data?.amount ?? null) : null;
+  if (action === 'fee.waive' || action === 'debt.writeOff') return typeof p.id === 'string' ? ((await client.models.FeeRecovery.get({ id: p.id })).data?.amount ?? null) : null;
   const agreementId = action === 'dispute.decide'
     ? (typeof p.disputeId === 'string' ? (await client.models.Dispute.get({ id: p.disputeId })).data?.agreementId : null)
     : p.agreementId;
@@ -362,6 +365,21 @@ const ACTIONS: Record<string, Def> = {
     await client.models.Storefront.update({ id: st.id, status: 'PAUSED' });
     return { message: 'Storefront restored as paused. The seller can go live again.', target: ['Storefront', st.id], before: { status: 'SUSPENDED' }, after: { status: 'PAUSED' } };
   } },
+  /** Corrects a customer's name. Before ID verification it is the name they typed; after it, the name on their ID (four-eyes). */
+  'user.changeName': { perm: 'account.access', sensitive: true, run: async (c) => {
+    const u = await get(client.models.User, await customerOnly(c.p.userId));
+    if (u.accountStatus === 'CLOSED') fail('ACCOUNT_CLOSED', 'This account is closed.');
+    const next = cleanCustomerName(c.p.firstName, c.p.lastName);
+    if (!next) fail('INVALID', 'Enter a first and last name using letters only (2 to 40 characters each).');
+    const verified = nameIsVerified(u);
+    if (verified && !c.p.approvalId) fail('NOT_APPROVED', 'This name came from an ID check. A second admin must approve the change.');
+    const before = { firstName: u.firstName, lastName: u.lastName, ...(verified ? { legalFirstName: u.legalFirstName, legalLastName: u.legalLastName } : {}) };
+    const after = { ...next!, ...(verified ? { legalFirstName: next!.firstName, legalLastName: next!.lastName } : {}) };
+    if (JSON.stringify(before) === JSON.stringify(after)) fail('NO_CHANGE', 'That is already the name on the account.');
+    const saved = await client.models.User.update({ id: u.id, ...after });
+    if (saved.errors?.length || !saved.data) fail('SAVE_FAILED', 'The name could not be saved. Try again.');
+    return { message: `Name changed to ${next!.firstName} ${next!.lastName}.`, target: ['User', u.id], before, after };
+  } },
   'user.signOutAll': { perm: 'account.access', sensitive: true, run: async (c) => {
     const id = await customerOnly(c.p.userId);
     await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: POOL(), Username: await uname(id) }));
@@ -454,16 +472,16 @@ const ACTIONS: Record<string, Def> = {
   } },
 
   // ----- money -----
-  /** v7: reason decides fee handling. p.reason: 'PROHIBITED' | 'SELLER_NO_DELIVERY' | 'ADMIN' (+ feeToBuyer, recoverFromSeller). */
+  /** The reason is the label on the refund. The money is the same for every reason: the payment fee and courier money already spent stay out of it (no debts). */
   'refund.issue': { perm: 'refund.issue', sensitive: true, run: async (c) => {
     const a = await get(client.models.Agreement, c.p.agreementId);
     if (!['AWAITING_RECIPIENT', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'CANCELLED', 'REJECTED'].includes(a.status!)) fail('NOT_REFUNDABLE', `Agreement is ${a.status}`);
     const reason = ['PROHIBITED', 'SELLER_NO_DELIVERY'].includes(c.p.reason) ? c.p.reason : 'ADMIN';
     const requestedAt = new Date().toISOString();
     const moved = await updateAgreementIfStatus(client, { id: a.id, status: a.status === 'REJECTED' ? 'REJECTED' : 'CANCELLED', statusReason: `CANCEL:${reason}`, cancelReason: reason, cancelledAt: a.cancelledAt ?? requestedAt, refundRequestedAt: requestedAt,
-      adminFeeToBuyer: reason === 'ADMIN' ? !!c.p.feeToBuyer : null, adminRecoverFee: reason === 'ADMIN' ? !!c.p.recoverFromSeller : null, autoReleaseBlocked: false, lastUpdatedBy: c.sub }, a.status!);
+      adminFeeToBuyer: null, adminRecoverFee: null, autoReleaseBlocked: false, lastUpdatedBy: c.sub }, a.status!);
     if (!moved) fail('CHANGED', 'This agreement changed. Refresh before requesting a refund.');
-    return { message: 'Refund started', target: ['Agreement', a.id], after: { reason, feeToBuyer: c.p.feeToBuyer, recoverFromSeller: c.p.recoverFromSeller } };
+    return { message: 'Refund started', target: ['Agreement', a.id], after: { reason } };
   } },
   /** v7 · review queue for agreed cancellations above ₦50,000. */
   'cancel.approve': { perm: 'refund.issue', sensitive: true, run: async (c) => {
@@ -549,8 +567,8 @@ const ACTIONS: Record<string, Def> = {
     const r = await recordDeliveryCharge(client, { agreement: a, shipment, kind: c.p.kind, amount: Number(c.p.amount), payer: c.p.payer, ref: String(c.p.ref ?? '') });
     const label = CHARGE_LABELS[c.p.kind as ChargeKind], amount = `₦${Number(c.p.amount).toLocaleString('en-NG')}`;
     if (r.userId) await createActivityRecord(client, r.userId, 'DELIVERY', label, r.payer === 'SELLER'
-      ? `The courier billed ${amount}. It will be taken from your next payout.`
-      : `The courier billed ${amount}. It will be taken from any money returned to you on this deal, or stay owing on your account.`, a.id);
+      ? `The courier billed ${amount}. It will be taken from your payout for this deal.`
+      : `The courier billed ${amount}. It will be taken from any money returned to you on this deal.`, a.id);
     return { message: `${label} of ${amount} put on the ${r.payer.toLowerCase()}.`, target: ['Agreement', a.id], after: { kind: c.p.kind, amount: Number(c.p.amount), payer: r.payer, ref: c.p.ref } };
   } },
   'nonDeliveryDay.add': { perm: 'delivery.manage', sensitive: true, run: async (c) => {
@@ -567,9 +585,28 @@ const ACTIONS: Record<string, Def> = {
     await client.models.NonDeliveryDay.delete({ id: row.id });
     return { message: `${row.date} removed.`, target: ['NonDeliveryDay', row.id], before: { date: row.date, state: row.state } };
   } },
-  // Retired: letting a seller off a fee debt left Cleer paying a fee the buyer already had back. The debt stays open
-  // and comes out of the seller's next payout. Kept so an older console gets a plain answer.
-  'fee.waive': { perm: 'refund.issue', sensitive: true, run: async () => fail('NOT_ALLOWED', 'Fees can no longer be waived: Cleer never pays a deal’s fee. The seller’s next payout covers it.') },
+  // Retired name, kept so an older console gets a plain answer.
+  'fee.waive': { perm: 'refund.issue', sensitive: true, run: async () => fail('NOT_ALLOWED', 'Use “Write off” on the old seller debts list instead.') },
+  /**
+   * Closes a debt left on a seller by the old rules (before 8 Dec 2026 a seller-caused cancel billed the seller's next
+   * payout). Nothing is taken from payouts any more, so an open row only clutters the books: this marks it WAIVED.
+   * Cleer carries the amount, so it takes a reason, a second admin, and an audit record. Only an OPEN row can be
+   * written off; one already taken from a payout is history and stays.
+   */
+  'debt.writeOff': { perm: 'refund.issue', sensitive: true, run: async (c) => {
+    const row = await get(client.models.FeeRecovery, c.p.id);
+    if (row.status !== 'OPEN') fail('NOT_OPEN', 'This debt is no longer open.');
+    // A courier charge still to come out of its own deal's payout is not an old debt: it is taken there.
+    if (String(row.id).startsWith('DCH-')) {
+      const deal = row.agreementId ? (await client.models.Agreement.get({ id: row.agreementId })).data : null;
+      if (deal && !['RELEASED', 'CANCELLED', 'REJECTED'].includes(deal.status ?? '')) fail('NOT_OLD_DEBT', 'This courier charge will come out of this deal’s own payout. It can’t be written off while the deal is open.');
+    }
+    const r = await client.graphql({ query: `mutation WriteOffDebt($input: UpdateFeeRecoveryInput!, $condition: ModelFeeRecoveryConditionInput) { updateFeeRecovery(input: $input, condition: $condition) { id } }`,
+      variables: { input: { id: row.id, status: 'WAIVED', waivedById: c.sub }, condition: { status: { eq: 'OPEN' } } } }) as any;
+    if (r.errors?.length || !r.data?.updateFeeRecovery) fail('CHANGED', 'This debt just changed. Refresh and try again.');
+    return { message: 'Debt written off.', target: ['FeeRecovery', row.id],
+      before: { status: 'OPEN', amount: row.amount, sellerId: row.sellerId, agreementId: row.agreementId, reason: row.reason }, after: { status: 'WAIVED' } };
+  } },
   /** Clears the payout hold set by process-payouts after 3 failures or a name mismatch; gives 3 more attempts. */
   'payout.retry': { perm: 'payout.retry', sensitive: true, run: async (c) => {
     const a = await get(client.models.Agreement, c.p.agreementId);

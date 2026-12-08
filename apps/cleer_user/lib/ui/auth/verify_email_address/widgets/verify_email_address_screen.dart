@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/cleer_core.dart' show AuthFailure;
 import 'package:cleer/ui/core/localization/error_messages.dart';
@@ -6,6 +8,7 @@ import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer_core/models/confirm_user_attribute_result/confirm_user_attribute_result.dart';
 import 'package:cleer/ui/auth/verify_email_address/view_model/verify_email_address_view_model.dart';
 import 'package:cleer/ui/auth/verify_email_address/widgets/change_email_address_bottom_sheet.dart';
+import 'package:cleer/ui/auth/verify_phone_number/widgets/otp_help_row.dart' show otpCountdown;
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner_wrapper.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
@@ -14,13 +17,11 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
 import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:cleer_ui/widgets/code_pinput.dart';
-import 'package:cleer_ui/widgets/resend_code_timer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:cleer_ui/icons/cleer_icons.dart';
 
 class VerifyEmailAddressScreen extends HookConsumerWidget {
   const VerifyEmailAddressScreen({super.key});
@@ -73,7 +74,7 @@ class VerifyEmailAddressScreen extends HookConsumerWidget {
       );
     }
     if (form == null) {
-      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
 
     final codeDeliveryDetails = form.codeDeliveryDetails;
@@ -90,7 +91,7 @@ class VerifyEmailAddressScreen extends HookConsumerWidget {
               Gap(Dimens.spacing.sp12),
               AppBackButton(),
               Gap(Dimens.spacing.sp24),
-              Text(l10n.verifyEmailAddress),
+              Text(l10n.emailVerifyTitle),
             ],
           ),
           toolbarHeight: 102,
@@ -104,9 +105,9 @@ class VerifyEmailAddressScreen extends HookConsumerWidget {
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
                   Text(
-                    l10n.enterVerificationCode(
-                      codeDeliveryDetails.destination ?? l10n.emailAddress,
-                    ),
+                    codeDeliveryDetails.destination == null
+                        ? l10n.emailVerifyBodyNoAddress
+                        : l10n.emailVerifyBody(codeDeliveryDetails.destination!),
                     style: context.typo.bodyMedium.copyWith(
                       fontWeight: AppFontWeights.regular,
                       color: context.color.grey600,
@@ -138,70 +139,17 @@ class VerifyEmailAddressScreen extends HookConsumerWidget {
                       }
                     },
                   ),
-                  Gap(Dimens.spacing.sp48),
-                  Center(
-                    child: ResendCodeTimer(
-                      Duration(minutes: 1),
-                      resendOtp: () async {
-                        await viewModel.resendCode();
-                        if (context.mounted &&
-                            !ref
-                                .read(verifyEmailAddressViewModelProvider)
-                                .hasError)
-                          codeController.clear();
-                      },
-                    ),
-                  ),
-                  Gap(Dimens.spacing.sp80),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: context.color.grayComponent,
-                      borderRadius: .circular(Dimens.radius.r8),
-                    ),
-                    padding: .all(Dimens.padding.p8),
-                    child: Row(
-                      crossAxisAlignment: .start,
-                      children: [
-                        PhosphorIcon(
-                          PhosphorIconsRegular.info,
-                          color: context.color.grey800,
-                        ),
-                        Gap(Dimens.spacing.sp12),
-                        Expanded(
-                          child: RichText(
-                            text: TextSpan(
-                              style: context.typo.bodyMedium.copyWith(
-                                color: context.color.grey800,
-                              ),
-                              children: [
-                                TextSpan(text: '${l10n.didntReceiveIt}\n'),
-                                TextSpan(text: '• '),
-                                TextSpan(
-                                  text: '${l10n.checkSpamFolder}\n',
-                                  style: TextStyle(
-                                    fontWeight: AppFontWeights.regular,
-                                  ),
-                                ),
-                                TextSpan(text: '• '),
-                                TextSpan(
-                                  text: '${l10n.waitUpTo2Minutes}\n',
-                                  style: TextStyle(
-                                    fontWeight: AppFontWeights.regular,
-                                  ),
-                                ),
-                                TextSpan(text: '• '),
-                                TextSpan(
-                                  text: l10n.makeSureTheEmailIsCorrect,
-                                  style: TextStyle(
-                                    fontWeight: AppFontWeights.regular,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  Gap(Dimens.spacing.sp20),
+                  _ResendLine(
+                    onResend: () async {
+                      await viewModel.resendCode();
+                      if (context.mounted &&
+                          !ref
+                              .read(verifyEmailAddressViewModelProvider)
+                              .hasError) {
+                        codeController.clear();
+                      }
+                    },
                   ),
                 ]),
               ),
@@ -239,7 +187,7 @@ class VerifyEmailAddressScreen extends HookConsumerWidget {
                                 viewModel.changeEmail(newEmail);
                               },
                             ),
-                      child: Text(l10n.changeEmailAddress),
+                      child: Text(l10n.changeEmail),
                     ),
                     Gap(Dimens.spacing.sp20),
                   ],
@@ -249,6 +197,63 @@ class VerifyEmailAddressScreen extends HookConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "Didn't get it? Check spam, or send a new code in 0:42." Once the wait is over, the new code is one tap.
+class _ResendLine extends HookWidget {
+  const _ResendLine({required this.onResend});
+  final Future<void> Function() onResend;
+
+  /// How long before another code can be asked for.
+  static const int seconds = 60;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final left = useState(seconds);
+    final busy = useState(false);
+    useEffect(() {
+      final t = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (left.value > 0) left.value--;
+      });
+      return t.cancel;
+    }, const []);
+    final style = context.typo.bodyMedium.copyWith(
+      fontWeight: AppFontWeights.regular,
+      color: context.color.grey600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    if (left.value > 0) {
+      return Text(l10n.emailVerifyResendWait(otpCountdown(left.value)), style: style);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(l10n.emailVerifyCheckSpam, style: style),
+        TextButton(
+          key: const Key('email-send-new-code'),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.brand,
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(0, 44),
+          ),
+          onPressed: busy.value
+              ? null
+              : () async {
+                  busy.value = true;
+                  try {
+                    await onResend();
+                    if (context.mounted) left.value = seconds;
+                  } finally {
+                    if (context.mounted) busy.value = false;
+                  }
+                },
+          child: Text(l10n.emailVerifySendNew),
+        ),
+      ],
     );
   }
 }

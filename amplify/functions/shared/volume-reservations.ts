@@ -55,6 +55,9 @@ export async function updateVolume(agreement: Row, action: 'reserve' | 'count' |
     const changes = [];
     for (const id of ids) {
       const user = await store.getUser(id), ledger = await store.getLedger(`${agreement.id}#${id}`);
+      // A rider paid through their link has no account until they verify after delivery: there is no limit to hold
+      // against yet, and the fee must still be payable. Anyone else without an account is an error.
+      if (!user && agreement.serviceKind === 'RIDER_DELIVERY' && id === agreement.recipientId && id.startsWith('rider-')) continue;
       if (!user) throw new Error('USER_NOT_FOUND');
       const oldStatus = ledger ? (ledger.status ?? 'COUNTED') : null;
       if (oldStatus === 'COUNTED' || (action === 'release' && oldStatus !== 'RESERVED')) continue;

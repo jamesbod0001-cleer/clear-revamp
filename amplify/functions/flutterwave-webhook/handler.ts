@@ -9,7 +9,8 @@ import * as crypto from 'crypto';
 import * as flw from '../shared/flutterwave.client';
 import * as db from './db.utils';
 import { evaluateCharge } from '../shared/funding-check';
-import { fundingTarget } from '../shared/level-perks';
+import { foreignCardFundingTarget, fundingTarget } from '../shared/level-perks';
+import { isChargebackEvent } from '../shared/chargeback';
 
 const safeEqual = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); };
 
@@ -72,6 +73,10 @@ export const handler: Handler = async (event) => {
             const verified = isV3Event ? payload.data : await fetchOutflow('Refund', payload.data?.id, await providerToken(), env.AMPLIFY_DATA_BUSINESS_ENV!);
             await processRefundWebhook(verified, eventType);
         }
+        // Chargebacks and card disputes: the buyer's bank is pulling a payment back.
+        else if (isChargebackEvent(eventType)) {
+            await processChargeback(payload.data, String(eventType), isV3Event);
+        }
 
         return { statusCode: 200, body: 'Webhook received' };
     } catch (error) {
@@ -107,7 +112,7 @@ async function processCharge(data: any, isV3Event: boolean) {
     if (flwStatus === 'succeeded' || flwStatus === 'successful') {
         const agreement = await db.getAgreement(transaction.agreementId);
         const check = agreement
-            ? evaluateCharge(verification.data, agreement, transaction.reference, fundingTarget(agreement))
+            ? evaluateCharge(verification.data, agreement, transaction.reference, fundingTarget(agreement), foreignCardFundingTarget(agreement))
             : { ok: false as const, reason: 'AGREEMENT_NOT_FOUND' };
         if (!agreement || !check.ok) {
             const reason = check.ok ? 'UNKNOWN' : check.reason;
@@ -198,6 +203,18 @@ async function processRefundWebhook(data: any, eventType: string) {
         logger.error(`Refund failed by Flutterwave.`, { refundId });
         await db.updateRefundFailed(refund.id, 'Refund failed at provider level.');
     }
+}
+
+/** Never throws for a chargeback it cannot place: the event is acknowledged and logged for staff to find. */
+async function processChargeback(data: any, eventType: string, isV3Event: boolean) {
+    const found = await db.findChargebackDeal(data, isV3Event);
+    if (!found) {
+        logger.error('CHARGEBACK_UNMATCHED', { eventType, id: data?.id ?? null, chargeId: data?.charge_id ?? data?.transaction_id ?? null, reference: data?.tx_ref ?? data?.reference ?? null, amount: data?.amount ?? null });
+        return;
+    }
+    const outcome = await db.openChargeback(found.transaction, found.agreement, data);
+    if (outcome === 'ALREADY_OPEN') { logger.info('Chargeback already recorded. Skipping.', { agreementId: found.agreement.id }); return; }
+    logger.error('CHARGEBACK_OPENED', { eventType, outcome, agreementId: found.agreement.id, transactionId: found.transaction.id, chargeId: found.transaction.flutterwaveId });
 }
 
 async function providerToken() {

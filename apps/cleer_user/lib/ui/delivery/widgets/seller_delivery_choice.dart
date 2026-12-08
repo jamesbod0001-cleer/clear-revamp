@@ -4,6 +4,8 @@ import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
+import 'package:cleer_core/utils/fee_calculator.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_chip.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show pickAndUploadPhotos;
@@ -26,10 +28,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 /// The seller chooses how a buyer's goods reach them, before the buyer pays: a courier price to the buyer's address
 /// (which the seller never sees, only [area]), a carrier price they got themselves for a parcel going abroad, or
 /// delivering it themselves. Returns true once a choice is saved on the deal.
-Future<bool> chooseDeliveryAsSeller(BuildContext context, WidgetRef ref, {required String agreementId, String? area, bool abroad = false}) async {
+///
+/// [deal] is the deal's money before delivery: with it, the sheet shows what the buyer will pay and what the seller
+/// receives for the choice being made, before it is saved.
+Future<bool> chooseDeliveryAsSeller(BuildContext context, WidgetRef ref, {required String agreementId, String? area, bool abroad = false, PaymentBreakdown? deal}) async {
   final done = await CustomBottomSheet.show<bool>(
     context: context,
-    child: SellerDeliveryChoiceSheet(agreementId: agreementId, area: area, abroad: abroad),
+    child: SellerDeliveryChoiceSheet(agreementId: agreementId, area: area, abroad: abroad, deal: deal),
   );
   if (done == true) ref.invalidate(agreementDetailsProvider(agreementId));
   return done == true;
@@ -43,8 +48,9 @@ const _abroadCategories = <(String, String)>[
 ];
 
 class SellerDeliveryChoiceSheet extends HookConsumerWidget {
-  const SellerDeliveryChoiceSheet({super.key, required this.agreementId, this.area, this.abroad = false});
+  const SellerDeliveryChoiceSheet({super.key, required this.agreementId, this.area, this.abroad = false, this.deal});
   final String agreementId;
+  final PaymentBreakdown? deal;
   final String? area;
   final bool abroad;
 
@@ -113,6 +119,13 @@ class SellerDeliveryChoiceSheet extends HookConsumerWidget {
     final fee = double.tryParse(riderFee.text) ?? 0;
     final feeTooHigh = riderCap.value != null && fee > riderCap.value!;
     final hint = context.typo.bodySmall.copyWith(color: AppColors.grey700, height: 1.4);
+    // The deal with this delivery price added: what the buyer pays and what reaches the seller.
+    Widget totals(double delivery, {bool ownRider = false}) => deal == null ? const SizedBox.shrink() : Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: PaymentBreakdownCard(
+            breakdown: PaymentBreakdown.of(item: deal!.item, delivery: delivery, feeBearer: deal!.feeBearerCode, feeWaived: deal!.feeWaived),
+            viewerIsBuyer: false, deliveryToSeller: ownRider),
+        );
     return SingleChildScrollView(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr.sdcTitle, style: context.typo.titleLarge),
@@ -176,6 +189,7 @@ class SellerDeliveryChoiceSheet extends HookConsumerWidget {
               if (picked.value != null) ...[
                 Text(tr.sdcPriceHeld, style: hint),
                 const Gap(10),
+                totals(picked.value!.total),
                 KitPrimaryButton(
                   label: tr.sdcUseCourier(naira(picked.value!.total)),
                   busy: busy.value,
@@ -188,7 +202,7 @@ class SellerDeliveryChoiceSheet extends HookConsumerWidget {
               if (!manualOpen.value)
                 TextButton(onPressed: pickupOk ? () => manualOpen.value = true : null, child: Text(tr.sdcManualTitle))
               else
-                _ManualCarrierPrice(busy: busy.value, onSave: (manual) => save({...parcelPayload(), 'manual': manual})),
+                _ManualCarrierPrice(busy: busy.value, totals: totals, onSave: (manual) => save({...parcelPayload(), 'manual': manual})),
             ],
           ]),
         ),
@@ -212,6 +226,7 @@ class SellerDeliveryChoiceSheet extends HookConsumerWidget {
             ),
           ),
           const Gap(14),
+          totals(feeTooHigh ? 0 : fee, ownRider: true),
           KitPrimaryButton(
             key: const ValueKey('sellerSelf'),
             label: fee > 0 ? tr.sdcSelfWithFee(naira(fee)) : tr.sdcSelf,
@@ -229,8 +244,9 @@ class SellerDeliveryChoiceSheet extends HookConsumerWidget {
 /// A DHL, UPS or FedEx price the seller got for a parcel going abroad, with a screenshot of it, what is in the parcel
 /// for customs, and their word that it may be exported. The buyer sees it marked as entered by the seller.
 class _ManualCarrierPrice extends HookConsumerWidget {
-  const _ManualCarrierPrice({required this.busy, required this.onSave});
+  const _ManualCarrierPrice({required this.busy, required this.onSave, required this.totals});
   final bool busy;
+  final Widget Function(double delivery) totals;
   final ValueChanged<Map<String, dynamic>> onSave;
 
   @override
@@ -297,6 +313,7 @@ class _ManualCarrierPrice extends HookConsumerWidget {
         title: Text(tr.sdcExportTick, style: context.typo.bodySmall),
       ),
       const Gap(8),
+      if (p != null && p > 0) totals(p),
       KitPrimaryButton(
         label: tr.sdcSaveManual,
         busy: busy,

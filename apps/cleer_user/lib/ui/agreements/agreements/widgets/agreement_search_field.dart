@@ -32,7 +32,7 @@ class AgreementSearchField extends HookConsumerWidget {
         contentPadding: const EdgeInsets.symmetric(vertical: 11),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.secondary)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.brandDeep)),
         hintText: l10n.searchAgreementsHint,
         hintStyle: const TextStyle(fontSize: 14, color: AppColors.grey500),
         prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: 18),

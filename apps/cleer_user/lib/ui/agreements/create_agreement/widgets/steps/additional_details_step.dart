@@ -9,6 +9,8 @@ import 'package:cleer/ui/agreements/create_agreement/view_model/create_agreement
 import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_state.dart';
 import 'package:cleer/ui/agreements/create_agreement/widgets/agreement_split_milestones_overlay.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show accountLimitProvider;
+import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show naira;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
@@ -20,6 +22,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class AdditionalDetailsStep extends HookConsumerWidget {
   const AdditionalDetailsStep({super.key, required this.type});
@@ -29,6 +32,8 @@ class AdditionalDetailsStep extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final accountLimit = ref.watch(accountLimitProvider).value;
+    final phoneOnly = accountLimit?.tier == KycTier.phone ? accountLimit : null;
 
     final state = ref.watch(createAgreementViewModelProvider(type));
     final viewModel = ref.read(createAgreementViewModelProvider(type).notifier);
@@ -212,7 +217,10 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                     Gap(Dimens.spacing.sp8),
                     Text(l10n.abroadDutiesNotice, style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4)),
                     Gap(Dimens.spacing.sp4),
-                    Text(l10n.abroadNinNotice, style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4)),
+                    // Only someone still on the phone-only level needs telling, and the figure is the server's.
+                    if (phoneOnly != null)
+                      Text(phoneOnly.idRequired ? l10n.abroadIdRequiredNotice : l10n.abroadIdAboveNotice(naira(phoneOnly.limit)),
+                          key: const Key('abroad-id-notice'), style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4)),
                   ],
                 ]),
         );
@@ -268,7 +276,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                           ),
                           icon: PhosphorIcon(
                             PhosphorIconsDuotone.calendarDot,
-                            color: context.color.blue700,
+                            color: AppColors.brandDeep,
                           ),
                         ),
                         onTap: () => _showDatePickerBottomSheet(
@@ -377,14 +385,14 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                         children: [
                           PhosphorIcon(
                             PhosphorIconsRegular.arrowLeft,
-                            color: context.color.blue700,
+                            color: AppColors.brandDeep,
                             size: Dimens.size.s20,
                           ),
                           Gap(Dimens.spacing.sp8),
                           Text(
                             l10n.back,
                             style: context.typo.bodyMedium.copyWith(
-                              color: context.color.blue700,
+                              color: AppColors.brandDeep,
                             ),
                           ),
                         ],
@@ -411,7 +419,7 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                           ),
                           icon: PhosphorIcon(
                             PhosphorIconsDuotone.calendarDot,
-                            color: context.color.blue700,
+                            color: AppColors.brandDeep,
                           ),
                         ),
                         onTap: () => _showDatePickerBottomSheet(
@@ -692,10 +700,10 @@ class _MoneyMoves extends StatelessWidget {
               width: 22,
               height: 22,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: context.color.infoLight, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
               child: Text(
                 '${i + 1}',
-                style: context.typo.labelSmall.copyWith(fontWeight: AppFontWeights.semiBold, color: context.color.blue700),
+                style: context.typo.labelSmall.copyWith(fontWeight: AppFontWeights.semiBold, color: AppColors.brandDeep),
               ),
             ),
             const Gap(10),
@@ -734,7 +742,7 @@ class _DestinationChoice extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected ? context.color.infoLight : Colors.white,
+          color: selected ? AppColors.brandTint : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selected ? context.color.primaryBlue : context.color.outline,

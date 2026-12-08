@@ -23,6 +23,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer_ui/widgets/on_mint.dart';
 
 part 'store_proto_grow.dart';
 part 'store_proto_real.dart';
@@ -139,7 +140,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
   }
 
   Widget _glass({required Widget child, double? width, VoidCallback? onTap, double radius = 12, EdgeInsets padding = EdgeInsets.zero}) => Material(
-        color: AppColors.backgroundA12,
+        color: AppColors.onHeroTile,
         borderRadius: BorderRadius.circular(radius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(onTap: onTap, child: Container(width: width, height: 36, padding: padding, alignment: Alignment.center, child: child)),
@@ -160,7 +161,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
     return Stack(children: [
       Container(
         height: 96 + (top > 0 ? top : 54),
-        color: SC.navy,
+        decoration: const BoxDecoration(gradient: AppColors.heroGradient),
         child: Stack(fit: StackFit.expand, children: [
           Opacity(opacity: .55, child: Image.asset('assets/images/store_header.jpg', fit: BoxFit.cover, filterQuality: FilterQuality.medium)),
           Padding(
@@ -168,7 +169,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
             child: Align(
               alignment: Alignment.topCenter,
               child: Row(children: [
-                _glass(width: 36, onTap: () => Navigator.of(context).maybePop(), child: const PhosphorIcon(PhosphorIconsRegular.arrowLeft, size: 18, color: Colors.white)),
+                _glass(width: 36, onTap: () => Navigator.of(context).maybePop(), child: const PhosphorIcon(PhosphorIconsRegular.arrowLeft, size: 18, color: AppColors.onHero)),
                 const Spacer(),
                 if (owner) ...[
                   _glass(
@@ -176,9 +177,9 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerCardScreen())),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const PhosphorIcon(PhosphorIconsFill.identificationCard, size: 14, color: SC.mint),
+                      const PhosphorIcon(PhosphorIconsFill.identificationCard, size: 14, color: AppColors.onHero),
                       const SizedBox(width: 5),
-                      Text('Card', style: pt(12, w: w6, c: Colors.white)),
+                      Text(tr.card, style: pt(12, w: w6, c: AppColors.onHero)),
                     ]),
                   ),
                   const SizedBox(width: 8),
@@ -187,14 +188,14 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     onTap: () => SellerBadgeRoute().push(context),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 14, color: SC.mint),
+                      const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 14, color: AppColors.onHero),
                       const SizedBox(width: 5),
-                      Text('Badge', style: pt(12, w: w6, c: Colors.white)),
+                      Text(tr.badge, style: pt(12, w: w6, c: AppColors.onHero)),
                     ]),
                   ),
                   const SizedBox(width: 8),
                 ],
-                _glass(width: 36, onTap: () => _shareStore(h.link), child: const PhosphorIcon(PhosphorIconsBold.shareNetwork, size: 17, color: Colors.white)),
+                _glass(width: 36, onTap: () => _shareStore(h.link), child: const PhosphorIcon(PhosphorIconsBold.shareNetwork, size: 17, color: AppColors.onHero)),
               ]),
             ),
           ),
@@ -228,9 +229,9 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 9),
                           decoration: BoxDecoration(color: owner == isOwner ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(7)),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            PhosphorIcon(icon, size: 11, color: owner == isOwner ? SC.navy : SC.grey),
+                            PhosphorIcon(icon, size: 11, color: owner == isOwner ? AppColors.brandDeep : SC.grey),
                             const SizedBox(width: 4),
-                            Text(label, style: pt(11, w: w6, c: owner == isOwner ? SC.navy : SC.grey)),
+                            Text(label, style: pt(11, w: w6, c: owner == isOwner ? AppColors.brandDeep : SC.grey)),
                           ]),
                         ),
                       ),
@@ -239,7 +240,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
               ]),
               if (h.sample) const SizedBox(height: 8),
               if (h.sample) Row(children: [
-                Text('Demo seller:', style: pt(10, c: SC.grey2)),
+                Text(tr.demoSeller, style: pt(10, c: SC.grey2)),
                 for (final (k, t) in [('eligible', 'Proven'), ('new', 'New seller'), ('paused', 'Paused')]) ...[const SizedBox(width: 6), _demoChip(t, demo == k, () => set(() => demo = k))],
               ]),
               const SizedBox(height: 12),
@@ -250,7 +251,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
               const SizedBox(height: 3),
               if (h.subtitle.isNotEmpty) Text(h.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: pt(12, c: SC.grey)),
               const SizedBox(height: 3),
-              Text(h.link, style: pt(12, w: w6, c: SC.blue)),
+              Text(h.link, style: pt(12, w: w6, c: AppColors.brandDeep)),
               const SizedBox(height: 12),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final b in badges)
@@ -311,8 +312,8 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(color: on ? SC.navy : Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: on ? SC.navy : SC.chipLine)),
-          child: Text(t, style: pt(10, w: w6, c: on ? Colors.white : SC.text)),
+          decoration: BoxDecoration(color: on ? AppColors.brandTint : Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: on ? AppColors.brandDeep : SC.chipLine)),
+          child: Text(t, style: pt(10, w: w6, c: on ? AppColors.brandDeep : SC.text)),
         ),
       );
 
@@ -347,9 +348,9 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Your storefront unlocks soon', style: pt(16, w: w6, c: SC.ink)),
+              Text(tr.storeUnlocksSoon, style: pt(16, w: w6, c: SC.ink)),
               const SizedBox(height: 2),
-              Text('Storefronts are for proven sellers, so buyers can trust every shop on Cleer.', style: pt(12, c: SC.grey)),
+              Text(tr.storeUnlocksSoonBody, style: pt(12, c: SC.grey)),
             ]),
           ),
         ]),
@@ -390,7 +391,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const PhosphorIcon(PhosphorIconsFill.info, size: 16, color: SC.navy),
             const SizedBox(width: 8),
-            Expanded(child: Text('Until then you can still sell with payment links. Every safe sale counts toward unlocking your store.', style: pt(12, c: SC.blueInk, h: 1.45))),
+            Expanded(child: Text(tr.storeUntilThen, style: pt(12, c: SC.blueInk, h: 1.45))),
           ]),
         ),
         const SizedBox(height: 12),
@@ -405,9 +406,9 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         child: Column(children: [
           const PhosphorIcon(PhosphorIconsDuotone.storefront, size: 40, color: AppColors.blue400),
           const SizedBox(height: 8),
-          Text('This store isn’t open yet', style: pt(16, w: w6, c: SC.ink)),
+          Text(tr.storeNotOpenTitle, style: pt(16, w: w6, c: SC.ink)),
           const SizedBox(height: 8),
-          Text('Cleer only opens storefronts for verified sellers with a proven record. If this seller sent you a payment link, you can still pay safely through it.', textAlign: TextAlign.center, style: pt(12, c: SC.grey, h: 1.5)),
+          Text(tr.storeNotOpenBody, textAlign: TextAlign.center, style: pt(12, c: SC.grey, h: 1.5)),
         ]),
       );
 
@@ -437,7 +438,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         child: Row(children: [
           const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 20, color: SC.green),
           const SizedBox(width: 10),
-          Expanded(child: Text('Pay Cleer. Tunde only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
+          Expanded(child: Text(tr.payThroughCleerTundeOnlyGets, style: pt(12, c: SC.greenText, h: 1.4))),
         ]),
       );
 
@@ -445,12 +446,12 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Column(children: [
           Row(children: [
-            Expanded(child: Text('This week', style: pt(13, w: w6, c: SC.ink))),
+            Expanded(child: Text(tr.thisWeek, style: pt(13, w: w6, c: SC.ink))),
             Text('↑ 18% vs last week', style: pt(11, w: w6, c: SC.greenDark)),
           ]),
           const SizedBox(height: 8),
           Row(children: [
-            for (final (i, w) in [('1,284', 'Store views'), ('14', 'Orders'), ('₦3.2m', 'Held by Cleer')].indexed) ...[
+            for (final (i, w) in [('1,284', 'Store views'), ('14', 'Orders'), ('₦3.2m', 'Held safely')].indexed) ...[
               if (i > 0) const SizedBox(width: 6),
               Expanded(
                 child: Container(
@@ -488,8 +489,8 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
                   boxShadow: current == t.$1 ? const [BoxShadow(color: AppColors.blackA08, blurRadius: 2, offset: Offset(0, 1))] : null,
                 ),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(t.$2, style: pt(13, w: w6, c: current == t.$1 ? SC.navy : SC.grey)),
-                  if (t.$3.isNotEmpty) ...[const SizedBox(width: 5), Text(t.$3, style: pt(11, w: w6, c: (current == t.$1 ? SC.navy : SC.grey).withValues(alpha: .6)))],
+                  Text(t.$2, style: pt(13, w: w6, c: current == t.$1 ? AppColors.brandDeep : SC.grey)),
+                  if (t.$3.isNotEmpty) ...[const SizedBox(width: 5), Text(t.$3, style: pt(11, w: w6, c: current == t.$1 ? AppColors.brandDeep : SC.grey))],
                 ]),
               ),
             ),
@@ -503,11 +504,11 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         child: Container(
           height: height,
           padding: EdgeInsets.symmetric(horizontal: pad),
-          decoration: BoxDecoration(color: on ? SC.navy : Colors.white, borderRadius: BorderRadius.circular(height / 2), border: Border.all(color: on ? SC.navy : (height == 32 && icon == null ? SC.line : SC.chipLine))),
+          decoration: BoxDecoration(color: on ? AppColors.brandTint : Colors.white, borderRadius: BorderRadius.circular(height / 2), border: Border.all(color: on ? AppColors.brandDeep : (height == 32 && icon == null ? SC.line : SC.chipLine))),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[PhosphorIcon(icon, size: 12, color: on ? Colors.white : SC.text), const SizedBox(width: 5)],
-            Text(t, style: pt(12, w: w6, c: on ? Colors.white : SC.text)),
-            if (count != null) ...[const SizedBox(width: 5), Text(count, style: pt(12, w: w6, c: (on ? Colors.white : SC.text).withValues(alpha: .6)))],
+            if (icon != null) ...[PhosphorIcon(icon, size: 12, color: on ? AppColors.brandDeep : SC.text), const SizedBox(width: 5)],
+            Text(t, style: pt(12, w: w6, c: on ? AppColors.brandDeep : SC.text)),
+            if (count != null) ...[const SizedBox(width: 5), Text(count, style: pt(12, w: w6, c: on ? AppColors.brandDeep : SC.grey))],
             if (badge > 0) ...[
               const SizedBox(width: 5),
               Container(
@@ -523,7 +524,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         ),
       );
 
-  Widget _solidButton(String label, {IconData? icon, Color bg = SC.navy, Color fg = AppColors.background, Color? border, double height = 42, double radius = 11, double size = 13, VoidCallback? onTap, Color? iconColor}) => Material(
+  Widget _solidButton(String label, {IconData? icon, Color bg = SC.mint, Color fg = SC.navy, Color? border, double height = 42, double radius = 11, double size = 13, VoidCallback? onTap, Color? iconColor}) => Material(
         color: bg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius), side: border == null ? BorderSide.none : BorderSide(color: border)),
         clipBehavior: Clip.antiAlias,
@@ -553,9 +554,9 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Container(width: 44, height: 44, decoration: const BoxDecoration(color: SC.blueBg, shape: BoxShape.circle), child: const Center(child: PhosphorIcon(PhosphorIconsBold.plus, size: 22, color: SC.blue))),
             const SizedBox(height: 6),
-            Text('Add product', style: pt(13, w: w6, c: SC.blue)),
+            Text(tr.addProduct, style: pt(13, w: w6, c: AppColors.brandDeep)),
             const SizedBox(height: 6),
-            Text('Creates a payment link', style: pt(11, c: SC.grey)),
+            Text(tr.createsAPaymentLink, style: pt(11, c: SC.grey)),
           ]),
         ),
       for (final (i, p) in items) _productCard(i, p, dropLive),
@@ -610,7 +611,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
               ]),
             ),
           ),
-        if (items.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text('No products match “${query.text}”.', textAlign: TextAlign.center, style: pt(13, c: SC.grey))),
+        if (items.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(tr.noProductsMatch('${query.text}'), textAlign: TextAlign.center, style: pt(13, c: SC.grey))),
       ]),
     );
   }
@@ -679,11 +680,11 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
                     const SizedBox(width: 6),
                     Text('${p.$9} sold', style: pt(10, c: SC.grey)),
                     const Spacer(),
-                    Text('Edit', style: pt(10, w: w6, c: SC.blue)),
+                    Text(tr.edit, style: pt(10, w: w6, c: AppColors.brandDeep)),
                   ]),
                 ] else ...[
                   const SizedBox(height: 8),
-                  _solidButton('Buy safely', icon: PhosphorIconsFill.lockSimple, iconColor: SC.mint, fg: Colors.white, height: 32, radius: 9, size: 12, onTap: _buy),
+                  _solidButton('Buy safely', icon: PhosphorIconsFill.lockSimple, iconColor: SC.navy, fg: SC.navy, height: 32, radius: 9, size: 12, onTap: _buy),
                 ],
               ]),
             ),
@@ -742,14 +743,14 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
               Row(children: [
                 const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 11, color: SC.green),
                 const SizedBox(width: 4),
-                Expanded(child: Text('Verified purchase via Cleer · ${r.$3}', style: pt(11, c: SC.grey))),
+                Expanded(child: Text(tr.verifiedPurchaseViaCleer('${r.$3}'), style: pt(11, c: SC.grey))),
               ]),
             ]),
           ),
       ]);
 
   Widget _about() => Column(children: [
-        _card(child: Text('New and UK-used phones and laptops, tested before dispatch. Every device comes with its IMEI on the listing and a 7-day swap if it isn’t as described.', style: pt(13, c: SC.text, h: 1.55))),
+        _card(child: Text(tr.newAndUkUsedPhonesAnd, style: pt(13, c: SC.text, h: 1.55))),
         _card(
           margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           padding: EdgeInsets.zero,
@@ -790,7 +791,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
             child: waBtn
                 ? _solidButton('WhatsApp', icon: PhosphorIconsFill.whatsappLogo, bg: SC.greenBg, fg: SC.greenDark, border: SC.greenLine, height: 48, radius: 12, size: 14,
                     onTap: () => toast(noWa ? 'WhatsApp isn’t installed · order link copied instead' : 'Opening WhatsApp with your order and a safe pay link…'))
-                : _solidButton('Message', icon: PhosphorIconsBold.chatText, bg: Colors.white, fg: SC.navy, border: AppColors.blue200, height: 48, radius: 12, size: 14, onTap: () => toast('Message sent to Tunde')),
+                : _solidButton('Message', icon: PhosphorIconsBold.chatText, bg: Colors.white, fg: SC.navy, border: AppColors.brandLine, height: 48, radius: 12, size: 14, onTap: () => toast('Message sent to Tunde')),
           ),
           const SizedBox(width: 8),
           Expanded(flex: 14, child: _solidButton('Pay any amount', icon: PhosphorIconsFill.lockSimple, bg: SC.mint, fg: SC.greenInk, height: 48, radius: 12, size: 14, onTap: _buy)),
@@ -820,7 +821,7 @@ class _DashedBorder extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(.75), const Radius.circular(16)));
     final paint = Paint()
-      ..color = AppColors.blue300
+      ..color = AppColors.brandLine
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
     for (final m in path.computeMetrics()) {

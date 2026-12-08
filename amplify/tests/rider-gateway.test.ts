@@ -57,7 +57,7 @@ test('a rider is texted in plain words in the seller’s chosen language, and th
     for (const [phoneType, lang] of [['BASIC', 'en'], ['SMART', 'pcm']]) {
       db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'FUNDED', activeShipmentId: null });
       db.table('Shipment').clear();
-      await delivery({ identity: { sub: 'seller' }, arguments: { agreementId: 'a', action: 'assignRider', payload: JSON.stringify({ name: 'Musa', phone, phoneType, lang }) } } as any, {} as any, () => {});
+      await delivery({ identity: { sub: 'seller' }, arguments: { agreementId: 'a', action: 'assignRider', payload: JSON.stringify({ dropoff: { address: '5 Bode Thomas Street, Surulere', state: 'Lagos' }, name: 'Musa', phone, phoneType, lang }) } } as any, {} as any, () => {});
       assert.ok(db.rows('Shipment')[0].pickupCodeHash, 'the pickup code exists from the start');
     }
   } finally { console.log = log; }
@@ -69,7 +69,7 @@ test('a rider is texted in plain words in the seller’s chosen language, and th
   // A Cleer-paid fee needs a smartphone once: a basic-phone rider is paid directly instead.
   db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'FUNDED', activeShipmentId: null });
   db.table('Shipment').clear();
-  await assert.rejects(Promise.resolve(delivery({ identity: { sub: 'seller' }, arguments: { agreementId: 'a', action: 'assignRider', payload: JSON.stringify({ name: 'Musa', phone, phoneType: 'BASIC', feeAmount: 1500, acceptFee: true }) } } as any, {} as any, () => {})), /BASIC_PHONE_PAY_OUTSIDE/);
+  await assert.rejects(Promise.resolve(delivery({ identity: { sub: 'seller' }, arguments: { agreementId: 'a', action: 'assignRider', payload: JSON.stringify({ dropoff: { address: '5 Bode Thomas Street, Surulere', state: 'Lagos' }, name: 'Musa', phone, phoneType: 'BASIC', feeAmount: 1500, acceptFee: true }) } } as any, {} as any, () => {})), /BASIC_PHONE_PAY_OUTSIDE/);
 });
 
 test('at the gate the buyer is alerted; a failed delivery holds the money and goes back unless the buyer calls', async () => {
@@ -97,4 +97,14 @@ test('a rider with several jobs picks one by its number, and "Other" problems ar
   db.table('Shipment').delete('t');
   await ussd('4*4');
   assert.ok(db.rows('DeliveryEvent').some((e: any) => e.type === 'ISSUE' && e.note === 'Other problem'));
+});
+
+test('a rider working by SMS is texted where to deliver once pickup is recorded', async () => {
+  const sent: string[] = [];
+  const log = console.log; console.log = (...args: any[]) => { if (args[0] === '[SMS mock]') sent.push(String(args[2])); };
+  db.seed('User', { id: 'buyer', firstName: 'Tolu', phoneNumber: '+2348098765432' });
+  db.seed('Shipment', { ...shipment(), orderedById: 'seller', riderPhoneType: 'BASIC', dropoff: { name: '5 Bode Thomas Street, Surulere · blue gate', address: '5 Bode Thomas Street, Surulere · blue gate', state: 'Lagos' } });
+  try { assert.match(await sms('PICKUP ABC123'), /Pickup recorded/); } finally { console.log = log; }
+  const drop = sent.find(t => /deliver to/.test(t));
+  assert.equal(drop, 'Cleer job ABC123: deliver to Tolu, 5 Bode Thomas Street, Surulere · blue gate. Call +2348098765432');
 });

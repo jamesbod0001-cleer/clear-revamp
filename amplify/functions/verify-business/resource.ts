@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv, identitySandbox } from '../shared/business-env';
+import { resolveBusinessEnv, identitySandbox, idRequiredFromDayOne } from '../shared/business-env';
 
 export const verifyBusiness = defineFunction({
   name: 'verify-business',
@@ -8,6 +8,7 @@ export const verifyBusiness = defineFunction({
   timeoutSeconds: 40,
   resourceGroupName: 'data',
   environment: {
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     IDENTITY_PROVIDER: process.env.IDENTITY_PROVIDER || 'mock',
     IDENTITY_SANDBOX: identitySandbox(),

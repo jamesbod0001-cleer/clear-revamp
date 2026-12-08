@@ -278,7 +278,7 @@ class EvidenceTileCard extends ConsumerWidget {
           loading: () => Center(
             child: SizedBox.square(
               dimension: Dimens.size.s16,
-              child: const CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
+              child: const CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2),
             ),
           ),
           error: (_, _) => Center(
@@ -301,7 +301,7 @@ class EvidenceTileCard extends ConsumerWidget {
             ),
             Gap(Dimens.spacing.sp2),
             Text(
-              'PDF',
+              tr.pdf,
               style: context.typo.labelSmall.copyWith(
                 color: context.color.error,
                 fontWeight: AppFontWeights.bold,
@@ -316,14 +316,14 @@ class EvidenceTileCard extends ConsumerWidget {
           children: [
             PhosphorIcon(
               PhosphorIconsRegular.fileDoc,
-              color: context.color.blue700,
+              color: AppColors.brandDeep,
               size: Dimens.size.s28,
             ),
             Gap(Dimens.spacing.sp2),
             Text(
-              'DOC',
+              tr.doc,
               style: context.typo.labelSmall.copyWith(
-                color: context.color.blue700,
+                color: AppColors.brandDeep,
                 fontWeight: AppFontWeights.bold,
               ),
             ),
@@ -341,7 +341,7 @@ class EvidenceTileCard extends ConsumerWidget {
             ),
             Gap(Dimens.spacing.sp2),
             Text(
-              'VIDEO',
+              tr.video,
               style: context.typo.labelSmall.copyWith(
                 color: Colors.white,
                 fontWeight: AppFontWeights.bold,
@@ -361,7 +361,7 @@ class EvidenceTileCard extends ConsumerWidget {
             ),
             Gap(Dimens.spacing.sp2),
             Text(
-              'FILE',
+              tr.filed4f0a,
               style: context.typo.labelSmall.copyWith(
                 color: context.color.grey600,
                 fontWeight: AppFontWeights.bold,

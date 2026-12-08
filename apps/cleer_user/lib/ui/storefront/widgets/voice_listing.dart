@@ -78,7 +78,7 @@ class VoiceListingButton extends HookConsumerWidget {
           Text(tr.voiceListingHint, style: const TextStyle(fontSize: 11, height: 1.4, color: AppColors.grey600)),
         if (note.value != null) ...[
           const Gap(6),
-          Text(note.value!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.blue700)),
+          Text(note.value!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.brandDeep)),
         ],
       ]),
     );

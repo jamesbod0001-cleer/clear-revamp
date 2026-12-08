@@ -44,8 +44,8 @@ class PaymentLinkDetailScreen extends HookConsumerWidget {
           child: Column(children: [
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: context.color.secondary, borderRadius: BorderRadius.circular(16)),
-              child: QrImageView(data: link.url, size: 140, eyeStyle: const QrEyeStyle(color: Colors.white), dataModuleStyle: const QrDataModuleStyle(color: Colors.white)),
+              decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(16)),
+              child: QrImageView(data: link.url, size: 140, eyeStyle: const QrEyeStyle(color: AppColors.secondary), dataModuleStyle: const QrDataModuleStyle(color: AppColors.secondary)),
             ),
             const Gap(14),
             Text(amount, style: context.typo.headlineSmall),
@@ -117,7 +117,7 @@ class PaymentLinkDetailScreen extends HookConsumerWidget {
             ),
             const Gap(8),
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: Colors.white, minimumSize: const Size(0, 46)),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.secondary, minimumSize: const Size(0, 46)),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PayViaCleerGuideScreen(link: link))),
               icon: PhosphorIcon(PhosphorIconsBold.listNumbers),
               label: Text(tr.payGuideOpen),
@@ -126,7 +126,7 @@ class PaymentLinkDetailScreen extends HookConsumerWidget {
         ),
         const Gap(16),
         FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: context.color.secondary, foregroundColor: Colors.white),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.secondary),
           onPressed: () => PaymentLinkCheckoutRoute(handle: link.handle, slug: link.slug).push(context),
           icon: PhosphorIcon(PhosphorIconsBold.eye),
           label: Text(tr.previewWhatBuyersSee),
@@ -152,7 +152,7 @@ class PaymentLinkDetailLoader extends ConsumerWidget {
     if (result.hasError) {
       body = RequestFailureView(error: result.error!, onRetry: () => ref.invalidate(userPaymentLinksProvider));
     } else if (!result.hasValue) {
-      body = const Center(child: CircularProgressIndicator(color: AppColors.secondary));
+      body = const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
     } else {
       body = Center(
         child: Padding(

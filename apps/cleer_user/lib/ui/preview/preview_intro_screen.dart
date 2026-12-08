@@ -1,5 +1,4 @@
 import 'package:cleer/ui/core/localization/tr.dart';
-import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -21,38 +20,38 @@ class PreviewIntroScreen extends ConsumerWidget {
     final points = [
       (PhosphorIconsDuotone.house, tr.yourHomeScreen, tr.seeWhatNeedsYourActionAt, context.color.primaryBlueLight, context.color.secondary),
       (PhosphorIconsDuotone.handshake, tr.sampleTransactions, tr.openOneToSeeHowEscrow, context.color.primary, context.color.green1000),
-      (PhosphorIconsDuotone.clockCounterClockwise, tr.liveActivity, tr.deliveriesPaymentsAndReleases, Colors.white.withValues(alpha: .12), context.color.background),
+      (PhosphorIconsDuotone.clockCounterClockwise, tr.liveActivity, tr.deliveriesPaymentsAndReleases, AppColors.brandTint, AppColors.brandDeep),
     ];
     return Scaffold(
       body: DecoratedBox(
-        decoration: BoxDecoration(image: DecorationImage(image: Assets.images.onboardingBackground.provider(), fit: BoxFit.cover)),
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.heroTop, AppColors.surfaceMuted])),
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                IconButton(onPressed: () => context.canPop() ? context.pop() : context.go('/onboarding'), icon: PhosphorIcon(PhosphorIconsRegular.arrowLeft, color: Colors.white)),
+                IconButton(onPressed: () => context.canPop() ? context.pop() : context.go('/onboarding'), icon: PhosphorIcon(PhosphorIconsRegular.arrowLeft, color: AppColors.onHero)),
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: context.color.primary.withValues(alpha: .12),
-                    border: Border.all(color: context.color.primary.withValues(alpha: .25)),
+                    color: AppColors.onHeroTile,
+                    border: Border.all(color: AppColors.onHeroFaint),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text(tr.noSignUpNeeded, style: context.typo.bodySmall.copyWith(color: context.color.green400, letterSpacing: 1)),
+                  child: Text(tr.noSignUpNeeded, style: context.typo.bodySmall.copyWith(color: AppColors.onHero, letterSpacing: 1)),
                 ),
               ]),
               const Gap(36),
-              Text(tr.takeALookAroundFirst, style: context.typo.headlineMedium.copyWith(color: context.color.background)),
+              Text(tr.takeALookAroundFirst, style: context.typo.headlineMedium.copyWith(color: AppColors.onHero)),
               const Gap(12),
               Text(tr.exploreCleerWithSampleTransactionsNothing,
-                  style: context.typo.bodyLarge.copyWith(color: context.color.blue200)),
+                  style: context.typo.bodyLarge.copyWith(color: AppColors.onHeroSoft)),
               const Gap(28),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .06),
-                  border: Border.all(color: context.color.blue200.withValues(alpha: .16)),
+                  color: AppColors.white,
+                  border: Border.all(color: AppColors.brandLine),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Column(children: [
@@ -60,7 +59,7 @@ class PreviewIntroScreen extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       decoration: BoxDecoration(
-                        border: i == 0 ? null : Border(top: BorderSide(color: context.color.blue200.withValues(alpha: .12))),
+                        border: i == 0 ? null : Border(top: BorderSide(color: AppColors.surfaceSoft)),
                       ),
                       child: Row(children: [
                         Container(
@@ -72,9 +71,9 @@ class PreviewIntroScreen extends ConsumerWidget {
                         const Gap(14),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(p.$2, style: context.typo.titleSmall.copyWith(color: context.color.background)),
+                            Text(p.$2, style: context.typo.titleSmall.copyWith(color: AppColors.secondary)),
                             const Gap(2),
-                            Text(p.$3, style: context.typo.bodySmall.copyWith(color: context.color.blue300)),
+                            Text(p.$3, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
                           ]),
                         ),
                       ]),
@@ -92,12 +91,12 @@ class PreviewIntroScreen extends ConsumerWidget {
               ),
               const Gap(10),
               OutlinedButton(
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: AppColors.whiteA60)),
+                style: OutlinedButton.styleFrom(foregroundColor: AppColors.secondary, side: const BorderSide(color: AppColors.secondaryA55)),
                 onPressed: () => CreateAccountRoute().go(context),
                 child: Text(tr.createAnAccount),
               ),
               TextButton(
-                style: TextButton.styleFrom(foregroundColor: context.color.primaryBlueLight),
+                style: TextButton.styleFrom(foregroundColor: AppColors.brandDeep),
                 onPressed: () => LoginRoute().go(context),
                 child: Text(tr.alreadyOnCleerLogIn),
               ),

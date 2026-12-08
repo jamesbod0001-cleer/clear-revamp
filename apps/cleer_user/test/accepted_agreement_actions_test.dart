@@ -48,7 +48,7 @@ void main() {
       expect(text(s), 'Not yet paid', reason: '$s');
     }
     for (final s in [AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease, AgreementStatus.disputed]) {
-      expect(text(s), 'Paid · held by Cleer', reason: '$s');
+      expect(text(s), 'Paid · held safely', reason: '$s');
     }
     expect(text(AgreementStatus.processingRelease), 'Paid · being released');
     expect(text(AgreementStatus.released), 'Paid · released');
@@ -88,6 +88,15 @@ void main() {
       });
     }
   }
+  test('a buyer who accepted a seller’s deal but can’t pay yet opens the deal, not the accept page again', () {
+    final ready = deal(InitiatorRole.recipient, AgreementStatus.awaitingFunding);
+    expect(agreementUsesAcceptanceRoute(ready, 'buyer'), isTrue);
+    expect(agreementUsesAcceptanceRoute(ready.copyWith(needsDeliveryAddress: true), 'buyer'), isFalse);
+    expect(agreementUsesAcceptanceRoute(ready.copyWith(hasDeliveryAddress: true), 'buyer'), isFalse);
+    expect(agreementUsesAcceptanceRoute(ready.copyWith(hasDeliveryAddress: true, deliveryChoice: 'SELF'), 'buyer'), isTrue);
+    // Still to be accepted: the accept page, whatever delivery needs.
+    expect(agreementUsesAcceptanceRoute(deal(InitiatorRole.recipient, AgreementStatus.awaitingRecipient).copyWith(needsDeliveryAddress: true), 'buyer'), isTrue);
+  });
   test('funded and terminal agreements never reopen acceptance', () {
     for(final status in [AgreementStatus.funded,AgreementStatus.inProgress,AgreementStatus.cancelled,AgreementStatus.released]) {
       expect(agreementUsesAcceptanceRoute(deal(InitiatorRole.sender,status),'seller'),isFalse);

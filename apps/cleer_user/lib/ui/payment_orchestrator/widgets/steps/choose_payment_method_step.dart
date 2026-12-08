@@ -38,7 +38,7 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
       if (hostedCardEnabled) _PaymentMethod(
         icon: PhosphorIcon(
           PhosphorIconsDuotone.creditCard,
-          color: context.color.blue700,
+          color: AppColors.brandDeep,
         ),
         label: l10n.payWithCard,
         onTap: () => viewModel.payWithCard(),
@@ -47,7 +47,7 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
       if (hostedCardEnabled && internationalCard) _PaymentMethod(
         icon: PhosphorIcon(
           PhosphorIconsDuotone.globeHemisphereWest,
-          color: context.color.blue700,
+          color: AppColors.brandDeep,
         ),
         label: l10n.payForeignCard,
         description: l10n.foreignCardFee(naira(cardExtra), naira((agreement?.breakdown.buyerTotal ?? 0) + cardExtra)),
@@ -56,7 +56,7 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
       _PaymentMethod(
         icon: PhosphorIcon(
           PhosphorIconsDuotone.hash,
-          color: context.color.blue700,
+          color: AppColors.brandDeep,
         ),
         label: l10n.payWithUSSD,
         onTap: () => viewModel.goTo(.payWithUSSD),
@@ -64,7 +64,7 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
       _PaymentMethod(
         icon: PhosphorIcon(
           PhosphorIconsDuotone.bank,
-          color: context.color.blue700,
+          color: AppColors.brandDeep,
         ),
         label: l10n.payWithBankTransfer,
         onTap: () => viewModel.goTo(.payWithBankTransfer),
@@ -117,7 +117,7 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
               child: Container(
                 color: context.color.background,
                 alignment: .center,
-                child: CircularProgressIndicator(color: AppColors.secondary),
+                child: CircularProgressIndicator(color: AppColors.brandDeep),
               ),
             ),
         ],
@@ -174,7 +174,7 @@ class _PaymentMethodTile extends StatelessWidget {
               ),
               PhosphorIcon(
                 PhosphorIconsRegular.caretRight,
-                color: context.color.blue700,
+                color: AppColors.brandDeep,
                 size: Dimens.size.s20,
               ),
             ],

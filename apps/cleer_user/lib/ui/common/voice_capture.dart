@@ -5,9 +5,24 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:record/record.dart';
 
+/// What a voice screen needs from the microphone. [VoiceCapture] is the real one; tests use a fake.
+abstract interface class VoiceMic {
+  /// Starts recording; false when the mic is unavailable or refused. [onLimit] fires once when it should end.
+  Future<bool> start({void Function()? onLimit});
+  /// Stops and returns the recording as base64 WAV, or null when nothing usable was said.
+  Future<String?> stop();
+  /// The recording so far as base64 WAV, without stopping. Null until something has been said.
+  String? snapshot();
+  /// True once the speaker has been heard in this recording.
+  bool get spoke;
+  bool get isRecording;
+  /// How loud the speaker is right now, 0 to 1, for a moving listening picture.
+  ValueListenable<double> get level;
+}
+
 /// Records up to [maxSeconds] of speech as 16 kHz mono WAV, the format Cleer's server transcribes.
 /// Works the same in a browser and on a phone, so the mic doesn't depend on the browser's own speech engine.
-class VoiceCapture {
+class VoiceCapture implements VoiceMic {
   VoiceCapture({this.maxSeconds = 15});
   final int maxSeconds;
   static const sampleRate = 16000;
@@ -19,7 +34,13 @@ class VoiceCapture {
   StreamSubscription<Uint8List>? _sub;
   Timer? _limit;
   bool _recording = false;
+  @override
   bool get isRecording => _recording;
+  final _level = ValueNotifier<double>(0);
+  @override
+  ValueListenable<double> get level => _level;
+  @override
+  bool get spoke => _spoke;
 
   /// Starts recording. Returns false when the mic is unavailable or permission was refused.
   // Simple end-of-speech detection: once someone has spoken, 1.6 seconds of quiet ends the recording.
@@ -41,6 +62,9 @@ class VoiceCapture {
       final a = data.getInt16(i, Endian.little).abs();
       if (a > peak) peak = a;
     }
+    // Rises at once and falls away gently, so the picture follows the voice without flickering.
+    final loud = (peak / 12000).clamp(0.0, 1.0);
+    _level.value = loud > _level.value ? loud : _level.value * 0.7 + loud * 0.3;
     final now = DateTime.now();
     if (peak > 1800) {
       _spoke = true;
@@ -51,6 +75,7 @@ class VoiceCapture {
   }
 
   /// [onLimit] fires once when the recording should end: the speaker went quiet, or the time limit was reached.
+  @override
   Future<bool> start({void Function()? onLimit}) async {
     if (_recording) return true;
     try {
@@ -74,9 +99,21 @@ class VoiceCapture {
   }
 
   /// Stops and returns the recording as base64 WAV, or null if nothing usable was captured (under half a second).
+  @override
+  String? snapshot() {
+    if (!_recording || !_spoke) return null;
+    var pcm = _chunks.toBytes();
+    final max = sampleRate * 2 * maxSeconds;
+    if (pcm.length > max) pcm = Uint8List.sublistView(pcm, 0, max);
+    if (pcm.length < sampleRate || isSilentPcm16(pcm)) return null;
+    return base64Encode(wavFromPcm16(pcm, sampleRate));
+  }
+
+  @override
   Future<String?> stop() async {
     if (!_recording) return null;
     _recording = false;
+    _level.value = 0;
     _limit?.cancel();
     try {
       await _recorder.stop();

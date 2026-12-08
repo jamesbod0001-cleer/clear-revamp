@@ -268,6 +268,43 @@ test('a re-weigh or wasted trip is owed by the seller; a second attempt or retur
   }
 });
 
+test('a courier charge cannot be put on the seller once the deal’s money has gone out or the deal has ended', async () => {
+  const reweigh = (ref: string) => recordDeliveryCharge(client, { agreement: agreement(), shipment, kind: 'REWEIGH', amount: 800, ref });
+  const refused = /DEAL_SETTLED\|This deal’s money has already gone out, so the charge can’t be taken from it\. Ask the seller to pay the courier’s bill directly\./;
+  for (const status of ['RELEASED', 'CANCELLED', 'REJECTED']) {
+    db.seed('Agreement', { ...agreement(), status });
+    await assert.rejects(reweigh(`WB-${status}`), refused, status);
+  }
+  db.seed('Agreement', { ...agreement(), status: 'PROCESSING_RELEASE' });
+  for (const status of ['PENDING', 'SUCCESSFUL']) {
+    db.seed('Payout', { id: 'p1', agreementId: 'a', status, amount: 10000 });
+    await assert.rejects(reweigh(`WB-${status}`), refused, `payout ${status}`);
+  }
+  assert.equal(db.rows('FeeRecovery').length, 0, 'a refused charge records nothing');
+  // The buyer's side is not affected by this check: their charge is still recorded against the deal.
+  assert.equal((await recordDeliveryCharge(client, { agreement: agreement(), shipment, kind: 'REDELIVERY', amount: 300, ref: 'WB-B1' })).payer, 'BUYER');
+  // A payout that failed, a stage payout, or another deal's payout has not sent this deal's final money.
+  db.seed('Payout', { id: 'p1', agreementId: 'a', status: 'FAILED', amount: 10000 });
+  db.seed('Payout', { id: 'p2', agreementId: 'a', status: 'SUCCESSFUL', amount: 2000, milestoneId: 'm1' });
+  db.seed('Payout', { id: 'p3', agreementId: 'another-deal', status: 'SUCCESSFUL', amount: 10000 });
+  assert.equal((await reweigh('WB-OPEN')).payer, 'SELLER');
+  assert.deepEqual(db.rows('FeeRecovery').map(r => [r.id, r.agreementId, r.amount, r.status]), [['DCH-s1-REWEIGH-WB-OPEN', 'a', 800, 'OPEN']]);
+});
+
+test('a courier charge on the seller is taken from that deal’s own payout, once, and from no other deal', async () => {
+  const flw = releasable({ deliveryFeeState: 'SPENT' });
+  await recordDeliveryCharge(client, { agreement: agreement(), shipment, kind: 'REWEIGH', amount: 800, ref: 'WB-1001' });
+  // The same seller's charge on a different deal is not this payout's to take.
+  db.seed('FeeRecovery', { id: 'DCH-s9-REWEIGH-WB-9', sellerId: 'seller', sellerIds: ['seller'], agreementId: 'another-deal', amount: 400, reason: 'DELIVERY_REWEIGH', status: 'OPEN' });
+  await payouts({});
+  await payouts({});
+  assert.equal(flw.refunds.length, 0);
+  assert.deepEqual(flw.transfers.map((t: any) => t.payment_instruction.amount.value), [9200], 'the ₦10,000 item less the ₦800 re-weigh');
+  assert.deepEqual(db.rows('FeeRecovery').map(r => [r.id, r.status, r.amount, r.recoveredOnPayoutId]),
+    [['DCH-s1-REWEIGH-WB-1001', 'RECOVERED', 800, 'AGREEMENT:a'], ['DCH-s9-REWEIGH-WB-9', 'OPEN', 400, undefined]]);
+  await assert.rejects(recordDeliveryCharge(client, { agreement: agreement(), shipment, kind: 'WASTED_TRIP', amount: 500, ref: 'WB-LATE' }), /DEAL_SETTLED/);
+});
+
 test('the buyer’s courier charges come out of a refund, and never make it negative', () => {
   const b = refundBreakdown({ paid: 12750, gatewayFee: 250, reason: 'MUTUAL', deliverySpent: 2500, buyerCharges: 1200 });
   assert.deepEqual([b.refund, b.deliveryKept, b.chargesKept], [12750 - 250 - 2500 - 1200, 2500, 1200]);
@@ -298,13 +335,15 @@ test('money that would cost more to send than it is worth is not sent', async ()
   assert.equal(flw.transfers[0].payment_instruction.amount.value, 10000);
 });
 
-test('at release the buyer’s courier charges are taken from money returning to them, and the rest stays as their debt', async () => {
+test('at release the buyer’s courier charges are taken from money returning to them, and the rest goes to staff once, not to a later payout', async () => {
   const flw = releasable({ deliveryChargesBuyer: 3000 });
   await payouts({});
   await payouts({});
   assert.equal(flw.refunds.length, 0); // the whole unused ₦2,500 went towards the ₦3,000 charge
-  const debts = db.rows('FeeRecovery').filter(r => r.reason === 'DELIVERY_CHARGE_BUYER');
-  assert.deepEqual(debts.map(r => [r.sellerId, r.amount, r.status]), [['buyer', 500, 'OPEN']]);
+  assert.equal(db.rows('FeeRecovery').length, 0, 'no debt is recorded against the buyer');
+  assert.deepEqual(db.rows('ExceptionCase').filter(c => c.kind === 'FEE_RECOVERY').map(c => [c.id, c.status, c.userId, c.summary]),
+    [['DCB-a', 'OPEN', 'buyer', 'Courier charge of ₦500 on the buyer was not covered by this deal']]);
+  assert.equal(db.table('Agreement').get('a')!.deliveryChargesTaken, 3000);
   assert.equal(flw.transfers.length, 1);
   assert.equal(flw.transfers[0].payment_instruction.amount.value, 10000); // the seller is unaffected
 });

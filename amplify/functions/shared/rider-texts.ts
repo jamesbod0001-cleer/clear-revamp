@@ -9,6 +9,7 @@ export const riderLang = (v: unknown): RiderLang => (RIDER_LANGS as readonly str
 
 const T: Record<RiderLang, Record<string, string>> = {
   en: {
+    drop: 'Cleer job {ref}: deliver to {who}{address}.{call}',
     first: 'Cleer job {ref}: pick up a parcel from {seller}{area}. Open: {link}',
     basic: 'Cleer job {ref}: pick up a parcel from {seller}{area}. Dial {ussd} · 1 Picked up · 5 At the gate · 3 Delivered (buyer’s code)',
     voice: 'This is Cleer. Delivery {ref}. Press 1 when you collect it, with the seller’s code. Press 5 at the buyer’s gate. Press 3 then the buyer’s 6-digit code when delivered.',
@@ -17,6 +18,7 @@ const T: Record<RiderLang, Record<string, string>> = {
     bank: 'Cleer job {ref}: delivered. Add your bank to receive {fee}: {link}',
   },
   pcm: {
+    drop: 'Cleer work {ref}: carry am go give {who}{address}.{call}',
     first: 'Cleer work {ref}: collect parcel from {seller}{area}. Open: {link}',
     basic: 'Cleer work {ref}: collect parcel from {seller}{area}. Dial {ussd} · 1 I don collect · 5 I dey gate · 3 E don deliver (buyer code)',
     voice: 'Na Cleer dey talk. Delivery {ref}. Press 1 when you collect am, with seller code. Press 5 for buyer gate. Press 3 then buyer 6-digit code when you don deliver.',
@@ -25,6 +27,7 @@ const T: Record<RiderLang, Record<string, string>> = {
     bank: 'Cleer work {ref}: you don deliver. Add your bank make you collect {fee}: {link}',
   },
   yo: {
+    drop: 'Iṣẹ́ Cleer {ref}: gbé e lọ fún {who}{address}.{call}',
     first: 'Iṣẹ́ Cleer {ref}: gba ẹrù lọ́wọ́ {seller}{area}. Ṣí i: {link}',
     basic: 'Iṣẹ́ Cleer {ref}: gba ẹrù lọ́wọ́ {seller}{area}. Tẹ {ussd} · 1 Mo ti gbà á · 5 Mo wà ní ẹnu ọ̀nà · 3 Mo ti fi jíṣẹ́ (kóòdù olùrà)',
     voice: 'Cleer ni. Ìfijíṣẹ́ {ref}. Tẹ 1 nígbà tí o bá gba ẹrù, pẹ̀lú kóòdù olùtajà. Tẹ 5 ní ẹnu ọ̀nà olùrà. Tẹ 3 àti kóòdù olùrà oní-nọ́mbà 6 nígbà tí o bá fi jíṣẹ́.',
@@ -33,6 +36,7 @@ const T: Record<RiderLang, Record<string, string>> = {
     bank: 'Iṣẹ́ Cleer {ref}: o ti fi jíṣẹ́. Fi àkáǹtì rẹ kún un láti gba {fee}: {link}',
   },
   ha: {
+    drop: 'Aikin Cleer {ref}: kai wa {who}{address}.{call}',
     first: 'Aikin Cleer {ref}: karɓi kaya daga {seller}{area}. Buɗe: {link}',
     basic: 'Aikin Cleer {ref}: karɓi kaya daga {seller}{area}. Danna {ussd} · 1 Na karɓa · 5 Ina bakin ƙofa · 3 Na kai (lambar mai saye)',
     voice: 'Wannan Cleer ce. Isarwa {ref}. Danna 1 idan ka karɓi kaya, da lambar mai sayarwa. Danna 5 a bakin ƙofar mai saye. Danna 3 sannan lambar mai saye mai lambobi 6 idan ka kai.',
@@ -41,6 +45,7 @@ const T: Record<RiderLang, Record<string, string>> = {
     bank: 'Aikin Cleer {ref}: ka kai. Saka bankinka don karɓar {fee}: {link}',
   },
   ig: {
+    drop: 'Ọrụ Cleer {ref}: bugara {who}{address}.{call}',
     first: 'Ọrụ Cleer {ref}: nara ngwongwo n’aka {seller}{area}. Mepee: {link}',
     basic: 'Ọrụ Cleer {ref}: nara ngwongwo n’aka {seller}{area}. Pịa {ussd} · 1 Anaala m · 5 Anọ m n’ọnụ ụzọ · 3 E nyefere (koodu onye na-azụ)',
     voice: 'Nke a bụ Cleer. Nnyefe {ref}. Pịa 1 mgbe ị natara ya, ya na koodu onye na-ere. Pịa 5 n’ọnụ ụzọ onye na-azụ. Pịa 3 na koodu ọnụọgụ 6 nke onye na-azụ mgbe i nyefere ya.',
@@ -51,11 +56,12 @@ const T: Record<RiderLang, Record<string, string>> = {
 };
 
 /** One rider text with its blanks filled. `area` is the pickup area, e.g. "Balogun, Lagos" (optional). */
-export function riderText(lang: unknown, key: 'first' | 'basic' | 'voice' | 'fee' | 'secured' | 'bank', v: { ref?: string; seller?: string; area?: string; link?: string; ussd?: string; fee?: string }) {
+export function riderText(lang: unknown, key: 'first' | 'basic' | 'voice' | 'fee' | 'secured' | 'bank' | 'drop', v: { ref?: string; seller?: string; area?: string; link?: string; ussd?: string; fee?: string; who?: string; address?: string; call?: string }) {
   const l = riderLang(lang);
   const fill: Record<string, string> = {
     ref: v.ref ?? '', seller: v.seller || (l === 'en' ? 'the seller' : l === 'pcm' ? 'the seller' : '…'), area: v.area ? ` (${v.area})` : '',
     link: v.link ?? '', ussd: v.ussd ?? '*347*2536#', fee: v.fee ?? '',
+    who: v.who ?? '', address: v.address ?? '', call: v.call ?? '',
   };
   const ref = key === 'voice' ? String(v.ref ?? '').split('').join(' ') : fill.ref;
   return (T[l][key] ?? T.en[key]).replace(/\{(\w+)\}/g, (_, k) => k === 'ref' ? ref : fill[k] ?? '');

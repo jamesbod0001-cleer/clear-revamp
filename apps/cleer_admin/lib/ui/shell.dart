@@ -151,7 +151,7 @@ class AdminSideMenu extends StatelessWidget {
                     CircleAvatar(radius: 17, backgroundColor: Colors.white24, child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
                     const SizedBox(width: 10),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      const Text('Signed in as', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                      Text(tr.signedInAs, style: TextStyle(color: Colors.white54, fontSize: 11)),
                       Text(session.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
                       Text(session.roleLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
                     ])),

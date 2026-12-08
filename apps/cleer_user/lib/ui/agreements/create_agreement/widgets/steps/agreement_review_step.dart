@@ -90,7 +90,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                               ? PhosphorIconsRegular.caretUp
                               : PhosphorIconsRegular.caretDown,
                           size: Dimens.size.s16,
-                          color: context.color.blue700,
+                          color: AppColors.brandDeep,
                         ),
                         tilePadding: .zero,
                         minTileHeight: 0,
@@ -255,7 +255,14 @@ class AgreementReviewStep extends HookConsumerWidget {
                       if (formData.category == AgreementCategory.physicalGoods && formData.disbursementType == DisbursementType.oneTime &&
                           type != AgreementType.request && formData.dropoff != null) ...[
                         const Gap(12),
-                        _SellerPricesDeliveryNote(abroad: formData.goodsDestination == GoodsDestination.shippedAbroad),
+                        // The seller's phone number is known and the parcel stays in Nigeria: the buyer can pick the
+                        // courier now and see the whole total before sending. Otherwise (or if they skip it) the seller
+                        // chooses on accepting and the buyer agrees to the total before paying.
+                        if (formData.goodsDestination != GoodsDestination.shippedAbroad && lockPhoneE164(formData.invitedPhone) != null)
+                          CreateCourierTile(isBuyer: true, itemTotal: double.parse(formData.amount), recipientPhone: lockPhoneE164(formData.invitedPhone),
+                              dropoff: formData.dropoff, feeBearer: formData.feeBearer)
+                        else
+                          _SellerPricesDeliveryNote(abroad: formData.goodsDestination == GoodsDestination.shippedAbroad),
                       ],
                       if (formData.category == AgreementCategory.physicalGoods) ...[
                         const Gap(12),
@@ -303,7 +310,7 @@ class AgreementReviewStep extends HookConsumerWidget {
                     ],
                     PrimaryButton(
                       onPressed: offline ? null : () async {
-                        // v5 — account limit (₦10k / ₦1m / ₦20m lifetime). Server re-checks.
+                        // v5 — account limit (₦50k / ₦1m / ₦20m lifetime). Server re-checks.
                         final amount = double.tryParse(formData?.amount ?? '') ?? 0;
                         if (!await ensureWithinLimit(context, ref, amount)) return;
                         final error = await viewModel.initiateAgreement();

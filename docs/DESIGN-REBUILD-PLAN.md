@@ -1,0 +1,427 @@
+# Design rebuild plan
+
+The design is the canvas “Cleer app flows” (286 screens, nine journey pages). This file tracks how the code is brought in line with it, one journey at a time. Each phase is a pull request that must pass CI.
+
+## How the status column was worked out
+
+Each design screen's visible text was matched against `app_en.arb`. **In code** means at least half of its text already exists as app strings, **Partly in code** a fifth to a half, **New** less than a fifth. The closest file, given only for screens already in code, is the one that uses most of the matched strings. It is a first sort by machine, not a review: confirm each screen when its phase starts.
+
+By that count: 74 screens are in code, 85 partly, 127 new.
+
+## Phases
+
+1. **Screens the code already has**: getting started, the core buyer deal, account. Bring layout, wording and navigation in line.
+2. **Seller and business tools.**
+3. **New features**, one at a time, each with backend, sample data and tests: deposits, Pay via Cleer and its checks, rider flows, the abroad flow, service providers, agents, fee and level plans.
+
+## Rules for every phase
+
+- No figure is typed into a screen. Amounts, counts, limits and fees come from providers or the backend; prices and limits still to be decided come from config with a placeholder.
+- Preview mode (`SampleData`) must show every new element, so each screen can be checked without an account.
+- Wording follows the code where the code has a rule. The design says “Held by Cleer” in places; the code's rule since December is “held safely”, because the money is held through Flutterwave. The code wins until compliance says otherwise.
+- Every change ships with tests in `apps/cleer_user/test`.
+
+## Done
+
+- **ID from day one, the shared-phone second check, the duplicate account page and number recovery** (design `1796753757-2ba7`, then `1796758649-d735`):
+  - *ID from day one*: in production a phone-only account can transact nothing until its ID is verified. The `testing` branch and sandboxes keep the ₦50,000 allowance, and can rehearse the production rule with `ID_REQUIRED_FROM_DAY_ONE=true` (`shared/business-env.ts`, `shared/limits.ts`). The app reads the allowance from the server and never quotes one itself; with none it says “Verify your ID to start” on Home, Profile, the limit sheet and Verify ID. Sign-up is unchanged (phone, code, password, done); the first thing Home asks for is the ID. Design: the limit sheet, the NIN ladder and the abroad notice now show the production wording.
+  - *Second check on a shared phone* (`ui/common/money_move_gate.dart`, `domain/services/money_check.dart`): “Ask again before money moves” is a real switch. When on, the payment page, adding a payout bank and removing one first ask for the phone's fingerprint or face, or the account password, which the server checks (`client-write` `confirmIdentity`). Releasing is not on the switch: it always needs the password. Two new design screens, *Confirm it’s you* and its password prompt.
+  - *Duplicate account* (`shared/identity-verification-flow.ts`, `_OwnDuplicate` in `verify_identity_screen.dart`): the selfie is checked before an ID is said to be on another account. A stranger gets the ordinary “selfie didn’t match” answer. Only someone whose selfie clearly matches is shown “You already have a Cleer account” with that account's masked number and opening month. A close-but-not-clear match goes to review with no mention of the other account.
+  - *Recycled numbers and recovery* (`shared/number-recovery.ts`), off unless `NUMBER_RECOVERY_ENABLED=true`:
+    - *Start fresh*: at sign-up, a right code on a number that is another account's sign-in opens “This number was used on Cleer before”. Starting fresh moves the sign-in to the new account (Cognito's own alias move) and sign-up ends on Verify ID. The number passes to the new account in Cleer's records only once its holder has verified their own ID; the old account then gets no texts on it and is not found by it, and keeps its deals, money and identity. The design's three steps were reordered to the order this happens in.
+    - *Recover*: “I no longer have that number” on the duplicate page moves the older account onto the number the person signed up with, closes the empty new account, signs out old sessions and starts the 24-hour release wait. They then set a new password. Two new design screens for the confirmation and the result.
+    - Not exercised against a live Cognito pool: the tests use a stand-in that keeps Cognito's one-number-one-sign-in rule. Rehearse both flows on the testing deploy before switching on in production.
+  - Deploy order: backend before an app build, because Verify ID now asks the server for three more fields.
+  - Abroad (follow-up, design `1796758649-d735`). Every slice is checked for people outside Nigeria from here on.
+    - *Recovery sets the password itself.* The “Move your account to this number?” prompt takes the new password and the server sets it in the same step, so no reset code has to reach an old email (Cognito sends reset codes to a confirmed email first) or a number in a country Cleer cannot text yet (+1 until `NANP_SMS_READY`). The result page then says “Log in”. Only if the password step fails after the move does it fall back to “Set a new password”.
+    - *Forgot password* says to use the phone or email confirmed at sign-up, and opens on the email field on a phone where the last sign-in or sign-up used an email (`domain/services/sign_in_memory.dart`; only “email” or “phone” is kept, on the phone).
+    - How a reset reaches someone abroad: confirmed by email, the code goes to that email; confirmed by WhatsApp, to WhatsApp; by SMS, a text; with both confirmed, always the email.
+    - Tests: `test/abroad_forgot_password_test.dart`, the abroad cases in `test/own_duplicate_test.dart` and `amplify/tests/number-recovery.test.ts`.
+  - Tests: `amplify/tests/day-one-id.test.ts`, `amplify/tests/number-recovery.test.ts`, `test/day_one_id_test.dart`, `test/money_check_test.dart`, `test/own_duplicate_test.dart`.
+- **Home** (`home_screen.dart`, `escrow_summary_card.dart`, `quick_actions_section.dart`): the hero now shows only what the user paid that is still held, with the number of deals; money held for them as a seller has its own strip; open deals by stage; limit used beside the level; “Needs your action” sits above “Start a transaction”; smaller transaction cards. Logic in `domain/policies/home_deal_summary.dart`, tests in `test/home_deal_summary_test.dart`. Passes the pull request's checks.
+- **Security, shared phone and ID states** (design `1796745675-2fb3` plus this slice's own design edits):
+  - *Account & Security* rows: signed-in devices, add or verify email (gone once confirmed), change password, sharing this phone.
+  - *Shared phone* (`shared_phone_screen.dart`, new): lock on close (the existing fingerprint or face lock), hide amounts on Home (kept on the phone, with an eye on Home to show them), hide notification details (saved on the account; a push then says only “You have an update”), sign out. “Ask again before money moves” is shown as always on, because the server asks for the password on every release.
+  - *Under review* now gets the register's name from the backend, only for a name mismatch with a clear face match.
+  - *Under 18*: its own page; nothing to retry.
+  - Design brought in line with the code where the code was right: the agreement tick, the *346# hint, “This isn't me” under the result, the full selfie guidance. The “use your bank account” link is gone from the design: every working Nigerian bank account already has a BVN or NIN behind it.
+  - Sign-up needed no change: the code already goes phone, code, password, done. `/signup/verify_id` is a leftover route nothing leads to.
+  - The duplicate-account page, the recycled-number flow and the second check before paying or changing a bank were left out of this slice and are built in the one above.
+- **Verify ID from Profile** (design content unchanged at `1796744764-694f`; `verify_identity_screen.dart`):
+  - Opens straight on the entry page for someone not yet verified: NIN or BVN, the number, what Cleer does with it. NIN shows the three limits; BVN shows “What happens next”. Someone already verified still sees their level.
+  - *Selfie*: “Take a selfie” with the guide as its lead.
+  - *Verified*: the name now on the account and the new limit, then Done.
+  - *Under review*: what did not match, both names when the register returned one, the limit that still applies.
+  - Tests in `test/getting_started_test.dart`. Shared cards `KitSteps` and `KitFacts` in `cleer_kit.dart`.
+- **Getting started, first slice** (design version `1796709749-a6ef`, follow-up at `1796741938-f0ae`):
+  - *Opening screen* (`splash_screen.dart`): navy wash with two rings, the app tile, name, promise and “Payments by Flutterwave”. The spinner and the failed-start state stay, because the app needs them.
+  - *Where your money is* (`trust_screens.dart`): the hold card, then the four steps under “What happens to it”. Fees & deadlines is opened from Profile only.
+  - *Code screen* (`otp_help_row.dart`): wait on the left, WhatsApp on the right, “Code not arriving?” underneath.
+  - *Code not arriving* (`code_not_arriving_screen.dart`, new): text again once the wait is over, WhatsApp, the DND note for Nigerian numbers (shortcode and keyword in `CleerRules`), the never-share note, change number.
+  - *Forgot password*, *Add your email*, *Selfie did not match*: the design's wording, notes and second buttons.
+  - *Check your email* (`verify_email_address_screen.dart`): where the code went, one line for “check spam, or send a new code in 0:42”, then the new code is one tap; “Verify email” and “Change email”.
+  - Tests in `test/getting_started_test.dart`.
+  - Follow-up (8 Dec, after review):
+    - *Call me and read it out* now works: the code screen asks for one resend by voice, and the sign-in sender hands the code to Termii's voice call API (`shared/termii-voice.ts`). Nigerian numbers only, read in English. Off until `VOICE_OTP_ENABLED=true` is set at deploy (it uses `TERMII_SMS_BASE_URL` and the `TERMII_API_KEY` secret); the app shows the row only when the backend reports `voiceOtpEnabled`. Try one real call on the Termii account before switching it on: their reference shows two paths for this endpoint.
+    - *Network name*: read from the number's range (`cleer_core/config/nigerian_networks.dart`). A ported number shows the network it was first issued on.
+    - *DND note*: per network. MTN and Airtel text ALLOW to 2442, Glo CANCEL, T2 (9mobile) START; a range we do not know gets the regulator's ALLOW. It says the change can take up to a day.
+    - *After a password reset*: no payout pause. Money a buyer releases in the 24 hours after a reset is sent when those 24 hours are up (`shared/password-reset-guard.ts`, `RULES.security`, mirrored in `CleerRules`). A new Cognito PostConfirmation function notes the reset. Payouts to a seller's own bank carry on; a new bank still waits 24 hours as before.
+    - *Opening screen*: no spinner, as designed. The failed-start state stays and is now drawn in the design.
+    - *Selfie did not match*: the design now says “tap Try again”, matching its own button and the code.
+    - *Forgot password* keeps the phone/email switch and country picker by decision.
+
+## Screen by screen
+
+### 1 · Getting started
+
+25 in code, 11 partly, 11 new.
+
+| Design screen | Title | Status | Closest code file |
+|---|---|---|---|
+| Splash | Splash | Partly in code | — |
+| Main | Onboarding | In code | `onboarding/widgets/onboarding_carousel.dart` |
+| Referral-Landing | Referral link landing | Partly in code | — |
+| First-5-Proof | First deal · proof it is real | New | — |
+| Where-Money | Where your money is | In code | `trust/trust_screens.dart` |
+| Signup-1-Phone | Create account | In code | `auth/create_account/widgets/create_account_form.dart` |
+| Signup-2-Code | Verify Phone Number | In code | `auth/verify_phone_number/widgets/verify_phone_number_screen.dart` |
+| Edge-SMS-Late | Code not arriving | New | — |
+| Signup-3-NIN | Create a password | In code | `auth/create_password/widgets/create_password_screen.dart` |
+| Signup-4-Done | Account secured | In code | `auth/registration_success/widgets/registration_success_screen.dart` |
+| Signup-Abroad | Signing up from abroad | In code | `auth/abroad/abroad_signup_screens.dart` |
+| Phone-Country | Phone number country | New | — |
+| Bank-Check | Bank check | Partly in code | — |
+| ID-NIN | Verify your NIN | Partly in code | — |
+| ID-BVN | Verify with BVN | Partly in code | — |
+| ID-Selfie | Selfie check | In code | `kyc/widgets/verify_identity_screen.dart` |
+| ID-Result | NIN verified | In code | `profile/profile/widgets/profile_screen.dart` |
+| ID-Review | Under review | Partly in code | — |
+| ID-Failed | Verification failed | In code | `kyc/widgets/verify_identity_screen.dart` |
+| Edge-ID-Duplicate | Already have an account | In code | `kyc/widgets/verify_identity_screen.dart` |
+| Edge-ID-Recover | Move your account to this number? | In code | `kyc/widgets/verify_identity_screen.dart` |
+| Edge-ID-Recovered | Account recovered | In code | `kyc/widgets/verify_identity_screen.dart` |
+| Edge-ID-NIN-Used | NIN linked to someone else | Partly in code | — |
+| Edge-ID-Recycled | Phone number has a previous owner | In code | `auth/verify_phone_number/widgets/recycled_number_screen.dart` |
+| Edge-ID-Underage | Under 18 | Partly in code | — |
+| Limit-Gate | Account limit reached | In code | `kyc/widgets/limit_gate.dart` |
+| Login | Log in | In code | `auth/login/widgets/login_form.dart` |
+| Quick-Unlock | Quick unlock | In code | `auth/quick_unlock/widgets/quick_unlock_screen.dart` |
+| Forgot-Password | Forgot password | In code | `auth/login/widgets/login_form.dart` |
+| Password | Change Password | In code | `auth/change_password/widgets/change_password_screen.dart` |
+| Secure-Device | Secure this device | New | — |
+| Sec-Devices | Signed-in devices | New | — |
+| Security | Account & Security | In code | `profile/account_security/widgets/account_security_screen.dart` |
+| Edge-Shared-Phone | Shared phone | In code | `profile/account_security/widgets/shared_phone_screen.dart` |
+| Edge-Money-Check | Confirm it’s you | In code | `common/money_move_gate.dart` |
+| Edge-Money-Password | Confirm with your password | In code | `common/money_move_gate.dart` |
+| Edge-ID-Takeover | Account locked for safety | New | — |
+| Email-Add | Add email | In code | `auth/forgot_password/widgets/request_code_step.dart` |
+| Email-Verify | Verify email | Partly in code | — |
+| First-1-Welcome | First deal · welcome | New | — |
+| Home | Home | In code | `home/home/widgets/quick_actions_section.dart` |
+| How-It-Works | How Cleer works | Partly in code | — |
+| Back-1-Home | Come back · what Home adds | New | — |
+| Deal-Kind | Start · what kind of deal | New | — |
+| First-2-Guide | First deal · guided step by step | Partly in code | — |
+| First-3-Covered | First deal · what is covered | New | — |
+| First-4-Done | First deal · done | New | — |
+
+### 2 · Buyer journey
+
+24 in code, 37 partly, 22 new.
+
+| Design screen | Title | Status | Closest code file |
+|---|---|---|---|
+| Nearby | Find a product | Partly in code | — |
+| Find-How | How Find works | In code | `home/home/widgets/trust_score_explainer_sheet.dart` |
+| Find-Edit | Find · change what you want | Partly in code | — |
+| Find-Ask | Find · ask sellers for a price | New | — |
+| Nearby-Service | Find a service | New | — |
+| Find-Edit-Service | Find · change the job | New | — |
+| Find-Quotes | Find · ask for quotes | New | — |
+| Store-Public | Shop, as a buyer sees it | Partly in code | — |
+| Store-Questions | Questions on a listing | New | — |
+| Trust-Verify | Trust · a buyer checks a badge | New | — |
+| Trust-Public | Trust · public seller page (no login) | New | — |
+| Deal-1-Details | Create deal · details | In code | `agreements/create_agreement/widgets/steps/agreement_setup_step.dart` |
+| Deal-2-Terms | Create deal · release | In code | `agreements/create_agreement/widgets/steps/additional_details_step.dart` |
+| Deal-3-Review | Create deal · review | In code | `agreements/create_agreement/widgets/steps/agreement_review_step.dart` |
+| Deal-4-Share | Link ready | In code | `agreements/create_agreement/widgets/steps/agreement_created_step.dart` |
+| WA-Share | Shared deal link, as the seller sees it | Partly in code | — |
+| Sec-Locked-Link | Locked link (code to open) | New | — |
+| Deal-5-Accept | Accept deal (seller) | New | — |
+| Both-1-Buyer | 1 · Offer sent (buyer) | Partly in code | — |
+| Both-1-Seller | 1 · Offer received (seller) | Partly in code | — |
+| Edge-Limit-Mid | Deal goes over your limit | New | — |
+| Pay-1-Confirm | Choose how to pay | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
+| Del-Address | Buyer · delivery address | In code | `delivery/widgets/delivery_address_form.dart` |
+| Fee-2-Checkout | Fees · shown at checkout (proposal) | Partly in code | — |
+| Pay-2-Transfer | Pay with bank transfer | In code | `payment_orchestrator/widgets/steps/pay_with_bank_transfer_step.dart` |
+| PayPath-Card | Payment · card | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
+| Pay-Card-Page | Payment · secure card page | Partly in code | — |
+| PayPath-USSD | Payment · USSD | In code | `payment_orchestrator/widgets/steps/pay_with_ussd_step.dart` |
+| PayPath-OPay | Payment · OPay app | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
+| PayPath-Foreign | Payment · foreign card | Partly in code | — |
+| PayPath-Slow | Payment · bank is slow | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
+| Pay-3-Secured | Payment confirmed | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
+| Pay-4-Deal | Deal details | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
+| Both-2-Buyer | 2 · Paid and held (buyer) | Partly in code | — |
+| Both-2-Seller | 2 · Paid, send the item (seller) | Partly in code | — |
+| PayPath-Failed | Payment · not confirmed | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
+| Edge-USSD-Timeout | USSD payment timed out | New | — |
+| Edge-Pay-Debited | Debited, not confirmed | Partly in code | — |
+| Edge-Pay-Name | Paid from another name | Partly in code | — |
+| Edge-Pay-Under | Underpaid transfer | New | — |
+| Edge-Pay-Over | Overpaid transfer | Partly in code | — |
+| Edge-Pay-Reversed | Card payment reversed | Partly in code | — |
+| Both-3-Buyer | 3 · On its way (buyer) | Partly in code | — |
+| Both-3-Seller | 3 · On its way (seller) | Partly in code | — |
+| Del-2-Track | Delivery (buyer) | Partly in code | — |
+| Out-Courier | Courier’s own tracking page | New | — |
+| RWA-Everyone | What buyer and seller see meanwhile | Partly in code | — |
+| Path-Rider | Delivery · rider | In code | `delivery/widgets/delivery_screen.dart` |
+| Path-Bus | Delivery · bus park | Partly in code | — |
+| Path-Meetup | Delivery · meetup | Partly in code | — |
+| Path-Abroad | Delivery · shipped abroad | Partly in code | — |
+| Edge-Del-See-First | Want to see it before paying | New | — |
+| Path-Failed | Delivery · failed, going back | Partly in code | — |
+| Edge-Del-Lost | Courier lost the parcel | Partly in code | — |
+| Both-4-Buyer | 4 · Check and release (buyer) | Partly in code | — |
+| Both-4-Seller | 4 · Waiting for the check (seller) | Partly in code | — |
+| Del-3-Release | Release money | In code | `agreements/agreement_details/widgets/release_funds_bottom_sheet.dart` |
+| Cash-2-Door | Cash flow · paid at the door | New | — |
+| Del-4-Done | Money released | In code | `agreements/agreement_details/widgets/rate_counterparty_sheet.dart` |
+| Both-5-Buyer | 5 · Released (buyer) | Partly in code | — |
+| Both-5-Seller | 5 · Paid out (seller) | Partly in code | — |
+| Statements | Receipt | In code | `statements/statement_screens.dart` |
+| Edge-Del-Silent | Buyer hasn’t confirmed | Partly in code | — |
+| Edge-Del-Late | Problem reported late | Partly in code | — |
+| Deal-Cancel | Ask to cancel | In code | `cancel/cancel_widgets.dart` |
+| Edge-Cancel-Asked | They want to cancel (seller) | Partly in code | — |
+| Edge-Cancel-Check | Cancellation being checked | Partly in code | — |
+| Edge-Refund | Refund on its way | In code | `statements/statement_screens.dart` |
+| Edge-Del-Return | Refund needs the item back | New | — |
+| Dispute-1-Raise | Raise Dispute | In code | `disputes/widgets/dispute_screen.dart` |
+| Dispute-2-Review | Dispute in review | Partly in code | — |
+| Edge-Dispute-Decided | Dispute decided (split) | Partly in code | — |
+| Complaint | Make a complaint | Partly in code | — |
+| Verify-Link | Scam Shield | In code | `security/verify_link/verify_link_screen.dart` |
+| Scam-Check | Scam Shield results | In code | `security/verify_link/verify_link_screen.dart` |
+| Scam-Fake-Staff | Scam · fake Cleer staff | New | — |
+| Scam-Link | Scam · suspicious link in chat | New | — |
+| Scam-Off-Platform | Scam · asked to pay outside Cleer | New | — |
+| Scam-Fake-Alert | Scam · fake payment alert | Partly in code | — |
+| Back-2-Reorder | Come back · order again in one tap | New | — |
+| Back-3-Reminders | Come back · reminders that are useful | New | — |
+| Back-4-Notifications | Come back · notification wording | New | — |
+| Back-5-Level | Come back · level progress | Partly in code | — |
+
+### 3 · Abroad and family
+
+4 in code, 10 partly, 8 new.
+
+| Design screen | Title | Status | Closest code file |
+|---|---|---|---|
+| Abroad-Buying | Buying from abroad | Partly in code | — |
+| Abroad-1-Where | Abroad · where should it go | Partly in code | — |
+| Abroad-2-Seller | Abroad · check the seller | New | — |
+| Abroad-3-Address | Abroad · your address | In code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-Country | Address · choose the country | New | — |
+| Addr-US | Address · United States | Partly in code | — |
+| Addr-CA | Address · Canada | Partly in code | — |
+| Addr-AE | Address · United Arab Emirates | Partly in code | — |
+| Addr-GH | Address · Ghana | Partly in code | — |
+| Addr-DE | Address · Germany | Partly in code | — |
+| Abroad-4-Total | Abroad · the full price before you pay | New | — |
+| Abroad-5-Proof | Abroad · packing proof | New | — |
+| Abroad-6-Track | Abroad · tracking, both time zones | New | — |
+| Out-DHL | DHL’s own tracking page (abroad) | New | — |
+| Abroad-7-Customs | Abroad · held at customs | New | — |
+| Abroad-8-Check | Abroad · arrived, check and release | Partly in code | — |
+| Abroad-9-Seller | Abroad · the seller’s side | Partly in code | — |
+| Abroad-10-Protect | Abroad · how it stays honest | New | — |
+| Trusted-Setup | Trusted person · set up | In code | `trusted/trusted_person_screens.dart` |
+| Trusted-Link | Trusted person · their link | In code | `trusted/trusted_person_screens.dart` |
+| Trusted-Report | Trusted person · report a problem | In code | `trusted/trusted_person_screens.dart` |
+| Trusted-Done | Trusted person · what the buyer sees | Partly in code | — |
+
+### 4 · Seller journey
+
+12 in code, 10 partly, 31 new.
+
+| Design screen | Title | Status | Closest code file |
+|---|---|---|---|
+| Business-Verify | Business verification | In code | `kyb/widgets/business_verification_screen.dart` |
+| Payout | Bank account | In code | `profile/payout_destination/widgets/payout_destination_screen.dart` |
+| Payout-Add | Add Bank Account | In code | `profile/payout_destination/widgets/add_bank_account_bottom_sheet.dart` |
+| Storefront | My storefront | Partly in code | — |
+| Store-Location | Storefront · where buyers find you | New | — |
+| Listing-New | New listing | In code | `storefront/widgets/my_storefront_screen.dart` |
+| Seller-Badge | Seller badge | In code | `badge/widgets/seller_badge_screen.dart` |
+| Business-Tools | Business tools | In code | `storefront/widgets/my_storefront_screen.dart` |
+| Trust-Share | Trust · take your badge anywhere | New | — |
+| Store-Wanted | Wanted near you (seller) | New | — |
+| Bring-1-Rewards | Bring buyers · seller rewards | New | — |
+| Bring-2-Tell | Bring buyers · tell my customers | New | — |
+| Bring-3-Message | Bring buyers · what the customer gets | New | — |
+| Bring-4-Results | Bring buyers · results | New | — |
+| Pay-Links | Payment links | Partly in code | — |
+| Pay-Link-New | Create payment link | In code | `payment_links/widgets/create_payment_link_sheet.dart` |
+| Pay-Link-Detail | Payment link detail | Partly in code | — |
+| PayBtn-1-Kit | Pay via Cleer · kit for one product | Partly in code | — |
+| PayBtn-2-Website | Pay via Cleer · on a website | Partly in code | — |
+| PayBtn-3-Image | Pay via Cleer · on a picture or flyer | New | — |
+| PayBtn-4-Video | Pay via Cleer · in a video | New | — |
+| PayBtn-5-Code | Pay via Cleer · buyer types the code | New | — |
+| QR-Scan | Scan a pay code | New | — |
+| Pay-Link-Checkout | Payment link checkout (buyer) | In code | `payment_links/checkout/payment_link_checkout_screen.dart` |
+| PayBtn-6-Checkout | Pay via Cleer · one-page checkout | New | — |
+| PayBtn-7-Rest | Pay via Cleer · paid, Cleer does the rest | New | — |
+| PayBtn-8-Seller | Pay via Cleer · the seller’s side | New | — |
+| Guard-1-Create | Guard · turning on a pay code | New | — |
+| Guard-2-Proof | Guard · live proof photo | New | — |
+| Guard-3-Review | Guard · being checked | New | — |
+| Guard-4-Buyer | Guard · who you are paying | New | — |
+| Guard-5-Stop | Guard · names don’t match | New | — |
+| Guard-6-Paused | Guard · this code is paused | New | — |
+| Guard-7-Copied | Guard · someone copied your advert | New | — |
+| Guard-8-Limits | Guard · limits by trust score | New | — |
+| Del-Choice | Seller · how will you send it | Partly in code | — |
+| Del-Shipped | Seller · send the item | In code | `delivery/widgets/mark_as_shipped_view.dart` |
+| Del-1-Share | How will you send it? (seller) | In code | `delivery/widgets/seller_delivery_choice.dart` |
+| Cash-1-Options | Cash flow · when do you get paid | New | — |
+| Cash-3-Early | Cash flow · early payout for trusted sellers | New | — |
+| Cash-4-Coming | Cash flow · money coming to you | New | — |
+| Edge-Payout-Failed | Payout failed | New | — |
+| Fees-Deadlines | Fees and deadlines | Partly in code | — |
+| Fee-1-Plan | Fees · a simple plan (proposal) | New | — |
+| Fee-3-Levels | Fees · levels, faster releases and cashback (proposal) | Partly in code | — |
+| Biz-Books | My books | Partly in code | — |
+| Biz-Expense | Record an expense | In code | `business/widgets/business_books_screen.dart` |
+| Biz-Stock | Stock | Partly in code | — |
+| Biz-Customers | Customers | New | — |
+| Biz-Autopilot | Autopilot rules | New | — |
+| Biz-Staff | Shop team | New | — |
+| Staff-Invite | Shop team · invite | New | — |
+| Deal-Stages | Deal in stages | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
+
+### 5 · Service providers
+
+0 in code, 1 partly, 19 new.
+
+| Design screen | Title | Status | Closest code file |
+|---|---|---|---|
+| Svc-1-Work | Service · what do you do | New | — |
+| Svc-2-Prices | Service · prices by voice | New | — |
+| Svc-3-Poster | Service · shop poster to scan | New | — |
+| Svc-4-Book | Service · the customer books | New | — |
+| Svc-5-Today | Service · today’s customers | Partly in code | — |
+| Biz-Bookings | Bookings | New | — |
+| Svc-6-Collect | Service · finished, get paid | New | — |
+| Svc-8-Money | Service · my money | New | — |
+| Dep-1-Kind | Deposit · what is the order | New | — |
+| Dep-2-Setup | Deposit · set the deposit | New | — |
+| Dep-3-Customer | Deposit · what the customer sees | New | — |
+| Dep-4-Serious | Deposit · paid, customer is serious | New | — |
+| Dep-6-Cancel | Deposit · the customer cancels | New | — |
+| Dep-7-NoShow | Deposit · customer didn’t come | New | — |
+| Svc-7-Tailor | Service · tailor job in stages | New | — |
+| Dep-5-Owambe | Deposit · owambe in three parts | New | — |
+| Biz-Quote | Quote becomes a paid job | New | — |
+| Stage-Edit | Quote · edit a stage | New | — |
+| Svc-9-WhatsApp | Service · run it by voice note | New | — |
+| Svc-10-Help | Service · help from a person | New | — |
+
+### 6 · Rider journey
+
+0 in code, 3 partly, 15 new.
+
+| Design screen | Title | Status | Closest code file |
+|---|---|---|---|
+| Rider-Texts | Texts the rider gets | New | — |
+| Rider-Intro | Rider · how it works | New | — |
+| Rider-Job | Rider · new job | New | — |
+| Rider-Wait | Rider · wait for the fee | New | — |
+| Rider-Pickup | Rider · go to pickup | New | — |
+| Rider-Code | Rider · pickup code | New | — |
+| Rider-Deliver | Rider · delivering | New | — |
+| Rider-Door | Rider · get the buyer’s code | New | — |
+| Rider-Paid | Rider · delivered, get paid | Partly in code | — |
+| Rider-Bank | Rider · add bank to get paid | Partly in code | — |
+| Rider-Problem | Rider · couldn’t deliver | New | — |
+| Rider-USSD | Rider · basic phone (USSD and call) | Partly in code | — |
+| RWA-Language | Rider on WhatsApp · language | New | — |
+| RWA-Job | Rider on WhatsApp · job and fee | New | — |
+| RWA-Pickup | Rider on WhatsApp · pickup code | New | — |
+| RWA-Door | Rider on WhatsApp · buyer’s code | New | — |
+| RWA-Paid | Rider on WhatsApp · paid, next job | New | — |
+| RWA-Problem | Rider on WhatsApp · couldn’t deliver | New | — |
+
+### 7 · Cleer on WhatsApp
+
+3 in code, 6 partly, 3 new.
+
+| Design screen | Title | Status | Closest code file |
+|---|---|---|---|
+| WA-Hero | Cleer on WhatsApp (in app) | In code | `whatsapp/connect_whatsapp_screen.dart` |
+| WA-Chat-Welcome | Chat · first message | Partly in code | — |
+| WA-Connect | Connect WhatsApp (in app) | In code | `whatsapp/connect_whatsapp_screen.dart` |
+| WA-Chat-Menu | Chat · connected, main menu | Partly in code | — |
+| WA-Chat-Deals | Chat · my deals and one deal | New | — |
+| WA-Chat-Start | Chat · start a deal | Partly in code | — |
+| WA-Chat-Pay | Chat · pay, then held | Partly in code | — |
+| WA-Chat-Seller | Chat · what the seller gets | New | — |
+| WA-Chat-Release | Chat · confirm and release | Partly in code | — |
+| WA-Pin | Secure PIN page (from WhatsApp) | In code | `whatsapp/whatsapp_pin_screen.dart` |
+| WA-Chat-Problem | Chat · report a problem | New | — |
+| WA-Chat-More | Chat · more options | Partly in code | — |
+
+### 8 · Account, trust and records
+
+13 in code, 4 partly, 9 new.
+
+| Design screen | Title | Status | Closest code file |
+|---|---|---|---|
+| Deals-List | Deals | In code | `agreements/extensions/agreement_ui_extensions.dart` |
+| Deals-Completed | Deals · completed | In code | `agreements/agreements/widgets/agreements_screen.dart` |
+| Edge-Empty | No deals yet | In code | `agreements/create_agreement/widgets/create_agreement_screen.dart` |
+| Activity | Activity | New | — |
+| Alerts-Map | All alerts · what each one opens | New | — |
+| Activity-Detail | Activity detail | Partly in code | — |
+| Deal-Chat | Deal chat | New | — |
+| Statements-List | Statements and receipts | Partly in code | — |
+| Profile | Profile | In code | `profile/profile/widgets/profile_screen.dart` |
+| Guarantee | Cleer guarantee | In code | `trust/trust_more_screens.dart` |
+| Big-Deal | Big deal protection | In code | `trust/trust_more_screens.dart` |
+| Trust-Score | Cleer Levels | In code | `levels/widgets/levels_screen.dart` |
+| Trust-Colours | Trust score · colour by band | New | — |
+| Trust-Everywhere | Trust score · where the colour shows | New | — |
+| Trust-Change | Trust score · it went down | New | — |
+| Referrals | Refer & earn | In code | `referrals/widgets/referrals_screen.dart` |
+| Wallet | Wallet (coming soon) | In code | `wallet/widgets/wallet_screen.dart` |
+| Notifications | Notifications | In code | `profile/manage_notifications/widgets/manage_notifications_screen.dart` |
+| Edge-Language | Language and read aloud | New | — |
+| Data-Privacy | Data and privacy | Partly in code | — |
+| Legal-Terms | Terms of Service | New | — |
+| Legal-Privacy | Privacy Policy | New | — |
+| Support | Support chat (Ava) | In code | `support/widgets/support_chat_screen.dart` |
+| Account-Close | Close account | In code | `profile/close_account/exit_survey_sheet.dart` |
+| Edge-Offline | Offline: what still works | Partly in code | — |
+| Edge-Error | Could not load | In code | `agreements/create_agreement/widgets/create_agreement_screen.dart` |
+
+### 9 · Web, agents and staff
+
+0 in code, 3 partly, 6 new.
+
+| Design screen | Title | Status | Closest code file |
+|---|---|---|---|
+| Web-Home | Web · Home | Partly in code | — |
+| Web-Find | Web · Find a product | Partly in code | — |
+| Agent-1-Home | Agent · today | New | — |
+| Agent-2-Setup | Agent · setting up a seller | Partly in code | — |
+| Agent-3-Consent | Agent · what the seller approves | New | — |
+| Agent-4-Badge | Agent · proving the agent is real | New | — |
+| Agent-5-Followup | Agent · follow-ups | New | — |
+| Admin-Overview | Staff console · Overview | New | — |
+| Guard-9-Staff | Guard · staff review of pay codes | New | — |
+

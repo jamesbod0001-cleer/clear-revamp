@@ -17,6 +17,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
   const AgreementSplitMilestonesOverlay({super.key, required this.type});
@@ -116,7 +117,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                 ),
                 Gap(Dimens.spacing.sp4),
                 Material(
-                  color: context.color.infoLight,
+                  color: AppColors.brandTint,
                   borderRadius: .circular(Dimens.radius.r40),
                   child: Padding(
                     padding: .symmetric(
@@ -186,13 +187,13 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                   alignment: .centerLeft,
                   child: TextButton(
                     style: TextButton.styleFrom(
-                      foregroundColor: context.color.blue700,
+                      foregroundColor: AppColors.brandDeep,
                       padding: .symmetric(vertical: Dimens.padding.p8),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       minimumSize: Size.zero,
                       textStyle: context.typo.bodyLink.copyWith(
-                        color: context.color.blue700,
-                        decorationColor: context.color.blue700,
+                        color: AppColors.brandDeep,
+                        decorationColor: AppColors.brandDeep,
                       ),
                     ),
                     onPressed: () {
@@ -208,7 +209,7 @@ class AgreementSplitMilestonesOverlay extends HookConsumerWidget {
                       children: [
                         PhosphorIcon(
                           PhosphorIconsRegular.plus,
-                          color: context.color.blue700,
+                          color: AppColors.brandDeep,
                           size: Dimens.size.s20,
                         ),
                         Gap(Dimens.spacing.sp5),
@@ -401,7 +402,7 @@ class MilestoneItemCard extends HookWidget {
                         ),
                         icon: PhosphorIcon(
                           PhosphorIconsDuotone.calendarDot,
-                          color: context.color.blue700,
+                          color: AppColors.brandDeep,
                         ),
                       ),
                       onTap: () => _pickDate(

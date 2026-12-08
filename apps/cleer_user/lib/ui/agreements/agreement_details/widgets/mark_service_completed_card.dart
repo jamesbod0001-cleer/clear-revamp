@@ -63,7 +63,7 @@ class MarkServiceCompletedCard extends ConsumerWidget {
           if (state.isLoading)
             Padding(
               padding: EdgeInsets.symmetric(vertical: Dimens.padding.p20),
-              child: const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+              child: const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
             )
           else
             PrimaryButton(

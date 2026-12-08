@@ -154,7 +154,7 @@ class _Shell extends StatelessWidget {
                           style: FilledButton.styleFrom(
                             backgroundColor: _mint,
                             foregroundColor: AppColors.green1000,
-                            disabledBackgroundColor: AppColors.grey200,
+                            disabledBackgroundColor: AppColors.cFFE4E7EC,
                             disabledForegroundColor: AppColors.grey500,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -506,7 +506,7 @@ class AbroadDetailsScreen extends HookConsumerWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.infoLight,
+              color: AppColors.brandTint,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.outline),
             ),
@@ -852,7 +852,7 @@ class BankCheckScreen extends HookConsumerWidget {
         if (st == 'STARTING')
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+            child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
           ),
         if (st == 'WAITING')
           _note(
@@ -1077,7 +1077,7 @@ class SecureDeviceScreen extends HookConsumerWidget {
             margin: const EdgeInsets.only(bottom: 14),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.infoLight,
+              color: AppColors.brandTint,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
@@ -1144,7 +1144,7 @@ class SecureDeviceScreen extends HookConsumerWidget {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
+                        child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2),
                       )
                     : PhosphorIcon(
                         on.value
@@ -1191,7 +1191,7 @@ class SecureDeviceScreen extends HookConsumerWidget {
                       PhosphorIcon(
                         rules[i].$1,
                         size: 20,
-                        color: AppColors.blue700,
+                        color: AppColors.brandDeep,
                       ),
                       const SizedBox(width: 12),
                       Expanded(

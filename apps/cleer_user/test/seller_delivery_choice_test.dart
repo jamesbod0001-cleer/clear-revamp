@@ -1,4 +1,6 @@
-import 'package:cleer/ui/cancel/cancel_widgets.dart' show deliverySummaryLine;
+import 'package:cleer/domain/providers/v7/cancel_providers.dart';
+import 'package:cleer/ui/cancel/cancel_widgets.dart' show deliverySummaryLine, AgreementCancelSection;
+import 'package:cleer_core/utils/fee_calculator.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
 import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart';
 import 'package:cleer_api/cleer_api.dart';
@@ -38,6 +40,72 @@ Agreement _deal(Map<String, dynamic>? summary, {String? destination, double? fee
       deliveryFee: fee, deliveryChoiceSummary: summary, goodsDestination: destination);
 
 void main() {
+  testWidgets('the buyer checks the seller’s delivery price: the whole sum, agree and pay, or decline at no cost', (tester) async {
+    final repo = _Repo();
+    final deal = _deal({'kind': 'COURIER', 'provider': 'Fez Delivery', 'fee': 2500, 'etaHours': 24, 'chosenBy': 'SELLER'}, fee: 2500)
+        .copyWith(status: AgreementStatus.awaitingFunding, courierRemovable: true);
+    await pumpScreen(
+      tester,
+      Scaffold(body: ListView(padding: const EdgeInsets.all(16), children: [AgreementCancelSection(agreement: deal)])),
+      overrides: [
+        ...signedOutOverrides,
+        deliveryRepositoryProvider.overrideWithValue(repo),
+        cancelOptionsProvider('a').overrideWith((ref) async => CancelOptions({'status': 'AWAITING_FUNDING', 'isBuyer': true, 'acceptedAt': '2026-12-07T10:00:00Z'})),
+      ],
+      size: const Size(390, 1200),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Seller accepted. Check the total'), findsOneWidget);
+    // 40,000 item + 2,500 delivery, and the 2% payment fee on both: 850.
+    for (final amount in ['₦40,000', '₦2,500', '₦850', '₦43,350']) {
+      expect(find.text(amount), findsOneWidget, reason: amount);
+    }
+    expect(find.text('Agree and pay ₦43,350'), findsOneWidget);
+    await snap(tester, 'check_total_buyer');
+    await tester.tap(find.text('Decline delivery price'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('It costs you nothing'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Decline delivery price'));
+    await tester.pumpAndSettle();
+    final sent = repo.calls.lastWhere((c) => c.$2 == 'selectQuote');
+    expect(sent.$3, {'clear': true});
+  });
+
+  testWidgets('a delivery price the buyer chose themselves is not offered for decline', (tester) async {
+    final deal = _deal({'kind': 'COURIER', 'provider': 'Fez Delivery', 'fee': 2500, 'etaHours': 24}, fee: 2500).copyWith(status: AgreementStatus.awaitingFunding);
+    await pumpScreen(
+      tester,
+      Scaffold(body: ListView(padding: const EdgeInsets.all(16), children: [AgreementCancelSection(agreement: deal)])),
+      overrides: [...signedOutOverrides, cancelOptionsProvider('a').overrideWith((ref) async => CancelOptions({'status': 'AWAITING_FUNDING', 'isBuyer': true, 'acceptedAt': '2026-12-07T10:00:00Z'}))],
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Decline delivery price'), findsNothing);
+    expect(find.text('Pay ₦43,350'), findsOneWidget);
+  });
+
+  testWidgets('before saving a courier the seller sees what the buyer will pay and what they receive', (tester) async {
+    final repo = _Repo();
+    await pumpScreen(
+      tester,
+      Scaffold(body: Builder(builder: (context) => TextButton(
+        onPressed: () => showModalBottomSheet<bool>(context: context, isScrollControlled: true,
+            builder: (_) => Padding(padding: const EdgeInsets.all(16), child: SellerDeliveryChoiceSheet(agreementId: 'a', area: 'Lagos', deal: PaymentBreakdown.of(item: 40000)))),
+        child: const Text('open'),
+      ))),
+      overrides: [...signedOutOverrides, deliveryRepositoryProvider.overrideWithValue(repo)],
+      size: const Size(390, 1800),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('payment-breakdown')), findsNothing, reason: 'nothing to add up until a price is picked');
+    await tester.tap(find.text('See courier prices'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('payment-breakdown')), findsOneWidget);
+    expect(find.text('Buyer pays'), findsOneWidget);
+    expect(find.text('₦43,350'), findsOneWidget);
+    await snap(tester, 'check_total_seller');
+  });
+
   testWidgets('the seller sees the area only, prices from the saved pickup, and picks a courier', (tester) async {
     final repo = _Repo();
     await pumpScreen(

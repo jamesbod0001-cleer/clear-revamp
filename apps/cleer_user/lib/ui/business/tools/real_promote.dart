@@ -10,6 +10,7 @@ import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer_ui/widgets/on_mint.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -29,7 +30,7 @@ List<PromoPost> promoPosts(Storefront s, SellerProfile p, DateTime now) {
       (
         label: 'Just delivered',
         headline: p.completed == 1 ? '1 finished sale on Cleer' : '${p.completed} finished sales on Cleer',
-        body: 'Every payment is held by Cleer until the buyer gets their order. Shop with ${s.name} safely.',
+        body: 'Every payment is held safely until the buyer gets their order. Shop with ${s.name} safely.',
         facts: {'shop': s.name, 'finished_sales': p.completed, 'shop_link': s.url},
       ),
     if (best != null)
@@ -75,9 +76,9 @@ class RealPromoteScreen extends HookConsumerWidget {
     return PScreen(
       title: 'Promote',
       children: [
-        Text('Posts made from your real Cleer sales. Share one, or ask Ava to write it your way.', style: pt(14, c: PC.slate, h: 1.5)),
+        Text(tr.postsMadeFromYourRealCleer, style: pt(14, c: PC.slate, h: 1.5)),
         if (storeA.isLoading && !storeA.hasValue)
-          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.secondary)))
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.brandDeep)))
         else if (storeA.hasError && !storeA.hasValue)
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             PNote(tone: PTone.red, title: tr.toolLoadFailed, body: failureText(storeA.error!)),
@@ -87,7 +88,7 @@ class RealPromoteScreen extends HookConsumerWidget {
         else if (store == null)
           const OpenStoreFirstNote()
         else if (profileA?.isLoading == true && profileA?.hasValue != true)
-          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.secondary)))
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.brandDeep)))
         else if (post == null)
           const PNote(tone: PTone.grey, title: 'Nothing to post yet', body: 'Posts appear here after your first sale or when you add a product to your storefront.')
         else ...[
@@ -95,36 +96,36 @@ class RealPromoteScreen extends HookConsumerWidget {
           Container(
             constraints: const BoxConstraints(minHeight: 280),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-            decoration: BoxDecoration(color: PC.navy, borderRadius: BorderRadius.circular(22)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            decoration: HeroCard.decoration(radius: 22),
+            child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                PAvatar(storeInitials(store.name), bg: PC.sky, size: 34),
+                PAvatar(storeInitials(store.name), bg: PC.heroTile, fg: AppColors.onHero, size: 34),
                 const SizedBox(width: 8),
-                Expanded(child: Text(store.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(14, w: w6, c: PC.page))),
+                Expanded(child: Text(store.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(14, w: w6, c: AppColors.onHero))),
                 if (profile.verified)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: PC.mint, borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(20)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 12, color: PC.greenInk),
                       const SizedBox(width: 4),
-                      Text('Cleer verified', style: pt(11, w: w7, c: PC.greenInk)),
+                      Text(tr.cleerVerified, style: pt(11, w: w7, c: PC.greenInk)),
                     ]),
                   ),
               ]),
               const SizedBox(height: 14),
-              Text(post.label.toUpperCase(), style: pt(13, w: w6, c: PC.mint, ls: .06)),
+              Text(post.label.toUpperCase(), style: pt(13, w: w6, c: AppColors.onHero, ls: .06)),
               const SizedBox(height: 14),
-              Text(post.headline, style: pt(26, w: w6, c: PC.page, ls: -.02, h: 1.15)),
+              Text(post.headline, style: pt(26, w: w6, c: AppColors.onHero, ls: -.02, h: 1.15)),
               const SizedBox(height: 14),
               Text(post.body, style: pt(14, c: PC.navyText, h: 1.5)),
               const SizedBox(height: 36),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: AppColors.backgroundA10, borderRadius: BorderRadius.circular(10)),
-                child: Text(link.replaceFirst(RegExp(r'^https?://'), ''), style: pt(13, c: PC.page)),
+                decoration: BoxDecoration(color: PC.heroTile, borderRadius: BorderRadius.circular(10)),
+                child: Text(link.replaceFirst(RegExp(r'^https?://'), ''), style: pt(13, c: AppColors.onHero)),
               ),
-            ]),
+            ])),
           ),
           TextButton.icon(
             icon: const Icon(Icons.auto_awesome_rounded, size: 18),

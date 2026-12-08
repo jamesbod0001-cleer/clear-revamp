@@ -1,3 +1,4 @@
+import 'package:cleer_admin/ui/pages/change_name_dialog.dart';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/ui/widgets/common.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_admin/l10n/tr.dart';
 
 /// The customer page for support staff, in the order they work:
 ///   1. who this is and the state of sign-in, ID and deliveries at a glance,
@@ -84,6 +86,13 @@ class _Body extends HookConsumerWidget {
     }
 
     void resetPassword() => act('access.resetPassword', 'Send a password reset code to their verified phone or email? Their current password stops working.');
+    Future<void> changeName() async {
+      final verified = identity['verified'] == true;
+      final next = await askCustomerName(context, currentName: '${c['displayName']}', verified: verified);
+      if (next == null) return;
+      await act('user.changeName', 'Change the name to ${next.firstName} ${next.lastName}?${verified ? ' A second admin must approve.' : ''}', {'firstName': next.firstName, 'lastName': next.lastName});
+    }
+
     void unlock() => act('identity.unlock', 'Unlock ID verification? Earlier attempts stop counting and they get 3 new tries.');
     void accountControls() => context.go('/risk/user/${Uri.encodeComponent(id)}');
 
@@ -156,9 +165,9 @@ class _Body extends HookConsumerWidget {
         const SizedBox(height: 6),
         Wrap(spacing: 4, children: [
           if (can('pii.reveal')) TextButton.icon(onPressed: page.onToggleReveal, icon: Icon(page.revealed ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 16), label: Text(page.revealed ? 'Hide contact details' : 'Reveal contact details')),
-          if (page.onCreateCase != null) TextButton.icon(onPressed: page.onCreateCase, icon: const Icon(Icons.support_agent, size: 16), label: const Text('Create support case')),
-          if (can('account.actions') && c['accountStatus'] != 'SUSPENDED') TextButton.icon(onPressed: page.onSuspend, icon: const Icon(Icons.block, size: 16), label: const Text('Suspend account')),
-          if (canAccountControls) TextButton.icon(onPressed: accountControls, icon: const Icon(Icons.shield_outlined, size: 16), label: const Text('Account & risk controls')),
+          if (page.onCreateCase != null) TextButton.icon(onPressed: page.onCreateCase, icon: const Icon(Icons.support_agent, size: 16), label: Text(tr.createSupportCase)),
+          if (can('account.actions') && c['accountStatus'] != 'SUSPENDED') TextButton.icon(onPressed: page.onSuspend, icon: const Icon(Icons.block, size: 16), label: Text(tr.suspendAccount)),
+          if (canAccountControls) TextButton.icon(onPressed: accountControls, icon: const Icon(Icons.shield_outlined, size: 16), label: Text(tr.accountRiskControls)),
         ]),
       ]),
     );
@@ -168,7 +177,7 @@ class _Body extends HookConsumerWidget {
       titleIcon: issues.isEmpty ? Icons.check_circle_outline : Icons.error_outline,
       titleColor: issues.isEmpty ? AppColors.success : AppColors.error,
       child: issues.isEmpty
-          ? const Text('Sign-in works, ID verification is not blocked and no delivery has a problem.', style: TextStyle(color: _grey))
+          ? Text(tr.signInWorksIdVerificationIs, style: TextStyle(color: _grey))
           : Column(children: [
               for (final (i, x) in issues.indexed) ...[
                 if (i > 0) const Divider(height: 18, color: _line),
@@ -203,15 +212,17 @@ class _Body extends HookConsumerWidget {
             if (can('account.access')) ...[
               _Action('Send password reset code', access['canSendReset'] == true ? 'Sends a code to their verified phone or email. Their current password stops working, and they choose a new one with "Forgot password".' : 'Not possible: they have no verified phone or email, or the account is restricted.',
                   button: 'Send code', onPressed: access['canSendReset'] == true ? resetPassword : null),
+              _Action('Change name', identity['verified'] == true ? 'For a name that is wrong on the account. It came from their ID check, so a second admin must approve.' : 'Corrects a misspelt or wrong name. Confirm who they are first.',
+                  button: 'Change', outlined: true, onPressed: access['accountStatus'] == 'CLOSED' ? null : changeName),
               _Action('Sign out everywhere', 'Ends every session on every device. They sign in again with their password.', button: 'Sign out', onPressed: () => act('user.signOutAll', 'Sign them out on every device?')),
             ],
             if (can('account.actions') && mfa.isNotEmpty)
               _Action('Clear two-step sign-in', 'For a customer who lost the phone or app. Confirm who they are first. A second admin must approve.', button: 'Clear', outlined: true,
                   onPressed: () => act('access.clearMfa', 'Turn off two-step sign-in? Only do this after confirming who they are. A second admin must approve.')),
             if (canAccountControls) _Action('Freeze, unfreeze or suspend', 'Account & risk controls for this customer.', button: 'Open', outlined: true, onPressed: accountControls),
-            if (!can('account.access') && !canAccountControls) const Text('Your role can see this but not change it.', style: TextStyle(color: _grey)),
+            if (!can('account.access') && !canAccountControls) Text(tr.yourRoleCanSeeThisBut, style: TextStyle(color: _grey)),
             const SizedBox(height: 8),
-            const Text('A verified email does not verify the phone, and a profile does not mean ID verification is done.', style: TextStyle(fontSize: 12, color: _grey)),
+            Text(tr.aVerifiedEmailDoesNotVerify, style: TextStyle(fontSize: 12, color: _grey)),
           ]),
         );
 
@@ -242,7 +253,7 @@ class _Body extends HookConsumerWidget {
             if (!((can('kyc.review') && (identity['locked'] == true || identity['inReviewId'] != null || identity['tier'] == 'BUSINESS')) || canRevoke))
               Text(identity['locked'] == true ? 'Ask an ID reviewer or supervisor to unlock it.' : identity['verified'] == true ? 'Nothing to do: they are verified.' : 'Nothing to do here. They can try again in the app${identity['attemptsLeft'] == 0 ? ' tomorrow' : ''}.', style: const TextStyle(color: _grey)),
             _Sub('Attempts (${attempts.length})'),
-            if (attempts.isEmpty) const Text('They have not tried yet.', style: TextStyle(color: _grey)),
+            if (attempts.isEmpty) Text(tr.theyHaveNotTriedYet, style: TextStyle(color: _grey)),
             if (attempts.isNotEmpty)
               _Table(columns: const ['When', 'ID', 'Result', 'What happened'], flex: const [2, 1, 2, 7], rows: [
                 for (final a in attempts)
@@ -260,7 +271,7 @@ class _Body extends HookConsumerWidget {
           title: 'Deliveries (${deliveries.length})',
           trailing: deliveries.isEmpty ? null : Pill(tiles[2].$4, tone: tiles[2].$5),
           child: deliveries.isEmpty
-              ? const Text('No deliveries on their deals.', style: TextStyle(color: _grey))
+              ? Text(tr.noDeliveriesOnTheirDeals, style: TextStyle(color: _grey))
               : _Table(columns: const ['Deal', 'They are', 'Status', 'Carried by', 'Last update', ''], flex: const [2, 2, 5, 3, 3, 2], rows: [
                   for (final x in deliveries)
                     _TableRow([
@@ -269,7 +280,7 @@ class _Body extends HookConsumerWidget {
                       Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                         Pill('${x['statusText']}', tone: toneFor('${x['status']}')),
                         if (x['issue'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${(x['issue'] as Map)['note'] ?? _words((x['issue'] as Map)['type'])}', style: const TextStyle(color: AppColors.error))),
-                        if (x['stale'] == true) const Padding(padding: EdgeInsets.only(top: 4), child: Text('No update for over 2 days', style: TextStyle(color: AppColors.amberText))),
+                        if (x['stale'] == true) Padding(padding: EdgeInsets.only(top: 4), child: Text(tr.noUpdateForOver2Days, style: TextStyle(color: AppColors.amberText))),
                       ]),
                       Text([_words(x['method']), if (x['provider'] != null) _words(x['provider']), if (x['riderName'] != null) '${x['riderName']}', if (x['waybillNumber'] != null) 'Waybill ${x['waybillNumber']}'].join('\n')),
                       Text(x['lastEvent'] == null ? '—' : '${_words((x['lastEvent'] as Map)['type'])}\n${when((x['lastEvent'] as Map)['at'])}'),
@@ -279,7 +290,7 @@ class _Body extends HookConsumerWidget {
                                 final note = await _askNote(context);
                                 if (note != null && context.mounted && await runAdminAction(context, ref, 'delivery.note', {'shipmentId': x['id'], 'note': note})) refresh();
                               },
-                              child: const Text('Add note')))
+                              child: Text(tr.addNote)))
                           : const SizedBox.shrink(),
                     ], onTap: canOpenDelivery ? () => context.go('/deliveries/${x['id']}') : null),
                 ]),
@@ -309,10 +320,10 @@ class _Body extends HookConsumerWidget {
     final emptyMoney = ['payments', 'payouts', 'refunds', 'disputes'].where((k) => list(k).isEmpty).map((k) => k).toList();
     Widget dealsTab() => _Card(
           title: 'Deals & money',
-          trailing: volume['lifetimeVolume'] is num ? Text('Lifetime ${naira(volume['lifetimeVolume'])}${volume['reservedVolume'] is num && volume['reservedVolume'] > 0 ? '  ·  In progress ${naira(volume['reservedVolume'])}' : ''}', style: const TextStyle(color: _grey)) : null,
+          trailing: volume['lifetimeVolume'] is num ? Text(tr.lifetime('${naira(volume['lifetimeVolume'])}', '${volume['reservedVolume'] is num && volume['reservedVolume'] > 0 ? '  ·  In progress ${naira(volume['reservedVolume'])}' : ''}'), style: const TextStyle(color: _grey)) : null,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _Sub('Deals (${deals.length})', first: true),
-            if (deals.isEmpty) const Text('No deals yet.', style: TextStyle(color: _grey)),
+            if (deals.isEmpty) Text(tr.noDealsYet, style: TextStyle(color: _grey)),
             if (deals.isNotEmpty)
               _Table(columns: const ['Deal', 'They are', 'Status', 'Amount', 'Created'], flex: const [3, 2, 3, 3, 3], rows: [
                 for (final a in deals)
@@ -335,7 +346,7 @@ class _Body extends HookConsumerWidget {
               ]),
             ],
             if (emptyMoney.isNotEmpty || referrals.isEmpty)
-              Padding(padding: const EdgeInsets.only(top: 12), child: Text('None yet: ${[...emptyMoney.map((k) => k == 'payments' ? 'payments in' : k), if (referrals.isEmpty) 'referral rewards'].join(', ')}.', style: const TextStyle(fontSize: 12, color: _grey))),
+              Padding(padding: const EdgeInsets.only(top: 12), child: Text(tr.noneYet('${[...emptyMoney.map((k) => k == 'payments' ? 'payments in' : k), if (referrals.isEmpty) 'referral rewards'].join(', ')}'), style: const TextStyle(fontSize: 12, color: _grey))),
           ]),
         );
 
@@ -344,7 +355,7 @@ class _Body extends HookConsumerWidget {
           title: 'History',
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _Sub('Support cases (${cases.length})', first: true),
-            if (cases.isEmpty) const Text('No in-app support cases.', style: TextStyle(color: _grey)),
+            if (cases.isEmpty) Text(tr.noInAppSupportCases, style: TextStyle(color: _grey)),
             if (cases.isNotEmpty)
               _Table(columns: const ['Subject', 'Status', 'Opened'], flex: const [6, 3, 3], rows: [
                 for (final r in cases)
@@ -352,7 +363,7 @@ class _Body extends HookConsumerWidget {
                       onTap: can('support.reply') ? () => context.go('/support/${r['id']}') : null),
               ]),
             _Sub('Timeline (${timeline.length})'),
-            if (timeline.isEmpty) const Text('Nothing recorded yet.', style: TextStyle(color: _grey)),
+            if (timeline.isEmpty) Text(tr.nothingRecordedYet, style: TextStyle(color: _grey)),
             if (timeline.isNotEmpty)
               _Table(columns: const ['When', 'What happened', 'Deal'], flex: const [3, 6, 3], rows: [
                 for (final r in timeline)
@@ -363,7 +374,7 @@ class _Body extends HookConsumerWidget {
                   ], onTap: r['kind'] == 'AGREEMENT' ? () => context.go('/transactions/${r['entityId']}') : null),
               ]),
             const SizedBox(height: 10),
-            const Text('Only recorded events are shown. Past OTP attempts, browsing and WhatsApp history from the phone app are not imported.', style: TextStyle(fontSize: 12, color: _grey)),
+            Text(tr.onlyRecordedEventsAreShownPast, style: TextStyle(fontSize: 12, color: _grey)),
           ]),
         );
 
@@ -386,8 +397,8 @@ class _Body extends HookConsumerWidget {
       Padding(
         padding: const EdgeInsets.only(top: 6, bottom: 24),
         child: Row(children: [
-          Expanded(child: Text('Checked ${when(support['snapshotAt'])}', style: const TextStyle(fontSize: 12, color: _grey))),
-          TextButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh')),
+          Expanded(child: Text(tr.checked('${when(support['snapshotAt'])}'), style: const TextStyle(fontSize: 12, color: _grey))),
+          TextButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh, size: 16), label: Text(tr.refresh)),
         ]),
       ),
     ]);
@@ -564,11 +575,11 @@ Future<String?> _askNote(BuildContext context) async {
   final note = await showDialog<String>(
     context: context,
     builder: (d) => AlertDialog(
-      title: const Text('Add a delivery note'),
+      title: Text(tr.addADeliveryNote),
       content: SizedBox(width: 420, child: TextField(controller: c, autofocus: true, maxLines: 3, maxLength: 500, decoration: const InputDecoration(hintText: 'What you checked or agreed with the customer, courier or rider'))),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
-        FilledButton(onPressed: () { final v = c.text.trim(); if (v.length >= 3) Navigator.pop(d, v); }, child: const Text('Add note')),
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr.cancel)),
+        FilledButton(onPressed: () { final v = c.text.trim(); if (v.length >= 3) Navigator.pop(d, v); }, child: Text(tr.addNote)),
       ],
     ),
   );

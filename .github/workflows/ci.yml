@@ -31,12 +31,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        # The version the apps are built and tested with. The newest stable can pin test packages that the
+        # workspace's own dependencies cannot meet, and then `flutter pub get` fails before any test runs.
+        with: { channel: stable, flutter-version: 3.41.9, cache: true }
       - run: flutter pub get
       - name: Local stand-ins for files made at deploy time
         run: |
           printf "const amplifyConfig = '{}';\n" > apps/cleer_user/lib/amplify_outputs.dart
           echo '{}' > apps/cleer_admin/amplify_outputs.json
+      # Generated files are not committed, so every package that has a generator runs it before analysis.
+      - run: cd packages/cleer_core && dart run build_runner build --delete-conflicting-outputs
+      - run: cd packages/cleer_ui && dart run build_runner build --delete-conflicting-outputs
       - run: cd packages/cleer_api && dart run build_runner build --delete-conflicting-outputs
       - run: cd apps/cleer_user && dart run build_runner build --delete-conflicting-outputs
       - run: for p in packages/cleer_core packages/cleer_ui packages/cleer_api apps/cleer_user apps/cleer_admin; do (cd $p && flutter analyze --no-fatal-infos --no-fatal-warnings) || exit 1; done
@@ -50,6 +55,10 @@ jobs:
 
   secrets:
     runs-on: ubuntu-latest
+    # In a private repository the scan must be allowed to list the pull request's commits. Still read-only.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

@@ -18,8 +18,7 @@ test('rider link only exposes minimal delivery state and rejects expired/changed
   assert.deepEqual(await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply), {
     ref: 'ABC123', status: 'BOOKED', agreementStatus: 'IN_PROGRESS', canAct: true, payment: null,
     accepted: false, arrived: false, step: 0, atDoor: false, done: false, item: null,
-    pickup: { name: null, phone: null, address: null }, buyer: null,
-    pickupAddress: null, dropoffAddress: null,
+    pickup: { name: null, phone: null, address: null }, buyer: null, dropArea: null,
   });
   db.table('Shipment').get('s')!.riderPhone = '+2348000000000';
   await assert.rejects(riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply), /LINK_EXPIRED/);
@@ -175,6 +174,42 @@ test('the rider sees the seller to collect from, and the buyer’s name, address
   const moving = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, undefined, 'k');
   assert.deepEqual(moving.buyer, { name: 'Tolu', address: '5 Bode Thomas Street, Surulere, opposite the filling station', phone: '+2348098765432', altPhone: null });
   assert.equal(moving.step, 2);
+});
+
+test('before pickup the rider is told the area the parcel goes to, never the street', async () => {
+  const { sealAddress } = await import('../functions/shared/courier-quote');
+  const db = seed();
+  const held = sealAddress('k', { name: 'Tolu Ade', address: '5 Bode Thomas Street', city: 'Surulere', state: 'Lagos', phone: '+2348098765432' } as any);
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, deliveryDropoff: held });
+  db.seed('Shipment', { ...db.table('Shipment').get('s')!, orderedById: 'seller' });
+  const before = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, undefined, 'k');
+  assert.equal(before.dropArea, 'Surulere, Lagos');
+  assert.equal(before.buyer, null);
+  assert.doesNotMatch(JSON.stringify(before), /Bode Thomas|8098765432/);
+});
+
+test('an address the seller typed for the rider: the buyer’s own first name and phone go with it, not the address as a name', async () => {
+  const db = seed();
+  db.seed('User', { id: 'buyer', firstName: 'Tolu', lastName: 'Ade', phoneNumber: '+2348098765432' });
+  db.seed('Shipment', { ...db.table('Shipment').get('s')!, orderedById: 'seller', status: 'PICKED_UP',
+    dropoff: { name: '12 Admiralty Way · opposite Mega Chicken', address: '12 Admiralty Way · opposite Mega Chicken', state: 'Lagos', lat: 6.43, lng: 3.45 } });
+  const moving = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, undefined, 'k');
+  assert.deepEqual(moving.buyer, { name: 'Tolu', address: '12 Admiralty Way · opposite Mega Chicken', phone: '+2348098765432', altPhone: null, lat: 6.43, lng: 3.45 });
+});
+
+test('a job with no delivery address at all still tells the rider who to call, never a blank card', async () => {
+  const db = seed();
+  db.seed('User', { id: 'buyer', firstName: 'Tolu', phoneNumber: '+2348098765432' });
+  db.seed('Shipment', { ...db.table('Shipment').get('s')!, orderedById: 'seller', status: 'PICKED_UP' });
+  const moving = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, undefined, 'k');
+  assert.deepEqual(moving.buyer, { name: 'Tolu', address: null, phone: '+2348098765432', altPhone: null });
+  const html = riderWebPage().body;
+  // The page asks the rider to call when there is no address, shows directions from the first step, and draws no fake map.
+  assert.match(html, /askDrop:'No address yet\. Call \{s\} to ask where to deliver it\.'/);
+  assert.match(html, /if\(bk&&!d\.arrived\)nav=/);
+  assert.match(html, /nav\.askDrop\?t\('askDrop'/);
+  assert.doesNotMatch(html, /class="map"/);
+  for (const lang of ['pcm', 'yo', 'ha', 'ig']) assert.equal(html.split("askDrop:'").length, 6, lang);
 });
 
 test('rider page: a reload without the link’s # still finds the job, and a tap with no network is kept and sent later', async () => {

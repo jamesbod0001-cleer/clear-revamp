@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_ui/generated/assets.gen.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -39,7 +40,7 @@ class PrimaryButton extends StatelessWidget {
         : context.color.primary;
     final resolvedForegroundColor = isError
         ? context.color.background
-        : context.color.grey1000;
+        : context.color.secondary;
 
     final resolvedAssetPath = isError
         ? Assets.images.liquidGlassButtonError
@@ -51,7 +52,7 @@ class PrimaryButton extends StatelessWidget {
         foregroundColor: resolvedForegroundColor,
         backgroundColor: Colors.transparent,
         disabledForegroundColor: context.color.grey600,
-        disabledBackgroundColor: context.color.grey200,
+        disabledBackgroundColor: AppColors.cFFE4E7EC,
         padding: padding,
         minimumSize: minimumSize,
         backgroundBuilder: (context, states, internalChild) {
@@ -68,12 +69,13 @@ class PrimaryButton extends StatelessWidget {
                 alignment: Alignment.center,
                 children: [
                   if (isDisabled)
-                    Container(color: context.color.grey200)
+                    Container(color: AppColors.cFFE4E7EC)
                   else ...[
                     // The brand colour sits under the picture, so the button is never see-through
                     // while the picture loads or if it fails to load.
                     Positioned.fill(child: ColoredBox(color: resolvedFallbackBg)),
-                    resolvedAssetPath.image(
+                    // The glass picture is drawn for the red button only: the main button is the plain theme blue.
+                    if (isError) resolvedAssetPath.image(
                       fit: .none,
                       width: double.infinity,
                       height: double.infinity,

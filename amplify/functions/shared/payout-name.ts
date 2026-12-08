@@ -16,5 +16,19 @@ export function payoutNameVerdict(u: any, accountName: string, accepted?: string
   return { ok: identityNamesMatch(accountName, u.legalFirstName ?? u.firstName ?? '', u.legalLastName ?? u.lastName ?? ''), score: nameMatchScore(personal, accountName), expected: personal };
 }
 
+/** Flutterwave's sandbox answers this one name for every account number, so it says nothing about who owns an account. */
+export const SANDBOX_BANK_NAME = 'Ajadi Jackson';
+
+/**
+ * The bank's name for an account, as the name check should read it. On the sandbox only, the fixed sandbox answer is
+ * replaced by the name saved with the account (`savedName`), so testing can run a deal to payout. Anywhere else, and
+ * for any other answer, the bank's name is used as it is: live payouts are always checked against the real bank.
+ */
+export function bankNameToCheck(bankName: string, savedName: unknown, businessEnv: string | undefined = process.env.AMPLIFY_DATA_BUSINESS_ENV) {
+  const saved = typeof savedName === 'string' ? savedName.trim() : '';
+  return businessEnv === 'sandbox' && saved && sameNameText(bankName, SANDBOX_BANK_NAME) ? saved : bankName;
+}
+
 /** The name a saved account is checked by: what the bank said at payout if Cleer has it, else the name from adding it. */
-export const destinationName = (d: any) => String(d?.bankResolvedName ?? d?.accountName ?? '');
+export const destinationName = (d: any, businessEnv: string | undefined = process.env.AMPLIFY_DATA_BUSINESS_ENV) =>
+  bankNameToCheck(String(d?.bankResolvedName ?? d?.accountName ?? ''), d?.accountName, businessEnv);

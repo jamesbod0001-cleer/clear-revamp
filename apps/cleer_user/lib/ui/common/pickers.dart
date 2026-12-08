@@ -33,7 +33,7 @@ class PickerField extends StatelessWidget {
               Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink)),
               if (subtitle != null) Text(subtitle!, style: const TextStyle(fontSize: 11, color: _muted)),
             ])),
-            PhosphorIcon(PhosphorIconsBold.caretDown, size: 16, color: AppColors.blue700),
+            PhosphorIcon(PhosphorIconsBold.caretDown, size: 16, color: AppColors.brandDeep),
           ]),
         ),
       );

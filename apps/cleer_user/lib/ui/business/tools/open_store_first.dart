@@ -7,6 +7,7 @@ import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 const openStoreFirstTitle = 'Open your storefront first';
 const openStoreFirstBody =
@@ -19,7 +20,7 @@ class OpenStoreFirstNote extends StatelessWidget {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         const PNote(tone: PTone.amber, icon: PhosphorIconsFill.storefront, title: openStoreFirstTitle, body: openStoreFirstBody),
         const SizedBox(height: 10),
-        PBtn('Open my storefront', expand: false, kind: PBtnKind.navy, onTap: () => StorefrontRoute().push(context)),
+        PBtn('Open my storefront', expand: false, kind: PBtnKind.mint, onTap: () => StorefrontRoute().push(context)),
       ]);
 }
 
@@ -31,13 +32,13 @@ class _OpenStoreFirstSheet extends StatelessWidget {
         const SizedBox(height: 8),
         Text(openStoreFirstBody, style: pt(14, c: PC.slate, h: 1.45)),
         const SizedBox(height: 18),
-        PBtn('Open my storefront', expand: false, kind: PBtnKind.navy, onTap: () {
+        PBtn('Open my storefront', expand: false, kind: PBtnKind.mint, onTap: () {
           final router = GoRouter.of(context);
           Navigator.of(context).pop();
           router.push(StorefrontRoute().location);
         }),
         const SizedBox(height: 8),
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Not now')),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr.notNow)),
         const SizedBox(height: 8),
       ]);
 }

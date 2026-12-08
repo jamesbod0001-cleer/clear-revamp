@@ -46,7 +46,7 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: Text(tr.paymentLinkAppBarTitle(AppConfig.publicHost, handle, slug), style: context.typo.bodySmall), centerTitle: true),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         // A failed load (no signal, a server hiccup) is not a missing link: offer another try, not a scam warning.
         error: (e, _) => RequestFailureView(error: e, onRetry: () => ref.invalidate(publicPaymentLinkProvider(handle, slug))),
         data: (link) {

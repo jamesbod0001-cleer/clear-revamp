@@ -95,13 +95,66 @@ test('buyer cancels by agreement after the courier collected: the delivery fee i
   assert.equal(db.rows('FeeRecovery').length, 0);
 });
 
-test('seller at fault after the courier collected: buyer refunded in full and the seller owes the fee and the delivery', async () => {
+test('seller at fault after the courier collected: the payment fee and the delivery fee stay out of the refund, and the seller owes nothing', async () => {
   const a = seed({ status: 'IN_PROGRESS' });
   const flw = installFlutterwave({ charges: { chg_1: charge } });
   const cancelled = { ...a, status: 'CANCELLED', cancelReason: 'SELLER_NO_DELIVERY' };
   await refunds(stream(a, cancelled), {} as any, () => {});
-  assert.equal(refunded(flw), PAID);
-  assert.equal(db.rows('FeeRecovery')[0].amount, FEE + DELIVERY);
+  assert.equal(refunded(flw), PAID - FEE - DELIVERY);
+  assert.equal(refunded(flw), 10000);
+  assert.equal(db.rows('FeeRecovery').length, 0);
+});
+
+test('seller cancels a paid deal with a courier already booked: the refund is paid less the fee and the courier money, and no debt is recorded', async () => {
+  const a = seed({ status: 'IN_PROGRESS', deliveryFeeState: 'BOOKED' });
+  assert.equal(deliverySpentOf(a as any), DELIVERY, 'a booked courier counts as money already spent');
+  const flw = installFlutterwave({ charges: { chg_1: charge } });
+  const cancelled = { ...a, status: 'CANCELLED', cancelReason: 'SELLER_CANCEL' };
+  await refunds(stream(a, cancelled), {} as any, () => {});
+  await refunds(stream(a, cancelled), {} as any, () => {});
+  assert.equal(flw.refunds.length, 1);
+  assert.equal(refunded(flw), 10000, 'paid 12,750 less the 250 payment fee and the 2,500 courier fee');
+  assert.equal(db.rows('FeeRecovery').length, 0);
+  const row = db.rows('Refund')[0];
+  assert.deepEqual([row.amount, row.feeKept, row.feeRefunded, row.cancelReason], [10000, FEE, false, 'SELLER_CANCEL']);
+});
+
+test('a seller with an open row from an earlier deal is paid in full, and the row stays open', async () => {
+  seed();
+  db.seed('FeeRecovery', { id: 'FEE-older-deal', sellerId: 'seller', sellerIds: ['seller'], agreementId: 'older-deal', amount: 400, reason: 'SELLER_CANCEL', status: 'OPEN' });
+  const flw = installFlutterwave({ charges: { chg_1: charge } });
+  await payouts({});
+  await payouts({});
+  assert.equal(flw.transfers.length, 1);
+  assert.equal(sent(flw), ITEM, 'the item in full: the buyer carries the fee here and the bank charge is off in this file');
+  assert.deepEqual(db.rows('FeeRecovery').map((r: any) => [r.id, r.status, r.amount, r.recoveredOnPayoutId]), [['FEE-older-deal', 'OPEN', 400, undefined]]);
+});
+
+test('every reason a paid deal can be cancelled for gives the same refund from the same inputs, and the seller never owes', async () => {
+  const { FEE_POLICY } = await import('../functions/shared/rules');
+  // UNPAID and PAY_EXPIRED describe a deal that was never paid, so they are left out as reasons for a paid deal.
+  const paidReasons = (Object.keys(FEE_POLICY) as (keyof typeof FEE_POLICY)[]).filter(r => r !== 'UNPAID' && r !== 'PAY_EXPIRED');
+  assert.deepEqual([...paidReasons].sort(), ['ADMIN', 'BOOKING_EXPIRED', 'BUYER_BEFORE_ACCEPT', 'DISPUTE_BUYER', 'MUTUAL', 'NOT_ACCEPTED', 'PROHIBITED', 'RETAINER_EXPIRED', 'SELLER_CANCEL', 'SELLER_DECLINED', 'SELLER_NO_DELIVERY', 'STOCK_UNAVAILABLE']);
+  const cases = [
+    { in: { paid: PAID, gatewayFee: FEE }, refund: 12500 },
+    { in: { paid: PAID, gatewayFee: FEE, deliverySpent: DELIVERY }, refund: 10000 },
+    { in: { paid: PAID, gatewayFee: FEE, deliverySpent: DELIVERY, buyerCharges: 300 }, refund: 9700 },
+    { in: { paid: PAID, gatewayFee: FEE, deliverySpent: DELIVERY, creditedBack: 250 }, refund: 9750 },
+    { in: { paid: PAID, gatewayFee: FEE, deliverySpent: DELIVERY, adminFeeToBuyer: true, adminRecover: true }, refund: 10000 },
+    { in: { paid: 100, gatewayFee: 20, deliverySpent: 500 }, refund: 0 },
+  ];
+  for (const c of cases) for (const reason of paidReasons) {
+    const b = refundBreakdown({ ...c.in, reason });
+    const what = `${reason} ${JSON.stringify(c.in)}`;
+    assert.equal(b.refund, c.refund, what);
+    assert.equal(b.recoverFromSeller, 0, what);
+    assert.equal(b.feeToBuyer, false, what);
+    assert.equal(b.feeKept, c.in.gatewayFee, what);
+    assert.equal(b.deliveryKept, c.in.deliverySpent ?? 0, what);
+  }
+  for (const reason of Object.keys(FEE_POLICY) as (keyof typeof FEE_POLICY)[]) {
+    assert.deepEqual([FEE_POLICY[reason].feeToBuyer, FEE_POLICY[reason].recoverFromSeller], [false, false], reason);
+  }
 });
 
 test('cancelled before any courier was booked: the delivery fee goes back with the rest', async () => {
@@ -123,13 +176,75 @@ test('nothing is left for Cleer to cover on any ending', () => {
     const shares = feeShares(TOTAL, feeBearer, false), paid = TOTAL + shares.buyer, fee = shares.buyer + shares.seller;
     // Released with the courier used: buyer's payment = seller + courier + processor fee.
     assert.equal(Math.round((ITEM - shares.seller + DELIVERY + fee) * 100), Math.round(paid * 100), feeBearer);
-    // Every refund ending: courier money already used is paid by the buyer (kept from the refund) or owed by the seller.
+    // Every refund ending: courier money already used is kept from the refund. The seller never owes it afterwards.
     for (const reason of ['MUTUAL', 'SELLER_CANCEL', 'SELLER_NO_DELIVERY', 'DISPUTE_BUYER', 'NOT_ACCEPTED', 'BUYER_BEFORE_ACCEPT', 'PROHIBITED', 'SELLER_DECLINED', 'STOCK_UNAVAILABLE', 'BOOKING_EXPIRED', 'RETAINER_EXPIRED'] as const) for (const spent of [0, DELIVERY]) {
       const plain = refundBreakdown({ paid, gatewayFee: shares.buyer, reason });
       const b = refundBreakdown({ paid, gatewayFee: shares.buyer, reason, deliverySpent: spent });
-      const sellerOwesForDelivery = b.recoverFromSeller - plain.recoverFromSeller;
-      assert.equal(Math.round((b.deliveryKept + sellerOwesForDelivery) * 100), spent * 100, `${feeBearer} ${reason} spent=${spent}`);
+      assert.deepEqual([plain.recoverFromSeller, b.recoverFromSeller], [0, 0], `${feeBearer} ${reason} spent=${spent} seller owes nothing`);
+      assert.equal(Math.round(b.deliveryKept * 100), spent * 100, `${feeBearer} ${reason} spent=${spent}`);
       assert.equal(Math.round((plain.refund - b.refund) * 100), Math.round(b.deliveryKept * 100), `${feeBearer} ${reason} refund`);
     }
   }
+});
+
+// ---- The seller's own rider paid from delivery money the buyer already paid (owner, 8 Dec 2026) ----
+// The buyer paid ₦10,000 + ₦2,500 delivery. No courier was booked; the seller's rider did it for ₦2,000.
+const RIDE = 'ride-fee-s1', RIDER_FEE = 2000;
+function seedHeldRider(parent: Record<string, unknown> = {}, fee: Record<string, unknown> = {}) {
+  seed({ deliveryFeeState: 'BOOKED', deliveryBookedPrice: RIDER_FEE, deliveryRiderFeeId: RIDE, activeShipmentId: 's1', ...parent });
+  db.seed('Shipment', { id: 's1', agreementId: ID, method: 'RIDER', kind: 'RIDER', status: 'DELIVERED', orderedById: 'seller', riderUserId: 'rider', riderFeeAgreementId: RIDE, participants: ['buyer', 'seller'] });
+  db.seed('DeliveryEvent', { id: 'e1', shipmentId: 's1', agreementId: ID, type: 'CODE_CONFIRMED', occurredAt: past });
+  // The test bank answers one name for every account, so the rider shares the seller's.
+  db.seed('User', { id: 'rider', firstName: 'Seller', lastName: 'Person', accountStatus: 'ACTIVE', isPhoneVerified: true, kycTier: 'NIN' });
+  db.seed('PayoutDestination', { accountNumber: '0987654321', bankCode: '044', accountName: 'Seller Person', userId: 'rider', currency: 'NGN' });
+  db.seed('Agreement', {
+    id: RIDE, shortCode: 'RIDE-1', amount: RIDER_FEE, currency: 'NGN', status: 'PROCESSING_RELEASE', releaseEligibleAt: past, acceptedAt: past,
+    serviceKind: 'RIDER_DELIVERY', riderFeeSource: 'HELD_DELIVERY', deliveryParentAgreementId: ID, deliveryShipmentId: 's1', disbursementType: 'ONE_TIME',
+    senderId: 'seller', recipientId: 'rider', initiatorRole: 'SENDER', initiatorId: 'seller', participants: ['seller', 'rider'], feeBearer: 'SENDER',
+    recipientAccountNumber: '0987654321', recipientBankCode: '044', ...fee,
+  });
+}
+const sentTo = (flw: any, account: string) => flw.transfers.filter((t: any) => JSON.stringify(t).includes(account)).reduce((s: number, t: any) => s + t.payment_instruction.amount.value, 0);
+
+test('held delivery money: the seller gets the item, the rider their fee, the buyer the rest; it adds up to what was paid in', async () => {
+  seedHeldRider();
+  const flw = installFlutterwave({ charges: { chg_1: charge } });
+  await payouts({}); await payouts({});
+  assert.equal(sentTo(flw, '0123456789'), ITEM, 'the seller is paid the item only');
+  assert.equal(sentTo(flw, '0987654321'), RIDER_FEE, 'the rider is paid from the buyer’s delivery money');
+  assert.equal(refunded(flw), DELIVERY - RIDER_FEE, 'what the rider did not need goes back to the buyer');
+  assert.equal(sent(flw) + refunded(flw), TOTAL, 'nothing is left over and nothing is added by Cleer');
+  assert.equal(db.rows('Payout').filter((p: any) => p.agreementId === RIDE).length, 1);
+  // A second run pays nobody again.
+  await payouts({});
+  assert.equal(sent(flw) + refunded(flw), TOTAL);
+});
+
+test('held delivery money: a fee the item deal has not set money aside for is never paid out', async () => {
+  for (const parent of [{ deliveryRiderFeeId: null }, { deliveryRiderFeeId: 'ride-fee-other' }, { deliveryBookedPrice: 1500 }, { deliveryFeeState: 'QUOTED', deliveryBookedPrice: null }]) {
+    seedHeldRider(parent);
+    const flw = installFlutterwave({ charges: { chg_1: charge } });
+    await payouts({}); await payouts({});
+    assert.equal(sentTo(flw, '0987654321'), 0, JSON.stringify(parent));
+    assert.equal(db.rows('Payout').filter((p: any) => p.agreementId === RIDE).length, 0, JSON.stringify(parent));
+  }
+});
+
+test('held delivery money: a fee larger than the delivery money, or with no verified payment behind the item deal, is never paid out', async () => {
+  seedHeldRider({ deliveryBookedPrice: 3000 }, { amount: 3000 });
+  let flw = installFlutterwave({ charges: { chg_1: charge } });
+  await payouts({}); await payouts({});
+  assert.equal(sentTo(flw, '0987654321'), 0, 'more than the buyer paid for delivery');
+  seedHeldRider();
+  flw = installFlutterwave({ charges: {} });
+  await payouts({}); await payouts({});
+  assert.equal(sent(flw), 0, 'no verified payment: nobody is paid');
+});
+
+test('held delivery money: if the buyer’s payment has already gone back to them, the rider payout stops for staff', async () => {
+  seedHeldRider({ status: 'CANCELLED' });
+  db.seed('Refund', { id: 'r-all', agreementId: ID, amount: PAID - FEE, status: 'SUCCESSFUL', chargeId: 'chg_1' });
+  const flw = installFlutterwave({ charges: { chg_1: charge } });
+  await payouts({}); await payouts({});
+  assert.equal(sentTo(flw, '0987654321'), 0);
 });

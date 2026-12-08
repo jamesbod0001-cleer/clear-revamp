@@ -105,7 +105,7 @@ class PayWithBankTransferStep extends HookConsumerWidget {
                           vertical: Dimens.padding.p16,
                         ),
                         decoration: BoxDecoration(
-                          color: context.color.infoLight,
+                          color: AppColors.brandTint,
                           borderRadius: .circular(Dimens.radius.r15),
                         ),
                         child: Column(
@@ -133,7 +133,7 @@ class PayWithBankTransferStep extends HookConsumerWidget {
                                     TextButton(
                                       key: const ValueKey('copyAmount'),
                                       style: TextButton.styleFrom(
-                                        foregroundColor: context.color.blue700,
+                                        foregroundColor: AppColors.brandDeep,
                                         padding: .symmetric(vertical: Dimens.padding.p4),
                                         tapTargetSize: .shrinkWrap,
                                         visualDensity: .compact,
@@ -196,7 +196,7 @@ class PayWithBankTransferStep extends HookConsumerWidget {
                                     Gap(Dimens.spacing.sp8),
                                     TextButton(
                                       style: TextButton.styleFrom(
-                                        foregroundColor: context.color.blue700,
+                                        foregroundColor: AppColors.brandDeep,
                                         padding: .symmetric(
                                           vertical: Dimens.padding.p4,
                                         ),
@@ -218,7 +218,7 @@ class PayWithBankTransferStep extends HookConsumerWidget {
                                         children: [
                                           PhosphorIcon(
                                             PhosphorIconsFill.copySimple,
-                                            // color: context.color.blue700,
+                                            // color: AppColors.brandDeep,
                                             size: Dimens.size.s16,
                                           ),
                                           Gap(Dimens.spacing.sp2),
@@ -251,7 +251,7 @@ class PayWithBankTransferStep extends HookConsumerWidget {
                     Positioned.fill(
                       child: Material(
                         color: context.color.background,
-                        child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                        child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                       ),
                     ),
                 ],

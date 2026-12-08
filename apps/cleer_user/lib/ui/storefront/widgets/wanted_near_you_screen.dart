@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 /// For a seller: what buyers in their shop's city posted on Find a product ("Wanted"), and their own offers.
 /// A seller answers with a price; if the buyer takes it, a deal is made for the buyer to pay into escrow.
@@ -35,7 +36,7 @@ class WantedNearYouScreen extends ConsumerWidget {
     final data = ref.watch(wantedNearYouProvider);
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
-      appBar: AppBar(title: const Text('Buyers looking near you'), backgroundColor: AppColors.surfaceMuted),
+      appBar: AppBar(title: Text(tr.buyersLookingNearYou), backgroundColor: AppColors.surfaceMuted),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -43,29 +44,29 @@ class WantedNearYouScreen extends ConsumerWidget {
             child: RefreshIndicator(
               onRefresh: () async => ref.invalidate(wantedNearYouProvider),
               child: data.when(
-                loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                 error: (e, _) => ListView(padding: const EdgeInsets.all(24), children: [
                   Text(failureText(e), textAlign: TextAlign.center, style: const TextStyle(color: _grey)),
-                  TextButton(onPressed: () => ref.invalidate(wantedNearYouProvider), child: const Text('Try again')),
+                  TextButton(onPressed: () => ref.invalidate(wantedNearYouProvider), child: Text(tr.tryAgain)),
                 ]),
                 data: (d) {
                   final posts = [for (final p in d['posts'] as List? ?? const []) Map<String, dynamic>.from(p as Map)];
                   if (d['shopLive'] != true) {
                     return ListView(padding: const EdgeInsets.all(24), children: [
-                      const Text('Open your Cleer shop to see what buyers near you are looking for, and answer them with your price.',
+                      Text(tr.openYourCleerShopToSee,
                           style: TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey800)),
                       const SizedBox(height: 16),
-                      FilledButton(onPressed: () => StorefrontRoute().push(context), child: const Text('Open my shop')),
+                      FilledButton(onPressed: () => StorefrontRoute().push(context), child: Text(tr.openMyShop)),
                     ]);
                   }
                   return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
-                    Text('Buyers in ${d['shopCity'] ?? 'your city'} posted these on Find a product. Send your price: if they take it, they pay Cleer before you deliver.',
+                    Text(tr.buyersInPostedTheseOnFind('${d['shopCity'] ?? 'your city'}'),
                         style: const TextStyle(fontSize: 13, height: 1.45, color: _grey)),
                     const SizedBox(height: 14),
                     if (posts.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(vertical: 32),
-                        child: Text('Nothing right now. We’ll tell you when a buyer near you posts something.', textAlign: TextAlign.center, style: TextStyle(color: _grey)),
+                        child: Text(tr.nothingRightNowWellTellYou, textAlign: TextAlign.center, style: TextStyle(color: _grey)),
                       ),
                     for (final p in posts) _PostCard(post: p),
                   ]);
@@ -104,17 +105,17 @@ class _PostCard extends ConsumerWidget {
         ]),
         if (budget is num) ...[
           const SizedBox(height: 4),
-          Text('Budget about ${_naira(budget)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.grey800)),
+          Text(tr.budgetAbout('${_naira(budget)}'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.grey800)),
         ],
         const SizedBox(height: 10),
         if (state == 'ACCEPTED' && mine?['agreementId'] is String)
-          FilledButton(onPressed: () => AgreementDetailsRoute(id: mine!['agreementId'] as String).push(context), child: const Text('They took your offer · open the deal'))
+          FilledButton(onPressed: () => AgreementDetailsRoute(id: mine!['agreementId'] as String).push(context), child: Text(tr.theyTookYourOfferOpenThe))
         else if (state == 'DECLINED' || state == 'ENDED')
-          const Text('The buyer went with another offer.', style: TextStyle(fontSize: 13, color: _grey))
+          Text(tr.theBuyerWentWithAnotherOffer, style: TextStyle(fontSize: 13, color: _grey))
         else
           Row(children: [
             if (mine != null)
-              Expanded(child: Text('Your offer: ${_naira(mine['price'] as num)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.success))),
+              Expanded(child: Text(tr.yourOffer('${_naira(mine['price'] as num)}'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.success))),
             if (mine == null) const Spacer(),
             FilledButton(
               onPressed: () => _offer(context, ref, post, mine),
@@ -136,7 +137,7 @@ Future<void> _offer(BuildContext context, WidgetRef ref, Map<String, dynamic> po
   );
   if (sent == true) {
     ref.invalidate(wantedNearYouProvider);
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sent. We’ll tell you if the buyer takes it.')));
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.sentWellTellYouIfThe)));
   }
 }
 
@@ -171,9 +172,9 @@ class _OfferSheet extends HookConsumerWidget {
       padding: EdgeInsets.fromLTRB(16, 18, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Your price for ${post['item']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
+          Text(tr.yourPriceFor('${post['item']}'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
           const SizedBox(height: 4),
-          const Text('If the buyer takes it, they pay Cleer and you deliver. Don’t add phone numbers or links: they are removed.',
+          Text(tr.ifTheBuyerTakesItThey,
               style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
           const SizedBox(height: 14),
           TextField(
@@ -222,7 +223,7 @@ class WantedNearYouCard extends ConsumerWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Buyers looking near you', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink)),
+                Text(tr.buyersLookingNearYou, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink)),
                 const SizedBox(height: 2),
                 Text(count == 0 ? 'Answer buyers who post what they want' : '$count request${count == 1 ? '' : 's'} you can answer',
                     style: const TextStyle(fontSize: 12, color: _grey)),

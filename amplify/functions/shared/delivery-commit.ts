@@ -9,6 +9,21 @@ export function storedPlace(raw: unknown): Addr | null {
   try { return cleanPlace(typeof raw === 'string' ? JSON.parse(raw) : raw); } catch { return null; }
 }
 
+/**
+ * A delivery price on the deal that the buyer did not pick themselves may be declined before paying, at no cost:
+ *  - nothing is accepted yet (the buyer is still free to take delivery off their own deal);
+ *  - the seller chose it while accepting (a courier, their own rider, or a carrier price for a parcel abroad);
+ *  - the seller changed it afterwards (a corrected parcel, a new price).
+ * A price the buyer picked and the seller simply accepted is the deal both agreed to: it is not declinable.
+ */
+export function buyerMayDeclineDelivery(a: any): boolean {
+  if (!(toKobo(Number(a?.deliveryFee ?? 0)) > 0)) return false;
+  if (!a.acceptedAt) return true;
+  let q: any = null;
+  try { q = typeof a.deliveryQuote === 'string' ? JSON.parse(a.deliveryQuote) : a.deliveryQuote; } catch { /* unreadable: not declinable */ }
+  return q?.changedBySeller === true || q?.chosenBy === 'SELLER';
+}
+
 export type QuoteContext = { k: PreQuote['k']; id: string; n?: number };
 
 /**

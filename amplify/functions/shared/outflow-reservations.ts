@@ -110,8 +110,12 @@ export function createDynamoOutflowStore(send: Send): OutflowStore {
       if (model === 'Payout' && a.serviceKind === 'RIDER_DELIVERY') {
         if (!a.deliveryParentAgreementId || !a.deliveryShipmentId || a.deliveryParentAgreementId === a.id) throw new Error('Invalid rider settlement binding');
         items.push({ ConditionCheck: { TableName: table('Agreement'), Key: { id: a.deliveryParentAgreementId },
-          ConditionExpression: 'attribute_exists(id) AND #status <> :disputed AND activeShipmentId = :shipment AND (attribute_not_exists(payoutHold) OR payoutHold <> :held) AND (attribute_not_exists(autoReleaseBlocked) OR autoReleaseBlocked <> :held)',
-          ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':disputed':'DISPUTED', ':shipment':a.deliveryShipmentId, ':held':true } } });
+          // A fee paid from the buyer's delivery money also needs that money still set aside for exactly this fee, in the
+          // same write as the payout.
+          ConditionExpression: 'attribute_exists(id) AND #status <> :disputed AND activeShipmentId = :shipment AND (attribute_not_exists(payoutHold) OR payoutHold <> :held) AND (attribute_not_exists(autoReleaseBlocked) OR autoReleaseBlocked <> :held)'
+            + (a.riderFeeSource === 'HELD_DELIVERY' ? ' AND deliveryRiderFeeId = :thisFee AND (deliveryFeeState = :booked OR deliveryFeeState = :returned)' : ''),
+          ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':disputed':'DISPUTED', ':shipment':a.deliveryShipmentId, ':held':true,
+            ...(a.riderFeeSource === 'HELD_DELIVERY' ? { ':thisFee': a.id, ':booked': 'BOOKED', ':returned': 'RETURNED' } : {}) } } });
         items.push({ ConditionCheck: { TableName: table('Shipment'), Key: { id:a.deliveryShipmentId },
           ConditionExpression: 'riderFeeAgreementId = :fee AND riderUserId = :rider AND orderedById = :payer AND (#status = :delivered OR #status = :confirmed)',
           ExpressionAttributeNames: {'#status':'status'}, ExpressionAttributeValues: {':fee':a.id,':rider':a.recipientId,':payer':a.senderId,':delivered':'DELIVERED',':confirmed':'CONFIRMED'} } });

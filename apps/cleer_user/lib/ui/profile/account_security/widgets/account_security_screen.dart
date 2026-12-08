@@ -191,8 +191,8 @@ class AccountSecurityScreen extends HookConsumerWidget {
                                     Text(
                                       l10n.addEmail,
                                       style: context.typo.bodyLink.copyWith(
-                                        color: context.color.blue700,
-                                        decorationColor: context.color.blue700,
+                                        color: AppColors.brandDeep,
+                                        decorationColor: AppColors.brandDeep,
                                       ),
                                     ),
                                     Gap(Dimens.spacing.sp8),
@@ -219,7 +219,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                                     PhosphorIcon(
                                       PhosphorIconsRegular.caretRight,
                                       size: Dimens.size.s20,
-                                      color: context.color.blue700,
+                                      color: AppColors.brandDeep,
                                     ),
                                   ],
                                 ),
@@ -261,7 +261,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
                                       PhosphorIcon(
                                         PhosphorIconsRegular.caretRight,
                                         size: Dimens.size.s20,
-                                        color: context.color.blue700,
+                                        color: AppColors.brandDeep,
                                       ),
                                     ],
                                   ],
@@ -298,35 +298,34 @@ class AccountSecurityScreen extends HookConsumerWidget {
                       ),
                       Gap(Dimens.spacing.sp40),
                       MenuSectionHeader(title: l10n.passwordAndSecurity),
-                      Material(
-                        borderRadius: BorderRadius.circular(Dimens.radius.r4),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => ChangePasswordRoute().push(context),
-                          child: Row(
-                            children: [
-                              PhosphorIcon(
-                                PhosphorIconsDuotone.password,
-                                color: context.color.blue700,
-                              ),
-                              Gap(Dimens.spacing.sp12),
-                              Expanded(
-                                child: Text(
-                                  l10n.changePassword,
-                                  style: context.typo.bodyMedium.copyWith(
-                                    color: context.color.grey800,
-                                  ),
-                                ),
-                              ),
-                              Gap(Dimens.spacing.sp8),
-                              PhosphorIcon(
-                                PhosphorIconsRegular.caretRight,
-                                size: Dimens.size.s20,
-                                color: context.color.blue700,
-                              ),
-                            ],
-                          ),
+                      _SecurityRow(
+                        key: const Key('security-devices'),
+                        icon: PhosphorIconsDuotone.deviceMobile,
+                        title: l10n.signedInDevices,
+                        subtitle: l10n.secDevicesSub,
+                        onTap: () => const SignedInDevicesRoute().push(context),
+                      ),
+                      // Once the email is confirmed there is nothing left to add or verify.
+                      if (!(user?.email != null && user?.isEmailVerified == true))
+                        _SecurityRow(
+                          key: const Key('security-email'),
+                          icon: PhosphorIconsDuotone.envelopeSimple,
+                          title: l10n.secAddOrVerifyEmail,
+                          subtitle: l10n.secEmailSub,
+                          onTap: () => user?.email == null ? AddEmailRoute().push(context) : VerifyEmailRoute().push(context),
                         ),
+                      _SecurityRow(
+                        key: const Key('security-password'),
+                        icon: PhosphorIconsDuotone.password,
+                        title: l10n.changePasswordLabel,
+                        onTap: () => ChangePasswordRoute().push(context),
+                      ),
+                      _SecurityRow(
+                        key: const Key('security-shared-phone'),
+                        icon: PhosphorIconsDuotone.usersThree,
+                        title: l10n.secSharingThisPhone,
+                        subtitle: l10n.secSharingSub,
+                        onTap: () => const SharedPhoneRoute().push(context),
                       ),
                       Gap(Dimens.spacing.sp20),
                     ]),
@@ -341,7 +340,7 @@ class AccountSecurityScreen extends HookConsumerWidget {
               ref.invalidate(userProfileProvider);
             },
           ),
-          loading: () => Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+          loading: () => Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         ),
       ),
     );
@@ -381,7 +380,7 @@ class ProfilePicture extends ConsumerWidget {
                     return Center(
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: context.color.blue700,
+                        color: AppColors.brandDeep,
                       ),
                     );
                   }
@@ -428,4 +427,45 @@ class ProfilePicture extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// One line under Password & Security: what it opens, with a line of explanation where it helps.
+class _SecurityRow extends StatelessWidget {
+  const _SecurityRow({super.key, required this.icon, required this.title, this.subtitle, required this.onTap});
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(Dimens.radius.r4),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Row(
+              children: [
+                PhosphorIcon(icon, color: AppColors.brandDeep),
+                Gap(Dimens.spacing.sp12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(title, style: context.typo.bodyMedium.copyWith(color: context.color.grey800)),
+                      if (subtitle != null)
+                        Text(subtitle!, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                    ],
+                  ),
+                ),
+                Gap(Dimens.spacing.sp8),
+                PhosphorIcon(PhosphorIconsRegular.caretRight, size: Dimens.size.s20, color: AppColors.brandDeep),
+              ],
+            ),
+          ),
+        ),
+      );
 }

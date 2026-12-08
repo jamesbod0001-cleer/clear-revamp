@@ -86,8 +86,9 @@ void main() {
       TextButton(key: const ValueKey('link'), onPressed: () {}, child: const Text('Edit')),
       OutlinedButton(key: const ValueKey('outlined'), onPressed: () {}, child: const Text('Add money')),
     ]));
-    expect(contrast(_inkOf(tester, find.byKey(const ValueKey('link'))), _navy), lessThan(3));
-    expect(contrast(_outlineOf(tester, find.byKey(const ValueKey('outlined'))), _navy), lessThan(3));
+    // The theme's link and outline are deep green since the mint theme (7 Dec 2026): still under 4.5 to 1 on navy.
+    expect(contrast(_inkOf(tester, find.byKey(const ValueKey('link'))), _navy), lessThan(4.5));
+    expect(contrast(_outlineOf(tester, find.byKey(const ValueKey('outlined'))), _navy), lessThan(4.5));
   });
 
   testWidgets('inside OnNavy every control reads on navy, on and off', (tester) async {
@@ -144,10 +145,14 @@ void main() {
     expect(_inkOf(tester, find.text('Held in escrow')), AppColors.blue200);
   });
 
-  testWidgets('the shared navy hero gives its content the navy colours', (tester) async {
+  testWidgets('the shared hero is royal blue and gives its content white ink that reads on it', (tester) async {
     await _pump(tester, PHero(children: [TextButton(key: const ValueKey('hero-link'), onPressed: () {}, child: const Text('See all'))]));
     expect(tester.takeException(), isNull);
-    expect(contrast(_inkOf(tester, find.byKey(const ValueKey('hero-link'))), _navy), greaterThanOrEqualTo(4.5));
+    expect(_inkOf(tester, find.byKey(const ValueKey('hero-link'))), AppColors.onHero);
+    for (final mint in [AppColors.heroTop, AppColors.heroBottom]) {
+      expect(contrast(_inkOf(tester, find.byKey(const ValueKey('hero-link'))), mint, under: mint), greaterThanOrEqualTo(4.5));
+      expect(contrast(AppColors.onHeroSoft, mint, under: mint), greaterThanOrEqualTo(4.5));
+    }
   });
 
   testWidgets('the deal action card is light: white, a hairline border, a mint left edge, and controls that read on white', (tester) async {
@@ -219,7 +224,7 @@ void main() {
     expect(offenders, isEmpty, reason: 'Use Colors.white with Border.all(color: AppColors.border), or AppColors.infoLight for the one "what to do now" card');
   });
 
-  testWidgets('the navy kit button: label, icon, off state and spinner can all be seen', (tester) async {
+  testWidgets('the kit button is mint even when asked for navy: label, icon, off state and spinner can all be seen', (tester) async {
     await _pump(tester, Column(children: [
       KitPrimaryButton(key: const ValueKey('on'), label: 'Get prices', icon: Icons.add, navy: true, onPressed: () {}),
       const KitPrimaryButton(key: ValueKey('off'), label: 'Get prices', icon: Icons.add, navy: true, onPressed: null),
@@ -229,11 +234,11 @@ void main() {
     Finder k(String key) => find.byKey(ValueKey(key));
 
     final on = _materialOf(tester, k('on')).color!;
-    expect(on, _navy);
+    expect(on, AppColors.primary);
     final onInks = _inksOf(tester, k('on'));
     expect(onInks, hasLength(2)); // the icon and the label
     for (final ink in onInks) {
-      expect(contrast(ink, on), greaterThanOrEqualTo(4.5));
+      expect(contrast(ink, on, under: Colors.white), greaterThanOrEqualTo(4.5));
     }
 
     final off = _materialOf(tester, k('off')).color!;

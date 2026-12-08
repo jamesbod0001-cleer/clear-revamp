@@ -5,6 +5,7 @@ import 'package:cleer_admin/ui/widgets/labels.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer_admin/l10n/tr.dart';
 
 const _suspendReasons = ['Fraud suspicion', 'AML flag', 'Repeated disputes', 'User request', 'Other'];
 
@@ -104,7 +105,7 @@ class _SuspendAccountDialogState extends ConsumerState<_SuspendAccountDialog> {
   Widget _confirmStep(ThemeData theme) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         _stepLabel('Step 1 of 3 · Check what will happen'),
         const SizedBox(height: 8),
-        Text('Suspend ${widget.name}?', style: _title),
+        Text(tr.suspend83f3f('${widget.name}'), style: _title),
         const SizedBox(height: 16),
         const KitBanner('While suspended, the customer cannot sign in or use Cleer.', tone: PillTone.warn),
         const SizedBox(height: 12),
@@ -113,15 +114,15 @@ class _SuspendAccountDialogState extends ConsumerState<_SuspendAccountDialog> {
         _row('Customer is told', 'Yes, as soon as the suspension starts.'),
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => setState(() => _step = 2), child: const Text('Continue')),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr.cancel)),
+          FilledButton(onPressed: () => setState(() => _step = 2), child: Text(tr.continue2e026)),
         ]),
       ]);
 
   Widget _reasonStep(ThemeData theme) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         _stepLabel('Step 2 of 3 · Say why'),
         const SizedBox(height: 8),
-        Text('Why are you suspending ${widget.name}?', style: _title),
+        Text(tr.whyAreYouSuspending('${widget.name}'), style: _title),
         const SizedBox(height: 16),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final c in _suspendReasons)
@@ -137,10 +138,10 @@ class _SuspendAccountDialogState extends ConsumerState<_SuspendAccountDialog> {
         ),
         const SizedBox(height: 16),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          TextButton(onPressed: () => setState(() => _step = 1), child: const Text('Back')),
+          TextButton(onPressed: () => setState(() => _step = 1), child: Text(tr.back)),
           FilledButton(
             onPressed: _category != null && _details.text.trim().length >= 10 ? () => setState(() => _step = 3) : null,
-            child: const Text('Next: confirm it’s you'),
+            child: Text(tr.nextConfirmItsYou),
           ),
         ]),
       ]);
@@ -148,9 +149,9 @@ class _SuspendAccountDialogState extends ConsumerState<_SuspendAccountDialog> {
   Widget _authStep(ThemeData theme) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         _stepLabel('Step 3 of 3 · Confirm it’s you'),
         const SizedBox(height: 8),
-        Text('Confirm it’s you', style: _title),
+        Text(tr.confirmItsYou, style: _title),
         const SizedBox(height: 4),
-        const Text('Suspending an account is a serious step, so we check it is really you.', style: TextStyle(fontSize: 13, color: kitMuted, height: 1.35)),
+        Text(tr.suspendingAnAccountIsASerious, style: TextStyle(fontSize: 13, color: kitMuted, height: 1.35)),
         const SizedBox(height: 16),
         TextField(controller: _password, obscureText: true, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Your password', border: OutlineInputBorder(), isDense: true)),
         const SizedBox(height: 12),
@@ -163,7 +164,7 @@ class _SuspendAccountDialogState extends ConsumerState<_SuspendAccountDialog> {
         ],
         const SizedBox(height: 16),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          TextButton(onPressed: _busy ? null : () => setState(() => _step = 2), child: const Text('Back')),
+          TextButton(onPressed: _busy ? null : () => setState(() => _step = 2), child: Text(tr.back)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: !_busy && _password.text.isNotEmpty && RegExp(r'^\d{6}$').hasMatch(_code.text.trim()) ? _submit : null,

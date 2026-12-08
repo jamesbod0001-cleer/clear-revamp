@@ -1,10 +1,11 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 /** Answers customers on WhatsApp. Invoked by whatsapp-webhook after each stored message; off unless switched on. */
 export const whatsappAssistant = defineFunction({
   name: 'whatsapp-assistant', entry: './handler.ts', runtime: 24, timeoutSeconds: 30, memoryMB: 512, resourceGroupName: 'data',
   environment: {
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     WHATSAPP_ASSISTANT_ENABLED: process.env.WHATSAPP_ASSISTANT_ENABLED ?? 'false',
     WHATSAPP_PROVIDER: process.env.WHATSAPP_PROVIDER ?? 'meta',
@@ -19,6 +20,13 @@ export const whatsappAssistant = defineFunction({
     WHATSAPP_PIN_PAGE_ENABLED: process.env.WHATSAPP_PIN_PAGE_ENABLED ?? 'false',
     // The Cleer WhatsApp number (digits), for the PIN page's "Back to WhatsApp" button.
     WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_CHAT_NUMBER ?? '',
+    // SMS, for the code that must come with a first PIN set on the PIN page (texted, so the chat alone can't set it).
+    // Sent like the sign-up codes (shared/otp-sms.ts): Termii, then AWS (sns:Publish is granted in backend.ts).
+    OTP_DELIVERY: process.env.OTP_DELIVERY || '',
+    TERMII_SMS_ENABLED: process.env.TERMII_SMS_ENABLED ?? 'false',
+    TERMII_SMS_BASE_URL: process.env.TERMII_SMS_BASE_URL ?? '',
+    // Lambda settings are capped at 4 KB, so the default sender name ('Cleer') and the other SMS provider are left out.
+    TERMII_API_KEY: process.env.TERMII_SMS_ENABLED === 'true' ? secret('TERMII_API_KEY') : '',
     WHATSAPP_SUPPORT_ENABLED: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? 'true' : 'false',
     WHATSAPP_API_KEY: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('WHATSAPP_API_KEY') : '',
     PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE ?? '',

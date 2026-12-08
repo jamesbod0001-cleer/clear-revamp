@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 // ------------------------------------------------------------------ S06 My books
 
@@ -53,10 +54,10 @@ class BooksToolScreen extends HookWidget {
         PHero(
           gap: 12,
           children: [
-            Text('Profit this week', style: pt(13, c: PC.navySub)),
+            Text(tr.profitThisWeek, style: pt(13, c: PC.navySub)),
             Text(
               naira(186000 - total),
-              style: pt(32, w: w6, c: PC.page, ls: -.02),
+              style: pt(32, w: w6, c: AppColors.onHero, ls: -.02),
             ),
             Row(
               children: [
@@ -65,13 +66,13 @@ class BooksToolScreen extends HookWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Sales (from Cleer deals)',
+                        tr.salesFromCleerDeals,
                         style: pt(13, c: PC.navySub),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '₦186,000',
-                        style: pt(15, w: w6, c: PC.page),
+                        style: pt(15, w: w6, c: AppColors.onHero),
                       ),
                     ],
                   ),
@@ -81,11 +82,11 @@ class BooksToolScreen extends HookWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Expenses', style: pt(13, c: PC.navySub)),
+                      Text(tr.expenses, style: pt(13, c: PC.navySub)),
                       const SizedBox(height: 2),
                       Text(
                         naira(total),
-                        style: pt(15, w: w6, c: PC.page),
+                        style: pt(15, w: w6, c: AppColors.onHero),
                       ),
                     ],
                   ),
@@ -95,7 +96,7 @@ class BooksToolScreen extends HookWidget {
           ],
         ),
         Text(
-          'Expenses',
+          tr.expenses,
           style: pt(15, w: w6, c: PC.navy),
         ),
         PList(
@@ -108,7 +109,7 @@ class BooksToolScreen extends HookWidget {
                 ),
                 child: Row(
                   children: [
-                    PhosphorIcon(e.$4, size: 20, color: PC.blue),
+                    PhosphorIcon(e.$4, size: 20, color: PC.brand),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -136,12 +137,12 @@ class BooksToolScreen extends HookWidget {
               const PhosphorIcon(
                 PhosphorIconsBold.fileText,
                 size: 20,
-                color: PC.blue,
+                color: PC.brand,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Tax-ready yearly summary builds itself from these records.',
+                  tr.taxReadyYearlySummaryBuildsItself,
                   style: pt(13, c: PC.slate, h: 1.4),
                 ),
               ),
@@ -150,8 +151,8 @@ class BooksToolScreen extends HookWidget {
                 // Opens the seller's real books: sales paid to them and the expenses they recorded.
                 onTap: () => const BusinessBooksRoute().push(context),
                 child: Text(
-                  'View',
-                  style: pt(13, w: w6, c: PC.blue),
+                  tr.view,
+                  style: pt(13, w: w6, c: PC.brand),
                 ),
               ),
             ],
@@ -199,7 +200,7 @@ class StatementToolScreen extends HookWidget {
       title: 'Sales statement',
       children: [
         Text(
-          'Show a bank, landlord or supplier your real, checked sales. Cleer doesn\'t lend; this helps you get credit elsewhere.',
+          tr.showABankLandlordOrSupplier,
           style: pt(14, c: PC.slate, h: 1.5),
         ),
         Row(
@@ -208,8 +209,8 @@ class StatementToolScreen extends HookWidget {
               if (i > 0) const SizedBox(width: 8),
               Expanded(
                 child: Material(
-                  color: period.value == m ? PC.navy : PC.chip,
-                  borderRadius: BorderRadius.circular(10),
+                  color: period.value == m ? PC.brandTint : PC.chip,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: period.value == m ? PC.brand : PC.chip)),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () {
@@ -224,7 +225,7 @@ class StatementToolScreen extends HookWidget {
                         style: pt(
                           14,
                           w: w6,
-                          c: period.value == m ? PC.page : PC.navy,
+                          c: period.value == m ? PC.brand : PC.navy,
                         ),
                       ),
                     ),
@@ -258,7 +259,7 @@ class StatementToolScreen extends HookWidget {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      'Verified',
+                      tr.verified,
                       style: pt(11, w: w6, c: PC.green),
                     ),
                   ),
@@ -266,7 +267,7 @@ class StatementToolScreen extends HookWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'Adaeze Styles · Adaeze Okafor (NIN checked)',
+                tr.adaezeStylesAdaezeOkaforNinChecked,
                 style: pt(15, w: w6),
               ),
               const SizedBox(height: 12),
@@ -301,7 +302,7 @@ class StatementToolScreen extends HookWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Scan to confirm on cleer.ng. Anyone who edits the PDF will fail this check.',
+                      tr.scanToConfirmOnCleerNg,
                       style: pt(12, c: PC.slate, h: 1.4),
                     ),
                   ),
@@ -326,7 +327,7 @@ class StatementToolScreen extends HookWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Statement downloaded',
+                  tr.statementDownloaded,
                   style: pt(14, w: w6, c: PC.greenInk),
                 ),
               ],
@@ -358,7 +359,7 @@ class _CheckerPainter extends CustomPainter {
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(6)),
     );
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
-    final navy = Paint()..color = PC.navy;
+    final navy = Paint()..color = PC.brand;
     const cell = 5.0;
     for (var y = 0; y * cell < size.height; y++) {
       for (var x = 0; x * cell < size.width; x++) {
@@ -397,9 +398,9 @@ class StaffToolScreen extends HookWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Bisi Ibrahim', style: pt(15, w: w6)),
+                    Text(tr.bisiIbrahim, style: pt(15, w: w6)),
                     Text(
-                      'Sales assistant · joined Oct',
+                      tr.salesAssistantJoinedOct,
                       style: pt(13, c: PC.slate),
                     ),
                   ],
@@ -409,7 +410,7 @@ class StaffToolScreen extends HookWidget {
           ),
         ),
         Text(
-          'What Bisi can do',
+          tr.whatBisiCanDo,
           style: pt(13, w: w6, c: PC.navy),
         ),
         PList(
@@ -445,10 +446,10 @@ class StaffToolScreen extends HookWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Change payout bank', style: pt(14, c: PC.slate)),
+                        Text(tr.changePayoutBank, style: pt(14, c: PC.slate)),
                         const SizedBox(height: 2),
                         Text(
-                          'Owner only · needs your face check',
+                          tr.ownerOnlyNeedsYourFaceCheck,
                           style: pt(12, c: PC.mute),
                         ),
                       ],
@@ -523,14 +524,14 @@ class BookingToolScreen extends HookWidget {
       children: [
         PHero(
           children: [
-            Text('Amaka N. · Ikeja', style: pt(13, c: PC.navySub)),
+            Text(tr.amakaNIkeja, style: pt(13, c: PC.navySub)),
             Text(
-              'Bridal makeup · Sat 7:00 am',
-              style: pt(22, w: w6, c: PC.page),
+              tr.bridalMakeupSat700Am,
+              style: pt(22, w: w6, c: AppColors.onHero),
             ),
             Text(
               '₦80,000 paid & locked',
-              style: pt(14, w: w6, c: PC.mint),
+              style: pt(14, w: w6, c: AppColors.onHero),
             ),
           ],
         ),
@@ -548,14 +549,14 @@ class BookingToolScreen extends HookWidget {
             ),
             rule(
               PhosphorIconsBold.arrowUUpLeft,
-              PC.blue,
+              PC.navy,
               'You cancel → client gets a full refund',
             ),
           ],
         ),
         if (book.value == null) ...[
           Text(
-            'Saturday came. What happened?',
+            tr.saturdayCameWhatHappened,
             style: pt(15, w: w6, c: PC.navy),
           ),
           PChoices(
@@ -653,10 +654,10 @@ class QuoteToolScreen extends HookWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('For Mrs. Bello · Lekki', style: pt(13, c: PC.slate)),
+            Text(tr.forMrsBelloLekki, style: pt(13, c: PC.slate)),
             const SizedBox(height: 4),
             Text(
-              'Kitchen renovation',
+              tr.kitchenRenovation,
               style: pt(22, w: w6, c: PC.navy),
             ),
           ],
@@ -671,7 +672,7 @@ class QuoteToolScreen extends HookWidget {
           ],
         ),
         Text(
-          'Paid in 3 stages',
+          tr.paidIn3Stages,
           style: pt(13, w: w6, c: PC.navy),
         ),
         Row(
@@ -757,14 +758,14 @@ class JobToolScreen extends HookWidget {
       children: [
         PHero(
           children: [
-            Text('Released to you', style: pt(13, c: PC.navySub)),
+            Text(tr.releasedToYou, style: pt(13, c: PC.navySub)),
             Text(
               naira(released),
-              style: pt(28, w: w6, c: PC.page, ls: -.02),
+              style: pt(28, w: w6, c: AppColors.onHero, ls: -.02),
             ),
             Text(
               '${naira(all - released)} still locked',
-              style: pt(13, w: w6, c: PC.mint),
+              style: pt(13, w: w6, c: AppColors.onHero),
             ),
           ],
         ),
@@ -788,7 +789,7 @@ class JobToolScreen extends HookWidget {
         ),
         if (!change.value && open)
           DottedBox(
-            color: PC.dash,
+            color: PC.line2,
             radius: 14,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             onTap: () => change.value = true,
@@ -797,7 +798,7 @@ class JobToolScreen extends HookWidget {
                 const PhosphorIcon(
                   PhosphorIconsBold.plusCircle,
                   size: 20,
-                  color: PC.blue,
+                  color: PC.brand,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -805,12 +806,12 @@ class JobToolScreen extends HookWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Client wants something extra?',
+                        tr.clientWantsSomethingExtra,
                         style: pt(14, w: w6, c: PC.navy),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Send a change request: marble worktop, +₦180,000',
+                        tr.sendAChangeRequestMarbleWorktop,
                         style: pt(12, c: PC.slate),
                       ),
                     ],
@@ -820,7 +821,7 @@ class JobToolScreen extends HookWidget {
             ),
           ),
         Text(
-          'Site photos carry the time and your location, so they can\'t be reused from another job.',
+          tr.sitePhotosCarryTheTimeAnd,
           style: pt(12, c: PC.mute, h: 1.45),
         ),
       ],
@@ -881,13 +882,13 @@ class DeliverToolScreen extends HookWidget {
       children: [
         PHero(
           children: [
-            Text('Zuri Foods paid & locked', style: pt(13, c: PC.navySub)),
+            Text(tr.zuriFoodsPaidLocked, style: pt(13, c: PC.navySub)),
             Text(
               '₦150,000',
-              style: pt(28, w: w6, c: PC.page, ls: -.02),
+              style: pt(28, w: w6, c: AppColors.onHero, ls: -.02),
             ),
             Text(
-              'Revisions used: ${rev.value.clamp(0, 2)} of 2 included',
+              tr.revisionsUsedOf2Included('${rev.value.clamp(0, 2)}'),
               style: pt(13, c: PC.navyText),
             ),
           ],
@@ -900,7 +901,7 @@ class DeliverToolScreen extends HookWidget {
         ),
         if (d == 0 || d == 3)
           Text(
-            'Zuri sees a watermarked preview. Your final files unlock only when you\'re paid.',
+            tr.zuriSeesAWatermarkedPreviewYour,
             style: pt(13, c: PC.slate, h: 1.5),
           ),
         if (d == 1) ...[
@@ -912,7 +913,7 @@ class DeliverToolScreen extends HookWidget {
                 'If they say nothing, you get paid automatically. No chasing.',
           ),
           Text(
-            'What does Zuri do?',
+            tr.whatDoesZuriDo,
             style: pt(15, w: w6, c: PC.navy),
           ),
           PChoices(
@@ -934,7 +935,7 @@ class DeliverToolScreen extends HookWidget {
               ),
               (
                 PhosphorIconsFill.hourglass,
-                PC.blue,
+                PC.navy,
                 'Goes silent',
                 () => del.value = 4,
               ),
@@ -1002,12 +1003,12 @@ class CryptoToolScreen extends HookWidget {
         height: 26,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: last ? PC.mint : PC.navy,
+          color: last ? PC.mint : PC.brandTint,
           shape: BoxShape.circle,
         ),
         child: Text(
           '$n',
-          style: pt(12, w: w7, c: last ? PC.greenInk : PC.page),
+          style: pt(12, w: w7, c: last ? PC.greenInk : PC.brand),
         ),
       ),
       child: Column(
@@ -1052,10 +1053,10 @@ class CryptoToolScreen extends HookWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Accept USDT on my links', style: pt(15, w: w6)),
+                    Text(tr.acceptUsdtOnMyLinks, style: pt(15, w: w6)),
                     const SizedBox(height: 2),
                     Text(
-                      'Buyers abroad can pay with crypto',
+                      tr.buyersAbroadCanPayWithCrypto,
                       style: pt(12, c: PC.slate),
                     ),
                   ],
@@ -1067,7 +1068,7 @@ class CryptoToolScreen extends HookWidget {
           ),
         ),
         Text(
-          'How it works',
+          tr.howItWorks,
           style: pt(15, w: w6, c: PC.navy),
         ),
         Column(
@@ -1080,7 +1081,7 @@ class CryptoToolScreen extends HookWidget {
             ),
             how(
               3,
-              'Naira is held by Cleer',
+              'Naira is held safely',
               'You always get naira. No price swings for you.',
               last: true,
             ),
@@ -1102,18 +1103,18 @@ class CryptoToolScreen extends HookWidget {
                   const PhosphorIcon(
                     PhosphorIconsFill.sealCheck,
                     size: 22,
-                    color: PC.mint,
+                    color: AppColors.onHero,
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Paid & locked',
-                    style: pt(16, w: w6, c: PC.page),
+                    tr.paidLocked,
+                    style: pt(16, w: w6, c: AppColors.onHero),
                   ),
                 ],
               ),
               Text(
                 '₦52,100',
-                style: pt(28, w: w6, c: PC.page, ls: -.02),
+                style: pt(28, w: w6, c: AppColors.onHero, ls: -.02),
               ),
               Text(
                 '35.20 USDT at ₦1,480 · converted by partner. Same rules as any Cleer deal: released when Chioma confirms delivery.',
@@ -1122,7 +1123,7 @@ class CryptoToolScreen extends HookWidget {
             ],
           ),
         Text(
-          'Refunds go back as naira to a bank, or as USDT at that day\'s rate. The amount can differ from what was paid. Cleer never holds crypto.',
+          tr.refundsGoBackAsNairaTo,
           style: pt(12, c: PC.mute, h: 1.5),
         ),
       ],
@@ -1137,7 +1138,7 @@ class CryptoToolScreen extends HookWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                'Turn on USDT first',
+                tr.turnOnUsdtFirst,
                 style: pt(15, w: w6, c: PC.mute),
               ),
             ),
@@ -1233,17 +1234,17 @@ class SplitToolScreen extends HookConsumerWidget {
       title: 'Split payouts',
       children: [
         Text(
-          'When a deal is released, everyone who worked on it is paid straight to their own bank. No more sending transfers one by one.',
+          tr.whenADealIsReleasedEveryone,
           style: pt(14, c: PC.slate, h: 1.5),
         ),
         PHero(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           gap: 4,
           children: [
-            Text('Example deal released', style: pt(13, c: PC.navySub)),
+            Text(tr.exampleDealReleased, style: pt(13, c: PC.navySub)),
             Text(
               naira(d.deal),
-              style: pt(26, w: w6, c: PC.page),
+              style: pt(26, w: w6, c: AppColors.onHero),
             ),
           ],
         ),
@@ -1278,7 +1279,7 @@ class SplitToolScreen extends HookConsumerWidget {
           ],
         ),
         Text(
-          'Tap a person to switch their share on or off. The rest goes to you.',
+          tr.tapAPersonToSwitchTheir,
           style: pt(12, c: PC.mute, h: 1.45),
         ),
       ],
@@ -1318,7 +1319,7 @@ class PlansToolScreen extends HookConsumerWidget {
       title: 'Monthly plans',
       children: [
         Text(
-          'Clients pay at the start of each month. The money is locked and released as you deliver.',
+          tr.clientsPayAtTheStartOf,
           style: pt(14, c: PC.slate, h: 1.5),
         ),
         PHero(
@@ -1329,7 +1330,7 @@ class PlansToolScreen extends HookConsumerWidget {
                 children: [
                   TextSpan(
                     text: naira(p.$2),
-                    style: pt(26, w: w6, c: PC.page, ls: -.02),
+                    style: pt(26, w: w6, c: AppColors.onHero, ls: -.02),
                   ),
                   TextSpan(
                     text: ' / month',
@@ -1339,18 +1340,18 @@ class PlansToolScreen extends HookConsumerWidget {
               ),
             ),
             Text(p.$3, style: pt(13, c: PC.navyText)),
-            const Divider(height: 9, color: AppColors.blue200A20),
+            const Divider(height: 9, color: AppColors.onHeroFaint),
             Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Clients on plan', style: pt(12, c: PC.navySub)),
+                      Text(tr.clientsOnPlan, style: pt(12, c: PC.navySub)),
                       const SizedBox(height: 2),
                       Text(
                         '${p.$4}',
-                        style: pt(18, w: w6, c: PC.page),
+                        style: pt(18, w: w6, c: AppColors.onHero),
                       ),
                     ],
                   ),
@@ -1360,11 +1361,11 @@ class PlansToolScreen extends HookConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Expected this month', style: pt(12, c: PC.navySub)),
+                      Text(tr.expectedThisMonth, style: pt(12, c: PC.navySub)),
                       const SizedBox(height: 2),
                       Text(
                         naira(p.$2 * p.$4),
-                        style: pt(18, w: w6, c: PC.mint),
+                        style: pt(18, w: w6, c: AppColors.onHero),
                       ),
                     ],
                   ),
@@ -1438,11 +1439,11 @@ class DeliveryPricesToolScreen extends HookWidget {
       title: 'Delivery prices',
       children: [
         Text(
-          'Cleer compares couriers for every order and adds the right delivery fee to the payment link.',
+          tr.cleerComparesCouriersForEveryOrder,
           style: pt(14, c: PC.slate, h: 1.5),
         ),
         Text(
-          'From Lekki to',
+          tr.fromLekkiTo,
           style: pt(13, w: w6, c: PC.navy),
         ),
         PPills(
@@ -1537,7 +1538,7 @@ class DeliveryPricesToolScreen extends HookWidget {
           ],
         ),
         Text(
-          'Prices shown are examples until courier partnerships are signed.',
+          tr.pricesShownAreExamplesUntilCourier,
           style: pt(12, c: PC.mute, h: 1.45),
         ),
       ],
@@ -1567,7 +1568,7 @@ class TrackToolScreen extends HookWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Arriving', style: pt(13, c: PC.slate)),
+            Text(tr.arriving, style: pt(13, c: PC.slate)),
             const SizedBox(height: 2),
             Text(
               t >= 3

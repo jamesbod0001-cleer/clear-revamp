@@ -54,7 +54,7 @@ class ChangePaymentMethodButton extends StatelessWidget {
     return FilledButton(
       style: FilledButton.styleFrom(
         backgroundColor: context.color.grayComponent,
-        foregroundColor: context.color.blue700,
+        foregroundColor: AppColors.brandDeep,
         side: BorderSide(color: context.color.outline),
         minimumSize: .zero,
         padding: .fromLTRB(

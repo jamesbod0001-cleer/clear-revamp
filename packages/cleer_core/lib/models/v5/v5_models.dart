@@ -1,4 +1,5 @@
 import '../../config/app_config.dart';
+import '../../config/cleer_rules.dart';
 
 // v5 domain models (plain immutable classes, JSON from AppSync). Export from cleer_core.dart:
 //   export 'models/v5/v5_models.dart';
@@ -24,6 +25,11 @@ class AccountLimit {
   bool allows(double amount) => amount.isFinite && amount > 0 &&
       (tier == KycTier.phone ? (amount * 100).round() < (remaining * 100).round() : (amount * 100).round() <= (remaining * 100).round());
   double get usedFraction => limit == 0 ? 1 : (used / limit).clamp(0, 1);
+  /// The server gives a phone-only account no allowance where ID is required before the first transaction
+  /// (production). Nothing has been used up: the account simply has not been verified yet.
+  bool get idRequired => tier == KycTier.phone && limit <= 0;
+  /// Nothing more can move until the account is verified: it has used its phone-only allowance, or never had one.
+  bool get mustVerifyId => tier == KycTier.phone && used >= limit;
 
   factory AccountLimit.fromJson(Map<String, dynamic> j) => AccountLimit(
         tier: kycTierFrom(j['tier']), limit: _d(j['limit']), used: _d(j['used']), remaining: _d(j['remaining']),
@@ -35,24 +41,34 @@ class TierSpec {
   const TierSpec(this.tier, this.title, this.requirement, this.limit);
   final KycTier tier;
   final String title, requirement;
-  final double limit;
+  /// The shared rule's figure. The account's own level and the next one come from the server (AccountLimit).
+  final num limit;
   static const all = [
-    TierSpec(KycTier.phone, 'Phone verified', 'Up to ₦10,000 total on your account', 10000),
-    TierSpec(KycTier.nin, 'NIN verified', 'Needed to go past ₦10,000 · NIN + selfie', 1000000),
-    TierSpec(KycTier.business, 'Business', 'CAC registration (BN or RC)', 20000000),
+    TierSpec(KycTier.phone, 'Phone verified', 'Phone number confirmed', CleerRules.limitPhone),
+    TierSpec(KycTier.nin, 'NIN verified', 'NIN or BVN + selfie', CleerRules.limitId),
+    TierSpec(KycTier.business, 'Business', 'CAC registration (BN or RC)', CleerRules.limitBusiness),
   ];
 }
 
 enum IdentityStatus { verified, failed, manualReview }
 
 class IdentityResult {
-  const IdentityResult({required this.status, this.reason, this.legalFirstName, this.legalLastName, this.attemptsLeft});
+  const IdentityResult({required this.status, this.reason, this.legalFirstName, this.legalLastName, this.attemptsLeft,
+      this.otherAccountPhone, this.otherAccountSince, this.otherAccountSameNumber = false});
   final IdentityStatus status;
   final String? reason, legalFirstName, legalLastName;
   final int? attemptsLeft;
+  /// Sent only to the holder of an ID that another account is verified with (their selfie matched it): that
+  /// account's number, already masked by the server, when it opened, and whether it is on this same number.
+  final String? otherAccountPhone;
+  final DateTime? otherAccountSince;
+  final bool otherAccountSameNumber;
+  /// The person has been shown to own another account, rather than only told the ID is in use.
+  bool get ownsOtherAccount => otherAccountPhone != null && otherAccountPhone!.isNotEmpty;
   factory IdentityResult.fromJson(Map<String, dynamic> j) => IdentityResult(
         status: switch (j['status']) { 'VERIFIED' => IdentityStatus.verified, 'MANUAL_REVIEW' => IdentityStatus.manualReview, _ => IdentityStatus.failed },
-        reason: j['reason'], legalFirstName: j['legalFirstName'], legalLastName: j['legalLastName'], attemptsLeft: j['attemptsLeft']);
+        reason: j['reason'], legalFirstName: j['legalFirstName'], legalLastName: j['legalLastName'], attemptsLeft: j['attemptsLeft'],
+        otherAccountPhone: j['otherAccountPhone'], otherAccountSince: _dt(j['otherAccountSince']), otherAccountSameNumber: j['otherAccountSameNumber'] == true);
 
   String get reasonText => switch (reason) {
         'UNDERAGE' => 'Cleer is available to people aged 18 or older.',

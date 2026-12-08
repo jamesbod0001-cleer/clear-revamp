@@ -56,7 +56,7 @@ class ChangePasswordScreen extends HookConsumerWidget {
     useListenable(confirmNewPasswordController);
 
     if (state.isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
 
     return AppOfflineBannerWrapper(

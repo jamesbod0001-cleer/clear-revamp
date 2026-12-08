@@ -11,11 +11,16 @@ export async function assertPayable(client: any, a: any, callerId?: string) {
   if (!a || !(a.participants ?? []).includes(callerId)) fail('NOT_FOUND', 'Agreement not found.');
   if (a.senderId !== callerId) fail('FORBIDDEN', 'Only the buyer can fund this agreement.');
   if (a.status !== 'AWAITING_FUNDING') fail('NOT_PAYABLE', 'This agreement is not waiting for payment.');
+  // A rider fee that comes out of delivery money the buyer already paid is never paid into by anyone.
+  if (a.riderFeeSource === 'HELD_DELIVERY') fail('NOT_PAYABLE', 'This rider is paid from the delivery money the buyer already paid. There is nothing to pay.');
   // v7: buyer-created agreements can only be paid after the seller accepts, and within 48h of that.
   if (a.initiatorRole === 'SENDER' && !a.acceptedAt) fail('NOT_ACCEPTED', 'The seller hasn’t accepted yet. You’ll pay once they do.');
   if (a.payBy && Date.parse(a.payBy) <= Date.now()) fail('PAY_EXPIRED', 'The time to pay has passed. Start a new agreement.');
   // Money must have somewhere to go: a named seller with a chosen payout bank (not the invite placeholder).
-  if (!a.recipientId || !a.recipientAccountNumber || !a.recipientBankCode || a.recipientAccountNumber === 'PENDING') fail('NOT_ACCEPTED', 'The seller hasn’t chosen where to be paid yet.');
+  // A rider's fee is the exception: the rider accepts with one tap and adds a bank after delivery, before any payout
+  // (rider-payments acceptRiderFeeOnly). The fee is held until then, so it can be paid in without a bank on file.
+  const riderFee = a.serviceKind === 'RIDER_DELIVERY' && !!a.deliveryShipmentId && !!a.acceptedAt;
+  if (!a.recipientId || (!riderFee && (!a.recipientAccountNumber || !a.recipientBankCode || a.recipientAccountNumber === 'PENDING'))) fail('NOT_ACCEPTED', 'The seller hasn’t chosen where to be paid yet.');
   // Delivery to the buyer's address must be settled first, so the total they review is the total they pay.
   const sellerPicks = !a.paymentLinkId && !a.storefrontListingId && a.disbursementType === 'ONE_TIME' && String(a.category ?? '').toLowerCase() === 'physical_goods';
   if (sellerPicks && !a.deliveryDropoff && (a.deliveryPickup || a.goodsDestination === 'shippedAbroad') && !a.deliveryFeeState && a.deliveryChoice !== 'SELF') {
@@ -44,7 +49,9 @@ export async function assertPayable(client: any, a: any, callerId?: string) {
     // The buyer cannot fix the seller's limit and must not see the seller's figures; the seller is told instead.
     if (!(error instanceof LimitExceededError) || error.userId === callerId) throw error;
     await tellSellerLimitBlocked(client, a, error);
-    fail('SELLER_LIMIT_REACHED', 'The seller cannot take this payment yet. Ask them to raise their Cleer account limit, then try again. No payment was taken.');
+    fail('SELLER_LIMIT_REACHED', error.idRequired
+      ? 'The seller has not verified their ID on Cleer yet. Ask them to verify, then try again. No payment was taken.'
+      : 'The seller cannot take this payment yet. Ask them to raise their Cleer account limit, then try again. No payment was taken.');
   }
 }
 
@@ -55,7 +62,9 @@ async function tellSellerLimitBlocked(client: any, a: any, error: LimitExceededE
     await client.models.Activity.create({
       id, userId: error.userId, type: 'AGREEMENT', entityId: a.id, isRead: false, createdAt: new Date().toISOString(),
       heading: 'A buyer could not pay you',
-      supportingText: error.tier === 'BUSINESS'
+      supportingText: error.idRequired
+        ? 'Verify your NIN or BVN to accept payments. It takes about 2 minutes.'
+        : error.tier === 'BUSINESS'
         ? 'This payment would take your account past its limit. Contact Cleer Support to continue.'
         : `This payment would take your account past its limit. Verify your ${error.tier === 'PHONE' ? 'NIN' : 'business'} to accept it.`,
     });

@@ -53,9 +53,9 @@ test('two verified payments for the last unit can fund only one order', async ()
   assert.equal((await settle(failed)).late, false);
   assert.equal((await settle(successful)).agreement.status, 'IN_PROGRESS');
   assert.equal(db.rows('Listing')[0].stock, 0);
-  // The buyer is made whole, and the shop that took a paid order it could not fill carries the payment fee.
+  // No debts: the payment fee stays out of the refund to the buyer who lost the last unit, and the shop owes nothing.
   const soldOut = refundBreakdown({ paid: 5100, gatewayFee: 100, reason: 'STOCK_UNAVAILABLE' });
-  assert.deepEqual([soldOut.refund, soldOut.feeKept, soldOut.recoverFromSeller], [5100, 0, 100]);
+  assert.deepEqual([soldOut.refund, soldOut.feeKept, soldOut.recoverFromSeller], [5000, 100, 0]);
 });
 
 test('released new orders count units once and never deduct reserved stock again', async () => {

@@ -1,3 +1,4 @@
+import 'package:cleer/ui/common/money_move_gate.dart';
 import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -185,7 +186,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                   ),
                   icon: PhosphorIcon(
                     PhosphorIconsRegular.caretDown,
-                    color: context.color.blue700,
+                    color: AppColors.brandDeep,
                   ),
                 ),
               ),
@@ -234,7 +235,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                   if (isRunning) {
                     return Padding(
                       padding: EdgeInsets.only(top: Dimens.padding.p16),
-                      child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                      child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                     );
                   }
                   return ValueListenableBuilder(
@@ -322,14 +323,17 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                             (isFormValid &&
                                 resolveAccountName.isNotEmpty &&
                                 !resolveAccountCommand.isRunning.value)
-                            ? () => createPayoutDestinationCommand.run(
-                                PayoutDestination(
+                            ? () async {
+                                final account = PayoutDestination(
                                   accountNumber: accountNumberController.text,
                                   bankCode: selectedBank.value!.code,
                                   bankName: selectedBank.value!.name,
                                   accountName: resolveAccountName,
-                                ),
-                              )
+                                );
+                                // A new payout bank is where money will go: a shared phone asks again first.
+                                if (!await confirmMoneyMove(context, ref, reason: tr.moneyCheckBankReason)) return;
+                                createPayoutDestinationCommand.run(account);
+                              }
                             : null,
                         child: Text(l10n.addAccount),
                       );
@@ -346,7 +350,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
               return Positioned.fill(
                 child: Material(
                   color: context.color.background,
-                  child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                 ),
               );
             }
@@ -362,7 +366,7 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                       return Positioned.fill(
                         child: Material(
                           color: context.color.background,
-                          child: Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+                          child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                         ),
                       );
                     }

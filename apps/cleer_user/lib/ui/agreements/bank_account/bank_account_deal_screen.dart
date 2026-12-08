@@ -139,7 +139,7 @@ class _BankAccountDealScreenState extends ConsumerState<BankAccountDealScreen> {
             const Gap(8),
             OutlinedButton(
               onPressed: _looking || _bank?.code == null || _account.text.trim().length != 10 ? null : _lookupAccount,
-              child: _looking ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : Text(l10n.bankDealSelectBankHint),
+              child: _looking ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2)) : Text(l10n.bankDealSelectBankHint),
             ),
             if (_error != null) ...[const Gap(12), Text(_error!, style: TextStyle(color: context.color.error))],
             if (accountName != null) ...[

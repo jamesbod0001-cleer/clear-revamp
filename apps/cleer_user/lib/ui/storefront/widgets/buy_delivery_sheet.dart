@@ -31,7 +31,7 @@ class BuyDeliveryChoice {
 /// Shown before a shop purchase is created: the buyer enters where it is going, sees live courier prices, and sees
 /// the whole payment (item, delivery, payment fee, total) before committing. Returns null if they back out.
 class BuyDeliverySheet extends HookConsumerWidget {
-  const BuyDeliverySheet({super.key, this.listing, this.agreementId, this.shortCode, this.linkId, this.recipientPhone, this.quantity = 1, required this.itemTotal, this.buyerName, this.buyerPhone})
+  const BuyDeliverySheet({super.key, this.listing, this.agreementId, this.shortCode, this.linkId, this.recipientPhone, this.quantity = 1, required this.itemTotal, this.buyerName, this.buyerPhone, this.dropoff, this.feeBearer})
       : assert(listing != null || agreementId != null || shortCode != null || linkId != null || recipientPhone != null);
   /// A payment link with courier delivery: priced before the deal is made.
   final String? linkId;
@@ -45,6 +45,10 @@ class BuyDeliverySheet extends HookConsumerWidget {
   final int quantity;
   final double itemTotal;
   final String? buyerName, buyerPhone;
+  /// The address the buyer already gave while making the deal: prices are for it, and it is not asked for again.
+  final Map<String, dynamic>? dropoff;
+  /// Who pays the payment fee on the deal being made, so the total shown is the one the buyer will pay.
+  final String? feeBearer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -54,12 +58,12 @@ class BuyDeliverySheet extends HookConsumerWidget {
     final picked = useState<CourierQuote?>(null);
     final busy = useState(false);
     final error = useState<String?>(null);
-    final ready = useState(false);
+    final ready = useState(dropoff != null);
     final size = useState('S');
     final parcel = parcelSizes.firstWhere((s) => s.$1 == size.value);
 
     Future<void> seePrices() async {
-      final place = form.currentState?.place;
+      final place = dropoff ?? form.currentState?.place;
       if (place == null) {
         error.value = tr.deliveryFillAddress;
         return;
@@ -98,14 +102,17 @@ class BuyDeliverySheet extends HookConsumerWidget {
         const Gap(12),
         KitChips(children: [
           DlvChip(label: tr.deliveryByCourier, selected: courier.value, onTap: busy.value ? null : () => courier.value = true),
-          DlvChip(label: tr.deliveryArrange, selected: !courier.value, onTap: busy.value ? null : () => courier.value = false),
+          DlvChip(label: dropoff != null ? tr.createCourierLetSeller : tr.deliveryArrange, selected: !courier.value, onTap: busy.value ? null : () => courier.value = false),
         ]),
         const Gap(12),
         // Kept in the tree while hidden so an address already typed is not lost when switching back.
         Offstage(
           offstage: !courier.value,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            DeliveryAddressForm(
+            if (dropoff != null) Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(tr.sdcDeliveringTo([dropoff!['address'], dropoff!['state']].where((x) => x != null && '$x'.isNotEmpty).join(', ')), style: context.typo.titleSmall),
+            ) else DeliveryAddressForm(
               key: form,
               initialName: buyerName,
               initialPhone: buyerPhone,
@@ -139,12 +146,12 @@ class BuyDeliverySheet extends HookConsumerWidget {
             ],
           ]),
         ),
-        if (!courier.value) KitBanner(text: tr.deliveryArrangeNote, tone: KitTone.info),
+        if (!courier.value) KitBanner(text: dropoff != null ? tr.createCourierSellerChooses : tr.deliveryArrangeNote, tone: KitTone.info),
         if (error.value != null) ...[const Gap(8), KitBanner(text: error.value!, tone: KitTone.warn)],
         const Gap(12),
         PaymentBreakdownCard(
-          breakdown: PaymentBreakdown.of(item: itemTotal, delivery: q?.total ?? 0),
-          deliveryNote: courier.value ? null : tr.deliveryArrangeNote,
+          breakdown: PaymentBreakdown.of(item: itemTotal, delivery: q?.total ?? 0, feeBearer: feeBearer),
+          deliveryNote: courier.value ? null : (dropoff != null ? tr.createCourierSellerChooses : tr.deliveryArrangeNote),
         ),
         // For Send funds the seller still confirms the parcel, so the price is not yet final; the size note above says so.
         if (q != null && recipientPhone == null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr.deliveryPriceLocked, style: context.typo.bodySmall)),
@@ -154,7 +161,7 @@ class BuyDeliverySheet extends HookConsumerWidget {
         else
           KitPrimaryButton(
             // Buying from a shop or link goes on to payment; elsewhere the price is added to a deal still being set up.
-            label: listing != null || linkId != null || q == null ? tr.continueToPayment : tr.deliveryUsePrice,
+            label: q == null && dropoff != null ? tr.done : listing != null || linkId != null || q == null ? tr.continueToPayment : tr.deliveryUsePrice,
             onPressed: () => Navigator.pop(context, q == null ? const BuyDeliveryChoice.arrange() : BuyDeliveryChoice.courier(q)),
           ),
         const Gap(12),

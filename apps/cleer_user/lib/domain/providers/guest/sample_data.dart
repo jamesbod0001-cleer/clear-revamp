@@ -63,6 +63,16 @@ abstract final class SampleData {
       status: AgreementStatus.disputed, initiator: guestUser, sender: guestUser, recipient: kemi,
       participants: const ['guest', 's5'], createdAt: _today.subtract(const Duration(days: 7)),
     ),
+    // The guest is the seller here and the buyer's money is held: Home shows it as coming to them, apart from
+    // what they paid. In transit, so neither side has a step to take.
+    Agreement(
+      id: 'a8', shortCode: 'FN18BS', amount: 180000, currency: 'NGN', disbursementType: DisbursementType.oneTime,
+      category: AgreementCategory.physicalGoods, description: 'Standing fan, 18-inch (x4)', initiatorRole: InitiatorRole.recipient,
+      status: AgreementStatus.inProgress, initiator: guestUser, sender: bisi, recipient: guestUser,
+      physicalDeliveryContext: const PhysicalDeliveryContext(status: PhysicalDeliveryContextStatus.inTransit),
+      participants: const ['guest', 's6'], createdAt: _today.subtract(const Duration(days: 1)),
+      expectedReleaseDate: _today.add(const Duration(days: 2)),
+    ),
   ];
 
   static final completedAgreements = <Agreement>[

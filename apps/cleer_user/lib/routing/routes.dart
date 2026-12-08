@@ -12,6 +12,7 @@ import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer/ui/auth/abroad/abroad_signup_screens.dart';
 import 'package:cleer/ui/profile/account_security/widgets/signed_in_devices_screen.dart';
+import 'package:cleer/ui/profile/account_security/widgets/shared_phone_screen.dart';
 import 'package:cleer/ui/policies/policy_screens.dart';
 import 'package:cleer/ui/statements/statement_screens.dart';
 import 'package:cleer/ui/trusted/trusted_person_screens.dart';
@@ -34,7 +35,7 @@ import 'package:cleer/ui/referrals/widgets/referrals_screen.dart';
 import 'package:cleer/ui/security/verify_link/verify_link_screen.dart';
 import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart';
 import 'package:cleer/routing/safe_path.dart';
-import 'package:cleer/ui/storefront/widgets/find_product_bar.dart';
+import 'package:cleer/ui/storefront/voice/ava_session.dart';
 import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart';
 import 'package:cleer/ui/security/scam_shield/scam_shield_screen.dart';
 import 'package:cleer/ui/storefront/widgets/public_storefront_screen.dart';
@@ -299,7 +300,8 @@ class NearbyStorefrontsRoute extends GoRouteData with $NearbyStorefrontsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) => NearbyStorefrontsScreen(
         initialQuery: state.uri.queryParameters['q'],
-        startVoice: state.extra == FindProductBar.voiceExtra,
+        // From the home mic: what Ava worked out. Not in the address, so a reload or a shared link never replays it.
+        ava: state.extra is AvaResult ? state.extra as AvaResult : null,
       );
 }
 
@@ -374,6 +376,7 @@ class VerifyLinkRoute extends GoRouteData with $VerifyLinkRoute {
         TypedGoRoute<PayoutDestinationRoute>(path: 'payout_destination'),
         TypedGoRoute<AccountSecurityRoute>(path: 'account_security'),
         TypedGoRoute<SignedInDevicesRoute>(path: 'devices'),
+        TypedGoRoute<SharedPhoneRoute>(path: 'shared_phone'),
         TypedGoRoute<ManageNotificationsRoute>(path: 'manage_notifications'),
         TypedGoRoute<TermsAndPoliciesRoute>(path: 'terms_and_policies'),
         TypedGoRoute<DataPrivacyRoute>(path: 'data_privacy'),
@@ -556,6 +559,12 @@ class SignedInDevicesRoute extends GoRouteData with $SignedInDevicesRoute {
   const SignedInDevicesRoute();
   @override
   Widget build(BuildContext context, GoRouterState state) => const SignedInDevicesScreen();
+}
+
+class SharedPhoneRoute extends GoRouteData with $SharedPhoneRoute {
+  const SharedPhoneRoute();
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const SharedPhoneScreen();
 }
 
 class ManageNotificationsRoute extends GoRouteData with $ManageNotificationsRoute {

@@ -4,11 +4,11 @@
 const H = 3_600_000;
 
 export const RULES = {
-  limits: { PHONE: 10_000, NIN: 1_000_000, BUSINESS: 20_000_000 },
+  limits: { PHONE: 50_000, NIN: 1_000_000, BUSINESS: 20_000_000 },
   // internationalCardRate: what Flutterwave charges on a card issued outside Nigeria (confirm on the live account).
   // The buyer pays all of it above the normal fee when they choose to pay with a foreign card.
   // Level cashback is a Cleer-paid perk the owner keeps to attract customers (5 Dec 2026); reward-limits.ts fences it.
-  fees: { gatewayRate: 0.02, internationalCardRate: 0.038, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
+  fees: { gatewayRate: 0.02, internationalCardRate: 0.048, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
   inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H },
   disputes: { responseMs: 48 * H, decisionMs: 72 * H },
   payouts: { newBankHoldMs: 24 * H, nameMatchMin: 0.85,
@@ -30,6 +30,10 @@ export const RULES = {
   },
   // After the buyer's own release, the payout waits this long so a mistake can still be reported.
   release: { coolOffMs: 2 * H, extraCheckMs: 24 * H },
+  // A forgotten password can be replaced with only a texted code, so that code is what a scammer asks a buyer for.
+  // Money the buyer releases in this time after a reset is sent when the time is up, not after the usual cool-off.
+  // Nothing else waits: payouts to a seller's own bank carry on (shared/password-reset-guard.ts).
+  security: { passwordResetReleaseWaitMs: 24 * H },
   delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7 },
   // A parcel shipped abroad takes longer to arrive and clear customs than one inside Nigeria.
   international: {
@@ -97,28 +101,26 @@ export type CancelReason =
   | 'ADMIN';               // manual admin refund (admin chooses fee handling)
 
 /**
- * The Flutterwave payment fee is never returned to Cleer. Who carries it:
- *  - buyer's own choice → buyer (refund = paid − fee)
- *  - seller's doing     → Cleer refunds the fee to the buyer and recovers it from the seller's next payout
- *    (cancelled, did not deliver, declined a paid deal, sold an item they no longer had)
- *  - nobody's fault, or the buyer's timing (the seller never answered a pay-first deal; a payment that arrived after
- *    the appointment started or the retainer month ended) → buyer (refund = paid − fee), like the buyer's own cancel
- * Cleer never carries it.
+ * No debts (owner, 8 Dec 2026): nothing is ever carried to a later payout. When a paid deal is cancelled, the payment
+ * fee already spent on the payment, and any courier money already spent, stay out of the refund at that moment,
+ * whoever asked for the cancel and whatever the reason. The buyer gets the rest. The seller owes nothing afterwards.
+ * Cleer never carries either cost. (`feeToBuyer` and `recoverFromSeller` are kept, always false, because the app,
+ * the admin console and stored refund rows read them.)
  */
 export const FEE_POLICY: Record<CancelReason, { feeToBuyer: boolean; recoverFromSeller: boolean; label: string }> = {
   RETAINER_EXPIRED:    { feeToBuyer: false, recoverFromSeller: false, label: 'Retainer month ended' },
   BOOKING_EXPIRED:     { feeToBuyer: false, recoverFromSeller: false, label: 'Appointment already started' },
-  STOCK_UNAVAILABLE:   { feeToBuyer: true,  recoverFromSeller: true,  label: 'Item sold out' },
+  STOCK_UNAVAILABLE:   { feeToBuyer: false, recoverFromSeller: false, label: 'Item sold out' },
   UNPAID:              { feeToBuyer: false, recoverFromSeller: false, label: 'Cancelled before payment' },
   PAY_EXPIRED:         { feeToBuyer: false, recoverFromSeller: false, label: 'Not paid in time' },
   NOT_ACCEPTED:        { feeToBuyer: false, recoverFromSeller: false, label: 'Seller didn’t accept in time' },
   BUYER_BEFORE_ACCEPT: { feeToBuyer: false, recoverFromSeller: false, label: 'You cancelled before the seller accepted' },
-  SELLER_DECLINED:     { feeToBuyer: true,  recoverFromSeller: true,  label: 'Seller declined' },
+  SELLER_DECLINED:     { feeToBuyer: false, recoverFromSeller: false, label: 'Seller declined' },
   MUTUAL:              { feeToBuyer: false, recoverFromSeller: false, label: 'Cancelled by agreement' },
-  SELLER_CANCEL:       { feeToBuyer: true,  recoverFromSeller: true,  label: 'Seller cancelled' },
-  SELLER_NO_DELIVERY:  { feeToBuyer: true,  recoverFromSeller: true,  label: 'Seller didn’t deliver' },
-  DISPUTE_BUYER:       { feeToBuyer: true,  recoverFromSeller: true,  label: 'Dispute decided for the buyer' },
-  PROHIBITED:          { feeToBuyer: true,  recoverFromSeller: true,  label: 'Prohibited item' },
+  SELLER_CANCEL:       { feeToBuyer: false, recoverFromSeller: false, label: 'Seller cancelled' },
+  SELLER_NO_DELIVERY:  { feeToBuyer: false, recoverFromSeller: false, label: 'Seller didn’t deliver' },
+  DISPUTE_BUYER:       { feeToBuyer: false, recoverFromSeller: false, label: 'Dispute decided for the buyer' },
+  PROHIBITED:          { feeToBuyer: false, recoverFromSeller: false, label: 'Prohibited item' },
   ADMIN:               { feeToBuyer: false, recoverFromSeller: false, label: 'Refund by Cleer' },
 };
 
@@ -146,27 +148,25 @@ export function deliverySpentOf(a: DeliveryMoney): number {
 }
 
 /**
- * Refund maths, shared by process-refund, the app preview and the admin console.
- * `deliverySpent` is courier money already used. The buyer does not get it back unless the seller is at fault,
- * and then the seller owes it: Cleer never carries it.
+ * Refund maths, shared by process-refund, the app preview and the admin console. One rule for every reason:
+ * refund = paid − payment fee − courier money already spent − courier charges put on the buyer, never below zero.
+ * `deliverySpent` is courier money already used: it is no longer held, so it cannot be handed back.
  * `feeWaived` is only still set on a deal paid under a retired fee-free promo: no fee was collected from anyone, so
- * none is kept back or paid back, and the buyer gets what they paid.
+ * none is kept back, and the buyer gets what they paid.
+ * `adminFeeToBuyer` / `adminRecover` are accepted and ignored: staff can no longer move the fee onto the seller.
  */
 export function refundBreakdown(p: { paid: number; gatewayFee: number; reason: CancelReason; feeWaived?: boolean | null; adminFeeToBuyer?: boolean | null; adminRecover?: boolean | null; deliverySpent?: number | null; buyerCharges?: number | null; creditedBack?: number | null }) {
   const pol = FEE_POLICY[p.reason];
-  const feeToBuyer = p.reason === 'ADMIN' ? !!p.adminFeeToBuyer : pol.feeToBuyer;
-  const recover = p.reason === 'ADMIN' ? !!p.adminRecover : pol.recoverFromSeller;
   const fee = p.feeWaived ? 0 : Math.max(0, Math.round(p.gatewayFee * 100) / 100);
-  const spent = Math.max(0, kobo2(Number(p.deliverySpent ?? 0)));
-  const deliveryKept = recover ? 0 : spent;
+  const deliveryKept = Math.max(0, kobo2(Number(p.deliverySpent ?? 0)));
   // Courier charges staff already put on the buyer (a second attempt, a return) come out of what goes back to them.
   // `creditedBack` is money already handed back outside a refund: on a deal paid under a retired fee-free promo, what
   // the buyer paid above the deal amount went to their rewards balance. It is not paid back a second time.
   const creditedBack = Math.max(0, kobo2(Number(p.creditedBack ?? 0)));
-  const beforeCharges = Math.max(0, kobo2((feeToBuyer ? p.paid : p.paid - fee) - deliveryKept - creditedBack));
+  const beforeCharges = Math.max(0, kobo2(p.paid - fee - deliveryKept - creditedBack));
   const chargesKept = Math.min(beforeCharges, Math.max(0, kobo2(Number(p.buyerCharges ?? 0))));
   const refund = kobo2(beforeCharges - chargesKept);
-  return { refund, feeKept: feeToBuyer ? 0 : fee, feeToBuyer, deliveryKept, chargesKept, recoverFromSeller: recover ? kobo2(fee + spent) : 0, label: pol.label };
+  return { refund, feeKept: fee, feeToBuyer: false, deliveryKept, chargesKept, recoverFromSeller: 0, label: pol.label };
 }
 
 export const gatewayFeeFor = (amount: number) => Math.round(amount * RULES.fees.gatewayRate * 100) / 100;

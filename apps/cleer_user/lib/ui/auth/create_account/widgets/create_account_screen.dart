@@ -110,7 +110,7 @@ class CreateAccountScreen extends HookConsumerWidget {
         );
 
     if (isLoading) {
-      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.secondary)));
+      return Material(child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     }
     return AuthResponsiveLayout(
       child: SafeArea(

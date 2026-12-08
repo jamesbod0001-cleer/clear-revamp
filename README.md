@@ -14,7 +14,7 @@ docs/HANDOFF.md          what changed in each version, click map, setup checklis
 ```
 
 ## Product rules (single source: `packages/cleer_core/lib/config/cleer_rules.dart` + `amplify/functions/shared/rules.ts`)
-- **Account limits:** ₦10,000 phone-only · ₦1,000,000 NIN or BVN · ₦20,000,000 registered business (CAC).
+- **Account limits:** ₦50,000 phone-only · ₦1,000,000 NIN or BVN · ₦20,000,000 registered business (CAC).
 - **Inspection window after delivery:** 24h standard · 2h perishable · in-person handover releases instantly. Buyer reminders at the half-way point and 1h before release.
 - **Sign-up from abroad:** any of 198 countries, codes by SMS/WhatsApp/email, ₦50 bank-name check, Face ID / fingerprint.
 - **Cancelling:** nobody pays until both sides agree (seller accepts → buyer pays within 48h). After payment: ask the other side (24h) or dispute. Agreed cancels over ₦50k are reviewed.

@@ -1,17 +1,20 @@
 import 'package:cleer/ui/storefront/widgets/product_requests.dart';
 import 'package:cleer/domain/providers/activity/activity_provider.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
+import 'package:cleer/domain/policies/home_deal_summary.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/agreements/state/agreements_state.dart';
 import 'package:cleer/ui/agreements/agreements/view_model/agreements_view_model.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner.dart';
 import 'package:cleer/ui/home/home/view_model/notification_permission_view_model.dart';
 import 'package:cleer/ui/home/home/widgets/activity_bell_button.dart';
 import 'package:cleer/ui/home/home/widgets/escrow_summary_card.dart';
+import 'package:cleer/domain/services/home_privacy.dart';
 import 'package:cleer/ui/home/home/widgets/needs_action_copy.dart';
 import 'package:cleer/ui/home/home/widgets/notification_permission_bottom_sheet.dart';
 import 'package:cleer/ui/home/home/widgets/quick_actions_section.dart';
@@ -51,6 +54,9 @@ class HomeScreen extends HookConsumerWidget {
 
     final guest = ref.watch(guestModeProvider);
     final user = ref.watch(userProfileProvider).value;
+    // "Hide amounts on Home" (Profile → Security → Sharing this phone?): dots until the eye is tapped.
+    final hideAmounts = ref.watch(hideAmountsProvider).value ?? false;
+    final amountsHidden = hideAmounts && !ref.watch(amountsShownProvider);
     final ongoingState = ref.watch(userOngoingAgreementsProvider);
     final needsAction = ref.watch(needsActionAgreementsProvider);
     final awaiting = ref.watch(awaitingOtherPartyAgreementsProvider);
@@ -58,7 +64,10 @@ class HomeScreen extends HookConsumerWidget {
       ref.read(agreementsViewModelProvider.notifier).openWithFilter(filter);
       AgreementsRoute().go(context);
     }
-    final protectedState = ref.watch(currentlyProtectedAmountProvider);
+    // What the user paid and what is held for them as a seller are separate figures: adding them read like a balance.
+    final protectedState = ref.watch(homeDealSummaryProvider);
+    final summary = protectedState.value ?? const HomeDealSummary();
+    final limit = ref.watch(accountLimitProvider).value;
     final activityState = ref.watch(userActivitiesProvider);
     final activities = activityState.value?.items ?? const <Activity>[];
     final eligibility = ref.watch(storefrontEligibilityProvider).value;
@@ -66,11 +75,13 @@ class HomeScreen extends HookConsumerWidget {
     final isLoading = (ongoingState.isLoading && !ongoingState.isReloading) ||
         (protectedState.isLoading && !protectedState.isReloading);
     final isNewUser = !isLoading && (ongoingState.value?.isEmpty ?? true) && completed == 0 && activities.isEmpty;
-    final tier = ref.watch(accountLimitProvider).value?.tier;
+    final tier = limit?.tier;
     final currentLevel = cleerLevelOf(eligibility, tier);
     // No level before the first completed transaction (Bronze needs 1+), so the Home tile stays hidden until then.
     final level = levelSpecs.where((s) => s.level == currentLevel).firstOrNull;
-    final legacyGate = !guest && tier == KycTier.phone && (ref.watch(accountLimitProvider).value?.used ?? 0) >= 10000;
+    // Nothing more can move until the account is verified: either it has used its phone-only allowance, or (where ID
+    // is required before the first transaction) it never had one. The figure is the server's.
+    final legacyGate = !guest && limit != null && limit.mustVerifyId;
     // The real score, or none while it loads or if it can't be read: never a stand-in number.
     final score = eligibility?.trustScore;
     final hour = DateTime.now().hour;
@@ -97,6 +108,7 @@ class HomeScreen extends HookConsumerWidget {
       ref.invalidate(userOngoingAgreementsProvider);
       ref.invalidate(userActivitiesProvider);
       ref.invalidate(storefrontEligibilityProvider);
+      ref.invalidate(accountLimitProvider);
     }
 
     return Scaffold(
@@ -127,11 +139,27 @@ class HomeScreen extends HookConsumerWidget {
                       // Shops the buyer asked on Find a product, while any request is open.
                       const ProductRequestsHomeCard(),
                       if (legacyGate) ...[
-                        const LegacyNinBanner(),
+                        LegacyNinBanner(firstTime: (limit?.idRequired ?? false) && limit?.used == 0),
                         const Gap(20),
                       ],
                       EscrowSummaryCard(
-                        currentlyProtectedAmount: protectedState.value ?? 0,
+                        currentlyProtectedAmount: summary.paidByYou,
+                        paidDealCount: summary.paidDealCount,
+                        comingToYouAmount: summary.comingToYou,
+                        onComingToYouTap: () => openAgreements(OngoingAgreementFilter.receiving),
+                        stageCounts: summary.stages,
+                        onStageTap: (stage) => openAgreements(stage == HomeDealStage.dispute ? OngoingAgreementFilter.disputed : OngoingAgreementFilter.all),
+                        onAllDealsTap: () => openAgreements(OngoingAgreementFilter.all),
+                        // A new account has used none of its limit, so the bar would only add an empty row.
+                        limitUsedFraction: isNewUser ? null : limit?.usedFraction,
+                        // With no allowance yet there is nothing used to show: the line says what to do instead.
+                        limitUsedLabel: limit == null || amountsHidden ? null : limit.idRequired ? tr.verifyIdToStart : tr.limitUsedOf(naira(limit.used), naira(limit.limit)),
+                        amountsHidden: amountsHidden,
+                        onAmountsToggle: hideAmounts ? () => ref.read(amountsShownProvider.notifier).toggle() : null,
+                        // Verifying is what raises a limit, so the bar leads there: ID first, then the business check.
+                        onLimitTap: limit == null || limit.tier == KycTier.business
+                            ? null
+                            : () => limit.tier == KycTier.phone ? VerifyIdentityRoute().push(context) : BusinessVerificationRoute().push(context),
                         trustScore: score,
                         needsActionCount: needsAction.length,
                         awaitingOtherPartyCount: awaiting.length,
@@ -147,8 +175,6 @@ class HomeScreen extends HookConsumerWidget {
                         onLevelTap: () => LevelsRoute().push(context),
                       ),
                       const Gap(20),
-                      const QuickActionsSection(),
-                      const Gap(20),
                       if (needsAction.isNotEmpty) ...[
                         _SectionTitle(
                           title: tr.needsYourActionTitle,
@@ -158,10 +184,12 @@ class HomeScreen extends HookConsumerWidget {
                         ),
                         const Gap(12),
                         _Card(children: [
-                          for (final a in needsAction.take(2)) _AlertRow(agreement: a, me: user?.id),
+                          for (final a in needsAction.take(2)) _AlertRow(agreement: a, me: user?.id, hideAmounts: amountsHidden),
                         ]),
                         const Gap(20),
                       ],
+                      const QuickActionsSection(),
+                      const Gap(20),
                       if (isNewUser) ...[
                         const SetupChecklistCard(),
                         const Gap(12),
@@ -173,7 +201,7 @@ class HomeScreen extends HookConsumerWidget {
                           onAction: () => const ActivityTimelineRoute().push(context),
                         ),
                         const Gap(12),
-                        if (activityState.isLoading && activities.isEmpty) const Center(child: CircularProgressIndicator(color: AppColors.secondary))
+                        if (activityState.isLoading && activities.isEmpty) const Center(child: CircularProgressIndicator(color: AppColors.brandDeep))
                         else if (activityState.hasError) TextButton(onPressed: () => ref.invalidate(userActivitiesProvider), child: Text(tr.retryActivity))
                         else if (activities.isEmpty)
                           const _NoActivity()
@@ -192,7 +220,7 @@ class HomeScreen extends HookConsumerWidget {
                         GestureDetector(
                           onTap: () => const WhereMoneyIsRoute().push(context),
                           child: Text(tr.howItWorks,
-                              style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.blue700)),
+                              style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.brandDeep)),
                         ),
                       ]),
                     ],
@@ -221,7 +249,7 @@ class _Header extends StatelessWidget {
             child: Row(children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: AppColors.primaryBlueLight,
+                backgroundColor: AppColors.primary,
                 child: Text(initials,
                     style: context.typo.bodyMedium.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.secondary)),
               ),
@@ -268,7 +296,7 @@ class _SectionTitle extends StatelessWidget {
         if (action != null)
           GestureDetector(
             onTap: onAction,
-            child: Text(action!, style: context.typo.bodySmall.copyWith(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.blue700)),
+            child: Text(action!, style: context.typo.bodySmall.copyWith(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.brandDeep)),
           ),
       ]);
 }
@@ -294,14 +322,15 @@ class _Card extends StatelessWidget {
 }
 
 class _AlertRow extends StatelessWidget {
-  const _AlertRow({required this.agreement, required this.me});
+  const _AlertRow({required this.agreement, required this.me, this.hideAmounts = false});
   final Agreement agreement;
   final String? me;
+  final bool hideAmounts;
 
   @override
   Widget build(BuildContext context) {
     final a = agreement;
-    final (head, sub) = needsActionCopy(a, me);
+    final (head, sub) = needsActionCopy(a, me, hideAmounts: hideAmounts);
     return InkWell(
       onTap: () => AgreementDetailsRoute(id: a.id!).push(context),
       child: Padding(
@@ -310,7 +339,7 @@ class _AlertRow extends StatelessWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(color: AppColors.infoLight, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(12)),
             child: Center(child: Assets.images.handshake.image(width: 24)),
           ),
           const Gap(12),
@@ -332,8 +361,8 @@ class _AlertRow extends StatelessWidget {
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(15)),
-            child: Text(tr.review, style: context.typo.labelSmall.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
+            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(15)),
+            child: Text(tr.review, style: context.typo.labelSmall.copyWith(color: AppColors.secondary, fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
           ),
         ]),
       ),
@@ -351,7 +380,7 @@ class _ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = activity;
     final (Color bg, Widget icon) = switch (a.type) {
-      ActivityType.agreement => (AppColors.infoLight, Assets.images.handshake.image(width: 22)),
+      ActivityType.agreement => (AppColors.brandTint, Assets.images.handshake.image(width: 22)),
       ActivityType.payment => (AppColors.successLight, const PhosphorIcon(PhosphorIconsDuotone.moneyWavy, size: 20, color: AppColors.success)),
       ActivityType.delivery => (AppColors.amberTint, const PhosphorIcon(PhosphorIconsDuotone.truck, size: 20, color: AppColors.amberText)),
       ActivityType.dispute => (AppColors.errorLight, const PhosphorIcon(PhosphorIconsDuotone.flag, size: 20, color: AppColors.error)),
@@ -406,11 +435,11 @@ class _NoActivity extends StatelessWidget {
           border: Border.all(color: AppColors.border),
         ),
         child: Column(children: [
-          const PhosphorIcon(PhosphorIconsDuotone.clockCounterClockwise, size: 24, color: AppColors.blue400),
+          const PhosphorIcon(PhosphorIconsDuotone.clockCounterClockwise, size: 24, color: AppColors.brandDeep),
           const Gap(4),
           Text(tr.noActivityYet, style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
           const Gap(4),
-          Text('Your first transaction will show up here.',
+          Text(tr.yourFirstTransactionWillShowUpHere,
               textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey600)),
         ]),
       );

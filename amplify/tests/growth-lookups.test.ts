@@ -35,7 +35,9 @@ test('rewards can be withdrawn when the payout account is not among the first ro
   db.seed('User', { ...db.table('User').get('me'), referralBalance: 1500, isPhoneVerified: true, kycTier: 'NIN', accountStatus: 'ACTIVE', legalFirstName: 'Ada', legalLastName: 'Obi' });
   crowd('PayoutDestination', 250, (i) => ({ userId: `u${i}`, accountNumber: String(1000000000 + i), bankCode: '058', accountName: 'Someone Else', bankName: 'Bank' }));
   db.seed('PayoutDestination', { userId: 'me', accountNumber: '0123456789', bankCode: '044', accountName: 'Ada Obi', bankName: 'Access' });
-  assert.match((await call('withdrawReferral')).message, /on its way to Access/);
+  const withdrawn = await call('withdrawReferral');
+  assert.equal(withdrawn.bankName, 'Access');
+  assert.match(withdrawn.message, /sent to your bank account\. ₦\d+ bank transfer charge taken\./);
   assert.equal(flw.transfers.length, 1);
   assert.equal(flw.transfers[0].payment_instruction.recipient.bank.account_number, '0123456789');
 });
@@ -135,6 +137,6 @@ test('a statement lists the buyer\'s payment and the seller\'s payout from the r
   const seller = await call('statement', { month: '2026-11' });
   assert.deepEqual(seller.rows.map((r: any) => [r.title, r.amount]), [['Released to you', 5000]]);
   const buyer = await call('statement', { month: '2026-11' }, 'other');
-  assert.deepEqual(buyer.rows.map((r: any) => [r.title, r.amount, r.fee]), [['Paid to Cleer', -5000, 100]]);
+  assert.deepEqual(buyer.rows.map((r: any) => [r.title, r.amount, r.fee]), [['Paid through Cleer', -5000, 100]]);
   assert.equal((await call('statement', { month: '2026-10' })).rows.length, 0);
 });

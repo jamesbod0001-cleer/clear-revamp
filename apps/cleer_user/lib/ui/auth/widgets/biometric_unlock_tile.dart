@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// Opt-in shown on the Create Password step and in Profile → Security.
 class BiometricUnlockTile extends ConsumerWidget {
@@ -22,7 +23,7 @@ class BiometricUnlockTile extends ConsumerWidget {
       ),
       child: SwitchListTile.adaptive(
         value: enabled && !kIsWeb,
-        activeTrackColor: context.color.green700,
+        activeTrackColor: AppColors.brandDeep,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         secondary: PhosphorIcon(PhosphorIconsDuotone.fingerprint, color: context.color.secondary, size: 24),
         title: Text(tr.unlockWithBiometrics, style: context.typo.titleSmall),

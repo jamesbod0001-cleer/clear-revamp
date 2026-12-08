@@ -288,7 +288,7 @@ class _SplitPayeeEditor extends HookConsumerWidget {
             child: busy.value
                 ? const SizedBox.square(
                     dimension: 18,
-                    child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2),
+                    child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2),
                   )
                 : Text(
                     confirmed ? tr.splitPayoutSave : tr.splitPayoutCheckName,

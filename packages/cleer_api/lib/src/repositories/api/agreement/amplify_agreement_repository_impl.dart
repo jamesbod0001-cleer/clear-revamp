@@ -294,6 +294,7 @@ class AmplifyAgreementRepositoryImpl
           feeBearer: extra['feeBearer'] as String?,
           feeWaived: extra['feeWaived'] == true,
           deliveryFee: (extra['deliveryFee'] as num?)?.toDouble(),
+          deliveryChoice: extra['deliveryChoice'] as String?,
           courierAvailable: extra['courierAvailable'] == true,
           deliveryParcelKg: (extra['deliveryParcelKg'] as num?)?.toDouble(),
           deliveryArea: extra['deliveryArea'] as String?,

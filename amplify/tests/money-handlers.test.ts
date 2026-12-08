@@ -71,18 +71,21 @@ test('a carrier price the seller entered but never shipped with goes back to the
   assert.ok(flw.transfers.every(t => t.payment_instruction.amount.value <= 700), 'the seller never gets the unspent fee');
 });
 
-test('a cancelled deal with a seller-entered carrier price refunds that price in full', async () => {
+test('a cancelled deal with a seller-entered carrier price the seller never used refunds that price, less only the payment fee', async () => {
   const { refundBreakdown, deliverySpentOf } = await import('../functions/shared/rules');
   const a = { amount: 1000, deliveryFee: 300, deliveryFeeState: 'SELLER_SHIPS' };
   assert.equal(deliverySpentOf(a), 0);
   const r = refundBreakdown({ paid: 1000, gatewayFee: 20, reason: 'SELLER_CANCEL', deliverySpent: deliverySpentOf(a) });
-  assert.equal(r.refund, 1000);
+  assert.equal(r.refund, 980, 'paid 1,000 less the 20 payment fee; none of the 300 carrier price is kept');
   assert.equal(r.deliveryKept, 0);
+  assert.equal(r.feeKept, 20);
+  assert.equal(r.recoverFromSeller, 0);
 });
 
-test('two milestones deduct a seller debt once across retries and repeat sweeps', async () => {
+/** Two ₦500 milestones; the first transfer for m1 is refused, then m2 is paid, then m1 is retried. */
+async function twoMilestonesWithOneRefusal(recovery: Record<string, unknown>) {
   const a = seed({ status: 'IN_PROGRESS', disbursementType: 'MILESTONE' });
-  db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 100, status: 'OPEN' });
+  db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 100, ...recovery });
   for (const id of ['m1', 'm2']) db.seed('Milestone', {
     id, agreementId: AGREEMENT_ID, amount: 500, status: 'PROCESSING_RELEASE', releaseEligibleAt: past,
     participants: ['buyer', 'seller'], agreement: async () => ({ data: a }),
@@ -93,28 +96,42 @@ test('two milestones deduct a seller debt once across retries and repeat sweeps'
     return new Response(JSON.stringify({ status: 'success', data: { id: 'trf' } }), { status: 200 });
   } });
   await payouts({}); waitOutRetry(); await payouts({}); await payouts({});
+  return flw;
+}
+
+test('two milestones are paid in full when the seller has an open row from an earlier deal, across retries and repeat sweeps', async () => {
+  const flw = await twoMilestonesWithOneRefusal({ status: 'OPEN' });
+  assert.deepEqual(flw.transfers.map(t => t.payment_instruction.amount.value), [500, 500, 500]);
+  assert.deepEqual(db.rows('FeeRecovery').map((r: any) => [r.id, r.status, r.amount, r.recoveredOnPayoutId]), [['fee1', 'OPEN', 100, undefined]]);
+  assert.equal(db.rows('Payout').filter(p => p.status === 'PENDING').reduce((sum, p) => sum + p.amount, 0), 1000);
+});
+
+test('a deduction one milestone recorded before the rule changed stays on that milestone across retries, and off the other', async () => {
+  const flw = await twoMilestonesWithOneRefusal({ status: 'RECOVERED', recoveredOnAgreementId: AGREEMENT_ID, recoveredOnPayoutId: 'MILESTONE:m1' });
   assert.deepEqual(flw.transfers.map(t => t.payment_instruction.amount.value), [400, 500, 400]);
-  assert.equal(db.rows('FeeRecovery')[0].recoveredOnPayoutId, 'MILESTONE:m1');
+  assert.deepEqual(db.rows('FeeRecovery').map((r: any) => [r.id, r.status, r.amount, r.recoveredOnPayoutId]), [['fee1', 'RECOVERED', 100, 'MILESTONE:m1']]);
   assert.equal(db.rows('Payout').filter(p => p.status === 'PENDING').reduce((sum, p) => sum + p.amount, 0), 900);
 });
 
-test('seller gateway fee uses the agreed amount before recovering older debts', async () => {
-  seed({ feeBearer: 'RECIPIENT' });
-  db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 100, status: 'OPEN' });
-  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
-  await payouts({});
-  assert.equal(flw.transfers[0].payment_instruction.amount.value, 880);
-});
-
-test('fee recovery leaves the minimum payout after the seller gateway fee', async () => {
+test('a seller with an open row from an earlier deal is paid the agreed amount less only their fee share', async () => {
   seed({ feeBearer: 'RECIPIENT' });
   db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 890, status: 'OPEN' });
   const flw = installFlutterwave({ charges: { chg_1: realCharge } });
   await payouts({});
-  // ₦1,000 less the ₦20 seller fee leaves ₦980; ₦880 of the ₦890 debt is taken and ₦100 is always paid out.
-  assert.equal(flw.transfers[0].payment_instruction.amount.value, 100);
-  assert.equal(db.table('FeeRecovery').get('fee1')!.amount, 880);
-  assert.deepEqual(db.rows('FeeRecovery').filter((r: any) => r.status === 'OPEN').map((r: any) => r.amount), [10], 'the rest stays owed');
+  // ₦1,000 less the ₦20 seller fee. Nothing of the ₦890 is taken, and no remainder row is made.
+  assert.equal(flw.transfers.length, 1);
+  assert.equal(flw.transfers[0].payment_instruction.amount.value, 980);
+  assert.deepEqual(db.rows('FeeRecovery').map((r: any) => [r.id, r.status, r.amount, r.recoveredOnPayoutId]), [['fee1', 'OPEN', 890, undefined]]);
+});
+
+test('a deduction this payout recorded before the rule changed comes off after the seller fee share', async () => {
+  seed({ feeBearer: 'RECIPIENT' });
+  db.seed('FeeRecovery', { id: 'fee1', sellerId: 'seller', amount: 100, status: 'RECOVERED', recoveredOnAgreementId: AGREEMENT_ID, recoveredOnPayoutId: `AGREEMENT:${AGREEMENT_ID}` });
+  const flw = installFlutterwave({ charges: { chg_1: realCharge } });
+  await payouts({});
+  // ₦1,000 less the ₦20 seller fee, less the ₦100 already recorded against this payout.
+  assert.equal(flw.transfers[0].payment_instruction.amount.value, 880);
+  assert.deepEqual(db.rows('FeeRecovery').map((r: any) => [r.id, r.status, r.amount]), [['fee1', 'RECOVERED', 100]]);
 });
 
 test('a forged successful transaction pays nothing and holds the agreement', async () => {
@@ -188,17 +205,20 @@ test('a clear refusal can retry under a new reference', async () => {
   assert.notEqual(flw.transfers[0].reference, flw.transfers[1].reference);
 });
 
-test('a buyer-wins refund returns the charge once', async () => {
+test('a buyer-wins refund returns the charge less the payment fee once, and the seller owes nothing', async () => {
   const a = seed({ status: 'DISPUTED' });
   const flw = installFlutterwave({ charges: { chg_1: realCharge } });
   const cancelled = { ...a, status: 'CANCELLED', cancelReason: 'DISPUTE_BUYER' };
   await refunds(stream(a, cancelled), {} as any, () => {});
   await refunds(stream(a, cancelled), {} as any, () => {});
   assert.equal(flw.refunds.length, 1);
-  assert.equal(flw.refunds[0].amount, 1020);
+  assert.equal(flw.refunds[0].amount, 1000, 'charged 1,020 less the 20 payment fee');
+  assert.equal(db.rows('FeeRecovery').length, 0);
+  assert.equal(db.rows('Refund')[0].feeKept, 20);
+  assert.equal(db.rows('Refund')[0].feeRefunded, false);
 });
 
-test('a paid order that sold out gets a full refund once', async () => {
+test('a paid order that sold out is refunded less the payment fee once, and the shop owes nothing', async () => {
   const a = seed({ status: 'AWAITING_FUNDING' });
   const flw = installFlutterwave({ charges: { chg_1: realCharge } });
   const cancelled = { ...a, status: 'CANCELLED', cancelReason: 'STOCK_UNAVAILABLE' };
@@ -206,7 +226,8 @@ test('a paid order that sold out gets a full refund once', async () => {
   await refunds(stream(a, cancelled), {} as any, () => {});
   await refunds(stream(a, cancelled), {} as any, () => {});
   assert.equal(flw.refunds.length, 1);
-  assert.equal(flw.refunds[0].amount, 1020);
+  assert.equal(flw.refunds[0].amount, 1000, 'charged 1,020 less the 20 payment fee');
+  assert.equal(db.rows('FeeRecovery').length, 0);
 });
 
 test('a client cancel with no server reason is reverted, not refunded', async () => {
@@ -259,10 +280,12 @@ test('simultaneous payout sweeps make one provider request and never hold an alr
 test('finance can request a late-payment refund on an already cancelled agreement', async () => {
   const a = seed({ status: 'CANCELLED', cancelReason: 'PAY_EXPIRED' });
   const flw = installFlutterwave({ charges: { chg_1: realCharge } });
-  const requested = { ...a, cancelReason: 'ADMIN', adminFeeToBuyer: true, refundRequestedAt: new Date().toISOString() };
+  // `adminFeeToBuyer` / `adminRecoverFee` are ignored now: staff can no longer hand the fee back or put it on the seller.
+  const requested = { ...a, cancelReason: 'ADMIN', adminFeeToBuyer: true, adminRecoverFee: true, refundRequestedAt: new Date().toISOString() };
   await refunds(stream(a, requested), {} as any, () => {});
   await refunds(stream(a, requested), {} as any, () => {});
-  assert.equal(flw.refunds.length, 1); assert.equal(flw.refunds[0].amount, 1020);
+  assert.equal(flw.refunds.length, 1); assert.equal(flw.refunds[0].amount, 1000, 'charged 1,020 less the 20 payment fee');
+  assert.equal(db.rows('FeeRecovery').length, 0);
 });
 
 function seedCollaborator(id: string, name: string, number: string) {
@@ -460,7 +483,10 @@ test('courier charges kept from the buyer are not handed back when the payout is
   assert.equal(flw.refunds.length, 0, 'the 500 owed to the buyer was kept against the 1,500 they owe');
   assert.deepEqual(flw.transfers.map(t => t.payment_instruction.amount.value), [500]);
   assert.equal(db.table('Agreement').get(AGREEMENT_ID)!.deliveryChargesTaken, 1500);
-  assert.deepEqual(db.rows('FeeRecovery').map(r => [r.id, r.amount]), [[`DCB-${AGREEMENT_ID}`, 1000]]);
+  // No debts: the 1,000 the deal could not cover is not carried to a later payout. Staff are told once, across both sweeps.
+  assert.equal(db.rows('FeeRecovery').length, 0);
+  assert.deepEqual(db.rows('ExceptionCase').filter(c => c.kind === 'FEE_RECOVERY').map(c => [c.id, c.status, c.userId, c.agreementId, c.summary]),
+    [[`DCB-${AGREEMENT_ID}`, 'OPEN', 'buyer', AGREEMENT_ID, 'Courier charge of ₦1,000 on the buyer was not covered by this deal']]);
 });
 
 test('a buyer refund that could not be reserved is retried for the same amount, charges kept once', async () => {

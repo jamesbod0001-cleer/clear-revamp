@@ -8,6 +8,7 @@ import { moveAgreement } from './agreement-state';
 import { updateAgreementIf } from './conditional-update';
 import { listAll } from './list-all';
 import { finalizeCancel } from './cancel';
+import { HELD_DELIVERY, heldFeeBacked, heldForRider, paidFromHeld, releaseHeldDelivery } from './held-rider-fee';
 
 export const externalRiderId = (phone: string) => `rider-${createHash('sha256').update(phone).digest('hex')}`;
 export const riderFeeId = (shipmentId: string) => `ride-fee-${shipmentId}`;
@@ -28,14 +29,16 @@ export async function riderPayee(client: any, phone: string, registeredId?: stri
   return r.data.id as string;
 }
 /** The requester alone accepts and funds this separate service escrow. Never deduct from item principal. */
-export async function createRiderFee(client: any, parent: any, shipment: any, payerId: string, amount: number, accepted: boolean, payeeId: string) {
+export async function createRiderFee(client: any, parent: any, shipment: any, payerId: string, amount: number, accepted: boolean, payeeId: string, opts: { fromHeld?: boolean } = {}) {
   if (!(parent.participants ?? []).includes(payerId)) fail('FORBIDDEN');
+  // Paid from the buyer's delivery money: only the seller of that deal, and never more than is held.
+  if (opts.fromHeld && (parent.recipientId !== payerId || moneyKobo(amount) > moneyKobo(heldForRider(parent)))) fail('RIDER_FEE_OVER_HELD', 'The rider’s fee can’t be more than the delivery money the buyer paid.');
   if (accepted !== true || moneyKobo(amount) < 10000 || amount >= parent.amount + 1_000_000) fail('FEE_ACCEPTANCE_REQUIRED', 'Accept the delivery fee (minimum ₦100).');
-  if (payerId === payeeId) fail('SELF_PAYMENT');
+  if (payerId === payeeId) fail('SELF_PAYMENT', 'You can’t be the rider on your own delivery. Enter the rider’s own phone number.');
   const id = riderFeeId(shipment.id), old = await client.models.Agreement.get({ id });
   if (old.errors?.length) fail('LOOKUP_FAILED');
   if (old.data) {
-    if (old.data.senderId !== payerId || old.data.amount !== amount || old.data.recipientId !== payeeId) fail('FEE_CONFLICT');
+    if (old.data.senderId !== payerId || old.data.amount !== amount || old.data.recipientId !== payeeId || (old.data.riderFeeSource === HELD_DELIVERY) !== !!opts.fromHeld) fail('FEE_CONFLICT');
     return old.data;
   }
   const r = await client.models.Agreement.create({ id, shortCode: `RIDE-${shipment.riderRef}`, amount, currency: 'NGN',
@@ -45,6 +48,7 @@ export async function createRiderFee(client: any, parent: any, shipment: any, pa
     recipientAccountNumber: 'PENDING', recipientBankCode: 'PENDING', feeBearer: 'SENDER',
     status: 'AWAITING_RECIPIENT', acceptBy: new Date(Date.now() + 48 * 3600000).toISOString(),
     deliveryMethod: 'DIGITAL', linkLocked: true, linkSingleUse: true, lastUpdatedBy: payerId,
+    ...(opts.fromHeld ? { riderFeeSource: HELD_DELIVERY } : {}),
   });
   if (r.errors?.length || !r.data) fail('FEE_CREATE_FAILED');
   return r.data;
@@ -61,11 +65,19 @@ export async function acceptRiderFeeOnly(client: any, shipment: any) {
   if (fee.acceptedAt) return fee;
   if (fee.status !== 'AWAITING_RECIPIENT') fail('FEE_LOCKED');
   const now = new Date().toISOString();
+  // Paid from the buyer's delivery money: there is nothing for anyone to pay in, so accepting secures it at once.
+  if (paidFromHeld(fee)) {
+    const parent = (await client.models.Agreement.get({ id: fee.deliveryParentAgreementId })).data;
+    if (!heldFeeBacked(parent, fee)) fail('FEE_LOCKED', 'The delivery money for this job is no longer held. Ask the seller to check the deal.');
+    if (!await moveAgreement(client, fee, 'FUNDED', { acceptedAt: now }, shipment.riderUserId)) fail('CHANGED');
+    return { ...fee, status: 'FUNDED', acceptedAt: now };
+  }
   if (!await moveAgreement(client, fee, 'AWAITING_FUNDING', { acceptedAt: now, payBy: new Date(Date.now()+48*3600000).toISOString() }, shipment.riderUserId)) fail('CHANGED');
   return { ...fee, status: 'AWAITING_FUNDING', acceptedAt: now };
 }
 /** Fee states in which the rider may still add (or, before payment, set) the bank the fee is paid to. */
-export const BANK_OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'];
+// PROCESSING_RELEASE is here for a fee that reached payout before the rider added a bank: it waits on hold for one.
+export const BANK_OPEN = ['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE'];
 export const needsRiderBank = (fee: any) => !!fee && fee.serviceKind === 'RIDER_DELIVERY' && !/^\d{10}$/.test(fee.recipientAccountNumber ?? '');
 /**
  * Points the fee at a verified bank account of the rider's own. Before acceptance this also accepts the fee (the old
@@ -80,10 +92,17 @@ export async function setRiderFeeBank(client: any, shipment: any, payeeId: strin
   if (!needsRiderBank(fee) || !BANK_OPEN.includes(fee.status)) fail('PAYEE_LOCKED');
   if (fee.status === 'AWAITING_RECIPIENT') {
     const now = new Date().toISOString();
-    if (!await moveAgreement(client, fee, 'AWAITING_FUNDING', { acceptedAt: now, payBy: new Date(Date.now()+48*3600000).toISOString(), recipientAccountNumber: accountNumber, recipientBankCode: bankCode }, payeeId)) fail('CHANGED');
-    return { ...fee, status: 'AWAITING_FUNDING', acceptedAt: now, recipientAccountNumber: accountNumber, recipientBankCode: bankCode };
+    // Paid from the buyer's delivery money: accepting with a bank secures it at once, as accepting without one does.
+    const held = paidFromHeld(fee);
+    if (held && !heldFeeBacked((await client.models.Agreement.get({ id: fee.deliveryParentAgreementId })).data, fee)) fail('FEE_LOCKED', 'The delivery money for this job is no longer held. Ask the seller to check the deal.');
+    const to = held ? 'FUNDED' : 'AWAITING_FUNDING';
+    if (!await moveAgreement(client, fee, to, { acceptedAt: now, ...(held ? {} : { payBy: new Date(Date.now()+48*3600000).toISOString() }), recipientAccountNumber: accountNumber, recipientBankCode: bankCode }, payeeId)) fail('CHANGED');
+    return { ...fee, status: to, acceptedAt: now, recipientAccountNumber: accountNumber, recipientBankCode: bankCode };
   }
-  const ok = await updateAgreementIf(client, { id: fee.id, recipientAccountNumber: accountNumber, recipientBankCode: bankCode, lastUpdatedBy: payeeId },
+  // A fee held only because it had no account to be sent to is freed by the account arriving. Any other hold stays.
+  const freed = fee.status === 'PROCESSING_RELEASE' && fee.payoutHold === true && fee.payoutHoldReason === 'PAYOUT_FAILED'
+    ? { payoutHold: false, payoutHoldReason: null } : {};
+  const ok = await updateAgreementIf(client, { id: fee.id, recipientAccountNumber: accountNumber, recipientBankCode: bankCode, ...freed, lastUpdatedBy: payeeId },
     { recipientAccountNumber: { eq: fee.recipientAccountNumber ?? 'PENDING' }, status: { eq: fee.status } });
   if (!ok) fail('CHANGED');
   return { ...fee, recipientAccountNumber: accountNumber, recipientBankCode: bankCode };
@@ -93,6 +112,8 @@ export async function riderFeeFunded(client: any, shipment: any) {
   const r = await client.models.Agreement.get({ id: shipment.riderFeeAgreementId });
   if (r.errors?.length) fail('LOOKUP_FAILED');
   const a = r.data;
+  // Paid from the buyer's delivery money: the item deal must still hold that money (or have set it aside for this fee).
+  if (paidFromHeld(a) && !heldFeeBacked((await client.models.Agreement.get({ id: shipment.agreementId })).data, a)) return false;
   return !!a && a.serviceKind === 'RIDER_DELIVERY' && a.deliveryShipmentId === shipment.id && a.deliveryParentAgreementId === shipment.agreementId && a.senderId === shipment.orderedById && a.recipientId === shipment.riderUserId && !!a.acceptedAt && FUNDED.includes(a.status) && !a.autoReleaseBlocked && !a.payoutHold;
 }
 /**
@@ -108,6 +129,9 @@ export async function endRiderFee(client: any, shipment: any, actor: string, pic
   if (['CANCELLED', 'REJECTED'].includes(fee.status)) return 'ENDED';
   if (UNPAID_FEE.includes(fee.status)) { await finalizeCancel(client, fee, 'UNPAID', actor); return 'CANCELLED'; }
   if (pickedUp || !['FUNDED', 'IN_PROGRESS'].includes(fee.status)) fail('MUST_DISPUTE', 'The rider has already picked up. Report a problem on the rider fee instead.');
+  // Paid from the buyer's delivery money: nobody paid into this fee, so there is nothing to refund. The money simply
+  // stays with the item deal, unspent, and goes back to the buyer when that deal ends.
+  if (paidFromHeld(fee)) { await finalizeCancel(client, fee, 'UNPAID', actor); await releaseHeldDelivery(client, fee); return 'CANCELLED'; }
   await finalizeCancel(client, fee, 'MUTUAL', actor);
   return 'REFUNDED';
 }

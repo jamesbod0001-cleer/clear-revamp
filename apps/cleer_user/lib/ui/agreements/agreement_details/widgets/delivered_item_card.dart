@@ -215,7 +215,7 @@ class DeliveredItemCard extends HookConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                     decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.surfaceSoft))),
                     child: Row(children: [
-                      PhosphorIcon(lt.$1, size: 18, color: AppColors.blue700),
+                      PhosphorIcon(lt.$1, size: 18, color: AppColors.brandDeep),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -234,7 +234,7 @@ class DeliveredItemCard extends HookConsumerWidget {
         ],
         const SizedBox(height: 12),
         if (releasing)
-          const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: CircularProgressIndicator(color: AppColors.secondary)))
+          const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)))
         else
           Row(children: [
             Expanded(
@@ -257,8 +257,8 @@ class DeliveredItemCard extends HookConsumerWidget {
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   backgroundColor: urgent ? AppColors.error : Colors.transparent,
-                  foregroundColor: urgent ? Colors.white : AppColors.blue700,
-                  side: BorderSide(color: urgent ? AppColors.error : AppColors.blue700),
+                  foregroundColor: urgent ? Colors.white : AppColors.brandDeep,
+                  side: BorderSide(color: urgent ? AppColors.error : AppColors.brandDeep),
                   minimumSize: const Size(0, 46),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -295,7 +295,7 @@ class DeliveredItemCard extends HookConsumerWidget {
   static Widget _chip(String label, {required bool sent}) => Container(
         height: 20,
         padding: const EdgeInsets.symmetric(horizontal: 7),
-        decoration: BoxDecoration(color: sent ? AppColors.grayComponent : AppColors.infoLight, borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: sent ? AppColors.grayComponent : AppColors.brandTint, borderRadius: BorderRadius.circular(10)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           PhosphorIcon(sent ? PhosphorIconsBold.check : PhosphorIconsBold.clock,
               size: 11, color: sent ? AppColors.grey600 : AppColors.blue800),

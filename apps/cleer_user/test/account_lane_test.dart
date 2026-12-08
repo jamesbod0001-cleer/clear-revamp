@@ -272,7 +272,9 @@ void main() {
         GoRoute(path: '/create_account', builder: (_, _) => const Text('create account')),
       ],
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // Still checking: the opening screen as designed, with nothing to act on.
+    expect(find.text(tr.splashTagline), findsOneWidget);
+    expect(find.text(tr.tryAgain), findsNothing);
     auth.fail();
     await settle(tester);
     expect(find.text('onboarding'), findsNothing);

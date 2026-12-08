@@ -6,7 +6,7 @@ enum KycTierRule { phone, id, business }
 
 abstract final class CleerRules {
   // Account limits (₦, lifetime per account)
-  static const int limitPhone = 10000;
+  static const int limitPhone = 50000;
   static const int limitId = 1000000;
   static const int limitBusiness = 20000000;
   static int limitFor(KycTierRule t) => switch (t) {
@@ -18,7 +18,7 @@ abstract final class CleerRules {
   // Fees
   static const double gatewayFeeRate = 0.02;
   /// A card issued outside Nigeria: the buyer pays everything above [gatewayFeeRate] (rules.ts fees.internationalCardRate).
-  static const double internationalCardRate = 0.038;
+  static const double internationalCardRate = 0.048;
 
   // Parcels shipped abroad (rules.ts RULES.international)
   static const int internationalDeliveryDays = 21;
@@ -77,6 +77,18 @@ abstract final class CleerRules {
   static const Duration extraCheckTime = Duration(hours: 24);
   static const Duration courierQuoteHold = Duration(minutes: 30);
   static const int riderLinkDays = 7;
+
+  // Sign-up codes
+  // A Nigerian line with Do Not Disturb switched on can drop texts from businesses. Every network takes requests on
+  // the regulator's shortcode. The keyword that lets all messages through is the regulator's below unless the
+  // network has its own (config/nigerian_networks.dart).
+  static const String dndShortcode = '2442';
+  static const String dndAllowKeyword = 'ALLOW';
+
+  // Security
+  // Money a buyer releases in this time after replacing a forgotten password is sent once the time is up.
+  // Mirror of RULES.security.passwordResetReleaseWaitMs (amplify/functions/shared/rules.ts).
+  static const Duration passwordResetReleaseWait = Duration(hours: 24);
 
   // Growth
   static const int referralReward = 1000;

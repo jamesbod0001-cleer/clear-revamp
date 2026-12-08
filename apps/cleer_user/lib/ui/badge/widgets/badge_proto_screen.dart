@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 class _Theme {
   const _Theme(this.bg, this.fg, this.sub, this.accent, this.ring, this.glow, this.pillBg, this.pillFg, this.stepBg, this.stepFg, this.footBg);
@@ -19,7 +20,7 @@ class _Theme {
 
 const _themes = {
   'navy': _Theme(AppColors.secondary, AppColors.background, AppColors.blue300, AppColors.primary, AppColors.primaryA45, AppColors.primaryBlueA28, AppColors.primary, AppColors.green1000, AppColors.primaryA16, AppColors.green400, AppColors.backgroundA08),
-  'green': _Theme(AppColors.primary, AppColors.green1000, AppColors.green900, AppColors.secondary, AppColors.secondaryA35, AppColors.backgroundA45, AppColors.secondary, AppColors.background, AppColors.secondary, AppColors.primary, AppColors.secondaryA08),
+  'green': _Theme(AppColors.green500, AppColors.green1000, AppColors.green900, AppColors.secondary, AppColors.secondaryA35, AppColors.backgroundA45, AppColors.secondary, AppColors.background, AppColors.secondary, AppColors.primary, AppColors.secondaryA08),
   'light': _Theme(AppColors.white, AppColors.secondary, AppColors.grey600, AppColors.green700, AppColors.primaryBlueLight, AppColors.primaryBlueA18, AppColors.secondary, AppColors.background, AppColors.infoLight, AppColors.secondary, AppColors.surfaceMuted),
 };
 
@@ -75,7 +76,7 @@ class BadgeProtoScreen extends HookWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 11, color: t.pillFg),
             const SizedBox(width: 5),
-            Text('Pay safely with Cleer', style: pt(11, w: w6, c: t.pillFg)),
+            Text(tr.paySafelyWithCleer, style: pt(11, w: w6, c: t.pillFg)),
           ]),
         );
     const shadow = [BoxShadow(color: AppColors.secondaryA55, blurRadius: 34, spreadRadius: -18, offset: Offset(0, 16))];
@@ -90,7 +91,7 @@ class BadgeProtoScreen extends HookWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
               child: Column(children: [
-                Text('BUY WITH CONFIDENCE', style: pt(9, w: w6, c: t.sub, ls: .14)),
+                Text(tr.badgeBuyWithConfidence, style: pt(9, w: w6, c: t.sub, ls: .14)),
                 const SizedBox(height: 10),
                 Container(
                   width: 56,
@@ -105,11 +106,11 @@ class BadgeProtoScreen extends HookWidget {
                   const SizedBox(width: 5),
                   PhosphorIcon(PhosphorIconsFill.sealCheck, size: 15, color: t.accent),
                 ]),
-                if (showTrust.value) ...[const SizedBox(height: 8), Text('Trust $trust · $completed completed · 0 disputes', style: pt(11, c: t.sub))],
+                if (showTrust.value) ...[const SizedBox(height: 8), Text(tr.trustCompleted0Disputes('$trust', '$completed'), style: pt(11, c: t.sub))],
                 const SizedBox(height: 8),
                 pill(),
                 const SizedBox(height: 10),
-                for (final (i, s) in ['You pay Cleer', 'I ship your order', 'You check it, then release'].indexed)
+                for (final (i, s) in ['You pay through Cleer', 'I ship your order', 'You check it, then release'].indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
                     child: Row(children: [
@@ -127,7 +128,7 @@ class BadgeProtoScreen extends HookWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Scan or visit', style: pt(10, c: t.sub)),
+                        Text(tr.badgeScanOrVisit, style: pt(10, c: t.sub)),
                         const SizedBox(height: 1),
                         Text(link, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(12, w: w6, c: t.fg)),
                       ]),
@@ -149,9 +150,9 @@ class BadgeProtoScreen extends HookWidget {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 40, color: t.accent),
               const SizedBox(height: 4),
-              Text('Paid via\nCleer', textAlign: TextAlign.center, style: pt(17, w: w6, c: t.fg, h: 1.05)),
+              Text(tr.paidViaCleer, textAlign: TextAlign.center, style: pt(17, w: w6, c: t.fg, h: 1.05)),
               const SizedBox(height: 4),
-              Text('ESCROW PROTECTED', style: pt(10, w: w6, c: t.sub, ls: .08)),
+              Text(tr.escrowProtected, style: pt(10, w: w6, c: t.sub, ls: .08)),
             ]),
           ),
         );
@@ -176,14 +177,14 @@ class BadgeProtoScreen extends HookWidget {
                         const SizedBox(width: 4),
                         PhosphorIcon(PhosphorIconsFill.sealCheck, size: 13, color: t.accent),
                       ]),
-                      if (showTrust.value) Text('Trust $trust · $completed completed', style: pt(10, c: t.sub)),
+                      if (showTrust.value) Text(tr.trustedBy('$trust', '$completed'), style: pt(10, c: t.sub)),
                     ]),
                   ),
                 ]),
                 const SizedBox(height: 16),
-                Text('Your money is safe until your order arrives.', style: pt(24, w: w6, c: t.fg, h: 1.1, ls: -.02)),
+                Text(tr.yourMoneyIsSafeUntilYour, style: pt(24, w: w6, c: t.fg, h: 1.1, ls: -.02)),
                 const SizedBox(height: 10),
-                Text('Pay Cleer. I only get paid after you confirm delivery.', style: pt(11, c: t.sub, h: 1.4)),
+                Text(tr.payThroughCleerIOnlyGet, style: pt(11, c: t.sub, h: 1.4)),
                 const Spacer(),
                 Row(children: [pill(), const Spacer(), Flexible(child: Text(link, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(11, w: w6, c: t.fg)))]),
               ]),
@@ -197,12 +198,12 @@ class BadgeProtoScreen extends HookWidget {
               padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
               child: ProtoCard(
                 radius: 14,
-                border: bio.value == i ? PP.navy : PP.line,
+                border: bio.value == i ? PP.brand : PP.line,
                 borderWidth: 2,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 onTap: () => bio.value = i,
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Padding(padding: const EdgeInsets.only(top: 1), child: PhosphorIcon(bio.value == i ? PhosphorIconsFill.radioButton : PhosphorIconsRegular.circle, size: 18, color: PP.navy)),
+                  Padding(padding: const EdgeInsets.only(top: 1), child: PhosphorIcon(bio.value == i ? PhosphorIconsFill.radioButton : PhosphorIconsRegular.circle, size: 18, color: bio.value == i ? PP.brand : PP.grey2)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -237,9 +238,9 @@ class BadgeProtoScreen extends HookWidget {
                       boxShadow: fmt.value == k ? const [BoxShadow(color: AppColors.blackA08, blurRadius: 2, offset: Offset(0, 1))] : null,
                     ),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      PhosphorIcon(icon, size: 12, color: fmt.value == k ? PP.navy : PP.grey),
+                      PhosphorIcon(icon, size: 12, color: fmt.value == k ? PP.brand : PP.grey),
                       const SizedBox(width: 5),
-                      Text(label, style: pt(12, w: w6, c: fmt.value == k ? PP.navy : PP.grey)),
+                      Text(label, style: pt(12, w: w6, c: fmt.value == k ? PP.brand : PP.grey)),
                     ]),
                   ),
                 ),
@@ -261,7 +262,7 @@ class BadgeProtoScreen extends HookWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Row(children: [
-                  Expanded(child: Text('Colour', style: pt(14, w: w6, c: PP.ink))),
+                  Expanded(child: Text(tr.badgeColour, style: pt(14, w: w6, c: PP.ink))),
                   for (final k in _themes.keys)
                     Padding(
                       padding: const EdgeInsets.only(left: 8),
@@ -273,7 +274,7 @@ class BadgeProtoScreen extends HookWidget {
                           decoration: BoxDecoration(
                             color: _themes[k]!.bg,
                             shape: BoxShape.circle,
-                            boxShadow: [BoxShadow(color: themeKey.value == k ? PP.navy : AppColors.outline, spreadRadius: themeKey.value == k ? 4 : 3), const BoxShadow(color: Colors.white, spreadRadius: 2)],
+                            boxShadow: [BoxShadow(color: themeKey.value == k ? PP.brand : AppColors.outline, spreadRadius: themeKey.value == k ? 4 : 3), const BoxShadow(color: Colors.white, spreadRadius: 2)],
                           ),
                         ),
                       ),
@@ -289,9 +290,9 @@ class BadgeProtoScreen extends HookWidget {
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Show trust score', style: pt(14, w: w6, c: PP.ink)),
+                        Text(tr.badgeShowTrust, style: pt(14, w: w6, c: PP.ink)),
                         const SizedBox(height: 1),
-                        Text('Trust $trust · $completed completed transactions', style: pt(12, c: PP.grey)),
+                        Text(tr.trustCompletedTransactions('$trust', '$completed'), style: pt(12, c: PP.grey)),
                       ]),
                     ),
                     AnimatedContainer(
@@ -309,7 +310,7 @@ class BadgeProtoScreen extends HookWidget {
             ]),
           ),
         Column(children: [
-          ProtoButton(primary.$2, icon: primary.$1, onTap: () async {
+          ProtoButton(primary.$2, icon: primary.$1, bg: PP.mint, fg: PP.navy, onTap: () async {
             if (fmt.value == 'bio') {
               await Clipboard.setData(ClipboardData(text: bios[bio.value].$2));
               if (context.mounted) say(context, primary.$3);
@@ -350,7 +351,7 @@ class BadgeProtoScreen extends HookWidget {
             ]),
           ),
         ),
-        Text('Badge stats from the last 30 days', textAlign: TextAlign.center, style: pt(12, c: PP.grey2)),
+        Text(tr.badgeStatsFromTheLast30, textAlign: TextAlign.center, style: pt(12, c: PP.grey2)),
       ],
     );
   }

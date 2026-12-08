@@ -4,6 +4,7 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 class MenuDescriptionTile extends StatelessWidget {
   const MenuDescriptionTile({
@@ -34,7 +35,7 @@ class MenuDescriptionTile extends StatelessWidget {
           onTap: onTap,
           child: Row(
             children: [
-              PhosphorIcon(icon, color: context.color.blue700),
+              PhosphorIcon(icon, color: AppColors.brandDeep),
               Gap(Dimens.spacing.sp12),
               Expanded(
                 child: Column(
@@ -60,7 +61,7 @@ class MenuDescriptionTile extends StatelessWidget {
               Gap(Dimens.spacing.sp8),
               PhosphorIcon(
                 PhosphorIconsRegular.caretRight,
-                color: context.color.blue700,
+                color: AppColors.brandDeep,
               ),
             ],
           ),

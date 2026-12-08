@@ -3,6 +3,7 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
 /// Back arrow, "Step n of total" and a full-width segmented progress bar.
 class SignupStepHeader extends StatelessWidget {
@@ -32,7 +33,7 @@ class SignupStepHeader extends StatelessWidget {
                     duration: const Duration(milliseconds: 300),
                     height: 3,
                     decoration: BoxDecoration(
-                      color: i <= step ? context.color.secondary : context.color.outline,
+                      color: i <= step ? AppColors.brandDeep : context.color.outline,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),

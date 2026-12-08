@@ -2,6 +2,8 @@ import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer_core/models/auth_identity/auth_identity.dart';
+import 'package:cleer/ui/common/voice_reply.dart';
+import 'package:cleer/ui/storefront/voice/ava_session.dart';
 import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart';
 import 'package:cleer/ui/storefront/widgets/ng_places.dart';
 import 'package:cleer/ui/storefront/widgets/product_requests.dart';
@@ -36,7 +38,11 @@ class _NearbyAuth extends AuthUseCase {
 }
 
 class _NearbyRepository extends Fake implements GrowthRepository {
-  _NearbyRepository({this.empty = false, this.external = false, this.requests = const []});
+  _NearbyRepository({this.empty = false, this.external = false, this.requests = const [], this.found});
+
+  /// What Ava's shop check answers. When set, the outside shop is one she can check online.
+  final Map<String, dynamic>? found;
+  Map<String, dynamic>? shopCheck;
 
   final bool empty;
   final bool external;
@@ -65,6 +71,10 @@ class _NearbyRepository extends Fake implements GrowthRepository {
       }
       return const Success({});
     }
+    if (action == 'shopProducts') {
+      shopCheck = payload;
+      return Success({'found': found ?? const {}, 'checked': payload['shops']});
+    }
     actionCalled = action;
     return publicLookup('nearbyStorefronts', payload);
   }
@@ -77,12 +87,13 @@ class _NearbyRepository extends Fake implements GrowthRepository {
     expect(kind, 'nearbyStorefronts');
     query = params;
     if (external) {
-      return const Success({
+      return Success({
         'searchTerm': 'iphone 13',
         'radiusKm': null,
         'sellers': [],
         'businesses': [
           {
+            if (found != null) ...{'id': 'ChIJoutsideshop1', 'online': true},
             'name': 'Outside phone shop',
             'address': 'Lagos, Nigeria',
             'mapUrl': 'https://www.google.com/maps/dir/?api=1',
@@ -154,6 +165,7 @@ Future<void> _open(WidgetTester tester, _NearbyRepository repository, {bool sign
     );
 
 void main() {
+  avaTests();
   testWidgets('Find a product shows a protected Cleer result first', (tester) async {
     final repository = _NearbyRepository();
     await _open(tester, repository);
@@ -313,6 +325,66 @@ void main() {
     expect(find.text('Asked · ask again'), findsOneWidget);
   });
 
+  testWidgets('Ava checks an outside shop’s own site and shows the exact product, its price and where to see it', (tester) async {
+    final repository = _NearbyRepository(external: true, found: {
+      'ChIJoutsideshop1': {'source': 'website', 'title': 'Apple iPhone 13 128GB Blue', 'price': 650000, 'imageUrl': null, 'link': 'https://outsideshop.example/p/iphone-13'},
+    });
+    await _open(tester, repository, signedIn: true);
+    await _search(tester);
+    // Shops are named by id only; the app never sends an address for the server to read.
+    expect(repository.shopCheck, {'product': 'iPhone 13', 'shops': ['ChIJoutsideshop1']});
+    expect(find.text('Ava found it at 1 shop.'), findsOneWidget);
+    expect(find.text('Ava found this · On their website'), findsOneWidget);
+    expect(find.text('Apple iPhone 13 128GB Blue'), findsOneWidget);
+    expect(find.text('₦650,000'), findsOneWidget);
+    expect(find.text('Price on their site. Confirm with the shop.'), findsOneWidget);
+    await snap(tester, 'ava_found_at_shop');
+    final opened = <String>[];
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/url_launcher'), (call) async {
+      opened.add((call.arguments as Map)['url'] as String);
+      return call.method == 'canLaunch' ? true : !opened.last.contains('?text=');
+    });
+    await tester.tap(find.byKey(const ValueKey('shop-found-see')));
+    await tester.pumpAndSettle();
+    expect(opened.last, 'https://outsideshop.example/p/iphone-13');
+    await tester.ensureVisible(find.byKey(const ValueKey('shop-catalogue')));
+    await tester.tap(find.byKey(const ValueKey('shop-catalogue')));
+    await tester.pumpAndSettle();
+    expect(opened.last, 'https://wa.me/c/2348021234567');
+    // The question to the shop is now about that exact product, with the shop's own link.
+    await tester.tap(find.text('Ask on WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(copied, startsWith('Hello, I saw this on your page: Apple iPhone 13 128GB Blue (https://outsideshop.example/p/iphone-13). Do you still have it? How much is it?'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a shop where Ava finds nothing keeps its plain card', (tester) async {
+    final none = _NearbyRepository(external: true, found: const {});
+    await _open(tester, none, signedIn: true);
+    await _search(tester);
+    expect(none.shopCheck, isNotNull);
+    expect(find.byKey(const ValueKey('shop-found')), findsNothing);
+    expect(find.byKey(const ValueKey('ava-shop-check')), findsNothing);
+    expect(find.text('Ask on WhatsApp'), findsOneWidget);
+  });
+
+  testWidgets('a signed-out visitor’s search checks no shops', (tester) async {
+    final out = _NearbyRepository(external: true, found: const {'ChIJoutsideshop1': {'source': 'website', 'title': 'x', 'link': 'https://a.example/'}});
+    await _open(tester, out);
+    await _search(tester);
+    expect(out.shopCheck, isNull);
+    expect(find.byKey(const ValueKey('shop-found')), findsNothing);
+  });
+
+  test('a found product from a page that is not https is never offered', () {
+    expect(askShopMessage(item: 'wig', found: 'Wig 18 inches', link: null), startsWith('Hello, I found your shop on Google Maps. Do you have wig?'));
+  });
+
   test('"They have it, set up payment" opens Send funds with the item and the shop’s number', () {
     final location = setUpPaymentLocation(item: 'iPhone 13 Pro', phone: '+2348021234567', requestId: 'req1', shopKey: '+2348021234567');
     final uri = Uri.parse(location);
@@ -359,7 +431,7 @@ void main() {
     await tester.tap(find.text('No thanks'));
     await tester.pumpAndSettle();
     expect(repository.requestCalls.where((c) => c.$1 == 'wantedDeclineOffer').single.$2, {'id': 'req1', 'offerId': 'o1'});
-    await tester.tap(find.text('Take offer · pay Cleer'));
+    await tester.tap(find.text('Take offer · pay through Cleer'));
     await tester.pump();
     expect(repository.requestCalls.where((c) => c.$1 == 'wantedAcceptOffer').single.$2, {'id': 'req1', 'offerId': 'o1'});
   });
@@ -399,5 +471,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('On Cleer · protected'), findsNothing);
     expect(find.text('How Find works'), findsOneWidget);
+  });
+}
+
+/// Find a product opened with what Ava worked out with the buyer (from the home mic).
+Future<void> _openWithAva(WidgetTester tester, _NearbyRepository repository, AvaResult ava) => pumpScreen(
+      tester,
+      NearbyStorefrontsScreen(ava: ava),
+      size: const Size(390, 1400),
+      overrides: [
+        growthRepositoryProvider.overrideWithValue(repository),
+        authUseCaseProvider.overrideWith(() => _NearbyAuth()),
+        voiceReplyProvider.overrideWithValue(VoiceReply.silent()),
+      ],
+    );
+
+void avaTests() {
+  testWidgets('what Ava worked out is searched on opening: the area she heard, the details as chips, over-budget listings tucked away', (tester) async {
+    final repository = _NearbyRepository();
+    await _openWithAva(tester, repository, AvaResult(product: 'iPhone 13', details: const {'condition': 'Used', 'budget': '150k'}, place: placeNamed('Lekki')));
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+    expect(repository.query!['product'], 'iPhone 13 Used');
+    expect(repository.query!['city'], 'Lekki');
+    expect(find.byKey(const ValueKey('ava-details')), findsOneWidget);
+    expect(find.text('Budget 150k'), findsOneWidget);
+    // The one Cleer listing is ₦175,000 on sale: above the ₦150,000 budget, so it is hidden until asked for.
+    expect(find.text('Phone store'), findsNothing);
+    expect(find.text('1 on Cleer above your budget is hidden'), findsOneWidget);
+    await tester.tap(find.text('Show'));
+    await tester.pumpAndSettle();
+    expect(find.text('Phone store'), findsOneWidget);
+  });
+
+  testWidgets('when Ava was not sure, her words go in the box to correct and nothing is searched', (tester) async {
+    final repository = _NearbyRepository();
+    await _openWithAva(tester, repository, const AvaResult(product: 'week', needsEdit: true, note: AvaLines.checkHeard));
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+    expect(repository.query, isNull);
+    expect(find.text(AvaLines.checkHeard), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, 'week');
+  });
+
+  testWidgets('with no area known and “Pick area” chosen, the area list opens and the search waits for it', (tester) async {
+    final repository = _NearbyRepository();
+    await _openWithAva(tester, repository, const AvaResult(product: 'wig', pickArea: true));
+    await tester.pumpAndSettle(const Duration(seconds: 4));
+    expect(repository.query, isNull);
+    expect(find.text('Use my current location'), findsOneWidget);
   });
 }

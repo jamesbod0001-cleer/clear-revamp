@@ -1,5 +1,6 @@
 import { fail } from './auth.utils';
 import { toKobo, fromKobo } from './money';
+import { listAll } from './list-all';
 
 /**
  * Extra amounts a courier bills after booking. Each one is put on the person who caused it, never on Cleer:
@@ -24,11 +25,16 @@ export async function recordDeliveryCharge(client: any, p: { agreement: any; shi
   if (payer === 'SELLER') {
     const sellerId = p.agreement.recipientId;
     if (!sellerId) fail('INVALID_CHARGE', 'This deal has no seller.');
+    // No debts: a seller's charge is settled from this deal's own payout. Once that has gone there is nothing to take it from.
+    const paid = await listAll<any>(nextToken => client.models.Payout.list({ filter: { agreementId: { eq: p.agreement.id } }, nextToken }));
+    if (['RELEASED', 'CANCELLED', 'REJECTED'].includes(p.agreement.status) || paid.some(x => !x.milestoneId && ['PENDING', 'SUCCESSFUL'].includes(x.status))) {
+      fail('DEAL_SETTLED', 'This deal’s money has already gone out, so the charge can’t be taken from it. Ask the seller to pay the courier’s bill directly.');
+    }
     const made = await client.models.FeeRecovery.create({ id, sellerId, sellerIds: [sellerId], agreementId: p.agreement.id, amount: p.amount, reason: `DELIVERY_${kind}`, status: 'OPEN', createdAt: new Date().toISOString() });
     if (made.errors?.length) fail('CHARGE_EXISTS', 'This charge is already recorded.');
     return { id, payer, userId: sellerId };
   }
-  // The buyer's charge is taken from any money going back to them; what is left when the deal ends becomes their debt.
+  // The buyer's charge is taken from any money going back to them on this deal. What that cannot cover goes to staff.
   const seen = String(p.agreement.deliveryChargeRefs ?? '').split(',').filter(Boolean);
   if (seen.includes(id)) fail('CHARGE_EXISTS', 'This charge is already recorded.');
   const total = fromKobo(toKobo(Number(p.agreement.deliveryChargesBuyer ?? 0)) + toKobo(p.amount));

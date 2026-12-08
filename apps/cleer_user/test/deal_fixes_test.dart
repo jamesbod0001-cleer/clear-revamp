@@ -163,6 +163,8 @@ void main() {
       expect(head(deal(status: AgreementStatus.awaitingFunding, iMadeIt: false)), 'Tolu Ade requested ₦50,000');
       expect(needsActionCopy(deal(status: AgreementStatus.awaitingFunding, iMadeIt: false), me).$2, 'Pay for “Wig” to lock it in');
       expect(head(deal(status: AgreementStatus.awaitingFunding)), 'Pay ₦50,000 to Tolu Ade');
+      // On a shared phone with amounts hidden, the line still says what to do, without the figure.
+      expect(needsActionCopy(deal(status: AgreementStatus.awaitingFunding), me, hideAmounts: true).$1, 'Pay ₦ •••• to Tolu Ade');
       expect(head(deal(status: AgreementStatus.readyForRelease)), 'Tolu Ade delivered your Wig');
       expect(head(deal(category: AgreementCategory.servicesWork, iAmBuyer: false, iMadeIt: false)), 'Do the work for Tolu');
       expect(head(deal(category: AgreementCategory.servicesWork, disbursement: DisbursementType.milestones, iAmBuyer: false, milestoneStatus: 'IN_PROGRESS', milestoneName: 'Design')),
@@ -255,7 +257,7 @@ void main() {
     expect(agreementShareText(AgreementType.send, a.copyWith(description: 'iPhone 13 Pro 128GB'), shopReply: true),
         allOf(startsWith('Great, I’ll take iPhone 13 Pro 128GB at ₦'), contains(a.shareLink)));
     expect(agreementShareText(AgreementType.send, a.copyWith(description: 'x' * 150)), allOf(contains('payment to you'), isNot(contains('deposit the funds'))));
-    expect(agreementShareText(AgreementType.request, a), contains('pay Cleer'));
+    expect(agreementShareText(AgreementType.request, a), contains('pay through Cleer'));
   });
 
   testWidgets('4 · a bank-account deal says what happens next, lets you pick service, and never says “payment”', (tester) async {

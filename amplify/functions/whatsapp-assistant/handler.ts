@@ -20,6 +20,7 @@ import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-
 import { waSignup } from '../shared/wa-signup';
 import { waPinAction } from '../shared/wa-bot/pin-page';
 import { pinStatus } from '../shared/pin';
+import { sendCodeSms } from '../shared/otp-sms';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -122,12 +123,15 @@ async function asUser(userId: string, action: string, input: Record<string, unkn
   return clientWrite({ identity: { sub: userId, claims: { sub: userId }, groups: [] }, arguments: { action, input: JSON.stringify(input) },
     info: { fieldName: 'clientWrite' }, source: 'whatsapp-assistant' });
 }
-type PinEvent = { arguments: { token: string; action: string; payload?: unknown }; info: { fieldName: 'whatsAppPinAction' } };
+type PinEvent = { arguments: { token: string; action: string; payload?: unknown }; fieldName?: string; info?: { fieldName?: string } };
 const threadOf = (number: string) => waThreadId(process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '', process.env.WHATSAPP_PHONE_NUMBER_ID ?? '', number);
 
 export const handler: Handler<Incoming | Linked | PinEvent> = async event => {
-  // The public PIN page (AppSync, API key). Refusals reach the page as "CODE|message".
-  if ((event as PinEvent).info?.fieldName === 'whatsAppPinAction') {
+  // The public PIN page (AppSync, API key). Refusals reach the page as "CODE|message". Amplify passes the operation as
+  // event.fieldName (info.fieldName is kept for direct AppSync events). Any other AppSync call never reaches the chat code.
+  const field = (event as PinEvent).fieldName ?? (event as PinEvent).info?.fieldName;
+  if (field !== undefined && field !== 'whatsAppPinAction') throw new Error('NOT_ALLOWED|Not available.');
+  if (field === 'whatsAppPinAction') {
     if (process.env.WHATSAPP_ASSISTANT_ENABLED !== 'true' || process.env.WHATSAPP_PIN_PAGE_ENABLED !== 'true') throw new Error('EXPIRED|This link no longer works. Go back to WhatsApp.');
     const { token, action, payload } = (event as PinEvent).arguments;
     let p: any = payload;
@@ -136,6 +140,14 @@ export const handler: Handler<Incoming | Linked | PinEvent> = async event => {
       store, deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
       pin: userId => pinStatus(client, userId), asUser, limit: withinRateLimit, webBase: webBase(),
       chatNumber: process.env.WHATSAPP_CHAT_NUMBER ?? '',
+      // A first PIN set here needs a code texted to the account's own phone (pin-page.ts).
+      phone: async userId => {
+        const r = await client.models.User.get({ id: userId });
+        if (r.errors?.length) throw new Error('PROFILE_LOOKUP_FAILED');
+        const p = String(r.data?.phoneNumber ?? '');
+        return /^\+[1-9]\d{9,14}$/.test(p) ? p : null;
+      },
+      sms: (to, text) => sendCodeSms(to, text),
       done: async (number, _userId, deal) => { await assistantFor().released(threadOf(number), number, deal); },
     }).catch((e: any) => {
       const message = String(e?.message ?? '');

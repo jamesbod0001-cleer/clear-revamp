@@ -41,6 +41,8 @@ export const AgreementPreview = a.customType({
     feeBearer: a.string(),
     feeWaived: a.boolean(),
     deliveryFee: a.float(),
+    // Who arranges delivery (SELF = the seller's own rider), so the seller's price card can say who the delivery money goes to.
+    deliveryChoice: a.string(),
     courierAvailable: a.boolean(),
     deliveryParcelKg: a.float(),
     // The buyer gave a delivery address: the seller chooses delivery (sees only this area) before accepting.

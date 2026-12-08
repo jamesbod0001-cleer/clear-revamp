@@ -60,18 +60,43 @@ class VerifyPhoneNumberViewModel extends _$VerifyPhoneNumberViewModel {
     }
   }
 
+  /// The number is already another account's sign-in and its new holder chose to start fresh on it.
+  Future<void> startFresh(String phoneNumber, String code) async {
+    if (state.isLoading || _resending) return;
+    code = code.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) return;
+    final keepAlive = ref.keepAlive();
+    state = const AsyncValue.loading();
+    try {
+      final next = await AsyncValue.guard<SignUpDomainResult?>(() async {
+        final result = await ref.read(authUseCaseProvider.notifier).confirmFreshStart(phoneNumber, code);
+        return result.fold((result) => result, (failure) => throw failure);
+      });
+      if (ref.mounted) state = next;
+    } finally {
+      keepAlive.close();
+    }
+  }
+
   /// [viaWhatsApp] sends this one resend to the same number on WhatsApp instead of SMS (Gap 12).
+  /// [viaVoice] has it read out on a call to the same number instead.
   Future<void> resendCode(
     String phoneNumber, {
     bool viaWhatsApp = false,
+    bool viaVoice = false,
   }) async {
     if (_resending || state.isLoading) return;
     _resending = true;
     try {
       final auth = ref.read(authUseCaseProvider.notifier);
-      final result = viaWhatsApp
+      final channel = viaVoice
+          ? OtpChannelContext.voice
+          : viaWhatsApp
+          ? OtpChannelContext.whatsapp
+          : null;
+      final result = channel != null
           ? await OtpChannelContext.run(
-              OtpChannelContext.whatsapp,
+              channel,
               () => auth.resendSignUpCode(phoneNumber),
             )
           : await auth.resendSignUpCode(phoneNumber);

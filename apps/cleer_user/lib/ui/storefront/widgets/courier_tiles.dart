@@ -23,7 +23,10 @@ String _kg(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
 /// While creating a deal for physical goods. A buyer sending funds prices courier delivery to their address and it
 /// joins the total; a seller asking to be paid says where a courier collects from and how heavy the parcel is.
 class CreateCourierTile extends ConsumerWidget {
-  const CreateCourierTile({super.key, required this.isBuyer, required this.itemTotal, this.recipientPhone});
+  const CreateCourierTile({super.key, required this.isBuyer, required this.itemTotal, this.recipientPhone, this.dropoff, this.feeBearer});
+  /// The buyer's address from the deal being made, and who pays its payment fee (buyer's tile only).
+  final Map<String, dynamic>? dropoff;
+  final String? feeBearer;
   final bool isBuyer;
   final double itemTotal;
   final String? recipientPhone;
@@ -37,7 +40,7 @@ class CreateCourierTile extends ConsumerWidget {
       if (isBuyer) {
         final choice = await CustomBottomSheet.show<BuyDeliveryChoice>(
           context: context,
-          child: BuyDeliverySheet(recipientPhone: recipientPhone, itemTotal: itemTotal, buyerName: name, buyerPhone: me?.phoneNumber),
+          child: BuyDeliverySheet(recipientPhone: recipientPhone, itemTotal: itemTotal, buyerName: name, buyerPhone: me?.phoneNumber, dropoff: dropoff, feeBearer: feeBearer),
         );
         if (choice != null) set(choice.quote == null ? null : CreateCourier(quote: choice.quote));
       } else {
@@ -54,7 +57,7 @@ class CreateCourierTile extends ConsumerWidget {
     return _box(key: const ValueKey('create-courier'), children: [
       Text(tr.createCourierBuyerTitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: _ink)),
       const Gap(4),
-      Text(summary ?? (isBuyer ? tr.createCourierBuyerHelp : tr.offerCourierBody), style: const TextStyle(fontSize: 13, height: 1.35, color: _muted)),
+      Text(summary ?? (isBuyer ? (dropoff != null ? tr.createCourierBuyerHelpAddress : tr.createCourierBuyerHelp) : tr.offerCourierBody), style: const TextStyle(fontSize: 13, height: 1.35, color: _muted)),
       const Gap(10),
       Row(children: [
         Expanded(child: OutlinedButton(onPressed: choose, child: Text(summary == null ? (isBuyer ? tr.deliverySeePrices : tr.offerCourierButton) : (isBuyer ? tr.deliverySeePrices : tr.offerCourierChange)))),

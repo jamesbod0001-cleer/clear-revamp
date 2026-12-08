@@ -28,7 +28,7 @@ test('Google is queried server-side after no vendor matches and AI cannot change
       assert.deepEqual([city, product, sellers], ['Lagos', 'iphone 14', []]);
       assert.deepEqual(options, { location: { latitude: 6.51, longitude: 3.37 }, radiusKm: 25 });
       return { externalStatus: 'ready', businesses: [{ name: 'Outside shop', address: 'Lagos, Nigeria', mapUrl: 'https://www.google.com/maps/dir/',
-        phone: null, rating: null, ratingCount: null, openNow: null, distanceKm: null }] };
+        id: 'ChIJtestplace01', online: false, phone: null, rating: null, ratingCount: null, openNow: null, distanceKm: null }] };
     });
   assert.equal(result.businesses[0].name, 'Outside shop');
   assert.equal(result.radiusKm, 25);

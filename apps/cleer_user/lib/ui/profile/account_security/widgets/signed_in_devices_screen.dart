@@ -25,7 +25,7 @@ class SignedInDevicesScreen extends HookConsumerWidget {
       title: Text(tr.signedInDevices), content: Text(message), actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr.cancel)),
         FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr.continueText))])) ?? false;
     return Scaffold(appBar: AppBar(title: Text(tr.signedInDevices)), body: inventory.when(
-      loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+      loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
       error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(failureText(e)), const SizedBox(height: 12), TextButton(onPressed: () => ref.invalidate(deviceInventoryProvider), child: Text(tr.tryAgain)),
       ]))),

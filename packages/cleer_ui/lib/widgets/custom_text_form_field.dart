@@ -105,7 +105,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               icon: PhosphorIcon(
                 obscureText ? PhosphorIconsRegular.eye : PhosphorIconsRegular.eyeClosed,
                 // The dark variant sits on navy, where the usual dark blue cannot be seen.
-                color: widget.variant == TextFormFieldVariant.dark ? context.color.blue200 : context.color.blue700,
+                color: widget.variant == TextFormFieldVariant.dark ? context.color.blue200 : AppColors.brandDeep,
               ),
             )
           : null);

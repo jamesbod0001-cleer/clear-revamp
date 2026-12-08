@@ -78,7 +78,7 @@ class ReleaseFundsBottomSheet extends ConsumerWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: context.color.grayComponent),
-                child: Center(child: PhosphorIcon(PhosphorIconsRegular.bank, color: context.color.blue700, size: Dimens.size.s20)),
+                child: Center(child: PhosphorIcon(PhosphorIconsRegular.bank, color: AppColors.brandDeep, size: Dimens.size.s20)),
               ),
               Gap(Dimens.spacing.sp12),
               Expanded(

@@ -5,13 +5,15 @@ import { publicQuestions } from '../shared/listing-questions';
 import { startLinkOtp } from '../shared/link-otp';
 import { sellerCardFigures } from '../shared/seller-card';
 import { scamCheck } from '../shared/scam-shield';
-import { hearSpeech } from '../shared/speech';
-import { splitSpokenSearch } from '../shared/voice-search';
+import { hearSpeech, previewSpeech } from '../shared/speech';
+import { avaQuestions, splitSpokenSearch, spokenAnswer, VOICE_EXPECT } from '../shared/voice-search';
 import { runEmailSignup, cleanupEmailSignup } from './email-signup-adapter';
 import { callerIp } from '../shared/email-signup';
 import { withinRateLimit } from '../shared/rate-limit';
 import { retainerPeriod } from '../shared/retainer-period';
 import { signupOtpCapabilities } from '../shared/otp-routing';
+import { confirmFreshStart } from '../shared/number-recovery';
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { paymentCapabilities } from '../shared/payment-capabilities';
 import { riderPodLinkStatus } from '../shared/rider-pod';
 import { usersWithReferralCode } from '../shared/referral-code';
@@ -52,6 +54,9 @@ export const handler = async (event: any): Promise<string | undefined> => {
       return JSON.stringify(await runEmailSignup(action, p, ip, async (email, phone) =>
         !!(await contactHolder(client, 'EMAIL', email)) || !!(await contactHolder(client, 'PHONE', phone))));
     }
+    case 'freshStartConfirm':
+      // The new holder of a recycled number confirms the code texted to it; the sign-in moves to their new account.
+      return JSON.stringify(await confirmFreshStart(p, new CognitoIdentityProviderClient({})));
     case 'appConfig':
       return JSON.stringify({ minAppBuild: Number(process.env.MIN_APP_BUILD ?? 0), paymentEnvironment: process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' ? 'live' : 'sandbox', ...paymentCapabilities(), ...signupOtpCapabilities(), paymentsReady: process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod' || process.env.FLW_PAYMENTS_READY === 'true' });
     case 'cleerNumbers': {
@@ -96,8 +101,11 @@ export const handler = async (event: any): Promise<string | undefined> => {
     }
     case 'voiceSearch': {
       const { text, unsure } = await hearSpeech(p.audio, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null });
+      if (text.length >= 2 && (VOICE_EXPECT as readonly string[]).includes(p.expect)) return JSON.stringify(spokenAnswer(text, unsure, p.expect));
       return JSON.stringify(text.length < 2 ? { text: '', product: '', city: null, unsure: false } : { text, unsure, ...splitSpokenSearch(text) });
     }
+    case 'voicePreview': return JSON.stringify({ text: await previewSpeech(p.audio, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null }) });
+    case 'avaQuestions': return JSON.stringify(await avaQuestions(null, p));
     // The free checker at /check, no sign-up.
     case 'scamCheck': return JSON.stringify(await scamCheck(client, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null }, p.q));
     case 'linkOtpStart': return JSON.stringify(await startLinkOtp(client, p.shortCode, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null));

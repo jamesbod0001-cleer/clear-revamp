@@ -9,6 +9,12 @@ class CustomerApi extends AdminApi {
   CustomerApi({this.healthy = false});
   final bool healthy;
   final calls = <Map<String, dynamic>>[];
+  final actions = <Map<String, dynamic>>[];
+  @override
+  Future<ActionResult> action(String action, Map<String, dynamic> payload, {String? reason}) async {
+    actions.add({'action': action, 'reason': reason, ...payload});
+    return const ActionResult(ok: true, message: 'Done');
+  }
   @override
   Stream<Map<String, dynamic>> watchChanges() => const Stream.empty();
   @override
@@ -192,6 +198,45 @@ void main() {
     expect(find.text('Unlock verification'), findsOneWidget);
     expect(find.text('Remove verification'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('support can change a customer name: asks for the name, then a reason, then sends both', (tester) async {
+    final api = CustomerApi();
+    await pump(tester, const CustomerJourneyPage(id: 'u'), api, permissions: {'customers.read', 'support.reply', 'account.access'});
+    tester.view.physicalSize = const Size(1280, 4000);
+    await tester.pumpAndSettle();
+    expect(find.text('Corrects a misspelt or wrong name. Confirm who they are first.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Change'));
+    await tester.pumpAndSettle();
+    expect(find.text('Name now: J. D.'), findsOneWidget);
+    // A name with a digit is stopped before anything is sent.
+    await tester.enterText(find.byKey(const Key('changeNameFirst')), 'Adeola1');
+    await tester.enterText(find.byKey(const Key('changeNameLast')), 'Adegbaju');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Letters only, 2 to 40 characters'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('changeNameFirst')), 'Adeola');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Change the name to Adeola Adegbaju?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Customer asked on a call');
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
+    await tester.pumpAndSettle();
+    expect(api.actions, [
+      {'action': 'user.changeName', 'reason': 'Customer asked on a call', 'userId': 'u', 'firstName': 'Adeola', 'lastName': 'Adegbaju'},
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('a name from an ID check says a second admin must approve', (tester) async {
+    await pump(tester, const CustomerJourneyPage(id: 'u'), CustomerApi(healthy: true), permissions: {'customers.read', 'account.access'});
+    tester.view.physicalSize = const Size(1280, 4000);
+    await tester.pumpAndSettle();
+    expect(find.text('For a name that is wrong on the account. It came from their ID check, so a second admin must approve.'), findsOneWidget);
+  });
+  testWidgets('staff who cannot fix sign-in see no Change name button', (tester) async {
+    await pump(tester, const CustomerJourneyPage(id: 'u'), CustomerApi(healthy: true), permissions: {'customers.read'});
+    tester.view.physicalSize = const Size(1280, 4000);
+    await tester.pumpAndSettle();
+    expect(find.text('Change name'), findsNothing);
   });
   testWidgets('a customer with no problems says so', (tester) async {
     await pump(tester, const CustomerJourneyPage(id: 'u'), CustomerApi(healthy: true));

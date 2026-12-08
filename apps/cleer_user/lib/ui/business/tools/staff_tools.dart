@@ -104,7 +104,7 @@ class StaffShopsCard extends ConsumerWidget {
       child: PBox(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Shops you help with', style: pt(13, w: w6, c: PC.navy)),
+          Text(tr.shopsYouHelpWith, style: pt(13, w: w6, c: PC.navy)),
           for (final s in shops)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -116,8 +116,8 @@ class StaffShopsCard extends ConsumerWidget {
                   ]),
                 ),
                 if (s.status == 'INVITED') ...[
-                  TextButton(onPressed: () async { if (await _store(context, ref, 'staffRespond', {'id': s.id, 'accept': false}, 'Invite declined') != null) ref.invalidate(myStaffShopsProvider); }, child: const Text('Decline')),
-                  PBtn('Accept', expand: false, height: 36, size: 13, kind: PBtnKind.navy, onTap: () async {
+                  TextButton(onPressed: () async { if (await _store(context, ref, 'staffRespond', {'id': s.id, 'accept': false}, 'Invite declined') != null) ref.invalidate(myStaffShopsProvider); }, child: Text(tr.decline)),
+                  PBtn('Accept', expand: false, height: 36, size: 13, kind: PBtnKind.mint, onTap: () async {
                     if (await _store(context, ref, 'staffRespond', {'id': s.id, 'accept': true}, 'You’re on the team') != null) ref.invalidate(myStaffShopsProvider);
                   }),
                 ] else
@@ -150,13 +150,13 @@ class RealStaffScreen extends HookConsumerWidget {
       PBox(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Your team · up to 5', style: pt(13, w: w6, c: PC.navy)),
+          Text(tr.yourTeamUpTo5, style: pt(13, w: w6, c: PC.navy)),
           const SizedBox(height: 8),
-          if (team.connectionState == ConnectionState.waiting && team.data == null) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(color: AppColors.secondary))),
+          if (team.connectionState == ConnectionState.waiting && team.data == null) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(color: AppColors.brandDeep))),
           // No storefront yet: say how to open one rather than "couldn't load".
           if (failed != null && (failed is NotFound || failureCode(failed) == 'NOT_FOUND')) const OpenStoreFirstNote()
           else if (failed != null) LoadFailedNote(error: failed, onRetry: () => version.value++),
-          if (failed == null && team.data != null && rows.isEmpty) Text('No staff yet.', style: pt(13, c: PC.mute)),
+          if (failed == null && team.data != null && rows.isEmpty) Text(tr.noStaffYet, style: pt(13, c: PC.mute)),
           for (final m in rows)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -192,7 +192,7 @@ class RealStaffScreen extends HookConsumerWidget {
       PBox(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Add someone', style: pt(13, w: w6, c: PC.navy)),
+          Text(tr.addSomeone, style: pt(13, w: w6, c: PC.navy)),
           const SizedBox(height: 8),
           TextField(controller: phone, keyboardType: TextInputType.phone, inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(18)],
               decoration: InputDecoration(hintText: 'Their Cleer phone number, e.g. 0803…', errorText: national == null && phone.text.replaceAll(RegExp(r'\D'), '').length >= 11 ? tr.phoneNumberNotValid : null)),
@@ -201,7 +201,7 @@ class RealStaffScreen extends HookConsumerWidget {
           const SizedBox(height: 6),
           Text(role.value == 'SHIPPING' ? 'Ships paid shop orders: books couriers, adds tracking and hands over.' : 'Adds and edits products and their stock, and answers buyer questions.', style: pt(12, c: PC.slate, h: 1.4)),
           const SizedBox(height: 12),
-          PBtn('Send invite', expand: false, kind: PBtnKind.navy, onTap: busy.value || national == null ? null : () async {
+          PBtn('Send invite', expand: false, kind: PBtnKind.mint, onTap: busy.value || national == null ? null : () async {
             busy.value = true;
             final ok = await _store(context, ref, 'staffInvite', {'phone': '0$national', 'role': role.value}, 'Invite sent. They accept from Business tools.');
             busy.value = false;
@@ -247,9 +247,9 @@ class StaffShopScreen extends HookConsumerWidget {
       final orders = (m?['orders'] as List? ?? const []).cast<Map>();
       return PScreen(title: shop.shopName, children: [
         PNote(tone: PTone.grey, body: 'Paid orders to ship for ${shop.shopName}. Payment and refunds stay with the owner.'),
-        if (data.connectionState == ConnectionState.waiting && m == null) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.secondary))),
+        if (data.connectionState == ConnectionState.waiting && m == null) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.brandDeep))),
         if (failed != null) LoadFailedNote(error: failed, onRetry: () => version.value++),
-        if (failed == null && m != null && orders.isEmpty) Text('Nothing to ship right now.', style: pt(13, c: PC.mute)),
+        if (failed == null && m != null && orders.isEmpty) Text(tr.nothingToShipRightNow, style: pt(13, c: PC.mute)),
         for (final o in orders)
           PBox(
             padding: const EdgeInsets.all(14),
@@ -278,9 +278,9 @@ class StaffShopScreen extends HookConsumerWidget {
     final listings = [for (final l in (m?['listings'] as List? ?? const [])) StoreListing.fromJson(Map<String, dynamic>.from(l as Map))];
     return PScreen(title: shop.shopName, children: [
       // Not expanded: the screen is a scrolling list, where an Expanded button breaks the layout.
-      PBtn('Add product', icon: PhosphorIconsBold.plus, kind: PBtnKind.navy, expand: false, onTap: () => CustomBottomSheet.show(context: context, child: ListingEditorSheet(shelves: storeShelves(listings), onSave: (p) => save(p, 'Product added')))),
+      PBtn('Add product', icon: PhosphorIconsBold.plus, kind: PBtnKind.mint, expand: false, onTap: () => CustomBottomSheet.show(context: context, child: ListingEditorSheet(shelves: storeShelves(listings), onSave: (p) => save(p, 'Product added')))),
       PBox(padding: const EdgeInsets.all(14), child: SellerQuestionsList(asStoreId: shop.storefrontId)),
-      if (data.connectionState == ConnectionState.waiting && m == null) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.secondary))),
+      if (data.connectionState == ConnectionState.waiting && m == null) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.brandDeep))),
       if (failed != null) LoadFailedNote(error: failed, onRetry: () => version.value++),
       for (final l in listings.where((l) => l.active && !l.isBundle))
         PBox(

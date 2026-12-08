@@ -60,8 +60,8 @@ TextStyle get _bodySmall => _getBaseTextStyle(
 );
 
 TextStyle get _bodyLink => _bodyMedium.copyWith(
-  color: _Palette.blue600,
+  color: _Palette.brandDeep,
   decoration: TextDecoration.underline,
   decorationStyle: TextDecorationStyle.dotted,
-  decorationColor: _Palette.blue600,
+  decorationColor: _Palette.brandDeep,
 );

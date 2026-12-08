@@ -102,7 +102,7 @@ export async function answerPriceProposal(client: any, sub: string, p: any) {
   await createActivityRecord(client, a.proposedById, 'AGREEMENT',
     agree ? `${who} agreed to ${money(proposed)}` : `${who} kept ${money(a.amount)}`,
     agree
-      ? `${who} agreed to pay ${money(proposed)} for “${a.description ?? ''}”. Open the deal and tap Accept to finish. ${who} pays Cleer next.`
+      ? `${who} agreed to pay ${money(proposed)} for “${a.description ?? ''}”. Open the deal and tap Accept to finish. ${who} pays through Cleer next.`
       : `${who} would like to keep ${money(a.amount)} for “${a.description ?? ''}”. You can accept that price or decline.`,
     target, money(agree ? proposed : a.amount), a.description).catch(() => null);
   return { ok: true, amount: agree ? proposed : a.amount };

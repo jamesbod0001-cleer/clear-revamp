@@ -87,9 +87,9 @@ class _Insights extends ConsumerWidget {
     final waiting = (funnel?['awaitingPayment'] as num?)?.toInt() ?? 0;
     final top = [views, checkouts, 1].reduce((a, b) => a > b ? a : b);
     final steps = [
-      (tr.growFunnelViews, views, AppColors.secondary, tr.growFunnelViewsNote),
-      (tr.growFunnelCheckouts, checkouts, AppColors.secondary, tr.growFunnelCheckoutsNote),
-      (tr.growFunnelPaid, funded, AppColors.green700, checkouts > 0 ? tr.growFunnelPaidNote(((1 - funded / checkouts) * 100).round().clamp(0, 100)) : ''),
+      (tr.growFunnelViews, views, AppColors.brandDeep, tr.growFunnelViewsNote),
+      (tr.growFunnelCheckouts, checkouts, AppColors.brandDeep, tr.growFunnelCheckoutsNote),
+      (tr.growFunnelPaid, funded, AppColors.primary, checkouts > 0 ? tr.growFunnelPaidNote(((1 - funded / checkouts) * 100).round().clamp(0, 100)) : ''),
     ];
     final wins = <(String, String, String, VoidCallback)>[
       for (final l in store.listings.where((l) => l.photoKeys.length < 2).take(2))
@@ -152,7 +152,7 @@ class _Insights extends ConsumerWidget {
                 ),
                 const Gap(8),
                 FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white, minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.secondary, minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
                   onPressed: go,
                   child: Text(btn),
                 ),
@@ -256,39 +256,39 @@ class _ShareKit extends HookWidget {
             width: square.value ? 240 : 200,
             height: square.value ? 240 : 356,
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(20)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(store.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.labelMedium.copyWith(color: AppColors.primaryBlueLight, fontWeight: FontWeight.w600)),
+            decoration: HeroCard.decoration(radius: 20),
+            child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(store.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.labelMedium.copyWith(color: AppColors.onHeroSoft, fontWeight: FontWeight.w600)),
               const Spacer(),
               Container(
                 width: 48,
                 height: 48,
-                decoration: BoxDecoration(color: AppColors.primaryBlueLight, borderRadius: BorderRadius.circular(14)),
-                child: Center(child: PhosphorIcon(l.category == 'physical_goods' ? PhosphorIconsFill.package : PhosphorIconsFill.briefcase, size: 26, color: AppColors.secondary)),
+                decoration: BoxDecoration(color: AppColors.onHeroTile, borderRadius: BorderRadius.circular(14)),
+                child: Center(child: PhosphorIcon(l.category == 'physical_goods' ? PhosphorIconsFill.package : PhosphorIconsFill.briefcase, size: 26, color: AppColors.onHero)),
               ),
               const Gap(10),
-              Text(l.title, maxLines: square.value ? 2 : 3, overflow: TextOverflow.ellipsis, style: context.typo.titleMedium.copyWith(color: Colors.white)),
+              Text(l.title, maxLines: square.value ? 2 : 3, overflow: TextOverflow.ellipsis, style: context.typo.titleMedium.copyWith(color: AppColors.onHero)),
               const Gap(4),
               Row(children: [
-                Text(naira(price), style: context.typo.titleLarge.copyWith(color: AppColors.primary)),
+                Text(naira(price), style: context.typo.titleLarge.copyWith(color: AppColors.onHero)),
                 if (price < l.price) ...[
                   const Gap(6),
-                  Text(naira(l.price), style: context.typo.bodySmall.copyWith(color: AppColors.blue200, decoration: TextDecoration.lineThrough, decorationColor: AppColors.blue200)),
+                  Text(naira(l.price), style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft, decoration: TextDecoration.lineThrough, decorationColor: AppColors.onHeroSoft)),
                 ],
               ]),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
+                decoration: BoxDecoration(color: AppColors.onHeroTile, borderRadius: BorderRadius.circular(20)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 13, color: AppColors.green1000),
+                  PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 13, color: AppColors.onHero),
                   const Gap(5),
-                  Text(tr.growProtectedByCleer, style: context.typo.labelSmall.copyWith(color: AppColors.green1000, fontWeight: FontWeight.w700, fontSize: 11)),
+                  Text(tr.growProtectedByCleer, style: context.typo.labelSmall.copyWith(color: AppColors.onHero, fontWeight: FontWeight.w700, fontSize: 11)),
                 ]),
               ),
               const Gap(8),
-              Text(store.url.replaceFirst('https://', ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.bodySmall.copyWith(color: AppColors.primaryBlueLight, fontSize: 11)),
-            ]),
+              Text(store.url.replaceFirst('https://', ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft, fontSize: 11)),
+            ])),
           ),
         ),
       ),
@@ -498,11 +498,11 @@ class _Stock extends HookConsumerWidget {
                     style: context.typo.bodySmall.copyWith(color: l.stock == 0 ? AppColors.error : l.stock! <= 3 ? AppColors.amberStrong : AppColors.grey600),
                   ),
                   if (l.stock == 0)
-                    InkWell(onTap: () => demand(l), child: Padding(padding: const EdgeInsets.only(top: 2), child: Text(tr.businessRestockDemandTitle, style: context.typo.bodySmall.copyWith(color: AppColors.blue700, fontWeight: FontWeight.w600)))),
+                    InkWell(onTap: () => demand(l), child: Padding(padding: const EdgeInsets.only(top: 2), child: Text(tr.businessRestockDemandTitle, style: context.typo.bodySmall.copyWith(color: AppColors.brandDeep, fontWeight: FontWeight.w600)))),
                 ]),
               ),
               if (busy.value == l.id)
-                const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2))
+                const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2))
               else ...[
                 _Step(icon: PhosphorIconsBold.minus, tooltip: tr.businessRemoveOne, onTap: l.stock! > 0 && busy.value == null ? () => setStock(l, l.stock! - 1) : null),
                 SizedBox(width: 34, child: Text('${l.stock}', textAlign: TextAlign.center, style: context.typo.titleSmall.copyWith(color: AppColors.grey1000))),
@@ -564,7 +564,7 @@ class _BundlesCard extends ConsumerWidget {
           if (eligible >= 2)
             FilledButton(
               key: const ValueKey('grow-make-bundle'),
-              style: FilledButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white, minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.secondary, minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
               onPressed: () => CustomBottomSheet.show(context: context, child: BundleEditorSheet(listings: store.listings, onSaved: () => ref.invalidate(myStorefrontProvider))),
               child: Text(tr.bundleMake),
             ),
@@ -637,7 +637,7 @@ class _More extends HookConsumerWidget {
             ]),
           ),
         );
-    ButtonStyle small() => FilledButton.styleFrom(backgroundColor: AppColors.secondary, foregroundColor: Colors.white, minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12));
+    ButtonStyle small() => FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.secondary, minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const WantedNearYouCard(),
       const SizedBox(height: 12),

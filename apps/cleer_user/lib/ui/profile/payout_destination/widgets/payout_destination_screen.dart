@@ -75,7 +75,7 @@ class PayoutDestinationScreen extends ConsumerWidget {
                       builder: (BuildContext context) {
                         if (isLoading) {
                           return const Center(
-                            child: CircularProgressIndicator(color: AppColors.secondary),
+                            child: CircularProgressIndicator(color: AppColors.brandDeep),
                           );
                         }
                         if (userPayoutDestinationsState.hasError) {
@@ -98,7 +98,7 @@ class PayoutDestinationScreen extends ConsumerWidget {
                                 width: Dimens.size.s80,
                                 height: Dimens.size.s80,
                                 colorFilter: ColorFilter.mode(
-                                  context.color.blue1000,
+ AppColors.brandDeep,
                                   BlendMode.srcIn,
                                 ),
                               ),

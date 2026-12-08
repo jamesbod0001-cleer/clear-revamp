@@ -53,7 +53,7 @@ void main() {
     );
     await settle(tester);
     expect(repo.actions, ['paidCourierOptions']);
-    expect(find.text('The buyer’s payment is held by Cleer.'), findsOneWidget);
+    expect(find.text('The buyer’s payment is held safely.'), findsOneWidget);
     expect(find.textContaining('₦0'), findsNothing);
     expect(find.text('The buyer already paid ₦2,500 for delivery with GIG · Standard.'), findsOneWidget);
     // Nothing is taken from a payout any more: the shop owner pays a difference before booking.

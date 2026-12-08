@@ -29,7 +29,7 @@ test('phases', () => {
 });
 
 test('limits are account limits', () => {
-  assert.deepEqual(RULES.limits, { PHONE: 10_000, ID: 1_000_000, BUSINESS: 20_000_000 });
+  assert.deepEqual(RULES.limits, { PHONE: 50_000, ID: 1_000_000, BUSINESS: 20_000_000 });
 });
 
 test('card model', () => {

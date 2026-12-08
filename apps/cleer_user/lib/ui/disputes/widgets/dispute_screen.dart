@@ -67,13 +67,13 @@ class DisputeScreen extends HookConsumerWidget {
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: Text(tr.dispute), backgroundColor: AppColors.surfaceMuted),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
         error: (e, _) => Center(child: Text(failureText(e))),
         data: (v) {
           final d = v.dispute;
           if (d == null || !d.isOpen && d.status != 'RESOLVED') {
             // Which reasons fit depends on the deal and the side, so wait for both rather than guess.
-            if (agreement == null || me == null) return const Center(child: CircularProgressIndicator(color: AppColors.secondary));
+            if (agreement == null || me == null) return const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
             return _OpenForm(isService: agreement.category.isService, isBuyer: (agreement.senderId ?? agreement.sender?.id) == me.id, onSubmit: (reason, text) => run('open', {'reason': reason, 'description': text}, tr.disputeOpenedFundsAreFrozenIn));
           }
           final iAmRespondent = d.respondentId == me?.id;

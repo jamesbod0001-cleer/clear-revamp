@@ -15,6 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/widgets/on_mint.dart';
 
 /// v6 · F6 trusted person on the ground.
 final _ink = AppColors.grey1000, _muted = AppColors.grey600, _navy = AppColors.secondary, _mint = AppColors.primary, _red = AppColors.error;
@@ -134,7 +135,7 @@ class TrustedPersonSetupScreen extends HookConsumerWidget {
     }
 
     Widget perm(String t, String d, bool v, ValueChanged<bool>? on) => SwitchListTile.adaptive(
-        value: v, onChanged: on, activeTrackColor: AppColors.green700, contentPadding: EdgeInsets.symmetric(horizontal: 14),
+        value: v, onChanged: on, activeTrackColor: AppColors.brandDeep, contentPadding: EdgeInsets.symmetric(horizontal: 14),
         title: Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)), subtitle: Text(d, style: TextStyle(fontSize: 12, color: _muted)));
 
     return Scaffold(
@@ -153,8 +154,8 @@ class TrustedPersonSetupScreen extends HookConsumerWidget {
           SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final e in _rels.entries)
-              ChoiceChip(label: Text(e.value), selected: rel.value == e.key, onSelected: (_) => rel.value = e.key, showCheckmark: false, selectedColor: _navy,
-                  labelStyle: TextStyle(color: rel.value == e.key ? Colors.white : _ink, fontWeight: FontWeight.w600)),
+              ChoiceChip(label: Text(e.value), selected: rel.value == e.key, onSelected: (_) => rel.value = e.key, showCheckmark: false, selectedColor: AppColors.brandTint, side: BorderSide(color: rel.value == e.key ? AppColors.brandDeep : AppColors.outline),
+                  labelStyle: TextStyle(color: rel.value == e.key ? AppColors.brandDeep : _ink, fontWeight: FontWeight.w600)),
           ]),
         ])),
         SizedBox(height: 16),
@@ -183,7 +184,7 @@ class TrustedPersonSetupScreen extends HookConsumerWidget {
         SizedBox(height: 52, child: FilledButton(
           onPressed: ok && !busy.value ? save : null,
           style: FilledButton.styleFrom(backgroundColor: _mint, foregroundColor: AppColors.green1000, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-          child: busy.value ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.secondary, strokeWidth: 2)) : Text(tr.sendThemTheLink, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          child: busy.value ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2)) : Text(tr.sendThemTheLink, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         )),
       ]),
     );
@@ -251,7 +252,7 @@ class TrustedLinkScreen extends HookWidget {
                   const SizedBox(height: 16),
                   if (!deadLink.value) ...[DeadEndAction(label: tr.tryAgain, filled: true, onPressed: () => run('view')), const SizedBox(height: 6)],
                   const GoToCleerButton(),
-                ])) : const CircularProgressIndicator(color: AppColors.secondary))
+                ])) : const CircularProgressIndicator(color: AppColors.brandDeep))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 28), children: [
               Row(children: [PhosphorIcon(PhosphorIconsFill.sealCheck, size: 14, color: AppColors.success), const SizedBox(width: 6), Text(job ? tr.tpJobHeader : tr.cleerProtectedDelivery, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.success))]),
               const SizedBox(height: 6),
@@ -312,23 +313,23 @@ class TrustedLinkScreen extends HookWidget {
                     Text(checks.length == 3 ? tr.allGood : tr.of3('${checks.length}'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _muted)),
                   ])),
                   for (final e in items.entries)
-                    CheckboxListTile(value: checks.contains(e.key), onChanged: busy.value ? null : (on) => run('check', {'key': e.key, 'on': on == true}), title: Text(e.value, style: const TextStyle(fontSize: 14)), controlAffinity: ListTileControlAffinity.leading, activeColor: AppColors.green700),
+                    CheckboxListTile(value: checks.contains(e.key), onChanged: busy.value ? null : (on) => run('check', {'key': e.key, 'on': on == true}), title: Text(e.value, style: const TextStyle(fontSize: 14)), controlAffinity: ListTileControlAffinity.leading, activeColor: AppColors.brandDeep),
                 ])),
                 const SizedBox(height: 12),
                 // Only where a rider or the seller takes a code at the handover. A courier booked in Cleer, a bus or the
                 // seller's own courier has none: the three checks, then "It's all fine", are enough.
                 if (v['needsCode'] != false) Container(
-                  padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(14)),
-                  child: Column(children: [
-                    Text(tr.t2HandoverCodeForTheRider, style: TextStyle(fontSize: 13, color: AppColors.blue200)),
+                  padding: const EdgeInsets.all(16), decoration: HeroCard.decoration(radius: 14),
+                  child: OnMint(child: Column(children: [
+                    Text(tr.t2HandoverCodeForTheRider, style: TextStyle(fontSize: 13, color: AppColors.onHeroSoft)),
                     const SizedBox(height: 6),
-                    Text(v['handoverCode'] as String? ?? '••••••', style: TextStyle(fontFamily: tr.jetbrainsMono, fontSize: 32, fontWeight: FontWeight.w600, letterSpacing: 4, color: Colors.white)),
+                    Text(v['handoverCode'] as String? ?? '••••••', style: TextStyle(fontFamily: tr.jetbrainsMono, fontSize: 32, fontWeight: FontWeight.w600, letterSpacing: 4, color: AppColors.onHero)),
                     const SizedBox(height: 8),
                     if (v['handoverCode'] == null)
-                      FilledButton(onPressed: busy.value ? null : () { if (checks.length < 3) { error.value = tr.tickAll3ChecksBeforeYou; } else { run('revealCode'); } }, style: FilledButton.styleFrom(backgroundColor: _mint, foregroundColor: AppColors.green1000), child: Text(tr.showCode))
+                      FilledButton(onPressed: busy.value ? null : () { if (checks.length < 3) { error.value = tr.tickAll3ChecksBeforeYou; } else { run('revealCode'); } }, style: FilledButton.styleFrom(backgroundColor: _navy, foregroundColor: Colors.white), child: Text(tr.showCode))
                     else
-                      Text(tr.readItToTheRiderOnly, style: TextStyle(fontSize: 12, color: AppColors.blue200)),
-                  ]),
+                      Text(tr.readItToTheRiderOnly, style: TextStyle(fontSize: 12, color: AppColors.onHeroSoft)),
+                  ])),
                 ),
                 const SizedBox(height: 12),
                 Row(children: [

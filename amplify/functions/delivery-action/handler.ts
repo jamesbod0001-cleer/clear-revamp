@@ -4,12 +4,13 @@ import { reserveDeliverySlot, bookingReview, releaseDeliverySlot, courierWalletL
 import { cleanPlace, courierPlace, dropoffPlace, nigerianPhone, cleanPickup, cleanParcel, signQuote, verifyQuote, signPrequote, verifyPrequote, pickupHash, dropoffHash, dropoffArea, sealDropoff, sealAddress, openAddress, type PreQuote, type BoundQuote } from '../shared/courier-quote';
 import { itemAmountOf, deliveryFeeOf } from '../shared/rules';
 import { withinRateLimit } from '../shared/rate-limit';
-import { quoteCommitFields, storedPlace, type QuoteContext as CommitContext } from '../shared/delivery-commit';
+import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery, type QuoteContext as CommitContext } from '../shared/delivery-commit';
 import { fundedTopUp, useTopUp, currentTopUp, releaseTopUp, declineTopUp as declineTopUpRequest } from '../shared/delivery-topup';
 import { requestSellerPayment, fundedSellerPayment, spendSellerPayment, unspendSellerPayment, currentSellerPayment } from '../shared/delivery-seller-payment';
 import { holdRelease } from '../shared/dispute-holds';
 import { finishAcceptanceAfterDeliveryChoice } from '../shared/cancel';
 import { issueRiderLink as issueSharedRiderLink } from '../shared/rider-link';
+import { heldForRider, paidFromHeld } from '../shared/held-rider-fee';
 import { needsRiderBank, BANK_OPEN, createRiderFee, riderPayee, riderFeeFunded, bookFundedRiderShipment, endRiderFee } from '../shared/rider-payments';
 import { assertOwnUploads } from '../shared/upload-ownership';
 import { checkAtDoor, MEETUP_RADIUS_M } from '../shared/door-check';
@@ -316,7 +317,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const shown = cancelRequested ? actions.filter(a => a !== 'askCancelCourier') : actions;
     return { shipment: { ...shipment, kind }, events, ...about, actions: shown, agreementStatus, canExtendInspection: canExtendInspection(c, events), deliveryTopUp, paidDeliveryFee, sellerPayment, buyerAddress, deliveryArea, addressHeld, releaseHeld, pickupCode, cancelRequested, shopPickup,
       // Only the one who ordered the rider sees the fee, and only a yes/no about the rider's bank, once delivered.
-      riderPayment: fee ? {id:fee.id,amount:fee.amount,status:fee.status,payerId:fee.senderId,
+      riderPayment: fee ? {id:fee.id,amount:fee.amount,status:fee.status,payerId:fee.senderId,fromHeld:paidFromHeld(fee),
         waitingForRiderBank: ['DELIVERED','CONFIRMED','RETURNED'].includes(c.shipment.status) && needsRiderBank(fee) && BANK_OPEN.includes(fee.status ?? "")} : null };
   },
   async extendInspection(c) {
@@ -550,6 +551,8 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const payThroughCleer = c.p.feeAmount != null && c.p.feeAmount !== '' && Number(c.p.feeAmount) !== 0;
     // A fee through Cleer is the shop owner's money: their staff send riders paid directly.
     if (payThroughCleer && c.role === 'STAFF') fail('FORBIDDEN', 'Only the shop owner can pay a rider through Cleer. Pay the rider directly.');
+    // A rider with nowhere to go: when Cleer doesn't hold the buyer's address, the seller sending the rider gives it.
+    if (isSeller(c.agreement, c.sub) && !c.agreement.deliveryDropoff && !riderDropoff(c.p.dropoff)?.address) fail('DROPOFF_REQUIRED', 'Enter the buyer’s delivery address so the rider knows where to go.');
     if (!payThroughCleer) {
       if (!isSeller(c.agreement, c.sub)) fail('FORBIDDEN', 'Only the seller can assign a rider without a Cleer fee.');
       const riderPhoneType = phoneTypeOf(c.p.phoneType), lang = riderLang(c.p.lang);
@@ -583,6 +586,10 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     if (c.agreement.currency !== 'NGN') fail('UNSUPPORTED_CURRENCY');
     const payeeId = await riderPayee(client, riderPhone, c.p.riderUserId);
     if (payeeId === c.sub) fail('SELF_PAYMENT');
+    // The buyer already paid for delivery and no courier was booked with it: the seller's rider is paid from that money,
+    // up to that amount. The seller pays nothing more; what the rider doesn't need goes back to the buyer.
+    const held = isSeller(c.agreement, c.sub) ? heldForRider(c.agreement) : 0, fromHeld = held > 0;
+    if (fromHeld && toKobo(feeAmount) > toKobo(held)) fail('RIDER_FEE_OVER_HELD', `The buyer paid ${naira(held)} for delivery, so your rider’s fee can be at most ${naira(held)}.`);
     let s = c.shipment;
     if (isActive(s)) {
       // Retrying the same assignment (for example after a timeout) completes it; anything else is a second delivery.
@@ -595,19 +602,22 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       await appendDeliveryEvent(client, s, { type: 'RIDER_ASSIGNED', source: isSeller(c.agreement, c.sub) ? 'SELLER_APP' : 'BUYER_APP', actorId: c.sub, note: `${c.p.name ?? ''} ${riderPhone.slice(0, 7)}***`.trim() });
       if (isSeller(c.agreement, c.sub)) await recordPacking(c, s);
     }
-    const fee = await createRiderFee(client, c.agreement, s, c.sub, feeAmount, true, payeeId);
+    const fee = await createRiderFee(client, c.agreement, s, c.sub, feeAmount, true, payeeId, { fromHeld });
     const saved = await client.models.Shipment.update({ id:s.id, riderFeeAgreementId:fee.id });
     if (saved.errors?.length || !saved.data) fail('FEE_CREATE_FAILED');
     s = saved.data;
     const link = await issueRiderLink(s);
     const notificationSent = await bestEffortSms(riderPhone, riderText(s.riderLang, 'fee', { ref: s.riderRef ?? '', fee: naira(feeAmount), link }));
     if (isSeller(c.agreement, c.sub)) await rememberRider(c.sub, { name: c.p.name, phone: riderPhone, phoneType: 'SMART', lang: riderLang(c.p.lang) });
-    if (isSeller(c.agreement, c.sub)) await tell(c.agreement.senderId, 'Rider assigned', `${c.p.name ?? 'A rider'} will bring your item once their fee is paid. Check it before you share your delivery code.`, c.agreement);
+    if (fromHeld) {
+      const back = fromKobo(toKobo(held) - toKobo(feeAmount));
+      await tell(c.agreement.senderId, 'Rider assigned', `${c.p.name ?? 'A rider'} will bring your item. Their ${naira(feeAmount)} fee comes from the ${naira(held)} you paid for delivery${back > 0 ? `, and ${naira(back)} comes back to you when the deal completes` : ''}. Check the item before you share your delivery code.`, c.agreement);
+    } else if (isSeller(c.agreement, c.sub)) await tell(c.agreement.senderId, 'Rider assigned', `${c.p.name ?? 'A rider'} will bring your item once their fee is paid. Check it before you share your delivery code.`, c.agreement);
     else await tell(c.agreement.recipientId, 'Buyer ordered a rider', `The buyer ordered ${c.p.name ?? 'a rider'} to collect the item from you once the rider's fee is paid.`, c.agreement);
     const whatsappSent = await bestEffortRiderWhatsApp(riderPhone, c.p.name, s.riderRef ?? '', `Review and accept your ₦${feeAmount} fee and update this delivery: ${link}`);
     return { shipment:s, riderLink:link, notificationSent, whatsappSent, // The fee is always created with the requester as payer (createRiderFee refuses anything else), so say so directly:
       // the stored record's sender did not always come back in this reply.
-      riderPayment:{id:fee.id,amount:fee.amount ?? feeAmount,status:fee.status,payerId:c.sub} };
+      riderPayment:{id:fee.id,amount:fee.amount ?? feeAmount,status:fee.status,payerId:c.sub,fromHeld} };
   },
   async shareRiderLink(c) {
     const s = needShipment(c);
@@ -619,6 +629,17 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     const s = needShipment(c);
     const pickup = riderDropoff(c.p.pickup) ?? fail('INVALID_ADDRESS', 'Enter where the rider collects the parcel.');
     const r = await client.models.Shipment.update({ id: s.id, pickup } as any);
+    if (r.errors?.length || !r.data) fail('UPDATE_FAILED');
+    return { shipment: r.data };
+  },
+  // Where the rider delivers, when Cleer doesn't hold the buyer's own address. The sender can add or correct it until delivery.
+  async setRiderDropoff(c) {
+    const s = needShipment(c);
+    if (s.method !== 'RIDER' || (s.orderedById ?? c.agreement.recipientId) !== c.sub) fail('FORBIDDEN');
+    if (!['CREATED', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ISSUE'].includes(s.status)) fail('INVALID_STEP', 'This delivery has already finished.');
+    const dropoff = riderDropoff(c.p.dropoff);
+    if (!dropoff?.address) fail('INVALID_ADDRESS', 'Enter where the rider delivers the parcel.');
+    const r = await client.models.Shipment.update({ id: s.id, dropoff } as any);
     if (r.errors?.length || !r.data) fail('UPDATE_FAILED');
     return { shipment: r.data };
   },
@@ -900,7 +921,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     let texted = false;
     if (c.p.sms === true) {
       const { data: b } = await client.models.User.get({ id: c.agreement.senderId });
-      if (b?.phoneNumber) texted = await bestEffortSms(b.phoneNumber, `Cleer: your delivery code for "${shortDesc(c.agreement)}" is ${current.code}. Give it only after you have checked the item.`);
+      if (b?.phoneNumber && b.isPhoneVerified !== false) texted = await bestEffortSms(b.phoneNumber, `Cleer: your delivery code for "${shortDesc(c.agreement)}" is ${current.code}. Give it only after you have checked the item.`);
     }
     return { handoverCode: current.code, expiresAt: current.expiresAt, ...(c.p.sms === true ? { texted } : {}) }; // shown only to the buyer
   },
@@ -1023,7 +1044,8 @@ function riderDropoff(p: any) {
   if (!p || typeof p !== 'object') return undefined;
   const str = (v: any, max: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
   const num = (v: any, lim: number) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim ? v : undefined;
-  const address = str(p.address, 300), name = str(p.name, 200) ?? address;
+  // A landmark is how most Nigerian addresses are found, so it travels with the address (a stored place has no field for it).
+  const address = str([str(p.address, 300), str(p.landmark, 120)].filter(Boolean).join(' · '), 300), name = str(p.name, 200) ?? address;
   if (!name) return undefined;
   return Object.fromEntries(Object.entries({ name, address, state: str(p.state, 40), lat: num(p.lat, 90), lng: num(p.lng, 180) }).filter(([, v]) => v !== undefined));
 }
@@ -1242,6 +1264,8 @@ async function priceCheck(sub: string, p: any) {
   };
 }
 
+/** How many times a buyer may decline a delivery price the seller set on one deal. */
+const DECLINE_LIMIT = 2;
 /** The buyer picks one price before paying. From here the deal's amount includes it and the price cannot change on them. */
 async function selectQuote(sub: string, agreementId: string, p: any) {
   const { data: a } = await client.models.Agreement.get({ id: agreementId });
@@ -1254,16 +1278,23 @@ async function selectQuote(sub: string, agreementId: string, p: any) {
   if (txs.some(t => t.status === 'PENDING' || t.status === 'SUCCESSFUL')) fail('PAYMENT_STARTED', 'A payment has already started for this deal, so delivery cannot be changed.');
   const item = itemAmountOf(agreement as any);
   if (p.clear === true) {
-    // The seller accepted the deal with courier delivery in it, so the buyer can't take it out on their own. The one
-    // exception is a price the seller changed afterwards (corrected parcel): the buyer may decline the new price.
-    const quote = typeof agreement.deliveryQuote === 'string' ? (() => { try { return JSON.parse(agreement.deliveryQuote as string); } catch { return null; } })() : agreement.deliveryQuote as any;
-    if (agreement.acceptedAt && toKobo(agreement.deliveryFee ?? 0) > 0 && quote?.changedBySeller !== true) {
-      fail('SELLER_ACCEPTED_DELIVERY', 'The seller already accepted this deal with courier delivery, so it can’t be removed now. You can cancel the deal before paying instead.');
+    // A delivery price the buyer picked and the seller accepted is the deal both agreed to: the buyer can't take it out
+    // alone. A price the seller set (while accepting, or changed afterwards) is the buyer's to decline before paying.
+    if (agreement.acceptedAt && toKobo(agreement.deliveryFee ?? 0) > 0 && !buyerMayDeclineDelivery(agreement)) {
+      fail('SELLER_ACCEPTED_DELIVERY', 'The seller already accepted this deal with the courier you chose, so it can’t be removed now. You can cancel the deal before paying instead.');
     }
+    // Declining sends the choice back to the seller. Twice is enough to find a price; after that the buyer cancels (free).
+    const declining = !!agreement.acceptedAt && toKobo(agreement.deliveryFee ?? 0) > 0;
+    if (declining && !await withinRateLimit(`delivery-decline:${agreement.id}`, sub, DECLINE_LIMIT, 30 * 86_400)) {
+      fail('DECLINE_LIMIT', 'You’ve declined the delivery price twice on this deal. Pay the total shown, or cancel the deal at no cost.');
+    }
+    // The seller gets a day to answer, so the deal doesn't run out while they choose again.
+    const moreTime = declining && agreement.payBy && Date.parse(agreement.payBy) < Date.now() + 86_400_000 ? { payBy: new Date(Date.now() + 86_400_000).toISOString() } : {};
     // On a deal with the buyer's own address, declining the seller's new price sends delivery back to the seller.
     if (!await updateAgreementIf(client, { id: agreement.id, amount: item, deliveryFee: null, deliveryQuote: null, deliveryFeeState: null, deliveryBookedPrice: null,
-      deliveryMethod: null, deliveryParcelConfirmed: null, ...((agreement as any).deliveryDropoff ? { deliveryChoice: null } : {}), lastUpdatedBy: sub } as any, { status: { eq: 'AWAITING_FUNDING' } })) fail('TOO_LATE', 'Delivery can only be changed before you pay.');
-    if (agreement.recipientId) await createActivityRecord(client, agreement.recipientId, 'DELIVERY', 'Courier delivery removed', 'The buyer removed courier delivery from this deal before paying. Agree with them how the item will reach them.', agreement.id, undefined, agreement.description);
+      deliveryMethod: null, deliveryParcelConfirmed: null, ...((agreement as any).deliveryDropoff ? { deliveryChoice: null } : {}), ...moreTime, lastUpdatedBy: sub } as any, { status: { eq: 'AWAITING_FUNDING' } })) fail('TOO_LATE', 'Delivery can only be changed before you pay.');
+    if (agreement.recipientId) await createActivityRecord(client, agreement.recipientId, 'DELIVERY', declining ? 'Buyer declined the delivery price' : 'Courier delivery removed',
+      declining ? 'The buyer did not agree to the delivery price. Choose a cheaper way to deliver, or cancel the deal.' : 'The buyer removed courier delivery from this deal before paying. Agree with them how the item will reach them.', agreement.id, undefined, agreement.description);
     return { amount: item, deliveryFee: 0 };
   }
   // On a deal the buyer gave their address for, the seller picks the courier; the buyer reviews it and pays.

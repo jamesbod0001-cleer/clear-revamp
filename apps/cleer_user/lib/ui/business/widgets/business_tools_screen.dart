@@ -16,6 +16,8 @@ import 'package:cleer/ui/business/tools/tool_screens_b.dart';
 import 'package:cleer/ui/business/tools/tools_data.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/widgets/on_mint.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:cleer/ui/business/tools/staff_tools.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -173,15 +175,15 @@ class BusinessToolsScreen extends ConsumerWidget {
                     if (guest || initials.isNotEmpty)
                       PAvatar(
                         initials.isEmpty ? def.$4 : initials,
-                        bg: PC.sky,
+                        bg: PC.brandTint,
                         size: 36,
                       )
                     else
                       Container(
                         width: 36,
                         height: 36,
-                        decoration: const BoxDecoration(color: PC.sky, shape: BoxShape.circle),
-                        child: const Center(child: PhosphorIcon(PhosphorIconsBold.user, size: 18, color: PC.navy)),
+                        decoration: const BoxDecoration(color: PC.brandTint, shape: BoxShape.circle),
+                        child: const Center(child: PhosphorIcon(PhosphorIconsBold.user, size: 18, color: PC.brand)),
                       ),
                   ],
                 ),
@@ -192,7 +194,7 @@ class BusinessToolsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Business tools',
+                  tr.businessToolsTitle,
                   style: pt(26, w: w6, c: PC.navy, ls: -.02),
                 ),
                 const SizedBox(height: 16),
@@ -205,15 +207,15 @@ class BusinessToolsScreen extends ConsumerWidget {
                       .choose(BizMode.values[i]),
                 ),
                 const SizedBox(height: 16),
-                Material(
-                  color: PC.navy,
+                DecoratedBox(decoration: HeroCard.decoration(radius: 20), child: Material(
+                  color: Colors.transparent,
                   borderRadius: BorderRadius.circular(20),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => openBusinessTool(context, 'auto'),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Column(
+                      child: OnMint(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
@@ -222,14 +224,14 @@ class BusinessToolsScreen extends ConsumerWidget {
                                 width: 10,
                                 height: 10,
                                 decoration: BoxDecoration(
-                                  color: autoOn ? PC.mint : PC.navySub,
+                                  color: autoOn ? AppColors.primary : AppColors.onHeroDisabled,
                                   shape: BoxShape.circle,
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Text(
                                 autoOn ? 'Autopilot is on' : checkingRules ? 'Check Autopilot' : 'Autopilot is off',
-                                style: pt(13, w: w6, c: autoOn ? PC.mint : PC.navySub),
+                                style: pt(13, w: w6, c: autoOn ? AppColors.onHero : PC.navySub),
                               ),
                               const Spacer(),
                               const PhosphorIcon(
@@ -242,7 +244,7 @@ class BusinessToolsScreen extends ConsumerWidget {
                           const SizedBox(height: 10),
                           Text(
                             autoHead,
-                            style: pt(20, w: w6, c: PC.page, ls: -.01, h: 1.25),
+                            style: pt(20, w: w6, c: AppColors.onHero, ls: -.01, h: 1.25),
                           ),
                           const SizedBox(height: 10),
                           Text(
@@ -250,10 +252,10 @@ class BusinessToolsScreen extends ConsumerWidget {
                             style: pt(13, c: PC.navyText, h: 1.45),
                           ),
                         ],
-                      ),
+                      )),
                     ),
                   ),
-                ),
+                )),
                 const SizedBox(height: 16),
                 for (var i = 0; i < keys.length; i += 2)
                   Padding(
@@ -316,11 +318,11 @@ class _ToolCard extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: PC.blueBg,
+                    color: PC.brandTint,
                     borderRadius: BorderRadius.circular(11),
                   ),
                   child: Center(
-                    child: PhosphorIcon(t.$3, size: 21, color: PC.navy),
+                    child: PhosphorIcon(t.$3, size: 21, color: PC.brand),
                   ),
                 ),
                 const SizedBox(height: 10),

@@ -88,6 +88,18 @@ test('Send funds: the buyer sees a courier price while creating the deal, from t
   assert.deepEqual([a.amount, a.deliveryFee, a.deliveryFeeState, a.deliveryParcelConfirmed, a.status], [8000 + q.price, q.price, 'QUOTED', false, 'AWAITING_RECIPIENT']);
   assert.equal(JSON.parse(a.deliveryParcel).weightKg, 2);
   assert.equal(JSON.parse(a.deliveryPickup).address, pickup.address);
+  // The buyer chose this price themselves, so the deal goes to the seller already complete, and the address is kept
+  // (sealed) for the buyer's next deal.
+  assert.deepEqual([a.deliveryChoice, JSON.parse(a.deliveryQuote).chosenBy], ['COURIER', 'BUYER']);
+  assert.equal(db.table('User').get('buyer')!.savedDropoff, a.deliveryDropoff);
+});
+
+test('Send funds: a seller whose account was frozen after the price was shown gets no deal', async () => {
+  const q = (await dlv('prequote', { recipientPhone: '+2348030000000', itemNgn: 8000, ...size, dropoff })).quotes[0];
+  db.seed('User', { ...db.table('User').get('seller')!, accountStatus: 'FROZEN' });
+  const before = deals().length;
+  await assert.rejects(create({ agreement: sendFunds, options: { invitedPhone: '+2348030000000', quoteToken: q.quoteToken } }), /QUOTE_EXPIRED/);
+  assert.equal(deals().length, before);
 });
 
 test('Send funds: a price for another amount, another person or after the address is removed makes no deal', async () => {

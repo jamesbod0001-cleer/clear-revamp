@@ -80,11 +80,11 @@ class SetupChecklistCard extends ConsumerWidget {
                     height: 40,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      color: i.$4 ? AppColors.successLight : AppColors.infoLight,
+                      color: i.$4 ? AppColors.successLight : AppColors.brandTint,
                     ),
                     child: Center(
                       child: PhosphorIcon(i.$4 ? PhosphorIconsBold.check : i.$1,
-                          size: 20, color: i.$4 ? AppColors.success : AppColors.secondary),
+                          size: 20, color: i.$4 ? AppColors.success : AppColors.brandDeep),
                     ),
                   ),
                   const Gap(12),

@@ -11,7 +11,13 @@ export async function withinRateLimit(name: string, subject: string, limit: numb
   table = process.env.AI_BUDGET_TABLE, now = Date.now()): Promise<boolean> {
   if (!table) {
     if (process.env.AWS_LAMBDA_FUNCTION_NAME) throw new Error('RATE_LIMIT_UNAVAILABLE');
-    return true; // offline tests only
+    // Offline tests only: a test may hand in a counter to exercise a limit.
+    const counts: Map<string, number> | undefined = (globalThis as any).__rateCounts;
+    if (!counts) return true;
+    const key = `${name}#${subject}`, used = counts.get(key) ?? 0;
+    if (used >= limit) return false;
+    counts.set(key, used + 1);
+    return true;
   }
   const window = Math.floor(now / 1000 / windowSec);
   try {

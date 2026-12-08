@@ -63,11 +63,11 @@ class AgreementChatScreen extends HookConsumerWidget {
         Container(
           width: double.infinity, margin: const EdgeInsets.fromLTRB(16, 0, 16, 8), padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.color.outline)),
-          child: Row(children: [PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 16, color: context.color.primary), const Gap(8),
+          child: Row(children: [PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 16, color: AppColors.brandDeep), const Gap(8),
             Expanded(child: Text(tr.keepPaymentsInCleerThisChat, style: context.typo.bodySmall))]),
         ),
         Expanded(child: async.when(
-          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
+          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
           error: (e, _) => Center(child: Text(failureText(e))),
           data: (msgs) => msgs.isEmpty
               ? Center(child: Text(agreement?.chatAccepted == true ? tr.sayHelloAndAgreeOnDelivery : tr.chatOpensAfterAcceptance, style: context.typo.bodyMedium))
@@ -113,12 +113,12 @@ class _Msg extends StatelessWidget {
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.all(10), constraints: const BoxConstraints(maxWidth: 290),
-        decoration: BoxDecoration(color: mine ? context.color.secondary : context.color.white, borderRadius: BorderRadius.circular(14), border: m.flagged ? Border.all(color: AppColors.error) : Border.all(color: context.color.outline)),
+        decoration: BoxDecoration(color: mine ? context.color.primary : context.color.white, borderRadius: BorderRadius.circular(14), border: m.flagged ? Border.all(color: AppColors.error) : Border.all(color: context.color.outline)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           if (m.photoKey != null) SizedBox(width: 200, height: 200, child: ProofThumbs(keys: [m.photoKey!])),
-          if (m.body != null) Text(m.body!, style: context.typo.bodyMedium.copyWith(color: mine ? context.color.white : null)),
+          if (m.body != null) Text(m.body!, style: context.typo.bodyMedium.copyWith(color: mine ? context.color.secondary : null)),
           const Gap(2),
-          Text(t, style: context.typo.labelSmall.copyWith(color: mine ? context.color.white : context.color.grey800)),
+          Text(t, style: context.typo.labelSmall.copyWith(color: mine ? AppColors.secondaryA60 : context.color.grey800)),
         ]),
       ),
     );

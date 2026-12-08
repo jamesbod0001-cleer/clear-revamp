@@ -41,9 +41,10 @@ test('only ₦50 from the matching account can verify a bank', async (t) => {
     assert.equal(db.rows('PayoutDestination').length, 0);
     assert.equal(db.rows('BankCheck')[0].status, 'PENDING');
   }
+  // Every return is the credit less the ₦10 bank transfer charge: Cleer never pays to send it back.
   assert.deepEqual(refunds, [
-    { amount: 49, key: 'CLRV-REF-credit-49' },
-    { amount: 51, key: 'CLRV-REF-credit-51' },
+    { amount: 39, key: 'CLRV-REF-credit-49' },
+    { amount: 41, key: 'CLRV-REF-credit-51' },
   ]);
 
   assert.deepEqual(await call(50), { statusCode: 200, body: 'ok' });
@@ -51,6 +52,50 @@ test('only ₦50 from the matching account can verify a bank', async (t) => {
   assert.equal(db.rows('BankCheck')[0].status, 'MATCHED');
   assert.deepEqual(await call(50), { statusCode: 200, body: 'already processed' });
   assert.equal(refunds.length, 3);
+  assert.deepEqual(refunds[2], { amount: 40, key: 'CLRV-REF-credit-1' });
+  assert.equal(db.rows('Activity')[0].supportingText, 'GTBank ••6789 is now your payout bank. ₦40 is on its way back to your bank account: the ₦50 you sent less the ₦10 bank transfer charge.');
+});
+
+const transfers = (t: any) => {
+  const sent: number[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (url.includes('/token')) return Response.json({ access_token: 'test' });
+    sent.push(JSON.parse(String(init?.body)).payment_instruction.amount.value);
+    return Response.json({ status: 'success' });
+  });
+  return sent;
+};
+
+test('a name that does not match gets the ₦50 back less the bank transfer charge, and is told so', async (t) => {
+  const sent = transfers(t);
+  db.seed('User', { id: 'ada', nameLocked: true, legalFirstName: 'Completely', legalLastName: 'Different' });
+  assert.deepEqual(await call(50), { statusCode: 200, body: 'ok' });
+  assert.deepEqual(sent, [40]);
+  assert.equal(db.rows('BankCheck')[0].status, 'MISMATCH');
+  assert.equal(db.rows('Activity')[0].supportingText, '₦40 is on its way back to your bank account: the ₦50 you sent less the ₦10 bank transfer charge. Send it from a Nigerian account in your own name.');
+});
+
+test('when the bank transfer charge is ₦50 or more nothing is sent back and the check still completes', async (t) => {
+  const sent = transfers(t);
+  process.env.PAYOUT_SEND_COST_NGN = '50';
+  try {
+    assert.deepEqual(await call(50), { statusCode: 200, body: 'ok' });
+    assert.deepEqual(sent, [], 'no transfer is made');
+    assert.equal(db.rows('BankCheck')[0].status, 'MATCHED');
+    assert.equal(db.rows('PayoutDestination').length, 1);
+    assert.equal(db.rows('Activity')[0].supportingText, 'GTBank ••6789 is now your payout bank. The bank check is complete. The ₦50 you sent covered the bank transfer charge, so nothing is sent back.');
+    assert.deepEqual(await call(50), { statusCode: 200, body: 'already processed' });
+    assert.deepEqual(sent, []);
+  } finally { delete process.env.PAYOUT_SEND_COST_NGN; }
+});
+
+test('a return the bank refuses leaves the ₦50 check pending, so a repeat can finish it', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url.includes('/token') ? Response.json({ access_token: 'test' }) : new Response('', { status: 503 }));
+  assert.deepEqual(await call(50), { statusCode: 502, body: 'refund unavailable' });
+  assert.equal(db.rows('BankCheck')[0].status, 'PENDING');
+  assert.equal(db.rows('PayoutDestination').length, 0);
+  assert.equal(db.rows('Activity').length, 0);
 });
 
 test('a failed refund leaves the bank check pending', async (t) => {

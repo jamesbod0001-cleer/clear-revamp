@@ -1,3 +1,4 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -44,24 +45,24 @@ class QuickUnlockScreen extends HookConsumerWidget {
 
     return Scaffold(
       body: DecoratedBox(
-        decoration: BoxDecoration(image: DecorationImage(image: Assets.images.onboardingBackground.provider(), fit: BoxFit.cover)),
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.heroTop, AppColors.surfaceMuted])),
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
             child: Column(children: [
-              Assets.icons.cleerPrimaryLogo.svg(height: 26, colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn)),
+              Assets.icons.cleerPrimaryLogo.svg(height: 26, colorFilter: const ColorFilter.mode(AppColors.onHero, BlendMode.srcIn)),
               const Gap(48),
               CircleAvatar(
                 radius: 42,
-                backgroundColor: context.color.primaryBlueLight,
+                backgroundColor: Colors.white,
                 child: Text(user == null ? '' : '${user.firstName[0]}${user.lastName[0]}',
                     style: context.typo.headlineSmall.copyWith(color: context.color.secondary)),
               ),
               const Gap(18),
               Text(tr.welcomeBack1992e(user?.firstName ?? ''),
-                  textAlign: TextAlign.center, style: context.typo.headlineSmall.copyWith(color: context.color.background)),
+                  textAlign: TextAlign.center, style: context.typo.headlineSmall.copyWith(color: AppColors.onHero)),
               const Gap(6),
-              Text(masked, style: context.typo.bodyMedium.copyWith(color: context.color.blue300)),
+              Text(masked, style: context.typo.bodyMedium.copyWith(color: AppColors.onHeroSoft)),
               const Spacer(),
               GestureDetector(
                 onTap: unlock,
@@ -71,21 +72,21 @@ class QuickUnlockScreen extends HookConsumerWidget {
                   height: 96,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: scanning.value ? context.color.primary.withValues(alpha: .16) : Colors.white.withValues(alpha: .08),
+                    color: scanning.value ? AppColors.primary : Colors.white,
                     boxShadow: scanning.value
-                        ? [BoxShadow(color: context.color.primary.withValues(alpha: .12), spreadRadius: 14)]
+                        ? [const BoxShadow(color: AppColors.primaryA20, spreadRadius: 14)]
                         : null,
                   ),
-                  child: Center(child: PhosphorIcon(PhosphorIconsDuotone.fingerprint, size: 44, color: context.color.primary)),
+                  child: Center(child: PhosphorIcon(PhosphorIconsDuotone.fingerprint, size: 44, color: AppColors.brandDeep)),
                 ),
               ),
               const Gap(16),
               Text(scanning.value ? tr.verifying : tr.tapToUnlock,
-                  style: context.typo.titleSmall.copyWith(color: context.color.background)),
+                  style: context.typo.titleSmall.copyWith(color: context.color.secondary)),
               const Spacer(),
               TextButton(
                 onPressed: () => LoginRoute(redirectTo: redirectTo).go(context),
-                style: TextButton.styleFrom(foregroundColor: context.color.primaryBlueLight),
+                style: TextButton.styleFrom(foregroundColor: AppColors.brandDeep),
                 child: Text(tr.logInWithPassword),
               ),
             ]),

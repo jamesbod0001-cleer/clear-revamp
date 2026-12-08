@@ -8,10 +8,12 @@ import 'package:cleer/ui/business/tools/biz_mode.dart';
 import 'package:cleer/ui/business/tools/proto_kit.dart';
 import 'package:cleer/ui/business/tools/tools_data.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/widgets/on_mint.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 /// Runs [then] after [ms] unless the widget has gone. Timers are cancelled on dispose.
 void Function(int ms, VoidCallback then) useLater() {
@@ -70,11 +72,10 @@ class AutopilotToolScreen extends HookConsumerWidget {
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(
-            color: PC.navy,
-            borderRadius: BorderRadius.circular(20),
+          decoration: HeroCard.decoration(
+            radius: 20,
           ),
-          child: Column(
+          child: OnMint(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -83,11 +84,11 @@ class AutopilotToolScreen extends HookConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Cleer did', style: pt(12, c: PC.navySub)),
+                        Text(tr.cleerDid, style: pt(12, c: PC.navySub)),
                         const SizedBox(height: 2),
                         Text(
                           '$cleer steps',
-                          style: pt(26, w: w6, c: PC.mint),
+                          style: pt(26, w: w6, c: AppColors.onHero),
                         ),
                       ],
                     ),
@@ -97,11 +98,11 @@ class AutopilotToolScreen extends HookConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('You did', style: pt(12, c: PC.navySub)),
+                        Text(tr.youDid, style: pt(12, c: PC.navySub)),
                         const SizedBox(height: 2),
                         Text(
                           '$you step',
-                          style: pt(26, w: w6, c: PC.page),
+                          style: pt(26, w: w6, c: AppColors.onHero),
                         ),
                       ],
                     ),
@@ -111,7 +112,7 @@ class AutopilotToolScreen extends HookConsumerWidget {
               const SizedBox(height: 10),
               Text(flow.deal, style: pt(13, c: PC.navyText, h: 1.45)),
             ],
-          ),
+          )),
         ),
         Column(
           children: [
@@ -168,7 +169,7 @@ class AutopilotToolScreen extends HookConsumerWidget {
           ],
         ),
         Text(
-          'Autopilot rules',
+          tr.bizAutoRules,
           style: pt(15, w: w6, c: PC.navy),
         ),
         PList(
@@ -251,15 +252,15 @@ class TodayToolScreen extends HookConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           gap: 6,
           children: [
-            Text('While you were away', style: pt(13, c: PC.navySub)),
+            Text(tr.whileYouWereAway, style: pt(13, c: PC.navySub)),
             Text(
               d.head,
-              style: pt(22, w: w6, c: PC.page, h: 1.25),
+              style: pt(22, w: w6, c: AppColors.onHero, h: 1.25),
             ),
           ],
         ),
         Text(
-          'Needs you · ${left == 0 ? 'all clear' : '$left left'}',
+          tr.needsYou('${left == 0 ? 'all clear' : '$left left'}'),
           style: pt(15, w: w6, c: PC.navy),
         ),
         for (final (i, n) in d.needs.indexed)
@@ -292,7 +293,7 @@ class TodayToolScreen extends HookConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     Material(
-                      color: done ? PC.greenBg : PC.navy,
+                      color: done ? PC.greenBg : PC.mint,
                       borderRadius: BorderRadius.circular(10),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
@@ -310,7 +311,7 @@ class TodayToolScreen extends HookConsumerWidget {
                           ),
                           child: Text(
                             done ? 'Done' : n.$4,
-                            style: pt(13, w: w6, c: done ? PC.green : PC.page),
+                            style: pt(13, w: w6, c: done ? PC.green : PC.navy),
                           ),
                         ),
                       ),
@@ -321,7 +322,7 @@ class TodayToolScreen extends HookConsumerWidget {
             },
           ),
         Text(
-          'Cleer handled',
+          tr.cleerHandled,
           style: pt(15, w: w6, c: PC.navy),
         ),
         PList(
@@ -413,7 +414,7 @@ class CustomersToolScreen extends HookConsumerWidget {
                 PBtn(
                   cm.$3,
                   icon: PhosphorIconsBold.paperPlaneTilt,
-                  kind: PBtnKind.navy,
+                  kind: PBtnKind.mint,
                   size: 14,
                   height: 44,
                   radius: 10,
@@ -435,7 +436,7 @@ class CustomersToolScreen extends HookConsumerWidget {
                     children: [
                       const PSpin(size: 16),
                       const SizedBox(width: 8),
-                      Text('Sending on WhatsApp…', style: pt(14, c: PC.slate)),
+                      Text(tr.sendingOnWhatsapp, style: pt(14, c: PC.slate)),
                     ],
                   ),
                 )
@@ -487,7 +488,7 @@ class CustomersToolScreen extends HookConsumerWidget {
           ],
         ),
         Text(
-          'Built from your Cleer deals automatically. Customers only get messages they agreed to.',
+          tr.builtFromYourCleerDealsAutomatically,
           style: pt(12, c: PC.mute, h: 1.45),
         ),
       ],
@@ -509,7 +510,7 @@ class PromoteToolScreen extends HookConsumerWidget {
       title: 'Promote',
       children: [
         Text(
-          'Posts made from your real Cleer sales. Ready every morning; post with one tap or let Autopilot do it.',
+          tr.postsMadeFromYourRealCleer40828,
           style: pt(14, c: PC.slate, h: 1.5),
         ),
         PPills(
@@ -523,21 +524,20 @@ class PromoteToolScreen extends HookConsumerWidget {
         Container(
           constraints: const BoxConstraints(minHeight: 300),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-          decoration: BoxDecoration(
-            color: PC.navy,
-            borderRadius: BorderRadius.circular(22),
+          decoration: HeroCard.decoration(
+            radius: 22,
           ),
-          child: Column(
+          child: OnMint(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  PAvatar(d.ini, bg: PC.sky, size: 34),
+                  PAvatar(d.ini, bg: PC.heroTile, fg: AppColors.onHero, size: 34),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       d.name,
-                      style: pt(14, w: w6, c: PC.page),
+                      style: pt(14, w: w6, c: AppColors.onHero),
                     ),
                   ),
                   Container(
@@ -546,7 +546,7 @@ class PromoteToolScreen extends HookConsumerWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: PC.mint,
+                      color: AppColors.white,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -559,7 +559,7 @@ class PromoteToolScreen extends HookConsumerWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'Cleer verified',
+                          tr.cleerVerified,
                           style: pt(11, w: w7, c: PC.greenInk),
                         ),
                       ],
@@ -570,12 +570,12 @@ class PromoteToolScreen extends HookConsumerWidget {
               const SizedBox(height: 14),
               Text(
                 p.$1.toUpperCase(),
-                style: pt(13, w: w6, c: PC.mint, ls: .06),
+                style: pt(13, w: w6, c: AppColors.onHero, ls: .06),
               ),
               const SizedBox(height: 14),
               Text(
                 p.$2,
-                style: pt(28, w: w6, c: PC.page, ls: -.02, h: 1.15),
+                style: pt(28, w: w6, c: AppColors.onHero, ls: -.02, h: 1.15),
               ),
               const SizedBox(height: 14),
               Text(p.$3, style: pt(14, c: PC.navyText, h: 1.5)),
@@ -586,13 +586,13 @@ class PromoteToolScreen extends HookConsumerWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.backgroundA10,
+                  color: PC.heroTile,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(d.link, style: pt(13, c: PC.page)),
+                child: Text(d.link, style: pt(13, c: AppColors.onHero)),
               ),
             ],
-          ),
+          )),
         ),
         if (posted.value)
           Container(
@@ -611,7 +611,7 @@ class PromoteToolScreen extends HookConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Posted to WhatsApp status and Instagram story',
+                    tr.postedToWhatsappStatusAndInstagram,
                     style: pt(14, w: w6, c: PC.greenInk),
                   ),
                 ),
@@ -649,28 +649,28 @@ class SupplierToolScreen extends HookWidget {
         PHero(
           children: [
             Text(
-              'You\'re paying · Chidi Fabrics, Balogun',
+              tr.yourePayingChidiFabricsBalogun,
               style: pt(13, c: PC.navySub),
             ),
             Text(
               '60 yards Ankara, 6 designs',
-              style: pt(22, w: w6, c: PC.page),
+              style: pt(22, w: w6, c: AppColors.onHero),
             ),
             Row(
               children: [
                 Expanded(
-                  child: Text('Total ₦450,000', style: pt(14, c: PC.navyText)),
+                  child: Text(tr.total450000, style: pt(14, c: PC.navyText)),
                 ),
                 Text(
                   '${naira(locked)} still locked',
-                  style: pt(14, w: w6, c: PC.mint),
+                  style: pt(14, w: w6, c: AppColors.onHero),
                 ),
               ],
             ),
           ],
         ),
         Text(
-          'Paid in stages',
+          tr.paidInStages,
           style: pt(15, w: w6, c: PC.navy),
         ),
         Column(
@@ -733,7 +733,7 @@ class PreOrderToolScreen extends HookWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Bone-straight wigs · December batch',
+              tr.boneStraightWigsDecemberBatch,
               style: pt(22, w: w6, c: PC.navy),
             ),
             const SizedBox(height: 4),
@@ -769,7 +769,7 @@ class PreOrderToolScreen extends HookWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'Buyers see "Your money stays locked until the batch arrives." Released to you when each wig is delivered.',
+                tr.buyersSeeYourMoneyStaysLocked,
                 style: pt(13, c: PC.slate, h: 1.45),
               ),
             ],
@@ -777,7 +777,7 @@ class PreOrderToolScreen extends HookWidget {
         ),
         if (outcome.value == null) ...[
           Text(
-            'When the shipment lands, tap one',
+            tr.whenTheShipmentLandsTapOne,
             style: pt(15, w: w6, c: PC.navy),
           ),
           PChoices(
@@ -857,11 +857,11 @@ class VoiceListingToolScreen extends HookWidget {
             icon: PhosphorIconsBold.camera,
           ),
           Text(
-            'Now say what it is',
+            tr.nowSayWhatItIs,
             style: pt(22, w: w6, c: PC.navy),
           ),
           Text(
-            'Pidgin, Yoruba, Igbo, Hausa or English. Say the name, sizes, colours and price.',
+            tr.pidginYorubaIgboHausaOrEnglish,
             style: pt(14, c: PC.slate, h: 1.5),
           ),
           Container(
@@ -885,7 +885,7 @@ class VoiceListingToolScreen extends HookWidget {
                   width: 110,
                   height: 110,
                   decoration: BoxDecoration(
-                    color: v.value == 1 ? PC.red : PC.navy,
+                    color: v.value == 1 ? PC.red : PC.brandTint,
                     shape: BoxShape.circle,
                   ),
                   child: Center(
@@ -894,7 +894,7 @@ class VoiceListingToolScreen extends HookWidget {
                           ? PhosphorIconsFill.microphone
                           : PhosphorIconsBold.sparkle,
                       size: 44,
-                      color: PC.page,
+                      color: v.value == 1 ? PC.page : PC.brand,
                     ),
                   ),
                 ),
@@ -916,7 +916,7 @@ class VoiceListingToolScreen extends HookWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                'Listing ready · check before posting',
+                tr.listingReadyCheckBeforePosting,
                 style: pt(13, w: w6, c: PC.green),
               ),
             ],
@@ -937,7 +937,7 @@ class VoiceListingToolScreen extends HookWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Ankara gown', style: pt(18, w: w6)),
+                      Text(tr.ankaraGown, style: pt(18, w: w6)),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 6,
@@ -964,16 +964,16 @@ class VoiceListingToolScreen extends HookWidget {
                 const PhosphorIcon(
                   PhosphorIconsBold.link,
                   size: 16,
-                  color: PC.blue,
+                  color: PC.brand,
                 ),
                 const SizedBox(width: 10),
-                Expanded(child: Text('pay.cleer.ng/d/A7Q1', style: pt(13))),
+                Expanded(child: Text(tr.payCleerNgDA7q1, style: pt(13))),
                 InkWell(
                   onTap: () =>
                       say(context, 'Payment link copied: pay.cleer.ng/d/A7Q1'),
                   child: Text(
-                    'Copy',
-                    style: pt(13, w: w6, c: PC.blue),
+                    tr.copy,
+                    style: pt(13, w: w6, c: PC.brand),
                   ),
                 ),
               ],
@@ -986,7 +986,7 @@ class VoiceListingToolScreen extends HookWidget {
           PBtn(
             'Hold to record',
             icon: PhosphorIconsFill.microphone,
-            kind: PBtnKind.navy,
+            kind: PBtnKind.mint,
             size: 16,
             onTap: () {
               v.value = 1;
@@ -1089,11 +1089,11 @@ class BuyerWarningsToolScreen extends HookWidget {
       title: 'Check a buyer',
       children: [
         Text(
-          'Before you ship, see what other Cleer sellers reported about this phone number.',
+          tr.beforeYouShipSeeWhatOther,
           style: pt(14, c: PC.slate, h: 1.5),
         ),
         Text(
-          'Orders waiting to ship',
+          tr.ordersWaitingToShip,
           style: pt(13, w: w6, c: PC.navy),
         ),
         for (final (i, b) in _buyers.indexed)
@@ -1102,7 +1102,7 @@ class BuyerWarningsToolScreen extends HookWidget {
               buyer.value = i;
               flagged.value = null;
             },
-            border: buyer.value == i ? PC.blue : PC.line,
+            border: buyer.value == i ? PC.brand : PC.line,
             borderWidth: buyer.value == i ? 2 : 1,
             child: Row(
               children: [
@@ -1151,7 +1151,7 @@ class BuyerWarningsToolScreen extends HookWidget {
           ),
         if (buyer.value != null && flagged.value == null) ...[
           Text(
-            'Report a problem with this buyer',
+            tr.reportAProblemWithThisBuyer,
             style: pt(13, w: w6, c: PC.navy),
           ),
           Wrap(
@@ -1180,7 +1180,7 @@ class BuyerWarningsToolScreen extends HookWidget {
             ],
           ),
           Text(
-            'Reports are tied to real Cleer deals only. Buyers can see and challenge reports about them.',
+            tr.reportsAreTiedToRealCleer,
             style: pt(12, c: PC.mute, h: 1.45),
           ),
         ],
@@ -1232,23 +1232,22 @@ class StockToolScreen extends HookWidget {
         if (toast.value.isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: PC.navy,
-              borderRadius: BorderRadius.circular(14),
+            decoration: HeroCard.decoration(
+              radius: 14,
             ),
-            child: Row(
+            child: OnMint(child: Row(
               children: [
                 const PhosphorIcon(
                   PhosphorIconsFill.lockKey,
                   size: 20,
-                  color: PC.mint,
+                  color: AppColors.onHero,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(toast.value, style: pt(14, c: PC.page)),
+                  child: Text(toast.value, style: pt(14, c: AppColors.onHero)),
                 ),
               ],
-            ),
+            )),
           ),
         for (final (i, name) in _names.indexed)
           Builder(
@@ -1296,7 +1295,7 @@ class StockToolScreen extends HookWidget {
             },
           ),
         Text(
-          'When a buyer pays, one piece is reserved for them. The last piece can\'t be sold twice.',
+          tr.whenABuyerPaysOnePiece,
           style: pt(13, c: PC.slate, h: 1.5),
         ),
       ],

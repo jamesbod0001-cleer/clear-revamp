@@ -76,7 +76,7 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
   const assignmentError = invitationAssignmentError(item!, callerId!);
   if (assignmentError) err(assignmentError, 'This invitation is assigned to another Cleer account. Sign in with the assigned account or ask the sender for a corrected agreement.');
 
-  // v5 — account limit (₦10k / ₦1m / ₦20m lifetime), on the item price only (delivery passes through to the courier).
+  // v5 — account limit (₦50k / ₦1m / ₦20m lifetime), on the item price only (delivery passes through to the courier).
   await assertWithinLimit(client, callerId!, itemAmountOf(item as any));
 
   await claimInvitation(client, item!, callerId!);
