@@ -332,5 +332,9 @@
   "riderFeeOverHeld": "The buyer pay {amount} for delivery, so the rider fee no fit pass {amount}.",
   "acceptRiderFeeFromHeld": "Pay the rider {amount} from the delivery money wey the buyer pay, once the item don deliver.",
   "riderFeeAwaitingRiderHeld": "We dey wait make the rider accept. Their fee go come from the delivery money wey the buyer pay. You no go pay anything.",
-  "riderFeeSecuredHeld": "E dey secured from the delivery money wey the buyer pay. Rider go collect am after delivery don confirm."
+  "riderFeeSecuredHeld": "E dey secured from the delivery money wey the buyer pay. Rider go collect am after delivery don confirm.",
+  "flowListen": "Hear am",
+  "flowStop": "Stop",
+  "flowPidgin": "Pidgin",
+  "flowEnglish": "English"
 }

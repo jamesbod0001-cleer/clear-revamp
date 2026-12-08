@@ -9283,5 +9283,9 @@
         "type": "int"
       }
     }
-  }
+  },
+  "flowListen": "Listen",
+  "flowStop": "Stop",
+  "flowPidgin": "Pidgin",
+  "flowEnglish": "English"
 }
