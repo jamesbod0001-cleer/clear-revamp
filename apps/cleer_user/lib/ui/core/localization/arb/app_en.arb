@@ -10556,5 +10556,44 @@
   "svcPartyEvent": "A party or event",
   "svcPartyEventSub": "Paid in three parts before the day",
   "svcQuoteJob": "Quote a bigger job",
-  "svcQuoteJobSub": "Materials and labour, paid stage by stage"
+  "svcQuoteJobSub": "Materials and labour, paid stage by stage",
+  "svcVoiceNoteTitle": "Run it by voice note",
+  "svcVoiceNoteListen": "Say the job in one voice note: the customer's name, the work, the price and the ready day.",
+  "svcHeardListen": "I heard: {line}. Is that right?",
+  "@svcHeardListen": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "svcHeardYes": "Yes, set it up",
+  "svcHeardAgain": "No, I'll say it again",
+  "svcVoiceNoteHeading": "Say the job, we fill it in",
+  "svcVoiceNoteSub": "The customer's name, the work, the price and the ready day. You check everything before it is sent.",
+  "svcVoiceNoteButton": "Tap and say the job",
+  "svcVoiceNoteHint": "e.g. \"Ngozi, dress, twenty-five thousand, ready Saturday\"",
+  "svcIHeard": "I heard:",
+  "svcIsThatRight": "Is that right?",
+  "svcHeardNote": "Next you see the job in stages. Nothing goes to the customer until you send it.",
+  "svcHelpTitle": "Help",
+  "svcHelpListen": "Talk to a person at Cleer. It's free, and we speak your language. Cleer will never ask for your PIN, password or a code.",
+  "svcTalkToPerson": "Talk to a person",
+  "svcTalkToPersonSub": "Free. We speak your language.",
+  "svcHelpChat": "Chat with Cleer",
+  "svcHelpChatSub": "Ask for a person any time",
+  "svcAskCallMe": "Ask Cleer to call me",
+  "svcAskCallMeSub": "A person calls you back",
+  "svcWeWillCall": "We'll call you shortly",
+  "svcSendVoiceNote": "Send a voice note",
+  "svcSendVoiceNoteSub": "Say the job, and we set it up for you to check",
+  "svcSetUpForYou": "Someone can set it up for you",
+  "svcSetUpForYouSub": "A Cleer agent, or a person you trust, can add your prices and photos. Your money and bank stay in your name only.",
+  "svcAskAgent": "Ask a Cleer agent",
+  "svcAskAgentSub": "We call you and add your prices and photos with you",
+  "svcTrustedPerson": "Add a person you trust",
+  "svcTrustedPersonSub": "They can add prices and photos only, never move money",
+  "svcNeverAskPin": "Cleer will never ask for your PIN, password or a code on a call.",
+  "svcGetHelp": "Get help from a person",
+  "svcOrVoiceNote": "Or run it by voice note"
 }

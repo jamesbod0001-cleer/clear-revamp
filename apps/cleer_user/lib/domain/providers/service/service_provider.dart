@@ -307,3 +307,39 @@ Future<void> requestServiceHelp(WidgetRef ref, {required bool setUp}) async {
   if (ref.read(guestModeProvider)) return;
   await runGrowth(ref.read(growthRepositoryProvider), 'serviceHelpRequest', {'topic': setUp ? 'SET_UP' : 'CALL_ME'});
 }
+
+// ---------------- A job by voice note ----------------
+
+/// A job picked out of a voice note, for the seller to check before anything is sent.
+typedef SvcJobDraft = ({String? name, String job, double? price, DateTime? day, String phone});
+
+const _weekdays = {
+  'monday': DateTime.monday, 'tuesday': DateTime.tuesday, 'wednesday': DateTime.wednesday, 'thursday': DateTime.thursday,
+  'friday': DateTime.friday, 'saturday': DateTime.saturday, 'sunday': DateTime.sunday,
+};
+
+/// Reads "Ngozi, dress, twenty-five thousand, ready Saturday": the customer's first name when the note starts with
+/// one, the job (the server's [title], or the next part said), the [price] the server heard, and the ready day
+/// (a weekday is its next one after [today]; "tomorrow" is the day after). Nothing is guessed beyond what was said.
+SvcJobDraft jobFromSpeech(String heard, {String? title, double? price, required DateTime today}) {
+  final parts = [for (final p in heard.split(RegExp(r'[,.;]'))) if (p.trim().isNotEmpty) p.trim()];
+  final first = parts.isEmpty ? '' : parts.first;
+  final words = first.split(RegExp(r'\s+'));
+  final isName = parts.length > 1 &&
+      words.length <= 2 &&
+      words.every((w) => RegExp(r'^[A-Z][a-zA-Z’\x27-]+$').hasMatch(w)) &&
+      (title == null || first.toLowerCase() != title.toLowerCase());
+  DateTime? day;
+  final lower = heard.toLowerCase();
+  if (RegExp(r'\btomorrow\b').hasMatch(lower)) day = today.add(const Duration(days: 1));
+  for (final e in _weekdays.entries) {
+    if (day == null && RegExp('\\b${e.key}\\b').hasMatch(lower)) {
+      var ahead = (e.value - today.weekday) % 7;
+      if (ahead == 0) ahead = 7;
+      day = today.add(Duration(days: ahead));
+    }
+  }
+  final rest = parts.skip(isName ? 1 : 0).where((p) => !RegExp(r'\b(ready|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|thousand|hundred|naira|\d)', caseSensitive: false).hasMatch(p));
+  final job = (title?.trim().isNotEmpty == true ? title!.trim() : rest.isEmpty ? '' : rest.first);
+  return (name: isName ? first : null, job: job, price: price, day: day, phone: '');
+}

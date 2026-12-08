@@ -22,7 +22,7 @@ abstract final class SvcSamples {
   /// What the sample seller says out loud.
   static const heardTrade = 'I be barber for Ikeja';
   static const heardPrice = (heard: 'Kids haircut, one thousand five hundred', title: 'Kids haircut', price: 1500.0);
-  static const heardJob = 'Ngozi, dress, twenty-five thousand, ready Saturday';
+  static const heardJob = (heard: 'Ngozi, dress, twenty-five thousand, ready Saturday', title: 'Dress', price: 25000.0);
 
   static const prices = [
     ServicePrice(id: 'p1', title: 'Low cut', price: 2000),

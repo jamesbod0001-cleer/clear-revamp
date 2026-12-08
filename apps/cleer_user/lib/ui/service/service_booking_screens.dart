@@ -12,6 +12,7 @@ import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/service/service_common.dart';
 import 'package:cleer/ui/service/service_deposit_screens.dart';
+import 'package:cleer/ui/service/service_help_screens.dart';
 import 'package:cleer/ui/service/service_staged_screens.dart';
 import 'package:cleer/ui/service/service_setup_screens.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
@@ -175,6 +176,21 @@ class SvcTodayScreen extends ConsumerWidget {
           selected: false,
           onTap: () => svcPush<void>(context, const SvcQuoteScreen()),
         ),
+        const Gap(10),
+        Wrap(spacing: 4, children: [
+          TextButton.icon(
+            key: const Key('svc-today-help'),
+            onPressed: () => svcPush<void>(context, const SvcHelpScreen()),
+            icon: const PhosphorIcon(PhosphorIconsBold.headset, size: 16),
+            label: Text(tr.svcGetHelp),
+          ),
+          TextButton.icon(
+            key: const Key('svc-today-voice'),
+            onPressed: () => svcPush<void>(context, const SvcVoiceNoteScreen()),
+            icon: const PhosphorIcon(PhosphorIconsBold.microphone, size: 16),
+            label: Text(tr.svcOrVoiceNote),
+          ),
+        ]),
       ],
     );
   }

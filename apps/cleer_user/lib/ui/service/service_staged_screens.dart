@@ -126,8 +126,11 @@ class StageEditSheet extends HookWidget {
 /// three dated parts (Dep-5), or any job in stages. Sends a request; the customer pays the whole price, held safely,
 /// and each stage is released as it is done.
 class SvcQuoteScreen extends HookConsumerWidget {
-  const SvcQuoteScreen({super.key, this.kind});
+  const SvcQuoteScreen({super.key, this.kind, this.draft});
   final OrderKind? kind;
+
+  /// A job heard in a voice note (Svc-9), filled in for the seller to check.
+  final SvcJobDraft? draft;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -135,14 +138,16 @@ class SvcQuoteScreen extends HookConsumerWidget {
     final today = svcToday();
     final event = kind?.isEvent == true;
     final fitting = kind?.isFitting == true;
-    final name = useTextEditingController(text: guest ? (event ? 'Mrs Adebayo' : 'Ngozi') : '');
-    final phone = useTextEditingController();
-    final job = useTextEditingController(text: guest ? (event ? 'Food for 200 guests' : fitting ? 'Off-shoulder mermaid gown' : 'Paint 3-bedroom flat, two coats') : '');
-    final materials = useTextEditingController(text: guest && kind == null ? '140000' : '');
-    final labour = useTextEditingController(text: guest && kind == null ? '160000' : '');
-    final price = useTextEditingController(text: guest ? (event ? '850000' : fitting ? '25000' : '') : '');
+    final v = draft;
+    final heardPrice = v?.price == null ? '' : v!.price!.toStringAsFixed(0);
+    final name = useTextEditingController(text: v != null ? (v.name ?? '') : guest ? (event ? 'Mrs Adebayo' : 'Ngozi') : '');
+    final phone = useTextEditingController(text: v?.phone ?? '');
+    final job = useTextEditingController(text: v != null ? v.job : guest ? (event ? 'Food for 200 guests' : fitting ? 'Off-shoulder mermaid gown' : 'Paint 3-bedroom flat, two coats') : '');
+    final materials = useTextEditingController(text: v == null && guest && kind == null ? '140000' : '');
+    final labour = useTextEditingController(text: v != null ? (kind == null ? heardPrice : '') : guest && kind == null ? '160000' : '');
+    final price = useTextEditingController(text: v != null ? (kind == null ? '' : heardPrice) : guest ? (event ? '850000' : fitting ? '25000' : '') : '');
     final sizes = {for (final m in tailorMeasurements) m: useTextEditingController(text: guest && fitting ? '36' : '')};
-    final day = useState<DateTime?>(guest && kind != null ? today.add(Duration(days: event ? 18 : 11)) : null);
+    final day = useState<DateTime?>(v != null ? v.day : guest && kind != null ? today.add(Duration(days: event ? 18 : 11)) : null);
     final custom = useState<List<StageDraft>?>(null);
     final busy = useState(false);
     for (final c in [name, job, materials, labour, price]) {
