@@ -12,12 +12,20 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
-import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
+import 'package:cleer/domain/providers/payment_link/pay_code_provider.dart';
+import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/common/flow_page.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/payment_links/pay_code/pay_code_common.dart';
+import 'package:cleer/ui/payment_links/pay_code/pay_code_guard_screens.dart';
+import 'package:cleer/ui/payment_links/pay_code/pay_kit_screens.dart';
+import 'package:cleer_core/cleer_core.dart' show PayCodeState;
 
-/// QR, share, website embed and "preview what buyers see". pubspec: qr_flutter, share_plus.
+/// Pay-Link-Detail: one link's address, what it has brought in, the switch for new orders, and its pay code.
+/// QR, share and "preview what buyers see"; the button, picture and video kit opens from "Add to your website or ad".
 class PaymentLinkDetailScreen extends HookConsumerWidget {
   const PaymentLinkDetailScreen({super.key, required this.link});
   final PaymentLink link;
@@ -28,113 +36,138 @@ class PaymentLinkDetailScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final changing = useState(false);
     final active = useState(link.active);
+    final status = ref.watch(payCodeStatusProvider(link.id)).value;
     void copy(String text, String msg) {
       Clipboard.setData(ClipboardData(text: text));
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
+    void go(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-    final amount = link.amount == null ? tr.buyerSetsAmount : '₦${NumberFormat('#,##0').format(link.amount)}';
-    return Scaffold(
-      backgroundColor: AppColors.surfaceMuted,
-      appBar: AppBar(title: Text(tr.paymentLink), backgroundColor: AppColors.surfaceMuted),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(22), border: Border.all(color: context.color.outline)),
+    final amount = link.amount == null ? tr.buyerSetsAmount : naira(link.amount!);
+    final kind = link.monthlyRetainer ? tr.businessMonthlyRetainer : tr.sellDetailProduct;
+    final state = status?.state ?? link.guardState;
+    final sales = status?.sales;
+    return FlowPage(
+      title: tr.paymentLink,
+      children: [
+        Text(link.title, style: context.typo.headlineSmall.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+        Text('$amount · $kind', style: context.typo.bodyMedium.copyWith(color: AppColors.grey700)),
+        const Gap(12),
+        KitCard(
           child: Column(children: [
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(16)),
               child: QrImageView(data: link.url, size: 140, eyeStyle: const QrEyeStyle(color: AppColors.secondary), dataModuleStyle: const QrDataModuleStyle(color: AppColors.secondary)),
             ),
-            const Gap(14),
-            Text(amount, style: context.typo.headlineSmall),
-            if (link.monthlyRetainer) Text(tr.businessMonthlyRetainer),
-            Text(link.title, style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
-            const Gap(14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(color: context.color.grayComponent, borderRadius: BorderRadius.circular(12)),
-              child: Row(children: [
-                PhosphorIcon(PhosphorIconsBold.lockSimple, size: 16, color: context.color.green700),
-                const Gap(8),
-                Expanded(child: Text(link.url, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.bodySmall)),
-                TextButton(onPressed: () => copy(link.url, tr.linkCopied), child: Text(tr.copy)),
-              ]),
-            ),
-            const Gap(10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => shareText(context, tr.paySafelyWithCleerYourMoney('${link.url}')),
-                icon: PhosphorIcon(PhosphorIconsBold.shareNetwork),
-                label: Text(tr.shareToWhatsappInstagram),
-              ),
-            ),
-          ]),
-        ),
-        SwitchListTile.adaptive(
-            value: active.value,
-            title: Text(link.monthlyRetainer ? tr.businessRetainerLinkActive : tr.payLinkActiveTitle),
-            subtitle: Text(link.monthlyRetainer ? tr.businessRetainerSellerHelp : tr.payLinkActiveHelp),
-            onChanged: changing.value ? null : (value) async {
-              if (changing.value) return;
-              changing.value = true;
-              try {
-                await ref.read(userPaymentLinksProvider.notifier).setActive(link.id, value);
-                if (context.mounted) active.value = value;
-              } catch (error) {
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(failureText(error))),
-                );
-              } finally {
-                if (context.mounted) changing.value = false;
-              }
-            },
-          ),
-        const Gap(20),
-        Text(tr.addToYourWebsiteOrAd, style: context.typo.titleMedium),
-        const Gap(12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: context.color.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: context.color.outline)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(tr.buttonPreview, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
-            const Gap(8),
-            // Drawn the same way Cleer's button script draws it on the seller's site.
-            const Center(child: PayWithCleerButton()),
             const Gap(12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: AppColors.cFF0B0D1A, borderRadius: BorderRadius.circular(10)),
-              child: SelectableText(embed, style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.primaryBlueLight, height: 1.6)),
-            ),
-            const Gap(10),
-            OutlinedButton.icon(
-              onPressed: () => copy(embed, tr.embedCodeCopied),
-              icon: PhosphorIcon(PhosphorIconsBold.code),
-              label: Text(tr.copyEmbedCode),
-            ),
-            const Gap(8),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.secondary, minimumSize: const Size(0, 46)),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PayViaCleerGuideScreen(link: link))),
-              icon: PhosphorIcon(PhosphorIconsBold.listNumbers),
-              label: Text(tr.payGuideOpen),
-            ),
+            Row(children: [
+              PhosphorIcon(PhosphorIconsBold.lockSimple, size: 16, color: context.color.green700),
+              const Gap(8),
+              Expanded(child: Text(link.url, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typo.bodySmall)),
+              TextButton(key: const Key('detail-copy'), onPressed: () => copy(link.url, tr.linkCopied), child: Text(tr.copy)),
+            ]),
           ]),
         ),
-        const Gap(16),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.secondary),
-          onPressed: () => PaymentLinkCheckoutRoute(handle: link.handle, slug: link.slug).push(context),
-          icon: PhosphorIcon(PhosphorIconsBold.eye),
-          label: Text(tr.previewWhatBuyersSee),
+        const Gap(12),
+        if (state != null && state != PayCodeState.live) ...[
+          KitBanner(
+            key: const Key('detail-pay-code-state'),
+            tone: state == PayCodeState.paused || state == PayCodeState.rejected ? KitTone.bad : KitTone.warn,
+            text: switch (state) {
+              PayCodeState.review => tr.sellDetailInReview,
+              PayCodeState.paused => tr.sellDetailPaused,
+              PayCodeState.rejected => tr.sellDetailRejected,
+              _ => tr.sellDetailNotOpen,
+            },
+            action: state == PayCodeState.review ? null : tr.sellDetailSeeChecks,
+            onAction: () => go(TurnOnPayCodeScreen(linkId: link.id)),
+          ),
+          const Gap(12),
+        ],
+        for (final alert in status?.copyAlerts ?? const <CopyAlert>[]) ...[
+          KitBanner(
+            key: Key('detail-copy-alert-${alert.linkId}'),
+            tone: KitTone.warn,
+            title: tr.sellGuardCopiedHeading,
+            text: tr.sellDetailCopyAlert('${alert.photos}'),
+            action: tr.sellDetailSeeWhat,
+            onAction: () => go(CopiedAdvertScreen(status: status!, alert: alert)),
+          ),
+          const Gap(12),
+        ],
+        KitCard(
+          key: const Key('detail-figures'),
+          child: Column(children: [
+            FlowRow(tr.sellDetailPaidThrough, tr.sellDetailOrders(sales?.orders ?? link.paidCount)),
+            FlowRow(tr.sellDetailReceived, sales == null ? '–' : naira(sales.received)),
+            FlowRow(tr.sellDetailHeld, sales == null ? '–' : naira(sales.held), strong: true),
+          ]),
         ),
-      ]),
+        const Gap(4),
+        KitSwitchRow(
+          key: const Key('detail-active'),
+          value: active.value,
+          title: link.monthlyRetainer ? tr.businessRetainerLinkActive : tr.payLinkActiveTitle,
+          subtitle: link.monthlyRetainer ? tr.businessRetainerSellerHelp : tr.payLinkActiveHelp,
+          onChanged: changing.value ? null : (value) async {
+            if (changing.value) return;
+            changing.value = true;
+            try {
+              await ref.read(userPaymentLinksProvider.notifier).setActive(link.id, value);
+              if (context.mounted) active.value = value;
+            } catch (error) {
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(error))));
+            } finally {
+              if (context.mounted) changing.value = false;
+            }
+          },
+        ),
+        const Gap(8),
+        KitCard(
+          key: const Key('detail-share'),
+          onTap: () => shareText(context, tr.paySafelyWithCleerYourMoney(link.urlFrom(LinkChannel.status))),
+          child: GuardCheckRow(title: tr.shareToWhatsappInstagram, subtitle: tr.sellDetailShareSub, tone: KitTone.info, icon: PhosphorIconsBold.shareNetwork),
+        ),
+        const Gap(8),
+        KitCard(
+          key: const Key('detail-kit'),
+          onTap: () => go(PayButtonKitScreen(link: link)),
+          child: GuardCheckRow(title: tr.addToYourWebsiteOrAd, subtitle: tr.sellDetailKitSub, tone: KitTone.info, icon: PhosphorIconsBold.code),
+        ),
+        const Gap(8),
+        KitCard(
+          key: const Key('detail-preview'),
+          onTap: () => PaymentLinkCheckoutRoute(handle: link.handle, slug: link.slug).push(context),
+          child: GuardCheckRow(title: tr.previewWhatBuyersSee, subtitle: tr.sellDetailPreviewSub, tone: KitTone.info, icon: PhosphorIconsBold.eye),
+        ),
+        if (sales != null && sales.byChannel.isNotEmpty) ...[
+          FlowLabel(tr.sellDetailWhereFrom),
+          KitCard(
+            key: const Key('detail-channels'),
+            child: Column(children: [
+              for (final c in sales.byChannel)
+                FlowRow('${channelName(c.channel, status?.payCode)} · ${tr.sellDetailOrders(c.orders)}', naira(c.amount)),
+            ]),
+          ),
+          const Gap(8),
+          KitNote(text: tr.sellDetailCleerCollects),
+        ],
+      ],
     );
   }
 }
+
+/// Where a sale came from, as the seller reads it.
+String channelName(LinkChannel c, String? payCode) => switch (c) {
+      LinkChannel.video => payCode == null ? tr.sellChannelVideo : tr.sellChannelVideoCode(payCode),
+      LinkChannel.picture => tr.sellChannelPicture,
+      LinkChannel.website => tr.sellChannelWebsite,
+      LinkChannel.status => tr.sellChannelStatus,
+      LinkChannel.code => tr.sellChannelCode,
+      LinkChannel.qr => tr.sellChannelQr,
+      LinkChannel.link => tr.sellChannelLink,
+    };
 
 /// The detail page opened by its address (a reload, a bookmark or a pasted link), where the link is not handed over in
 /// memory. It waits only while the list is loading; a failed request offers a retry, and a link that isn't in this

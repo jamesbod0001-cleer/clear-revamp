@@ -71,6 +71,21 @@ test('a radius hides shops that shared an area beyond it and keeps shops without
 });
 
 
+test('a shop that shows its items only within 5 km is left out for a buyer farther away', async () => {
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: [
+      { id: 'farther', ownerId: 'far', name: 'Far shop', handle: 'far-shop', status: 'LIVE', nearbyLatitude: 6.6, nearbyLongitude: 3.37, reachKm: 5 },
+      { id: 'wide', ownerId: 'wide', name: 'Wide shop', handle: 'wide-shop', status: 'LIVE', nearbyLatitude: 6.6, nearbyLongitude: 3.37 },
+    ] }) },
+    User: { get: async () => ({ data: { kycTier: 'NIN', trustScore: 60 } }) },
+    Listing: { listingsByStorefront: async () => ({ data: [{ active: true, title: 'Phone' }] }) },
+  } };
+  const r = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'phone', latitude: 6.51, longitude: 3.37 });
+  assert.deepEqual(r.sellers.map(seller => seller.handle), ['wide-shop']);
+  const near = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'phone', latitude: 6.58, longitude: 3.37 });
+  assert.deepEqual(near.sellers.map(seller => seller.handle).sort(), ['far-shop', 'wide-shop']);
+});
+
 test('Nearby follows a listing page and distinguishes similar model numbers', async () => {
   const client = { models: {
     Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: [

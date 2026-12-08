@@ -63,6 +63,29 @@ export const RULES = {
     // A booked customer who doesn't come (shared/booking-no-show.ts). Mirror: CleerRules.bookingNoShow*.
     bookingNoShowPercent: 30, bookingNoShowWaitMs: 30 * 60_000,
   },
+  // Pay codes (Pay via Cleer button, QR and typed code). The limits and thresholds are examples for the risk team to set.
+  // Mirror: CleerRules.payCode* (packages/cleer_core/lib/config/cleer_rules.dart). Logic: shared/pay-code-guard.ts.
+  payCodes: {
+    photoAbove: 250_000,          // a live photo of the item is needed above this price
+    reportsToPause: 3,            // this many buyer reports pause a code until a person has looked
+    proofCodeMs: 30 * 60_000,     // the code written beside the item in the live photo is good for this long
+    reviewTargetMs: 1 * H,        // staff aim to look at a code within this, during review hours
+    reviewHours: [8, 20] as const, // Lagos time
+    // By trust score. maxPerBuyer: null = the account limit; 0 = no pay codes.
+    bands: [
+      { band: 'AT_RISK', minTrust: 0, maxTrust: 39, maxPerBuyer: 0, photoAlways: false, reviewAlways: true },
+      { band: 'NEW', minTrust: 0, maxTrust: 100, maxPerBuyer: 50_000, photoAlways: true, reviewAlways: true },
+      { band: 'BUILDING', minTrust: 40, maxTrust: 59, maxPerBuyer: 150_000, photoAlways: false, reviewAlways: true },
+      { band: 'GOOD', minTrust: 60, maxTrust: 79, maxPerBuyer: 500_000, photoAlways: false, reviewAlways: false },
+      { band: 'EXCELLENT', minTrust: 80, maxTrust: 100, maxPerBuyer: null, photoAlways: false, reviewAlways: false },
+    ],
+    // Items scammers copy most get a person's check whatever the seller's score.
+    secondCheckWords: ['iphone', 'samsung', 'phone', 'laptop', 'macbook', 'playstation', 'ps5', 'xbox', 'car', 'toyota', 'lexus', 'honda', 'generator', 'inverter', 'television', 'tv', 'camera', 'ipad', 'tablet'],
+  },
+  // Early payout: part of a delivered deal paid when the courier Cleer booked scans pickup. Example figures.
+  earlyPayout: { minTrust: 80, share: 0.5, cleanDisputeDays: 90, maxOutstanding: { DEFAULT: 500_000, GOLD: 1_000_000, PLATINUM: 2_000_000 } },
+  // Seller rewards for bringing buyers (Bring-1..4). Example figures; the fee-free reward is not granted yet.
+  bringBuyers: { firstSaleFreeSales: 1, milestoneBuyers: 10, milestoneFreeSales: 10, newBuyerWindowDays: 30, tellPerDay: 30, tellAgainDays: 30, resultsDays: 30 },
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
   guarantee: { capPerDeal: 2_000_000 },
   diaspora: { bankCheckAmount: 50 },

@@ -1,6 +1,8 @@
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
 import 'package:cleer/ui/business/tools/real_tools.dart';
+import 'package:cleer/ui/bring/bring_screens.dart';
+import 'package:cleer/ui/get_paid/get_paid_screens.dart';
 import 'package:cleer/ui/business/tools/real_delivery_prices.dart';
 import 'package:cleer/ui/business/tools/real_deal_picker.dart';
 import 'package:cleer/ui/business/tools/real_promote.dart';
@@ -46,6 +48,8 @@ void openBusinessTool(BuildContext context, String key) {
   }
   final Widget screen = switch (key) {
     'auto' => const AutopilotToolScreen(),
+    'paid' => const PaidWhenScreen(),
+    'bring' => const BringRewardsScreen(),
     'today' => const TodayToolScreen(open: openBusinessTool),
     'customers' => const CustomersToolScreen(),
     'promote' => const PromoteToolScreen(),
@@ -73,7 +77,7 @@ void openBusinessTool(BuildContext context, String key) {
 
 /// Tools that run on real data for signed-in sellers, in the hub's order. USDT isn't built yet,
 /// so signed-in sellers don't see it.
-const realToolKeys = {'store', 'today', 'customers', 'staff', 'voice', 'promote', 'supplier', 'pre', 'warn', 'stock', 'delivery', 'track', 'split', 'books', 'statement', 'booking', 'plans', 'quote', 'job', 'deliver'};
+const realToolKeys = {'store', 'today', 'paid', 'customers', 'bring', 'staff', 'voice', 'promote', 'supplier', 'pre', 'warn', 'stock', 'delivery', 'track', 'split', 'books', 'statement', 'booking', 'plans', 'quote', 'job', 'deliver'};
 
 void _openRealTool(BuildContext context, String key) {
   // These tools live inside another page. The hint says where, and stays until it is read and closed
@@ -91,6 +95,10 @@ void _openRealTool(BuildContext context, String key) {
       screen = const RealAutopilotScreen();
     case 'today':
       screen = const RealTodayScreen();
+    case 'paid':
+      screen = const PaidWhenScreen();
+    case 'bring':
+      screen = const BringRewardsScreen();
     case 'customers':
       screen = const RealCustomersScreen();
     case 'staff':
@@ -307,7 +315,12 @@ class _ToolCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = toolDefs[toolKey]!;
-    final t = (d.$1, guest ? d.$2 : realToolSubtitles[toolKey] ?? d.$2, d.$3);
+    // Tools added after the prototype carry their words in the app's languages.
+    final t = switch (toolKey) {
+      'paid' => (tr.sellPaidTitle, tr.sellPaidHubSub, d.$3),
+      'bring' => (tr.sellBringTitle, tr.sellBringHubSub, d.$3),
+      _ => (d.$1, guest ? d.$2 : realToolSubtitles[toolKey] ?? d.$2, d.$3),
+    };
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(

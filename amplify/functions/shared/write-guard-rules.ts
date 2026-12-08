@@ -64,7 +64,7 @@ function transitionRefusal(table: Record<string, string[]>, from: string, to: un
 
 export function checkAgreementUpdate(input: Row, stored: Row | null, callerId: string): string | null {
     if (!stored) return 'NOT_FOUND';
-    if (Object.keys(input).some(field => field === 'collaboratorPayoutPlan' || field === 'bookingReminderStage' || field === 'bookingNoShowPercent' || field === 'bookingLateCancelAccepted' || field === 'storefrontStockReserved' || field === 'storefrontStockRestoredAt' || field === 'storefrontReservedItems' || PROPOSAL_FIELDS.includes(field))) return 'SERVER_FIELDS_ONLY';
+    if (Object.keys(input).some(field => field === 'collaboratorPayoutPlan' || field === 'paymentLinkChannel' || field === 'sellerPayoutRetryAt' || field === 'bookingReminderStage' || field === 'bookingNoShowPercent' || field === 'bookingLateCancelAccepted' || field === 'storefrontStockReserved' || field === 'storefrontStockRestoredAt' || field === 'storefrontReservedItems' || PROPOSAL_FIELDS.includes(field))) return 'SERVER_FIELDS_ONLY';
     if (stored.serviceKind === 'RIDER_DELIVERY' && input.status && input.status !== stored.status) return 'USE_RIDER_PAYMENT_FLOW';
     // A delivery top-up follows its item deal; only the server moves it.
     if ((stored.serviceKind === 'DELIVERY_TOPUP' || stored.serviceKind === 'DELIVERY_SELLER') && input.status && input.status !== stored.status) return 'USE_DELIVERY_FLOW';
