@@ -1,3 +1,4 @@
+import 'package:cleer/domain/policies/agent_programme.dart';
 import 'package:cleer/domain/providers/trust/trust_history_provider.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 
@@ -62,4 +63,22 @@ abstract final class XtraSample {
         TrustChange(heading: 'Lost a dispute · Sneakers', points: -6, scoreAfter: 76, createdAt: _now.subtract(const Duration(days: 4))),
         TrustChange(heading: 'Completed a deal on time · Sofa set deposit', points: 1, scoreAfter: 82, createdAt: _now.subtract(const Duration(days: 9))),
       ]);
+
+  // Cleer agent (Agent-1..5), preview only: the programme has no backend yet.
+  static const agentName = 'Chidi Okeke';
+  static const agentFirstName = 'Chidi';
+  static const agentId = 'A-2041';
+  static const agentArea = 'Computer Village, Ikeja';
+  static const agentAreaShort = 'Ikeja';
+  static const agentSeed = 'preview-agent-a2041';
+  /// Today's visits: time, seller, what kind of visit (0 new set-up, 1 add photos, 2 follow-up).
+  static const agentVisits = <(String, String, int)>[('10:00', 'Sunny Cuts Barber', 0), ('11:30', 'Mama Tee Fabrics', 1), ('14:00', 'Emeka Phones', 2)];
+  static const agentSetupSeller = 'Sunny Cuts';
+  static const agentSetupDone = {AgentStepKey.consent, AgentStepKey.phone, AgentStepKey.identity, AgentStepKey.prices};
+  static List<AgentSeller> agentSellers() => [
+        AgentSeller(name: 'Emeka Phones', setUpAt: _now.subtract(const Duration(days: 9)), phone: '+2348031230001'),
+        AgentSeller(name: 'Mama Tee Fabrics', setUpAt: _now.subtract(const Duration(days: 3)), deals: 1, hasPhotos: false, phone: '+2348031230002'),
+        AgentSeller(name: 'Sunny Cuts', setUpAt: _now, deals: 2, disputes: 1, phone: '+2348031230003'),
+        for (var i = 0; i < 12; i++) AgentSeller(name: 'Seller ${i + 1}', setUpAt: _now.subtract(Duration(days: i % 6)), deals: i < 7 ? 1 : 0),
+      ];
 }

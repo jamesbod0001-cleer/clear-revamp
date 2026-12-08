@@ -9811,5 +9811,220 @@
   "xtraOfflineRelease": "You can’t release money while offline. Nothing has moved. Reconnect to continue.",
   "xtraOfflineAccept": "You can’t accept a deal while offline. Nothing has changed. Reconnect to continue.",
   "xtraOfflinePay": "You can’t pay from here while offline. If you already sent a transfer, we’ll check it when you’re back online.",
-  "xtraTrustSeeWhy": "See why, and ask for a review"
+  "xtraTrustSeeWhy": "See why, and ask for a review",
+  "xtraAgentTitle": "Cleer agent",
+  "xtraAgentHello": "Cleer agent · {name}",
+  "@xtraAgentHello": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentExampleNote": "Agent pay and targets are examples.",
+  "xtraAgentWeekSetUp": "Sellers you set up this week",
+  "xtraAgentWeekFirstDeal": "Did a first deal",
+  "xtraAgentPaidRule": "You’re paid when a seller completes a real first deal, not when they sign up.",
+  "xtraAgentToday": "Today · {area}",
+  "@xtraAgentToday": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentVisitNew": "New set-up",
+  "xtraAgentVisitPhotos": "Add photos",
+  "xtraAgentVisitFollow": "Follow-up",
+  "xtraAgentSetUpNew": "Set up a new seller",
+  "xtraAgentSetUpNewSub": "Takes about 15 minutes",
+  "xtraAgentShowId": "Show my agent ID",
+  "xtraAgentShowIdSub": "So a seller can check you’re real",
+  "xtraAgentFollowUps": "Follow-ups",
+  "xtraAgentFollowUpsSub": "Sellers with no deal in {days} days",
+  "@xtraAgentFollowUpsSub": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraAgentNotOpen": "The Cleer agent programme isn’t open yet. Until it is, these numbers come from people who joined with your invite code.",
+  "xtraAgentNeedsInvite": "Agent IDs, set-up visits and the seller’s yes open when the programme starts.",
+  "xtraAgentSetupTitle": "{name} · set-up",
+  "@xtraAgentSetupTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentProgress": "{done} of {total} done",
+  "@xtraAgentProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraAgentStepConsent": "Seller agreed to your help",
+  "xtraAgentStepConsentSub": "With a code on their own phone",
+  "xtraAgentStepPhone": "Phone number confirmed",
+  "xtraAgentStepPhoneSub": "Code sent to the seller",
+  "xtraAgentStepIdentity": "Identity checked",
+  "xtraAgentStepIdentitySub": "NIN and selfie, done by the seller on their phone",
+  "xtraAgentStepPrices": "Prices and photos added",
+  "xtraAgentStepPricesSub": "You can add these with the seller",
+  "xtraAgentStepBank": "Bank account added",
+  "xtraAgentStepBankSub": "The seller types it. You must not.",
+  "xtraAgentStepPoster": "Poster printed and on the wall",
+  "xtraAgentStepPosterSub": "Scan to book and pay",
+  "xtraAgentStepTest": "First test deal",
+  "xtraAgentStepTestSub": "{amount}, refunded straight after",
+  "@xtraAgentStepTestSub": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraAgentBySeller": "Seller",
+  "xtraAgentByYou": "You",
+  "xtraAgentSellerOnly": "Steps marked “Seller” only work on the seller’s own phone. That is deliberate.",
+  "xtraAgentHandBack": "Hand the phone back to the seller",
+  "xtraAgentMarkDone": "Mark done",
+  "xtraAgentSeeConsent": "See what the seller approves",
+  "xtraConsentTitle": "Agent help",
+  "xtraConsentHeading": "{agent} from Cleer wants to help you set up",
+  "@xtraConsentHeading": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCheck": "Check the name and face match the person in front of you.",
+  "xtraConsentCard": "Cleer agent · ID {id} · {area}",
+  "@xtraConsentCard": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCan": "{agent} can",
+  "@xtraConsentCan": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCant": "{agent} can’t",
+  "@xtraConsentCant": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCan1": "Add your prices and photos",
+  "xtraConsentCan2": "Print your poster and show you how it works",
+  "xtraConsentCant1": "See your money, your bank or your customers",
+  "xtraConsentCant2": "Know your PIN or password, or type them for you",
+  "xtraConsentCant3": "Ask you to pay. Set-up is free.",
+  "xtraConsentEnds": "This help ends by itself in {hours} hours, or when you tap Stop.",
+  "@xtraConsentEnds": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraConsentYes": "Yes, let {agent} help",
+  "@xtraConsentYes": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentNo": "No, I’ll do it myself",
+  "xtraConsentGiven": "{agent} can help until {time}. Tap Stop any time.",
+  "@xtraConsentGiven": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentStop": "Stop",
+  "xtraConsentStopped": "Stopped. {agent} can no longer help on your account.",
+  "@xtraConsentStopped": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentDeclined": "OK. Nothing was shared.",
+  "xtraBadgeTitle": "My agent ID",
+  "xtraBadgeChanges": "Changes every minute",
+  "xtraBadgeSeconds": "New numbers in {seconds}s",
+  "@xtraBadgeSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraBadgeHow": "How a seller checks you",
+  "xtraBadgeStep1": "They ask Cleer from their own phone",
+  "xtraBadgeStep1Sub": "In Help, never through a link you send them.",
+  "xtraBadgeStep2": "They give your ID and the 4 numbers",
+  "xtraBadgeStep2Sub": "The numbers change every minute, so a photo of this card won’t work.",
+  "xtraBadgeStep3": "They see your face and name",
+  "xtraBadgeStep3Sub": "If it’s not you, they’re told to stop and Cleer is alerted.",
+  "xtraBadgeWarn": "People will pretend to be Cleer agents. A real agent never asks for money, a PIN or a code from a text.",
+  "xtraFollowTitle": "Follow-ups",
+  "xtraFollowSub": "Sellers you set up who may need a hand.",
+  "xtraFollowMeta": "Set up {days} days ago · deals: {deals}",
+  "@xtraFollowMeta": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "deals": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraFollowNoDeal": "No deal in {days} days",
+  "@xtraFollowNoDeal": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraFollowNoPhotos": "No photos yet",
+  "xtraFollowDispute": "First dispute",
+  "xtraFollowCall": "Call",
+  "xtraFollowNone": "No one needs a follow-up right now.",
+  "xtraFollowTipsTitle": "What usually unblocks a seller",
+  "xtraFollowTip1": "Do one real sale with them, start to finish",
+  "xtraFollowTip2": "Put the poster where customers pay",
+  "xtraFollowTip3": "Help them tell their regular customers",
+  "xtraAgentEntry": "Helping sellers set up?",
+  "xtraAgentEntrySub": "Agent tools: who joined with your code, and who needs a hand",
+  "xtraAgentLoadFailed": "We couldn’t load your sellers. Check your connection and try again."
 }

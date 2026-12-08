@@ -402,5 +402,75 @@
   "xtraOfflineRelease": "You no fit release money when network no dey. Nothing don move. Connect again to continue.",
   "xtraOfflineAccept": "You no fit accept deal when network no dey. Nothing don change. Connect again to continue.",
   "xtraOfflinePay": "You no fit pay from here when network no dey. If you don already send transfer, we go check am when network come back.",
-  "xtraTrustSeeWhy": "See why, and ask make dem check am again"
+  "xtraTrustSeeWhy": "See why, and ask make dem check am again",
+  "xtraConsentTitle": "Agent help",
+  "xtraConsentHeading": "{agent} from Cleer wan help you set up",
+  "@xtraConsentHeading": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCheck": "Check say the name and face match the person wey dey your front.",
+  "xtraConsentCan": "{agent} fit",
+  "@xtraConsentCan": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCant": "{agent} no fit",
+  "@xtraConsentCant": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentCan1": "Add your prices and photos",
+  "xtraConsentCan2": "Print your poster, show you how e dey work",
+  "xtraConsentCant1": "See your money, your bank or your customers",
+  "xtraConsentCant2": "Know your PIN or password, or type am for you",
+  "xtraConsentCant3": "Ask you make you pay. Set-up na free.",
+  "xtraConsentEnds": "This help go end by itself after {hours} hours, or when you tap Stop.",
+  "@xtraConsentEnds": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "xtraConsentYes": "Yes, make {agent} help",
+  "@xtraConsentYes": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentNo": "No, I go do am myself",
+  "xtraConsentGiven": "{agent} fit help till {time}. Tap Stop anytime.",
+  "@xtraConsentGiven": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentStop": "Stop",
+  "xtraConsentStopped": "E don stop. {agent} no fit help for your account again.",
+  "@xtraConsentStopped": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "xtraConsentDeclined": "OK. We no share anything.",
+  "xtraBadgeWarn": "People go pretend say dem be Cleer agent. Real agent no go ever ask you for money, PIN or code from text."
 }
