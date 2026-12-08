@@ -1,3 +1,4 @@
+import 'package:cleer/domain/policies/home_deal_summary.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -8,8 +9,9 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
-/// Home summary: the amount held sits on the mint hero (the theme colour) with the trust pill; the two tappable
-/// counts and the one-line reassurance sit on white below it. Navy is for text only.
+/// Home summary. The hero carries what the user paid that is still held, with the trust pill, the line saying how
+/// many deals it covers, and a strip for money held for them as a seller. Below it on white: the two tappable counts,
+/// the open deals by stage, the level beside how much of the account limit is used, and the one-line reassurance.
 class EscrowSummaryCard extends StatelessWidget {
   const EscrowSummaryCard({
     super.key,
@@ -27,6 +29,15 @@ class EscrowSummaryCard extends StatelessWidget {
     this.levelName,
     this.onWalletTap,
     this.onLevelTap,
+    this.paidDealCount = 0,
+    this.comingToYouAmount = 0,
+    this.onComingToYouTap,
+    this.stageCounts = const {},
+    this.onStageTap,
+    this.onAllDealsTap,
+    this.limitUsedFraction,
+    this.limitUsedLabel,
+    this.onLimitTap,
   });
 
   final double currentlyProtectedAmount;
@@ -51,12 +62,54 @@ class EscrowSummaryCard extends StatelessWidget {
   final VoidCallback? onWalletTap;
   final VoidCallback? onLevelTap;
 
+  /// How many deals [currentlyProtectedAmount] is spread over. Above zero, the hero says so in one line.
+  final int paidDealCount;
+
+  /// Money held for deals the user is selling in. Above zero, the hero shows it on its own strip.
+  final double comingToYouAmount;
+  final VoidCallback? onComingToYouTap;
+
+  /// Open deals by stage. With at least one open deal the card shows all four stages, so the row never jumps about.
+  final Map<HomeDealStage, int> stageCounts;
+  final ValueChanged<HomeDealStage>? onStageTap;
+  final VoidCallback? onAllDealsTap;
+
+  /// Share of the account limit already used, 0 to 1. Null while the limit is unknown: the tile is then left out.
+  final double? limitUsedFraction;
+
+  /// Read out for the limit bar, such as "₦708,000 of ₦1,000,000".
+  final String? limitUsedLabel;
+  final VoidCallback? onLimitTap;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     const divider = AppColors.border;
     const label = AppColors.grey700;
     const ink = AppColors.secondary;
+    final openDeals = stageCounts.values.fold(0, (total, count) => total + count);
+    final limitUsed = limitUsedFraction?.clamp(0.0, 1.0).toDouble();
+
+    Widget stagePill(HomeDealStage stage, String text, Color bg, Color fg) => Expanded(
+          child: Material(
+            color: bg,
+            borderRadius: BorderRadius.circular(10),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: ValueKey('home-stage-${stage.name}'),
+              onTap: onStageTap == null ? null : () => onStageTap!(stage),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(text,
+                      maxLines: 1,
+                      style: context.typo.bodySmall.copyWith(color: fg, fontSize: 11, fontWeight: FontWeight.w600, height: 1.3)),
+                ),
+              ),
+            ),
+          ),
+        );
 
     Widget stat(String n, String text, Color iconColor, VoidCallback? onTap, PhosphorIconData icon) => Expanded(
           child: InkWell(
@@ -116,6 +169,37 @@ class EscrowSummaryCard extends StatelessWidget {
                       style: context.typo.headlineMedium
                           .copyWith(color: AppColors.onHero, fontSize: 36, fontWeight: FontWeight.w600, letterSpacing: -1.08, height: 1.1)),
                 ),
+              if (!hasError && paidDealCount > 0) ...[
+                const Gap(4),
+                Text(tr.homePaidForDeals(paidDealCount),
+                    style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft, fontSize: 12, fontWeight: FontWeight.w500, height: 1.4)),
+              ],
+              if (!hasError && comingToYouAmount > 0) ...[
+                const Gap(12),
+                Material(
+                  color: AppColors.onHeroTile,
+                  borderRadius: BorderRadius.circular(12),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const ValueKey('home-coming-to-you'),
+                    onTap: onComingToYouTap,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      child: Row(children: [
+                        const PhosphorIcon(PhosphorIconsBold.arrowDownLeft, size: 14, color: AppColors.onHero),
+                        const Gap(8),
+                        Expanded(
+                          child: Text(tr.homeComingToYou,
+                              style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft, fontSize: 12, fontWeight: FontWeight.w500, height: 1.3)),
+                        ),
+                        const Gap(8),
+                        Text(naira(comingToYouAmount),
+                            style: context.typo.bodyMedium.copyWith(color: AppColors.onHero, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ],
             ])),
           ),
           if (!hasError)
@@ -129,10 +213,82 @@ class EscrowSummaryCard extends StatelessWidget {
                 ]),
               ),
             ),
-          if (!hasError && levelName != null)
+          if (!hasError && openDeals > 0)
             DecoratedBox(
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: divider))),
-              child: Row(children: [stat(levelName!, tr.cleerLevel, AppColors.brandDeep, onLevelTap, PhosphorIconsFill.medal)]),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      Expanded(
+                        child: Text(tr.homeOpenDealsByStage(openDeals),
+                            style: context.typo.bodySmall.copyWith(color: label, fontSize: 11, fontWeight: FontWeight.w500, height: 1.3)),
+                      ),
+                      GestureDetector(
+                        key: const ValueKey('home-all-deals'),
+                        onTap: onAllDealsTap,
+                        child: Text(tr.homeAllDeals,
+                            style: context.typo.bodySmall.copyWith(color: AppColors.brandDeep, fontSize: 11, fontWeight: FontWeight.w600, height: 1.3)),
+                      ),
+                    ]),
+                  ),
+                  Row(children: [
+                    stagePill(HomeDealStage.agreed, tr.homeStageAgreed(stageCounts[HomeDealStage.agreed] ?? 0), AppColors.amberTint, AppColors.amberText),
+                    const Gap(6),
+                    stagePill(HomeDealStage.held, tr.homeStageHeld(stageCounts[HomeDealStage.held] ?? 0), AppColors.brandTint, ink),
+                    const Gap(6),
+                    stagePill(HomeDealStage.toCheck, tr.homeStageToCheck(stageCounts[HomeDealStage.toCheck] ?? 0), AppColors.successLight, AppColors.success),
+                    const Gap(6),
+                    stagePill(HomeDealStage.dispute, tr.homeStageDispute(stageCounts[HomeDealStage.dispute] ?? 0), AppColors.errorLight, AppColors.error),
+                  ]),
+                ]),
+              ),
+            ),
+          if (!hasError && (levelName != null || limitUsed != null))
+            DecoratedBox(
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: divider))),
+              child: IntrinsicHeight(
+                child: Row(children: [
+                  if (levelName != null) stat(levelName!, tr.cleerLevel, AppColors.brandDeep, onLevelTap, PhosphorIconsFill.medal),
+                  if (levelName != null && limitUsed != null) const VerticalDivider(width: 1, thickness: 1, color: divider),
+                  if (limitUsed != null)
+                    Expanded(
+                      child: InkWell(
+                        key: const ValueKey('home-limit-used'),
+                        onTap: onLimitTap,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(children: [
+                            const PhosphorIcon(PhosphorIconsFill.gauge, size: 18, color: AppColors.brandDeep),
+                            const Gap(8),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                                Text(tr.homeLimitUsed('${(limitUsed * 100).round()}'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.typo.bodySmall.copyWith(color: label, fontSize: 11, fontWeight: FontWeight.w500, height: 1.3)),
+                                const Gap(7),
+                                Semantics(
+                                  label: limitUsedLabel,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(5),
+                                    child: LinearProgressIndicator(value: limitUsed, minHeight: 5, color: AppColors.brandDeep, backgroundColor: AppColors.surfaceSoft),
+                                  ),
+                                ),
+                              ]),
+                            ),
+                            if (onLimitTap != null) ...[
+                              const Gap(8),
+                              const PhosphorIcon(PhosphorIconsBold.caretRight, size: 12, color: AppColors.grey600),
+                            ],
+                          ]),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
             ),
           Container(
             decoration: const BoxDecoration(color: AppColors.surfaceMuted, border: Border(top: BorderSide(color: divider))),

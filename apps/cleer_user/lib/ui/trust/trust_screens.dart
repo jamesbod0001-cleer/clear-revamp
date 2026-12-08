@@ -29,51 +29,53 @@ class WhereMoneyIsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final steps = [
-      (PhosphorIconsFill.lockSimple, tr.trustMoneyStep1, tr.trustMoneyStep1Body),
-      (PhosphorIconsFill.eye, tr.trustMoneyStep2, tr.trustMoneyStep2Body),
-      (PhosphorIconsFill.lockSimpleOpen, tr.trustMoneyStep3, tr.trustMoneyStep3Body),
-      (PhosphorIconsFill.flag, tr.trustMoneyStep4, tr.trustMoneyStep4Body),
+      (tr.trustMoneyStep1, tr.trustMoneyStep1Body),
+      (tr.trustMoneyStep2, tr.trustMoneyStep2Body),
+      (tr.trustMoneyStep3, tr.trustMoneyStep3Body),
+      (tr.trustMoneyStep4, tr.trustMoneyStep4Body),
     ];
     return _page(context, tr.trustWhereMoneyIs, [
-      Container(
-        padding: const EdgeInsets.all(18),
-        decoration: HeroCard.decoration(radius: 20),
-        child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      KitCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(color: AppColors.onHeroTile, borderRadius: BorderRadius.circular(12)),
-              child: Center(child: PhosphorIcon(PhosphorIconsFill.bank, size: 24, color: AppColors.onHero)),
-            ),
-            const Gap(12),
-            Expanded(child: Text(tr.trustMoneyHeldBy, style: context.typo.titleMedium.copyWith(color: AppColors.onHero))),
+            PhosphorIcon(PhosphorIconsFill.lockSimple, size: 22, color: AppColors.brand),
+            const Gap(10),
+            Expanded(child: Text(tr.trustMoneyHeldBy, style: context.typo.titleMedium.copyWith(fontSize: 16, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.secondary))),
           ]),
-          const Gap(10),
-          Text(tr.trustMoneyHeldByBody, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft, height: 1.45)),
-        ])),
+          const Gap(8),
+          Text(tr.trustMoneyHeldByBody, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.5, fontWeight: FontWeight.w400, color: AppColors.grey800)),
+        ]),
       ),
-      const Gap(14),
-      for (final (icon, t, d) in steps)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: KitCard(
-            padding: const EdgeInsets.all(12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              KitIconBox(icon, size: 38),
-              const Gap(12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
-                  Text(d, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.4)),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      KitBanner(tone: KitTone.warn, icon: PhosphorIconsFill.shieldWarning, text: tr.trustMoneyNeverOutside),
       const Gap(12),
-      OutlinedButton.icon(onPressed: () => const FeesDeadlinesRoute().push(context), icon: PhosphorIcon(PhosphorIconsBold.receipt, size: 16), label: Text(tr.trustFeesDeadlines)),
+      KitCard(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr.trustMoneyWhatHappens, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+          for (final (i, (t, d)) in steps.indexed)
+            Padding(
+              key: Key('where-money-step-${i + 1}'),
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
+                  child: Text('${i + 1}', style: context.typo.bodySmall.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                ),
+                const Gap(12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t, style: context.typo.labelMedium.copyWith(fontSize: 14, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                    Text(d, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.4, fontWeight: FontWeight.w400, color: AppColors.grey700)),
+                  ]),
+                ),
+              ]),
+            ),
+        ]),
+      ),
+      const Gap(12),
+      KitBanner(tone: KitTone.warn, icon: PhosphorIconsFill.shieldWarning, text: tr.trustMoneyNeverOutside),
     ]);
   }
 }

@@ -361,9 +361,9 @@ class _LockedPreview extends HookConsumerWidget {
     if (sentTo.value != null) {
       final ready = code.text.length == 6 && !busy.value;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Enter the 6-digit code', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: _ink)),
+        Text(tr.enterThe6DigitCode, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: _ink)),
         const Gap(6),
-        Text('Sent to ${sentTo.value!.isEmpty ? (preview.lockedToMasked ?? 'your number') : sentTo.value}',
+        Text(tr.sentToe6328('${sentTo.value!.isEmpty ? (preview.lockedToMasked ?? 'your number') : sentTo.value}'),
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.3, color: AppColors.grey700)),
         const Gap(16),
         SizedBox(
@@ -884,7 +884,7 @@ Future<void> showProposePriceSheet(BuildContext context, WidgetRef ref, {require
   );
   if (sent == true) {
     ref.invalidate(acceptAgreementViewModelProvider(shortCode));
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sent. We’ll tell you when the buyer answers.')));
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.sentWellTellYouWhenThe)));
   }
 }
 
@@ -919,9 +919,9 @@ class _ProposeSheet extends HookConsumerWidget {
       padding: EdgeInsets.fromLTRB(16, 18, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Propose a different price', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
+          Text(tr.proposeADifferentPrice, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
           const Gap(4),
-          Text('The buyer offered ${naira(offered)}. They can agree to your price or keep theirs. Nothing is paid until you accept.',
+          Text(tr.theBuyerOfferedTheyCanAgree('${naira(offered)}'),
               style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
           const Gap(14),
           TextField(

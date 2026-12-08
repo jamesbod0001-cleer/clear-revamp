@@ -1,12 +1,14 @@
 import 'package:cleer/ui/storefront/widgets/product_requests.dart';
 import 'package:cleer/domain/providers/activity/activity_provider.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
+import 'package:cleer/domain/policies/home_deal_summary.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/agreements/state/agreements_state.dart';
 import 'package:cleer/ui/agreements/agreements/view_model/agreements_view_model.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/widgets/app_offline_banner.dart';
 import 'package:cleer/ui/home/home/view_model/notification_permission_view_model.dart';
@@ -58,7 +60,10 @@ class HomeScreen extends HookConsumerWidget {
       ref.read(agreementsViewModelProvider.notifier).openWithFilter(filter);
       AgreementsRoute().go(context);
     }
-    final protectedState = ref.watch(currentlyProtectedAmountProvider);
+    // What the user paid and what is held for them as a seller are separate figures: adding them read like a balance.
+    final protectedState = ref.watch(homeDealSummaryProvider);
+    final summary = protectedState.value ?? const HomeDealSummary();
+    final limit = ref.watch(accountLimitProvider).value;
     final activityState = ref.watch(userActivitiesProvider);
     final activities = activityState.value?.items ?? const <Activity>[];
     final eligibility = ref.watch(storefrontEligibilityProvider).value;
@@ -66,11 +71,11 @@ class HomeScreen extends HookConsumerWidget {
     final isLoading = (ongoingState.isLoading && !ongoingState.isReloading) ||
         (protectedState.isLoading && !protectedState.isReloading);
     final isNewUser = !isLoading && (ongoingState.value?.isEmpty ?? true) && completed == 0 && activities.isEmpty;
-    final tier = ref.watch(accountLimitProvider).value?.tier;
+    final tier = limit?.tier;
     final currentLevel = cleerLevelOf(eligibility, tier);
     // No level before the first completed transaction (Bronze needs 1+), so the Home tile stays hidden until then.
     final level = levelSpecs.where((s) => s.level == currentLevel).firstOrNull;
-    final legacyGate = !guest && tier == KycTier.phone && (ref.watch(accountLimitProvider).value?.used ?? 0) >= CleerRules.limitPhone;
+    final legacyGate = !guest && tier == KycTier.phone && (limit?.used ?? 0) >= CleerRules.limitPhone;
     // The real score, or none while it loads or if it can't be read: never a stand-in number.
     final score = eligibility?.trustScore;
     final hour = DateTime.now().hour;
@@ -97,6 +102,7 @@ class HomeScreen extends HookConsumerWidget {
       ref.invalidate(userOngoingAgreementsProvider);
       ref.invalidate(userActivitiesProvider);
       ref.invalidate(storefrontEligibilityProvider);
+      ref.invalidate(accountLimitProvider);
     }
 
     return Scaffold(
@@ -131,7 +137,20 @@ class HomeScreen extends HookConsumerWidget {
                         const Gap(20),
                       ],
                       EscrowSummaryCard(
-                        currentlyProtectedAmount: protectedState.value ?? 0,
+                        currentlyProtectedAmount: summary.paidByYou,
+                        paidDealCount: summary.paidDealCount,
+                        comingToYouAmount: summary.comingToYou,
+                        onComingToYouTap: () => openAgreements(OngoingAgreementFilter.receiving),
+                        stageCounts: summary.stages,
+                        onStageTap: (stage) => openAgreements(stage == HomeDealStage.dispute ? OngoingAgreementFilter.disputed : OngoingAgreementFilter.all),
+                        onAllDealsTap: () => openAgreements(OngoingAgreementFilter.all),
+                        // A new account has used none of its limit, so the bar would only add an empty row.
+                        limitUsedFraction: isNewUser ? null : limit?.usedFraction,
+                        limitUsedLabel: limit == null ? null : tr.limitUsedOf(naira(limit.used), naira(limit.limit)),
+                        // Verifying is what raises a limit, so the bar leads there: ID first, then the business check.
+                        onLimitTap: limit == null || limit.tier == KycTier.business
+                            ? null
+                            : () => limit.tier == KycTier.phone ? VerifyIdentityRoute().push(context) : BusinessVerificationRoute().push(context),
                         trustScore: score,
                         needsActionCount: needsAction.length,
                         awaitingOtherPartyCount: awaiting.length,
@@ -147,8 +166,6 @@ class HomeScreen extends HookConsumerWidget {
                         onLevelTap: () => LevelsRoute().push(context),
                       ),
                       const Gap(20),
-                      const QuickActionsSection(),
-                      const Gap(20),
                       if (needsAction.isNotEmpty) ...[
                         _SectionTitle(
                           title: tr.needsYourActionTitle,
@@ -162,6 +179,8 @@ class HomeScreen extends HookConsumerWidget {
                         ]),
                         const Gap(20),
                       ],
+                      const QuickActionsSection(),
+                      const Gap(20),
                       if (isNewUser) ...[
                         const SetupChecklistCard(),
                         const Gap(12),
@@ -410,7 +429,7 @@ class _NoActivity extends StatelessWidget {
           const Gap(4),
           Text(tr.noActivityYet, style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
           const Gap(4),
-          Text('Your first transaction will show up here.',
+          Text(tr.yourFirstTransactionWillShowUpHere,
               textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey600)),
         ]),
       );

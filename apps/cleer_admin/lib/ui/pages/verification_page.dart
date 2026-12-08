@@ -130,8 +130,8 @@ class VerificationPage extends HookConsumerWidget {
                         KitTable.cell(when(l['lockedAt'])),
                         const Align(alignment: Alignment.centerLeft, child: Pill('Cannot retry', tone: PillTone.bad)),
                         Wrap(spacing: 8, runSpacing: 6, alignment: narrow ? WrapAlignment.start : WrapAlignment.end, children: [
-                          OutlinedButton(onPressed: () => context.go('/customers/${Uri.encodeComponent('${l['userId']}')}'), child: const Text('Open customer')),
-                          FilledButton.tonal(onPressed: () async { if (await runAdminAction(context, ref, 'identity.unlock', {'userId': l['userId']}, sensitive: true, confirmText: 'Unlock ID verification? Earlier attempts stop counting and they get 3 new tries.')) refresh(); }, child: const Text('Unlock')),
+                          OutlinedButton(onPressed: () => context.go('/customers/${Uri.encodeComponent('${l['userId']}')}'), child: Text(tr.openCustomer)),
+                          FilledButton.tonal(onPressed: () async { if (await runAdminAction(context, ref, 'identity.unlock', {'userId': l['userId']}, sensitive: true, confirmText: 'Unlock ID verification? Earlier attempts stop counting and they get 3 new tries.')) refresh(); }, child: Text(tr.unlock)),
                         ]),
                       ]),
                   ],
@@ -155,12 +155,12 @@ class VerificationPage extends HookConsumerWidget {
                         ('Reason', KitFacts.text(_idReason(v['failureReason']))),
                         ('Legal name on ID', revealed
                             ? KitFacts.text('${v['legalFirstName'] ?? ''} ${v['legalLastName'] ?? ''}'.trim().isEmpty ? 'Not provided' : '${v['legalFirstName'] ?? ''} ${v['legalLastName'] ?? ''}'.trim())
-                            : const Text('Hidden. Choose “Show hidden details” to see it.', style: TextStyle(fontSize: 13.5, color: kitMuted))),
+                            : Text(tr.hiddenChooseShowHiddenDetailsTo, style: TextStyle(fontSize: 13.5, color: kitMuted))),
                         ('Name match', Align(alignment: Alignment.centerLeft, child: Pill(_score(v['nameMatchScore']).$1, tone: _score(v['nameMatchScore']).$2))),
                         ('Live person check', Align(alignment: Alignment.centerLeft, child: Pill(_score(v['livenessScore']).$1, tone: _score(v['livenessScore']).$2))),
                         ('Age', v['adultVerified'] == true
                             ? KitFacts.text('18 or over, confirmed from the ID')
-                            : const Text('Not confirmed as 18 or over, so this cannot be approved.', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: AppColors.error))),
+                            : Text(tr.notConfirmedAs18OrOver, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: AppColors.error))),
                         if (v['selfieKey'] != null) ('Selfie', Align(alignment: Alignment.centerLeft, child: FileChip(k: v['selfieKey'], label: 'Open selfie'))),
                         if (v['provider'] != null) ('Checked with', KitFacts.text('${v['provider']}')),
                         ('Sent in', KitFacts.text(when(v['createdAt']))),
@@ -197,7 +197,7 @@ class VerificationPage extends HookConsumerWidget {
                         ('Their role', KitFacts.text(_cap(b['role']))),
                         ('CAC status', KitFacts.text(b['registryStatus'] == null ? '—' : codeWords(b['registryStatus']))),
                         ('Documents', List<String>.from(b['documentKeys'] ?? []).isEmpty
-                            ? const Text('None sent', style: TextStyle(fontSize: 13.5, color: kitMuted))
+                            ? Text(tr.noneSent, style: TextStyle(fontSize: 13.5, color: kitMuted))
                             : Wrap(spacing: 6, runSpacing: 4, children: [for (final (n, k) in List<String>.from(b['documentKeys'] ?? []).indexed) FileChip(k: k, label: 'Document ${n + 1}')])),
                         if (b['createdAt'] != null) ('Sent in', KitFacts.text(when(b['createdAt']))),
                       ]),
@@ -228,7 +228,7 @@ class UserDetailPage extends ConsumerWidget {
     return PageScaffold(
       title: 'Account controls',
       subtitle: 'One customer’s account: restrict it or restore it, manage their store, and see their ID checks.',
-      actions: [OutlinedButton.icon(onPressed: () => context.canPop() ? context.pop() : context.go(s?.can('risk.manage') == true ? '/risk' : '/customers/${Uri.encodeComponent(id)}'), icon: const Icon(Icons.close, size: 18), label: const Text('Close'))],
+      actions: [OutlinedButton.icon(onPressed: () => context.canPop() ? context.pop() : context.go(s?.can('risk.manage') == true ? '/risk' : '/customers/${Uri.encodeComponent(id)}'), icon: const Icon(Icons.close, size: 18), label: Text(tr.close))],
       child: AdminView(view: 'user', params: {'id': id}, builder: (context, d, refresh) {
         final u = Map<String, dynamic>.from(d['user']);
         final st = d['storefront'] == null ? null : Map<String, dynamic>.from(d['storefront']);

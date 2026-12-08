@@ -136,9 +136,9 @@ extension _Grow on StoreProtoState {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Business tools · Autopilot', style: pt(14, w: w6, c: AppColors.onHero)),
+                    Text(tr.profileBusinessTools, style: pt(14, w: w6, c: AppColors.onHero)),
                     const SizedBox(height: 2),
-                    Text('Autopilot, stock, customers, promote, split payouts and more.', style: pt(12, c: AppColors.onHeroSoft, h: 1.4)),
+                    Text(tr.storeBusinessToolsSub, style: pt(12, c: AppColors.onHeroSoft, h: 1.4)),
                   ]),
                 ),
                 const SizedBox(width: 12),
@@ -156,7 +156,7 @@ extension _Grow on StoreProtoState {
         ),
         const SizedBox(height: 10),
         Wrap(spacing: 5, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text('Demo:', style: pt(10, c: SC.grey2)),
+          Text(tr.demo, style: pt(10, c: SC.grey2)),
           for (final (k, t) in [('normal', 'Normal'), ('nowa', 'No WhatsApp'), ('offline', 'Offline'), ('trust', 'Trust 64')]) _demoChip(t, gCond == k, () => set(() => gCond = k)),
         ]),
         if (banner != null) ...[
@@ -190,7 +190,7 @@ extension _Grow on StoreProtoState {
       _card(
         margin: EdgeInsets.zero,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [Expanded(child: Text('Your sales funnel', style: pt(14, w: w6, c: SC.ink))), Text('Last 7 days', style: pt(11, c: SC.grey))]),
+          Row(children: [Expanded(child: Text(tr.growFunnelTitle, style: pt(14, w: w6, c: SC.ink))), Text(tr.last7Days, style: pt(11, c: SC.grey))]),
           for (final (i, f) in funnel.indexed) ...[
             const SizedBox(height: 10),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: Text(f.$1, style: pt(12, c: SC.text))), Text(n(f.$2), style: pt(14, w: w6, c: SC.navy))]),
@@ -344,7 +344,7 @@ extension _Grow on StoreProtoState {
                     Row(children: [
                       const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 9, color: AppColors.onHero),
                       const SizedBox(width: 3),
-                      Text('Tunde’s Gadgets', style: pt(9, w: w6, c: AppColors.onHero)),
+                      Text(tr.tundesGadgets, style: pt(9, w: w6, c: AppColors.onHero)),
                     ]),
                     const SizedBox(height: 6),
                     Expanded(child: Container(decoration: BoxDecoration(color: p.$4, borderRadius: BorderRadius.circular(10)), child: Center(child: PhosphorIcon(p.$3, size: 40, color: p.$5)))),
@@ -359,7 +359,7 @@ extension _Grow on StoreProtoState {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const PhosphorIcon(PhosphorIconsFill.lockSimple, size: 8, color: AppColors.onHero),
                         const SizedBox(width: 3),
-                        Text('Protected by Cleer', style: pt(8, w: w6, c: AppColors.onHero)),
+                        Text(tr.growProtectedByCleer, style: pt(8, w: w6, c: AppColors.onHero)),
                       ]),
                     ),
                     const SizedBox(height: 6),
@@ -422,7 +422,7 @@ extension _Grow on StoreProtoState {
                 set(() => synced = true);
                 toast('Catalogue synced');
               },
-              child: Text('Sync now', style: pt(12, w: w6, c: AppColors.brandDeep)),
+              child: Text(tr.syncNow, style: pt(12, w: w6, c: AppColors.brandDeep)),
             ),
           ]),
         ),
@@ -443,7 +443,7 @@ extension _Grow on StoreProtoState {
               ])),
             ),
             const SizedBox(height: 6),
-            Text('You reply. The buyer pays through the link, and the money is held safely.', textAlign: TextAlign.right, style: pt(10, c: SC.grey)),
+            Text(tr.youReplyTheBuyerPaysThrough, textAlign: TextAlign.right, style: pt(10, c: SC.grey)),
           ]),
         _rules([_ok('Sold-out items are removed from your catalogue automatically.'), _info('No WhatsApp on the buyer’s phone? The button opens the product page instead.'), _warn('Only send buyers cleer.ng links. Never share your account number in chat.')]),
       ]),
@@ -468,7 +468,7 @@ extension _Grow on StoreProtoState {
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const PhosphorIcon(PhosphorIconsFill.lockKey, size: 16, color: SC.red),
               const SizedBox(width: 8),
-              Expanded(child: Text('Price drops unlock at trust 70. Yours is 64. Finish 2 more sales without disputes to get there.', style: pt(12, c: SC.redInk, h: 1.45))),
+              Expanded(child: Text(tr.priceDropsUnlockAtTrust70, style: pt(12, c: SC.redInk, h: 1.45))),
             ]),
           )
         else ...[
@@ -560,7 +560,7 @@ extension _Grow on StoreProtoState {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(color: SC.blueBg, borderRadius: BorderRadius.circular(12)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Example · iPhone 15 Pro Max · ₦1,150,000', style: pt(11, w: w6, c: SC.blueInk)),
+              Text(tr.exampleIphone15ProMax1, style: pt(11, w: w6, c: SC.blueInk)),
               const SizedBox(height: 6),
               Row(children: [box('Today', naira(1150000 * depPct / 100)), const SizedBox(width: 8), box('By ${dueDate.day} ${months[dueDate.month - 1]}', naira(1150000 * (100 - depPct) / 100))]),
             ]),
@@ -661,7 +661,7 @@ extension _Grow on StoreProtoState {
                   set(() => vids = {...vids, v.$4});
                   toast(offline && v.$4 == 'air' ? 'Saved · uploads when you’re back on Wi-Fi' : (v.$4 == 'mba' ? 'Too long and too large · trimmed to 30s and compressed for you' : 'Video added'));
                 },
-                child: Text('Add video', style: pt(12, w: w6, c: AppColors.brandDeep)),
+                child: Text(tr.growVideoAdd, style: pt(12, w: w6, c: AppColors.brandDeep)),
               ),
             ],
           ])),
@@ -690,7 +690,7 @@ extension _Grow on StoreProtoState {
                   child: Text(q.$5, style: pt(12, c: SC.greenText, h: 1.4)),
                 ),
               ],
-              if (spam) ...[const SizedBox(height: 6), Text('It contained a phone number and asked to deal off Cleer. Off-platform deals aren’t protected, so we hid it.', style: pt(11, c: SC.redInk, h: 1.4))],
+              if (spam) ...[const SizedBox(height: 6), Text(tr.itContainedAPhoneNumberAnd, style: pt(11, c: SC.redInk, h: 1.4))],
               if (!spam && !done) ...[
                 const SizedBox(height: 6),
                 _smallBtn('Answer publicly', icon: PhosphorIconsBold.arrowBendUpLeft, height: 28, size: 11, onTap: () {
@@ -721,11 +721,11 @@ extension _Grow on StoreProtoState {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(color: SC.redBg, borderRadius: BorderRadius.circular(12)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [const PhosphorIcon(PhosphorIconsFill.lockKey, size: 14, color: SC.red), const SizedBox(width: 6), Text('Boost unlocks at trust 70', style: pt(13, w: w6, c: SC.redInk))]),
+              Row(children: [const PhosphorIcon(PhosphorIconsFill.lockKey, size: 14, color: SC.red), const SizedBox(width: 6), Text(tr.boostUnlocksAtTrust70, style: pt(13, w: w6, c: SC.redInk))]),
               const SizedBox(height: 6),
-              Text('Yours is 64. We only promote shops buyers can rely on. Reply within an hour, ship on time and avoid disputes to raise it.', style: pt(12, c: SC.redInk, h: 1.45)),
+              Text(tr.yoursIs64WeOnlyPromote, style: pt(12, c: SC.redInk, h: 1.45)),
               const SizedBox(height: 6),
-              GestureDetector(onTap: () => toast('Trust goes up with completed sales, fast replies and no lost disputes.'), child: Text('See how trust is worked out', style: pt(12, w: w6, c: SC.red).copyWith(decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted))),
+              GestureDetector(onTap: () => toast('Trust goes up with completed sales, fast replies and no lost disputes.'), child: Text(tr.seeHowTrustIsWorkedOut, style: pt(12, w: w6, c: SC.red).copyWith(decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted))),
             ]),
           )
         else ...[
@@ -748,7 +748,7 @@ extension _Grow on StoreProtoState {
                     set(() => boosting = false);
                     toast('Boost stopped · unused days refunded to your wallet');
                   },
-                  child: Text('Stop', style: pt(12, w: w6, c: SC.red)),
+                  child: Text(tr.stop, style: pt(12, w: w6, c: SC.red)),
                 ),
               ]),
             ),

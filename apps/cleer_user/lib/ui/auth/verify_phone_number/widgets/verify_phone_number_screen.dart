@@ -80,9 +80,9 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
           // The code really was never accepted; Cognito has just sent a fresh one.
           codeController.clear();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'A new code has been sent. Use the latest code you receive.',
+                tr.otpNewCodeSent,
               ),
             ),
           );
@@ -265,6 +265,15 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                               child: OtpHelpRow(
                                 requiresSmsConsent:
                                     details.deliveryMedium == 'SMS',
+                                lateCodeDestination:
+                                    details.deliveryMedium == 'SMS'
+                                    ? details.destination
+                                    : null,
+                                showDndNote: details.username.startsWith(
+                                  CleerRules.nigeriaDialCode,
+                                ),
+                                onChangeNumber: () =>
+                                    Navigator.of(context).maybePop(),
                                 onResendSms: () async {
                                   await viewmodel.resendCode(details.username);
                                   if (!context.mounted) return;

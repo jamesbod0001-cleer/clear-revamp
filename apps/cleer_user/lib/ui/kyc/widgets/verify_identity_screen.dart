@@ -8,6 +8,7 @@ import 'package:cleer/domain/providers/v6/v6_providers.dart'
     show abroadSignupProvider;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/widgets/signup_step_header.dart';
+import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
 import 'package:cleer/ui/kyc/widgets/pick_selfie.dart'
@@ -983,16 +984,16 @@ class _Blocked extends StatelessWidget {
         PhosphorIconsFill.xCircle,
         c.errorLight,
         c.error,
-        tr.weCouldntVerifyYou,
+        tr.idSelfieNoMatchTitle,
         switch (r?.reason) {
           'MULTIPLE_FACES' => tr.kycSelfieMultipleFaces,
           'FACE_NOT_DETECTED' => tr.kycSelfieNoFace,
           'LIVENESS_FAILED' => tr.kycSelfieLiveness,
-          _ => tr.theSelfieDidntMatchYourIdPhoto(idName),
+          _ => tr.idSelfieNoMatchBody,
         },
         tr.tryAgain,
         onRetrySelfie,
-        tr.chatWithSupport,
+        tr.contactSupport,
         onSupport,
       ),
       // Once the ID is verified the name is set; entering the number again only returns the same record.
@@ -1074,6 +1075,11 @@ class _Blocked extends StatelessWidget {
             tr.attemptsLeftToday('$left'),
             style: context.typo.bodySmall.copyWith(color: c.grey500),
           ),
+        ],
+        // A failed match changes nothing on the account; say so before they try again.
+        if (kind == _Block.noMatch) ...[
+          const Gap(20),
+          KitNote(key: const Key('id-nothing-changed'), text: tr.idNothingChanged),
         ],
         const Spacer(),
         SizedBox(

@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 class _Theme {
   const _Theme(this.bg, this.fg, this.sub, this.accent, this.ring, this.glow, this.pillBg, this.pillFg, this.stepBg, this.stepFg, this.footBg);
@@ -75,7 +76,7 @@ class BadgeProtoScreen extends HookWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 11, color: t.pillFg),
             const SizedBox(width: 5),
-            Text('Pay safely with Cleer', style: pt(11, w: w6, c: t.pillFg)),
+            Text(tr.paySafelyWithCleer, style: pt(11, w: w6, c: t.pillFg)),
           ]),
         );
     const shadow = [BoxShadow(color: AppColors.secondaryA55, blurRadius: 34, spreadRadius: -18, offset: Offset(0, 16))];
@@ -90,7 +91,7 @@ class BadgeProtoScreen extends HookWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
               child: Column(children: [
-                Text('BUY WITH CONFIDENCE', style: pt(9, w: w6, c: t.sub, ls: .14)),
+                Text(tr.badgeBuyWithConfidence, style: pt(9, w: w6, c: t.sub, ls: .14)),
                 const SizedBox(height: 10),
                 Container(
                   width: 56,
@@ -105,7 +106,7 @@ class BadgeProtoScreen extends HookWidget {
                   const SizedBox(width: 5),
                   PhosphorIcon(PhosphorIconsFill.sealCheck, size: 15, color: t.accent),
                 ]),
-                if (showTrust.value) ...[const SizedBox(height: 8), Text('Trust $trust · $completed completed · 0 disputes', style: pt(11, c: t.sub))],
+                if (showTrust.value) ...[const SizedBox(height: 8), Text(tr.trustCompleted0Disputes('$trust', '$completed'), style: pt(11, c: t.sub))],
                 const SizedBox(height: 8),
                 pill(),
                 const SizedBox(height: 10),
@@ -127,7 +128,7 @@ class BadgeProtoScreen extends HookWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Scan or visit', style: pt(10, c: t.sub)),
+                        Text(tr.badgeScanOrVisit, style: pt(10, c: t.sub)),
                         const SizedBox(height: 1),
                         Text(link, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(12, w: w6, c: t.fg)),
                       ]),
@@ -149,9 +150,9 @@ class BadgeProtoScreen extends HookWidget {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 40, color: t.accent),
               const SizedBox(height: 4),
-              Text('Paid via\nCleer', textAlign: TextAlign.center, style: pt(17, w: w6, c: t.fg, h: 1.05)),
+              Text(tr.paidViaCleer, textAlign: TextAlign.center, style: pt(17, w: w6, c: t.fg, h: 1.05)),
               const SizedBox(height: 4),
-              Text('ESCROW PROTECTED', style: pt(10, w: w6, c: t.sub, ls: .08)),
+              Text(tr.escrowProtected, style: pt(10, w: w6, c: t.sub, ls: .08)),
             ]),
           ),
         );
@@ -176,14 +177,14 @@ class BadgeProtoScreen extends HookWidget {
                         const SizedBox(width: 4),
                         PhosphorIcon(PhosphorIconsFill.sealCheck, size: 13, color: t.accent),
                       ]),
-                      if (showTrust.value) Text('Trust $trust · $completed completed', style: pt(10, c: t.sub)),
+                      if (showTrust.value) Text(tr.trustedBy('$trust', '$completed'), style: pt(10, c: t.sub)),
                     ]),
                   ),
                 ]),
                 const SizedBox(height: 16),
-                Text('Your money is safe until your order arrives.', style: pt(24, w: w6, c: t.fg, h: 1.1, ls: -.02)),
+                Text(tr.yourMoneyIsSafeUntilYour, style: pt(24, w: w6, c: t.fg, h: 1.1, ls: -.02)),
                 const SizedBox(height: 10),
-                Text('Pay through Cleer. I only get paid after you confirm delivery.', style: pt(11, c: t.sub, h: 1.4)),
+                Text(tr.payThroughCleerIOnlyGet, style: pt(11, c: t.sub, h: 1.4)),
                 const Spacer(),
                 Row(children: [pill(), const Spacer(), Flexible(child: Text(link, maxLines: 1, overflow: TextOverflow.ellipsis, style: pt(11, w: w6, c: t.fg)))]),
               ]),
@@ -261,7 +262,7 @@ class BadgeProtoScreen extends HookWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Row(children: [
-                  Expanded(child: Text('Colour', style: pt(14, w: w6, c: PP.ink))),
+                  Expanded(child: Text(tr.badgeColour, style: pt(14, w: w6, c: PP.ink))),
                   for (final k in _themes.keys)
                     Padding(
                       padding: const EdgeInsets.only(left: 8),
@@ -289,9 +290,9 @@ class BadgeProtoScreen extends HookWidget {
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Show trust score', style: pt(14, w: w6, c: PP.ink)),
+                        Text(tr.badgeShowTrust, style: pt(14, w: w6, c: PP.ink)),
                         const SizedBox(height: 1),
-                        Text('Trust $trust · $completed completed transactions', style: pt(12, c: PP.grey)),
+                        Text(tr.trustCompletedTransactions('$trust', '$completed'), style: pt(12, c: PP.grey)),
                       ]),
                     ),
                     AnimatedContainer(
@@ -350,7 +351,7 @@ class BadgeProtoScreen extends HookWidget {
             ]),
           ),
         ),
-        Text('Badge stats from the last 30 days', textAlign: TextAlign.center, style: pt(12, c: PP.grey2)),
+        Text(tr.badgeStatsFromTheLast30, textAlign: TextAlign.center, style: pt(12, c: PP.grey2)),
       ],
     );
   }

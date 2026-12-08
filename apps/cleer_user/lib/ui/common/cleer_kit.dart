@@ -230,6 +230,27 @@ class KitBanner extends StatelessWidget {
   }
 }
 
+/// A tinted note with an icon and no outline: navy on the brand tint by default, amber for a caution.
+class KitNote extends StatelessWidget {
+  const KitNote({super.key, required this.text, this.icon, this.caution = false});
+  final String text;
+  final IconData? icon;
+  final bool caution;
+  @override
+  Widget build(BuildContext context) {
+    final fg = caution ? AppColors.amberText : AppColors.secondary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(color: caution ? AppColors.amberTint : AppColors.brandTint, borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PhosphorIcon(icon ?? (caution ? PhosphorIconsFill.shieldWarning : PhosphorIconsFill.info), size: 18, color: fg),
+        const Gap(10),
+        Expanded(child: Text(text, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.45, fontWeight: FontWeight.w400, color: fg))),
+      ]),
+    );
+  }
+}
+
 /// "Add packing photo" style proof tile: outlined until done, then green with a tick.
 class KitProofTile extends StatelessWidget {
   const KitProofTile({super.key, required this.icon, required this.title, required this.subtitle, required this.done, required this.onTap, this.busy = false});

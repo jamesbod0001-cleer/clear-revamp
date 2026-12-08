@@ -301,7 +301,7 @@ class EvidenceTileCard extends ConsumerWidget {
             ),
             Gap(Dimens.spacing.sp2),
             Text(
-              'PDF',
+              tr.pdf,
               style: context.typo.labelSmall.copyWith(
                 color: context.color.error,
                 fontWeight: AppFontWeights.bold,
@@ -321,7 +321,7 @@ class EvidenceTileCard extends ConsumerWidget {
             ),
             Gap(Dimens.spacing.sp2),
             Text(
-              'DOC',
+              tr.doc,
               style: context.typo.labelSmall.copyWith(
                 color: AppColors.brandDeep,
                 fontWeight: AppFontWeights.bold,
@@ -341,7 +341,7 @@ class EvidenceTileCard extends ConsumerWidget {
             ),
             Gap(Dimens.spacing.sp2),
             Text(
-              'VIDEO',
+              tr.video,
               style: context.typo.labelSmall.copyWith(
                 color: Colors.white,
                 fontWeight: AppFontWeights.bold,
@@ -361,7 +361,7 @@ class EvidenceTileCard extends ConsumerWidget {
             ),
             Gap(Dimens.spacing.sp2),
             Text(
-              'FILE',
+              tr.filed4f0a,
               style: context.typo.labelSmall.copyWith(
                 color: context.color.grey600,
                 fontWeight: AppFontWeights.bold,

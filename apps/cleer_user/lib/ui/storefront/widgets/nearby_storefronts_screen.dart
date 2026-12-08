@@ -387,8 +387,8 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                   ),
                   const SizedBox(width: 12),
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Find a product', style: _t(20, w: FontWeight.w600, ls: -.2, h: 1.3)),
-                    Text('Cleer sellers first, then shops near you', style: _t(12, c: _grey, h: 1.3)),
+                    Text(tr.nearbyTitle, style: _t(20, w: FontWeight.w600, ls: -.2, h: 1.3)),
+                    Text(tr.nearbySubtitle, style: _t(12, c: _grey, h: 1.3)),
                   ]),
                 ]),
                 const SizedBox(height: 14),
@@ -453,7 +453,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const PhosphorIcon(PhosphorIconsBold.magnifyingGlass, size: 16, color: _navy),
                       const SizedBox(width: 8),
-                      Text('Search', style: _t(15, w: FontWeight.w600, c: _navy)),
+                      Text(tr.nearbySearch, style: _t(15, w: FontWeight.w600, c: _navy)),
                     ]),
                   ),
                 ),
@@ -504,7 +504,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                 const SizedBox(height: 14),
                 YourRequestsSection(onAskAnother: (item) => search(item)),
                 if (stage.value == _Stage.idle) ...[
-                  Text('Try', style: _t(13, w: FontWeight.w600, c: _body)),
+                  Text(tr.nearbyTry, style: _t(13, w: FontWeight.w600, c: _body)),
                   const SizedBox(height: 8),
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final s in _samples)
@@ -569,7 +569,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                             stage.value = _Stage.idle;
                           },
                           icon: const PhosphorIcon(PhosphorIconsBold.pencilSimple, size: 14),
-                          label: const Text('Edit'),
+                          label: Text(tr.edit),
                         ),
                       ]),
                     ),
@@ -595,7 +595,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                   ],
                   if (cleer.isNotEmpty) ...[
                     Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                      Expanded(child: Text('On Cleer · protected', style: _t(15, w: FontWeight.w600))),
+                      Expanded(child: Text(tr.nearbyOnCleer, style: _t(15, w: FontWeight.w600))),
                       Text(searchedRadius.value != null ? '${cleer.length} within ${searchedRadius.value} km' : '${cleer.length} in ${searchedArea.value}', style: _t(12, c: _grey)),
                     ]),
                     const SizedBox(height: 14),
@@ -627,10 +627,10 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                   if (needNear && near.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Row(children: [
-                      Expanded(child: Text('Nearby, not on Cleer', style: _t(15, w: FontWeight.w600))),
+                      Expanded(child: Text(tr.nearbyExternalTitle, style: _t(15, w: FontWeight.w600))),
                       const PhosphorIcon(PhosphorIconsBold.googleLogo, size: 11, color: _grey),
                       const SizedBox(width: 4),
-                      Text('From Google', style: _t(11, c: _grey)),
+                      Text(tr.nearbyFromGoogle, style: _t(11, c: _grey)),
                     ]),
                     const SizedBox(height: 4),
                     Text(
@@ -678,7 +678,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                         ),
                       ]),
                     ),
-                    const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Google Maps', style: TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w500))),
+                    Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text(tr.googleMaps, style: TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w500))),
                   ],
                   if (needNear && near.isEmpty && externalUnavailable.value) Text(tr.nearbyExternalUnavailable, style: _t(12, c: _grey)),
                   // Few or no Cleer sellers list it: let the buyer post what they want to verified Cleer shops nearby.
@@ -692,10 +692,10 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                           Container(width: 32, height: 32, decoration: BoxDecoration(color: AppColors.successLight, borderRadius: BorderRadius.circular(9)),
                               child: const Center(child: PhosphorIcon(PhosphorIconsFill.megaphone, size: 16, color: AppColors.success))),
                           const SizedBox(width: 10),
-                          Expanded(child: Text('Ask Cleer shops near you', style: _t(14, w: FontWeight.w600))),
+                          Expanded(child: Text(tr.askCleerShopsNearYou, style: _t(14, w: FontWeight.w600))),
                         ]),
                         const SizedBox(height: 6),
-                        Text('Post what you want. Verified Cleer shops nearby send their price, and you pay through Cleer only if you take an offer.',
+                        Text(tr.postWhatYouWantVerifiedCleer,
                             style: _t(12, c: _grey, h: 1.45)),
                         const SizedBox(height: 10),
                         _Tap(
@@ -705,7 +705,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                           },
                           radius: 12,
                           color: _mint,
-                          child: SizedBox(height: 44, child: Center(child: Text('Post what I want', style: _t(14, w: FontWeight.w600, c: _navy)))),
+                          child: SizedBox(height: 44, child: Center(child: Text(tr.postWhatIWant, style: _t(14, w: FontWeight.w600, c: _navy)))),
                         ),
                       ]),
                     ),
@@ -796,7 +796,7 @@ class _AreaPicker extends StatelessWidget {
             child: Row(children: [
               const PhosphorIcon(PhosphorIconsFill.navigationArrow, size: 13, color: _navy),
               const SizedBox(width: 8),
-              Text('Use my current location', style: _t(13, w: FontWeight.w600, c: _navy)),
+              Text(tr.useMyCurrentLocation, style: _t(13, w: FontWeight.w600, c: _navy)),
             ]),
           ),
         ),
@@ -884,7 +884,7 @@ class _HowCard extends StatelessWidget {
       radius: 16,
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('How Find works', style: _t(14, w: FontWeight.w600)),
+        Text(tr.nearbyHowTitle, style: _t(14, w: FontWeight.w600)),
         for (final r in rows)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -1137,7 +1137,7 @@ class _BusinessCard extends HookConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(20)),
-                child: Text('Not protected', style: _t(11, w: FontWeight.w600, c: AppColors.amberText)),
+                child: Text(tr.nearbyNotProtected, style: _t(11, w: FontWeight.w600, c: AppColors.amberText)),
               ),
             ]),
           ),
@@ -1159,15 +1159,15 @@ class _BusinessCard extends HookConsumerWidget {
                 ],
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Ava found this · ${_sources[found?['source']] ?? 'Online'}', style: _t(11, w: FontWeight.w600, c: AppColors.brandDeep)),
+                    Text(tr.avaFoundThis('${_sources[found?['source']] ?? 'Online'}'), style: _t(11, w: FontWeight.w600, c: AppColors.brandDeep)),
                     const SizedBox(height: 2),
                     Text(foundTitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: _t(13, w: FontWeight.w600, h: 1.3)),
                     if (foundPrice != null) ...[
                       const SizedBox(height: 2),
                       Text(naira(foundPrice), style: _t(14, w: FontWeight.w700)),
-                      Text('Price on their site. Confirm with the shop.', style: _t(11, c: _grey)),
+                      Text(tr.priceOnTheirSiteConfirmWith, style: _t(11, c: _grey)),
                     ] else
-                      Text('No price shown. Ask the shop.', style: _t(11, c: _grey)),
+                      Text(tr.noPriceShownAskTheShop, style: _t(11, c: _grey)),
                   ]),
                 ),
                 const SizedBox(width: 8),
@@ -1175,7 +1175,7 @@ class _BusinessCard extends HookConsumerWidget {
                   key: const ValueKey('shop-found-see'),
                   onPressed: () => open(seeIt),
                   style: TextButton.styleFrom(foregroundColor: AppColors.brandDeep, padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 36)),
-                  child: Text('See it', style: _t(13, w: FontWeight.w700, c: AppColors.brandDeep)),
+                  child: Text(tr.seeIt, style: _t(13, w: FontWeight.w700, c: AppColors.brandDeep)),
                 ),
               ]),
             )
@@ -1186,7 +1186,7 @@ class _BusinessCard extends HookConsumerWidget {
               child: Row(children: [
                 const SizedBox(width: 11, height: 11, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.brandDeep)),
                 const SizedBox(width: 8),
-                Text('Ava is checking this shop…', style: _t(12, c: _grey)),
+                Text(tr.avaIsCheckingThisShop, style: _t(12, c: _grey)),
               ]),
             ),
           Container(height: 1, color: _hair),

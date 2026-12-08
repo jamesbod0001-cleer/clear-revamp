@@ -78,6 +78,13 @@ abstract final class CleerRules {
   static const Duration courierQuoteHold = Duration(minutes: 30);
   static const int riderLinkDays = 7;
 
+  // Sign-up codes
+  // Nigerian lines with Do Not Disturb switched on drop sender-ID texts. The NCC shortcode below takes the
+  // keyword that lets every message through; shown on the "code not arriving" screen.
+  static const String dndShortcode = '2442';
+  static const String dndAllowKeyword = 'ALLOW';
+  static const String nigeriaDialCode = '+234';
+
   // Growth
   static const int referralReward = 1000;
   static const int referralMinTransaction = 10000;

@@ -92,7 +92,7 @@ class TeamPage extends HookConsumerWidget {
       title: tr.team,
       subtitle: 'Who works here and what each person may do, changes waiting for a second admin, and a record of what staff did.',
       actions: [
-        if (s?.can('team.manage') == true) FilledButton.icon(onPressed: () => _invite(context, ref), icon: const Icon(Icons.person_add_alt, size: 18), label: const Text('Invite someone')),
+        if (s?.can('team.manage') == true) FilledButton.icon(onPressed: () => _invite(context, ref), icon: const Icon(Icons.person_add_alt, size: 18), label: Text(tr.inviteSomeone)),
         KitSwitch<int>(options: const {0: 'People', 1: 'Approvals', 2: 'Activity log', 3: 'Unusual activity'}, counts: {1: waiting}, value: tab.value, onChanged: (v) => tab.value = v),
       ],
       child: switch (tab.value) {
@@ -166,7 +166,7 @@ class _People extends StatelessWidget {
     }
     if (chosen != null) {
       return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-        Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => picked.value = null, icon: const Icon(Icons.arrow_back, size: 18), label: const Text('Back to everyone'))),
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => picked.value = null, icon: const Icon(Icons.arrow_back, size: 18), label: Text(tr.backToEveryone))),
         _StaffCard(key: ValueKey(chosen['id']), p: chosen, me: me, refresh: refresh),
       ]);
     }
@@ -188,9 +188,9 @@ class _StaffCard extends ConsumerWidget {
     Future<void> changeShift() async {
       final c = TextEditingController(text: '${p['shift'] ?? '09:00–17:00'}');
       final v = await showDialog<String>(context: context, builder: (d) => AlertDialog(
-        title: const Text('Shift hours'),
+        title: Text(tr.shiftHours),
         content: TextField(controller: c, autofocus: true, decoration: InputDecoration(helperText: 'Start and end, like 09:00–17:00, in $zone time')),
-        actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr.cancel)), FilledButton(onPressed: () => Navigator.pop(d, c.text.trim().replaceAll('-', '–')), child: const Text('Save'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr.cancel)), FilledButton(onPressed: () => Navigator.pop(d, c.text.trim().replaceAll('-', '–')), child: Text(tr.save))],
       ));
       c.dispose();
       if (v != null && v.isNotEmpty) await act('staff.update', {'shift': v}, sensitive: false);
@@ -219,23 +219,22 @@ class _StaffCard extends ConsumerWidget {
               onChanged: self || !me.can('team.manage') ? null : (v) => act('staff.update', {'timeZone': v}, sensitive: false))),
           ('Shift hours', Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
             KitFacts.text('${p['shift'] ?? '09:00–17:00'}'),
-            if (!self && me.can('team.manage')) TextButton(style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)), onPressed: changeShift, child: const Text('Change')),
+            if (!self && me.can('team.manage')) TextButton(style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)), onPressed: changeShift, child: Text(tr.change)),
           ])),
           ('Refund limit', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 6, runSpacing: 6, children: [for (final l in _limits) ChoiceChip(label: Text(l == 0 ? 'No refunds' : naira(l)), selected: (p['refundLimit'] ?? 0) == l, onSelected: self ? null : (_) => act('staff.update', {'refundLimit': l}, sensitive: false))]),
-            const Padding(padding: EdgeInsets.only(top: 4), child: Text('The largest single refund this person can issue.', style: TextStyle(fontSize: 12.5, color: kitMuted))),
+            Padding(padding: EdgeInsets.only(top: 4), child: Text(tr.theLargestSingleRefundThisPerson, style: TextStyle(fontSize: 12.5, color: kitMuted))),
           ])),
           ('Handles', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 6, runSpacing: 6, children: [for (final k in _skills) FilterChip(label: Text(k == tr.kycCac ? 'ID and business checks' : k), selected: skills.contains(k), onSelected: (v) => act('staff.update', {'skills': v ? [...skills, k] : skills.where((x) => x != k).toList()}, sensitive: false))]),
-            const Padding(padding: EdgeInsets.only(top: 4), child: Text('The kinds of work this person takes. Tap to add or remove.', style: TextStyle(fontSize: 12.5, color: kitMuted))),
+            Padding(padding: EdgeInsets.only(top: 4), child: Text(tr.theKindsOfWorkThisPerson, style: TextStyle(fontSize: 12.5, color: kitMuted))),
           ])),
         ]),
         if (me.can('role.change') && !self) ...[
           const KitSub('Extra permissions'),
-          const Padding(padding: EdgeInsets.only(bottom: 8), child: Text(
-              'A role already comes with its own permissions. Tap one here to give it on top of the role, tap it again to take it away, '
-              'and once more to let it follow the role again. A tick means given, a crossed circle means taken away, no mark means it follows the role. Each change needs a second admin.',
-              style: TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35))),
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(
+              tr.extraPermissionsExplained,
+              style: const TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35))),
           Wrap(spacing: 6, runSpacing: 6, children: [for (final perm in _perms) Builder(builder: (_) {
             final o = overrides[perm], next = nextPermissionOverride(o);
             return Tooltip(message: permissionHelp(perm), child: InputChip(label: Text(permissionName(perm)), selected: o == true, avatar: o == false ? const Icon(Icons.block, size: 16) : null,
@@ -352,7 +351,7 @@ class _ActivityLog extends StatelessWidget {
                     ? KitTable.cell('—', muted: true)
                     : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                         if (l['targetType'] != null) KitTable.cell(_targetWords['${l['targetType']}'] ?? codeWords(l['targetType'])),
-                        if (l['targetId'] != null) Tooltip(message: '${l['targetId']}', child: Text('ID ${_shortId(l['targetId'])}', style: const TextStyle(fontSize: 12, color: kitMuted))),
+                        if (l['targetId'] != null) Tooltip(message: '${l['targetId']}', child: Text(tr.id('${_shortId(l['targetId'])}'), style: const TextStyle(fontSize: 12, color: kitMuted))),
                       ]),
                 KitTable.cell('${l['reason'] ?? ''}'.isEmpty ? '—' : '${l['reason']}', lines: 3),
               ]),

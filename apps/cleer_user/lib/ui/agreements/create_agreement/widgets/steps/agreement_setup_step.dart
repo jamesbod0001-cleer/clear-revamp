@@ -1015,7 +1015,7 @@ class _PrefillNote extends StatelessWidget {
             TextSpan(text: item, style: const TextStyle(fontWeight: FontWeight.w700)),
           ])),
           const Gap(4),
-          const Text('Agreed a price with the shop? Enter it below. Not sure? Call them first.',
+          Text(tr.agreedAPriceWithTheShop,
               style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey700)),
           if (phone != null) ...[
             const Gap(8),
@@ -1027,10 +1027,10 @@ class _PrefillNote extends StatelessWidget {
                   // Desktop browsers and some devices cannot place calls.
                 }
                 await Clipboard.setData(ClipboardData(text: phone!));
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Number copied: $phone')));
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.numberCopied('$phone'))));
               },
               icon: const PhosphorIcon(PhosphorIconsBold.phone, size: 14),
-              label: const Text('Call the shop'),
+              label: Text(tr.callTheShop),
             ),
           ],
         ]),

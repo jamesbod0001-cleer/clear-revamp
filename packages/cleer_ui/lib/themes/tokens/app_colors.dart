@@ -23,6 +23,12 @@ abstract final class AppColors {
   static const Color onHeroLine = Color(0x8CFFFFFF);
   static const Color onHeroFaint = Color(0x33FFFFFF);
   static const Color onHeroDisabled = Color(0x73FFFFFF);
+  // Opening screen: deep navy wash with two faint rings, as in the app icon.
+  static const Color splashTop = Color(0xFF0A1684);
+  static const Color splashBottom = Color(0xFF050B63);
+  static const Color splashRing = Color(0x1262AFFF);
+  static const Color onSplashSoft = Color(0xCCFFFFFF);
+  static const Color onSplashFaint = Color(0x99FFFFFF);
   /// The soft shadow under a hero card.
   static const Color heroShadow = Color(0x331D4ED8);
   static const LinearGradient heroGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [heroTop, heroBottom]);
@@ -163,4 +169,12 @@ abstract final class AppColors {
   static const Color primaryA00 = Color(0x0060E491);
   static const Color warningLightA16 = Color(0x29EBDBC7);
   static const Color blackA04 = Color(0x0A000000);
+
+  // Staff console. Muted helper text, and the chart series: one measure is always blue, and the order of the
+  // others is fixed so a colour always means the same slice.
+  static const Color slate500 = Color(0xFF64748B);
+  static const Color chartBlue = Color(0xFF257DE0);
+  static const Color chartOrange = Color(0xFFF47230);
+  static const Color chartTeal = Color(0xFF00B894);
+  static const Color chartPink = Color(0xFFEE7FAC);
 }

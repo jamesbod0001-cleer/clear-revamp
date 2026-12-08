@@ -76,7 +76,7 @@ class RealPromoteScreen extends HookConsumerWidget {
     return PScreen(
       title: 'Promote',
       children: [
-        Text('Posts made from your real Cleer sales. Share one, or ask Ava to write it your way.', style: pt(14, c: PC.slate, h: 1.5)),
+        Text(tr.postsMadeFromYourRealCleer, style: pt(14, c: PC.slate, h: 1.5)),
         if (storeA.isLoading && !storeA.hasValue)
           const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.brandDeep)))
         else if (storeA.hasError && !storeA.hasValue)
@@ -109,7 +109,7 @@ class RealPromoteScreen extends HookConsumerWidget {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 12, color: PC.greenInk),
                       const SizedBox(width: 4),
-                      Text('Cleer verified', style: pt(11, w: w7, c: PC.greenInk)),
+                      Text(tr.cleerVerified, style: pt(11, w: w7, c: PC.greenInk)),
                     ]),
                   ),
               ]),

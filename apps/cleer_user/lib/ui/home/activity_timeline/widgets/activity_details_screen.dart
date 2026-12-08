@@ -120,27 +120,27 @@ class ActivityDetailsScreen extends ConsumerWidget {
                 if (data['linkShortCode'] case final String code)
                   Padding(
                     padding: const EdgeInsets.only(top: 24),
-                    child: FilledButton(onPressed: () => AcceptAgreementRoute(shortCode: code).push(context), child: const Text('Open the deal')),
+                    child: FilledButton(onPressed: () => AcceptAgreementRoute(shortCode: code).push(context), child: Text(tr.openTheDeal)),
                   ),
                 if (data['findRequests'] == true)
                   Padding(
                     padding: const EdgeInsets.only(top: 24),
-                    child: FilledButton(onPressed: () => const NearbyStorefrontsRoute().push(context), child: const Text('See your requests')),
+                    child: FilledButton(onPressed: () => const NearbyStorefrontsRoute().push(context), child: Text(tr.seeYourRequests)),
                   ),
                 if (data['wantedNearYou'] == true)
                   Padding(
                     padding: const EdgeInsets.only(top: 24),
-                    child: FilledButton(onPressed: () => const WantedNearYouRoute().push(context), child: const Text('See what buyers want')),
+                    child: FilledButton(onPressed: () => const WantedNearYouRoute().push(context), child: Text(tr.seeWhatBuyersWant)),
                   ),
                 // A shop's first deal on Cleer: the quickest way to more buyers is a payment link for their bio.
                 if (data['sellerStart'] == true) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 24),
-                    child: FilledButton(onPressed: () => PaymentLinksRoute().push(context), child: const Text('Create a payment link')),
+                    child: FilledButton(onPressed: () => PaymentLinksRoute().push(context), child: Text(tr.createAPaymentLink)),
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: OutlinedButton(onPressed: () => StorefrontRoute().push(context), child: const Text('See how to open my shop')),
+                    child: OutlinedButton(onPressed: () => StorefrontRoute().push(context), child: Text(tr.seeHowToOpenMyShop)),
                   ),
                 ],
                 if (data['storefrontHandle'] case final String handle)
