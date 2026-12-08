@@ -115,6 +115,10 @@ abstract final class CleerRules {
   static const int jobReminderDaysBefore = 3;
   /// A service booking: when no problem is reported, the money is the seller's this long after the booking time.
   static const Duration serviceAutoReleaseAfterBooking = Duration(hours: 2);
+  /// A booked customer who doesn't come: the seller can claim this share of the price, once this long after the
+  /// booking time; Cleer decides if the customer disagrees. Mirrors shared/booking-no-show.ts.
+  static const int bookingNoShowPercent = 30;
+  static const Duration bookingNoShowWait = Duration(minutes: 30);
 
   // Sign-up codes
   // A Nigerian line with Do Not Disturb switched on can drop texts from businesses. Every network takes requests on

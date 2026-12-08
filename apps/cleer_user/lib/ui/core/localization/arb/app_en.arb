@@ -9376,5 +9376,280 @@
   "svcSetupCardTitle": "Set up by tapping or talking",
   "svcSetupCardText": "Pick your work, say your prices and get a poster customers scan to book and pay.",
   "svcSetupCardStart": "Start",
-  "svcSetupCardPrices": "Your prices and shop poster"
+  "svcSetupCardPrices": "Your prices and shop poster",
+  "svcStateWaiting": "Waiting",
+  "svcStateConfirmed": "Confirmed",
+  "svcStateReminded": "Reminded",
+  "svcStateFinished": "Finished",
+  "svcStateDone": "Paid to you",
+  "svcPaid": "Paid",
+  "svcNotPaid": "Not paid",
+  "svcTodayTag": "Today",
+  "svcAskToPayFirst": "{name} hasn’t paid. Ask them to pay before you start.",
+  "@svcAskToPayFirst": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcTodayTitle": "Today",
+  "svcTodayListen": "Money waiting for you today: {amount}, from {count, plural, =1{1 customer} other{{count} customers}}. A green tick means the money is already held safely. No tick? Ask them to pay before you start.",
+  "@svcTodayListen": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcIsHereStart": "{name} is here · start",
+  "@svcIsHereStart": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcWalkedIn": "Someone walked in",
+  "svcMoneyWaitingToday": "Money waiting for you today",
+  "svcCustomers": "{count, plural, =1{customer} other{customers}}",
+  "@svcCustomers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcNoCustomersToday": "No customers booked for today yet. Share your booking link or poster.",
+  "svcTickNote": "Green tick means the money is already held safely. No tick? Ask them to pay before you start.",
+  "svcFinishedTitle": "Finished?",
+  "svcFinishedListen": "Finished with {name}? Tap Get my {amount}. {name} is asked to confirm. If they don’t report a problem, the money comes to you by itself.",
+  "@svcFinishedListen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcGetMyMoney": "Get my {amount}",
+  "@svcGetMyMoney": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcFinishedWith": "Finished with {name}?",
+  "@svcFinishedWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcAlreadyPaid": "This money has already been sent to you.",
+  "svcFinishedSent": "Done. {name} has been asked to confirm. The money comes to you when they do, or by itself when their time to check ends.",
+  "@svcFinishedSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcFinishedHow": "Tap below when the work is done. {name} gets a message to say it went well.",
+  "@svcFinishedHow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcFinishedAuto": "No answer, no problem: if {name} doesn’t report a problem, the money comes to you by itself when their time to check ends.",
+  "@svcFinishedAuto": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcDidntCome": "{name} didn’t come?",
+  "@svcDidntCome": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoShowHow": "From {minutes} minutes after the booking time you can claim {percent}% of the price for a no-show, from the booking’s page. Cleer decides if the customer disagrees.",
+  "@svcNoShowHow": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "svcOpenBooking": "Open the booking",
+  "svcBookingsTitle": "Bookings",
+  "svcBookingsListen": "Your bookings: {count, plural, =0{none yet} =1{1 booking} other{{count} bookings}}.",
+  "@svcBookingsListen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcShareBookingLink": "Share my booking link",
+  "svcBookingLinkText": "Book and pay {name} safely with Cleer: {url}",
+  "@svcBookingLinkText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "svcWindowToday": "Today",
+  "svcWindowWeek": "This week",
+  "svcWindowAll": "All",
+  "svcNoBookings": "No bookings here yet.",
+  "svcBookingHeld": "{name} · {amount} held safely",
+  "@svcBookingHeld": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBookingNotPaid": "{name} · not paid yet",
+  "@svcBookingNotPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcRemindDayBefore": "Remind customers the day before",
+  "svcRemindDayBeforeSub": "By text and WhatsApp",
+  "svcNoShowKeep": "Keep {percent}% for a no-show",
+  "@svcNoShowKeep": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "svcNoShowKeepSub": "You can claim it {minutes} minutes after the booking time. The customer agrees to this when booking.",
+  "@svcNoShowKeepSub": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "svcNoShowDecided": "If the customer disagrees, Cleer looks at what happened and decides.",
+  "svcMoneyTitle": "My money",
+  "svcMoneyListen": "You made {today} today and {week} this week.",
+  "@svcMoneyListen": {
+    "placeholders": {
+      "today": {
+        "type": "String"
+      },
+      "week": {
+        "type": "String"
+      }
+    }
+  },
+  "svcMadeToday": "You made today",
+  "svcThisWeekLine": "This week {amount} · {count, plural, =1{1 customer} other{{count} customers}}",
+  "@svcThisWeekLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcSentToBank": "Sent to your bank",
+  "svcNothingSentYet": "Nothing sent yet.",
+  "svcSentTo": "{bank} · {day}, {time}",
+  "@svcSentTo": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStillHeld": "Still held safely",
+  "svcStillHeldSub": "{count, plural, =0{Nothing waiting} =1{1 customer hasn’t finished} other{{count} customers haven’t finished}}",
+  "@svcStillHeldSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcThisWeek": "This week",
+  "svcMon": "Mon",
+  "svcTue": "Tue",
+  "svcWed": "Wed",
+  "svcThu": "Thu",
+  "svcFri": "Fri",
+  "svcSat": "Sat",
+  "svcSun": "Sun",
+  "svcMoneyNote": "Your money goes to your bank by itself when each job is finished. Nothing to press.",
+  "svcPickStyle": "1 · Pick a style",
+  "svcPickTime": "2 · Pick a time",
+  "svcBookPayNote": "You pay {amount} now. It is held safely and {seller} is paid when the work is done. If {seller} can’t take you, you get it all back.",
+  "@svcBookPayNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "svcJustWalkIn": "Just walk in, pay there",
+  "svcWalkInNote": "Come when {seller} is open and scan the poster in the shop to pay safely.",
+  "@svcWalkInNote": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoAppNeeded": "No app needed",
+  "svcBookAndPay": "Book and pay {amount}",
+  "@svcBookAndPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPreviewOnly": "This is a preview. Customers book and pay on your real shop page.",
+  "svcSeeWhatCustomersSee": "See what customers see"
 }

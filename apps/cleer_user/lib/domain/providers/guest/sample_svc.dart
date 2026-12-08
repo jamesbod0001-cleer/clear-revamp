@@ -30,6 +30,26 @@ abstract final class SvcSamples {
     ServicePrice(id: 'p3', title: 'Dye', price: 4500),
   ];
 
+  /// A Lagos wall-clock time today, or tomorrow once today's has passed.
+  static DateTime _slot(int hour, int minute) {
+    final t = _today(hour, minute);
+    return t.isAfter(_now) ? t : t.add(const Duration(days: 1));
+  }
+
+  /// Open appointment slots on the sample shop page: each style at a few times today.
+  static List<StoreListing> appointments() => [
+        for (final p in prices)
+          for (final (h, m) in [(14, 0), (15, 30), (17, 0), (18, 30)])
+            StoreListing(
+                id: '${p.id}-$h$m',
+                title: p.title,
+                price: p.price,
+                category: 'service_work',
+                stock: 1,
+                bookingStartsAt: _slot(h, m).toUtc().toIso8601String(),
+              ),
+      ];
+
   static List<DeskRow> desk() => [
         DeskRow(id: 'svc-b1', code: 'B1', at: _today(15, 30), kind: 'BOOKING', item: 'Fade', customer: 'Emeka', amount: 3000, paid: true, state: DeskState.confirmed),
         DeskRow(id: 'svc-b2', code: 'B2', at: _today(17, 0), kind: 'BOOKING', item: 'Low cut', customer: 'Tobi', amount: 2000, paid: true, state: DeskState.reminded),

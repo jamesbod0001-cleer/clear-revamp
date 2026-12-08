@@ -11,6 +11,8 @@ import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/common/flow_page.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/service/service_booking_screens.dart';
 import 'package:cleer/ui/service/service_common.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -272,12 +274,12 @@ class _PriceDialog extends HookWidget {
 }
 
 /// The shop details a poster or booking link needs.
-typedef SvcShop = ({String name, String? city, String url});
+typedef SvcShop = ({String name, String? city, String url, String handle});
 
 final svcShopProvider = FutureProvider.autoDispose<SvcShop?>((ref) async {
-  if (ref.watch(guestModeProvider)) return (name: SvcSamples.storeName, city: SvcSamples.storeCity, url: SvcSamples.storeUrl);
+  if (ref.watch(guestModeProvider)) return (name: SvcSamples.storeName, city: SvcSamples.storeCity, url: SvcSamples.storeUrl, handle: SvcSamples.storeHandle);
   final s = await ref.watch(myStorefrontProvider.future);
-  return s == null ? null : (name: s.name, city: s.city, url: s.url);
+  return s == null ? null : (name: s.name, city: s.city, url: s.url, handle: s.handle);
 });
 
 String posterUrl(String url) {
@@ -374,6 +376,17 @@ class SvcPosterScreen extends HookConsumerWidget {
           ),
           const Gap(14),
           KitNote(icon: PhosphorIconsFill.printer, text: tr.svcPosterNote),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('svc-poster-see'),
+              onPressed: () => ref.read(guestModeProvider)
+                  ? svcPush<void>(context, const SvcBookPreviewScreen())
+                  : PublicStorefrontRoute(handle: s.handle).push(context),
+              icon: const PhosphorIcon(PhosphorIconsBold.eye, size: 16),
+              label: Text(tr.svcSeeWhatCustomersSee),
+            ),
+          ),
           if (shared.value) ...[
             const Gap(10),
             KitBanner(tone: KitTone.good, icon: PhosphorIconsFill.checkCircle, text: tr.svcPosterShared),

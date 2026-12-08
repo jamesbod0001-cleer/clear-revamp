@@ -60,6 +60,8 @@ export const RULES = {
     tailorStagePercents: [40, 32, 28], jobReminderDaysBefore: 3,
     // A service booking with no problem reported is the seller's this long after the booking time (not wired yet).
     serviceAutoReleaseAfterBookingMs: 2 * H,
+    // A booked customer who doesn't come (shared/booking-no-show.ts). Mirror: CleerRules.bookingNoShow*.
+    bookingNoShowPercent: 30, bookingNoShowWaitMs: 30 * 60_000,
   },
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
   guarantee: { capPerDeal: 2_000_000 },

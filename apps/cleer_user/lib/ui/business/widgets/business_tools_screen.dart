@@ -21,6 +21,7 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:cleer/ui/business/tools/staff_tools.dart';
 import 'package:cleer/ui/service/service_setup_screens.dart';
+import 'package:cleer/ui/service/service_tools.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 export 'package:cleer/ui/business/tools/biz_mode.dart';
@@ -31,8 +32,15 @@ void openBusinessTool(BuildContext context, String key) {
     StorefrontRoute().push(context);
     return;
   }
+  // Service sellers' bookings, orders and quotes run on the same screens in preview and for real.
+  final container = ProviderScope.containerOf(context, listen: false);
+  final service = serviceToolScreen(key, container.read(bizModeProvider));
+  if (service != null) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => service));
+    return;
+  }
   // Signed-in sellers get the real tools; the prototype demos are for preview mode only.
-  if (!ProviderScope.containerOf(context, listen: false).read(guestModeProvider)) {
+  if (!container.read(guestModeProvider)) {
     _openRealTool(context, key);
     return;
   }

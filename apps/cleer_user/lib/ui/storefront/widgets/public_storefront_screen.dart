@@ -1,3 +1,4 @@
+import 'package:cleer/ui/service/service_booking_screens.dart' show ServiceBookingPicker;
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart';
@@ -177,6 +178,23 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                   ),
                   const Gap(14),
                   if (tab.value == 0) ...[
+                    // Svc-4: a shop with appointment slots leads with "pick a style, then a time".
+                    if (ServiceBookingPicker.openSlots(s.listings, DateTime.now()).isNotEmpty) ...[
+                      ServiceBookingPicker(
+                        listings: s.listings,
+                        seller: seller,
+                        slotCard: (slot) => _ListingCard(
+                          key: ValueKey('pick-${slot.id}'),
+                          l: slot,
+                          ownerId: s.ownerId,
+                          courierReady: s.courierReady,
+                          promo: ref.watch(shopPromoProvider(handle)),
+                          onPromoRejected: () => ref.read(shopPromoProvider(handle).notifier).state = null,
+                          onRefresh: () => ref.invalidate(publicStorefrontProvider(handle)),
+                        ),
+                      ),
+                      const Gap(12),
+                    ],
                     if (s.listings.length > 3) ...[
                       StoreShopFilters(listings: s.listings, query: query.value, shelf: shelf.value, onQuery: (v) => query.value = v, onShelf: (v) => shelf.value = v),
                       const Gap(12),
