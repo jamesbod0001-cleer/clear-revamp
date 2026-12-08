@@ -830,6 +830,8 @@ const toolDefs = <String, (String, String, IconData)>{
     PhosphorIconsBold.gitFork,
   ),
   'today': ('Today', 'Only what needs you', PhosphorIconsBold.sunHorizon),
+  // Shown through tr (see _ToolCard); these words are only the fallback.
+  'paid': ('Getting paid', 'When and how money reaches you', PhosphorIconsBold.wallet),
   'customers': (
     'Customers',
     'Bring buyers back',
@@ -852,25 +854,25 @@ const toolDefs = <String, (String, String, IconData)>{
 const modeDefs = <BizMode, (String, String, String, String)>{
   BizMode.products: (
     'Products',
-    'store today customers promote supplier pre voice warn stock delivery track split crypto books statement staff',
+    'store today paid customers promote supplier pre voice warn stock delivery track split crypto books statement staff',
     'Adaeze',
     'AS',
   ),
   BizMode.services: (
     'Services',
-    'store today booking plans customers promote quote warn split crypto books statement staff',
+    'store today paid booking plans customers promote quote warn split crypto books statement staff',
     'Ife · Glam by Ife',
     'IF',
   ),
   BizMode.contractors: (
     'Contractors',
-    'store today quote job plans customers supplier split crypto books statement staff',
+    'store today paid quote job plans customers supplier split crypto books statement staff',
     'Kola · Kola Builds',
     'KB',
   ),
   BizMode.freelance: (
     'Freelance & gigs',
-    'store today quote deliver plans customers promote split crypto warn books statement',
+    'store today paid quote deliver plans customers promote split crypto warn books statement',
     'Tobi · Tobi Designs',
     'TD',
   ),

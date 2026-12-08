@@ -21,6 +21,7 @@ import 'package:cleer/routing/routes.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart' as v5icons;
 import 'package:cleer/domain/providers/dispute/dispute_provider.dart';
 import 'package:cleer/ui/cancel/cancel_widgets.dart';
+import 'package:cleer/ui/get_paid/get_paid_screens.dart' show PayoutFailedBanner;
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/dynamic_agreement_header.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/issue_status_timeline.dart';
@@ -570,6 +571,8 @@ class _V5AgreementActions extends ConsumerWidget {
     final rating = agreement.status == AgreementStatus.released ? ref.watch(completedDealRatingProvider(id)).value : null;
     // No padding of its own: the page puts the gap above this block, and only when it shows something.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // The bank refused the seller's payout: why, and when Cleer tries again (Edge-Payout-Failed).
+        if (!isBuyer && agreement.status == AgreementStatus.processingRelease) PayoutFailedBanner(agreementId: id),
         // v7 · accept → pay, cancel requests, non-delivery, refunds
         // Before payment the cancel section carries the main card (accept, pay). Once paid, "what happens now" leads
         // and cancelling is a quiet link under it.
