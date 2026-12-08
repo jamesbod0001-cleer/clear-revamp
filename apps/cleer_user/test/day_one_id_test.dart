@@ -99,11 +99,11 @@ void main() {
     });
 
     testWidgets('the allowance in the sentence is the server’s, not a figure kept in the app', (tester) async {
-      const other = AccountLimit(tier: KycTier.phone, limit: 30000, used: 29000, remaining: 1000, nextTier: KycTier.nin, nextLimit: 750000);
+      const other = AccountLimit(tier: KycTier.phone, limit: 30000, used: 29000, remaining: 1000, nextTier: KycTier.nin, nextLimit: 800000);
       await pumpScreen(tester, const Scaffold(body: LimitReachedSheet(limit: other, amount: 2500)));
       final body = tester.widget<Text>(find.byKey(const Key('limit-sheet-body'))).data!;
       expect(body, contains('below ₦30,000 in total'));
-      expect(body, contains('raises it to ₦750,000'));
+      expect(body, contains('raises it to ₦800,000'));
       expect(body, isNot(contains('50,000')));
     });
   });

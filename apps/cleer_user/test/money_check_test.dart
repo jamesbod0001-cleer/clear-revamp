@@ -248,8 +248,10 @@ void main() {
     testWidgets('someone who fails the check changes nothing', (tester) async {
       final finger = _Fingerprint(passes: false);
       final removed = await open(tester, askAgain: true, finger: finger);
-      expect(find.byKey(const Key('money-check-password')), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
+      final prompt = find.byKey(const Key('money-check-password'));
+      expect(prompt, findsOneWidget);
+      // The sheet behind has a Cancel of its own; this is the one on the password prompt.
+      await tester.tap(find.descendant(of: prompt, matching: find.text('Cancel')));
       await settle(tester);
       expect(removed, isEmpty);
       expect(find.text('Remove Bank Account?'), findsOneWidget, reason: 'the sheet is still there to try again');
