@@ -20,6 +20,7 @@ import 'package:cleer_ui/widgets/on_mint.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:cleer/ui/business/tools/staff_tools.dart';
+import 'package:cleer/ui/service/service_setup_screens.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 export 'package:cleer/ui/business/tools/biz_mode.dart';
@@ -207,6 +208,7 @@ class BusinessToolsScreen extends ConsumerWidget {
                       .choose(BizMode.values[i]),
                 ),
                 const SizedBox(height: 16),
+                if (mode == BizMode.services || mode == BizMode.contractors) const ServiceSetupCard(),
                 DecoratedBox(decoration: HeroCard.decoration(radius: 20), child: Material(
                   color: Colors.transparent,
                   borderRadius: BorderRadius.circular(20),

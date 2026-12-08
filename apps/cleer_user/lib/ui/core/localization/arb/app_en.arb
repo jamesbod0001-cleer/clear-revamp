@@ -9287,5 +9287,94 @@
   "flowListen": "Listen",
   "flowStop": "Stop",
   "flowPidgin": "Pidgin",
-  "flowEnglish": "English"
+  "flowEnglish": "English",
+  "svcTradeBarber": "Barber",
+  "svcTradeHair": "Hair",
+  "svcTradeTailor": "Tailor",
+  "svcTradeMakeup": "Make-up",
+  "svcTradeMechanic": "Mechanic",
+  "svcTradeOther": "Other",
+  "svcWorkTitle": "Your work",
+  "svcWorkListen": "What work do you do? Tap one picture, or tap the microphone and just say it.",
+  "svcNext": "Next",
+  "svcDone": "Done",
+  "svcSave": "Save",
+  "svcWorkQuestion": "What work do you do?",
+  "svcWorkTapOne": "Tap one picture.",
+  "svcJustSayIt": "Or just say it",
+  "svcSayYourWork": "Tap and say your work",
+  "svcSayYourWorkHint": "“I be barber for Ikeja”. English, Pidgin, Yorùbá, Hausa or Igbo.",
+  "svcHeardNoTrade": "We heard “{heard}”. Tap the picture that fits your work.",
+  "@svcHeardNoTrade": {
+    "placeholders": {
+      "heard": {
+        "type": "String"
+      }
+    }
+  },
+  "svcHeardTrade": "We heard “{heard}”, so we picked {trade}. Tap another picture to change it.",
+  "@svcHeardTrade": {
+    "placeholders": {
+      "heard": {
+        "type": "String"
+      },
+      "trade": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPricesTitle": "Your prices",
+  "svcPricesListen": "How much do you charge? Tap the microphone and say a service and its price, like kids’ haircut, one thousand five hundred.",
+  "svcPricesQuestion": "How much do you charge?",
+  "svcPricesSub": "Say it, we write it. Add a photo of each style in your shop so customers can point.",
+  "svcNoPricesYet": "No prices yet. Say your first one below.",
+  "svcSayNextPrice": "Tap and say the next one",
+  "svcSayNextPriceHint": "“Kids’ haircut, one thousand five hundred.”",
+  "svcTypeInstead": "Type it instead",
+  "svcPricesNote": "You can change a price any time. Customers always see the price before they pay.",
+  "svcPriceAdded": "{title} added at {price}.",
+  "@svcPriceAdded": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "svcAddPrice": "Add a price",
+  "svcServiceName": "Service, like Fade",
+  "svcPriceNaira": "Price (₦)",
+  "svcPriceInvalid": "Add a name and a price of at least {min}.",
+  "@svcPriceInvalid": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPosterTitle": "Your shop poster",
+  "svcPosterListen": "Your shop poster. Print it and put it on your wall or mirror. Customers scan it with their phone camera to book and pay. They don’t need the app.",
+  "svcScanToBook": "Scan to book and pay",
+  "svcPosterShareText": "Book and pay {name} safely with Cleer: {url}",
+  "@svcPosterShareText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSendToStatus": "Send to WhatsApp status",
+  "svcPrintPoster": "Print poster",
+  "svcOpenShopFirst": "Open your shop first. Your poster takes customers to it.",
+  "svcPosterNote": "Print it and put it on your wall or mirror. Customers scan it with their phone camera: they don’t need the app.",
+  "svcPosterShared": "Shared. Check your WhatsApp status to see it.",
+  "svcSetupCardTitle": "Set up by tapping or talking",
+  "svcSetupCardText": "Pick your work, say your prices and get a poster customers scan to book and pay.",
+  "svcSetupCardStart": "Start",
+  "svcSetupCardPrices": "Your prices and shop poster"
 }
