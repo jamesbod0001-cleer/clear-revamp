@@ -171,7 +171,7 @@ void main() {
       );
       expect(
         find.textContaining(
-          'Didn’t get it? Check spam, or send a new code in 0:',
+          'Didn’t get it? Check spam, or send a new code in ',
         ),
         findsOneWidget,
       );
@@ -187,10 +187,11 @@ void main() {
       await settle(tester);
       expect(auth.sends, 2);
       expect(
-        find.textContaining('send a new code in 0:'),
+        find.textContaining('send a new code in '),
         findsOneWidget,
         reason: 'the wait starts again',
       );
+      expect(find.text('Send a new code'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
