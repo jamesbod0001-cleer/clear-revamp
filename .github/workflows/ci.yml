@@ -39,6 +39,9 @@ jobs:
         run: |
           printf "const amplifyConfig = '{}';\n" > apps/cleer_user/lib/amplify_outputs.dart
           echo '{}' > apps/cleer_admin/amplify_outputs.json
+      # Generated files are not committed, so every package that has a generator runs it before analysis.
+      - run: cd packages/cleer_core && dart run build_runner build --delete-conflicting-outputs
+      - run: cd packages/cleer_ui && dart run build_runner build --delete-conflicting-outputs
       - run: cd packages/cleer_api && dart run build_runner build --delete-conflicting-outputs
       - run: cd apps/cleer_user && dart run build_runner build --delete-conflicting-outputs
       - run: for p in packages/cleer_core packages/cleer_ui packages/cleer_api apps/cleer_user apps/cleer_admin; do (cd $p && flutter analyze --no-fatal-infos --no-fatal-warnings) || exit 1; done
