@@ -86,6 +86,11 @@ export const IdentityResult = a.customType({
   legalFirstName: a.string(),
   legalLastName: a.string(),
   attemptsLeft: a.integer(),
+  // Only for the holder of an ID that another account is verified with (their selfie matched it): that account's
+  // number, masked, when it opened, and whether it is on the number this account signed up with.
+  otherAccountPhone: a.string(),
+  otherAccountSince: a.string(),
+  otherAccountSameNumber: a.boolean(),
 });
 
 export const BusinessLookup = a.customType({

@@ -12,6 +12,8 @@ import { callerIp } from '../shared/email-signup';
 import { withinRateLimit } from '../shared/rate-limit';
 import { retainerPeriod } from '../shared/retainer-period';
 import { signupOtpCapabilities } from '../shared/otp-routing';
+import { confirmFreshStart } from '../shared/number-recovery';
+import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { paymentCapabilities } from '../shared/payment-capabilities';
 import { riderPodLinkStatus } from '../shared/rider-pod';
 import { usersWithReferralCode } from '../shared/referral-code';
@@ -52,6 +54,9 @@ export const handler = async (event: any): Promise<string | undefined> => {
       return JSON.stringify(await runEmailSignup(action, p, ip, async (email, phone) =>
         !!(await contactHolder(client, 'EMAIL', email)) || !!(await contactHolder(client, 'PHONE', phone))));
     }
+    case 'freshStartConfirm':
+      // The new holder of a recycled number confirms the code texted to it; the sign-in moves to their new account.
+      return JSON.stringify(await confirmFreshStart(p, new CognitoIdentityProviderClient({})));
     case 'appConfig':
       return JSON.stringify({ minAppBuild: Number(process.env.MIN_APP_BUILD ?? 0), paymentEnvironment: process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' ? 'live' : 'sandbox', ...paymentCapabilities(), ...signupOtpCapabilities(), paymentsReady: process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod' || process.env.FLW_PAYMENTS_READY === 'true' });
     case 'cleerNumbers': {

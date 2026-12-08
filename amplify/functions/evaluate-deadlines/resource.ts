@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 export const evaluateDeadlines = defineFunction({
     name: 'evaluate-deadlines',
@@ -8,6 +8,7 @@ export const evaluateDeadlines = defineFunction({
     resourceGroupName: 'data',
     timeoutSeconds: 300, // 5 minutes max
     environment: {
+      ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
         AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
         ...(process.env.COURIER_PROVIDERS?.split(',').some(name => name.trim() === 'shipbubble') ? {
             SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),

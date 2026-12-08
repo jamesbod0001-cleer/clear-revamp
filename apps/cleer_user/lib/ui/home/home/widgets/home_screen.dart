@@ -79,7 +79,9 @@ class HomeScreen extends HookConsumerWidget {
     final currentLevel = cleerLevelOf(eligibility, tier);
     // No level before the first completed transaction (Bronze needs 1+), so the Home tile stays hidden until then.
     final level = levelSpecs.where((s) => s.level == currentLevel).firstOrNull;
-    final legacyGate = !guest && tier == KycTier.phone && (limit?.used ?? 0) >= CleerRules.limitPhone;
+    // Nothing more can move until the account is verified: either it has used its phone-only allowance, or (where ID
+    // is required before the first transaction) it never had one. The figure is the server's.
+    final legacyGate = !guest && limit != null && limit.mustVerifyId;
     // The real score, or none while it loads or if it can't be read: never a stand-in number.
     final score = eligibility?.trustScore;
     final hour = DateTime.now().hour;
@@ -137,7 +139,7 @@ class HomeScreen extends HookConsumerWidget {
                       // Shops the buyer asked on Find a product, while any request is open.
                       const ProductRequestsHomeCard(),
                       if (legacyGate) ...[
-                        const LegacyNinBanner(),
+                        LegacyNinBanner(firstTime: limit.idRequired && limit.used == 0),
                         const Gap(20),
                       ],
                       EscrowSummaryCard(

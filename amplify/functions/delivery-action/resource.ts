@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 /**
  * A function's settings may total 4 KB at most, and this one sits close to that: a deploy over the limit fails.
@@ -15,6 +15,7 @@ export const deliveryAction = defineFunction({
   timeoutSeconds: 25,
   resourceGroupName: 'data',
   environment: {
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
     ...only('SHIPBUBBLE_CONTACT_DOMAIN', process.env.SHIPBUBBLE_CONTACT_DOMAIN, 'cleerpayments.com'),

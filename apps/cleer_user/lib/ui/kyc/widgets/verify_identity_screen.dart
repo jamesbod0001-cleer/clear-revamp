@@ -1,6 +1,7 @@
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'dart:ui' as ui;
 
+import 'package:cleer/domain/providers/account_recovery_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
@@ -29,11 +30,12 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
 enum _Step { intro, enter, selfie, submitting, found, blocked }
 
-enum _Block { dup, noMatch, notMe, review, underage, other }
+enum _Block { dup, ownDup, recovered, noMatch, notMe, review, underage, other }
 
 /// NIN or BVN + selfie → tier NIN. Used as sign-up step 4 (/signup/verify_id)
 /// and from Profile (/profile/verify_id).
@@ -66,6 +68,8 @@ class VerifyIdentityScreen extends HookConsumerWidget {
     final block = useState(
       initialResult == null ? null : _blockFor(initialResult!),
     );
+    final recovering = useState(false);
+    final recoveredPhone = useState<String?>(null);
     final nin = useTextEditingController();
     final consent = useState(false);
     final idType = useState('NIN');
@@ -194,7 +198,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                 : reEnter,
           )
         : step.value == _Step.found ||
-              (step.value == _Step.blocked && block.value == _Block.review)
+              (step.value == _Step.blocked && (block.value == _Block.review || block.value == _Block.recovered))
         // A finished check has nothing to go back to.
         ? const SizedBox.shrink()
         : Row(
@@ -205,10 +209,10 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                     ? null
                     : reEnter,
               ),
-              if (step.value != _Step.blocked) ...[
+              if (step.value != _Step.blocked || block.value == _Block.ownDup) ...[
                 const Gap(8),
                 Text(
-                  tr.verifyIdLabel,
+                  step.value == _Step.blocked ? tr.idDupBarTitle : tr.verifyIdLabel,
                   style: context.typo.titleMedium.copyWith(
                     fontSize: 20,
                     fontWeight: FontWeight.w600,
@@ -238,7 +242,55 @@ class VerifyIdentityScreen extends HookConsumerWidget {
         ? () => step.value = _Step.selfie
         : null;
     // From Profile: one page to enter the number, as designed. Someone already verified sees their level instead.
+    Future<void> logInToOther() async {
+      await ref.read(authUseCaseProvider.notifier).signOut();
+      if (context.mounted) LoginRoute().go(context);
+    }
+
+    // Moving the older account onto this number is offered only where the server has it switched on. Asked when
+    // the button is tapped, so the page itself needs nothing from the network.
+    Future<bool> canRecover() async {
+      try {
+        return (await ref.read(paymentConfigurationProvider.future))['numberRecoveryEnabled'] == true;
+      } catch (_) {
+        return false;
+      }
+    }
+    Future<void> recover() async {
+      if (recovering.value) return;
+      recovering.value = true;
+      try {
+        final out = await ref.read(accountRecoveryProvider)();
+        if (!context.mounted) return;
+        recoveredPhone.value = '${out['maskedPhone'] ?? ''}';
+        block.value = _Block.recovered;
+      } catch (e) {
+        if (!context.mounted) return;
+        // Anything the page cannot do itself goes to a person: the account is never left half-moved.
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      } finally {
+        if (context.mounted) recovering.value = false;
+      }
+    }
+
+    Future<void> confirmRecover() async {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          key: const Key('id-recover-confirm'),
+          title: Text(tr.idRecoverTitle),
+          content: Text(tr.idRecoverBody(_fmtPhone(user?.phoneNumber))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(tr.cancel)),
+            FilledButton(key: const Key('id-recover-yes'), onPressed: () => Navigator.pop(dialog, true), child: Text(tr.idRecoverYes)),
+          ],
+        ),
+      );
+      if (yes == true) await recover();
+    }
+
     final entry = _EnterFromProfile(
+      limit: limit.value,
       idName: idName,
       source: source,
       isBvn: isBvn,
@@ -301,6 +353,28 @@ class VerifyIdentityScreen extends HookConsumerWidget {
         onDone: done,
         onSupport: () => HelpSupportRoute().push(context),
       ),
+      _Step.blocked when block.value == _Block.ownDup => _OwnDuplicate(
+        r: result.value!,
+        busy: recovering.value,
+        // On the same number the old account can no longer be reached by logging in, so it is recovered instead.
+        onLogin: () async {
+          if (result.value!.otherAccountSameNumber && await canRecover()) return recover();
+          return logInToOther();
+        },
+        onLostNumber: result.value!.otherAccountSameNumber
+            ? null
+            : () async {
+                if (await canRecover()) return confirmRecover();
+                if (context.mounted) HelpSupportRoute().push(context);
+              },
+      ),
+      _Step.blocked when block.value == _Block.recovered => _Recovered(
+        phone: recoveredPhone.value ?? '',
+        onSetPassword: () async {
+          await ref.read(authUseCaseProvider.notifier).signOut();
+          if (context.mounted) ForgotPasswordRoute().go(context);
+        },
+      ),
       _Step.blocked => _Blocked(
         kind: block.value ?? _Block.other,
         r: result.value,
@@ -312,10 +386,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
           step.value = _Step.selfie;
         },
         onContinue: done,
-        onLogin: () async {
-          await ref.read(authUseCaseProvider.notifier).signOut();
-          if (context.mounted) LoginRoute().go(context);
-        },
+        onLogin: logInToOther,
         onSupport: () => HelpSupportRoute().push(context),
       ),
     };
@@ -340,7 +411,9 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                     phoneNumber: user?.phoneNumber ?? '',
                     redirectTo: redirectTo,
                   ).go(context),
-                  child: Text(tr.kycVerifyLater),
+                  child: Text(limit.value?.idRequired == true
+                      ? tr.kycVerifyLaterRequired
+                      : tr.kycVerifyLaterBelow(naira(limit.value?.limit ?? CleerRules.limitPhone))),
                 ),
               if (signup) const Gap(12),
             ],
@@ -354,7 +427,8 @@ class VerifyIdentityScreen extends HookConsumerWidget {
 _Block _blockFor(IdentityResult r) => switch (r.status) {
   IdentityStatus.manualReview => _Block.review,
   _ => switch (r.reason) {
-    'NIN_IN_USE' || 'BVN_IN_USE' || 'IDENTITY_IN_USE' => _Block.dup,
+    // Shown to be the ID's holder (the server sends the other account only then): their own second account.
+    'NIN_IN_USE' || 'BVN_IN_USE' || 'IDENTITY_IN_USE' => r.ownsOtherAccount ? _Block.ownDup : _Block.dup,
     'FACE_MISMATCH' ||
     'LIVENESS_FAILED' ||
     'FACE_NOT_DETECTED' ||
@@ -626,6 +700,7 @@ class _Enter extends StatelessWidget {
 /// Profile → Verify ID. One page: which ID, its number, what Cleer does with it and what it unlocks.
 class _EnterFromProfile extends StatelessWidget {
   const _EnterFromProfile({
+    required this.limit,
     required this.idName,
     required this.source,
     required this.isBvn,
@@ -635,6 +710,8 @@ class _EnterFromProfile extends StatelessWidget {
     required this.onConsent,
     required this.onContinue,
   });
+  /// What the server allows this account now and after the check; the shared rules stand in until it answers.
+  final AccountLimit? limit;
   final String idName, source;
   final bool isBvn, consent;
   final TextEditingController nin;
@@ -644,7 +721,9 @@ class _EnterFromProfile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final raised = naira(CleerRules.limitId);
+    final phoneOnly = limit?.tier == KycTier.phone ? limit : null;
+    final raised = naira(phoneOnly?.nextLimit ?? CleerRules.limitId);
+    final now = naira(phoneOnly?.limit ?? CleerRules.limitPhone);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -753,7 +832,7 @@ class _EnterFromProfile extends StatelessWidget {
                   key: const Key('id-limit-ladder'),
                   fontSize: 13,
                   facts: [
-                    KitFact(tr.idLadderNow, naira(CleerRules.limitPhone)),
+                    KitFact(tr.idLadderNow, now),
                     KitFact(tr.idLadderAfterId, raised, highlight: true),
                     KitFact(
                       tr.idLadderBusiness,
@@ -1171,6 +1250,120 @@ class _Review extends StatelessWidget {
   }
 }
 
+/// "You already have a Cleer account": for someone whose selfie matched an ID another account is verified with.
+/// The other account is theirs, so they may see its masked number and when it opened.
+class _OwnDuplicate extends StatelessWidget {
+  const _OwnDuplicate({required this.r, required this.busy, required this.onLogin, required this.onLostNumber});
+  final IdentityResult r;
+  final bool busy;
+  final VoidCallback onLogin;
+  /// Null when the other account is on this same number: there is no other number to have lost.
+  final VoidCallback? onLostNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = r.otherAccountPhone ?? '';
+    final ending = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final since = r.otherAccountSince;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              _Title(tr.idDupTitle, tr.idDupBody(ending.length >= 4 ? ending.substring(ending.length - 4) : ending)),
+              const Gap(16),
+              KitFacts(
+                key: const Key('id-dup-facts'),
+                facts: [
+                  KitFact(tr.idDupOtherAccount, phone),
+                  if (since != null) KitFact(tr.idDupOpened, DateFormat.yMMMM().format(since)),
+                ],
+              ),
+              const Gap(12),
+              KitNote(key: const Key('id-dup-note'), text: tr.idDupNothingLost, icon: PhosphorIconsFill.lockSimple),
+            ],
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: FilledButton(
+            key: const Key('id-dup-login'),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.color.primary,
+              foregroundColor: context.color.secondary,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: busy ? null : onLogin,
+            child: Text(tr.idDupLogin),
+          ),
+        ),
+        if (onLostNumber != null)
+          Center(
+            child: TextButton(
+              key: const Key('id-dup-lost-number'),
+              onPressed: busy ? null : onLostNumber,
+              child: Text(tr.idDupLostNumber, style: TextStyle(color: AppColors.brandDeep, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        const Gap(12),
+      ],
+    );
+  }
+}
+
+/// After the older account has been moved onto this number: one thing left to do, which is to set a password for it.
+class _Recovered extends StatelessWidget {
+  const _Recovered({required this.phone, required this.onSetPassword});
+  final String phone;
+  final VoidCallback onSetPassword;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          const Spacer(),
+          Container(
+            width: 96,
+            height: 96,
+            decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.brandTint),
+            child: Center(child: PhosphorIcon(PhosphorIconsFill.sealCheck, size: 42, color: context.color.secondary)),
+          ),
+          const Gap(14),
+          Text(tr.idRecoveredTitle, textAlign: TextAlign.center, style: context.typo.headlineSmall.copyWith(fontSize: 24)),
+          const Gap(8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(
+              tr.idRecoveredBody(phone),
+              key: const Key('id-recovered-body'),
+              textAlign: TextAlign.center,
+              style: context.typo.bodyMedium.copyWith(color: context.color.grey600),
+            ),
+          ),
+          const Gap(20),
+          KitNote(key: const Key('id-recovered-note'), text: tr.idRecoveredNote(CleerRules.passwordResetReleaseWait.inHours), icon: PhosphorIconsFill.lockSimple),
+          const Spacer(),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: FilledButton(
+              key: const Key('id-recovered-set-password'),
+              style: FilledButton.styleFrom(
+                backgroundColor: context.color.primary,
+                foregroundColor: context.color.secondary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: onSetPassword,
+              child: Text(tr.idRecoveredSetPassword),
+            ),
+          ),
+          const Gap(12),
+        ],
+      );
+}
+
 class _Blocked extends StatelessWidget {
   const _Blocked({
     required this.kind,
@@ -1202,7 +1395,8 @@ class _Blocked extends StatelessWidget {
       secondary,
       onSecondary,
     ) = switch (kind) {
-      _Block.dup => (
+      // The last two have pages of their own (_OwnDuplicate, _Recovered) and never reach this one.
+      _Block.dup || _Block.ownDup || _Block.recovered => (
         PhosphorIconsFill.userSwitch,
         AppColors.brandTint,
         c.secondary,
@@ -1380,7 +1574,7 @@ class _Intro extends StatelessWidget {
     children: [
       Text(tr.verifyYourId, style: context.typo.headlineSmall),
       const Gap(16),
-      _Tiers(current: limit?.tier ?? KycTier.phone, used: limit?.used),
+      _Tiers(current: limit?.tier ?? KycTier.phone, used: limit?.used, limit: limit),
       const Gap(16),
       if (verified)
         _Info(
@@ -1412,9 +1606,16 @@ class _Intro extends StatelessWidget {
 }
 
 class _Tiers extends StatelessWidget {
-  const _Tiers({required this.current, this.used});
+  const _Tiers({required this.current, this.used, this.limit});
   final KycTier current;
   final double? used;
+  final AccountLimit? limit;
+  /// The server's figure for this account's level and the next one; the shared rule for the rest.
+  num _limitOf(TierSpec t) => t.tier == limit?.tier
+      ? limit!.limit
+      : t.tier == limit?.nextTier && limit?.nextLimit != null
+          ? limit!.nextLimit!
+          : t.limit;
   @override
   Widget build(BuildContext context) => Material(
     color: context.color.white,
@@ -1448,7 +1649,7 @@ class _Tiers extends StatelessWidget {
                   : tierRequirement(t.tier),
             ),
             trailing: Text(
-              tr.kycTierLimit(naira(t.limit).replaceAll(',000,000', 'm').replaceAll(',000', 'k')),
+              tr.kycTierLimit(naira(_limitOf(t)).replaceAll(',000,000', 'm').replaceAll(',000', 'k')),
               style: context.typo.labelLarge,
             ),
           ),

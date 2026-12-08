@@ -42,12 +42,20 @@ class LimitReachedSheet extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       PhosphorIcon(PhosphorIconsDuotone.identificationCard, size: 36, color: context.color.secondary),
       const Gap(12),
-      Text(next == KycTier.nin ? tr.verifyYourNinToContinue : next == KycTier.business ? tr.verifyYourBusinessToContinue : tr.accountLimitReached, style: context.typo.titleLarge),
+      Text(
+        limit.idRequired ? tr.verifyIdToStart : next == KycTier.nin ? tr.verifyYourNinToContinue : next == KycTier.business ? tr.verifyYourBusinessToContinue : tr.accountLimitReached,
+        key: const Key('limit-sheet-title'),
+        style: context.typo.titleLarge,
+      ),
       const Gap(8),
       Text(
-        tr.isMoreThanYourRemaining('${naira(amount)}', '${naira(limit.remaining)}') +
-        '${limit.tier == KycTier.phone ? tr.unverifiedAccountsCanTransactUpTo : tr.yourAccountLimitIs('${naira(limit.limit)}')}' +
-        '${next != null ? tr.verifyingRaisesItTo('${naira(limit.nextLimit ?? 0)}') : ''}',
+        // No allowance was used up: the account has simply not been verified yet, so no amounts are compared.
+        limit.idRequired
+            ? '${tr.verifyIdToStartBody} ${tr.verifyIdToStartAllows(naira(limit.nextLimit ?? 0))}'
+            : tr.isMoreThanYourRemaining('${naira(amount)}', '${naira(limit.remaining)}') +
+                '${limit.tier == KycTier.phone ? tr.unverifiedAccountsBelow(naira(limit.limit)) : tr.yourAccountLimitIs('${naira(limit.limit)}')}' +
+                '${next != null ? tr.verifyingRaisesItTo('${naira(limit.nextLimit ?? 0)}') : ''}',
+        key: const Key('limit-sheet-body'),
         style: context.typo.bodyMedium.copyWith(color: context.color.grey800),
       ),
       const Gap(20),

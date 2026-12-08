@@ -18,3 +18,14 @@ export function resolveBusinessEnv(source: NodeJS.ProcessEnv = process.env): 'pr
 export function identitySandbox(source: NodeJS.ProcessEnv = process.env): 'true' | 'false' {
     return source.AWS_BRANCH === 'testing' && source.IDENTITY_SANDBOX === 'true' ? 'true' : 'false';
 }
+
+/**
+ * Whether an account must pass the ID check before its first transaction. The phone-only allowance exists so the
+ * `testing` branch and local sandboxes can be exercised without a real NIN; production has none, and no setting
+ * can give it one. A testing or sandbox deploy can rehearse the production rule with ID_REQUIRED_FROM_DAY_ONE=true.
+ * Build-time only: the answer is written into every function's environment by backend.ts.
+ */
+export function idRequiredFromDayOne(source: NodeJS.ProcessEnv = process.env): 'true' | 'false' {
+    const production = resolveBusinessEnv(source) === 'prod' && source.AWS_BRANCH !== 'testing';
+    return production || source.ID_REQUIRED_FROM_DAY_ONE === 'true' ? 'true' : 'false';
+}

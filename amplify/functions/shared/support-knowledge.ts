@@ -1,6 +1,18 @@
 // What AVA knows about Cleer. Kept in step with shared/rules.ts: only describe what this app does.
 
+import { limitFor } from './limits';
+
 export interface KnowledgeSection { id: string; title: string; tags: string[]; body: string }
+
+const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`;
+/** What an account may transact at each level, from the figures the server enforces. */
+export function limitsAnswer(source: Record<string, string | undefined> = process.env) {
+  const phone = limitFor('PHONE', source);
+  const verified = `Verifying with NIN or BVN ${phone ? 'raises this to' : 'allows'} ${naira(limitFor('NIN', source))} in total, and a verified business ${naira(limitFor('BUSINESS', source))}.`;
+  return phone
+    ? `Unverified accounts can transact ${naira(phone)} in total. ${verified}`
+    : `Every account verifies with NIN or BVN and a selfie before its first transaction. It takes about 2 minutes. ${verified}`;
+}
 
 export const SECTIONS: KnowledgeSection[] = [
   { id: 'escrow', title: 'How escrow works', tags: ['escrow', 'safe', 'protect', 'hold'],
@@ -18,7 +30,8 @@ export const SECTIONS: KnowledgeSection[] = [
   { id: 'cancel', title: 'Cancelling and refunds', tags: ['cancel', 'refund', 'back', 'return', 'decline', 'never deliver', 'didn', 'not deliver', 'no show', 'scam', 'money back'],
     body: 'Before payment either side can cancel at no charge. After payment one side asks and the other has 24 hours to agree; no reply goes to a dispute. Agreed cancellations above ₦50,000 get a quick check by Cleer. Once shipped, a buyer needs a dispute. If nothing was sent 48 hours after the delivery date, the buyer can cancel alone and is refunded. Refunds go back to the method used: within 24 hours for transfer, USSD or OPay, and 3 to 7 working days for cards. The 2% payment fee is never refunded on a cancelled paid deal, whoever cancels, and delivery money a courier already used is not refunded either. Sellers are never charged afterwards: nothing is taken from a later payout.' },
   { id: 'limits', title: 'Verification and limits', tags: ['limit', 'kyc', 'verify', 'nin', 'bvn', 'tier', 'identity', 'business'],
-    body: 'Unverified accounts can transact ₦50,000 in total. Verifying with NIN or BVN raises this to ₦1,000,000, and a verified business to ₦20,000,000.' },
+    // Read when asked, so the answer follows the rule this deploy enforces (ID from day one in production).
+    get body() { return limitsAnswer(); } },
   { id: 'payout-account', title: 'Payout accounts', tags: ['payout', 'bank', 'account', 'withdraw', 'name', 'hold'],
     body: 'Payouts go to a bank account in your own verified name, within minutes of release. A name mismatch holds the payout until you add an account in your own name.' },
   { id: 'referrals', title: 'Referrals', tags: ['referral', 'refer', 'invite', 'friend', 'reward'],

@@ -6,12 +6,15 @@ import 'package:gap/gap.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 
-/// Shown to accounts opened before NIN became mandatory.
+/// Shown while an account must verify its ID before money can move: one opened before ID became mandatory, or
+/// ([firstTime]) a new one where ID is required before the first transaction.
 class LegacyNinBanner extends StatelessWidget {
-  const LegacyNinBanner({super.key});
+  const LegacyNinBanner({super.key, this.firstTime = false});
+  final bool firstTime;
 
   @override
   Widget build(BuildContext context) => Material(
+        key: const Key('verify-id-banner'),
         color: AppColors.brandTint,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppColors.brandLine)),
         child: InkWell(
@@ -32,10 +35,10 @@ class LegacyNinBanner extends StatelessWidget {
               const Gap(12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr.verifyYourNinToKeepUsingCleer,
+                  Text(firstTime ? tr.verifyIdToStart : tr.verifyYourNinToKeepUsingCleer,
                       style: context.typo.titleSmall.copyWith(color: context.color.secondary)),
                   const Gap(2),
-                  Text(tr.newRuleForEveryAccount, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
+                  Text(firstTime ? tr.verifyIdToStartBody : tr.newRuleForEveryAccount, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
                 ]),
               ),
               const Gap(8),
