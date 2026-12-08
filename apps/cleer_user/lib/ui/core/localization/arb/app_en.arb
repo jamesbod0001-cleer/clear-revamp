@@ -13259,5 +13259,70 @@
   "buy2WhenPickDate": "Pick a date",
   "buy2WhenSoon": "Today or tomorrow",
   "buy2WhenThisWeek": "This week",
-  "buy2WhereHint": "Area, for example Ikeja"
+  "buy2WhereHint": "Area, for example Ikeja",
+  "buy2CheckSellerTitle": "Check a seller",
+  "buy2CheckSellerSub": "Saw a Cleer badge on Instagram or WhatsApp? Check it before you pay.",
+  "buy2CheckSellerLabel": "Paste the seller’s link, or their phone number",
+  "buy2CheckSellerHint": "Shop link, @handle or phone number",
+  "buy2CheckSellerRun": "Check this seller",
+  "buy2CheckSellerEnter": "Paste a link or type a phone number first",
+  "buy2CheckSellerReal": "This is a real Cleer seller",
+  "buy2CheckSellerLine": "{name} · {trust} · {checks}.",
+  "@buy2CheckSellerLine": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "trust": {
+        "type": "String"
+      },
+      "checks": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2CheckIdBusiness": "ID and business verified",
+  "buy2CheckIdOnly": "ID verified",
+  "buy2CheckIdNone": "ID not verified yet",
+  "buy2CheckNoShop": "No Cleer shop matches this",
+  "buy2CheckNoShopBody": "Ask the seller for their Cleer shop link. A real one opens on {host}.",
+  "@buy2CheckNoShopBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2CheckNotCleer": "This link is not Cleer’s address",
+  "buy2CheckNotCleerBody": "It goes to {host}. A real Cleer shop link opens on {cleerHost}. Don’t pay through this link.",
+  "@buy2CheckNotCleerBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "cleerHost": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2BadgeTitle": "A picture of a badge proves nothing",
+  "buy2BadgeBody": "Anyone can screenshot one. If the seller only sends a picture and won’t send their link, don’t pay.",
+  "buy2ThreeChecks": "Three checks before you pay",
+  "buy2Check1": "The link opens on Cleer’s own address",
+  "buy2Check1Sub": "Look for the padlock and {host}.",
+  "@buy2Check1Sub": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2Check2": "The name matches who you’re chatting with",
+  "buy2Check2Sub": "Same business, same area.",
+  "buy2Check3": "You pay inside Cleer",
+  "buy2Check3Sub": "Never to a personal account. Your money is held safely until you confirm.",
+  "buy2PaySellerSafely": "Pay this seller safely",
+  "buy2ScanQrInstead": "Scan a QR code instead",
+  "buy2CheckSellerEntry": "Saw a Cleer badge? Check the seller",
+  "buy2TryShopLink": "A shop link"
 }
