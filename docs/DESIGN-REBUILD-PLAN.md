@@ -23,6 +23,16 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ## Done
 
+- **ID from day one, the shared-phone second check, the duplicate account page and number recovery** (design `1796753757-2ba7`):
+  - *ID from day one*: in production a phone-only account can transact nothing until its ID is verified. The `testing` branch and sandboxes keep the ₦50,000 allowance, and can rehearse the production rule with `ID_REQUIRED_FROM_DAY_ONE=true` (`shared/business-env.ts`, `shared/limits.ts`). The app reads the allowance from the server and never quotes one itself; with none it says “Verify your ID to start” on Home, Profile, the limit sheet and Verify ID. Sign-up is unchanged (phone, code, password, done); the first thing Home asks for is the ID. Design: the limit sheet, the NIN ladder and the abroad notice now show the production wording.
+  - *Second check on a shared phone* (`ui/common/money_move_gate.dart`, `domain/services/money_check.dart`): “Ask again before money moves” is a real switch. When on, the payment page, adding a payout bank and removing one first ask for the phone's fingerprint or face, or the account password, which the server checks (`client-write` `confirmIdentity`). Releasing is not on the switch: it always needs the password. Two new design screens, *Confirm it’s you* and its password prompt.
+  - *Duplicate account* (`shared/identity-verification-flow.ts`, `_OwnDuplicate` in `verify_identity_screen.dart`): the selfie is checked before an ID is said to be on another account. A stranger gets the ordinary “selfie didn’t match” answer. Only someone whose selfie clearly matches is shown “You already have a Cleer account” with that account's masked number and opening month. A close-but-not-clear match goes to review with no mention of the other account.
+  - *Recycled numbers and recovery* (`shared/number-recovery.ts`), off unless `NUMBER_RECOVERY_ENABLED=true`:
+    - *Start fresh*: at sign-up, a right code on a number that is another account's sign-in opens “This number was used on Cleer before”. Starting fresh moves the sign-in to the new account (Cognito's own alias move) and sign-up ends on Verify ID. The number passes to the new account in Cleer's records only once its holder has verified their own ID; the old account then gets no texts on it and is not found by it, and keeps its deals, money and identity. The design's three steps were reordered to the order this happens in.
+    - *Recover*: “I no longer have that number” on the duplicate page moves the older account onto the number the person signed up with, closes the empty new account, signs out old sessions and starts the 24-hour release wait. They then set a new password. Two new design screens for the confirmation and the result.
+    - Not exercised against a live Cognito pool: the tests use a stand-in that keeps Cognito's one-number-one-sign-in rule. Rehearse both flows on the testing deploy before switching on in production.
+  - Deploy order: backend before an app build, because Verify ID now asks the server for three more fields.
+  - Tests: `amplify/tests/day-one-id.test.ts`, `amplify/tests/number-recovery.test.ts`, `test/day_one_id_test.dart`, `test/money_check_test.dart`, `test/own_duplicate_test.dart`.
 - **Home** (`home_screen.dart`, `escrow_summary_card.dart`, `quick_actions_section.dart`): the hero now shows only what the user paid that is still held, with the number of deals; money held for them as a seller has its own strip; open deals by stage; limit used beside the level; “Needs your action” sits above “Start a transaction”; smaller transaction cards. Logic in `domain/policies/home_deal_summary.dart`, tests in `test/home_deal_summary_test.dart`. Passes the pull request's checks.
 - **Security, shared phone and ID states** (design `1796745675-2fb3` plus this slice's own design edits):
   - *Account & Security* rows: signed-in devices, add or verify email (gone once confirmed), change password, sharing this phone.
@@ -31,7 +41,7 @@ By that count: 74 screens are in code, 85 partly, 127 new.
   - *Under 18*: its own page; nothing to retry.
   - Design brought in line with the code where the code was right: the agreement tick, the *346# hint, “This isn't me” under the result, the full selfie guidance. The “use your bank account” link is gone from the design: every working Nigerian bank account already has a BVN or NIN behind it.
   - Sign-up needed no change: the code already goes phone, code, password, done. `/signup/verify_id` is a leftover route nothing leads to.
-  - Still to build, each needing backend work: the duplicate-account page with the other account's masked number (safe only after a face match, and today the check stops before one), the recycled-number flow, and a second factor before paying or changing a bank on a shared phone.
+  - The duplicate-account page, the recycled-number flow and the second check before paying or changing a bank were left out of this slice and are built in the one above.
 - **Verify ID from Profile** (design content unchanged at `1796744764-694f`; `verify_identity_screen.dart`):
   - Opens straight on the entry page for someone not yet verified: NIN or BVN, the number, what Cleer does with it. NIN shows the three limits; BVN shows “What happens next”. Someone already verified still sees their level.
   - *Selfie*: “Take a selfie” with the guide as its lead.
@@ -59,7 +69,7 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ### 1 · Getting started
 
-18 in code, 11 partly, 14 new.
+25 in code, 11 partly, 11 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
@@ -82,9 +92,11 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 | ID-Result | NIN verified | In code | `profile/profile/widgets/profile_screen.dart` |
 | ID-Review | Under review | Partly in code | — |
 | ID-Failed | Verification failed | In code | `kyc/widgets/verify_identity_screen.dart` |
-| Edge-ID-Duplicate | Already have an account | New | — |
+| Edge-ID-Duplicate | Already have an account | In code | `kyc/widgets/verify_identity_screen.dart` |
+| Edge-ID-Recover | Move your account to this number? | In code | `kyc/widgets/verify_identity_screen.dart` |
+| Edge-ID-Recovered | Account recovered | In code | `kyc/widgets/verify_identity_screen.dart` |
 | Edge-ID-NIN-Used | NIN linked to someone else | Partly in code | — |
-| Edge-ID-Recycled | Phone number has a previous owner | New | — |
+| Edge-ID-Recycled | Phone number has a previous owner | In code | `auth/verify_phone_number/widgets/recycled_number_screen.dart` |
 | Edge-ID-Underage | Under 18 | Partly in code | — |
 | Limit-Gate | Account limit reached | In code | `kyc/widgets/limit_gate.dart` |
 | Login | Log in | In code | `auth/login/widgets/login_form.dart` |
@@ -94,7 +106,9 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 | Secure-Device | Secure this device | New | — |
 | Sec-Devices | Signed-in devices | New | — |
 | Security | Account & Security | In code | `profile/account_security/widgets/account_security_screen.dart` |
-| Edge-Shared-Phone | Shared phone | New | — |
+| Edge-Shared-Phone | Shared phone | In code | `profile/account_security/widgets/shared_phone_screen.dart` |
+| Edge-Money-Check | Confirm it’s you | In code | `common/money_move_gate.dart` |
+| Edge-Money-Password | Confirm with your password | In code | `common/money_move_gate.dart` |
 | Edge-ID-Takeover | Account locked for safety | New | — |
 | Email-Add | Add email | In code | `auth/forgot_password/widgets/request_code_step.dart` |
 | Email-Verify | Verify email | Partly in code | — |

@@ -78,7 +78,6 @@ void main() {
   group('you already have a Cleer account', () {
     testWidgets('shows the other account’s masked number and when it opened, as designed', (tester) async {
       await pumpScreen(tester, VerifyIdentityScreen(initialResult: _answer), overrides: _app(recoveryOn: true), extraRoutes: _pages);
-      expect(find.text('Already have an account'), findsOneWidget);
       expect(find.text('You already have a Cleer account'), findsOneWidget);
       expect(
         find.text('This identity is verified on another account ending ••0519. One person, one account: it keeps trust scores honest.'),
@@ -146,7 +145,7 @@ void main() {
       await settle(tester);
       expect(moved, 1);
       expect(find.text('Your account is on this number now'), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(const Key('id-recovered-body'))).data, 'It signs in with +234 81• ••• 7788. Set a new password to get in.');
+      expect(find.text('It signs in with +234 81• ••• 7788. Set a new password to get in.'), findsOneWidget);
       expect(find.text('To keep your money safe, anything you release in the next 24 hours is sent after that.'), findsOneWidget);
       expect(find.text('You already have a Cleer account'), findsNothing);
 
@@ -221,7 +220,6 @@ void main() {
 
     testWidgets('says what happens, and nothing about the last owner', (tester) async {
       await open(tester);
-      expect(find.text('Phone number has a previous owner'), findsOneWidget);
       expect(find.text('This number was used on Cleer before'), findsOneWidget);
       expect(
         find.text('Networks give old numbers to new people. To protect the last owner we don’t show you their account, deals or money.'),

@@ -143,6 +143,36 @@ class KitIconBox extends StatelessWidget {
       );
 }
 
+/// The head of a page that states one thing: an icon tile, the statement, and a line or two under it, centred.
+/// [caution] is the amber tile the design uses for something the person must decide about.
+class KitPageHead extends StatelessWidget {
+  const KitPageHead({super.key, required this.icon, required this.title, required this.body, this.caution = true});
+  final IconData icon;
+  final String title, body;
+  final bool caution;
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(color: caution ? AppColors.amberTint : AppColors.brandTint, borderRadius: BorderRadius.circular(20)),
+            child: Center(child: PhosphorIcon(icon, size: 32, color: caution ? AppColors.amberText : AppColors.secondary)),
+          ),
+          const Gap(14),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Text(title, textAlign: TextAlign.center, style: context.typo.titleLarge.copyWith(fontSize: 22, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.secondary)),
+          ),
+          const Gap(8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Text(body, textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(fontSize: 14, height: 1.5, fontWeight: FontWeight.w500, color: AppColors.grey800)),
+          ),
+        ],
+      );
+}
+
 /// Selectable option tile (delivery method, format…).
 class KitOptionTile extends StatelessWidget {
   const KitOptionTile({super.key, required this.icon, required this.title, this.subtitle, required this.selected, required this.onTap, this.trailing});

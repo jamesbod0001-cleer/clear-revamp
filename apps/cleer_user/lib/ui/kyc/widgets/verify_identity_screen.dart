@@ -209,10 +209,10 @@ class VerifyIdentityScreen extends HookConsumerWidget {
                     ? null
                     : reEnter,
               ),
-              if (step.value != _Step.blocked || block.value == _Block.ownDup) ...[
+              if (step.value != _Step.blocked) ...[
                 const Gap(8),
                 Text(
-                  step.value == _Step.blocked ? tr.idDupBarTitle : tr.verifyIdLabel,
+                  tr.verifyIdLabel,
                   style: context.typo.titleMedium.copyWith(
                     fontSize: 20,
                     fontWeight: FontWeight.w600,
@@ -1269,49 +1269,37 @@ class _OwnDuplicate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final phone = r.otherAccountPhone ?? '';
-    final ending = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
     final since = r.otherAccountSince;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              _Title(tr.idDupTitle, tr.idDupBody(ending.length >= 4 ? ending.substring(ending.length - 4) : ending)),
-              const Gap(16),
-              KitFacts(
-                key: const Key('id-dup-facts'),
-                facts: [
-                  KitFact(tr.idDupOtherAccount, phone),
-                  if (since != null) KitFact(tr.idDupOpened, DateFormat.yMMMM().format(since)),
-                ],
-              ),
-              const Gap(12),
-              KitNote(key: const Key('id-dup-note'), text: tr.idDupNothingLost, icon: PhosphorIconsFill.lockSimple),
-            ],
-          ),
+        const Spacer(),
+        KitPageHead(
+          icon: PhosphorIconsDuotone.users,
+          title: tr.idDupTitle,
+          body: tr.idDupBody(digits.length >= 4 ? digits.substring(digits.length - 4) : digits),
         ),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: FilledButton(
-            key: const Key('id-dup-login'),
-            style: FilledButton.styleFrom(
-              backgroundColor: context.color.primary,
-              foregroundColor: context.color.secondary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: busy ? null : onLogin,
-            child: Text(tr.idDupLogin),
-          ),
+        const Gap(18),
+        KitFacts(
+          key: const Key('id-dup-facts'),
+          fontSize: 13,
+          facts: [
+            KitFact(tr.idDupOtherAccount, phone),
+            if (since != null) KitFact(tr.idDupOpened, DateFormat.yMMMM().format(since)),
+          ],
         ),
+        const Gap(18),
+        KitNote(key: const Key('id-dup-note'), text: tr.idDupNothingLost, icon: PhosphorIconsFill.lockSimple),
+        const Spacer(),
+        KitPrimaryButton(key: const Key('id-dup-login'), label: tr.idDupLogin, busy: busy, onPressed: onLogin),
         if (onLostNumber != null)
-          Center(
+          SizedBox(
+            height: 48,
             child: TextButton(
               key: const Key('id-dup-lost-number'),
               onPressed: busy ? null : onLostNumber,
-              child: Text(tr.idDupLostNumber, style: TextStyle(color: AppColors.brandDeep, fontWeight: FontWeight.w600)),
+              child: Text(tr.idDupLostNumber, style: const TextStyle(fontSize: 16, color: AppColors.brandDeep, fontWeight: FontWeight.w600)),
             ),
           ),
         const Gap(12),
@@ -1328,43 +1316,14 @@ class _Recovered extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Spacer(),
-          Container(
-            width: 96,
-            height: 96,
-            decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.brandTint),
-            child: Center(child: PhosphorIcon(PhosphorIconsFill.sealCheck, size: 42, color: context.color.secondary)),
-          ),
-          const Gap(14),
-          Text(tr.idRecoveredTitle, textAlign: TextAlign.center, style: context.typo.headlineSmall.copyWith(fontSize: 24)),
-          const Gap(8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text(
-              tr.idRecoveredBody(phone),
-              key: const Key('id-recovered-body'),
-              textAlign: TextAlign.center,
-              style: context.typo.bodyMedium.copyWith(color: context.color.grey600),
-            ),
-          ),
-          const Gap(20),
+          KitPageHead(icon: PhosphorIconsFill.sealCheck, caution: false, title: tr.idRecoveredTitle, body: tr.idRecoveredBody(phone)),
+          const Gap(18),
           KitNote(key: const Key('id-recovered-note'), text: tr.idRecoveredNote(CleerRules.passwordResetReleaseWait.inHours), icon: PhosphorIconsFill.lockSimple),
           const Spacer(),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton(
-              key: const Key('id-recovered-set-password'),
-              style: FilledButton.styleFrom(
-                backgroundColor: context.color.primary,
-                foregroundColor: context.color.secondary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: onSetPassword,
-              child: Text(tr.idRecoveredSetPassword),
-            ),
-          ),
+          KitPrimaryButton(key: const Key('id-recovered-set-password'), label: tr.idRecoveredSetPassword, onPressed: onSetPassword),
           const Gap(12),
         ],
       );
