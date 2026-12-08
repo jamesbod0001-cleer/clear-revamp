@@ -13438,5 +13438,122 @@
   },
   "buy2ReorderAddress": "You confirm the delivery address and phone at checkout.",
   "buy2ReorderPay": "Order again · held safely",
-  "buy2ReorderCompare": "Compare other sellers first"
+  "buy2ReorderCompare": "Compare other sellers first",
+  "buy2RemTitle": "Reminders",
+  "buy2RemEntrySub": "Open deals, dates you might want, quiet hours",
+  "buy2RemOpenDeals": "About your open deals",
+  "buy2RemNoDeals": "Nothing is due on your open deals.",
+  "buy2RemCheck": "Check {item}",
+  "@buy2RemCheck": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemCheckSub": "Your check time ends {when}",
+  "@buy2RemCheckSub": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemStageSub": "{deal} · {amount} released when this step is done",
+  "@buy2RemStageSub": {
+    "placeholders": {
+      "deal": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemDueBuyer": "Expected by {date}",
+  "@buy2RemDueBuyer": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemDueSeller": "Deliver by {date}",
+  "@buy2RemDueSeller": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2HoursLeft": "{hours}h left",
+  "@buy2HoursLeft": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2Today": "Today",
+  "buy2Tomorrow": "Tomorrow",
+  "buy2RemDates": "Dates you might want",
+  "buy2RemSell": "If you sell",
+  "buy2RemLow": "{item} is running low",
+  "@buy2RemLow": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemLowSub": "{count} left",
+  "@buy2RemLowSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2RemSoldOut": "{item} is sold out",
+  "@buy2RemSoldOut": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemSoldOutSub": "Buyers can’t order it until you restock",
+  "buy2RemRestock": "Restock",
+  "buy2RemWanted": "{count, plural, =1{1 buyer near you is looking for something} other{{count} buyers near you are looking for something}}",
+  "@buy2RemWanted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2RemWantedSub": "Wanted near you",
+  "buy2RemNew": "New",
+  "buy2RemSuggestions": "Dates and suggestions",
+  "buy2RemSuggestionsSub": "Birthdays, usual visits, seasons. Turn off any time.",
+  "buy2RemQuiet": "Quiet hours",
+  "buy2RemQuietSub": "No suggestions between {from} and {to}",
+  "@buy2RemQuietSub": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2RemFooter": "At most {count, plural, =1{one suggestion} other{{count} suggestions}} a day. Deal updates and security alerts always come through.",
+  "@buy2RemFooter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

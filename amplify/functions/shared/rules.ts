@@ -5,6 +5,10 @@ const H = 3_600_000;
 
 export const RULES = {
   limits: { PHONE: 50_000, NIN: 1_000_000, BUSINESS: 20_000_000 },
+  // Back-3-Reminders: suggestions (dates, usual visits) never arrive in quiet hours (Lagos time) and at most this many
+  // a day. Deal updates and security alerts are not suggestions and always come through. A seller's listing with
+  // lowStockAt or fewer left shows as running low.
+  comeBack: { quietFromHour: 21, quietToHour: 7, suggestionsPerDay: 1, lowStockAt: 3 },
   // internationalCardRate: what Flutterwave charges on a card issued outside Nigeria (confirm on the live account).
   // The buyer pays all of it above the normal fee when they choose to pay with a foreign card.
   // Level cashback is a Cleer-paid perk the owner keeps to attract customers (5 Dec 2026); reward-limits.ts fences it.
@@ -257,3 +261,18 @@ export const payoutSendCost = (amountNgn: number): number => sendCostFor(amountN
 export const refundSendCost = (amountNgn: number): number => sendCostFor(amountNgn, flatSendCost(process.env.REFUND_SEND_COST_NGN));
 /** The charge behind a refund of `sentNgn` that was already worked out, so a later run reads the same figures. */
 export const refundSendCostOfSent = (sentNgn: number): number => sendCostOfSent(sentNgn, flatSendCost(process.env.REFUND_SEND_COST_NGN));
+
+/** True when [nowMs] falls in quiet hours, Lagos time (UTC+1, no daylight saving). */
+export function inQuietHours(nowMs: number) {
+  const hour = new Date(nowMs + 3_600_000).getUTCHours();
+  const { quietFromHour: from, quietToHour: to } = RULES.comeBack;
+  return from > to ? hour >= from || hour < to : hour >= from && hour < to;
+}
+
+/**
+ * Back-3-Reminders: whether a suggestion may go out now. Only when the person has suggestions on, outside quiet hours
+ * (when they keep quiet hours on), and when fewer than the daily number went out since Lagos midnight.
+ */
+export function suggestionMaySend(o: { nowMs: number; suggestions: boolean; quietHours: boolean; sentToday: number }) {
+  return o.suggestions && !(o.quietHours && inQuietHours(o.nowMs)) && o.sentToday < RULES.comeBack.suggestionsPerDay;
+}

@@ -52,6 +52,19 @@ abstract final class CleerRules {
         KycTierRule.business => limitBusiness,
       };
 
+  // Back-3-Reminders: suggestions (dates, usual visits) never arrive in quiet hours (Lagos time), and at most this many
+  // a day. Deal updates and security alerts always come through. Mirror: RULES.comeBack in rules.ts.
+  static const int quietFromHour = 21;
+  static const int quietToHour = 7;
+  static const int suggestionsPerDay = 1;
+
+  /// A seller's listing with this many or fewer left is "running low" on Reminders.
+  static const int lowStockAt = 3;
+
+  /// True when [hour] (0–23, Lagos time) is in quiet hours.
+  static bool inQuietHours(int hour) =>
+      quietFromHour > quietToHour ? hour >= quietFromHour || hour < quietToHour : hour >= quietFromHour && hour < quietToHour;
+
   // Fees
   static const double gatewayFeeRate = 0.02;
   /// A card issued outside Nigeria: the buyer pays everything above [gatewayFeeRate] (rules.ts fees.internationalCardRate).

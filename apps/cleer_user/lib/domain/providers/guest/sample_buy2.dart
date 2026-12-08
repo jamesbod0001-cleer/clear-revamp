@@ -80,4 +80,8 @@ abstract final class SampleBuy2 {
         (title: 'Amaka’s birthday', sub: 'You ordered her cake from Bimbo last year', tag: 'In 2 weeks'),
         (title: 'Haircut at Sunny Cuts', sub: 'You usually go every 3 weeks', tag: 'This week'),
       ];
+
+  /// Back-3-Reminders, "If you sell": a listing running low and buyers looking near the shop.
+  static const lowStock = (title: 'Rice, 50kg bag', stock: 3);
+  static const wantedNearYou = 2;
 }

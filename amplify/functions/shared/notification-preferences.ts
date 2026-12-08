@@ -6,6 +6,14 @@ export function notificationPreferences(raw: unknown): Record<NotificationChanne
   if (typeof raw === 'string') { try { parsed = JSON.parse(raw); } catch { parsed = {}; } }
   return Object.fromEntries(Object.entries(NOTIFICATION_DEFAULTS).map(([key, fallback]) => [key, typeof parsed?.[key] === 'boolean' ? parsed[key] : fallback])) as Record<NotificationChannel, boolean>;
 }
+/** Back-3-Reminders switches, kept in the same notificationPreferences JSON as the channels. */
+export type ReminderPreference = 'suggestions' | 'quietHours';
+export const REMINDER_DEFAULTS: Record<ReminderPreference, boolean> = { suggestions: true, quietHours: true };
+export function reminderPreferences(raw: unknown): Record<ReminderPreference, boolean> {
+  let parsed: any = raw;
+  if (typeof raw === 'string') { try { parsed = JSON.parse(raw); } catch { parsed = {}; } }
+  return Object.fromEntries(Object.entries(REMINDER_DEFAULTS).map(([key, fallback]) => [key, typeof parsed?.[key] === 'boolean' ? parsed[key] : fallback])) as Record<ReminderPreference, boolean>;
+}
 export function notificationAvailability() {
   return { push: process.env.PINPOINT_APP_ID !== 'disabled', email: !!process.env.NOTIFICATION_FROM_EMAIL,
     sms: !!process.env.MESSAGING_PROVIDER && process.env.MESSAGING_PROVIDER !== 'mock',

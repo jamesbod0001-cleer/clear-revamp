@@ -3,6 +3,7 @@ import 'package:cleer/domain/providers/notification_settings_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show runGrowth, failureText;
 import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart' show pushSupportedProvider;
 import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer/ui/home/reminders/reminders_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart';
@@ -37,6 +38,16 @@ class ManageNotificationsScreen extends HookConsumerWidget {
         error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(failureText(e)),
           TextButton(onPressed: () => ref.invalidate(notificationSettingsProvider), child: Text(tr.tryAgain))])),
         data: (s) => ListView(padding: const EdgeInsets.all(20), children: [
+          // Back-3-Reminders: what is coming up, suggestions and quiet hours.
+          ListTile(
+            key: const ValueKey('notification-reminders'), contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.event_note_outlined),
+            title: Text(tr.buy2RemTitle),
+            subtitle: Text(tr.buy2RemEntrySub),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => RemindersScreen.open(context),
+          ),
+          const Divider(height: 24),
           Text(tr.notificationPreferencesExplanation),
           const SizedBox(height: 16),
           for (final channel in ['push', 'email', 'sms']) SwitchListTile(
