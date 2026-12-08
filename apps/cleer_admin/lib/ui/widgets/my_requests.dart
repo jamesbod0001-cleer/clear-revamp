@@ -6,6 +6,7 @@ import 'package:cleer_admin/ui/widgets/labels.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_admin/l10n/tr.dart';
 
 /// Requests I sent to a second admin: carry out the approved ones (each works once), see the waiting, rejected and
 /// expired ones. Shown where every staff member can reach it, because only the person who asked can carry one out.
@@ -37,7 +38,7 @@ class MyRequests extends ConsumerWidget {
                           onDone?.call();
                           final data = result?.data;
                           if (context.mounted && data is Map && data['url'] is String) await showPreparedLink(context, '${data['url']}', data['email'] as String?);
-                        }, child: const Text('Carry out'))
+                        }, child: Text(tr.carryOut))
                       : Pill(a['status'] == 'EXPIRED' ? 'Expired' : statusWords(a['status']), tone: a['status'] == 'EXPIRED' ? PillTone.neutral : toneFor(a['status'])),
                 ]),
             ],
@@ -51,7 +52,7 @@ class MyRequests extends ConsumerWidget {
 Future<void> showPreparedLink(BuildContext context, String url, String? email) => showDialog<void>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('The file is ready'),
+        title: Text(tr.theFileIsReady),
         content: SizedBox(width: 460, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(email == null || email.isEmpty
               ? 'Copy this link and send it to the customer’s confirmed email address now. It can stop working within hours, so ask them to download the file today.'
@@ -59,13 +60,13 @@ Future<void> showPreparedLink(BuildContext context, String url, String? email) =
           const SizedBox(height: 10),
           SelectableText(url, maxLines: 3, style: const TextStyle(fontSize: 12.5, color: kitMuted)),
           const SizedBox(height: 6),
-          const Text('This link is shown once. If you lose it, or it has stopped working, press “Prepare the export” again on the customer’s case under “Problems to fix” to get a new one.', style: TextStyle(fontSize: 12.5, color: kitMuted)),
+          Text(tr.thisLinkIsShownOnceIf, style: TextStyle(fontSize: 12.5, color: kitMuted)),
         ])),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Close')),
-          FilledButton.icon(icon: const Icon(Icons.copy, size: 16), label: const Text('Copy link'), onPressed: () async {
+          TextButton(onPressed: () => Navigator.pop(d), child: Text(tr.close)),
+          FilledButton.icon(icon: const Icon(Icons.copy, size: 16), label: Text(tr.copyLink), onPressed: () async {
             await Clipboard.setData(ClipboardData(text: url));
-            if (d.mounted) ScaffoldMessenger.of(d).showSnackBar(const SnackBar(content: Text('Link copied.')));
+            if (d.mounted) ScaffoldMessenger.of(d).showSnackBar(SnackBar(content: Text(tr.linkCopied)));
           }),
         ],
       ),

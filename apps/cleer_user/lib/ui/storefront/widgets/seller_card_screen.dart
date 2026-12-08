@@ -11,6 +11,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 /// "Seller card that can't be copied": one link for the Instagram bio. The figures come only from finished
 /// Cleer deals, and anyone opening a look-alike link sees a red "Not a Cleer seller" warning instead.
@@ -43,14 +44,14 @@ class SellerCardScreen extends ConsumerWidget {
                 child: Row(children: [
                   InkResponse(onTap: () => Navigator.of(context).maybePop(), radius: 22, child: const PhosphorIcon(PhosphorIconsRegular.x, size: 22, color: AppColors.secondary)),
                   const SizedBox(width: 12),
-                  Text('Your seller card', style: t(17, w: FontWeight.w600)),
+                  Text(tr.yourSellerCard, style: t(17, w: FontWeight.w600)),
                 ]),
               ),
               Expanded(
                 child: loading
                     ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
                     : store == null
-                        ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text('Open your storefront first. Your seller card is made from your shop and your finished Cleer deals.', textAlign: TextAlign.center, style: t(14, c: AppColors.grey700, h: 1.5))))
+                        ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(tr.openYourStorefrontFirstYourSeller, textAlign: TextAlign.center, style: t(14, c: AppColors.grey700, h: 1.5))))
                         : _body(context, store, profile, t, toast),
               ),
             ]),
@@ -146,7 +147,7 @@ class SellerCardScreen extends ConsumerWidget {
                     const PhosphorIcon(PhosphorIconsBold.link, size: 16, color: AppColors.brandDeep),
                     const SizedBox(width: 10),
                     Expanded(child: Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'JetBrains Mono', fontSize: 13, color: AppColors.grey1000))),
-                    const Text('Copy', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.brandDeep)),
+                    Text(tr.copy, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.brandDeep)),
                   ]),
                 ),
               ),
@@ -182,12 +183,12 @@ class SellerCardScreen extends ConsumerWidget {
               toast('Link copied. Paste it as the link in your Instagram bio.');
               await launchUrl(Uri.parse('https://www.instagram.com/accounts/edit/'), mode: LaunchMode.externalApplication);
             },
-            child: const SizedBox(
+            child: SizedBox(
               height: 54,
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 PhosphorIcon(PhosphorIconsBold.instagramLogo, size: 18, color: AppColors.secondary),
                 SizedBox(width: 8),
-                Text('Add to Instagram bio', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.secondary)),
+                Text(tr.addToInstagramBio, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.secondary)),
               ]),
             ),
           ),
@@ -204,7 +205,7 @@ class SellerCardScreen extends ConsumerWidget {
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 const PhosphorIcon(PhosphorIconsBold.whatsappLogo, size: 18, color: AppColors.secondary),
                 const SizedBox(width: 8),
-                Text('Share on WhatsApp status', style: t(15, w: FontWeight.w600)),
+                Text(tr.shareOnWhatsappStatus, style: t(15, w: FontWeight.w600)),
               ]),
             ),
           ),

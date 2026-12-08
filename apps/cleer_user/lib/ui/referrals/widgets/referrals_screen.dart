@@ -83,7 +83,7 @@ class ReferralsScreen extends HookConsumerWidget {
                 // What reaches the bank: the balance less the bank's transfer charge.
                 if (s.earned >= CleerRules.referralFriendDiscount) ...[
                   const SizedBox(height: 6),
-                  Text('You receive ₦${n.format(s.earned - CleerRules.payoutSendCost(s.earned))} after a ₦${n.format(CleerRules.payoutSendCost(s.earned))} bank transfer charge.',
+                  Text(tr.youReceiveAfterABankTransfer('${n.format(s.earned - CleerRules.payoutSendCost(s.earned))}', '${n.format(CleerRules.payoutSendCost(s.earned))}'),
                       key: const ValueKey('ref-receive'), style: pt(12, c: AppColors.onHeroSoft)),
                 ],
                 const SizedBox(height: 14),

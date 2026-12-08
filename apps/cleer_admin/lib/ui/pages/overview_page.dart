@@ -10,8 +10,8 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 // Chart colours. One measure is always one colour (blue); the categorical order is fixed so a colour
 // always means the same slice; red and amber are kept for "needs action" and never used for a series.
-const _blue = Color(0xFF257DE0);
-const _series = [_blue, Color(0xFFF47230), Color(0xFF00B894), AppColors.amberBright, Color(0xFFEE7FAC)];
+const _blue = AppColors.chartBlue;
+const _series = [_blue, AppColors.chartOrange, AppColors.chartTeal, AppColors.amberBright, AppColors.chartPink];
 const _other = AppColors.grey300;
 const _ink = AppColors.grey1000;
 const _muted = AppColors.grey600;
@@ -144,7 +144,7 @@ class _Dashboard extends StatelessWidget {
         row([category, method]),
         gap,
         if (data['asOf'] != null)
-          Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Updated ${when(data['asOf'])}', style: const TextStyle(fontSize: 12, color: _muted))),
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(tr.updated('${when(data['asOf'])}'), style: const TextStyle(fontSize: 12, color: _muted))),
         const AvaStaffPanel(risk: false),
       ]);
     });
@@ -267,7 +267,7 @@ class _Trend extends HookWidget {
       ]),
       const SizedBox(height: 10),
       SizedBox(height: 230, child: empty
-          ? const Center(child: Text('No agreements were created in this period.', style: TextStyle(color: _muted)))
+          ? Center(child: Text(tr.noAgreementsWereCreatedInThis, style: TextStyle(color: _muted)))
           : Builder(builder: (context) {
               void point(Offset p) {
                 const left = 52.0;

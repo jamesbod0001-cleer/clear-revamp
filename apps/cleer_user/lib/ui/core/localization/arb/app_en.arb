@@ -8770,5 +8770,396 @@
         "type": "String"
       }
     }
+  },
+  "trustCompleted0Disputes": "Trust {p0} · {p1} completed · 0 disputes",
+  "@trustCompleted0Disputes": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "paidViaCleer": "Paid via\nCleer",
+  "escrowProtected": "ESCROW PROTECTED",
+  "yourMoneyIsSafeUntilYour": "Your money is safe until your order arrives.",
+  "payThroughCleerIOnlyGet": "Pay through Cleer. I only get paid after you confirm delivery.",
+  "trustCompletedTransactions": "Trust {p0} · {p1} completed transactions",
+  "@trustCompletedTransactions": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "badgeStatsFromTheLast30": "Badge stats from the last 30 days",
+  "youReceiveAfterABankTransfer": "You receive ₦{p0} after a ₦{p1} bank transfer charge.",
+  "@youReceiveAfterABankTransfer": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "dhl": "DHL",
+  "ups": "UPS",
+  "fedex": "FedEx",
+  "pdf": "PDF",
+  "doc": "DOC",
+  "video": "VIDEO",
+  "filed4f0a": "FILE",
+  "youHaventPaidAnythingIfYou": "You haven’t paid anything. If you agree, they accept and you pay through Cleer as usual.",
+  "agreeTo": "Agree to {p0}",
+  "@agreeTo": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "keepd6423": "Keep {p0}",
+  "@keepd6423": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "agreedAPriceWithTheShop": "Agreed a price with the shop? Enter it below. Not sure? Call them first.",
+  "numberCopied": "Number copied: {p0}",
+  "@numberCopied": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "callTheShop": "Call the shop",
+  "enterThe6DigitCode": "Enter the 6-digit code",
+  "sentToe6328": "Sent to {p0}",
+  "@sentToe6328": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "sentWellTellYouWhenThe": "Sent. We’ll tell you when the buyer answers.",
+  "proposeADifferentPrice": "Propose a different price",
+  "theBuyerOfferedTheyCanAgree": "The buyer offered {p0}. They can agree to your price or keep theirs. Nothing is paid until you accept.",
+  "@theBuyerOfferedTheyCanAgree": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "shopsYouHelpWith": "Shops you help with",
+  "yourTeamUpTo5": "Your team · up to 5",
+  "noStaffYet": "No staff yet.",
+  "addSomeone": "Add someone",
+  "nothingToShipRightNow": "Nothing to ship right now.",
+  "profitThisWeek": "Profit this week",
+  "salesFromCleerDeals": "Sales (from Cleer deals)",
+  "expenses": "Expenses",
+  "taxReadyYearlySummaryBuildsItself": "Tax-ready yearly summary builds itself from these records.",
+  "showABankLandlordOrSupplier": "Show a bank, landlord or supplier your real, checked sales. Cleer doesn't lend; this helps you get credit elsewhere.",
+  "verified": "Verified",
+  "adaezeStylesAdaezeOkaforNinChecked": "Adaeze Styles · Adaeze Okafor (NIN checked)",
+  "scanToConfirmOnCleerNg": "Scan to confirm on cleer.ng. Anyone who edits the PDF will fail this check.",
+  "statementDownloaded": "Statement downloaded",
+  "bisiIbrahim": "Bisi Ibrahim",
+  "salesAssistantJoinedOct": "Sales assistant · joined Oct",
+  "whatBisiCanDo": "What Bisi can do",
+  "changePayoutBank": "Change payout bank",
+  "ownerOnlyNeedsYourFaceCheck": "Owner only · needs your face check",
+  "amakaNIkeja": "Amaka N. · Ikeja",
+  "bridalMakeupSat700Am": "Bridal makeup · Sat 7:00 am",
+  "saturdayCameWhatHappened": "Saturday came. What happened?",
+  "forMrsBelloLekki": "For Mrs. Bello · Lekki",
+  "kitchenRenovation": "Kitchen renovation",
+  "paidIn3Stages": "Paid in 3 stages",
+  "releasedToYou": "Released to you",
+  "clientWantsSomethingExtra": "Client wants something extra?",
+  "sendAChangeRequestMarbleWorktop": "Send a change request: marble worktop, +₦180,000",
+  "sitePhotosCarryTheTimeAnd": "Site photos carry the time and your location, so they can't be reused from another job.",
+  "zuriFoodsPaidLocked": "Zuri Foods paid & locked",
+  "revisionsUsedOf2Included": "Revisions used: {p0} of 2 included",
+  "@revisionsUsedOf2Included": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "zuriSeesAWatermarkedPreviewYour": "Zuri sees a watermarked preview. Your final files unlock only when you're paid.",
+  "whatDoesZuriDo": "What does Zuri do?",
+  "acceptUsdtOnMyLinks": "Accept USDT on my links",
+  "buyersAbroadCanPayWithCrypto": "Buyers abroad can pay with crypto",
+  "paidLocked": "Paid & locked",
+  "refundsGoBackAsNairaTo": "Refunds go back as naira to a bank, or as USDT at that day's rate. The amount can differ from what was paid. Cleer never holds crypto.",
+  "turnOnUsdtFirst": "Turn on USDT first",
+  "whenADealIsReleasedEveryone": "When a deal is released, everyone who worked on it is paid straight to their own bank. No more sending transfers one by one.",
+  "exampleDealReleased": "Example deal released",
+  "tapAPersonToSwitchTheir": "Tap a person to switch their share on or off. The rest goes to you.",
+  "clientsPayAtTheStartOf": "Clients pay at the start of each month. The money is locked and released as you deliver.",
+  "clientsOnPlan": "Clients on plan",
+  "expectedThisMonth": "Expected this month",
+  "cleerComparesCouriersForEveryOrder": "Cleer compares couriers for every order and adds the right delivery fee to the payment link.",
+  "fromLekkiTo": "From Lekki to",
+  "pricesShownAreExamplesUntilCourier": "Prices shown are examples until courier partnerships are signed.",
+  "arriving": "Arriving",
+  "cleerNeverMovesMoneyWithoutThe": "Cleer never moves money without the buyer’s confirmation or the deadline both sides agreed.",
+  "yourSalesRightNow": "Your sales right now",
+  "needsYou": "Needs you · {p0}",
+  "@needsYou": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "otherOpenSales": "Other open sales",
+  "reminderSentTo5e638": "Reminder sent to {p0}",
+  "@reminderSentTo5e638": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "warmLeadsLast14Days": "Warm leads · last 14 days",
+  "peopleWhoStartedBuyingAskedAbout": "People who started buying, asked about or wanted one of your items back, and haven’t bought yet.",
+  "noWarmLeadsRightNow": "No warm leads right now.",
+  "shopBuyersLast12Months": "Shop buyers · last 12 months",
+  "shopCheckoutsLast30Days": "Shop checkouts · last 30 days",
+  "builtFromYourCleerDealsSellers": "Built from your Cleer deals. Sellers see first names only, never numbers. Cleer sends reminders for you, at most once a week each, and buyers can turn shop reminders off.",
+  "beforeYouShipSeeThisPhone": "Before you ship, see this phone number’s record on Cleer.",
+  "onCleerSince": "On Cleer since {p0}",
+  "@onCleerSince": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "lookupsAreLimitedEachHourTo": "Lookups are limited each hour to protect buyers’ privacy.",
+  "seeWhatCouriersChargeFromYour": "See what couriers charge from your pickup to your buyer’s area, before you agree a price.",
+  "from": "From",
+  "to": "To",
+  "whatTheBuyerWouldPayFor": "What the buyer would pay for delivery today. Prices can change by the time you ship, so the order shows the price again before the buyer pays.",
+  "postsMadeFromYourRealCleer": "Posts made from your real Cleer sales. Share one, or ask Ava to write it your way.",
+  "cleerVerified": "Cleer verified",
+  "cleerDid": "Cleer did",
+  "youDid": "You did",
+  "whileYouWereAway": "While you were away",
+  "cleerHandled": "Cleer handled",
+  "sendingOnWhatsapp": "Sending on WhatsApp…",
+  "builtFromYourCleerDealsAutomatically": "Built from your Cleer deals automatically. Customers only get messages they agreed to.",
+  "postsMadeFromYourRealCleer40828": "Posts made from your real Cleer sales. Ready every morning; post with one tap or let Autopilot do it.",
+  "postedToWhatsappStatusAndInstagram": "Posted to WhatsApp status and Instagram story",
+  "yourePayingChidiFabricsBalogun": "You're paying · Chidi Fabrics, Balogun",
+  "total450000": "Total ₦450,000",
+  "paidInStages": "Paid in stages",
+  "boneStraightWigsDecemberBatch": "Bone-straight wigs · December batch",
+  "buyersSeeYourMoneyStaysLocked": "Buyers see \"Your money stays locked until the batch arrives.\" Released to you when each wig is delivered.",
+  "whenTheShipmentLandsTapOne": "When the shipment lands, tap one",
+  "nowSayWhatItIs": "Now say what it is",
+  "pidginYorubaIgboHausaOrEnglish": "Pidgin, Yoruba, Igbo, Hausa or English. Say the name, sizes, colours and price.",
+  "listingReadyCheckBeforePosting": "Listing ready · check before posting",
+  "ankaraGown": "Ankara gown",
+  "payCleerNgDA7q1": "pay.cleer.ng/d/A7Q1",
+  "beforeYouShipSeeWhatOther": "Before you ship, see what other Cleer sellers reported about this phone number.",
+  "ordersWaitingToShip": "Orders waiting to ship",
+  "reportAProblemWithThisBuyer": "Report a problem with this buyer",
+  "reportsAreTiedToRealCleer": "Reports are tied to real Cleer deals only. Buyers can see and challenge reports about them.",
+  "whenABuyerPaysOnePiece": "When a buyer pays, one piece is reserved for them. The last piece can't be sold twice.",
+  "itMayHaveBeenUsedAlready": "It may have been used already, cancelled or typed incorrectly. Ask the sender for the current link.",
+  "openTheDeal": "Open the deal",
+  "seeYourRequests": "See your requests",
+  "seeWhatBuyersWant": "See what buyers want",
+  "createAPaymentLink": "Create a payment link",
+  "seeHowToOpenMyShop": "See how to open my shop",
+  "demo": "Demo:",
+  "last7Days": "Last 7 days",
+  "tundesGadgets": "Tunde’s Gadgets",
+  "syncNow": "Sync now",
+  "youReplyTheBuyerPaysThrough": "You reply. The buyer pays through the link, and the money is held safely.",
+  "priceDropsUnlockAtTrust70": "Price drops unlock at trust 70. Yours is 64. Finish 2 more sales without disputes to get there.",
+  "exampleIphone15ProMax1": "Example · iPhone 15 Pro Max · ₦1,150,000",
+  "itContainedAPhoneNumberAnd": "It contained a phone number and asked to deal off Cleer. Off-platform deals aren’t protected, so we hid it.",
+  "boostUnlocksAtTrust70": "Boost unlocks at trust 70",
+  "yoursIs64WeOnlyPromote": "Yours is 64. We only promote shops buyers can rely on. Reply within an hour, ship on time and avoid disputes to raise it.",
+  "seeHowTrustIsWorkedOut": "See how trust is worked out",
+  "stop": "Stop",
+  "payThroughCleerTheSellerOnly": "Pay through Cleer. The seller only gets paid after you confirm delivery.",
+  "boost": "Boost {p0}",
+  "@boost": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "pauseShop": "Pause shop",
+  "addProduct": "Add product",
+  "buyersPayThroughCleer": "Buyers pay through Cleer",
+  "noProductsYet": "No products yet.",
+  "noProductsMatch": "No products match “{p0}”.",
+  "@noProductsMatch": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "removeBundle": "Remove bundle",
+  "noReviewsYetBuyersCanRate": "No reviews yet. Buyers can rate the shop after a completed deal.",
+  "card": "Card",
+  "demoSeller": "Demo seller:",
+  "payThroughCleerTundeOnlyGets": "Pay through Cleer. Tunde only gets paid after you confirm delivery.",
+  "thisWeek": "This week",
+  "createsAPaymentLink": "Creates a payment link",
+  "verifiedPurchaseViaCleer": "Verified purchase via Cleer · {p0}",
+  "@verifiedPurchaseViaCleer": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "newAndUkUsedPhonesAnd": "New and UK-used phones and laptops, tested before dispatch. Every device comes with its IMEI on the listing and a 7-day swap if it isn’t as described.",
+  "yourSellerCard": "Your seller card",
+  "openYourStorefrontFirstYourSeller": "Open your storefront first. Your seller card is made from your shop and your finished Cleer deals.",
+  "addToInstagramBio": "Add to Instagram bio",
+  "shareOnWhatsappStatus": "Share on WhatsApp status",
+  "notACleerSeller": "Not a Cleer seller",
+  "noShopOnCleerHasThis": "No shop on Cleer has this link (@{p0}). Don’t pay anyone who sent it to you.",
+  "@noShopOnCleerHasThis": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "buyersLookingNearYou": "Buyers looking near you",
+  "openYourCleerShopToSee": "Open your Cleer shop to see what buyers near you are looking for, and answer them with your price.",
+  "openMyShop": "Open my shop",
+  "buyersInPostedTheseOnFind": "Buyers in {p0} posted these on Find a product. Send your price: if they take it, they pay through Cleer before you deliver.",
+  "@buyersInPostedTheseOnFind": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingRightNowWellTellYou": "Nothing right now. We’ll tell you when a buyer near you posts something.",
+  "budgetAbout": "Budget about {p0}",
+  "@budgetAbout": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "theyTookYourOfferOpenThe": "They took your offer · open the deal",
+  "theBuyerWentWithAnotherOffer": "The buyer went with another offer.",
+  "yourOffer": "Your offer: {p0}",
+  "@yourOffer": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "sentWellTellYouIfThe": "Sent. We’ll tell you if the buyer takes it.",
+  "yourPriceFor": "Your price for {p0}",
+  "@yourPriceFor": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "ifTheBuyerTakesItThey": "If the buyer takes it, they pay through Cleer and you deliver. Don’t add phone numbers or links: they are removed.",
+  "googleMaps": "Google Maps",
+  "askCleerShopsNearYou": "Ask Cleer shops near you",
+  "postWhatYouWantVerifiedCleer": "Post what you want. Verified Cleer shops nearby send their price, and you pay through Cleer only if you take an offer.",
+  "postWhatIWant": "Post what I want",
+  "avaFoundThis": "Ava found this · {p0}",
+  "@avaFoundThis": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "priceOnTheirSiteConfirmWith": "Price on their site. Confirm with the shop.",
+  "noPriceShownAskTheShop": "No price shown. Ask the shop.",
+  "seeIt": "See it",
+  "avaIsCheckingThisShop": "Ava is checking this shop…",
+  "messageCopiedPasteItIntoWhatsapp": "Message copied. Paste it into WhatsApp or a text message.",
+  "yourRequests": "Your requests",
+  "shopsYouAskedTapWhatEach": "Shops you asked. Tap what each one answered.",
+  "alsoPostedToCleerShopNear": "Also posted to {p0} Cleer shop{p1} near you. Offers show here.",
+  "@alsoPostedToCleerShopNear": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "alsoAskCleerShopsNearYou": "Also ask Cleer shops near you",
+  "noReplyForAWhileCall": "No reply for a while? Call, send a reminder, or ask another shop.",
+  "openTheDealAndPay": "Open the deal and pay",
+  "viewShop": "View shop",
+  "noThanks": "No thanks",
+  "searchWithYourAreaFirstSo": "Search with your area first, so we know which shops to ask.",
+  "weCantFindThatPage": "We can’t find that page",
+  "theAddressMayBeMistypedOr": "The address may be mistyped, or the page may have moved. If someone sent you a payment link, check it before you pay.",
+  "scamShield": "Scam shield",
+  "protectionForBuyersAndSellers": "Protection for buyers and sellers",
+  "beforeYouPayOrShipCheck": "Before you pay or ship, check a phone number, bank account or store handle against Cleer’s scam reports.",
+  "tryLabel": "Try:",
+  "checkReports": "Check reports",
+  "shareTheFreeCheckerCheck": "Share the free checker · {p0}/check",
+  "@shareTheFreeCheckerCheck": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "ignoreTheAlertCheckCleer": "Ignore the alert. Check Cleer.",
+  "smsAlertsBankEmailsAndWhatsapp": "SMS alerts, bank emails and WhatsApp screenshots can all be faked. Only ship when the order below says Funds secured.",
+  "buyerSaysIDonPayCheck": "Buyer says “I don pay, check your alert”",
+  "youHaveNoOrdersWaitingOn": "You have no orders waiting on a buyer right now. When you do, they show here as Funds secured or Not paid.",
+  "whenAChatGoesOffApp": "When a chat goes off-app",
+  "abegLetMePayDirectTo": "Abeg let me pay direct to my OPay 813 •••• 2290, Cleer fee too much 🙏",
+  "keepItOnCleer": "Keep it on Cleer",
+  "thisIsAnExampleCleerShows": "This is an example. Cleer shows this warning in your deal chats when someone asks to pay or be paid outside Cleer.",
+  "theseAreBuiltIntoCleerAnd": "These are built into Cleer and can’t be switched off, so a stolen phone can’t switch them off either.",
+  "alwaysOn": "Always on",
+  "cleerWillNever": "Cleer will never",
+  "checkAPersonSpotFakeAlerts": "Check a person, spot fake alerts, see what protects you",
+  "requestsVerifiedShopsSeeIt": "Verified Cleer shops see what you want and send their price. If you take an offer, your money is held safely until you receive it. Your phone number is not shared.",
+  "requestsVerifiedShopsInAreaSeeIt": "Verified Cleer shops in {area} see what you want and send their price. If you take an offer, your money is held safely until you receive it. Your phone number is not shared.",
+  "@requestsVerifiedShopsInAreaSeeIt": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
   }
 }

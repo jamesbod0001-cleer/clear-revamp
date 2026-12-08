@@ -188,7 +188,7 @@ class TransactionsPage extends HookWidget {
                             ],
                           ),
                           if (page.length < rows.length)
-                            Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => shown.value += _pageSize, child: Text('Show ${(rows.length - page.length).clamp(0, _pageSize)} more'))),
+                            Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => shown.value += _pageSize, child: Text(tr.showMore('${(rows.length - page.length).clamp(0, _pageSize)}')))),
                         ]),
                 ),
               ]);
@@ -231,7 +231,7 @@ class TransactionDetailPage extends HookConsumerWidget {
             icon: Icon(reveal.value ? Icons.visibility_off : Icons.visibility, size: 18),
             label: Text(reveal.value ? 'Hide full names and phone numbers' : 'Show full names and phone numbers (logged)'),
           ),
-        TextButton.icon(onPressed: () => context.go('/transactions'), icon: const Icon(Icons.arrow_back, size: 18), label: const Text('All deals')),
+        TextButton.icon(onPressed: () => context.go('/transactions'), icon: const Icon(Icons.arrow_back, size: 18), label: Text(tr.allDeals)),
       ],
       child: AdminView(
         view: 'transaction',
@@ -317,7 +317,7 @@ class TransactionDetailPage extends HookConsumerWidget {
                           ('Total traded', KitFacts.text(naira(u['lifetimeVolume'] as num?))),
                         ]),
                         const SizedBox(height: 8),
-                        OutlinedButton(onPressed: () => context.go('/risk/user/${u['id']}'), child: Text('Open this ${label.toLowerCase()}')),
+                        OutlinedButton(onPressed: () => context.go('/risk/user/${u['id']}'), child: Text(tr.openThis('${label.toLowerCase()}'))),
                       ]),
               );
 
@@ -520,9 +520,9 @@ Future<bool> _refundDialog(
                 ),
               // The money is the same for every reason: the payment fee and any courier money already spent are
               // not refunded, and the seller owes nothing afterwards.
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('The buyer gets back what they paid, less the 2% payment fee and any delivery money already used. Nothing is charged to the seller later.'),
+                child: Text(tr.theBuyerGetsBackWhatThey),
               ),
             ],
           ),
@@ -575,8 +575,8 @@ class _NameCheck extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: AppColors.amberTint.withValues(alpha: 0.45), border: Border.all(color: kitLine), borderRadius: BorderRadius.circular(10)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Is this the same person?', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: kitInk)),
-        const Text('The bank’s name for the payout account did not match the seller’s verified name. Banks often join words, drop a hyphen or shorten a middle name. Compare the two names.',
+        Text(tr.isThisTheSamePerson, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: kitInk)),
+        Text(tr.theBanksNameForThePayout,
             style: TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35)),
         const SizedBox(height: 8),
         KitFacts([
@@ -596,7 +596,7 @@ class _NameCheck extends StatelessWidget {
           button: 'Accept bank name',
           onPressed: bankName == null || verified == null ? null : () => onAccept(bankName),
         ),
-        const Text('Different person: do not accept. Ask the seller to add a bank account in their own name, then use “Pay a different bank account” below.',
+        Text(tr.differentPersonDoNotAcceptAsk,
             style: TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35)),
       ]),
     );

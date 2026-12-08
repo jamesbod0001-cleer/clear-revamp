@@ -163,4 +163,12 @@ abstract final class AppColors {
   static const Color primaryA00 = Color(0x0060E491);
   static const Color warningLightA16 = Color(0x29EBDBC7);
   static const Color blackA04 = Color(0x0A000000);
+
+  // Staff console. Muted helper text, and the chart series: one measure is always blue, and the order of the
+  // others is fixed so a colour always means the same slice.
+  static const Color slate500 = Color(0xFF64748B);
+  static const Color chartBlue = Color(0xFF257DE0);
+  static const Color chartOrange = Color(0xFFF47230);
+  static const Color chartTeal = Color(0xFF00B894);
+  static const Color chartPink = Color(0xFFEE7FAC);
 }

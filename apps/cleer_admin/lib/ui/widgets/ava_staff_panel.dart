@@ -100,7 +100,7 @@ class AvaStaffPanel extends HookConsumerWidget {
               ),
             const SizedBox(height: 8),
             Text(
-              'Based on ${result.value!['recordCount']} records read at ${when(result.value!['sampledAt'])}.',
+              tr.basedOnRecordsReadAt('${result.value!['recordCount']}', '${when(result.value!['sampledAt'])}'),
               style: const TextStyle(fontSize: 12.5, color: kitMuted),
             ),
             if (result.value!['truncated'] == true)

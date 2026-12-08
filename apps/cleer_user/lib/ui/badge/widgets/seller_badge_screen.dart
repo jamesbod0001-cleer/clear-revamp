@@ -172,7 +172,7 @@ class SellerBadgeScreen extends HookConsumerWidget {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Text(tr.badgePaidVia, style: context.typo.labelSmall.copyWith(color: t.sub, fontSize: 10, letterSpacing: 1)),
           PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 34, color: theme.value == 'navy' ? AppColors.primary : AppColors.secondary),
-          Text('Cleer', style: context.typo.titleLarge.copyWith(color: t.fg)),
+          Text(tr.cleer, style: context.typo.titleLarge.copyWith(color: t.fg)),
           Text(tr.badgeEscrowProtected, style: context.typo.labelSmall.copyWith(color: t.sub, fontSize: 9, letterSpacing: 1, fontWeight: FontWeight.w700)),
         ]),
       ),

@@ -179,7 +179,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const PhosphorIcon(PhosphorIconsFill.identificationCard, size: 14, color: AppColors.onHero),
                       const SizedBox(width: 5),
-                      Text('Card', style: pt(12, w: w6, c: AppColors.onHero)),
+                      Text(tr.card, style: pt(12, w: w6, c: AppColors.onHero)),
                     ]),
                   ),
                   const SizedBox(width: 8),
@@ -190,7 +190,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 14, color: AppColors.onHero),
                       const SizedBox(width: 5),
-                      Text('Badge', style: pt(12, w: w6, c: AppColors.onHero)),
+                      Text(tr.badge, style: pt(12, w: w6, c: AppColors.onHero)),
                     ]),
                   ),
                   const SizedBox(width: 8),
@@ -240,7 +240,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
               ]),
               if (h.sample) const SizedBox(height: 8),
               if (h.sample) Row(children: [
-                Text('Demo seller:', style: pt(10, c: SC.grey2)),
+                Text(tr.demoSeller, style: pt(10, c: SC.grey2)),
                 for (final (k, t) in [('eligible', 'Proven'), ('new', 'New seller'), ('paused', 'Paused')]) ...[const SizedBox(width: 6), _demoChip(t, demo == k, () => set(() => demo = k))],
               ]),
               const SizedBox(height: 12),
@@ -348,9 +348,9 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Your storefront unlocks soon', style: pt(16, w: w6, c: SC.ink)),
+              Text(tr.storeUnlocksSoon, style: pt(16, w: w6, c: SC.ink)),
               const SizedBox(height: 2),
-              Text('Storefronts are for proven sellers, so buyers can trust every shop on Cleer.', style: pt(12, c: SC.grey)),
+              Text(tr.storeUnlocksSoonBody, style: pt(12, c: SC.grey)),
             ]),
           ),
         ]),
@@ -391,7 +391,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const PhosphorIcon(PhosphorIconsFill.info, size: 16, color: SC.navy),
             const SizedBox(width: 8),
-            Expanded(child: Text('Until then you can still sell with payment links. Every safe sale counts toward unlocking your store.', style: pt(12, c: SC.blueInk, h: 1.45))),
+            Expanded(child: Text(tr.storeUntilThen, style: pt(12, c: SC.blueInk, h: 1.45))),
           ]),
         ),
         const SizedBox(height: 12),
@@ -406,9 +406,9 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         child: Column(children: [
           const PhosphorIcon(PhosphorIconsDuotone.storefront, size: 40, color: AppColors.blue400),
           const SizedBox(height: 8),
-          Text('This store isn’t open yet', style: pt(16, w: w6, c: SC.ink)),
+          Text(tr.storeNotOpenTitle, style: pt(16, w: w6, c: SC.ink)),
           const SizedBox(height: 8),
-          Text('Cleer only opens storefronts for verified sellers with a proven record. If this seller sent you a payment link, you can still pay safely through it.', textAlign: TextAlign.center, style: pt(12, c: SC.grey, h: 1.5)),
+          Text(tr.storeNotOpenBody, textAlign: TextAlign.center, style: pt(12, c: SC.grey, h: 1.5)),
         ]),
       );
 
@@ -438,7 +438,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         child: Row(children: [
           const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 20, color: SC.green),
           const SizedBox(width: 10),
-          Expanded(child: Text('Pay through Cleer. Tunde only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
+          Expanded(child: Text(tr.payThroughCleerTundeOnlyGets, style: pt(12, c: SC.greenText, h: 1.4))),
         ]),
       );
 
@@ -446,7 +446,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Column(children: [
           Row(children: [
-            Expanded(child: Text('This week', style: pt(13, w: w6, c: SC.ink))),
+            Expanded(child: Text(tr.thisWeek, style: pt(13, w: w6, c: SC.ink))),
             Text('↑ 18% vs last week', style: pt(11, w: w6, c: SC.greenDark)),
           ]),
           const SizedBox(height: 8),
@@ -554,9 +554,9 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Container(width: 44, height: 44, decoration: const BoxDecoration(color: SC.blueBg, shape: BoxShape.circle), child: const Center(child: PhosphorIcon(PhosphorIconsBold.plus, size: 22, color: SC.blue))),
             const SizedBox(height: 6),
-            Text('Add product', style: pt(13, w: w6, c: AppColors.brandDeep)),
+            Text(tr.addProduct, style: pt(13, w: w6, c: AppColors.brandDeep)),
             const SizedBox(height: 6),
-            Text('Creates a payment link', style: pt(11, c: SC.grey)),
+            Text(tr.createsAPaymentLink, style: pt(11, c: SC.grey)),
           ]),
         ),
       for (final (i, p) in items) _productCard(i, p, dropLive),
@@ -611,7 +611,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
               ]),
             ),
           ),
-        if (items.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text('No products match “${query.text}”.', textAlign: TextAlign.center, style: pt(13, c: SC.grey))),
+        if (items.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(tr.noProductsMatch('${query.text}'), textAlign: TextAlign.center, style: pt(13, c: SC.grey))),
       ]),
     );
   }
@@ -680,7 +680,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
                     const SizedBox(width: 6),
                     Text('${p.$9} sold', style: pt(10, c: SC.grey)),
                     const Spacer(),
-                    Text('Edit', style: pt(10, w: w6, c: AppColors.brandDeep)),
+                    Text(tr.edit, style: pt(10, w: w6, c: AppColors.brandDeep)),
                   ]),
                 ] else ...[
                   const SizedBox(height: 8),
@@ -743,14 +743,14 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
               Row(children: [
                 const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 11, color: SC.green),
                 const SizedBox(width: 4),
-                Expanded(child: Text('Verified purchase via Cleer · ${r.$3}', style: pt(11, c: SC.grey))),
+                Expanded(child: Text(tr.verifiedPurchaseViaCleer('${r.$3}'), style: pt(11, c: SC.grey))),
               ]),
             ]),
           ),
       ]);
 
   Widget _about() => Column(children: [
-        _card(child: Text('New and UK-used phones and laptops, tested before dispatch. Every device comes with its IMEI on the listing and a 7-day swap if it isn’t as described.', style: pt(13, c: SC.text, h: 1.55))),
+        _card(child: Text(tr.newAndUkUsedPhonesAnd, style: pt(13, c: SC.text, h: 1.55))),
         _card(
           margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           padding: EdgeInsets.zero,

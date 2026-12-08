@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cleer_admin/l10n/tr.dart';
 
 const registrationStages = {
   'CONTACT_PENDING': 'Contact verification pending',
@@ -96,7 +97,7 @@ class CustomersPage extends HookConsumerWidget {
                     stage.value = null;
                     reset();
                   },
-                  child: const Text('Clear search and filter'),
+                  child: Text(tr.clearSearchAndFilter),
                 ),
             ],
           ),
@@ -164,7 +165,7 @@ class CustomersPage extends HookConsumerWidget {
                                   0,
                                   cursors.value.length - 1,
                                 ),
-                          label: const Text('Previous'),
+                          label: Text(tr.previous),
                         ),
                         TextButton.icon(
                           icon: const Icon(Icons.chevron_right, size: 18),
@@ -175,7 +176,7 @@ class CustomersPage extends HookConsumerWidget {
                                   ...cursors.value,
                                   data['nextCursor'] as String,
                                 ],
-                          label: const Text('Next'),
+                          label: Text(tr.next),
                         ),
                         IconButton(
                           tooltip: 'Refresh customers',
@@ -277,12 +278,12 @@ Future<String?> _caseSubject(BuildContext context) async {
   final result = await showDialog<String>(
     context: context,
     builder: (d) => AlertDialog(
-      title: const Text('Create customer support case'),
+      title: Text(tr.createCustomerSupportCase),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'Creates an in-app case. No message is sent automatically.',
+          Text(
+            tr.createsAnInAppCaseNo,
           ),
           TextField(
             controller: controller,
@@ -294,14 +295,14 @@ Future<String?> _caseSubject(BuildContext context) async {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(d),
-          child: const Text('Cancel'),
+          child: Text(tr.cancel),
         ),
         FilledButton(
           onPressed: () {
             final v = controller.text.trim();
             if (v.length >= 3) Navigator.pop(d, v);
           },
-          child: const Text('Create case'),
+          child: Text(tr.createCase),
         ),
       ],
     ),

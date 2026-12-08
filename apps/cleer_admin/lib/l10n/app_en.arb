@@ -905,5 +905,246 @@
   "liveDealRecord": "Live deal record",
   "liveDealRecordSubtitle": "Money, evidence and decisions for this deal",
   "eventLog": "Event log",
-  "partiesHeading": "Parties"
+  "partiesHeading": "Parties",
+  "signedInAs": "Signed in as",
+  "openSeller": "Open seller",
+  "writeOff": "Write off",
+  "somePeoplePayAndCancelQuickly": "Some people pay and cancel quickly to move money through Cleer. Be careful when the cancel came fast, they never chatted, the accounts are new or both use the same device. An agreed cancellation keeps the 2% fee.",
+  "showMore": "Show {p0} more",
+  "@showMore": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "allDeals": "All deals",
+  "openThis": "Open this {p0}",
+  "@openThis": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "theBuyerGetsBackWhatThey": "The buyer gets back what they paid, less the 2% payment fee and any delivery money already used. Nothing is charged to the seller later.",
+  "isThisTheSamePerson": "Is this the same person?",
+  "theBanksNameForThePayout": "The bank’s name for the payout account did not match the seller’s verified name. Banks often join words, drop a hyphen or shorten a middle name. Compare the two names.",
+  "differentPersonDoNotAcceptAsk": "Different person: do not accept. Ask the seller to add a bank account in their own name, then use “Pay a different bank account” below.",
+  "backToAllDisputes": "Back to all disputes",
+  "raisedByTheOn": "Raised by the {p0} on {p1}{p2}",
+  "@raisedByTheOn": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "openTheDeal": "Open the deal",
+  "location": "Location {p0}, {p1}",
+  "@location": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "changeName": "Change name",
+  "nameNow": "Name now: {p0}",
+  "@nameNow": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "openCustomer": "Open customer",
+  "unlock": "Unlock",
+  "hiddenChooseShowHiddenDetailsTo": "Hidden. Choose “Show hidden details” to see it.",
+  "notConfirmedAs18OrOver": "Not confirmed as 18 or over, so this cannot be approved.",
+  "noneSent": "None sent",
+  "close": "Close",
+  "confirmItsMe": "Confirm it’s me",
+  "endNow": "End now",
+  "forLabel": "For ",
+  "sendRequest": "Send request",
+  "addTheNetworkYouAreOn": "Add the network you are on now ({p0})",
+  "@addTheNetworkYouAreOn": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "sendForApproval": "Send for approval",
+  "enterBothIds": "Enter both IDs.",
+  "sendLinkForApproval": "Send link for approval",
+  "addADay": "Add a day",
+  "addADayCouriersAreNot": "Add a day couriers are not moving",
+  "deliveryDeadlinesWillStopCountingOn": "Delivery deadlines will stop counting on this day.",
+  "wholeCountry": "Whole country",
+  "recordACourierCharge": "Record a courier charge",
+  "useTheCouriersBillTheAmount": "Use the courier’s bill. The amount is charged to the person you choose, never to Cleer.",
+  "whoPays": "Who pays",
+  "allDeliveries": "All deliveries",
+  "closeTheCourierBooking": "Close the courier booking",
+  "notYet": "Not yet",
+  "noCostStaysPaid": "No, cost stays paid",
+  "yesRefundedInFull": "Yes, refunded in full",
+  "clearSearchAndFilter": "Clear search and filter",
+  "previous": "Previous",
+  "next": "Next",
+  "createCustomerSupportCase": "Create customer support case",
+  "createsAnInAppCaseNo": "Creates an in-app case. No message is sent automatically.",
+  "createCase": "Create case",
+  "updated": "Updated {p0}",
+  "@updated": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "noAgreementsWereCreatedInThis": "No agreements were created in this period.",
+  "inviteSomeone": "Invite someone",
+  "backToEveryone": "Back to everyone",
+  "shiftHours": "Shift hours",
+  "change": "Change",
+  "theLargestSingleRefundThisPerson": "The largest single refund this person can issue.",
+  "theKindsOfWorkThisPerson": "The kinds of work this person takes. Tap to add or remove.",
+  "id": "ID {p0}",
+  "@id": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "raised": "Raised {p0}",
+  "@raised": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "howWasThisResolved": "How was this resolved?",
+  "accountControls": "Account controls",
+  "openDeal": "Open deal",
+  "scoreIt": "Score it",
+  "createSupportCase": "Create support case",
+  "suspendAccount": "Suspend account",
+  "accountRiskControls": "Account & risk controls",
+  "signInWorksIdVerificationIs": "Sign-in works, ID verification is not blocked and no delivery has a problem.",
+  "yourRoleCanSeeThisBut": "Your role can see this but not change it.",
+  "aVerifiedEmailDoesNotVerify": "A verified email does not verify the phone, and a profile does not mean ID verification is done.",
+  "theyHaveNotTriedYet": "They have not tried yet.",
+  "noDeliveriesOnTheirDeals": "No deliveries on their deals.",
+  "noUpdateForOver2Days": "No update for over 2 days",
+  "lifetime": "Lifetime {p0}{p1}",
+  "@lifetime": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "noDealsYet": "No deals yet.",
+  "noneYet": "None yet: {p0}.",
+  "@noneYet": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "noInAppSupportCases": "No in-app support cases.",
+  "nothingRecordedYet": "Nothing recorded yet.",
+  "onlyRecordedEventsAreShownPast": "Only recorded events are shown. Past OTP attempts, browsing and WhatsApp history from the phone app are not imported.",
+  "checked": "Checked {p0}",
+  "@checked": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "refresh": "Refresh",
+  "addADeliveryNote": "Add a delivery note",
+  "backToTheInbox": "Back to the inbox",
+  "details": "Details",
+  "avasNoteForYou": "Ava’s note for you",
+  "suspend83f3f": "Suspend {p0}?",
+  "@suspend83f3f": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "whyAreYouSuspending": "Why are you suspending {p0}?",
+  "@whyAreYouSuspending": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "back": "Back",
+  "nextConfirmItsYou": "Next: confirm it’s you",
+  "confirmItsYou": "Confirm it’s you",
+  "suspendingAnAccountIsASerious": "Suspending an account is a serious step, so we check it is really you.",
+  "basedOnRecordsReadAt": "Based on {p0} records read at {p1}.",
+  "@basedOnRecordsReadAt": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "avasSuggestion": "Ava’s suggestion: {p0}",
+  "@avasSuggestion": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "evidenceThatIsMissing": "Evidence that is missing",
+  "recordsAvaUsed": "Records Ava used: {p0}",
+  "@recordsAvaUsed": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "recordWhatHappened": "Record what happened",
+  "afterAWarningIsClosedSay": "After a warning is closed, say whether it turned out to be fraud. A second reviewer then checks your answer. This is used later to improve the rules. It never blocks an account or moves money.",
+  "toAgreeOrDisagreeWithThe": "To agree or disagree with the answer above, write your reason in the explanation box, then press the button above. To replace it, fill in everything and press “Save answer”.",
+  "couldNotTell": "Could not tell",
+  "notFraud": "Not fraud",
+  "saveAnswer": "Save answer",
+  "carryOut": "Carry out",
+  "theFileIsReady": "The file is ready",
+  "thisLinkIsShownOnceIf": "This link is shown once. If you lose it, or it has stopped working, press “Prepare the export” again on the customer’s case under “Problems to fix” to get a new one.",
+  "copyLink": "Copy link",
+  "linkCopied": "Link copied.",
+  "closeCourierBookingExplained": "Do this after you have cancelled it with the courier. Did the courier give back the full price?\n\nYes: the delivery money is held again for another way to deliver.\nNo: the courier cost stays paid by whoever paid it. Cleer pays nothing either way.",
+  "extraPermissionsExplained": "A role already comes with its own permissions. Tap one here to give it on top of the role, tap it again to take it away, and once more to let it follow the role again. A tick means given, a crossed circle means taken away, no mark means it follows the role. Each change needs a second admin."
 }

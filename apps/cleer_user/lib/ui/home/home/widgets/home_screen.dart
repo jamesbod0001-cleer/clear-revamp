@@ -429,7 +429,7 @@ class _NoActivity extends StatelessWidget {
           const Gap(4),
           Text(tr.noActivityYet, style: context.typo.bodyMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
           const Gap(4),
-          Text('Your first transaction will show up here.',
+          Text(tr.yourFirstTransactionWillShowUpHere,
               textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(fontSize: 12, height: 1.3, color: AppColors.grey600)),
         ]),
       );

@@ -125,7 +125,7 @@ extension _RealStore on StoreProtoState {
         child: Row(children: [
           const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 20, color: SC.green),
           const SizedBox(width: 10),
-          Expanded(child: Text('Pay through Cleer. The seller only gets paid after you confirm delivery.', style: pt(12, c: SC.greenText, h: 1.4))),
+          Expanded(child: Text(tr.payThroughCleerTheSellerOnly, style: pt(12, c: SC.greenText, h: 1.4))),
         ]),
       ),
       if (owner) _realWeek(s, funnel),
@@ -167,13 +167,13 @@ extension _RealStore on StoreProtoState {
     final go = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Boost ${l.title}'),
+        title: Text(tr.boost('${l.title}')),
         content: Text(enough
             ? 'Show it first in Find a product for $days days, marked Sponsored, to buyers already searching for it. ${naira(price)} comes from your Cleer rewards balance (${naira(balance)}).'
             : 'A boost costs ${naira(price)} from your Cleer rewards balance. You have ${naira(balance)}. Earn more by referring friends.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(enough ? 'Not now' : 'OK')),
-          if (enough) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.pop(c, true), child: Text('Pay ${naira(price)}')),
+          if (enough) FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () => Navigator.pop(c, true), child: Text(tr.pay('${naira(price)}'))),
         ],
       ),
     );
@@ -248,8 +248,8 @@ extension _RealStore on StoreProtoState {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Column(children: [
         Row(children: [
-          Expanded(child: Text('Last 30 days', style: pt(13, w: w6, c: SC.ink))),
-          if (s.isLive) GestureDetector(onTap: () => _act('setStatus', {'status': 'PAUSED'}, 'Storefront paused'), child: Text('Pause shop', style: pt(11, w: w6, c: AppColors.brandDeep))),
+          Expanded(child: Text(tr.growLast30Days, style: pt(13, w: w6, c: SC.ink))),
+          if (s.isLive) GestureDetector(onTap: () => _act('setStatus', {'status': 'PAUSED'}, 'Storefront paused'), child: Text(tr.pauseShop, style: pt(11, w: w6, c: AppColors.brandDeep))),
         ]),
         const SizedBox(height: 8),
         Row(children: [
@@ -313,9 +313,9 @@ extension _RealStore on StoreProtoState {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Container(width: 44, height: 44, decoration: const BoxDecoration(color: SC.blueBg, shape: BoxShape.circle), child: const Center(child: PhosphorIcon(PhosphorIconsBold.plus, size: 22, color: SC.blue))),
             const SizedBox(height: 6),
-            Text('Add product', style: pt(13, w: w6, c: AppColors.brandDeep)),
+            Text(tr.addProduct, style: pt(13, w: w6, c: AppColors.brandDeep)),
             const SizedBox(height: 6),
-            Text('Buyers pay through Cleer', style: pt(11, c: SC.grey)),
+            Text(tr.buyersPayThroughCleer, style: pt(11, c: SC.grey)),
           ]),
         ),
       if (owner && s.listings.where((l) => l.active && l.category == 'physical_goods' && !l.isBundle && l.bookingStartsAt == null && l.preOrderDeliveryDate == null).length >= 2)
@@ -377,8 +377,8 @@ extension _RealStore on StoreProtoState {
               ]),
             ),
           ),
-        if (s.listings.isEmpty && !owner) Padding(padding: const EdgeInsets.all(20), child: Text('No products yet.', textAlign: TextAlign.center, style: pt(13, c: SC.grey))),
-        if (shown.isEmpty && s.listings.isNotEmpty) Padding(padding: const EdgeInsets.all(20), child: Text('No products match “${query.text}”.', textAlign: TextAlign.center, style: pt(13, c: SC.grey))),
+        if (s.listings.isEmpty && !owner) Padding(padding: const EdgeInsets.all(20), child: Text(tr.noProductsYet, textAlign: TextAlign.center, style: pt(13, c: SC.grey))),
+        if (shown.isEmpty && s.listings.isNotEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(tr.noProductsMatch('${query.text}'), textAlign: TextAlign.center, style: pt(13, c: SC.grey))),
       ]),
     );
   }
@@ -405,8 +405,8 @@ extension _RealStore on StoreProtoState {
               title: Text(l.title),
               content: Text(tr.bundleIncludes(BundleView.of(l, s.listings)?.includes ?? '')),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(c), child: const Text('Keep')),
-                TextButton(onPressed: () { Navigator.pop(c); _act('deleteListing', {'id': l.id}, 'Bundle removed'); }, child: const Text('Remove bundle')),
+                TextButton(onPressed: () => Navigator.pop(c), child: Text(tr.keep)),
+                TextButton(onPressed: () { Navigator.pop(c); _act('deleteListing', {'id': l.id}, 'Bundle removed'); }, child: Text(tr.removeBundle)),
               ],
             ),
           )
@@ -460,11 +460,11 @@ extension _RealStore on StoreProtoState {
                     Text('${l.soldCount} sold', style: pt(10, c: SC.grey)),
                     const Spacer(),
                     if (l.boostedUntil != null && l.boostedUntil!.isAfter(now))
-                      Text('Boosted', style: pt(10, w: w6, c: SC.green))
+                      Text(tr.boostedPill, style: pt(10, w: w6, c: SC.green))
                     else if (l.active && !oos && s.isLive)
-                      GestureDetector(onTap: () => _boost(l), child: Text('Boost', style: pt(10, w: w6, c: SC.green))),
+                      GestureDetector(onTap: () => _boost(l), child: Text(tr.boostAction, style: pt(10, w: w6, c: SC.green))),
                     const SizedBox(width: 10),
-                    Text('Edit', style: pt(10, w: w6, c: AppColors.brandDeep)),
+                    Text(tr.edit, style: pt(10, w: w6, c: AppColors.brandDeep)),
                   ]),
                 ] else ...[
                   const SizedBox(height: 8),
@@ -480,7 +480,7 @@ extension _RealStore on StoreProtoState {
 
   Widget _realReviews(SellerProfile p) {
     if (p.reviewCount == 0) {
-      return _card(child: Text('No reviews yet. Buyers can rate the shop after a completed deal.', textAlign: TextAlign.center, style: pt(13, c: SC.grey, h: 1.45)));
+      return _card(child: Text(tr.noReviewsYetBuyersCanRate, textAlign: TextAlign.center, style: pt(13, c: SC.grey, h: 1.45)));
     }
     return Column(children: [
       _card(

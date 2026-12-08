@@ -99,9 +99,9 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                           const Gap(12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              const Text('Not a Cleer seller', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.error)),
+                              Text(tr.notACleerSeller, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.error)),
                               const Gap(2),
-                              Text('No shop on Cleer has this link (@$handle). Don’t pay anyone who sent it to you.', style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800)),
+                              Text(tr.noShopOnCleerHasThis('$handle'), style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800)),
                             ]),
                           ),
                         ]),

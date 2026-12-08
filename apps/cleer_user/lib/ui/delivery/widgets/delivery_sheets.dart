@@ -915,10 +915,10 @@ class OverseasTrackingDialog extends HookWidget {
             DropdownButtonFormField<String>(
               initialValue: carrier.value,
               decoration: InputDecoration(labelText: tr.courier),
-              items: const [
-                DropdownMenuItem(value: 'DHL', child: Text('DHL')),
-                DropdownMenuItem(value: 'UPS', child: Text('UPS')),
-                DropdownMenuItem(value: 'FedEx', child: Text('FedEx')),
+              items: [
+                DropdownMenuItem(value: 'DHL', child: Text(tr.dhl)),
+                DropdownMenuItem(value: 'UPS', child: Text(tr.ups)),
+                DropdownMenuItem(value: 'FedEx', child: Text(tr.fedex)),
               ],
               onChanged: busy.value ? null : (value) => carrier.value = value!,
             ),

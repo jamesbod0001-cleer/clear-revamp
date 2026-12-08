@@ -92,11 +92,11 @@ class RiskPage extends HookConsumerWidget {
                     Pill(_urgency(e['severity']), tone: toneFor('${e['severity']}')),
                     KitTable.cell(when(e['createdAt']), muted: true),
                     Wrap(spacing: 6, runSpacing: 4, alignment: MediaQuery.sizeOf(context).width < 760 ? WrapAlignment.start : WrapAlignment.end, children: [
-                      if (e['userId'] != null) OutlinedButton(onPressed: () => context.go('/risk/user/${e['userId']}'), child: const Text('Account controls')),
-                      if (e['agreementId'] != null) OutlinedButton(onPressed: () => context.go('/transactions/${e['agreementId']}'), child: const Text('Open deal')),
+                      if (e['userId'] != null) OutlinedButton(onPressed: () => context.go('/risk/user/${e['userId']}'), child: Text(tr.accountControls)),
+                      if (e['agreementId'] != null) OutlinedButton(onPressed: () => context.go('/transactions/${e['agreementId']}'), child: Text(tr.openDeal)),
                       if (canManage) Tooltip(
                         message: 'Give this warning points so the team knows how soon to look at it. It does not block anyone.',
-                        child: TextButton(onPressed: () async { if (await runAdminAction(context, ref, 'risk.assess', {'exceptionId': e['id']}, sensitive: true)) ref.invalidate(viewProvider(vk('riskAssessments'))); }, child: const Text('Score it')),
+                        child: TextButton(onPressed: () async { if (await runAdminAction(context, ref, 'risk.assess', {'exceptionId': e['id']}, sensitive: true)) ref.invalidate(viewProvider(vk('riskAssessments'))); }, child: Text(tr.scoreIt)),
                       ),
                     ]),
                   ]),

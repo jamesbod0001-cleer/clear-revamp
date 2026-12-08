@@ -190,7 +190,7 @@ class _NonDeliveryDays extends ConsumerWidget {
       icon: Icons.event_busy_outlined,
       title: 'Days couriers are not moving (${days.length})',
       help: 'Public holidays, sit-at-home days, elections, curfews and strikes. On these days the delivery clock stops: a buyer cannot cancel for late delivery, and money is not released automatically, because of a day nothing could move.',
-      trailing: FilledButton.icon(onPressed: add, icon: const Icon(Icons.add, size: 16), label: const Text('Add a day')),
+      trailing: FilledButton.icon(onPressed: add, icon: const Icon(Icons.add, size: 16), label: Text(tr.addADay)),
       child: KitTable(
         columns: const ['Day', 'Where', 'Why', ''],
         flex: const [4, 3, 6, 2],
@@ -210,7 +210,7 @@ class _NonDeliveryDays extends ConsumerWidget {
                   onPressed: () async {
                     if (await runAdminAction(context, ref, 'nonDeliveryDay.remove', {'id': d['id']}, sensitive: true, confirmText: 'Remove ${_day(d['date'])}? Delivery clocks will count that day again.')) refresh();
                   },
-                  child: const Text('Remove'),
+                  child: Text(tr.remove),
                 ),
               ),
             ]),
@@ -231,9 +231,9 @@ class _AddDayDialog extends HookWidget {
     final ready = date.value != null && why.text.trim().isNotEmpty;
     String iso(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
     return AlertDialog(
-      title: const Text('Add a day couriers are not moving'),
+      title: Text(tr.addADayCouriersAreNot),
       content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Delivery deadlines will stop counting on this day.', style: TextStyle(fontSize: 13, color: kitMuted)),
+        Text(tr.deliveryDeadlinesWillStopCountingOn, style: TextStyle(fontSize: 13, color: kitMuted)),
         const SizedBox(height: 14),
         OutlinedButton.icon(
           icon: const Icon(Icons.calendar_today_outlined, size: 16),
@@ -249,7 +249,7 @@ class _AddDayDialog extends HookWidget {
           initialValue: where.value,
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'Where', border: OutlineInputBorder()),
-          items: [const DropdownMenuItem(value: '*', child: Text('Whole country')), for (final s in _states) DropdownMenuItem(value: s, child: Text(s))],
+          items: [DropdownMenuItem(value: '*', child: Text(tr.wholeCountry)), for (final s in _states) DropdownMenuItem(value: s, child: Text(s))],
           onChanged: (v) => where.value = v ?? '*',
         ),
         const SizedBox(height: 12),
@@ -257,7 +257,7 @@ class _AddDayDialog extends HookWidget {
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
-        FilledButton(onPressed: ready ? () => Navigator.pop(context, {'date': iso(date.value!), 'state': where.value, 'note': why.text.trim()}) : null, child: const Text('Continue')),
+        FilledButton(onPressed: ready ? () => Navigator.pop(context, {'date': iso(date.value!), 'state': where.value, 'note': why.text.trim()}) : null, child: Text(tr.continue2e026)),
       ],
     );
   }
@@ -288,9 +288,9 @@ class _ChargeDialog extends HookWidget {
     final value = double.tryParse(amount.text.replaceAll(',', ''));
     final ready = value != null && value > 0 && RegExp(r'^[A-Za-z0-9_-]{3,60}$').hasMatch(ref.text.trim());
     return AlertDialog(
-      title: const Text('Record a courier charge'),
+      title: Text(tr.recordACourierCharge),
       content: SizedBox(width: 460, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Use the courier’s bill. The amount is charged to the person you choose, never to Cleer.', style: TextStyle(fontSize: 13, color: kitMuted)),
+        Text(tr.useTheCouriersBillTheAmount, style: TextStyle(fontSize: 13, color: kitMuted)),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
           initialValue: kind.value,
@@ -304,7 +304,7 @@ class _ChargeDialog extends HookWidget {
         const SizedBox(height: 12),
         TextField(controller: ref, decoration: const InputDecoration(labelText: 'Courier’s bill or waybill number', helperText: 'Letters, numbers and dashes. Stops the same bill being recorded twice.', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        const Text('Who pays', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kitInk)),
+        Text(tr.whoPays, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kitInk)),
         const SizedBox(height: 6),
         KitSwitch<String>(options: const {'SELLER': 'Seller', 'BUYER': 'Buyer'}, value: payer.value, onChanged: (v) => payer.value = v),
         const SizedBox(height: 8),
@@ -314,7 +314,7 @@ class _ChargeDialog extends HookWidget {
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
-        FilledButton(onPressed: ready ? () => Navigator.pop(context, {'kind': kind.value, 'amount': value, 'ref': ref.text.trim(), 'payer': payer.value}) : null, child: const Text('Continue')),
+        FilledButton(onPressed: ready ? () => Navigator.pop(context, {'kind': kind.value, 'amount': value, 'ref': ref.text.trim(), 'payer': payer.value}) : null, child: Text(tr.continue2e026)),
       ],
     );
   }
@@ -357,7 +357,7 @@ class ShipmentDetailPage extends HookConsumerWidget {
           },
           label: Text(reveal.value ? 'Hide phone number' : 'Show full phone number'),
         ),
-        OutlinedButton.icon(onPressed: () => context.go('/deliveries'), icon: const Icon(Icons.arrow_back, size: 16), label: const Text('All deliveries')),
+        OutlinedButton.icon(onPressed: () => context.go('/deliveries'), icon: const Icon(Icons.arrow_back, size: 16), label: Text(tr.allDeliveries)),
       ],
       child: AdminView(view: 'shipment', params: {'id': id, 'reveal': reveal.value, if (revealReason.value != null) 'reason': revealReason.value}, builder: (context, d, refresh) {
         final sh = Map<String, dynamic>.from(d['shipment']);
@@ -390,13 +390,12 @@ class ShipmentDetailPage extends HookConsumerWidget {
         // A courier booking the seller could not cancel in the app, closed after staff have settled it with the courier.
         Future<void> closeBooking() async {
           final refunded = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-            title: const Text('Close the courier booking'),
-            content: const Text('Do this after you have cancelled it with the courier. Did the courier give back the full price?\n\n'
-                'Yes: the delivery money is held again for another way to deliver.\nNo: the courier cost stays paid by whoever paid it. Cleer pays nothing either way.'),
+            title: Text(tr.closeTheCourierBooking),
+            content: Text(tr.closeCourierBookingExplained),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c), child: const Text('Not yet')),
-              OutlinedButton(onPressed: () => Navigator.pop(c, false), child: const Text('No, cost stays paid')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Yes, refunded in full')),
+              TextButton(onPressed: () => Navigator.pop(c), child: Text(tr.notYet)),
+              OutlinedButton(onPressed: () => Navigator.pop(c, false), child: Text(tr.noCostStaysPaid)),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr.yesRefundedInFull)),
             ],
           ));
           if (refunded == null || !context.mounted) return;

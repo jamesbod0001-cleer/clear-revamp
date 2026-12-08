@@ -184,7 +184,7 @@ class SupportThreadPage extends HookConsumerWidget {
         TextButton.icon(
           onPressed: () => context.go('/support'),
           icon: const Icon(Icons.arrow_back, size: 18),
-          label: const Text('Back to the inbox'),
+          label: Text(tr.backToTheInbox),
         ),
       ],
       child: AdminView(
@@ -285,7 +285,7 @@ class SupportThreadPage extends HookConsumerWidget {
                         Text(customerWaiting ? 'Waiting ${_ago(lastActivity)}' : 'Last activity ${_ago(lastActivity)} ago', style: const TextStyle(fontSize: 12.5, color: kitMuted)),
                     ]),
                   ])),
-                  if (onDetails != null) TextButton.icon(onPressed: onDetails, icon: const Icon(Icons.info_outline, size: 18), label: const Text('Details')),
+                  if (onDetails != null) TextButton.icon(onPressed: onDetails, icon: const Icon(Icons.info_outline, size: 18), label: Text(tr.details)),
                 ]),
               );
 
@@ -441,7 +441,7 @@ class SupportThreadPage extends HookConsumerWidget {
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(color: AppColors.blueWash, borderRadius: BorderRadius.circular(8)),
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                const Text('Ava’s note for you', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kitMuted)),
+                                Text(tr.avasNoteForYou, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kitMuted)),
                                 const SizedBox(height: 2),
                                 Text(t['handoffSummary'] as String, style: const TextStyle(fontSize: 13.5, color: kitInk, height: 1.35)),
                               ]),

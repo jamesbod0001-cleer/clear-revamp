@@ -185,7 +185,7 @@ class VerifyLinkScreen extends HookConsumerWidget {
             child: ListTile(
               leading: const PhosphorIcon(PhosphorIconsFill.shieldWarning),
               title: Text(tr.scamShieldTitle),
-              subtitle: const Text('Check a person, spot fake alerts, see what protects you'),
+              subtitle: Text(tr.checkAPersonSpotFakeAlerts),
               trailing: const Icon(Icons.chevron_right),
               // The full Scam Shield is for signed-in people; a visitor gets the free checker, which needs no account.
               onTap: () => (ref.read(authUseCaseProvider).value?.isAuthenticated ?? false)

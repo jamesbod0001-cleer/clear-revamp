@@ -194,7 +194,7 @@ class BusinessToolsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Business tools',
+                  tr.businessToolsTitle,
                   style: pt(26, w: w6, c: PC.navy, ls: -.02),
                 ),
                 const SizedBox(height: 16),

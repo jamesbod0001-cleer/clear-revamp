@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 /// "Your requests" on Find a product: which shops from Google the buyer asked about an item, from their own WhatsApp
 /// or phone, and what each answered. Cleer never messages a shop and cannot see the replies, so the buyer records
@@ -138,7 +139,7 @@ Future<bool> openWhatsAppTo(BuildContext context, String? phone, String text) as
   if (context.mounted) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Message copied. Paste it into WhatsApp or a text message.')));
+      ..showSnackBar(SnackBar(content: Text(tr.messageCopiedPasteItIntoWhatsapp)));
   }
   return false;
 }
@@ -217,9 +218,9 @@ class YourRequestsSection extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Your requests', style: _t(15, w: FontWeight.w600)),
+        Text(tr.yourRequests, style: _t(15, w: FontWeight.w600)),
         const SizedBox(height: 2),
-        Text('Shops you asked. Tap what each one answered.', style: _t(12, c: _grey, h: 1.4)),
+        Text(tr.shopsYouAskedTapWhatEach, style: _t(12, c: _grey, h: 1.4)),
         const SizedBox(height: 10),
         for (final r in requests) _RequestCard(request: r, onAskAnother: onAskAnother),
       ]),
@@ -252,7 +253,7 @@ class _RequestCard extends ConsumerWidget {
         if (r.wanted && r.offers.isEmpty && r.shops.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
-            child: Text('Also posted to ${r.sellersTold} Cleer shop${r.sellersTold == 1 ? '' : 's'} near you. Offers show here.', style: _t(12, c: _grey, h: 1.4)),
+            child: Text(tr.alsoPostedToCleerShopNear('${r.sellersTold}', '${r.sellersTold == 1 ? '' : 's'}'), style: _t(12, c: _grey, h: 1.4)),
           ),
         if (!r.wanted)
           Padding(
@@ -260,7 +261,7 @@ class _RequestCard extends ConsumerWidget {
             child: OutlinedButton.icon(
               onPressed: () => showPostWantedSheet(context, ref, item: r.item, area: r.area, state: parentCity(r.area ?? '')),
               icon: const PhosphorIcon(PhosphorIconsBold.megaphone, size: 16),
-              label: const Text('Also ask Cleer shops near you'),
+              label: Text(tr.alsoAskCleerShopsNearYou),
             ),
           ),
         const Divider(height: 1, color: AppColors.surfaceSoft),
@@ -353,7 +354,7 @@ class _ShopRow extends ConsumerWidget {
           ]),
         if (slow && s.agreementId == null) ...[
           const SizedBox(height: 6),
-          Text('No reply for a while? Call, send a reminder, or ask another shop.', style: _t(11, c: _grey, h: 1.4)),
+          Text(tr.noReplyForAWhileCall, style: _t(11, c: _grey, h: 1.4)),
         ],
       ]),
     );
@@ -368,7 +369,7 @@ Future<void> _call(BuildContext context, String phone) async {
   }
   await Clipboard.setData(ClipboardData(text: phone));
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Number copied: $phone')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.numberCopied('$phone'))));
   }
 }
 
@@ -466,12 +467,12 @@ class _OfferRow extends HookConsumerWidget {
         if (o.note != null && o.note!.isNotEmpty) ...[const SizedBox(height: 4), Text('“${o.note}”', style: _t(12, c: AppColors.grey800, h: 1.4))],
         const SizedBox(height: 8),
         if (o.state == 'ACCEPTED' && o.agreementId != null)
-          FilledButton(onPressed: () => AgreementDetailsRoute(id: o.agreementId!).push(context), child: const Text('Open the deal and pay'))
+          FilledButton(onPressed: () => AgreementDetailsRoute(id: o.agreementId!).push(context), child: Text(tr.openTheDealAndPay))
         else
           Wrap(spacing: 6, runSpacing: 6, children: [
             FilledButton(onPressed: busy.value ? null : take, child: Text(busy.value ? 'Making the deal…' : 'Take offer · pay through Cleer')),
-            if (o.handle != null) OutlinedButton(onPressed: () => PublicStorefrontRoute(handle: o.handle!).push(context), child: const Text('View shop')),
-            TextButton(onPressed: noThanks, style: TextButton.styleFrom(foregroundColor: AppColors.grey700), child: const Text('No thanks')),
+            if (o.handle != null) OutlinedButton(onPressed: () => PublicStorefrontRoute(handle: o.handle!).push(context), child: Text(tr.viewShop)),
+            TextButton(onPressed: noThanks, style: TextButton.styleFrom(foregroundColor: AppColors.grey700), child: Text(tr.noThanks)),
           ]),
       ]),
     );
@@ -534,10 +535,9 @@ class _WantedSheet extends HookConsumerWidget {
       padding: EdgeInsets.fromLTRB(16, 18, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Ask Cleer shops near you', style: _t(17, w: FontWeight.w600)),
+          Text(tr.askCleerShopsNearYou, style: _t(17, w: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text('Verified Cleer shops${(area ?? '').isNotEmpty ? ' in $area' : ''} see what you want and send their price. '
-              'If you take an offer, your money is held safely until you receive it. Your phone number is not shared.',
+          Text((area ?? '').isNotEmpty ? tr.requestsVerifiedShopsInAreaSeeIt(area!) : tr.requestsVerifiedShopsSeeIt,
               style: _t(13, c: AppColors.grey700, h: 1.4)),
           const SizedBox(height: 14),
           TextField(controller: what, maxLength: 100, decoration: const InputDecoration(labelText: 'What you want')),
@@ -550,7 +550,7 @@ class _WantedSheet extends HookConsumerWidget {
           ),
           if ((area ?? '').isEmpty && (state ?? '').isEmpty) ...[
             const SizedBox(height: 8),
-            Text('Search with your area first, so we know which shops to ask.', style: _t(12, c: AppColors.amberText)),
+            Text(tr.searchWithYourAreaFirstSo, style: _t(12, c: AppColors.amberText)),
           ],
           if (error.value != null) ...[const SizedBox(height: 8), Text(error.value!, style: _t(13, c: AppColors.error))],
           const SizedBox(height: 12),
