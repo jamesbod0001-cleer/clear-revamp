@@ -23,6 +23,16 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ## Done
 
+- **First deal: the step-by-step guide, "First deal done", and Home for returning users** (design `1796766848-cad0`):
+  - *The guide* (`lib/ui/first_deal/first_deal_guide_screen.dart`): the five steps, "You are here", who holds the money, and Cleer Support. Opened from one row on the deal page that shows only on someone's first deal (the oldest open deal of someone who has finished none; `lib/domain/policies/first_deal.dart`). The row is on the Pay-4-Deal board. By decision there is no named person and no reply time: the card says "Cleer Support is here for this deal" and opens the support chat. There is no video, so "How to check at the door" opens the three checks for that kind of item.
+  - *Words*: a paid goods deal uses the deal page's own "what happens now" words. A rider delivery adds "check it before you give your code"; a courier has no code and does not mention one.
+  - *Abroad*: a buyer whose number is outside Nigeria is offered "add someone you trust to check it for you" (the trusted-person page), and once they have one the guide names that person. A parcel leaving Nigeria says it takes longer and that import duty is paid to the carrier, never through a link in a message.
+  - *First deal done* (`lib/ui/first_deal/first_deal_done_screen.dart`): opens once when a first deal is released, instead of the rating card (it has its own Rate row). The trust score is the person's own, or no number if it can't be read. The invite line is the real reward from `CleerRules.referralReward` and `referralFriendDiscount`, not a fee-free deal. "Buy from … again" shows only for a shop order that can be ordered today. The guide's "What happens when it's done" opens the same page in the future tense with nothing to tap.
+  - *Home* (`lib/ui/home/home/widgets/home_returning.dart`): under the summary card, for anyone who is not new: the next level with its perks as the Levels page lists them (the design's perks are examples), "Buy again", and "Coming up" (the next two dated things on open deals, in the phone's own time). Each shows only when it has something to say.
+  - *Buy again backend*: growth action `buyAgain` (`amplify/functions/shared/reorder.ts`). The app names its newest finished purchases; the server returns the shop orders that can be bought today, one per listing. `RULES.comeBack.buyAgainCandidates` (12) and `buyAgainShown` (3), mirrored in `CleerRules`.
+  - Not built: dated suggestions on "Coming up" for real accounts (birthdays, usual visits) need data that does not exist yet; the preview shows one.
+  - Tests: `test/first_deal_rest_test.dart`, `amplify/functions/shared/reorder.test.ts`.
+
 - **First deal: how it works, welcome, what is covered, what are you doing** (design `1796762494-ca24`; `lib/ui/first_deal/first_deal_screens.dart`):
   - *How it works*: the hold strip, the four steps, and rows to the guarantee, where the money is, fees and deadlines, the first-deal welcome and Cleer in numbers. Home's "How it works" opens it.
   - *First deal welcome*: three steps and "Your first deal is covered". Opened from a card on Home for someone with no deals yet, and from How it works. The design opens it straight after sign-up; the app goes to Home first, where the card is the first thing under the quick actions.
@@ -30,7 +40,6 @@ By that count: 74 screens are in code, 85 partly, 127 new.
   - *What are you doing?*: item (asks buying or selling), service, made to order, party or event, job in stages, buying from abroad, someone else receives. Each opens the existing set-up for that kind of deal. "Tell Ava" opens Support.
   - *Cleer in numbers* was already built with real totals and no reviews (`trust_more_screens.dart`), as decided.
   - Abroad: "Buying from abroad" and "Someone else will receive it" (a deal with the receiver in Nigeria) are both on the list; nothing on these pages assumes a Nigerian number.
-  - Still to build in this group: the guided deal page for a first deal (with "Ask Cleer Support", no named person), "First deal done" (with the real invite reward), and Home's additions for returning users.
   - Tests: `test/first_deal_test.dart`.
 - **ID from day one, the shared-phone second check, the duplicate account page and number recovery** (design `1796753757-2ba7`, then `1796758649-d735`):
   - *ID from day one*: in production a phone-only account can transact nothing until its ID is verified. The `testing` branch and sandboxes keep the ₦50,000 allowance, and can rehearse the production rule with `ID_REQUIRED_FROM_DAY_ONE=true` (`shared/business-env.ts`, `shared/limits.ts`). The app reads the allowance from the server and never quotes one itself; with none it says “Verify your ID to start” on Home, Profile, the limit sheet and Verify ID. Sign-up is unchanged (phone, code, password, done); the first thing Home asks for is the ID. Design: the limit sheet, the NIN ladder and the abroad notice now show the production wording.
@@ -129,11 +138,11 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 | First-1-Welcome | First deal · welcome | In code | `first_deal/first_deal_screens.dart` |
 | Home | Home | In code | `home/home/widgets/quick_actions_section.dart` |
 | How-It-Works | How Cleer works | In code | `first_deal/first_deal_screens.dart` |
-| Back-1-Home | Come back · what Home adds | New | — |
+| Back-1-Home | Come back · what Home adds | In code | `home/home/widgets/home_returning.dart` |
 | Deal-Kind | Start · what kind of deal | In code | `first_deal/first_deal_screens.dart` |
-| First-2-Guide | First deal · guided step by step | Partly in code | — |
+| First-2-Guide | First deal · guided step by step | In code | `first_deal/first_deal_guide_screen.dart` |
 | First-3-Covered | First deal · what is covered | In code | `first_deal/first_deal_screens.dart` |
-| First-4-Done | First deal · done | New | — |
+| First-4-Done | First deal · done | In code | `first_deal/first_deal_done_screen.dart` |
 
 ### 2 · Buyer journey
 

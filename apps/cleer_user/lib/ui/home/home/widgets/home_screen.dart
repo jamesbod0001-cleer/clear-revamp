@@ -15,6 +15,7 @@ import 'package:cleer/ui/core/widgets/app_offline_banner.dart';
 import 'package:cleer/ui/home/home/view_model/notification_permission_view_model.dart';
 import 'package:cleer/ui/home/home/widgets/activity_bell_button.dart';
 import 'package:cleer/ui/home/home/widgets/escrow_summary_card.dart';
+import 'package:cleer/ui/home/home/widgets/home_returning.dart';
 import 'package:cleer/domain/services/home_privacy.dart';
 import 'package:cleer/ui/home/home/widgets/needs_action_copy.dart';
 import 'package:cleer/ui/home/home/widgets/notification_permission_bottom_sheet.dart';
@@ -176,6 +177,14 @@ class HomeScreen extends HookConsumerWidget {
                         onLevelTap: () => LevelsRoute().push(context),
                       ),
                       const Gap(20),
+                      // For someone who has used Cleer before: the next level, shop orders to repeat, and what is
+                      // coming up. Each shows only when it has something to say.
+                      if (!isNewUser && !isLoading) ...[
+                        HomeLevelProgress(current: currentLevel, completed: completed),
+                        const HomeBuyAgain(),
+                        const HomeComingUp(),
+                        const Gap(8),
+                      ],
                       if (needsAction.isNotEmpty) ...[
                         _SectionTitle(
                           title: tr.needsYourActionTitle,

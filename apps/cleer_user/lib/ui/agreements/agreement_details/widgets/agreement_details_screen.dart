@@ -5,6 +5,8 @@ import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealC
 import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart' show DecidedDisputeLink;
 import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/deal_money_strip.dart';
+import 'package:cleer/ui/first_deal/first_deal_done_screen.dart';
+import 'package:cleer/ui/first_deal/first_deal_guide_screen.dart';
 import 'package:cleer/ui/payment_problems/payment_problem_screens.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/release_funds_bottom_sheet.dart';
@@ -631,6 +633,8 @@ class _V5AgreementActions extends ConsumerWidget {
     final rating = agreement.status == AgreementStatus.released ? ref.watch(completedDealRatingProvider(id)).value : null;
     // No padding of its own: the page puts the gap above this block, and only when it shows something.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // First-2-Guide: on someone's first deal, one row that opens the step-by-step guide.
+        FirstDealGuideEntry(agreement: agreement),
         // A made-to-order deal: the buyer sees the terms agreed before paying; the seller gets the order's own screen.
         if (agreement.orderTerms != null && !ended) ...[OrderDealEntry(agreement: agreement, isBuyer: isBuyer), Gap(Dimens.spacing.sp12)],
         // The bank refused the seller's payout: why, and when Cleer tries again (Edge-Payout-Failed).
@@ -685,7 +689,9 @@ class _V5AgreementActions extends ConsumerWidget {
           ),
         // Back-2-Reorder: the buyer of a finished shop order can order the same thing again.
         if (isBuyer && agreement.status == AgreementStatus.released) ReorderEntry(agreementId: id),
-        if (rating?['available'] == true) RatePrompt(agreement: agreement),
+        // First-4-Done: a first deal opens "First deal done" once (it has its own Rate row). Any other finished deal
+        // opens the rating card by itself the first time.
+        FirstDealDonePrompt(agreement: agreement, otherwise: rating?['available'] == true ? RatePrompt(agreement: agreement) : null),
         if (rating?['receivedStars'] case final int stars)
           Text(tr.dealReceivedRating(stars)),
         if (rating?['available'] == true || rating?['editable'] == true)

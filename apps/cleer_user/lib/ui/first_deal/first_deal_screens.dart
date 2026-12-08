@@ -126,7 +126,7 @@ class HowItWorksScreen extends StatelessWidget {
                 const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
                 _LinkRow(key: const Key('how-fees'), icon: PhosphorIconsDuotone.receipt, title: tr.trustFeesDeadlines, subtitle: tr.firstFeesSub, onTap: () => const FeesDeadlinesRoute().push(context)),
                 const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
-                _LinkRow(key: const Key('how-first-deal'), icon: PhosphorIconsDuotone.handshake, title: tr.firstStepByStep, subtitle: tr.firstStepByStepSub, onTap: () => _open(context, const FirstDealWelcomeScreen())),
+                _LinkRow(key: const Key('how-first-deal'), icon: PhosphorIconsDuotone.listChecks, title: tr.firstStepByStep, subtitle: tr.firstStepByStepSub, onTap: () => _open(context, const FirstDealWelcomeScreen())),
                 const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
                 _LinkRow(key: const Key('how-numbers'), icon: PhosphorIconsDuotone.chartBar, title: tr.trustNumbers, subtitle: tr.profileNumbersSub, onTap: () => _open(context, const CleerNumbersScreen())),
               ],
@@ -146,7 +146,7 @@ class FirstDealCard extends StatelessWidget {
         padding: EdgeInsets.zero,
         child: _LinkRow(
           key: const Key('home-first-deal'),
-          icon: PhosphorIconsDuotone.handshake,
+          icon: PhosphorIconsDuotone.listChecks,
           title: tr.firstStepByStep,
           subtitle: tr.firstStepByStepSub,
           onTap: () => _open(context, FirstDealWelcomeScreen(firstName: firstName)),

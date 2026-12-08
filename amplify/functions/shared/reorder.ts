@@ -1,7 +1,7 @@
 import { fail } from './auth.utils';
 import { DELIVERY_METHODS } from './nearby-storefronts';
 import { publicSeller } from './public-seller';
-import { itemAmountOf } from './rules';
+import { RULES, itemAmountOf } from './rules';
 
 /**
  * Back-2-Reorder: for a buyer's finished shop order, the same listing as it is today, so they can order it again.
@@ -36,4 +36,26 @@ export async function reorderInfo(client: any, sub: string, p: any, now = Date.n
     delivery: Array.isArray(listing.deliveryMethods) ? DELIVERY_METHODS.filter(m => listing.deliveryMethods.includes(m)) : [],
     pickup: shop.offerPickup === true, courierReady: shop.courierReady === true,
   };
+}
+
+/**
+ * Back-1-Home "Buy again": of the finished deals the app names (newest first), the shop orders that can be ordered
+ * again today, one per listing, in the same order. A deal that isn't the caller's, isn't a released shop order, or
+ * whose listing can't be ordered right now is left out, so Home only offers what a tap can really buy.
+ */
+export async function buyAgain(client: any, sub: string, p: any, now = Date.now()) {
+  const { buyAgainCandidates, buyAgainShown } = RULES.comeBack;
+  const ids = [...new Set((Array.isArray(p?.agreementIds) ? p.agreementIds : []).filter((x: unknown) => typeof x === 'string'))].slice(0, buyAgainCandidates) as string[];
+  const items: any[] = [];
+  const listings = new Set<string>();
+  for (const agreementId of ids) {
+    if (items.length >= buyAgainShown) break;
+    let r: any;
+    try { r = await reorderInfo(client, sub, { agreementId }, now); }
+    catch (e: any) { if (e?.name === 'NOT_FOUND') continue; throw e; }
+    if (!r.reorderable || !r.available || listings.has(r.listingId)) continue;
+    listings.add(r.listingId);
+    items.push({ agreementId, ...r });
+  }
+  return { items };
 }
