@@ -42,6 +42,7 @@ import { createActivityRecord } from '../shared/activity.utils';
 import { v6Action } from './v6-actions';
 import { PAY_CODE_ACTIONS, payCodeAction, startPayCode } from '../shared/pay-code-actions';
 import { SELLER_CASH_ACTIONS, sellerCashAction } from '../shared/seller-cash-actions';
+import { BRING_ACTIONS, bringAction } from '../shared/bring-buyers';
 import { payCodeAmountAllowed, payCodeBand, payCodeMaxPerBuyer, payCodeOpen } from '../shared/pay-code-guard';
 import { linkChannel } from '../shared/link-sales';
 
@@ -333,6 +334,11 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
     case 'retryPayout':
     case 'earlyPayoutStatus':
       return out(await sellerCashAction(client, me, sub, event.arguments.action as (typeof SELLER_CASH_ACTIONS)[number], p, now));
+    case 'bringStatus':
+    case 'bringCustomers':
+    case 'bringTell':
+    case 'bringNudge':
+      return out(await bringAction(client, me, sub, event.arguments.action as (typeof BRING_ACTIONS)[number], p, now));
     case 'setPaymentLinkActive': {
       const { data: l } = await client.models.PaymentLink.get({ id: p.id });
       if (!l || l.ownerId !== sub) fail('NOT_FOUND');

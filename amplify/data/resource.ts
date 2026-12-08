@@ -38,7 +38,7 @@ import { backfillMoneyStatus } from "../functions/backfill-money-status/resource
 // v1–v4
 import { Rating } from "./models/rating";
 import { Referral } from "./models/referral";
-import { RetainerReminder, PaymentLink, PhotoMark, ReferralWithdrawal, WalletWaitlist } from "./models/payment-link";
+import { RetainerReminder, PaymentLink, PhotoMark, BringInvite, ReferralWithdrawal, WalletWaitlist } from "./models/payment-link";
 import { SupportThread, SupportMessage } from "./models/support";
 import { LinkEvent } from "./models/agreement.link-security";
 import { CashbackCredit, Promo, ExitSurvey, ScamReport } from "./models/growth";
@@ -80,7 +80,7 @@ const schema = a.schema({
   User, Agreement, ServiceKind, PayoutDestination, Milestone, Transaction, Photo, StatusHistory, TrustEvent, Activity, NotificationDelivery,
   Payout, Refund, Dispute, DisputeEvidence, DisputeMessage,
   UserPreview, AgreementPreview, MilestonePreview, DeliveryDetails, PhysicalDeliveryContext,
-  Rating, Referral, PaymentLink, PhotoMark, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,
+  Rating, Referral, PaymentLink, PhotoMark, BringInvite, RetainerReminder, ReferralWithdrawal, WalletWaitlist, SupportThread, SupportMessage, LinkEvent, Promo, ExitSurvey, ScamReport,
   IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerification, BusinessVerification, VolumeLedger, AccountLimit, IdentityResult, BusinessLookup,
   HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay,
   Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, BusinessExpense,

@@ -301,6 +301,7 @@ class PublicStorefrontRoute extends GoRouteData with $PublicStorefrontRoute {
         handle: handle,
         fromBadge: state.uri.queryParameters['from'] == 'badge',
         listingId: state.uri.queryParameters['listing'],
+        bringToken: state.uri.queryParameters['b'],
       );
 }
 

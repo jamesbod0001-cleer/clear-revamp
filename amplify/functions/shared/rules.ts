@@ -69,6 +69,8 @@ export const RULES = {
   },
   // Early payout: part of a delivered deal paid when the courier Cleer booked scans pickup. Example figures.
   earlyPayout: { minTrust: 80, share: 0.5, cleanDisputeDays: 90, maxOutstanding: { DEFAULT: 500_000, GOLD: 1_000_000, PLATINUM: 2_000_000 } },
+  // Seller rewards for bringing buyers (Bring-1..4). Example figures; the fee-free reward is not granted yet.
+  bringBuyers: { firstSaleFreeSales: 1, milestoneBuyers: 10, milestoneFreeSales: 10, newBuyerWindowDays: 30, tellPerDay: 30, tellAgainDays: 30, resultsDays: 30 },
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
   guarantee: { capPerDeal: 2_000_000 },
   diaspora: { bankCheckAmount: 50 },

@@ -39,12 +39,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Route: PublicStorefrontRoute (/s/:handle) — public, like /a/:shortCode. "Buy safely" creates an escrow agreement.
 class PublicStorefrontScreen extends HookConsumerWidget {
-  const PublicStorefrontScreen({super.key, required this.handle, this.fromBadge = false, this.listingId});
+  const PublicStorefrontScreen({super.key, required this.handle, this.fromBadge = false, this.listingId, this.bringToken});
   final String handle;
   final bool fromBadge;
 
   /// From "Buy with escrow" in Find a product: that listing is shown first.
   final String? listingId;
+
+  /// From a seller's own WhatsApp message (Bring-2): lets the seller see that this customer opened the shop.
+  final String? bringToken;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,9 +62,9 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         // The seller looking at their own shop is not a store view.
         final ownShop = ref.exists(userProfileProvider) && ref.read(userProfileProvider).value?.id == shop.ownerId;
         unawaited(Future<void>(() async {
-          for (final kind in [if (!ownShop) 'storeView', if (fromBadge) 'badgeVisit']) {
+          for (final kind in [if (!ownShop) 'storeView', if (fromBadge) 'badgeVisit', if (!ownShop && bringToken != null) 'bringOpened']) {
             try {
-              await runPublic(repository, kind, {'handle': handle});
+              await runPublic(repository, kind, {'handle': handle, if (kind == 'bringOpened') 'token': bringToken});
             } catch (_) {
               // Analytics must not interrupt a shop visit.
             }
@@ -69,7 +72,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         }));
       }
       return null;
-    }, [fromBadge, handle, async.value?.isLive]);
+    }, [fromBadge, handle, bringToken, async.value?.isLive]);
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(

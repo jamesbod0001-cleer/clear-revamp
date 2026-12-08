@@ -59,6 +59,20 @@ export const PhotoMark = a.model({
   createdAt: a.datetime(),
 }).identifier(['id']).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])]).disableOperations(['subscriptions']);
 
+// A seller told one of their past customers about Cleer from their own WhatsApp (Bring-2). Server-written only:
+// Cleer never sends the message and keeps no phone number. The token goes on the shop link so an open is counted.
+export const BringInvite = a.model({
+  sellerId: a.id().required(),
+  buyerId: a.id().required(),
+  firstName: a.string(),
+  token: a.string().required(),
+  sentAt: a.datetime().required(),
+  openedAt: a.datetime(),
+  nudgedAt: a.datetime(),
+}).authorization(allow => [allow.groups(['SUPER_ADMIN']).to(['read'])])
+  .secondaryIndexes(index => [index('sellerId').sortKeys(['sentAt']).queryField('bringInvitesBySeller'), index('token').queryField('bringInviteByToken')])
+  .disableOperations(['subscriptions']);
+
 export const ReferralWithdrawal = a.model({
   userId: a.id().required(),
   amount: a.float().required(),

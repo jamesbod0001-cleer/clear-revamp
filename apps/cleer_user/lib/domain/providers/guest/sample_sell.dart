@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/bring/bring_provider.dart';
 import 'package:cleer/domain/providers/payment_link/pay_code_provider.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/domain/providers/seller_cash/seller_cash_provider.dart';
@@ -77,5 +78,23 @@ abstract final class SampleSell {
   static final payoutFailure = PayoutFailure(
     failed: true, amount: 450000, reason: 'Account restricted', failedAt: _now.subtract(const Duration(minutes: 40)),
     nextTryAt: _now.add(const Duration(hours: 2)), code: '7KQ2M', bankName: 'Zenith Bank', last4: '7730', payoutName: 'TUNDE ADEYEMI',
+  );
+
+  /// Bring-1..4: the sample seller's shop, customers and the results of one round of messages.
+  static const bringHandle = 'tunde';
+  static final bringCustomers = <BringCustomer>[
+    BringCustomer(id: 'c1', firstName: 'Amaka', orders: 3, lastAt: _now.subtract(const Duration(days: 9))),
+    BringCustomer(id: 'c2', firstName: 'Tobi', orders: 1, lastAt: _now.subtract(const Duration(days: 34))),
+    BringCustomer(id: 'c3', firstName: 'Ngozi', kind: BringCustomerKind.started, lastAt: _now.subtract(const Duration(days: 20))),
+    BringCustomer(id: 'c4', firstName: 'Kemi', orders: 2, lastAt: _now.subtract(const Duration(days: 60)), toldAt: _now.subtract(const Duration(days: 2)), canTell: false),
+  ];
+  static final bringStatus = BringStatus(
+    newBuyers: 7, milestone: 10, toward: 7, toNext: 3, feeFreeEarned: 7, told: 12, opened: 9, paid: 4,
+    results: [
+      BringResult(id: 'b1', firstName: 'Amaka', state: BringState.paid, amount: 22500, agreementId: 'guest-deal', newBuyer: true, sentAt: _now.subtract(const Duration(days: 3))),
+      BringResult(id: 'b2', firstName: 'Tobi', state: BringState.paid, amount: 15000, agreementId: 'guest-deal', sentAt: _now.subtract(const Duration(days: 3))),
+      BringResult(id: 'b3', firstName: 'Ngozi', state: BringState.opened, canNudge: true, sentAt: _now.subtract(const Duration(days: 2))),
+      BringResult(id: 'b4', firstName: 'Kemi', state: BringState.sent, canNudge: true, sentAt: _now.subtract(const Duration(days: 2))),
+    ],
   );
 }

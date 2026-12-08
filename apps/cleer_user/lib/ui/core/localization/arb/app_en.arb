@@ -9953,5 +9953,203 @@
   "sellPayoutTrying": "We’ll keep trying automatically. You can also move it to another account.",
   "sellPayoutWaitingForYou": "Waiting for you",
   "sellPayoutYourBank": "your bank",
-  "sellPaidHubSub": "When and how money reaches you"
+  "sellPaidHubSub": "When and how money reaches you",
+  "sellBringAdverts": "Add Pay via Cleer to my adverts",
+  "sellBringAdvertsSub": "Website, pictures and videos",
+  "sellBringClear": "Clear",
+  "sellBringCustomers": "Customers",
+  "sellBringDone": "Done",
+  "sellBringEarnAgain": "They buy from you again",
+  "sellBringEarnAgainValue": "Counts toward your level",
+  "sellBringEarnFirst": "Each new buyer’s first payment",
+  "sellBringEarnFirstValue": "{count, plural, =1{1 fee-free sale} other{{count} fee-free sales}}",
+  "@sellBringEarnFirstValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringEarnMilestone": "Every {count} new buyers",
+  "@sellBringEarnMilestone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringEarnMilestoneValue": "{count} fee-free sales + a Top seller ribbon",
+  "@sellBringEarnMilestoneValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringEarnTitle": "What you earn",
+  "sellBringFair": "A buyer counts once they complete a deal, not when they sign up. That keeps it fair and stops fake sign-ups.",
+  "sellBringGuestNoSend": "In Look around nothing is sent. Sign up to tell your customers.",
+  "sellBringLinkAdded": "Your shop link is added to the end for each customer.",
+  "sellBringMessage": "Hello! It’s {store}. You can now order and pay me safely with Cleer. Your money is held safely until you get what you paid for. Tap to see my prices:",
+  "@sellBringMessage": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringNeverMessages": "Cleer never messages your customers itself and doesn’t keep your contact list. Send to people who know you: bulk messages to strangers get numbers blocked.",
+  "sellBringNewBuyer": "New buyer",
+  "sellBringNewBuyers": "New buyers who paid through your links",
+  "sellBringNext": "{count, plural, =1{1 more and your next {free} sales have no Cleer fee} other{{count} more and your next {free} sales have no Cleer fee}}",
+  "@sellBringNext": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "free": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringNoCustomers": "Your customers show here once someone has bought from you or started an order.",
+  "sellBringNoResults": "Nobody told yet. Tell your customers and you’ll see here who opened your shop and who paid.",
+  "sellBringNoWhatsApp": "We couldn’t open WhatsApp on this phone.",
+  "sellBringNotYet": "Rewards aren’t switched on yet. Buyers you bring now are counted, and the fee-free sales will be added when rewards start.",
+  "sellBringNothingToSend": "Everyone you picked was told in the last 30 days.",
+  "sellBringNudge": "Nudge",
+  "sellBringNudgeMessage": "Hello again! It’s {store}. Just checking you saw my shop on Cleer:",
+  "@sellBringNudgeMessage": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringNudgeOnce": "A nudge can be sent once. We never let a seller message the same person again and again.",
+  "sellBringOpenWhatsApp": "Open WhatsApp",
+  "sellBringOpened": "opened",
+  "sellBringOpenedWhatsApp": "Opened",
+  "sellBringOrderedOnce": "Ordered once",
+  "sellBringOrderedTimes": "Ordered {count} times",
+  "@sellBringOrderedTimes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringPaid": "paid",
+  "sellBringPaySafely": "Pay safely with Cleer",
+  "sellBringPickSomeone": "Pick who to tell",
+  "sellBringPoster": "Print my shop poster",
+  "sellBringPosterSub": "Scan to pay, for walk-in customers",
+  "sellBringPreviewFrom": "Chat with {store} · WhatsApp",
+  "@sellBringPreviewFrom": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringPreviewSub": "A WhatsApp message from you, with your shop’s card.",
+  "sellBringPreviewTitle": "What your customer gets",
+  "sellBringPreviewWhy": "It comes from someone they already know, which is why they open it.",
+  "sellBringResultsSub": "Which customers opened it, and who paid",
+  "sellBringResultsTitle": "Who came",
+  "sellBringReturning": "Returning",
+  "sellBringRowNewSub": "New to Cleer · counts for your reward",
+  "sellBringRowOpened": "{name} opened your shop",
+  "@sellBringRowOpened": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringRowOpenedSub": "Hasn’t ordered yet",
+  "sellBringRowPaid": "{name} paid {amount}",
+  "@sellBringRowPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringRowReturningSub": "Already on Cleer",
+  "sellBringRowSent": "{name} hasn’t opened it",
+  "@sellBringRowSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringSeeWhatTheyGet": "See what they get",
+  "sellBringSelectAll": "Select all",
+  "sellBringSendHeading": "{count, plural, =1{1 message ready} other{{count} messages ready}}",
+  "@sellBringSendHeading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringSendSub": "Tap each name, then pick that person in WhatsApp. Each message has its own link, so you can see who opened it.",
+  "sellBringSendTitle": "Send on WhatsApp",
+  "sellBringSendTo": "{count, plural, =1{Send to 1 customer on WhatsApp} other{Send to {count} customers on WhatsApp}}",
+  "@sellBringSendTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringStartedOrder": "Started an order, didn’t pay",
+  "sellBringSub": "Tell the people who already buy from you that they can pay you safely with Cleer. New buyers who pay through your links count toward rewards.",
+  "sellBringTellHeadingSub": "Pick who to tell. It goes from your own WhatsApp, in your name.",
+  "sellBringTellSub": "One message to the people who already buy from you",
+  "sellBringTellTitle": "Tell my customers",
+  "sellBringTitle": "Bring your customers",
+  "sellBringTold": "told",
+  "sellBringToldDaysAgo": "{days, plural, =0{Told today} =1{Told yesterday} other{Told {days} days ago}}",
+  "@sellBringToldDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringToward": "{toward} of {milestone} new buyers",
+  "@sellBringToward": {
+    "placeholders": {
+      "toward": {
+        "type": "int"
+      },
+      "milestone": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringTowardFree": "Toward {count} fee-free sales",
+  "@sellBringTowardFree": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellBringTrustLine": "Trust {score} · pay safely with Cleer",
+  "@sellBringTrustLine": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringYourMessage": "Your message",
+  "sellBringHubSub": "Rewards for new buyers"
 }

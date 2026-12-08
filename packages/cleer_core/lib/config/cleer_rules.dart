@@ -154,6 +154,13 @@ abstract final class CleerRules {
   /// The most an open-amount payment link takes from one buyer (growth-action MAX_OPEN_LINK_AMOUNT).
   static const int openLinkMaxAmount = 500000;
 
+  // Seller rewards for bringing buyers (rules.ts RULES.bringBuyers). Example figures.
+  static const int bringFirstSaleFreeSales = 1;
+  static const int bringMilestoneBuyers = 10;
+  static const int bringMilestoneFreeSales = 10;
+  static const int bringNewBuyerWindowDays = 30;
+  static const int bringTellAgainDays = 30;
+
   // Early payout at courier pickup (rules.ts RULES.earlyPayout). Example figures.
   static const int earlyPayoutMinTrust = 80;
   static const double earlyPayoutShare = 0.5;

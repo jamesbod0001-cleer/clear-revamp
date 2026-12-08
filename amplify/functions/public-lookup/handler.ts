@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { normalizePayCode, payCodeOpen, stateAfterReport, validPayCode } from '../shared/pay-code-guard';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
+import { bringOpened } from '../shared/bring-buyers';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/public-lookup';
 import type { Schema } from '../../data/resource';
@@ -116,6 +117,9 @@ export const handler = async (event: any): Promise<string | undefined> => {
       }
       return JSON.stringify({ recorded: false });
     }
+    // A customer opened a seller's shop from the seller's own WhatsApp message (Bring-4 results).
+    case 'bringOpened':
+      return JSON.stringify(await bringOpened(client, p.handle, p.token, new Date().toISOString()));
     case 'voiceSearch': {
       const { text, unsure } = await hearSpeech(p.audio, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null });
       if (text.length >= 2 && (VOICE_EXPECT as readonly string[]).includes(p.expect)) return JSON.stringify(spokenAnswer(text, unsure, p.expect));
