@@ -52,9 +52,7 @@ class _RequestCodeStep extends HookConsumerWidget {
         crossAxisAlignment: .start,
         children: [
           Text(
-            isEmailMode
-                ? l10n.forgotPasswordSubtitleEmail
-                : l10n.forgotPasswordSubtitlePhone,
+            l10n.forgotPasswordIntro,
             style: context.typo.bodyMedium.copyWith(
               fontWeight: AppFontWeights.regular,
               color: context.color.grey600,
@@ -189,7 +187,19 @@ class _RequestCodeStep extends HookConsumerWidget {
                   }
                 : null,
             child: Text(
-              state.isLoading ? l10n.recoveryRequestingCode : l10n.requestCode,
+              state.isLoading ? l10n.recoveryRequestingCode : l10n.sendCode,
+            ),
+          ),
+          Gap(Dimens.spacing.sp8),
+          SizedBox(
+            height: 48,
+            child: TextButton(
+              key: const Key('forgot-back-to-log-in'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.brand),
+              onPressed: state.isLoading
+                  ? null
+                  : () => Navigator.of(context).maybePop(),
+              child: Text(l10n.backToLogIn),
             ),
           ),
           Gap(context.isMobile ? Dimens.spacing.sp20 : Dimens.spacing.sp32),

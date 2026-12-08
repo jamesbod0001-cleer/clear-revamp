@@ -23,6 +23,12 @@ abstract final class AppColors {
   static const Color onHeroLine = Color(0x8CFFFFFF);
   static const Color onHeroFaint = Color(0x33FFFFFF);
   static const Color onHeroDisabled = Color(0x73FFFFFF);
+  // Opening screen: deep navy wash with two faint rings, as in the app icon.
+  static const Color splashTop = Color(0xFF0A1684);
+  static const Color splashBottom = Color(0xFF050B63);
+  static const Color splashRing = Color(0x1262AFFF);
+  static const Color onSplashSoft = Color(0xCCFFFFFF);
+  static const Color onSplashFaint = Color(0x99FFFFFF);
   /// The soft shadow under a hero card.
   static const Color heroShadow = Color(0x331D4ED8);
   static const LinearGradient heroGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [heroTop, heroBottom]);

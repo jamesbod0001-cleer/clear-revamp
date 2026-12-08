@@ -265,6 +265,15 @@ class VerifyPhoneNumberScreen extends HookConsumerWidget {
                               child: OtpHelpRow(
                                 requiresSmsConsent:
                                     details.deliveryMedium == 'SMS',
+                                lateCodeDestination:
+                                    details.deliveryMedium == 'SMS'
+                                    ? details.destination
+                                    : null,
+                                showDndNote: details.username.startsWith(
+                                  CleerRules.nigeriaDialCode,
+                                ),
+                                onChangeNumber: () =>
+                                    Navigator.of(context).maybePop(),
                                 onResendSms: () async {
                                   await viewmodel.resendCode(details.username);
                                   if (!context.mounted) return;

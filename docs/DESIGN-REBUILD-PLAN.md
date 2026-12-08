@@ -23,7 +23,16 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ## Done
 
-- **Home** (`home_screen.dart`, `escrow_summary_card.dart`, `quick_actions_section.dart`): the hero now shows only what the user paid that is still held, with the number of deals; money held for them as a seller has its own strip; open deals by stage; limit used beside the level; “Needs your action” sits above “Start a transaction”; smaller transaction cards. Logic in `domain/policies/home_deal_summary.dart`, tests in `test/home_deal_summary_test.dart`. Written without a Flutter toolchain: CI on the pull request is its first real check.
+- **Home** (`home_screen.dart`, `escrow_summary_card.dart`, `quick_actions_section.dart`): the hero now shows only what the user paid that is still held, with the number of deals; money held for them as a seller has its own strip; open deals by stage; limit used beside the level; “Needs your action” sits above “Start a transaction”; smaller transaction cards. Logic in `domain/policies/home_deal_summary.dart`, tests in `test/home_deal_summary_test.dart`. Passes the pull request's checks.
+- **Getting started, first slice** (design version `1796709749-a6ef`):
+  - *Opening screen* (`splash_screen.dart`): navy wash with two rings, the app tile, name, promise and “Payments by Flutterwave”. The spinner and the failed-start state stay, because the app needs them.
+  - *Where your money is* (`trust_screens.dart`): the hold card, then the four steps under “What happens to it”. Fees & deadlines is opened from Profile only.
+  - *Code screen* (`otp_help_row.dart`): wait on the left, WhatsApp on the right, “Code not arriving?” underneath.
+  - *Code not arriving* (`code_not_arriving_screen.dart`, new): text again once the wait is over, WhatsApp, the DND note for Nigerian numbers (shortcode and keyword in `CleerRules`), the never-share note, change number.
+  - *Forgot password*, *Add your email*, *Selfie did not match*: the design's wording, notes and second buttons.
+  - Tests in `test/getting_started_test.dart`.
+  - Left out until the backend exists, because the screen would promise something the app does not do: the voice-call code (“Call me and read it out”), the network name beside the number, and “payouts pause for 24 hours after a password reset”.
+  - Kept from the code where the design is thinner: the phone/email switch and country picker on Forgot password, and the reason-specific messages for a failed selfie.
 
 ## Screen by screen
 

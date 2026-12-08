@@ -947,7 +947,7 @@
   "wellLetYouKnowWhenItMatters": "We’ll let you know when it matters",
   "noSpamJustImportantUpdatesAboutYourAgreementsPaymentsDeliveriesAndDisputes": "No spam. Just important updates about your deals, payments, deliveries, and disputes.",
   "enableNotifications": "Enable Notifications",
-  "skipForNow": "Skip for Now",
+  "skipForNow": "Skip for now",
   "reportAnIssueWithThisAgreement": "Report a problem with this deal",
   "weWillPauseTheReleaseOfFundsWhileWeReviewWhatHappenedYouWillBeAskedToExplainTheIssueAndUploadAndyPhotosOrEvidenceThatCanHelpUsResolveItFairly": "We'll pause the release of money while we review what happened.\n\nYou'll be asked to explain the issue and upload any photos or evidence that can help us resolve it fairly.",
   "yourClientHasBeenNotifiedThatTheServiceIsCompleteAndCanNowReleasePayment": "The buyer has been notified that the service is complete and can now release payment.",
@@ -4970,7 +4970,7 @@
   "profileBusinessToolsLocked": "Stock, customers, bookings and books for your shop.",
   "trustWhereMoneyIs": "Where your money is",
   "trustMoneyHeldBy": "Held safely through Flutterwave",
-  "trustMoneyHeldByBody": "When you pay on Cleer, the payment is collected by Flutterwave, our payment partner, and held for that deal. The seller can see it is secured but cannot receive it until release.",
+  "trustMoneyHeldByBody": "When you pay on Cleer, the payment is collected by Flutterwave, our payment partner, and held until the deal is done.",
   "trustMoneyStep1": "Locked when you pay",
   "trustMoneyStep1Body": "The money is tied to one deal and its reference. It is not sent to the seller.",
   "trustMoneyStep2": "Both sides can see it",
@@ -9161,5 +9161,56 @@
         "type": "String"
       }
     }
-  }
+  },
+  "splashTagline": "Payment held safely until delivery",
+  "splashPaymentsBy": "Payments by Flutterwave",
+  "trustMoneyWhatHappens": "What happens to it",
+  "otpCodeNotArriving": "Code not arriving?",
+  "otpLateTitle": "Didn’t get the code?",
+  "otpLateBody": "Texts can be slow on some networks. Pick another way: the newest code is the one that works.",
+  "otpLateTextAgain": "Text me again",
+  "otpLateWait": "{destination} · wait {time}",
+  "@otpLateWait": {
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLateWhatsApp": "Send it on WhatsApp",
+  "otpLateSameNumber": "To the same number",
+  "otpLateDnd": "Do Not Disturb (DND) can block our texts. Text {keyword} to {shortcode} on your line to let them through, or use WhatsApp.",
+  "@otpLateDnd": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      },
+      "shortcode": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLateDndNoWhatsApp": "Do Not Disturb (DND) can block our texts. Text {keyword} to {shortcode} on your line to let them through.",
+  "@otpLateDndNoWhatsApp": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      },
+      "shortcode": {
+        "type": "String"
+      }
+    }
+  },
+  "otpLateNeverShare": "Never share this code. Cleer staff will not ask for it.",
+  "otpLateChangeNumber": "Change phone number",
+  "forgotPasswordIntro": "Enter the phone number or email on your account. We’ll send a 6-digit code to reset it.",
+  "emailAddWhy": "We send receipts and statements there, and it’s a second way back into your account if you lose your number.",
+  "emailAddPrivacy": "We never show your email to the other person in a deal.",
+  "idSelfieNoMatchTitle": "We couldn’t match your selfie",
+  "idSelfieNoMatchBody": "Can you see your whole face clearly? If the photo is dark, blurry or cropped, tap Try again.",
+  "idNothingChanged": "Nothing changed on your account. Your limit stays the same and money already held is safe.",
+  "otpSentOnWhatsApp": "Sent on WhatsApp"
 }

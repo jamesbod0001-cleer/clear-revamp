@@ -82,11 +82,18 @@ void main() {
         ],
       );
       await tester.pumpAndSettle();
+      // One line covers both ways in, and there is a way back to log in.
+      expect(
+        find.text('Enter the phone number or email on your account. We’ll send a 6-digit code to reset it.'),
+        findsOneWidget,
+      );
+      expect(find.text('Send code'), findsOneWidget);
+      expect(find.text('Back to log in'), findsOneWidget);
       await tester.tap(find.text('Use Email Instead'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'buyer@example.com');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Request Code'));
+      await tester.tap(find.text('Send code'));
       await tester.pump();
       expect(find.text('Requesting code…'), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
@@ -142,7 +149,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, '8012345678');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Request Code'));
+      await tester.tap(find.text('Send code'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
