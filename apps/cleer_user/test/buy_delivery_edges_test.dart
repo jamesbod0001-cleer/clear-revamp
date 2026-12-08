@@ -99,4 +99,22 @@ void main() {
     await tester.scrollUntilVisible(find.byKey(const Key('dispute-money')), 200);
     expect(find.text(tr.buyDecidedToSeller('Bisi', '60')), findsOneWidget);
   });
+
+  testWidgets('a quiet courier: the buyer is told the money stays held, the seller that Cleer is checking', (tester) async {
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.inProgress);
+    final at = DateTime(2026, 12, 9, 11);
+    await pumpScreen(tester, LostParcelScreen(agreement: deal, isBuyer: true, courierName: 'GIG Logistics', quietAt: at));
+    expect(find.text(tr.buyLostBodyBuyer('GIG Logistics', paymentProblemTime(at))), findsOneWidget);
+    expect(find.text(tr.buyLostStrip(naira(450000))), findsOneWidget);
+    expect(find.text(tr.buyLostStep3), findsOneWidget);
+
+    await pumpScreen(tester, LostParcelScreen(agreement: deal, isBuyer: false, courierName: 'GIG Logistics', quietAt: at));
+    expect(find.text(tr.buyLostBodySeller('GIG Logistics', paymentProblemTime(at))), findsOneWidget);
+  });
+
+  testWidgets('the preview shows the quiet-courier banner on the sample deal', (tester) async {
+    final deal = SampleData.ongoingAgreements.firstWhere((a) => a.id == 'a1');
+    await pumpScreen(tester, Scaffold(body: DealCourierQuiet(agreement: deal, isBuyer: true)), overrides: [guestModeProvider.overrideWith(_GuestOn.new)]);
+    expect(find.byKey(const Key('courier-quiet-banner')), findsOneWidget);
+  });
 }

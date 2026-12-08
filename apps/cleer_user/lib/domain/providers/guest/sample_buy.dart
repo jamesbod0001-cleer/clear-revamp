@@ -58,4 +58,7 @@ abstract final class SampleBuy {
             decidedAt: _now.subtract(const Duration(days: 19))),
         _ => null,
       };
+
+  /// On the phone deal (a1) the courier stopped scanning the parcel two days ago.
+  static DateTime? courierQuietAt(String agreementId) => agreementId == 'a1' ? _now.subtract(const Duration(days: 2, hours: 3)) : null;
 }

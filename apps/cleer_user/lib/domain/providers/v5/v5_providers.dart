@@ -109,9 +109,11 @@ class RiderPayment {
 }
 
 class DeliveryState {
-  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false, this.topUp, this.paidDeliveryFee, this.actions, this.courierName, this.agreementStatus, this.sellerPayment, this.sellerPaymentUsed = false, this.sellerPaidTotal = 0, this.buyerAddress, this.deliveryArea, this.bookingPending = false, this.addressHeld, this.pickupCode, this.cancelRequested = false, this.releaseHeld = false, this.shopPickup});
+  const DeliveryState({this.shipment, this.events = const [], this.riderPayment, this.canExtendInspection = false, this.topUp, this.paidDeliveryFee, this.actions, this.courierName, this.agreementStatus, this.sellerPayment, this.sellerPaymentUsed = false, this.sellerPaidTotal = 0, this.buyerAddress, this.deliveryArea, this.bookingPending = false, this.addressHeld, this.pickupCode, this.cancelRequested = false, this.releaseHeld = false, this.shopPickup, this.courierQuietAt});
   /// For shop staff only: the shop's own pickup address, filled in for a rider instead of one saved on their account.
   final String? shopPickup;
+  /// A courier booked through Cleer stopped scanning the parcel: when it last moved. Null while it is moving.
+  final DateTime? courierQuietAt;
   /// The deal's money is held for a check (a dispute, a report, a review): it is not on its way to the seller yet.
   final bool releaseHeld;
   /// A courier booking Cleer could not confirm is being checked by staff: nobody books or sets up anything meanwhile.
@@ -151,7 +153,7 @@ class DeliveryState {
   final List<DeliveryEvent> events;
   final RiderPayment? riderPayment;
   final bool canExtendInspection;
-  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection, topUp: topUp, paidDeliveryFee: paidDeliveryFee, actions: actions, courierName: courierName, agreementStatus: agreementStatus, sellerPayment: sellerPayment, sellerPaymentUsed: sellerPaymentUsed, sellerPaidTotal: sellerPaidTotal, buyerAddress: buyerAddress, deliveryArea: deliveryArea, bookingPending: bookingPending, addressHeld: addressHeld, pickupCode: pickupCode, cancelRequested: cancelRequested, releaseHeld: releaseHeld, shopPickup: shopPickup);
+  DeliveryState copyWith({Shipment? shipment, List<DeliveryEvent>? events}) => DeliveryState(shipment: shipment ?? this.shipment, events: events ?? this.events, riderPayment: riderPayment, canExtendInspection: canExtendInspection, topUp: topUp, paidDeliveryFee: paidDeliveryFee, actions: actions, courierName: courierName, agreementStatus: agreementStatus, sellerPayment: sellerPayment, sellerPaymentUsed: sellerPaymentUsed, sellerPaidTotal: sellerPaidTotal, buyerAddress: buyerAddress, deliveryArea: deliveryArea, bookingPending: bookingPending, addressHeld: addressHeld, pickupCode: pickupCode, cancelRequested: cancelRequested, releaseHeld: releaseHeld, shopPickup: shopPickup, courierQuietAt: courierQuietAt);
 }
 
 @riverpod
@@ -159,7 +161,7 @@ class AgreementDelivery extends _$AgreementDelivery {
   LiveRefreshController? _refresh;
   @override
   Future<DeliveryState> build(String agreementId) async {
-    if (ref.watch(guestModeProvider)) return DeliveryState(shipment: SampleData.shipment(agreementId), events: SampleData.deliveryEvents, actions: SampleData.shipmentBuyerActions, courierName: 'GIG Logistics');
+    if (ref.watch(guestModeProvider)) return DeliveryState(shipment: SampleData.shipment(agreementId), events: SampleData.deliveryEvents, actions: SampleData.shipmentBuyerActions, courierName: 'GIG Logistics', courierQuietAt: SampleBuy.courierQuietAt(agreementId));
     final repo = ref.watch(deliveryRepositoryProvider);
     final initial = await _load(agreementId);
     if (!ref.mounted) return initial;
@@ -195,7 +197,8 @@ class AgreementDelivery extends _$AgreementDelivery {
       pickupCode: m['pickupCode'] as String?,
       cancelRequested: m['cancelRequested'] == true,
       releaseHeld: m['releaseHeld'] == true,
-      shopPickup: m['shopPickup'] as String?);
+      shopPickup: m['shopPickup'] as String?,
+      courierQuietAt: DateTime.tryParse(m['courierQuietAt'] as String? ?? '')?.toLocal());
   }
   Future<Map<String, dynamic>> run(String action, [Map<String, dynamic> payload = const {}]) async {
     final out = (await ref.read(deliveryRepositoryProvider).action(agreementId, action, payload)).getOrThrow();

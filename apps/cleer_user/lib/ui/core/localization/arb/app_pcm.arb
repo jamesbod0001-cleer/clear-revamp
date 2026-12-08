@@ -547,5 +547,20 @@
   "buyComplaintSent": "Complaint don send",
   "buyComplaintSentBody": "Your complaint number na {reference}. Keep am: person for Cleer go reply you for your support chat.",
   "buyComplaintOpenChat": "Open support chat",
-  "buyComplaintTooShort": "Tell us small more: at least 10 letters."
+  "buyComplaintTooShort": "Tell us small more: at least 10 letters.",
+  "buyLostBannerTitle": "No news from the courier",
+  "buyLostBannerBody": "{courier} never scan the parcel since {when}. Cleer dey follow them.",
+  "buyLostHeading": "The courier don quiet about your parcel",
+  "buyLostBodyBuyer": "{courier} never scan am since {when}. You no need do anything: your money still dey hold.",
+  "buyLostBodySeller": "{courier} never scan the parcel since {when}. Cleer dey check with them.",
+  "buyLostStrip": "{amount} still dey hold. E no go release while the parcel dey miss.",
+  "buyLostStep1": "Cleer go follow the courier",
+  "buyLostStep1Body": "You no need to do am.",
+  "buyLostStep2": "If dem find am: delivery go continue",
+  "buyLostStep2Body": "The check time go start when e land.",
+  "buyLostStep3": "If dem no find am: Cleer go step in",
+  "buyLostStep3Body": "Cleer go check the courier record and decide where the money go. E go still dey hold till then.",
+  "buyLostMirror": "The courier never update the tracking. Cleer dey check with them.",
+  "buyLostLastScan": "Last scan",
+  "buyChatWithCleer": "Chat with Cleer"
 }

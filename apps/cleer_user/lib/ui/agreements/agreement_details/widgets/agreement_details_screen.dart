@@ -1,4 +1,4 @@
-import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show LateReportBanner;
+import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealCourierQuiet, LateReportBanner;
 import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart' show DecidedDisputeLink;
 import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/deal_money_strip.dart';
@@ -164,6 +164,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                           if (agreement.id != null && (agreement.senderId ?? agreement.sender?.id) == user?.id)
                             _GapAbove(child: LateReportBanner(agreement: agreement)),
                           if (agreement.id != null) _GapAbove(child: DecidedDisputeLink(agreement: agreement)),
+                          if (agreement.id != null) _GapAbove(child: DealCourierQuiet(agreement: agreement, isBuyer: (agreement.senderId ?? agreement.sender?.id) == user?.id)),
                         ],
                         // Every block under the header sits 16 px below what is above it, and takes no room at all
                         // when it has nothing to show (_GapAbove), so the first visible item is always 16 px down.

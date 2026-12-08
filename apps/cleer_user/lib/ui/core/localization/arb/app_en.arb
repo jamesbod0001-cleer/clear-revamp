@@ -9933,5 +9933,20 @@
   "buyComplaintSent": "Complaint sent",
   "buyComplaintSentBody": "Your complaint number is {reference}. Keep it: a person at Cleer will reply in your support chat.",
   "buyComplaintOpenChat": "Open support chat",
-  "buyComplaintTooShort": "Tell us a little more: at least 10 characters."
+  "buyComplaintTooShort": "Tell us a little more: at least 10 characters.",
+  "buyLostBannerTitle": "No news from the courier",
+  "buyLostBannerBody": "{courier} hasn’t scanned the parcel since {when}. Cleer is chasing them.",
+  "buyLostHeading": "The courier has gone quiet on your parcel",
+  "buyLostBodyBuyer": "{courier} hasn’t scanned it since {when}. You don’t need to do anything: your money stays held.",
+  "buyLostBodySeller": "{courier} hasn’t scanned the parcel since {when}. Cleer is checking with them.",
+  "buyLostStrip": "{amount} stays held. It isn’t released while the parcel is missing.",
+  "buyLostStep1": "Cleer chases the courier",
+  "buyLostStep1Body": "You don’t have to.",
+  "buyLostStep2": "Found: delivery carries on",
+  "buyLostStep2Body": "The check time starts when it arrives.",
+  "buyLostStep3": "Not found: Cleer steps in",
+  "buyLostStep3Body": "Cleer checks the courier’s record and decides where the money goes. It stays held until then.",
+  "buyLostMirror": "The courier hasn’t updated the tracking. Cleer is checking with them.",
+  "buyLostLastScan": "Last scan",
+  "buyChatWithCleer": "Chat with Cleer"
 }

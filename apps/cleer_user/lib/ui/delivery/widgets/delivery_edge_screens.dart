@@ -1,6 +1,7 @@
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_buy.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show agreementDeliveryProvider;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/deal_money_strip.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
@@ -9,7 +10,7 @@ import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_screen.dart' show statusText;
 import 'package:cleer/ui/preview/guest_gate.dart';
-import 'package:cleer/ui/payment_problems/payment_problem_screens.dart' show DealIssuePage, paymentProblemTime;
+import 'package:cleer/ui/payment_problems/payment_problem_screens.dart' show DealIssuePage, PaymentSteps, paymentProblemTime;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
@@ -138,6 +139,83 @@ class LateReportScreen extends ConsumerWidget {
         KitNote(text: tr.buyLateNote, icon: PhosphorIconsFill.chatCircleDots),
         const Gap(12),
         MirrorBox(tr.buyMirror(seller, tr.buyLateMirror)),
+      ],
+    );
+  }
+}
+
+/// "Sat 12 Dec, 2:00 PM" or the same for the last scan: shared by the lost-parcel banner and screen.
+String _when(DateTime t) => paymentProblemTime(t);
+
+/// The courier has stopped scanning a parcel that is on its way (the daily watch flags it after two days). Both sides
+/// are told, and the buyer that the money stays held.
+class CourierQuietBanner extends StatelessWidget {
+  const CourierQuietBanner({super.key, required this.agreement, required this.isBuyer, required this.courierName, required this.quietAt});
+  final Agreement agreement;
+  final bool isBuyer;
+  final String courierName;
+  final DateTime quietAt;
+
+  @override
+  Widget build(BuildContext context) => KitBanner(
+        key: const Key('courier-quiet-banner'),
+        title: tr.buyLostBannerTitle,
+        text: tr.buyLostBannerBody(courierName, _when(quietAt)),
+        tone: KitTone.warn,
+        icon: PhosphorIconsFill.package,
+        action: tr.buyIssueOpen,
+        onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => LostParcelScreen(agreement: agreement, isBuyer: isBuyer, courierName: courierName, quietAt: quietAt))),
+      );
+}
+
+/// On the deal page: the courier-quiet banner, from the deal's delivery. Nothing while the parcel is moving.
+class DealCourierQuiet extends ConsumerWidget {
+  const DealCourierQuiet({super.key, required this.agreement, required this.isBuyer});
+  final Agreement agreement;
+  final bool isBuyer;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const moving = {AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease, AgreementStatus.disputed};
+    if (agreement.category != AgreementCategory.physicalGoods || !moving.contains(agreement.status)) return const SizedBox.shrink();
+    final st = ref.watch(agreementDeliveryProvider(agreement.id!)).value;
+    final at = st?.courierQuietAt;
+    if (st == null || at == null) return const SizedBox.shrink();
+    return CourierQuietBanner(agreement: agreement, isBuyer: isBuyer, courierName: st.courierName ?? st.shipment?.provider ?? tr.courier, quietAt: at);
+  }
+}
+
+/// Edge-Del-Lost: the courier has gone quiet on the parcel. The money stays held (it can only be released after a
+/// delivery), Cleer chases the courier, and if it isn't found Cleer decides where the money goes.
+class LostParcelScreen extends ConsumerWidget {
+  const LostParcelScreen({super.key, required this.agreement, required this.isBuyer, required this.courierName, required this.quietAt});
+  final Agreement agreement;
+  final bool isBuyer;
+  final String courierName;
+  final DateTime quietAt;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (buyer, seller) = dealFirstNames(agreement);
+    return DealIssuePage(
+      agreement: agreement,
+      isBuyer: isBuyer,
+      heading: tr.buyLostHeading,
+      body: isBuyer ? tr.buyLostBodyBuyer(courierName, _when(quietAt)) : tr.buyLostBodySeller(courierName, _when(quietAt)),
+      strip: (MoneyAt.cleer, tr.buyLostStrip(naira(agreement.amount))),
+      primaryLabel: tr.buyChatWithCleer,
+      onPrimary: () => guestGuard(context, ref, () => HelpSupportRoute().push(context)),
+      children: [
+        KitCard(child: FlowRow(tr.buyLostLastScan, _when(quietAt))),
+        const Gap(12),
+        PaymentSteps(steps: [
+          (tr.buyLostStep1, tr.buyLostStep1Body),
+          (tr.buyLostStep2, tr.buyLostStep2Body),
+          (tr.buyLostStep3, tr.buyLostStep3Body),
+        ]),
+        const Gap(12),
+        MirrorBox(tr.buyMirror(isBuyer ? seller : buyer, tr.buyLostMirror)),
       ],
     );
   }

@@ -1,4 +1,4 @@
-import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show CourierPageScreen;
+import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show CourierPageScreen, CourierQuietBanner;
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'dart:convert';
 import 'package:cleer_core/models/agreement/agreement.dart' show Agreement;
@@ -170,6 +170,11 @@ class DeliveryScreen extends ConsumerWidget {
                   // The seller's pickup code until the rider collects: the rider types it to confirm pickup.
                   if (isSeller && st.pickupCode != null) ...[_PickupCodeCard(code: st.pickupCode!, rider: s.riderName ?? tr.theRider), const Gap(14)],
                   if (s.issueOpenAt != null && !done && s.status != ShipmentStatus.returning) ...[KitBanner(text: '${tr.trackIssueTitle}. ${tr.trackIssueDetail}', tone: KitTone.warn), const Gap(14)],
+                  // The courier stopped scanning the parcel: both sides are told Cleer is chasing it.
+                  if (st.courierQuietAt != null && agreement != null && !done) ...[
+                    CourierQuietBanner(agreement: agreement, isBuyer: !isSeller, courierName: courierName, quietAt: st.courierQuietAt!),
+                    const Gap(14),
+                  ],
                   // The rider couldn't deliver: the buyer can still reach them before the parcel goes back.
                   if (s.status == ShipmentStatus.returning) ...[KitBanner(key: const ValueKey('riderReturning'), text: isSeller ? tr.riderReturningSeller : tr.riderReturningBuyer(s.riderName ?? tr.theRider, s.riderPhone ?? ''), tone: KitTone.warn), const Gap(14)],
                   if (s.status == ShipmentStatus.returned) ...[KitBanner(text: tr.riderReturnedBanner, tone: KitTone.info), const Gap(14)],
