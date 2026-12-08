@@ -402,10 +402,18 @@ backend.adminAction.resources.lambda.addToRolePolicy(new PolicyStatement({
 
 (backend.accountAction.resources.lambda as any).addEnvironment('USER_POOL_ID', pool.userPoolId);
 // AdminGetUser and AdminUpdateUserAttributes: recovering an account by ID onto the owner's new number.
-backend.accountAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminUpdateUserAttributes', 'cognito-idp:AdminSetUserPassword'], resources: [pool.userPoolArn] }));
+backend.accountAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminUserGlobalSignOut', 'cognito-idp:AdminDisableUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminUpdateUserAttributes', 'cognito-idp:AdminSetUserPassword',
+  // The account lock (shared/takeover-lock.ts): which devices an account has used, and forgetting one.
+  'cognito-idp:AdminListDevices', 'cognito-idp:AdminForgetDevice'], resources: [pool.userPoolArn] }));
+// The lock checks the account password the same way a release does.
+(backend.accountAction.resources.lambda as any).addEnvironment('USER_POOL_CLIENT_ID', backend.auth.resources.userPoolClient.userPoolClientId);
 // A recovered account waits a day before money it releases is sent, like one whose password was reset.
 (backend.accountAction.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
-otpLimits.grantWriteData(backend.accountAction.resources.lambda);
+otpLimits.grantReadWriteData(backend.accountAction.resources.lambda);
+// A selfie that matches the account's ID lifts an account lock (takeover-lock.ts proveByFace), so the ID check reads
+// and clears the lock row too.
+(backend.verifyIdentity.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
+otpLimits.grantReadWriteData(backend.verifyIdentity.resources.lambda);
 
 // Compact cost-control records live separately from customer/financial source tables.
 const costStack = backend.createStack('CostControlsStack');

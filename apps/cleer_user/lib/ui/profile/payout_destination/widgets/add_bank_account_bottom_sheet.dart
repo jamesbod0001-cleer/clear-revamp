@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/security_lock_provider.dart';
+import 'package:cleer/ui/security/takeover/takeover_screens.dart';
 import 'package:cleer/ui/common/money_move_gate.dart';
 import 'package:cleer/ui/core/localization/user_error.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -332,6 +334,13 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
                                 );
                                 // A new payout bank is where money will go: a shared phone asks again first.
                                 if (!await confirmMoneyMove(context, ref, reason: tr.moneyCheckBankReason)) return;
+                                // Edge-ID-Takeover: a bank change from a phone that is new to the account is
+                                // refused by the server, which locks the account and says why.
+                                final lock = await ref.read(securityLockActionsProvider).guardBankChange();
+                                if (lock != null) {
+                                  if (context.mounted) await showLockIfLocked(context, ref, known: lock);
+                                  return;
+                                }
                                 createPayoutDestinationCommand.run(account);
                               }
                             : null,

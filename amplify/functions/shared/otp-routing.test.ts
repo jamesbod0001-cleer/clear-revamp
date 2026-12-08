@@ -10,9 +10,10 @@ test('pending US/Canada origination fails closed while other E164 destinations r
   assert.throws(() => requireSmsDestination('4695550123', {}), /SMS_DESTINATION_INVALID/);
 });
 test('signup capabilities expose phone verification accurately without claiming WhatsApp or email delivery', () => {
-  assert.deepEqual(signupOtpCapabilities({}), { signupOtpChannel: 'SMS', emailSignupEnabled: false, nanpSmsReady: false, whatsappOtpEnabled: false, voiceOtpEnabled: false, numberRecoveryEnabled: false });
+  assert.deepEqual(signupOtpCapabilities({}), { signupOtpChannel: 'SMS', emailSignupEnabled: false, nanpSmsReady: false, whatsappOtpEnabled: false, voiceOtpEnabled: false, numberRecoveryEnabled: false, takeoverLockEnabled: false });
   assert.equal(signupOtpCapabilities({ VOICE_OTP_ENABLED: 'true' }).voiceOtpEnabled, true);
   assert.equal(signupOtpCapabilities({ NUMBER_RECOVERY_ENABLED: 'true' }).numberRecoveryEnabled, true);
+  assert.equal(signupOtpCapabilities({ TAKEOVER_LOCK_ENABLED: 'true' }).takeoverLockEnabled, true);
   assert.equal(signupOtpCapabilities({ NANP_SMS_READY: 'true' }).nanpSmsReady, true);
 });
 

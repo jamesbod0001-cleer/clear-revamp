@@ -127,7 +127,7 @@ const schema = a.schema({
     .handler(a.handler.function(supportAiAgent)),
 
   // ---- v5: identity + limits ----
-  verifyIdentity: a.mutation().arguments({ nin: a.string().required(), selfieKey: a.string().required(), idType: a.string() })
+  verifyIdentity: a.mutation().arguments({ nin: a.string().required(), selfieKey: a.string().required(), idType: a.string(), purpose: a.string() })
     .returns(a.ref('IdentityResult'))
     .authorization(allow => [allow.authenticated()])
     .handler(a.handler.function(verifyIdentity)),

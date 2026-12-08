@@ -23,6 +23,15 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ## Done
 
+- **Getting started: the account lock** (design `1796771164-db76`), built and switched off (`TAKEOVER_LOCK_ENABLED`, default `false`):
+  - *What sets it off* (`amplify/functions/shared/takeover-lock.ts`): a payout bank change asked for from a device that first signed in within 24 hours (`RULES.security.newDeviceWindowMs`), on an account that already has an older device. The change is refused, the account is locked, releases are refused (`client-write` `releaseFunds`) and payouts are held. The device is read from the sign-in token, never from what the app sends. An account's first device never locks it.
+  - *Edge-ID-Takeover* (`lib/ui/security/takeover/takeover_screens.dart`): opens over Home when the account is locked, and when a bank change is refused (`add_bank_account_bottom_sheet.dart`). By decision no place is shown, and the board was changed.
+  - *It was me*: on a device the account has used for longer than the window, the password lifts the lock. On the device that set it off the password is not enough: the person enters the NIN or BVN the account is verified with and takes a selfie (`verifyIdentity` with `purpose: 'UNLOCK'`), three tries a day.
+  - *It wasn't me: secure my account*: only on a device the account has long used. A new password is set (same rules as everywhere else), the new device is forgotten, every device is signed out, and the lock lifts.
+  - Not built here, and needed before it is switched on: the alert that tells the owner (Alerts-Map: "We locked your account to keep it safe"). Today the owner sees the lock when they next open the app. The three follow-on pages (password, new password, selfie proof) have no boards of their own.
+  - Limit: the bank itself is saved by the app straight to the database, so an altered app could skip the question; that bank then only meets the existing 24-hour wait. The abroad bank check is unchanged: it only accepts a bank in the person's own verified name.
+  - Not yet run against a live sign-in pool. Rehearse on the testing deploy before switching on: it depends on the sign-in token carrying `device_key`.
+  - Tests: `amplify/tests/takeover-lock.test.ts`, `apps/cleer_user/test/page1_lock_test.dart`.
 - **Getting started: Signed-in devices and "Is this your phone?"** (design `1796770260-c33b`):
   - *Signed-in devices* (`lib/ui/profile/account_security/widgets/signed_in_devices_screen.dart`): rebuilt to the board. Each other device can be signed out, or all others at once; this phone is marked. By decision no place is shown: the app does not know one, and the board was changed. Signing a device out stops its sign-in being renewed, so it stops working within the hour, and the note says so.
   - *Is this your phone?* (`new_device_screen.dart`, same folder): shown once after signing in on a device the account has not been confirmed on, when the account has been used on another device before. The first device an account is ever used on is confirmed without asking. Until the person confirms, paying and changing a bank on that phone ask for the password (`AskBeforeMoney.holdForNewDevice`); the person's own shared-phone switch is not touched. "This isn't me" signs that phone out and forgets it.
@@ -105,7 +114,7 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ### 1 · Getting started
 
-30 in code, 10 partly, 7 new.
+40 in code, 6 partly, 1 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
@@ -145,7 +154,7 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 | Edge-Shared-Phone | Shared phone | In code | `profile/account_security/widgets/shared_phone_screen.dart` |
 | Edge-Money-Check | Confirm it’s you | In code | `common/money_move_gate.dart` |
 | Edge-Money-Password | Confirm with your password | In code | `common/money_move_gate.dart` |
-| Edge-ID-Takeover | Account locked for safety | New | — |
+| Edge-ID-Takeover | Account locked for safety | In code (switched off) | `security/takeover/takeover_screens.dart` |
 | Email-Add | Add email | In code | `auth/forgot_password/widgets/request_code_step.dart` |
 | Email-Verify | Verify email | Partly in code | — |
 | First-1-Welcome | First deal · welcome | In code | `first_deal/first_deal_screens.dart` |

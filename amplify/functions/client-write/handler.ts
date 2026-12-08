@@ -45,6 +45,7 @@ import { getAccessToken, resolveAccountName } from '../shared/flutterwave.client
 import { sellerSplitPayout } from '../shared/collaborator-payouts';
 import { adoptLegacyCustomer } from '../shared/payment-customer';
 import { confirmIdentity } from '../shared/release-auth';
+import { refuseWhileLocked } from '../shared/takeover-lock';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -208,6 +209,8 @@ export const handler = async (event: any): Promise<string> => {
       const change = { id: agreement.id, status: to };
       refuse(checkAgreementUpdate(change, agreement as any, sub));
       if (agreement.status === to) return JSON.stringify({ id: agreement.id });
+      // An account locked after a bank change from a brand-new phone releases nothing until it is unlocked.
+      await refuseWhileLocked(sub);
       // Reauthentication is bound to the caller and this operation; a local biometric flag cannot bypass it.
       await requireReleaseApproval(client, sub, input, { pepper: pinPepper(process.env), strict: pinEnforced(process.env) });
       // Released soon after a forgotten password was replaced: the money waits out the rest of that day first.

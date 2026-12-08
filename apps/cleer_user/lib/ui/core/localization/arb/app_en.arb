@@ -14359,5 +14359,53 @@
   "newDevNote": "Until you confirm, paying and changing a bank on this phone ask for your password. Releases always need it. You can remove a device any time in Signed-in devices.",
   "newDevYes": "Yes, secure this phone",
   "newDevNo": "This isn’t me",
-  "newDevReason": "Confirm it’s you on this new phone"
+  "newDevReason": "Confirm it’s you on this new phone",
+  "lockTitle": "We locked your account to protect it",
+  "lockBody": "Someone signed in from a new phone and tried to change your payout bank. We stopped it.",
+  "lockBodyThisPhone": "This phone is new to your account, and a payout bank change was tried from it. We stopped it.",
+  "lockNewDevice": "New device",
+  "lockWhen": "When",
+  "lockTriedTo": "Tried to",
+  "lockTriedBank": "Change payout bank",
+  "lockMoneyMoved": "Money moved",
+  "lockNone": "None",
+  "lockNote": "Money in your deals stays held and payouts are paused until you unlock.",
+  "lockItWasMe": "It was me",
+  "lockNotMe": "It wasn’t me: secure my account",
+  "lockUseKnownPhone": "To secure the account against someone else, use a phone you have used Cleer on before. On this phone you can only prove it’s you.",
+  "lockPasswordTitle": "Enter your password to unlock",
+  "lockPasswordBody": "Your account unlocks and payouts resume.",
+  "lockUnlock": "Unlock my account",
+  "lockUnlocked": "Your account is unlocked.",
+  "lockSecureTitle": "Secure your account",
+  "lockSecureBody": "Choose a new password. Every phone is signed out, the new phone is removed, and you log in again with the new password.",
+  "lockCurrentPassword": "Current password",
+  "lockNewPassword": "New password",
+  "lockNewPasswordHint": "Not the one you use now",
+  "lockSecureButton": "Set new password and sign everyone out",
+  "lockFaceTitle": "Prove it’s you",
+  "lockFaceBody": "Enter the NIN or BVN this account is verified with and take a selfie. We match your face to that ID.",
+  "lockFaceNumber": "Your {id}",
+  "@lockFaceNumber": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "lockFaceTakeSelfie": "Take a selfie",
+  "lockFaceRetake": "Take it again",
+  "lockFaceSelfieReady": "Selfie ready",
+  "lockFaceSubmit": "Check and unlock",
+  "lockFaceNotYours": "That is not the ID this account is verified with.",
+  "lockFaceNoMatch": "The selfie did not match the ID. Try again in good light, with nothing covering your face.",
+  "lockFaceOther": "We couldn’t confirm it’s you. Try again, or ask Cleer Support.",
+  "lockFaceTriesLeft": "{count, plural, =0{No tries left today.} =1{1 try left today.} other{{count} tries left today.}}",
+  "@lockFaceTriesLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
