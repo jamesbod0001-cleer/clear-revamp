@@ -132,7 +132,10 @@ export const ProductRequest = a.model({
   budget: a.integer(),
   postedAt: a.datetime(),
   sellersTold: a.integer(),
-  offers: a.json(),           // [{ id, sellerId, storeName, handle, price, note, at, state, agreementId, sellerVerified, sellerCompleted }]
+  offers: a.json(),           // [{ id, sellerId, storeName, handle, price, note, at, state, agreementId, sellerVerified, sellerCompleted, sellerTrust, shopCity, pickup, courier, when }]
+  // Find-Ask / Find-Quotes: PRODUCT (default) or SERVICE, and the structured details ({ type } or { includes, when, date }).
+  kind: a.string(),
+  spec: a.json(),
 }).secondaryIndexes(index => [
   index('ownerId').sortKeys(['openedAt']).queryField('productRequestsByOwner'),
   index('status').sortKeys(['openedAt']).queryField('productRequestsByStatus'),

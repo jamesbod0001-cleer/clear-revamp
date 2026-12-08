@@ -1,6 +1,7 @@
 /// Web-Find: how a buyer orders Cleer sellers' results. Best deal keeps the server's order (match first, then the
 /// lowest price); the others re-sort on what each result carries. A result missing the value goes last.
-enum FindSort { best, cheapest, closest, topRated }
+/// Soonest (Nearby-Service) sorts services by their next open time.
+enum FindSort { best, cheapest, closest, soonest, topRated }
 
 num? _price(Map<String, dynamic> s) {
   final ends = DateTime.tryParse(s['saleEndsAt']?.toString() ?? '');
@@ -24,6 +25,7 @@ List<Map<String, dynamic>> sortFindResults(List<Map<String, dynamic>> results, F
     final c = switch (by) {
       FindSort.cheapest => cmp(_price(a), _price(b)),
       FindSort.closest => cmp(a['distanceKm'] as num?, b['distanceKm'] as num?),
+      FindSort.soonest => cmp(DateTime.tryParse('${a['startsAt'] ?? ''}')?.millisecondsSinceEpoch, DateTime.tryParse('${b['startsAt'] ?? ''}')?.millisecondsSinceEpoch),
       FindSort.topRated => cmp(a['rating'] as num?, b['rating'] as num?, high: true) != 0
           ? cmp(a['rating'] as num?, b['rating'] as num?, high: true)
           : cmp(a['completed'] as num?, b['completed'] as num?, high: true),

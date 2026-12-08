@@ -159,3 +159,32 @@ test('a buyer in an area also finds shops that only gave the surrounding city, h
   await searchNearbyStorefronts(client, { city: 'Lagos', state: 'Lagos', product: 'phone' });
   assert.deepEqual(asked.sort(), ['LAGOS', 'Lagos', 'lagos']);
 });
+
+test('Find Product / Service: a service search only matches service listings and shows how each result is had', async () => {
+  const shops = [
+    { id: 'plumber', ownerId: 'plumber', name: 'Chidi Plumbing', handle: 'chidi-plumbing', status: 'LIVE', city: 'Lagos', offerPickup: false, courierReady: false },
+    { id: 'shop', ownerId: 'shop', name: 'Sink Shop', handle: 'sink-shop', status: 'LIVE', city: 'Lagos', offerPickup: true, courierReady: true },
+  ];
+  const listings: Record<string, any[]> = {
+    plumber: [{ id: 'l1', active: true, title: 'Kitchen sink repair', price: 18000, category: 'service_work', bookingStartsAt: '2099-01-01T09:00:00Z' }],
+    shop: [{ id: 'l2', active: true, title: 'Kitchen sink', price: 40000, category: 'physical_goods', deliveryMethods: ['RIDER', 'COURIER', 'FAX'] }],
+  };
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: shops }) },
+    User: { get: async () => ({ data: { kycTier: 'NIN', trustScore: 60 } }) },
+    Listing: { listingsByStorefront: async ({ storefrontId }: { storefrontId: string }) => ({ data: listings[storefrontId] }) },
+  } };
+  const service = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'sink', kind: 'service' });
+  assert.deepEqual(service.sellers.map(s => s.handle), ['chidi-plumbing']);
+  assert.equal(service.sellers[0].category, 'service_work');
+  assert.equal(service.sellers[0].startsAt, '2099-01-01T09:00:00Z');
+  const product = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'sink', kind: 'product' });
+  assert.deepEqual(product.sellers.map(s => s.handle), ['sink-shop']);
+  assert.deepEqual(product.sellers[0].delivery, ['COURIER', 'RIDER']);
+  assert.equal(product.sellers[0].pickup, true);
+  assert.equal(product.sellers[0].courierReady, true);
+  assert.equal(product.sellers[0].startsAt, null);
+  // An older app sends no kind and gets both.
+  const both = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'sink' });
+  assert.equal(both.sellers.length, 2);
+});

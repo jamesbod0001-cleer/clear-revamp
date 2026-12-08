@@ -13045,5 +13045,219 @@
   "buyFakeAlertNotProof": "Not proof",
   "buyFakeAlertNotProofBody": "SMS alert · screenshot · “my bank says sent”",
   "buyFakeAlertProof": "Proof",
-  "buyFakeAlertProofBody": "This deal shows it’s paid and held safely, and Cleer messages you"
+  "buyFakeAlertProofBody": "This deal shows it’s paid and held safely, and Cleer messages you",
+  "buy2AskChange": "Change what I asked for",
+  "buy2AskClosed": "This request has closed. Search again on Find to ask sellers near you.",
+  "buy2AskForQuotes": "Ask for quotes",
+  "buy2AskHeading": "Ask sellers for a price",
+  "buy2AskMore": "We tell you when more sellers reply.",
+  "buy2AskNoRepliesYet": "No replies yet. Sellers usually answer within a few hours.",
+  "buy2AskNoShops": "No Cleer seller near you has this yet. Your request stays up for a week, and new sellers nearby can still answer.",
+  "buy2AskSellers": "Ask sellers for a price",
+  "buy2AskSent": "Sent to verified Cleer sellers near you. They reply with a price. You choose one and pay through Cleer.",
+  "buy2AskTitle": "Find · ask sellers for a price",
+  "buy2BestDealForYou": "Best deal for you",
+  "buy2BookSafely": "Book safely",
+  "buy2BudgetAny": "No budget set",
+  "buy2BudgetHint": "Leave empty for any price",
+  "buy2BudgetLabel": "Budget (up to)",
+  "buy2BudgetUpTo": "Up to {amount}",
+  "@buy2BudgetUpTo": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2BuySafely": "Buy safely",
+  "buy2CantSee": "Can’t see the right one?",
+  "buy2CantSeeBody": "Ask Cleer sellers near {area} for this exact item. They reply with a price and you pick the best offer.",
+  "@buy2CantSeeBody": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2CostFee": "Cleer fee",
+  "buy2CostFixedPrice": "Fixed price",
+  "buy2CostPrice": "Price",
+  "buy2CostTotal": "You pay in total",
+  "buy2CostTotalBeforeDelivery": "You pay, before delivery",
+  "buy2DeliveryAgree": "Agree with the seller",
+  "buy2DeliveryAtCheckout": "Priced at checkout",
+  "buy2DeliveryCourier": "Delivery · courier",
+  "buy2DeliveryPickup": "Collect from the shop",
+  "buy2DeliverySeller": "Delivery · seller’s rider or meet-up",
+  "buy2FindAnywhereIn": "Anywhere in {place}",
+  "@buy2FindAnywhereIn": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2FindEditHeading": "What are you looking for?",
+  "buy2FindEditServiceHeading": "What do you need done?",
+  "buy2FindEditServiceTitle": "Find · change the job",
+  "buy2FindEditSub": "Change any line, then show the results again.",
+  "buy2FindEditTitle": "Find · change what you want",
+  "buy2FindServiceSub": "Verified providers. Your money is held until the job is done",
+  "buy2FindServiceTitle": "Find a service",
+  "buy2FindWithinKm": "Within {km} km",
+  "@buy2FindWithinKm": {
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2HeldUntilConfirm": "Your money is held safely until you confirm you got it.",
+  "buy2IncludesLabour": "Labour only",
+  "buy2IncludesParts": "Parts and labour",
+  "buy2KindProduct": "Product",
+  "buy2KindService": "Service",
+  "buy2LineBudget": "Budget",
+  "buy2LineIncludes": "Includes",
+  "buy2LineItem": "Item",
+  "buy2LineJob": "Job",
+  "buy2LineType": "Type",
+  "buy2LineWhen": "When",
+  "buy2LineWhere": "Where",
+  "buy2LookingForTap": "Tap a line to change it",
+  "buy2LookingForTitle": "Here’s what we’re looking for",
+  "buy2NeedQuote": "Need an exact quote?",
+  "buy2NeedQuoteBody": "Describe the job once. Providers near you send a fixed price, and your money is held until the work is done.",
+  "buy2NextOpen": "Free {time}",
+  "@buy2NextOpen": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2OnlyInStock": "We only show Cleer sellers who have this item in stock.",
+  "buy2OnlyProviders": "We only show verified providers who offer this job in your area.",
+  "buy2OtherMatches": "Other matches",
+  "buy2OtherProviders": "Other providers",
+  "buy2OverBudget": "Over your budget",
+  "buy2PayAfterWork": "Held until the work is done",
+  "buy2QuoteCanCome": "can come {when}",
+  "@buy2QuoteCanCome": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2QuoteWhenHint": "For example: today, 4 PM",
+  "buy2QuoteWhenLabel": "When can you do it?",
+  "buy2QuotesChange": "Change the job",
+  "buy2QuotesCount": "{count} of {total, plural, =1{1 provider} other{{total} providers}}",
+  "@buy2QuotesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2QuotesHeading": "Ask for quotes",
+  "buy2QuotesMore": "We tell you when more providers reply.",
+  "buy2QuotesSent": "Sent to verified service providers near you. They reply with a price and a time. You book one and pay through Cleer.",
+  "buy2QuotesSoFar": "Quotes so far",
+  "buy2QuotesTitle": "Find · ask for quotes",
+  "buy2RepliesCount": "{count} of {total, plural, =1{1 seller} other{{total} sellers}}",
+  "@buy2RepliesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2RepliesSoFar": "Replies so far",
+  "buy2ReplyDelivers": "delivers by courier",
+  "buy2ReplyNote": "“{note}”",
+  "@buy2ReplyNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2ReplyPickupIn": "pickup in {place}",
+  "@buy2ReplyPickupIn": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2SeeQuotes": "{count, plural, =0{See the request} =1{See 1 quote} other{See {count} quotes}}",
+  "@buy2SeeQuotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2SeeReplies": "{count, plural, =0{See the request} =1{See 1 reply} other{See {count} replies}}",
+  "@buy2SeeReplies": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2ServiceHint": "What do you need done?",
+  "buy2ServiceSamples": "Plumber|Electrician|AC repair|Hair braiding|Tailor",
+  "buy2ShortCourier": "Courier delivery",
+  "buy2ShortPickup": "Pick up only",
+  "buy2ShortSeller": "Seller delivers",
+  "buy2ShowResults": "Show results",
+  "buy2SortSoonest": "Soonest",
+  "buy2TotalNoDelivery": "{total} total, no delivery",
+  "@buy2TotalNoDelivery": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2TotalPlusDelivery": "{total} + delivery",
+  "@buy2TotalPlusDelivery": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2TotalShort": "{total} total",
+  "@buy2TotalShort": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2TotalsInclude": "Totals include the Cleer fee",
+  "buy2TotalsIncludeFee": "Totals include the Cleer fee",
+  "buy2Trust": "Trust {score}",
+  "@buy2Trust": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2TypeHint": "Brand, size, colour…",
+  "buy2WhenPickDate": "Pick a date",
+  "buy2WhenSoon": "Today or tomorrow",
+  "buy2WhenThisWeek": "This week",
+  "buy2WhereHint": "Area, for example Ikeja"
 }

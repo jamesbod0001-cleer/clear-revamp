@@ -103,6 +103,10 @@ class _PostCard extends ConsumerWidget {
             const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 13, color: AppColors.green700),
           ],
         ]),
+        if (post['details'] is String && (post['details'] as String).isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(post['details'] as String, style: const TextStyle(fontSize: 13, color: AppColors.grey800)),
+        ],
         if (budget is num) ...[
           const SizedBox(height: 4),
           Text(tr.budgetAbout('${_naira(budget)}'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.grey800)),
@@ -149,6 +153,9 @@ class _OfferSheet extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final price = useTextEditingController(text: mine?['price'] is num ? '${(mine!['price'] as num).round()}' : '');
     final note = useTextEditingController(text: mine?['note'] as String? ?? '');
+    // A job asks when the provider can come; it shows beside the price on the customer's quotes.
+    final job = post['kind'] == 'SERVICE';
+    final when = useTextEditingController(text: mine?['when'] as String? ?? '');
     useListenable(price);
     final busy = useState(false);
     final error = useState<String?>(null);
@@ -159,7 +166,7 @@ class _OfferSheet extends HookConsumerWidget {
       busy.value = true;
       error.value = null;
       try {
-        await runGrowth(ref.read(growthRepositoryProvider), 'wantedOffer', {'id': post['id'], 'price': value, 'note': note.text.trim()});
+        await runGrowth(ref.read(growthRepositoryProvider), 'wantedOffer', {'id': post['id'], 'price': value, 'note': note.text.trim(), if (job) 'when': when.text.trim()});
         if (context.mounted) Navigator.of(context).pop(true);
       } catch (e) {
         error.value = failureText(e);
@@ -184,6 +191,15 @@ class _OfferSheet extends HookConsumerWidget {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(9)],
             decoration: const InputDecoration(labelText: 'Price', prefixText: '₦ '),
           ),
+          if (job) ...[
+            const SizedBox(height: 10),
+            TextField(
+              key: const ValueKey('wanted-offer-when'),
+              controller: when,
+              maxLength: 40,
+              decoration: InputDecoration(labelText: tr.buy2QuoteWhenLabel, hintText: tr.buy2QuoteWhenHint),
+            ),
+          ],
           const SizedBox(height: 10),
           TextField(
             controller: note,
