@@ -1,3 +1,4 @@
+import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderTermsCard;
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -200,6 +201,14 @@ class PaymentOrchestratorView extends ConsumerWidget {
         child: CustomScrollView(
           slivers: [
             _OrchestratorHeader(agreement: confirmed),
+            // A deposit order: the terms (what is paid when, and the cancel rules) are agreed here, before paying.
+            if (confirmed.orderTerms?['kind'] == 'DEPOSIT')
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: Dimens.mobile.edgeInsetsScreenHorizontal.copyWith(top: Dimens.spacing.sp12),
+                  child: OrderTermsCard(agreement: confirmed, canCancel: false),
+                ),
+              ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(16),

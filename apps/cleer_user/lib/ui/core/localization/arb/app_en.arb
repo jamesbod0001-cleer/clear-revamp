@@ -9651,5 +9651,619 @@
     }
   },
   "svcPreviewOnly": "This is a preview. Customers book and pay on your real shop page.",
-  "svcSeeWhatCustomersSee": "See what customers see"
+  "svcSeeWhatCustomersSee": "See what customers see",
+  "svcKindCake": "Cake",
+  "svcKindOwambe": "Owambe food",
+  "svcKindAsoEbi": "Aso-ebi sewing",
+  "svcKindMakeup": "Make-up, gele",
+  "svcKindPhoto": "Photo, video",
+  "svcKindEntertainment": "DJ, MC, band",
+  "svcKindRentals": "Chairs, canopy",
+  "svcKindHair": "Hair, barbing",
+  "svcKindOther": "Something else",
+  "svcInParts": "{count, plural, =1{In 1 part} other{In {count} parts}}",
+  "@svcInParts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcYouChoose": "You choose",
+  "svcPercentDeposit": "{percent}% deposit",
+  "@svcPercentDeposit": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "svcNewOrder": "New order",
+  "svcKindListen": "What is the order for? Tap one. We fill in the usual deposit, and you can change it.",
+  "svcKindQuestion": "What is the order for?",
+  "svcKindSub": "We fill in the usual deposit. You can change it.",
+  "svcDepositWhy": "A deposit shows the customer is serious. It stops no-shows and pays for your materials.",
+  "svcTheCustomer": "the customer",
+  "svcOrderFor": "{kind} for {name}",
+  "@svcOrderFor": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPreviewSent": "This is a preview: nothing was sent to {name}. Here is what you see once they pay.",
+  "@svcPreviewSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcOrderDescription": "{what} · for {name}",
+  "@svcOrderDescription": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStageDeposit": "Deposit",
+  "svcStageBalance": "Balance",
+  "svcAddBankFirst": "Add the bank account you want to be paid into first, in Profile.",
+  "svcProblemPrice": "Enter the price.",
+  "svcProblemPercent": "The deposit must be between {low}% and {high}% of the price.",
+  "@svcProblemPercent": {
+    "placeholders": {
+      "low": {
+        "type": "int"
+      },
+      "high": {
+        "type": "int"
+      }
+    }
+  },
+  "svcProblemDay": "Pick the collection day. It must be after today.",
+  "svcProblemStartDays": "You can start up to {days} days before collection.",
+  "@svcProblemStartDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "svcProblemTooLate": "The start day would be today or earlier. Pick a later collection day or fewer days.",
+  "svcSetupListenEmpty": "Enter the price and the collection day, then choose the deposit.",
+  "svcSetupListen": "Deposit now {deposit}. Balance when they collect {balance}. You can start on {day}.",
+  "@svcSetupListen": {
+    "placeholders": {
+      "deposit": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSendTo": "Send to {name}",
+  "@svcSendTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCustomer": "Customer",
+  "svcCustomerName": "Customer’s name",
+  "svcCustomerPhone": "Customer’s phone (optional)",
+  "svcWhatAndPrice": "{kind} and price",
+  "@svcWhatAndPrice": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "svcWhatExactly": "What exactly, like 3 tiers, red velvet",
+  "svcPickCollectionDay": "Collection day",
+  "svcHowMuchDeposit": "How much deposit?",
+  "svcOther": "Other",
+  "svcDepositNow": "Deposit now",
+  "svcDepositNowSub": "Shows {name} is serious. Held safely until you start.",
+  "@svcDepositNowSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBalanceOnCollect": "Balance when they collect",
+  "svcBalanceOnCollectSub": "Held safely until they have it.",
+  "svcTotal": "Total",
+  "svcStartDaysQuestion": "How many days before collection do you start?",
+  "svcDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@svcDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcStartExplain": "From {day}, tap “I have started” and the {deposit} deposit is released to you so you can buy what you need. Before that day, {name} can still cancel and get it all back.",
+  "@svcStartExplain": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "deposit": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcEarlyStartNote": "Need the deposit earlier for a big order? Sellers with a trust score of {score} or more can start up to {days} days before.",
+  "@svcEarlyStartNote": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "svcTheSeller": "the seller",
+  "svcReadyOn": "Ready for collection {day}",
+  "@svcReadyOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReadyOnAt": "Ready for collection {day}, {time}",
+  "@svcReadyOnAt": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBuyerDepositSub": "Books your date. Released to {name} from {day}, when they start.",
+  "@svcBuyerDepositSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcBuyerBalanceSub": "Held safely until you collect.",
+  "svcTermsAgreedNow": "The deposit terms, agreed now",
+  "svcCancelBefore": "Cancel before {day}:",
+  "@svcCancelBefore": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelBeforeText": "you can get all {amount} back.",
+  "@svcCancelBeforeText": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelFrom": "From {day}:",
+  "@svcCancelFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelFromText": "{name} has started, so the {deposit} deposit is theirs if you cancel.",
+  "@svcCancelFromText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "deposit": {
+        "type": "String"
+      }
+    }
+  },
+  "svcIfNotDelivered": "If {name} doesn’t deliver:",
+  "@svcIfNotDelivered": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcIfNotDeliveredText": "report it in the app. Money that is still held is not released while Cleer checks.",
+  "svcNeedToCancel": "I need to cancel this order",
+  "svcOpenOrder": "Open the order: deposit, dates and what to do next",
+  "svcOrderTitle": "Order",
+  "svcNotADepositOrder": "This deal has no deposit terms.",
+  "svcSharePayLink": "Share the payment link",
+  "svcPayLinkText": "{name}, pay the deposit safely here: {url}",
+  "@svcPayLinkText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "svcIHaveStarted": "I have started",
+  "svcHandedOver": "Handed over · get my {amount}",
+  "@svcHandedOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcOrderListen": "{name}’s order. Deposit {deposit}. You can start on {day}.",
+  "@svcOrderListen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "deposit": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcMessage": "Message {name} · add a photo",
+  "@svcMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPaidDeposit": "{name} paid",
+  "@svcPaidDeposit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcPaidDepositSub": "They are serious. Their date is booked.",
+  "svcWaitingToPay": "Waiting for {name} to pay",
+  "@svcWaitingToPay": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcWaitingToPaySub": "Share the payment link. Their date is booked once they pay.",
+  "svcLateText": "It is past the collection time. See what you can do.",
+  "svcWhatCanIDo": "What can I do?",
+  "svcDepositReleased": "Released to you.",
+  "svcDepositComes": "Yours from {day}, when you tap “I have started”.",
+  "@svcDepositComes": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcYours": "Yours",
+  "svcHeld": "Held safely",
+  "svcBalanceHeldSub": "Held until {name} collects.",
+  "@svcBalanceHeldSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcWhatHappensWhen": "What happens when",
+  "svcStartOn": "{day} · start",
+  "@svcStartOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStartOnSub": "Tap “I have started”. The {deposit} is released when {name} confirms, or by itself after {hours} hours with no reply.",
+  "@svcStartOnSub": {
+    "placeholders": {
+      "deposit": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "svcRemindOn": "{day} · remind {name}",
+  "@svcRemindOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcRemindOnSub": "To collect on time. Send a message from the chat.",
+  "svcCollectionOn": "{day} · collection",
+  "@svcCollectionOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCollectionOnAt": "{day}, {time} · collection",
+  "@svcCollectionOnAt": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCollectionOnSub": "Hand it over to {name}. The {balance} balance is released when they confirm.",
+  "@svcCollectionOnSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStartedSent": "Done. {name} has been told you started and is asked to confirm the deposit.",
+  "@svcStartedSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcStartFrom": "You can tap “I have started” from {day}.",
+  "@svcStartFrom": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelTitle": "Cancel the order",
+  "svcCancelListen": "If you cancel now, {back} comes back to you and the seller keeps {keeps}.",
+  "@svcCancelListen": {
+    "placeholders": {
+      "back": {
+        "type": "String"
+      },
+      "keeps": {
+        "type": "String"
+      }
+    }
+  },
+  "svcKeepMyOrder": "Keep my order",
+  "svcCancelAnyway": "Cancel anyway",
+  "svcYouAreBuyer": "You’re the buyer",
+  "svcCancelQuestion": "Cancel the {item}?",
+  "@svcCancelQuestion": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelStartedSub": "Today is {today}. {name} started on {start}, so under the terms you agreed they keep the deposit.",
+  "@svcCancelStartedSub": {
+    "placeholders": {
+      "today": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelNotStartedSub": "Today is {today}. {name} starts on {start}, so under the terms you agreed you can get it all back.",
+  "@svcCancelNotStartedSub": {
+    "placeholders": {
+      "today": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "svcYouPaid": "You paid",
+  "svcBackToYou": "Back to you",
+  "svcSellerKeeps": "{name} keeps",
+  "@svcSellerKeeps": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoLongerOwe": "Balance you no longer owe",
+  "svcInsteadOfCancelling": "Instead of cancelling",
+  "svcAskMoveDate": "Ask to move the date",
+  "svcAskMoveDateSub": "{name} can say yes or no.",
+  "@svcAskMoveDateSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSendSomeoneElse": "Send someone else to collect",
+  "svcSendSomeoneElseSub": "Give them the order code #{code}. Tap to copy it.",
+  "@svcSendSomeoneElseSub": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCodeCopied": "Order code #{code} copied.",
+  "@svcCodeCopied": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCancelHow": "Cancelling sends {name} a request. If they don’t agree, Cleer looks at the terms you both agreed and decides.",
+  "@svcCancelHow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoShowListen": "{name} hasn’t collected. Message them. Keep the order open until {time}; after that you can close it.",
+  "@svcNoShowListen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcSheCame": "They came · get the balance",
+  "svcCloseOrder": "Close the order",
+  "svcNotCollected": "{name} hasn’t collected",
+  "@svcNotCollected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNotCollectedSub": "It’s {hours} hours past the time. Here is what you can do.",
+  "@svcNotCollectedSub": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "svcHandedSent": "Done. {name} is asked to confirm, and the balance is released when they do.",
+  "@svcHandedSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReachOut": "Message or call {name}",
+  "@svcReachOut": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReachOutSub": "From the order’s chat.",
+  "svcDepositIsYours": "The deposit is yours",
+  "svcDepositInBank": "{amount} has already been released to you.",
+  "@svcDepositInBank": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcDepositUnderTerms": "Under the terms, the {amount} deposit is yours once you had started.",
+  "@svcDepositUnderTerms": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "svcHoldUntil": "Keep the order open until {time}",
+  "@svcHoldUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcHoldUntilSub": "If {name} comes, hand it over and the {balance} balance is released when they confirm.",
+  "@svcHoldUntilSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "svcCloseOrderNote": "After {time}, close the order: you keep the {deposit} deposit and {name} gets the {balance} balance back. You can sell or share what you made.",
+  "@svcCloseOrderNote": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "deposit": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
+  "svcMadeToOrder": "Made-to-order work",
+  "svcTakeDeposit": "Take a deposit so you know they are serious",
+  "svcTakeDepositSub": "Cake, make-up, photos, rentals and more"
 }

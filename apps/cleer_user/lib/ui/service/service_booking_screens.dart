@@ -11,6 +11,7 @@ import 'package:cleer/ui/common/flow_page.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/service/service_common.dart';
+import 'package:cleer/ui/service/service_deposit_screens.dart';
 import 'package:cleer/ui/service/service_setup_screens.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
@@ -38,7 +39,7 @@ String deskName(DeskRow r) => (r.customer ?? '').isEmpty ? '#${r.code}' : r.cust
 void openDeskRow(BuildContext context, WidgetRef ref, DeskRow r) {
   final guest = ref.read(guestModeProvider);
   if (!r.isBooking) {
-    if (!guest) AgreementDetailsRoute(id: r.id).push(context);
+    openOrderDeal(context, r.id, staged: r.terms == 'STAGED');
     return;
   }
   if (r.paid) {
@@ -136,6 +137,16 @@ class SvcTodayScreen extends ConsumerWidget {
         if (!desk.isLoading && !desk.hasError && rows.isEmpty) KitNote(text: tr.svcNoCustomersToday),
         for (final r in rows) _DeskRowTile(row: r),
         if (rows.isNotEmpty) KitNote(icon: PhosphorIconsFill.checkCircle, text: tr.svcTickNote),
+        const Gap(10),
+        FlowLabel(tr.svcMadeToOrder),
+        KitOptionTile(
+          key: const Key('svc-today-deposit'),
+          icon: PhosphorIconsFill.handCoins,
+          title: tr.svcTakeDeposit,
+          subtitle: tr.svcTakeDepositSub,
+          selected: false,
+          onTap: () => svcPush<void>(context, const DepKindScreen()),
+        ),
       ],
     );
   }

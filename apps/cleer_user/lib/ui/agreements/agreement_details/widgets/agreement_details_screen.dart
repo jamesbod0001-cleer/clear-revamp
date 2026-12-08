@@ -1,3 +1,4 @@
+import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderDealEntry;
 import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/release_funds_bottom_sheet.dart';
@@ -570,6 +571,8 @@ class _V5AgreementActions extends ConsumerWidget {
     final rating = agreement.status == AgreementStatus.released ? ref.watch(completedDealRatingProvider(id)).value : null;
     // No padding of its own: the page puts the gap above this block, and only when it shows something.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // A made-to-order deal: the buyer sees the terms agreed before paying; the seller gets the order's own screen.
+        if (agreement.orderTerms != null && !ended) ...[OrderDealEntry(agreement: agreement, isBuyer: isBuyer), Gap(Dimens.spacing.sp12)],
         // v7 · accept → pay, cancel requests, non-delivery, refunds
         // Before payment the cancel section carries the main card (accept, pay). Once paid, "what happens now" leads
         // and cancelling is a quiet link under it.

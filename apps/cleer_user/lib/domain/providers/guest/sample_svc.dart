@@ -54,7 +54,7 @@ abstract final class SvcSamples {
         DeskRow(id: 'svc-b1', code: 'B1', at: _today(15, 30), kind: 'BOOKING', item: 'Fade', customer: 'Emeka', amount: 3000, paid: true, state: DeskState.confirmed),
         DeskRow(id: 'svc-b2', code: 'B2', at: _today(17, 0), kind: 'BOOKING', item: 'Low cut', customer: 'Tobi', amount: 2000, paid: true, state: DeskState.reminded),
         DeskRow(id: 'svc-b3', code: 'B3', at: _today(18, 30), kind: 'BOOKING', item: 'Fade', customer: 'Musa', amount: 3000, paid: false, state: DeskState.waiting),
-        DeskRow(id: cakeId, code: '4KD9B', at: _day(11).add(const Duration(hours: 9)), kind: 'ORDER', item: '3-tier red velvet cake', customer: 'Amaka', amount: 45000, paid: true, state: DeskState.confirmed, deposit: 22500, terms: 'DEPOSIT'),
+        DeskRow(id: cakeId, code: '4KD9B', at: _day(2).add(const Duration(hours: 9)), kind: 'ORDER', item: '3-tier red velvet cake', customer: 'Amaka', amount: 45000, paid: true, state: DeskState.confirmed, deposit: 22500, terms: 'DEPOSIT'),
         DeskRow(id: dressId, code: '7TN2Q', at: _day(11).add(const Duration(hours: 9)), kind: 'ORDER', item: 'Ngozi’s dress', customer: 'Ngozi', amount: 25000, paid: true, state: DeskState.confirmed, terms: 'STAGED'),
       ];
 
@@ -99,7 +99,7 @@ abstract final class SvcSamples {
       );
 
   static List<OrderDeal> deals() {
-    final cakePlan = DepositPlan(price: 45000, percent: 50, collectionDay: _day(11), startDaysBefore: 2);
+    final cakePlan = DepositPlan(price: 45000, percent: 50, collectionDay: _day(2), startDaysBefore: 2);
     final dressStages = splitByPercents(25000, CleerRules.tailorStagePercents);
     final event = EventPlan(total: 850000, eventDay: _day(18), paidDay: _day(-2));
     Milestone m(String id, int order, String name, double amount, DateTime day, MilestoneStatus status) =>
