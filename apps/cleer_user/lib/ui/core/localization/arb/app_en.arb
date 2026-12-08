@@ -8664,7 +8664,13 @@
   "trustFeeBankCharge": "Bank transfer charge (taken from the seller’s payout)",
   "checkTotalTitle": "Seller accepted. Check the total",
   "agreeAndPay": "Agree and pay {p0}",
-  "@agreeAndPay": {"placeholders": {"p0": {"type": "String"}}},
+  "@agreeAndPay": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "declineDeliveryPrice": "Decline delivery price",
   "declineDeliveryTitle": "Decline this delivery price?",
   "declineDeliveryBody": "The seller will be asked to choose a cheaper way to deliver. It costs you nothing. You can do this twice on a deal.",
@@ -8674,13 +8680,95 @@
   "createCourierLetSeller": "Let the seller choose",
   "createCourierSellerChooses": "The seller chooses delivery when they accept. You’ll see the delivery price and agree to the total before you pay.",
   "riderFeeFromHeld": "The buyer paid {amount} for delivery. Your rider is paid from it, up to {amount}. You pay nothing. Anything left goes back to the buyer.",
-  "@riderFeeFromHeld": {"placeholders": {"amount": {"type": "String"}}},
+  "@riderFeeFromHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "riderFeeHeldDirect": "The buyer paid {amount} for delivery. A rider you pay yourself is not paid from it: that money goes back to the buyer. To use it, pick a rider with a smartphone and pay through Cleer.",
-  "@riderFeeHeldDirect": {"placeholders": {"amount": {"type": "String"}}},
+  "@riderFeeHeldDirect": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "riderFeeOverHeld": "The buyer paid {amount} for delivery, so the rider’s fee can be at most {amount}.",
-  "@riderFeeOverHeld": {"placeholders": {"amount": {"type": "String"}}},
+  "@riderFeeOverHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "acceptRiderFeeFromHeld": "Pay the rider {amount} from the delivery money the buyer paid, once the item is delivered.",
-  "@acceptRiderFeeFromHeld": {"placeholders": {"amount": {"type": "String"}}},
+  "@acceptRiderFeeFromHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "riderFeeAwaitingRiderHeld": "Waiting for the rider to accept. Their fee comes from the delivery money the buyer paid. You pay nothing.",
-  "riderFeeSecuredHeld": "Secured from the delivery money the buyer paid. Paid to the rider after delivery is confirmed."
+  "riderFeeSecuredHeld": "Secured from the delivery money the buyer paid. Paid to the rider after delivery is confirmed.",
+  "homePaidForDeals": "{count, plural, =1{You paid this for 1 deal. It moves only when you confirm.} other{You paid this for {count} deals. It moves only when you confirm.}}",
+  "@homePaidForDeals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeComingToYou": "Coming to you · not paid yet",
+  "homeOpenDealsByStage": "{count, plural, =1{Your 1 open deal, by stage} other{Your {count} open deals, by stage}}",
+  "@homeOpenDealsByStage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeAllDeals": "All deals",
+  "homeStageAgreed": "Agreed · {count}",
+  "@homeStageAgreed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeStageHeld": "Held · {count}",
+  "@homeStageHeld": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeStageToCheck": "To check · {count}",
+  "@homeStageToCheck": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeStageDispute": "Dispute · {count}",
+  "@homeStageDispute": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeLimitUsed": "Limit used · {percent}%",
+  "@homeLimitUsed": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  }
 }
