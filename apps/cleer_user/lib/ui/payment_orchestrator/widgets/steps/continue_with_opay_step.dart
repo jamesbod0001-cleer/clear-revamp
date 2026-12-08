@@ -7,6 +7,7 @@ import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_vi
 import 'package:cleer/ui/payment_orchestrator/widgets/step_header.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:cleer/ui/payment_problems/pay_help_screens.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class ContinueWithOpayStep extends ConsumerWidget {
@@ -30,7 +31,7 @@ class ContinueWithOpayStep extends ConsumerWidget {
       child: Column(
         children: [
           StepHeader(title: l10n.continueWithOpay),
-          Gap(Dimens.spacing.sp84),
+          Gap(Dimens.spacing.sp24),
           Column(
             mainAxisSize: .min,
             children: [
@@ -44,6 +45,10 @@ class ContinueWithOpayStep extends ConsumerWidget {
                 textAlign: .center,
               ),
               Gap(Dimens.spacing.sp24),
+              if (state.value != null) ...[
+                OpaySteps(amount: state.value!.agreement.breakdown.buyerTotal),
+                Gap(Dimens.spacing.sp24),
+              ],
               PrimaryButton(
                 onPressed: state.isLoading
                     ? null

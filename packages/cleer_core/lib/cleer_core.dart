@@ -11,7 +11,10 @@ export 'utils/password_generator.dart';
 export 'utils/identity_utils.dart';
 export 'utils/fee_calculator.dart';
 export 'config/cleer_rules.dart';
+export 'config/pay_code_guard.dart';
 export 'config/nigerian_networks.dart';
+export 'config/order_terms.dart';
+export 'config/trust_bands.dart';
 
 // --- ENUMS ---
 // (Add all the enums from your enums folder)

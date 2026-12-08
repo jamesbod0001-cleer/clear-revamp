@@ -175,12 +175,12 @@ void main() {
     expect(find.text('Try'), findsOneWidget);
     expect(find.text('How Find works'), findsOneWidget);
     await _search(tester);
-    expect(repository.query, {'product': 'iPhone 13', 'city': 'Alaba Market'});
+    expect(repository.query, {'product': 'iPhone 13', 'kind': 'product', 'city': 'Alaba Market'});
     expect(find.text('On Cleer · protected'), findsOneWidget);
     expect(find.text('1 in Alaba Market'), findsOneWidget);
     expect(find.text('Phone store'), findsOneWidget);
     expect(find.text('Lagos · 2 km · 12 deals'), findsOneWidget);
-    expect(find.textContaining('175,000'), findsOneWidget);
+    expect(find.textContaining('175,000'), findsWidgets);
     expect(find.text('2 left'), findsOneWidget);
     expect(find.text('View store'), findsOneWidget);
     expect(find.text('Buy safely'), findsOneWidget);
@@ -216,7 +216,7 @@ void main() {
     expect(find.text('Ask on WhatsApp'), findsOneWidget);
     expect(find.text('They have it, set up payment'), findsOneWidget);
     // The buyer sees what we understood before contacting anyone.
-    expect(find.textContaining('Showing shops for', findRichText: true), findsOneWidget);
+    expect(find.byKey(const ValueKey('find-looking-for')), findsOneWidget);
     expect(find.text('Pay via Cleer'), findsNothing);
     expect(find.text('On Cleer · protected'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -233,7 +233,7 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField).first).controller?.text, 'Laptop');
     await tester.tap(find.text('Ikeja'));
     await tester.pumpAndSettle(const Duration(seconds: 2));
-    expect(repository.query, {'product': 'Laptop', 'city': 'Ikeja', 'state': 'Lagos', 'latitude': 6.6018, 'longitude': 3.3515, 'radiusKm': 10});
+    expect(repository.query, {'product': 'Laptop', 'kind': 'product', 'city': 'Ikeja', 'state': 'Lagos', 'latitude': 6.6018, 'longitude': 3.3515, 'radiusKm': 10});
     expect(find.text('Ikeja, Lagos'), findsOneWidget);
     expect(find.text('Use my current location'), findsNothing);
     expect(find.text('1 within 10 km'), findsOneWidget);
@@ -263,7 +263,7 @@ void main() {
     expect(find.text('Wuse, FCT Abuja'), findsOneWidget);
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle(const Duration(seconds: 2));
-    expect(repository.query, {'product': 'Laptop', 'city': 'Wuse', 'state': 'Abuja', 'latitude': 9.0764, 'longitude': 7.4698, 'radiusKm': 100});
+    expect(repository.query, {'product': 'Laptop', 'kind': 'product', 'city': 'Wuse', 'state': 'Abuja', 'latitude': 9.0764, 'longitude': 7.4698, 'radiusKm': 100});
     expect(find.text('1 within 100 km'), findsOneWidget);
     expect(find.text('Press Search to update the results.'), findsNothing);
   });
@@ -494,7 +494,7 @@ void avaTests() {
     expect(repository.query!['product'], 'iPhone 13 Used');
     expect(repository.query!['city'], 'Lekki');
     expect(find.byKey(const ValueKey('ava-details')), findsOneWidget);
-    expect(find.text('Budget 150k'), findsOneWidget);
+    expect(find.text('Up to ₦150,000'), findsOneWidget);
     // The one Cleer listing is ₦175,000 on sale: above the ₦150,000 budget, so it is hidden until asked for.
     expect(find.text('Phone store'), findsNothing);
     expect(find.text('1 on Cleer above your budget is hidden'), findsOneWidget);

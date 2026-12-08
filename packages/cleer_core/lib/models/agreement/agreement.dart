@@ -76,6 +76,8 @@ abstract class Agreement with _$Agreement {
     @Default(false) bool payoutAccountMissing,
     /// What was chosen, for the buyer's review: kind, courier, service, etaHours, enteredBySeller, fee. No addresses.
     Map<String, dynamic>? deliveryChoiceSummary,
+    /// A seller's deposit order or job in stages: the dated terms both sides agreed (config/order_terms.dart).
+    Map<String, dynamic>? orderTerms,
     User? initiator,
     User? sender,
     User? recipient,

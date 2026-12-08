@@ -1,6 +1,8 @@
 import 'package:cleer_api/cleer_api.dart' show deliveryRepositoryProvider;
 import 'package:cleer/ui/delivery/widgets/delivery_estimate_card.dart';
+import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadProtectScreen;
 import 'package:cleer/ui/core/format/lagos_date.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
 import 'package:cleer/ui/ava/widgets/ava_draft_sheet.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -10,7 +12,6 @@ import 'package:cleer/ui/agreements/create_agreement/state/create_agreement_stat
 import 'package:cleer/ui/agreements/create_agreement/widgets/agreement_split_milestones_overlay.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show accountLimitProvider;
-import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show naira;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
@@ -221,6 +222,14 @@ class AdditionalDetailsStep extends HookConsumerWidget {
                     if (phoneOnly != null)
                       Text(phoneOnly.idRequired ? l10n.abroadIdRequiredNotice : l10n.abroadIdAboveNotice(naira(phoneOnly.limit)),
                           key: const Key('abroad-id-notice'), style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4)),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        key: const Key('abroad-how-honest'),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AbroadProtectScreen())),
+                        child: Text(l10n.xtraProtectTitle),
+                      ),
+                    ),
                   ],
                 ]),
         );

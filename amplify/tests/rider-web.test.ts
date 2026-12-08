@@ -16,7 +16,7 @@ test('rider link only exposes minimal delivery state and rejects expired/changed
   const db = seed();
   // Before pickup the rider sees who and where to collect from, never the buyer: that comes once the parcel moves.
   assert.deepEqual(await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply), {
-    ref: 'ABC123', status: 'BOOKED', agreementStatus: 'IN_PROGRESS', canAct: true, payment: null,
+    ref: 'ABC123', status: 'BOOKED', agreementStatus: 'IN_PROGRESS', canAct: true, declined: false, canPass: true, payment: null,
     accepted: false, arrived: false, step: 0, atDoor: false, done: false, item: null,
     pickup: { name: null, phone: null, address: null }, buyer: null, dropArea: null,
   });
@@ -243,4 +243,29 @@ test('rider page: a reload without the link’s # still finds the job, and a tap
   await settle();
   assert.equal(JSON.parse(storage.get('cleerRiderQueue') ?? '[]')[0]?.action, 'accept', 'the tap is kept for when the network is back');
   assert.equal(reloaded.elements.get('offline').hidden, false);
+});
+
+test('a rider can pass on a job before accepting it: the seller is told and the link stops working', async () => {
+  const db = seed();
+  const client = db.client();
+  const done = await riderWebAction(client, { riderToken: token, action: 'decline' }, apply, undefined, 'k');
+  assert.equal(done.closed, true);
+  assert.ok(db.table('Shipment').get('s')!.riderDeclinedAt);
+  assert.equal(db.rows('DeliveryEvent').at(-1)!.note, 'Rider passed on the job');
+  assert.equal(db.rows('Activity').at(-1)!.userId, 'seller');
+  await assert.rejects(riderWebAction(client, { riderToken: token, action: 'get' }, apply), /LINK_EXPIRED/);
+});
+test('passing on is refused once the rider has accepted', async () => {
+  const db = seed();
+  const client = db.client();
+  await riderWebAction(client, { riderToken: token, action: 'accept' }, apply, undefined, 'k');
+  await assert.rejects(riderWebAction(client, { riderToken: token, action: 'decline' }, apply, undefined, 'k'), /INVALID_STEP/);
+  assert.equal((await riderWebAction(client, { riderToken: token, action: 'get' }, apply, undefined, 'k')).canPass, false);
+});
+test('the rider page has "Not for me", shows the account name before saving a bank, and can go back to WhatsApp', () => {
+  const body = riderWebPage().body;
+  assert.match(body, /id="passJob"/);
+  assert.match(body, /post\('bankName'/);
+  assert.match(body, /https:\/\/wa.me\//);
+  assert.match(body, /view=bank/);
 });

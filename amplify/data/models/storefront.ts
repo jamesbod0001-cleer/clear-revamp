@@ -15,6 +15,12 @@ export const Storefront = a.model({
   nearbyLongitude: a.float().authorization((allow) => [allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read'])]),  // owner only: never published
   // Coarse map cell (about 27 km) of the shared area, so Find a product can look up shops near a buyer without a city name.
   geoCell: a.string().authorization((allow) => [allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read'])]),
+  // How far from the shared area the shop's items are shown in Find (5 or 10 km); empty = the whole city or state.
+  reachKm: a.integer(),
+  // Buyers may collect from the shop instead of delivery (shown on the shop page).
+  offerPickup: a.boolean(),
+  // Autopilot: items with no stock left are hidden from the shop page instead of showing as sold out.
+  hideSoldOut: a.boolean(),
   whatsapp: a.string(),
   instagram: a.string(),
   deliveryInfo: a.string(),   // About tab: how the shop delivers
@@ -126,7 +132,10 @@ export const ProductRequest = a.model({
   budget: a.integer(),
   postedAt: a.datetime(),
   sellersTold: a.integer(),
-  offers: a.json(),           // [{ id, sellerId, storeName, handle, price, note, at, state, agreementId, sellerVerified, sellerCompleted }]
+  offers: a.json(),           // [{ id, sellerId, storeName, handle, price, note, at, state, agreementId, sellerVerified, sellerCompleted, sellerTrust, shopCity, pickup, courier, when }]
+  // Find-Ask / Find-Quotes: PRODUCT (default) or SERVICE, and the structured details ({ type } or { includes, when, date }).
+  kind: a.string(),
+  spec: a.json(),
 }).secondaryIndexes(index => [
   index('ownerId').sortKeys(['openedAt']).queryField('productRequestsByOwner'),
   index('status').sortKeys(['openedAt']).queryField('productRequestsByStatus'),

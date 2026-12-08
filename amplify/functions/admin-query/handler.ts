@@ -25,6 +25,7 @@ import { payoutWaiting, sellerPayoutAccounts } from '../shared/payout-hold';
 import { disputeCopilot } from '../shared/dispute-copilot';
 import { staffSecurity, sourceIp, offShift, JIT_PERMISSIONS } from '../shared/staff-security';
 import { requireStaffTotp } from '../shared/staff-totp';
+import { payCodeQueue } from '../shared/pay-code-review';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -86,7 +87,7 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
     /** Time-limited link to a stored file. Goes through here so every view is permission-checked and audited. */
     async fileUrl() {
       const key = String(p.key ?? '');
-      if (!/^(kyc|kyb|disputes|deliveries|agreements)\//.test(key) || key.includes('..')) fail('INVALID_KEY');
+      if (!/^(kyc|kyb|disputes|deliveries|agreements|storefronts)\//.test(key) || key.includes('..')) fail('INVALID_KEY');
       if (/^(kyc|kyb)\//.test(key) && (!reveal || !canViewAdmin(role, 'kycQueue', overrides))) fail('FORBIDDEN', 'You don’t have access to identity documents.');
       if (key.startsWith('disputes/') && !canViewAdmin(role, 'dispute', overrides)) fail('FORBIDDEN');
       if (key.startsWith('deliveries/') && !canViewAdmin(role, 'shipment', overrides)) fail('FORBIDDEN');
@@ -206,6 +207,8 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       if (audit.errors?.length || !audit.data) fail('AUDIT_FAILED');
       return disputeCopilot(client, p.id, p.question);
     },
+    /** Pay codes waiting for a person: live photo against the code asked for, copies, price and reports. */
+    async payCodes() { return payCodeQueue(client); },
     async kycQueue() {
       const ids = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByStatus({ status: 'MANUAL_REVIEW' }, { nextToken }));
       const biz: any[] = [];

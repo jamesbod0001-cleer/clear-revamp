@@ -66,7 +66,15 @@ async function readSearchPages(query: (nextToken?: string) => Promise<{ data: an
   return rows;
 }
 
-export type NearbySearchInput = { city?: unknown; state?: unknown; product?: unknown; latitude?: unknown; longitude?: unknown; radiusKm?: unknown };
+export type NearbySearchInput = { city?: unknown; state?: unknown; product?: unknown; latitude?: unknown; longitude?: unknown; radiusKm?: unknown; kind?: unknown };
+
+/** Find's Product / Service switch. A service is a listing in category service_work; anything else is a product.
+ * No kind (an older app) searches both. */
+export type FindKind = 'product' | 'service';
+export const findKind = (value: unknown): FindKind | null => value === 'product' || value === 'service' ? value : null;
+export const listingMatchesKind = (category: unknown, kind: FindKind | null) =>
+  kind == null || (kind === 'service') === (category === 'service_work');
+export const DELIVERY_METHODS = ['COURIER', 'RIDER', 'BUS', 'MEETUP'];
 
 const titled = (key: string) => key.replace(/\b\p{L}/gu, letter => letter.toUpperCase());
 /** Every way a seller may have typed a place the buyer named: as typed, "Ikeja", "ikeja" and "IKEJA". */
@@ -84,6 +92,7 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
   const cityKey = clean(city);
   const productKey = clean(product).replace(/^(?:i (?:dey|de|day|they) find|i am looking for|i m looking for|looking for|i want to buy)\s+/, '');
   const location = approximateNearbyLocation(input?.latitude, input?.longitude);
+  const kind = findKind(input?.kind);
   // A shared location is enough on its own; without one, the buyer names a city or area.
   if (!productKey) fail('INVALID_SEARCH', 'Say or type what you’re looking for.');
   if (!cityKey && !location) fail('INVALID_SEARCH', 'Turn on location or enter your city or area.');
@@ -109,6 +118,8 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
     const distance = location && shopLocation ? distanceKm(location, shopLocation) : null;
     // Shops that shared an area outside the chosen radius are left out; shops without one still match by city.
     if (radiusKm != null && distance != null && distance > radiusKm) return null;
+    // The seller's own choice (Store-Location): a shop that shows its items within 5 or 10 km is left out further away.
+    if (Number.isFinite(shop.reachKm) && shop.reachKm > 0 && distance != null && distance > shop.reachKm) return null;
     const { data: owner, errors } = await client.models.User.get({ id: shop.ownerId });
     if (errors?.length) fail('SEARCH_UNAVAILABLE', 'We could not search right now. Try again.');
     const seller = publicSeller(owner);
@@ -116,7 +127,7 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
     const listings = await readSearchPages(nextToken =>
       client.models.Listing.listingsByStorefront({ storefrontId: shop.id }, { limit: 40, nextToken }));
     const best = listings
-      .filter((row: any) => row.active === true && (row.stock == null || row.stock > 0))
+      .filter((row: any) => row.active === true && (row.stock == null || row.stock > 0) && listingMatchesKind(row.category, kind))
       .map((row: any) => ({ listing: row, relevance: listingRelevance(row.title ?? '', words) }))
       .filter((result: { relevance: number }) => result.relevance > 0)
       .sort((a: { relevance: number }, b: { relevance: number }) => b.relevance - a.relevance)[0];
@@ -139,6 +150,12 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
       listingId: typeof listing.id === 'string' ? listing.id : null,
       price, salePrice: saleActive ? listing.priceDropAmount : null,
       saleEndsAt: saleActive ? listing.priceDropEndsAt : null,
+      // How the buyer can get it, so Find can show the delivery line and what the buyer pays in total.
+      category: listing.category === 'service_work' ? 'service_work' : 'physical_goods',
+      delivery: Array.isArray(listing.deliveryMethods) ? DELIVERY_METHODS.filter(m => listing.deliveryMethods.includes(m)) : [],
+      pickup: shop.offerPickup === true, courierReady: shop.courierReady === true,
+      // A service's next open time (Soonest), only when it is still ahead.
+      startsAt: typeof listing.bookingStartsAt === 'string' && Date.parse(listing.bookingStartsAt) > now ? listing.bookingStartsAt : null,
       stock: Number.isInteger(listing.stock) && listing.stock > 0 ? listing.stock : null,
       rating,
       relevance: best.relevance, distanceKm: distance == null ? null : Math.round(distance), business: seller.level === 'BUSINESS', completed: seller.completed, trust: seller.trust ?? 0,

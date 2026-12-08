@@ -1,3 +1,4 @@
+import 'package:cleer/ui/service/service_booking_screens.dart' show ServiceBookingPicker;
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart';
@@ -39,12 +40,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Route: PublicStorefrontRoute (/s/:handle) — public, like /a/:shortCode. "Buy safely" creates an escrow agreement.
 class PublicStorefrontScreen extends HookConsumerWidget {
-  const PublicStorefrontScreen({super.key, required this.handle, this.fromBadge = false, this.listingId});
+  const PublicStorefrontScreen({super.key, required this.handle, this.fromBadge = false, this.listingId, this.bringToken});
   final String handle;
   final bool fromBadge;
 
   /// From "Buy with escrow" in Find a product: that listing is shown first.
   final String? listingId;
+
+  /// From a seller's own WhatsApp message (Bring-2): lets the seller see that this customer opened the shop.
+  final String? bringToken;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,9 +63,9 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         // The seller looking at their own shop is not a store view.
         final ownShop = ref.exists(userProfileProvider) && ref.read(userProfileProvider).value?.id == shop.ownerId;
         unawaited(Future<void>(() async {
-          for (final kind in [if (!ownShop) 'storeView', if (fromBadge) 'badgeVisit']) {
+          for (final kind in [if (!ownShop) 'storeView', if (fromBadge) 'badgeVisit', if (!ownShop && bringToken != null) 'bringOpened']) {
             try {
-              await runPublic(repository, kind, {'handle': handle});
+              await runPublic(repository, kind, {'handle': handle, if (kind == 'bringOpened') 'token': bringToken});
             } catch (_) {
               // Analytics must not interrupt a shop visit.
             }
@@ -69,7 +73,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         }));
       }
       return null;
-    }, [fromBadge, handle, async.value?.isLive]);
+    }, [fromBadge, handle, bringToken, async.value?.isLive]);
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(
@@ -132,10 +136,12 @@ class PublicStorefrontScreen extends HookConsumerWidget {
           }
           final profile = ref.watch(sellerProfileProvider(handle)).value ?? const SellerProfile();
           final q = query.value.trim().toLowerCase();
+          // Autopilot "pause my shop when stock is zero": buyers don't see sold-out items; the owner still does.
+          final hideSoldOut = s.hideSoldOut && !(ref.exists(userProfileProvider) && ref.read(userProfileProvider).value?.id == s.ownerId);
           final ordered = [
             ...s.listings.where((l) => l.id == listingId),
             ...s.listings.where((l) => l.id != listingId),
-          ].where((l) => inShelf(l, shelf.value) && (q.isEmpty || l.title.toLowerCase().contains(q))).toList();
+          ].where((l) => inShelf(l, shelf.value) && (q.isEmpty || l.title.toLowerCase().contains(q)) && !(hideSoldOut && l.stock == 0)).toList();
           final seller = (s.verifiedSellerName ?? '').isNotEmpty ? s.verifiedSellerName!.split(' ').first : s.name;
           return Center(
             child: ConstrainedBox(
@@ -148,6 +154,10 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                   KitBanner(tone: KitTone.good, icon: PhosphorIconsFill.shieldCheck, text: tr.storeEscrowBar(seller)),
                   const Gap(10),
                   StoreStatsStrip(store: s, profile: profile),
+                  if (s.offerPickup) ...[
+                    const Gap(8),
+                    Align(alignment: Alignment.centerLeft, child: KitPill(tr.sellLocPickupPill, key: const Key('store-pickup'), tone: KitTone.good, icon: PhosphorIconsBold.storefront)),
+                  ],
                   if ((s.whatsapp ?? '').isNotEmpty) ...[
                     const Gap(10),
                     SizedBox(
@@ -177,6 +187,23 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                   ),
                   const Gap(14),
                   if (tab.value == 0) ...[
+                    // Svc-4: a shop with appointment slots leads with "pick a style, then a time".
+                    if (ServiceBookingPicker.openSlots(s.listings, DateTime.now()).isNotEmpty) ...[
+                      ServiceBookingPicker(
+                        listings: s.listings,
+                        seller: seller,
+                        slotCard: (slot) => _ListingCard(
+                          key: ValueKey('pick-${slot.id}'),
+                          l: slot,
+                          ownerId: s.ownerId,
+                          courierReady: s.courierReady,
+                          promo: ref.watch(shopPromoProvider(handle)),
+                          onPromoRejected: () => ref.read(shopPromoProvider(handle).notifier).state = null,
+                          onRefresh: () => ref.invalidate(publicStorefrontProvider(handle)),
+                        ),
+                      ),
+                      const Gap(12),
+                    ],
                     if (s.listings.length > 3) ...[
                       StoreShopFilters(listings: s.listings, query: query.value, shelf: shelf.value, onQuery: (v) => query.value = v, onShelf: (v) => shelf.value = v),
                       const Gap(12),

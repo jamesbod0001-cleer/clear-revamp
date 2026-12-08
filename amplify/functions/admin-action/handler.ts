@@ -25,6 +25,7 @@ import { caller, fail } from '../shared/auth.utils';
 import { can, roleOf, DUAL_APPROVAL, ROLE_PERMISSIONS, type Permission, type Role } from '../shared/admin-permissions';
 import { appendDeliveryEvent } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
+import { decidePayCode } from '../shared/pay-code-review';
 import { promoteToNin } from '../shared/kyc.utils';
 import { claimIdentity } from '../shared/identity-policy';
 import { finalizeCancel, agreedCancelReason, isAgreedCancelInReview, closeAgreedCancelReview } from '../shared/cancel';
@@ -199,6 +200,15 @@ async function limitedAmount(action: string, p: any): Promise<number | null> {
 }
 
 const ACTIONS: Record<string, Def> = {
+  // Pay codes (console → Pay codes): approve, ask for a new live photo, or reject and flag.
+  'payCode.decide': { perm: 'risk.manage', sensitive: true, run: async c => {
+    const r = await decidePayCode(client, { id: c.sub, name: c.name }, c.p,
+      (userId, heading, text, linkId) => createActivityRecord(client, userId, 'PAYMENT', heading, text, linkId));
+    if (c.p.decision === 'REJECT') {
+      await client.models.ExceptionCase.create({ kind: 'SUSPICIOUS_LINK', severity: 'HIGH', status: 'OPEN', userId: r.ownerId, summary: 'Pay code rejected after staff review.', suggestedAction: 'Check the seller’s other links and reports.', createdAt: new Date().toISOString() } as any);
+    }
+    return { message: c.p.decision === 'APPROVE' ? 'Pay code approved. It is live.' : c.p.decision === 'NEW_PHOTO' ? 'The seller has been asked for a new live photo.' : 'Pay code rejected and flagged for risk.', target: ['PaymentLink', String(c.p.linkId)], before: r.before, after: r.after };
+  } },
   'risk.assess': { perm: 'risk.manage', sensitive: true, run: async c => {
     const data = await assessRiskCase(client, c.p.exceptionId);
     return { message: 'Shadow assessment recorded. No account or payment action was taken.', data, target: ['RiskAssessment', data.id] };

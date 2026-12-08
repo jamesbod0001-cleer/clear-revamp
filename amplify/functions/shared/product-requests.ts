@@ -55,8 +55,12 @@ export function requestView(row: any) {
       state: s.state, remindedAt: s.remindedAt ?? null, agreementId: s.agreementId ?? null })),
     // "Wanted": posted to Cleer sellers near the buyer, and the offers they sent back.
     wanted: row.wanted === true, budget: row.budget ?? null, postedAt: row.postedAt ?? null, sellersTold: row.sellersTold ?? 0,
+    // Find-Ask / Find-Quotes: a product or a service job, and the structured details the buyer gave.
+    kind: row.kind === 'SERVICE' ? 'SERVICE' : 'PRODUCT', spec: specOf(row.spec),
     offers: offersOf(row).map(o => ({ id: o.id, storeName: o.storeName, handle: o.handle, price: o.price, note: o.note ?? null,
-      at: o.at, state: o.state, agreementId: o.agreementId ?? null, sellerVerified: o.sellerVerified === true, sellerCompleted: o.sellerCompleted ?? 0 })),
+      at: o.at, state: o.state, agreementId: o.agreementId ?? null, sellerVerified: o.sellerVerified === true, sellerCompleted: o.sellerCompleted ?? 0,
+      sellerTrust: Number.isFinite(o.sellerTrust) ? o.sellerTrust : null, shopCity: o.shopCity ?? null,
+      pickup: o.pickup === true, courier: o.courier === true, when: o.when ?? null })),
   };
 }
 
@@ -78,12 +82,40 @@ export function cleanUserText(v: unknown, max: number): string {
 export type Offer = {
   id: string; sellerId: string; storeName: string; handle: string; price: number; note?: string | null; at: string;
   state: 'OPEN' | 'ACCEPTED' | 'DECLINED' | 'ENDED'; agreementId?: string | null; sellerVerified?: boolean; sellerCompleted?: number;
+  /** The shop's trust score, where it is and how it hands over, when the offer was made; for a job, when they can come. */
+  sellerTrust?: number | null; shopCity?: string | null; pickup?: boolean; courier?: boolean; when?: string | null;
 };
+
+/**
+ * What the buyer filled in on Find-Edit / Find-Edit-Service beyond the item: the type for a product; for a job,
+ * whether parts are included and when it is needed. Kept short and free of contact details, as other people read it.
+ */
+export type RequestSpec = { type?: string; includes?: 'PARTS_AND_LABOUR' | 'LABOUR_ONLY'; when?: 'SOON' | 'THIS_WEEK' | 'DATE'; date?: string };
+export function cleanSpec(raw: unknown): RequestSpec {
+  const v: any = typeof raw === 'string' ? (() => { try { return JSON.parse(raw); } catch { return {}; } })() : raw ?? {};
+  const out: RequestSpec = {};
+  const type = cleanUserText(v?.type, 60);
+  if (type) out.type = type;
+  if (v?.includes === 'PARTS_AND_LABOUR' || v?.includes === 'LABOUR_ONLY') out.includes = v.includes;
+  if (v?.when === 'SOON' || v?.when === 'THIS_WEEK') out.when = v.when;
+  if (v?.when === 'DATE' && typeof v?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.date) && !Number.isNaN(Date.parse(v.date))) { out.when = 'DATE'; out.date = v.date; }
+  return out;
+}
+const specOf = (raw: unknown) => cleanSpec(raw);
+
+/** The details as one line in a notice to a shop: "long grain · any brand", "parts and labour · needed today or tomorrow". */
+export function specText(spec: RequestSpec) {
+  return [
+    spec.type,
+    spec.includes === 'PARTS_AND_LABOUR' ? 'parts and labour' : spec.includes === 'LABOUR_ONLY' ? 'labour only' : null,
+    spec.when === 'SOON' ? 'needed today or tomorrow' : spec.when === 'THIS_WEEK' ? 'needed this week' : spec.when === 'DATE' ? `needed on ${spec.date}` : null,
+  ].filter(Boolean).join(' · ');
+}
 const offersOf = (row: any): Offer[] => {
   const raw = typeof row?.offers === 'string' ? JSON.parse(row.offers) : row?.offers;
   return Array.isArray(raw) ? raw : [];
 };
-export const WANTED_RULES = { maxSellersTold: 30, maxOffers: 20, noteMax: 160, minPrice: 100, maxPrice: 50_000_000 };
+export const WANTED_RULES = { maxSellersTold: 30, maxOffers: 20, noteMax: 160, whenMax: 40, minPrice: 100, maxPrice: 50_000_000 };
 /** ₦480,000, or ₦480,000.50 when there are kobo: how people write prices in a message. */
 const money = (n: number) => '₦' + Number(n).toLocaleString('en-NG', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 });
 const FUNDED_OR_LATER = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'RELEASED', 'DISPUTED'];
@@ -294,7 +326,7 @@ async function nudgeOne(client: any, row: any, t: number) {
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Verified, live shops in the buyer's city or state, not the buyer's own, who allow being found. */
-async function shopsNear(client: any, city: string, state: string, buyerId: string) {
+async function shopsNear(client: any, city: string, state: string, buyerId: string, service = false) {
   const values = [...new Set([...cityVariants(city), ...cityVariants(state)])];
   const pages = await Promise.all(values.map(value =>
     listAll<any>(nextToken => client.models.Storefront.storefrontsByCity({ city: value }, { limit: 100, nextToken }))));
@@ -308,6 +340,11 @@ async function shopsNear(client: any, city: string, state: string, buyerId: stri
     const { data: owner } = await client.models.User.get({ id: shop.ownerId });
     const seller = publicSeller(owner);
     if (!seller?.verified || owner.privacyStorefrontSearch === false || (owner.lostDisputes ?? 0) > 0) continue;
+    // A job only goes to shops that offer a service (a live service_work listing), not to every shop in town.
+    if (service) {
+      const listings = await listAll<any>(nextToken => client.models.Listing.listingsByStorefront({ storefrontId: shop.id }, { limit: 100, nextToken }));
+      if (!listings.some((l: any) => l.active !== false && l.category === 'service_work')) continue;
+    }
     out.push(shop);
   }
   return out;
@@ -322,29 +359,36 @@ export async function postWanted(client: any, sub: string, p: any, now = new Dat
   if (!cleanPlace(city) && !cleanPlace(state)) fail('INVALID_AREA', 'Choose your area first.');
   const budgetRaw = p?.budget == null || p?.budget === '' ? null : Math.round(Number(p.budget));
   if (budgetRaw != null && (!Number.isFinite(budgetRaw) || budgetRaw < WANTED_RULES.minPrice || budgetRaw > WANTED_RULES.maxPrice)) fail('INVALID_BUDGET', 'Enter a budget in naira, or leave it empty.');
+  const kind = p?.kind === 'SERVICE' ? 'SERVICE' : 'PRODUCT';
+  const spec = cleanSpec(p?.spec);
   const at = now.toISOString();
   const mine = await openRequests(client, sub);
   let view = mine.find(r => itemKey(r.item) === itemKey(item));
   if (!view) {
     if (mine.length >= REQUEST_RULES.maxOpen) fail('TOO_MANY_REQUESTS', 'You have too many open requests. Close one you no longer need.');
-    const row = { id: randomUUID(), ownerId: sub, item, area: city || state, shops: JSON.stringify([]), offers: JSON.stringify([]), status: 'OPEN', openedAt: at, version: 0 };
+    const row = { id: randomUUID(), ownerId: sub, item, area: city || state, shops: JSON.stringify([]), offers: JSON.stringify([]), status: 'OPEN', openedAt: at, version: 0, kind, spec: JSON.stringify(spec) };
     const r = await client.models.ProductRequest.create(row);
     if (r.errors?.length || !r.data) fail('REQUEST_UNAVAILABLE', 'We couldn’t save this request. Please try again.');
     view = requestView(row);
   }
-  const sellers = await shopsNear(client, city, state, sub);
+  const sellers = await shopsNear(client, city, state, sub, kind === 'SERVICE');
+  // Posting again with changed details ("Change what I asked for") keeps the request and its offers.
+  const changed = p?.spec !== undefined;
   const updated = await change(client, sub, view.id, row => ({
     wanted: true, city: city || row.city || null, state: state || row.state || null, budget: budgetRaw ?? row.budget ?? null,
-    postedAt: row.postedAt ?? at, sellersTold: Math.max(row.sellersTold ?? 0, sellers.length),
+    postedAt: row.postedAt ?? at, sellersTold: Math.max(row.sellersTold ?? 0, sellers.length), kind,
+    ...(changed || row.spec == null ? { spec: JSON.stringify(spec) } : {}),
   }));
   const { data: me } = await client.models.User.get({ id: sub });
   const buyer = publicSeller(me);
   const where = city || state;
   const budget = budgetRaw ?? (updated as any).budget;
+  const details = specText((updated as any).spec ?? spec);
+  const job = kind === 'SERVICE';
   // One notice per shop per request (a fixed id), so posting again never repeats it.
   for (const shop of sellers) {
-    await createActivityRecord(client, shop.ownerId, 'AGREEMENT', `A buyer near you wants ${item}`,
-      `${buyer?.name || 'A buyer'}${buyer?.verified ? ' (ID verified)' : ''} in ${where} is looking for ${item}${budget ? `, budget about ${money(budget)}` : ''}. Reply with your price. They pay through Cleer, so you are paid for sure.`,
+    await createActivityRecord(client, shop.ownerId, 'AGREEMENT', job ? `A customer near you needs: ${item}` : `A buyer near you wants ${item}`,
+      `${buyer?.name || (job ? 'A customer' : 'A buyer')}${buyer?.verified ? ' (ID verified)' : ''} in ${where} is looking for ${item}${details ? ` (${details})` : ''}${budget ? `, budget about ${money(budget)}` : ''}. ${job ? 'Reply with your price and when you can come.' : 'Reply with your price.'} They pay through Cleer, so you are paid for sure.`,
       `wanted:${view.id}`, undefined, undefined, `wanted-${view.id}-${shop.ownerId}`.slice(0, 120)).catch(() => null);
   }
   return { ...updated, sellersTold: sellers.length };
@@ -365,8 +409,9 @@ export async function wantedNearMe(client: any, sub: string) {
     const buyer = publicSeller(owner);
     const mine = offersOf(r).find(o => o.sellerId === sub);
     posts.push({ id: r.id, item: r.item, area: r.city || r.state || r.area, budget: r.budget ?? null, postedAt: r.postedAt ?? r.openedAt,
+      kind: r.kind === 'SERVICE' ? 'SERVICE' : 'PRODUCT', details: specText(cleanSpec(r.spec)) || null,
       buyerName: buyer?.name || 'A buyer', buyerVerified: !!buyer?.verified,
-      myOffer: mine ? { price: mine.price, note: mine.note ?? null, state: mine.state, agreementId: mine.state === 'ACCEPTED' ? mine.agreementId ?? null : null } : null });
+      myOffer: mine ? { price: mine.price, note: mine.note ?? null, when: mine.when ?? null, state: mine.state, agreementId: mine.state === 'ACCEPTED' ? mine.agreementId ?? null : null } : null });
     if (posts.length >= 50) break;
   }
   return { shopLive: true, shopCity: shop.city, posts };
@@ -384,6 +429,8 @@ export async function makeOffer(client: any, sub: string, p: any, now = new Date
   const price = Math.round(Number(p?.price));
   if (!Number.isFinite(price) || price < WANTED_RULES.minPrice || price > WANTED_RULES.maxPrice) fail('INVALID_AMOUNT', 'Enter your price in naira.');
   const note = cleanUserText(p?.note, WANTED_RULES.noteMax) || null;
+  // For a job: when the provider can come ("today, 4 PM"), in their words.
+  const when = cleanUserText(p?.when, WANTED_RULES.whenMax) || null;
   const here = cleanPlace(shop.city ?? '');
   let owner = '', item = '';
   const load = async (id: unknown) => {
@@ -399,12 +446,14 @@ export async function makeOffer(client: any, sub: string, p: any, now = new Date
     const offers = offersOf(row);
     const mine = offers.find(o => o.sellerId === sub);
     if (mine && mine.state !== 'OPEN') fail('OFFER_CLOSED', 'The buyer already answered your offer.');
-    if (mine) Object.assign(mine, { price, note, at: now.toISOString() });
+    const facts = { sellerTrust: Number.isFinite(seller.trust) ? seller.trust : null, shopCity: shop.city ?? null,
+      pickup: shop.offerPickup === true, courier: shop.courierReady === true, when: row.kind === 'SERVICE' ? when : null };
+    if (mine) Object.assign(mine, { price, note, at: now.toISOString(), ...facts });
     else {
       if (offers.length >= WANTED_RULES.maxOffers) fail('TOO_MANY_OFFERS', 'This buyer has enough offers already.');
       isNew = true;
       offers.push({ id: randomUUID(), sellerId: sub, storeName: String(shop.name ?? seller.name).slice(0, 80), handle: shop.handle, price, note,
-        at: now.toISOString(), state: 'OPEN', sellerVerified: true, sellerCompleted: seller.completed ?? 0 });
+        at: now.toISOString(), state: 'OPEN', sellerVerified: true, sellerCompleted: seller.completed ?? 0, ...facts });
     }
     return { offers: JSON.stringify(offers) };
   }, load);
@@ -433,7 +482,7 @@ export async function acceptOffer(client: any, sub: string, p: any, now = new Da
   // The shop's offer is its acceptance, so the buyer pays next, as with a listing in their shop.
   const { data: a, errors } = await client.models.Agreement.create({
     shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: picked.price, currency: 'NGN', disbursementType: 'ONE_TIME',
-    category: 'physical_goods', description: picked.note ? `${item} · ${picked.note}`.slice(0, 300) : item,
+    category: row.kind === 'SERVICE' ? 'service_work' : 'physical_goods', description: picked.note ? `${item} · ${picked.note}`.slice(0, 300) : item,
     participants: [sub, picked.sellerId], initiatorId: sub, initiatorRole: 'SENDER', senderId: sub, recipientId: picked.sellerId,
     recipientAccountNumber: dest.accountNumber, recipientBankCode: dest.bankCode,
     status: 'AWAITING_FUNDING', ...preAccepted(now.getTime()), lastUpdatedBy: sub, createdAt: at,

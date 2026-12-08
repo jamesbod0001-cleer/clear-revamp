@@ -143,6 +143,15 @@ class ActivityDetailsScreen extends ConsumerWidget {
                     child: OutlinedButton(onPressed: () => StorefrontRoute().push(context), child: Text(tr.seeHowToOpenMyShop)),
                   ),
                 ],
+                if (data['trustScore'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: FilledButton(
+                      key: const ValueKey('activity-trust-score'),
+                      onPressed: () => const TrustScoreRoute().push(context),
+                      child: Text(tr.xtraTrustSeeWhy),
+                    ),
+                  ),
                 if (data['storefrontHandle'] case final String handle)
                   Padding(
                     padding: const EdgeInsets.only(top: 24),

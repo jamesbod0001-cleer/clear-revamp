@@ -5,6 +5,10 @@ const H = 3_600_000;
 
 export const RULES = {
   limits: { PHONE: 50_000, NIN: 1_000_000, BUSINESS: 20_000_000 },
+  // Back-3-Reminders: suggestions (dates, usual visits) never arrive in quiet hours (Lagos time) and at most this many
+  // a day. Deal updates and security alerts are not suggestions and always come through. A seller's listing with
+  // lowStockAt or fewer left shows as running low.
+  comeBack: { quietFromHour: 21, quietToHour: 7, suggestionsPerDay: 1, lowStockAt: 3 },
   // internationalCardRate: what Flutterwave charges on a card issued outside Nigeria (confirm on the live account).
   // The buyer pays all of it above the normal fee when they choose to pay with a foreign card.
   // Level cashback is a Cleer-paid perk the owner keeps to attract customers (5 Dec 2026); reward-limits.ts fences it.
@@ -34,6 +38,10 @@ export const RULES = {
   // Money the buyer releases in this time after a reset is sent when the time is up, not after the usual cool-off.
   // Nothing else waits: payouts to a seller's own bank carry on (shared/password-reset-guard.ts).
   security: { passwordResetReleaseWaitMs: 24 * H },
+  // When a payment goes wrong (shared/payment-issue.ts). An underpaid transfer is held this long for the rest; a bank
+  // debit that hasn't reached Cleer is watched this long before the bank is expected to reverse it; a buyer whose
+  // card payment was reversed has this long to pay again. USSD sessions close after about this many seconds.
+  paymentIssues: { underpaidTopUpMs: 48 * H, debitWatchMs: 24 * H, reversalRepayMs: 24 * H, overpaidRefundWorkingDays: 1, ussdSessionSeconds: 30 },
   delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7 },
   // A parcel shipped abroad takes longer to arrive and clear customs than one inside Nigeria.
   international: {
@@ -48,10 +56,50 @@ export const RULES = {
   deliveryEstimate: { minSamples: 5, keep: 30, sameState: [1_500, 3_000] as const, otherState: [3_500, 8_000] as const,
     // When delivery would cost more than this share of the item, the buyer is offered meeting up or picking up instead.
     heavyShare: 0.5 },
+  // Made-to-order deposits and jobs in stages (shared/order-terms.ts). Mirror: CleerRules deposit*/event*/tailor*.
+  orders: {
+    listingMinPrice: 100,
+    depositPercentMin: 10, depositPercentMax: 90,
+    depositDefaultPercent: { cake: 50, photoVideo: 50, rentals: 50, other: 50, makeup: 30, entertainment: 30, hair: 20 } as Record<string, number>,
+    depositStartDaysMax: 3, depositStartDaysMaxExcellent: 7, depositEarlyStartTrustMin: 85, depositReminderDaysBefore: 1,
+    collectionLateAfterMs: 2 * H, collectionHoldUntilHour: 18,
+    eventPartPercents: [20, 50, 30], eventDepositHoldDays: 7, eventShoppingDueDaysBefore: 4, eventShoppingReleaseDaysBefore: 3,
+    eventBalanceDueDaysBefore: 2, eventEarlyCancelKeepPercent: 10,
+    tailorStagePercents: [40, 32, 28], jobReminderDaysBefore: 3,
+    // A service booking with no problem reported is the seller's this long after the booking time (not wired yet).
+    serviceAutoReleaseAfterBookingMs: 2 * H,
+    // A booked customer who doesn't come (shared/booking-no-show.ts). Mirror: CleerRules.bookingNoShow*.
+    bookingNoShowPercent: 30, bookingNoShowWaitMs: 30 * 60_000,
+  },
+  // Pay codes (Pay via Cleer button, QR and typed code). The limits and thresholds are examples for the risk team to set.
+  // Mirror: CleerRules.payCode* (packages/cleer_core/lib/config/cleer_rules.dart). Logic: shared/pay-code-guard.ts.
+  payCodes: {
+    photoAbove: 250_000,          // a live photo of the item is needed above this price
+    reportsToPause: 3,            // this many buyer reports pause a code until a person has looked
+    proofCodeMs: 30 * 60_000,     // the code written beside the item in the live photo is good for this long
+    reviewTargetMs: 1 * H,        // staff aim to look at a code within this, during review hours
+    reviewHours: [8, 20] as const, // Lagos time
+    // By trust score. maxPerBuyer: null = the account limit; 0 = no pay codes.
+    bands: [
+      { band: 'AT_RISK', minTrust: 0, maxTrust: 39, maxPerBuyer: 0, photoAlways: false, reviewAlways: true },
+      { band: 'NEW', minTrust: 0, maxTrust: 100, maxPerBuyer: 50_000, photoAlways: true, reviewAlways: true },
+      { band: 'BUILDING', minTrust: 40, maxTrust: 59, maxPerBuyer: 150_000, photoAlways: false, reviewAlways: true },
+      { band: 'GOOD', minTrust: 60, maxTrust: 79, maxPerBuyer: 500_000, photoAlways: false, reviewAlways: false },
+      { band: 'EXCELLENT', minTrust: 80, maxTrust: 100, maxPerBuyer: null, photoAlways: false, reviewAlways: false },
+    ],
+    // Items scammers copy most get a person's check whatever the seller's score.
+    secondCheckWords: ['iphone', 'samsung', 'phone', 'laptop', 'macbook', 'playstation', 'ps5', 'xbox', 'car', 'toyota', 'lexus', 'honda', 'generator', 'inverter', 'television', 'tv', 'camera', 'ipad', 'tablet'],
+  },
+  // Early payout: part of a delivered deal paid when the courier Cleer booked scans pickup. Example figures.
+  earlyPayout: { minTrust: 80, share: 0.5, cleanDisputeDays: 90, maxOutstanding: { DEFAULT: 500_000, GOLD: 1_000_000, PLATINUM: 2_000_000 } },
+  // Seller rewards for bringing buyers (Bring-1..4). Example figures; the fee-free reward is not granted yet.
+  bringBuyers: { firstSaleFreeSales: 1, milestoneBuyers: 10, milestoneFreeSales: 10, newBuyerWindowDays: 30, tellPerDay: 30, tellAgainDays: 30, resultsDays: 30 },
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
   guarantee: { capPerDeal: 2_000_000 },
   diaspora: { bankCheckAmount: 50 },
   support: { maxMessagesPerDay: 50 },
+  // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
+  trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
   walletEnabled: false,
 } as const;
 
@@ -213,3 +261,18 @@ export const payoutSendCost = (amountNgn: number): number => sendCostFor(amountN
 export const refundSendCost = (amountNgn: number): number => sendCostFor(amountNgn, flatSendCost(process.env.REFUND_SEND_COST_NGN));
 /** The charge behind a refund of `sentNgn` that was already worked out, so a later run reads the same figures. */
 export const refundSendCostOfSent = (sentNgn: number): number => sendCostOfSent(sentNgn, flatSendCost(process.env.REFUND_SEND_COST_NGN));
+
+/** True when [nowMs] falls in quiet hours, Lagos time (UTC+1, no daylight saving). */
+export function inQuietHours(nowMs: number) {
+  const hour = new Date(nowMs + 3_600_000).getUTCHours();
+  const { quietFromHour: from, quietToHour: to } = RULES.comeBack;
+  return from > to ? hour >= from || hour < to : hour >= from && hour < to;
+}
+
+/**
+ * Back-3-Reminders: whether a suggestion may go out now. Only when the person has suggestions on, outside quiet hours
+ * (when they keep quiet hours on), and when fewer than the daily number went out since Lagos midnight.
+ */
+export function suggestionMaySend(o: { nowMs: number; suggestions: boolean; quietHours: boolean; sentToday: number }) {
+  return o.suggestions && !(o.quietHours && inQuietHours(o.nowMs)) && o.sentToday < RULES.comeBack.suggestionsPerDay;
+}

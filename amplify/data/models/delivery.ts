@@ -95,6 +95,8 @@ export const Shipment = a.model({
   pickupCodeHash: a.string(),
   /** Set when the rider accepts the job on the rider link, and when they tell us they are at pickup. */
   riderAcceptedAt: a.datetime(),
+  // The rider tapped "Not for me" before accepting (rider page or WhatsApp). The seller picks another rider.
+  riderDeclinedAt: a.datetime(),
   riderArrivedPickupAt: a.datetime(),
   eta: a.datetime(),
   lastLat: a.float(),
@@ -123,7 +125,7 @@ export const DeliveryEvent = a.model({
   type: a.enum(['BOOKED', 'RIDER_ASSIGNED', 'PICKED_UP', 'LOCATION', 'LOADED', 'DEPARTED', 'AT_PARK', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CODE_CONFIRMED', 'BUYER_CONFIRMED', 'PACKING_PHOTO', 'PACKING_VIDEO', 'WAYBILL', 'HANDOVER_PHOTO', 'MEETUP_SET', 'MEETUP_CHECKIN', 'MEETUP_CHECKLIST', 'ISSUE', 'FAILED', 'CANCELLED', 'ADMIN_NOTE', 'RIDER_PHOTO', 'MEETUP_LATE', 'NOT_ARRIVED',
     // Rider at the buyer's gate; a rider couldn't deliver; the parcel is back with the seller; meetup changes.
     'AT_DOOR', 'NOT_DELIVERED', 'RETURNED', 'NO_SHOW', 'MEETUP_PROPOSED', 'MEETUP_LEFT']),
-  source: a.enum(['COURIER_API', 'RIDER_USSD', 'RIDER_SMS', 'RIDER_VOICE', 'RIDER_WEB', 'SELLER_APP', 'BUYER_APP', 'PARK_OFFICE', 'TRUSTED_PERSON', 'SYSTEM', 'ADMIN']),
+  source: a.enum(['COURIER_API', 'RIDER_USSD', 'RIDER_SMS', 'RIDER_VOICE', 'RIDER_WEB', 'RIDER_WHATSAPP', 'SELLER_APP', 'BUYER_APP', 'PARK_OFFICE', 'TRUSTED_PERSON', 'SYSTEM', 'ADMIN']),
   actorId: a.string(),
   note: a.string(),
   mediaKeys: a.string().array(),

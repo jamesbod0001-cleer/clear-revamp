@@ -38,8 +38,9 @@ class _Agreement extends AgreementUseCase {
   void build() {}
   @override
   Future<ResultDart<Agreement, DataFailure>> initiateAgreement(
-    CreateAgreementFormData formData,
-  ) async => reject
+    CreateAgreementFormData formData, {
+    Map<String, dynamic>? orderTerms,
+  }) async => reject
       ? const Failure(DataFailure.unknown(message: 'Try again'))
       : Success(deal);
   @override

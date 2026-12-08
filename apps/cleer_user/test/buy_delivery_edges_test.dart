@@ -1,0 +1,129 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_buy.dart';
+import 'package:cleer/domain/providers/guest/sample_data.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart';
+import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart';
+import 'package:cleer/ui/disputes/widgets/dispute_screen.dart';
+import 'package:cleer/ui/payment_problems/payment_problem_screens.dart' show paymentProblemTime;
+import 'package:cleer_core/cleer_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'screenshots/harness.dart';
+
+class _GuestOn extends GuestMode {
+  @override
+  bool build() => true;
+}
+
+class _Me extends UserProfile {
+  @override
+  User build() => SampleData.guestUser;
+}
+
+StatusHistory _step(String to, String by, DateTime at) =>
+    StatusHistory(entityId: 'b1', entityType: 'AGREEMENT', context: 'CORE_STATUS', newStatus: to, changedBy: by, createdAt: at);
+
+void main() {
+  testWidgets('the courier page says it is the courier’s, warns about fee links, and opens the courier’s address', (tester) async {
+    Uri? opened;
+    const shipment = Shipment(
+        id: 's1', agreementId: 'b1', method: DeliveryMethod.courier, status: ShipmentStatus.inTransit, waybillNumber: '7KQ2-4471',
+        trackingUrl: 'https://courier.example/track/7KQ2-4471');
+    await pumpScreen(tester, CourierPageScreen(shipment: shipment, courierName: 'GIG', open: (u) async => opened = u));
+    expect(find.text('GIG · 7KQ2-4471'), findsOneWidget);
+    expect(find.text(tr.inTransit), findsOneWidget);
+    expect(find.text(tr.buyCourierNote), findsOneWidget);
+    expect(find.byKey(const Key('courier-scam')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('courier-open')));
+    await tester.tap(find.byKey(const Key('courier-open')));
+    await tester.pump();
+    expect(opened.toString(), 'https://courier.example/track/7KQ2-4471');
+  });
+
+  test('a late report is offered only after an auto-release, and only for a while', () {
+    final now = DateTime(2026, 12, 12, 15);
+    final auto = now.subtract(const Duration(minutes: 30));
+    expect(recentAutoRelease([_step('READY_FOR_RELEASE', 's7', auto.subtract(const Duration(days: 2))), _step('PROCESSING_RELEASE', 'AUTO_RELEASE', auto)], now), auto.toLocal());
+    expect(recentAutoRelease([_step('PROCESSING_RELEASE', 'guest', auto)], now), isNull, reason: 'the buyer released it themselves');
+    expect(recentAutoRelease([_step('PROCESSING_RELEASE', 'AUTO_RELEASE', now.subtract(CleerRules.releaseCoolOff))], now), isNull);
+  });
+
+  testWidgets('the late report screen shows when the money went and sends the buyer to a person', (tester) async {
+    final at = DateTime(2026, 12, 12, 14);
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.released);
+    await pumpScreen(tester, LateReportScreen(agreement: deal, releasedAt: at));
+    expect(find.text(tr.buyLateHeading), findsOneWidget);
+    expect(find.text(tr.buyLateStrip(naira(450000), 'Adaeze', paymentProblemTime(at))), findsOneWidget);
+    expect(find.text(tr.buyLateReport), findsOneWidget);
+    expect(find.text(tr.buyLateFine), findsOneWidget);
+  });
+
+  testWidgets('the preview shows the late report on the released sample deal', (tester) async {
+    final deal = SampleData.completedAgreements.firstWhere((a) => a.id == 'a6');
+    await pumpScreen(tester, Scaffold(body: LateReportBanner(agreement: deal)), overrides: [guestModeProvider.overrideWith(_GuestOn.new)]);
+    expect(find.byKey(const Key('late-report-banner')), findsOneWidget);
+  });
+
+  test('a decided dispute divides the item price the way payouts do', () {
+    expect(disputeShares('SPLIT', 60, 450000), (270000.0, 180000.0, 60));
+    expect(disputeShares('SPLIT', 95, 1000), (900.0, 100.0, 90), reason: 'payouts cap a split at 90%');
+    expect(disputeShares('REFUND_BUYER', null, 1000), (0.0, 1000.0, 0));
+    expect(disputeShares('RELEASE_TO_SELLER', null, 1000), (1000.0, 0.0, 100));
+    expect(disputeShares('SPLIT', null, 1000), isNull);
+  });
+
+  testWidgets('both people see the same two amounts, each from their own side', (tester) async {
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.released);
+    const d = DisputeCase(id: 'd', agreementId: 'b1', reason: 'not_as_described', status: 'RESOLVED', stage: 'DECIDED', decision: 'SPLIT', splitPercentToSeller: 60);
+    await pumpScreen(tester, Scaffold(body: SingleChildScrollView(child: DisputeMoneyCard(dispute: d, agreement: deal, iAmSeller: false))));
+    expect(find.text(tr.buyDecidedToSeller('Adaeze', '60')), findsOneWidget);
+    expect(find.text(tr.buyDecidedRefundYou('40')), findsOneWidget);
+    expect(find.text(naira(270000)), findsOneWidget);
+    expect(find.text(naira(180000)), findsOneWidget);
+
+    await pumpScreen(tester, Scaffold(body: SingleChildScrollView(child: DisputeMoneyCard(dispute: d, agreement: deal, iAmSeller: true))));
+    expect(find.text(tr.buyDecidedToYou('60')), findsOneWidget);
+    expect(find.text(tr.buyDecidedRefundBuyer('Guest', '40')), findsOneWidget);
+  });
+
+  testWidgets('the preview opens the split decision on the sample deal', (tester) async {
+    await pumpScreen(tester, const DisputeScreen(agreementId: 'a6'), overrides: [
+      guestModeProvider.overrideWith(_GuestOn.new),
+      userProfileProvider.overrideWith(_Me.new),
+    ]);
+    expect(find.text(tr.buyDecidedSplitBody), findsOneWidget);
+    expect(find.text(tr.buyDecidedToSeller('Bisi', '60'), skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('a quiet courier: the buyer is told the money stays held, the seller that Cleer is checking', (tester) async {
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.inProgress);
+    final at = DateTime(2026, 12, 9, 11);
+    await pumpScreen(tester, LostParcelScreen(agreement: deal, isBuyer: true, courierName: 'GIG Logistics', quietAt: at));
+    expect(find.text(tr.buyLostBodyBuyer('GIG Logistics', paymentProblemTime(at))), findsOneWidget);
+    expect(find.text(tr.buyLostStrip(naira(450000))), findsOneWidget);
+    expect(find.text(tr.buyLostStep3), findsOneWidget);
+
+    await pumpScreen(tester, LostParcelScreen(agreement: deal, isBuyer: false, courierName: 'GIG Logistics', quietAt: at));
+    expect(find.text(tr.buyLostBodySeller('GIG Logistics', paymentProblemTime(at))), findsOneWidget);
+  });
+
+  testWidgets('the preview shows the quiet-courier banner on the sample deal', (tester) async {
+    final deal = SampleData.ongoingAgreements.firstWhere((a) => a.id == 'a1');
+    await pumpScreen(tester, Scaffold(body: DealCourierQuiet(agreement: deal, isBuyer: true)), overrides: [guestModeProvider.overrideWith(_GuestOn.new)]);
+    expect(find.byKey(const Key('courier-quiet-banner')), findsOneWidget);
+  });
+
+  testWidgets('a refund after the item was sent asks for the item back first, in the preview too', (tester) async {
+    await pumpScreen(tester, const DisputeScreen(agreementId: 'a5'), overrides: [
+      guestModeProvider.overrideWith(_GuestOn.new),
+      userProfileProvider.overrideWith(_Me.new),
+    ]);
+    expect(find.byKey(const Key('dispute-return')), findsOneWidget);
+    expect(find.text(tr.buyReturnHeadBuyer('Kemi')), findsOneWidget);
+    expect(find.text(tr.buyReturnStep4, skipOffstage: false), findsOneWidget);
+  });
+}

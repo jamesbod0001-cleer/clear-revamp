@@ -1,3 +1,4 @@
+import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -103,6 +104,14 @@ class DisputeScreen extends HookConsumerWidget {
               ],
               _StatusCard(d: d, awaitingMe: awaitingMe),
               const Gap(12),
+              if (agreement != null && iAmSeller != null && d.isOpen && d.awaitingReturn) ...[
+                DisputeReturnCard(agreement: agreement, iAmSeller: iAmSeller),
+                const Gap(12),
+              ],
+              if (agreement != null && iAmSeller != null && !d.isOpen) ...[
+                DisputeMoneyCard(dispute: d, agreement: agreement, iAmSeller: iAmSeller),
+                const Gap(12),
+              ],
               if ((d.description ?? '').trim().isNotEmpty) ...[
                 Text(tr.disputeWhatWasReported, style: context.typo.titleSmall),
                 const Gap(4),
@@ -209,7 +218,7 @@ class _StatusCard extends StatelessWidget {
       'AWAITING_RESPONSE' => (awaitingMe ? tr.yourResponseIsNeeded : tr.waitingForTheOtherSide, (awaitingMe ? tr.youHaveUntilToRespondAfter : tr.theyHaveUntilToRespondAfter)('${d.respondBy != null ? DateFormat('EEE d MMM, h:mm a').format(d.respondBy!) : tr.t48Hours}')),
       'AWAITING_INFO' => (tr.cleerAskedForMoreInformation, tr.replyBelowOrAddEvidenceSo),
       'IN_REVIEW' => (tr.cleerIsReviewing, tr.aResolutionSpecialistIsLookingAt),
-      _ => (tr.decided, switch (d.decision) { 'REFUND_BUYER' => tr.theBuyerIsBeingRefunded, 'RELEASE_TO_SELLER' => tr.fundsAreBeingReleasedToThe, 'SPLIT' => tr.fundsAreBeingSplitBetweenBoth, _ => d.decisionNote ?? '' }),
+      _ => (tr.decided, switch (d.decision) { 'REFUND_BUYER' => tr.theBuyerIsBeingRefunded, 'RELEASE_TO_SELLER' => tr.fundsAreBeingReleasedToThe, 'SPLIT' => tr.buyDecidedSplitBody, _ => d.decisionNote ?? '' }),
     };
     return Container(
       padding: const EdgeInsets.all(16),

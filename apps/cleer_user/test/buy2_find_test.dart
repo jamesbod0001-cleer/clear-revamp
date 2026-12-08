@@ -1,0 +1,200 @@
+import 'package:cleer/domain/policies/find_request.dart';
+import 'package:cleer/domain/policies/find_sort.dart';
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_buy2.dart';
+import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
+import 'package:cleer/ui/auth/auth_state.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/storefront/find/find_ask_screen.dart';
+import 'package:cleer/ui/storefront/find/find_edit_screen.dart';
+import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart' show NearbyStorefrontsScreen;
+import 'package:cleer/ui/storefront/widgets/product_requests.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
+import 'package:cleer_core/cleer_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:result_dart/result_dart.dart';
+
+import 'screenshots/harness.dart';
+
+class _GuestOn extends GuestMode {
+  @override
+  bool build() => true;
+}
+
+class _SignedOut extends AuthUseCase {
+  @override
+  AuthState build() => const AuthState.signedOut();
+}
+
+class _Repo extends Fake implements GrowthRepository {
+  final calls = <(String, Map<String, dynamic>)>[];
+  @override
+  Future<ResultDart<Object, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]) async {
+    calls.add((action, payload));
+    if (action == 'wantedAcceptOffer') return const Success({'agreementId': 'deal-9'});
+    return const Success(<String, dynamic>{});
+  }
+}
+
+Future<void> _searchGuest(WidgetTester tester, String what) async {
+  await tester.enterText(find.byType(TextField).first, what);
+  await tester.tap(find.text('Search'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField).last, 'Alaba Market');
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Use “Alaba Market”'));
+  await tester.pumpAndSettle(const Duration(seconds: 2));
+}
+
+void main() {
+  group('find rules', () {
+    test('the cost is the price plus the buyer fee; delivery is never guessed', () {
+      final now = DateTime(2026, 12, 8);
+      final halima = SampleBuy2.products()[0];
+      final c = findCost(halima, now: now)!;
+      expect(c.price, 82000);
+      expect(c.fee, PaymentBreakdown.of(item: 82000).buyerFee);
+      expect(c.total, 82000 + PaymentBreakdown.of(item: 82000).buyerFee);
+      expect(c.delivery, FindDelivery.courier);
+      expect(findDelivery(SampleBuy2.products()[2]), FindDelivery.pickupOnly);
+      expect(findDelivery(SampleBuy2.products()[3]), FindDelivery.seller);
+      expect(findDelivery(SampleBuy2.services()[0]), FindDelivery.service);
+      expect(findDelivery({'delivery': ['COURIER'], 'courierReady': false}), FindDelivery.seller);
+      expect(findDelivery(const {}), FindDelivery.unknown);
+      // A sale price counts only while the sale runs.
+      final sale = {'price': 10000, 'salePrice': 8000, 'saleEndsAt': now.add(const Duration(days: 1)).toIso8601String()};
+      expect(findCost(sale, now: now)!.price, 8000);
+      expect(findCost(sale, now: now.add(const Duration(days: 2)))!.price, 10000);
+      expect(findCost(const {'price': 0}), isNull);
+    });
+
+    test('a request goes to the wire and back unchanged', () {
+      final job = FindRequest(
+        kind: FindKind.service, item: 'Fix a sink', where: 'Ikeja', budget: 25000,
+        includes: JobIncludes.labourOnly, when: JobWhen.date, date: DateTime(2026, 12, 20),
+      );
+      expect(job.spec, {'includes': 'LABOUR_ONLY', 'when': 'DATE', 'date': '2026-12-20'});
+      final back = FindRequest.fromWire(item: job.item, area: 'Ikeja', budget: 25000, kind: 'SERVICE', spec: job.spec);
+      expect(back.isService, isTrue);
+      expect(back.includes, JobIncludes.labourOnly);
+      expect(back.when, JobWhen.date);
+      expect(back.date, DateTime(2026, 12, 20));
+      expect(back.overBudget(26000), isTrue);
+      expect(back.overBudget(25000), isFalse);
+
+      const rice = FindRequest(item: 'Rice', type: ' Long grain ');
+      expect(rice.spec, {'type': 'Long grain'});
+      expect(rice.overBudget(1e9), isFalse);
+      expect(FindRequest.fromWire(item: 'Rice', kind: 'PRODUCT', spec: rice.spec).type, 'Long grain');
+      // A date without a day falls back to "as soon as possible".
+      expect(const FindRequest(kind: FindKind.service, when: JobWhen.date).spec['when'], 'SOON');
+    });
+
+    test('Soonest puts the provider with the earliest open time first, those without last', () {
+      final sorted = sortFindResults(SampleBuy2.services().reversed.toList(), FindSort.soonest);
+      expect([for (final s in sorted) s['handle']], ['chidi-plumbing', 'tola-fix-it', 'kunle-works']);
+    });
+  });
+
+  testWidgets('Nearby: the best deal shows what the buyer pays in total and what we are looking for', (tester) async {
+    await pumpScreen(tester, const NearbyStorefrontsScreen(), size: const Size(390, 2200), overrides: [guestModeProvider.overrideWith(_GuestOn.new), authUseCaseProvider.overrideWith(_SignedOut.new)]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('find-kind')), findsOneWidget);
+    await _searchGuest(tester, 'Rice, 50kg bag');
+    expect(find.byKey(const ValueKey('find-looking-for')), findsOneWidget);
+    expect(find.byKey(const ValueKey('find-best-deal')), findsOneWidget);
+    expect(find.text(tr.buy2BestDealForYou), findsOneWidget);
+    final total = 82000 + PaymentBreakdown.of(item: 82000).buyerFee;
+    expect(find.byKey(const ValueKey('find-cost')), findsOneWidget);
+    expect(find.textContaining(naira(total)), findsWidgets);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('find-seller-pl-rice-2')), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.byKey(const ValueKey('find-total')), findsWidgets);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('find-ask-sellers')), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.byKey(const ValueKey('find-ask-sellers')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Nearby-Service: the toggle searches providers and offers to sort by soonest', (tester) async {
+    await pumpScreen(tester, const NearbyStorefrontsScreen(), size: const Size(390, 2200), overrides: [guestModeProvider.overrideWith(_GuestOn.new), authUseCaseProvider.overrideWith(_SignedOut.new)]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('find-kind')), matching: find.text(tr.buy2KindService)));
+    await tester.pumpAndSettle();
+    expect(find.text(tr.buy2FindServiceTitle), findsWidgets);
+    await _searchGuest(tester, 'Fix a leaking kitchen sink');
+    expect(find.text('Chidi Plumbing'), findsOneWidget);
+    expect(find.text(tr.buy2SortSoonest), findsOneWidget);
+    expect(find.text(tr.buy2BookSafely), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Find-Edit-Service gives back the job as changed', (tester) async {
+    FindRequest? got;
+    await pumpScreen(
+      tester,
+      Builder(builder: (context) => Scaffold(body: TextButton(
+        onPressed: () async => got = await FindEditScreen.open(context, const FindRequest(kind: FindKind.service, item: 'Fix a sink', where: 'Ikeja'), const [5, 10, 25]),
+        child: const Text('open'),
+      ))),
+      size: const Size(390, 1400),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('find-edit-type')), findsNothing);
+    await tester.tap(find.byKey(const Key('find-edit-includes-labourOnly')));
+    await tester.tap(find.byKey(const Key('find-edit-when-week')));
+    expect(find.byKey(const Key('find-edit-km-10')), findsNothing);
+    await tester.enterText(find.byKey(const Key('find-edit-budget')), '20000');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('find-edit-show')));
+    await tester.pumpAndSettle();
+    expect(got, isNotNull);
+    expect(got!.isService, isTrue);
+    expect(got!.includes, JobIncludes.labourOnly);
+    expect(got!.when, JobWhen.thisWeek);
+    expect(got!.budget, 20000);
+  });
+
+  testWidgets('Find-Ask shows who replied out of the shops told, and the preview asks to sign up to buy', (tester) async {
+    await pumpScreen(tester, const FindAskScreen(requestId: 'req-rice'), size: const Size(390, 1400), overrides: [guestModeProvider.overrideWith(_GuestOn.new), authUseCaseProvider.overrideWith(_SignedOut.new)]);
+    await tester.pumpAndSettle();
+    expect(find.text(tr.buy2RepliesCount(2, 6)), findsOneWidget);
+    expect(find.byKey(const Key('find-reply-o1')), findsOneWidget);
+    expect(find.text('${tr.buy2Trust(86)} · ${tr.buy2ReplyDelivers}'), findsOneWidget);
+    expect(find.text('${tr.buy2Trust(74)} · ${tr.buy2ReplyPickupIn('Ikeja')}'), findsOneWidget);
+    expect(find.text(naira(86500)), findsOneWidget);
+  });
+
+  testWidgets('Find-Quotes shows when each provider can come', (tester) async {
+    await pumpScreen(tester, const FindAskScreen(requestId: 'req-sink'), size: const Size(390, 1400), overrides: [guestModeProvider.overrideWith(_GuestOn.new), authUseCaseProvider.overrideWith(_SignedOut.new)]);
+    await tester.pumpAndSettle();
+    expect(find.text(tr.buy2QuotesTitle), findsWidgets);
+    expect(find.text(tr.buy2QuotesCount(2, 5)), findsOneWidget);
+    expect(find.text('${tr.buy2Trust(81)} · ${tr.buy2QuoteCanCome('Today, 4:00 PM')}'), findsOneWidget);
+    expect(find.text(tr.buy2BookSafely), findsNWidgets(2));
+  });
+
+  testWidgets('taking a reply makes the deal at that price and opens it', (tester) async {
+    final repo = _Repo();
+    final rice = ProductRequestView.fromJson(SampleBuy2.requests().first);
+    await pumpScreen(
+      tester,
+      const FindAskScreen(requestId: 'req-rice'),
+      size: const Size(390, 1400),
+      overrides: [
+        growthRepositoryProvider.overrideWithValue(repo),
+        productRequestsProvider.overrideWith((ref) async => [rice]),
+        authUseCaseProvider.overrideWith(_SignedOut.new),
+      ],
+      extraRoutes: [GoRoute(path: '/agreements/details/:id', builder: (_, s) => Text('deal ${s.pathParameters['id']}'))],
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('find-reply-take-o1')));
+    await tester.pumpAndSettle();
+    expect(repo.calls.single.$1, 'wantedAcceptOffer');
+    expect(repo.calls.single.$2, {'id': 'req-rice', 'offerId': 'o1'});
+    expect(find.text('deal deal-9'), findsOneWidget);
+  });
+}

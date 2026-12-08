@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import 'package:cleer/domain/policies/find_request.dart';
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest/sample_buy2.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/ui/storefront/find/find_ask_screen.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
@@ -63,11 +67,21 @@ class ShopOffer {
         note = j['note'] as String?,
         state = j['state'] as String? ?? 'OPEN',
         agreementId = j['agreementId'] as String?,
-        completed = (j['sellerCompleted'] as num?)?.toInt() ?? 0;
+        completed = (j['sellerCompleted'] as num?)?.toInt() ?? 0,
+        trust = (j['sellerTrust'] as num?)?.toInt(),
+        shopCity = j['shopCity'] as String?,
+        pickup = j['pickup'] == true,
+        courier = j['courier'] == true,
+        when = j['when'] as String?;
   final String id, storeName, state;
   final String? handle, note, agreementId;
   final double price;
   final int completed;
+
+  /// The shop's trust score when it answered, where it is, how it hands over, and (for a job) when it can come.
+  final int? trust;
+  final String? shopCity, when;
+  final bool pickup, courier;
 }
 
 class ProductRequestView {
@@ -78,7 +92,8 @@ class ProductRequestView {
         shops = [for (final s in j['shops'] as List? ?? const []) AskedShop.fromJson(Map<String, dynamic>.from(s as Map))],
         wanted = j['wanted'] == true,
         sellersTold = (j['sellersTold'] as num?)?.toInt() ?? 0,
-        offers = [for (final o in j['offers'] as List? ?? const []) ShopOffer.fromJson(Map<String, dynamic>.from(o as Map))];
+        offers = [for (final o in j['offers'] as List? ?? const []) ShopOffer.fromJson(Map<String, dynamic>.from(o as Map))],
+        find = FindRequest.fromWire(item: j['item'] as String, area: j['area'] as String?, budget: j['budget'] as num?, kind: j['kind'], spec: j['spec']);
   final String id;
   final String item;
   final String? area;
@@ -87,6 +102,12 @@ class ProductRequestView {
   final bool wanted;
   final int sellersTold;
   final List<ShopOffer> offers;
+
+  /// The request as Find-Ask / Find-Quotes show it: product or job, type or includes and when, budget.
+  final FindRequest find;
+
+  /// Offers still on the table or taken (Find-Ask counts them as replies).
+  List<ShopOffer> get liveOffers => [for (final o in offers) if (o.state == 'OPEN' || o.state == 'ACCEPTED') o];
 
   int get hasItCount => shops.where((s) => s.answer == ShopAnswer.hasIt).length;
   AskedShop? shop(String key) => shops.where((s) => s.key == key).firstOrNull;
@@ -107,6 +128,8 @@ class ProductRequestView {
 
 /// The buyer's open requests. Empty when signed out.
 final productRequestsProvider = FutureProvider.autoDispose<List<ProductRequestView>>((ref) async {
+  // The preview shows a posted request with replies (Find-Ask) and a job with quotes (Find-Quotes).
+  if (ref.watch(guestModeProvider)) return [for (final r in SampleBuy2.requests()) ProductRequestView.fromJson(r)];
   if (ref.watch(authUseCaseProvider).value?.currentUserAuthIdentity == null) return const [];
   final r = Map<String, dynamic>.from(await runGrowth(ref.read(growthRepositoryProvider), 'productRequests') as Map);
   return [for (final x in r['requests'] as List? ?? const []) ProductRequestView.fromJson(Map<String, dynamic>.from(x as Map))];
@@ -250,6 +273,17 @@ class _RequestCard extends ConsumerWidget {
         ),
         for (final s in r.shops) _ShopRow(request: r, shop: s),
         for (final o in r.offers.where((o) => o.state == 'OPEN' || o.state == 'ACCEPTED')) _OfferRow(request: r, offer: o),
+        // Find-Ask / Find-Quotes: the request as sent, the replies counted, each with how it would reach you.
+        if (r.wanted)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: OutlinedButton.icon(
+              key: ValueKey('request-open-${r.id}'),
+              onPressed: () => FindAskScreen.open(context, r.id),
+              icon: const PhosphorIcon(PhosphorIconsBold.listChecks, size: 16),
+              label: Text(r.find.isService ? tr.buy2SeeQuotes(r.liveOffers.length) : tr.buy2SeeReplies(r.liveOffers.length)),
+            ),
+          ),
         if (r.wanted && r.offers.isEmpty && r.shops.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),

@@ -1,3 +1,4 @@
+import { courierQuietSince } from '../shared/delivery-watch';
 import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
 import { domesticTracking, internationalTracking } from '../shared/international-tracking';
 import { reserveDeliverySlot, bookingReview, releaseDeliverySlot, courierWalletLow, walletLowToday } from '../shared/delivery-booking';
@@ -315,7 +316,9 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     // The seller already asked Cleer to cancel this courier: say so instead of offering it again.
     const cancelRequested = kind === 'COURIER_BOOKED' && c.role !== 'BUYER' && !!(await client.models.ExceptionCase.get({ id: cancelCaseId(c.shipment) })).data;
     const shown = cancelRequested ? actions.filter(a => a !== 'askCancelCourier') : actions;
-    return { shipment: { ...shipment, kind }, events, ...about, actions: shown, agreementStatus, canExtendInspection: canExtendInspection(c, events), deliveryTopUp, paidDeliveryFee, sellerPayment, buyerAddress, deliveryArea, addressHeld, releaseHeld, pickupCode, cancelRequested, shopPickup,
+    // The courier has gone quiet on a parcel in transit: both sides see when it last moved and that Cleer is chasing it.
+    const courierQuietAt = courierQuietSince(c.agreement, c.shipment, events);
+    return { shipment: { ...shipment, kind }, events, ...about, actions: shown, agreementStatus, courierQuietAt, canExtendInspection: canExtendInspection(c, events), deliveryTopUp, paidDeliveryFee, sellerPayment, buyerAddress, deliveryArea, addressHeld, releaseHeld, pickupCode, cancelRequested, shopPickup,
       // Only the one who ordered the rider sees the fee, and only a yes/no about the rider's bank, once delivered.
       riderPayment: fee ? {id:fee.id,amount:fee.amount,status:fee.status,payerId:fee.senderId,fromHeld:paidFromHeld(fee),
         waitingForRiderBank: ['DELIVERED','CONFIRMED','RETURNED'].includes(c.shipment.status) && needsRiderBank(fee) && BANK_OPEN.includes(fee.status ?? "")} : null };

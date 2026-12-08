@@ -6,6 +6,7 @@ import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
+import 'package:cleer/ui/bring/bring_screens.dart' show BringTellScreen;
 import 'package:cleer/ui/business/tools/biz_mode.dart';
 import 'package:cleer/ui/business/tools/proto_kit.dart';
 import 'package:cleer/ui/business/tools/staff_tools.dart' show LoadFailedNote, nigerianNational;
@@ -182,9 +183,62 @@ class RealAutopilotScreen extends HookConsumerWidget {
               );
             }),
         ]),
+        const _ShopRules(),
         Text(tr.cleerNeverMovesMoneyWithoutThe, style: pt(12, c: PC.mute, h: 1.45)),
       ],
     );
+  }
+}
+
+/// Autopilot rules for a shop (Biz-Autopilot): orders at the listed price are always accepted, sold-out items can be
+/// hidden, and booking a courier on payment is not built yet. Shown only to a seller with a shop.
+class _ShopRules extends HookConsumerWidget {
+  const _ShopRules();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(myStorefrontProvider).value;
+    final saving = useState(false);
+    if (store == null) return const SizedBox.shrink();
+    Future<void> toggle() async {
+      saving.value = true;
+      try {
+        final r = await ref.read(storefrontRepositoryProvider).action('update', {'hideSoldOut': !store.hideSoldOut});
+        r.getOrThrow();
+        if (context.mounted) ref.invalidate(myStorefrontProvider);
+      } catch (e) {
+        if (context.mounted) say(context, failureText(e));
+      } finally {
+        if (context.mounted) saving.value = false;
+      }
+    }
+
+    Widget row(String title, String sub, Widget trailing, {Key? key, VoidCallback? onTap}) => InkWell(
+          key: key,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: pt(14)),
+                  const SizedBox(height: 2),
+                  Text(sub, style: pt(12, c: PC.mute)),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              trailing,
+            ]),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(tr.sellAutoShopRules, style: pt(15, w: w6, c: PC.navy)),
+      const SizedBox(height: 8),
+      PList(rows: [
+        row(tr.sellAutoAccept, tr.sellAutoAcceptSub, Text(tr.sellAutoAlwaysOn, style: pt(12, w: w6, c: PC.green)), key: const Key('auto-accept')),
+        row(tr.sellAutoCourier, tr.sellAutoCourierSub, Text(tr.sellNotYet, style: pt(12, w: w6, c: PC.amber)), key: const Key('auto-courier')),
+        row(tr.sellAutoSoldOut, tr.sellAutoSoldOutSub, saving.value ? const PSpin() : PToggle(store.hideSoldOut), key: const Key('auto-sold-out'), onTap: saving.value ? null : toggle),
+      ]),
+    ]);
   }
 }
 
@@ -403,11 +457,44 @@ class RealCustomersScreen extends ConsumerWidget {
               Row(children: [stat(n(f['checkouts']), 'Started'), stat(n(f['funded']), 'Paid'), stat(n(f['awaitingPayment']), 'Not paid yet')]),
             ]),
           ),
+        for (final (key, title, rows) in [('customers-repeat', tr.sellCustRepeat, c['repeat']), ('customers-quiet', tr.sellCustQuiet, c['quiet'])])
+          if (rows is List && rows.isNotEmpty)
+            PBox(
+              key: Key(key),
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: pt(13, w: w6, c: PC.navy)),
+                for (final r in rows.whereType<Map>())
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${r['name']}', style: pt(13, w: w6, c: PC.navy)),
+                          Text(
+                            key == 'customers-repeat'
+                                ? tr.sellCustOrdersLast((r['orders'] as num?)?.toInt() ?? 0, _shortDate(r['lastAt']))
+                                : tr.sellCustLastOrder(_shortDate(r['lastAt'])),
+                            style: pt(11, c: PC.slate),
+                          ),
+                        ]),
+                      ),
+                      Text(naira((r['spent'] as num?) ?? 0), style: pt(13, w: w6, c: PC.navy)),
+                    ]),
+                  ),
+              ]),
+            ),
         const WarmLeadsCard(),
+        Row(children: [PBtn(tr.sellCustBringBack, key: const Key('customers-bring'), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BringTellScreen())))]),
       ],
       Text(tr.builtFromYourCleerDealsSellers, style: pt(12, c: PC.mute, h: 1.45)),
     ]);
   }
+}
+
+String _shortDate(Object? iso) {
+  final d = DateTime.tryParse('${iso ?? ''}');
+  return d == null ? '' : DateFormat('d MMM').format(d.toLocal());
 }
 
 String _monthYear(String date) {

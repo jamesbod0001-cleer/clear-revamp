@@ -1,4 +1,5 @@
 import { advanceSellerPayments } from '../shared/delivery-seller-payment';
+import { MAX_PAYOUT_ATTEMPTS, PAYOUT_RETRY_WAIT_MS } from '../shared/seller-cash';
 import { isLateBookingSettlement } from '../shared/booking-no-show';
 // amplify/functions/process-payouts/handler.ts — v5 full replacement
 // Adds: SPLIT dispute decisions (pay pct%, refund the rest), payout-name check (account must be in the seller's
@@ -37,9 +38,10 @@ const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env)
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
-const MAX_ATTEMPTS = 3;
+// One source for the seller's payout page (shared/seller-cash.ts) and the sweeper.
+const MAX_ATTEMPTS = MAX_PAYOUT_ATTEMPTS;
 // A refused transfer is not sent again at once: a bank or rail that is down needs time to come back.
-const RETRY_WAIT_MS = [15 * 60_000, 60 * 60_000];
+const RETRY_WAIT_MS = PAYOUT_RETRY_WAIT_MS;
 const TRANSFER_TIMEOUT_MS = 30_000;
 
 function generateReference(entityType: string, id: string, retryCount = 0): string {
