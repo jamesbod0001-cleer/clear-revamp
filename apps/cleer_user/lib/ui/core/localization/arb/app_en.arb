@@ -13882,5 +13882,351 @@
   "firstKindAbroadSub": "Shipped to you, or checked by family in Nigeria",
   "firstKindReceiver": "Someone else will receive it",
   "firstKindReceiverSub": "They check it; you keep control of the money",
-  "firstKindAva": "Not sure? Tell Ava what you’re doing and she picks for you."
+  "firstKindAva": "Not sure? Tell Ava what you’re doing and she picks for you.",
+  "guideBar": "#{code} · your first deal",
+  "@guideBar": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "guideStepAgreed": "Agreed",
+  "guideStepPaid": "Paid",
+  "guideStepOnWay": "On its way",
+  "guideStepMeet": "Meet up",
+  "guideStepWork": "In progress",
+  "guideStepCheck": "Check",
+  "guideStepDone": "Done",
+  "guideHere": "You are here · step {n} of {count}",
+  "@guideHere": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "guideAllDone": "All {count} steps done",
+  "@guideAllDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "guideWaitAcceptTitle": "Waiting for {name} to accept",
+  "@guideWaitAcceptTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideWaitAcceptBuyerBody": "Nothing to pay yet. When {name} accepts, you pay and Cleer holds the money.",
+  "@guideWaitAcceptBuyerBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideWaitAcceptSellerBody": "Nothing to send yet. When {name} accepts and pays, Cleer holds the money for you.",
+  "@guideWaitAcceptSellerBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideAcceptTitle": "Read the deal, then accept it",
+  "guideAcceptBuyerBody": "Check the item, the price and the delivery. If it’s right, accept and pay. Cleer holds your money until you’ve checked what you get.",
+  "guideAcceptSellerBody": "Check the item, the price and the delivery. If it’s right, accept. {name} then pays into Cleer.",
+  "@guideAcceptSellerBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guidePayTitle": "Pay {amount} into Cleer",
+  "@guidePayTitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guidePayBody": "Your money goes to Cleer, not to {name}. {name} is paid only after you check what you get.",
+  "@guidePayBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideWaitPayTitle": "Waiting for {name} to pay",
+  "@guideWaitPayTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideWaitPayBody": "Don’t send anything yet. We’ll tell you as soon as the money is held.",
+  "guideRiderBody": "Nothing for you to do right now. When the rider arrives, open the box and check it **before** you give your code.",
+  "guideCourierBody": "Nothing for you to do right now. When it arrives, open the box and check it **before** you confirm you got it.",
+  "guideAbroadParcelBody": "Nothing for you to do right now. It’s coming to you by international carrier, so it takes longer. Any import duty is paid to the carrier, **never** through a link in a message.",
+  "guideTrustedBody": "Nothing for you to do right now. {name} will check it at the door for you.",
+  "@guideTrustedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideAddTrusted": "Not in Nigeria? Add someone you trust to check it for you",
+  "guideWorkBuyerTitle": "{name} is doing the work",
+  "@guideWorkBuyerTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideWorkBuyerBody": "Nothing for you to do right now. Your money stays held until you approve the work.",
+  "guideWorkSellerTitle": "Do the work for {name}",
+  "@guideWorkSellerTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideWorkSellerBody": "{name}’s money is held by Cleer. Mark the work as done when you finish.",
+  "@guideWorkSellerBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideCheckWorkTitle": "Check the work",
+  "guideCheckWorkBody": "If it’s right, release the money to {name}. If not, report a problem before your check time ends.",
+  "@guideCheckWorkBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideWorkCheckingTitle": "{name} is checking the work",
+  "@guideWorkCheckingTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideWorkCheckingBody": "You’re paid when {name} approves it, or when their check time ends with no problem reported.",
+  "@guideWorkCheckingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "guideDoneTitle": "Your first deal is done",
+  "guideHowToCheck": "How to check at the door",
+  "guideHowToCheckWork": "How to check the work",
+  "guideHowToCheckSub": "Do these three checks before you release the money.",
+  "guideSupportTitle": "Cleer Support is here for this deal",
+  "guideSupportBody": "It’s your first, so ask us anything, at any step.",
+  "guideAskSupport": "Ask Cleer Support",
+  "guideWhatNext": "What happens when it’s done",
+  "guideWhatNextSub": "Step {n}: your first deal, finished",
+  "@guideWhatNextSub": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "guideBackToDeal": "Back to the deal",
+  "guideSeeDone": "See what’s next",
+  "guideEntryTitle": "Your first deal · step {n} of {count}",
+  "@guideEntryTitle": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "guideEntrySub": "See each step and what comes next",
+  "doneTitle": "First deal done. That’s how Cleer works",
+  "doneBuyerBody": "You checked it, you released {amount}, and {name} was paid. Nobody had to trust a stranger.",
+  "@doneBuyerBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "doneSellerBody": "{name} checked it and released {amount} to you. Nobody had to trust a stranger.",
+  "@doneSellerBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "doneScoreStarted": "Your trust score has started",
+  "doneScoreLine": "{score} · {band}",
+  "@doneScoreLine": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      },
+      "band": {
+        "type": "String"
+      }
+    }
+  },
+  "doneScoreSub": "Every deal you finish well moves it up.",
+  "doneRate": "Rate {name}",
+  "@doneRate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "doneRateSub": "Takes 10 seconds",
+  "doneInvite": "Know someone who sells?",
+  "doneInviteSub": "Invite them: you get {reward}, they get {discount}",
+  "@doneInviteSub": {
+    "placeholders": {
+      "reward": {
+        "type": "String"
+      },
+      "discount": {
+        "type": "String"
+      }
+    }
+  },
+  "doneAgain": "Buy from {name} again",
+  "@doneAgain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "doneAgainSub": "Skip the form next time",
+  "doneGoHome": "Go to Home",
+  "donePreviewTitle": "When your first deal is done",
+  "donePreviewBuyerBody": "You check it, you release {amount}, and {name} is paid. Nobody has to trust a stranger.",
+  "@donePreviewBuyerBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "donePreviewSellerBody": "{name} checks it and releases {amount} to you. Nobody has to trust a stranger.",
+  "@donePreviewSellerBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "donePreviewScore": "Your trust score starts here",
+  "donePreviewThen": "Then you can",
+  "backLevelMore": "{count, plural, =1{1 more deal to {level}} other{{count} more deals to {level}}}",
+  "@backLevelMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "backSeePerks": "See perks",
+  "backLevelPerks": "{level} perks: {perks}",
+  "@backLevelPerks": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      },
+      "perks": {
+        "type": "String"
+      }
+    }
+  },
+  "backBuyAgain": "Buy again",
+  "backAgainPrice": "Again · {price}",
+  "@backAgainPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "backItemAgo": "{title} · {ago}",
+  "@backItemAgo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "backDaysAgo": "{days, plural, =0{today} =1{yesterday} other{{days} days ago}}",
+  "@backDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "backWeeksAgo": "{count, plural, =1{1 week ago} other{{count} weeks ago}}",
+  "@backWeeksAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backMonthsAgo": "{count, plural, =1{1 month ago} other{{count} months ago}}",
+  "@backMonthsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backComingUp": "Coming up",
+  "backAllReminders": "All reminders"
 }

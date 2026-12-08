@@ -61,6 +61,11 @@ abstract final class CleerRules {
   /// A seller's listing with this many or fewer left is "running low" on Reminders.
   static const int lowStockAt = 3;
 
+  /// Home "Buy again": how many of someone's newest finished deals are checked, and how many shop orders are offered.
+  /// Mirror: RULES.comeBack.buyAgainCandidates and buyAgainShown.
+  static const int buyAgainCandidates = 12;
+  static const int buyAgainShown = 3;
+
   /// True when [hour] (0–23, Lagos time) is in quiet hours.
   static bool inQuietHours(int hour) =>
       quietFromHour > quietToHour ? hour >= quietFromHour || hour < quietToHour : hour >= quietFromHour && hour < quietToHour;

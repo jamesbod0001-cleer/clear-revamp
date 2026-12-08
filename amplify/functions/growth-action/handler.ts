@@ -9,7 +9,7 @@ import { hearSpeech, previewSpeech } from '../shared/speech';
 import { shopProducts } from '../shared/shop-product-lookup';
 import { nearbySearch } from '../shared/nearby-search';
 import { productRequestAction } from '../shared/product-requests';
-import { reorderInfo } from '../shared/reorder';
+import { buyAgain, reorderInfo } from '../shared/reorder';
 import { sellerMayAcceptOrders } from '../shared/public-seller';
 import { alreadyRatedDeal, canRateCompletedDeal, completedDealRatingDeadline, completedDealRatingView, dealRatingId, findDealRating, ratingEditable, ratingTags, ratingTagsFor } from '../shared/completed-deal-followup';
 import { maskedPayeeName } from '../shared/collaborator-payouts';
@@ -85,6 +85,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
   switch (event.arguments.action) {
     case 'scamCheck': return out(await scamCheck(client, { sub }, p.q));
     case 'reorderInfo': return out(await reorderInfo(client, sub, p));
+    case 'buyAgain': return out(await buyAgain(client, sub, p));
     case 'scamReport': return out(await addScamReport(client, sub, p));
     case 'nearbyVoiceParse': return out(await parseSpokenSearch(sub, p));
     // Ava: the words so far while the buyer is still speaking, and the details worth asking about before searching.

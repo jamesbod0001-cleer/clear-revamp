@@ -75,6 +75,15 @@ abstract final class SampleBuy2 {
         'price': 84000, 'available': true, 'delivery': ['RIDER', 'COURIER'], 'pickup': true, 'courierReady': true,
       };
 
+  /// Back-1-Home "Buy again": three finished shop orders the guest could order again (growth action buyAgain).
+  static List<Map<String, dynamic>> buyAgain() => [
+        {'agreementId': 'again-cut', 'reorderable': true, 'available': true, 'listingId': 'pl-cut-1', 'handle': 'sunny-cuts', 'storeName': 'Sunny Cuts',
+          'title': 'Fade', 'category': 'service_work', 'price': 3000, 'lastPrice': 3000, 'lastAt': _now.subtract(const Duration(days: 21)).toIso8601String()},
+        {'agreementId': 'again-cake', 'reorderable': true, 'available': true, 'listingId': 'pl-cake-1', 'handle': 'bimbos-bakes', 'storeName': 'Bimbo’s Bakes',
+          'title': 'Red velvet, 3 tiers', 'category': 'physical_goods', 'price': 45000, 'lastPrice': 45000, 'lastAt': _now.subtract(const Duration(days: 60)).toIso8601String()},
+        {'agreementId': 'again-rice', ...reorder(), 'title': 'Rice, 50kg', 'category': 'physical_goods', 'price': 82000},
+      ];
+
   /// Back-3-Reminders: suggestions the preview shows. Real accounts have none yet (needs backend).
   static List<({String title, String sub, String tag})> suggestions() => const [
         (title: 'Amaka’s birthday', sub: 'You ordered her cake from Bimbo last year', tag: 'In 2 weeks'),
