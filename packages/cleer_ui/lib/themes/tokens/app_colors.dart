@@ -11,12 +11,12 @@ abstract final class AppColors {
   static const Color brandDeep = Color(0xFF1D4ED8);
   static const Color brandTint = Color(0xFFE8EEFF);
   static const Color brandLine = Color(0xFFB4C6F5);
-  static const Color heroTop = Color(0xFF2B5FE8);
+  static const Color heroTop = Color(0xFF2453DD);
   static const Color heroBottom = Color(0xFF1D4ED8);
   /// White, see-through: chips and inner tiles on a royal-blue hero card.
   static const Color onHeroTile = Color(0x29FFFFFF);
   /// Second-line text on a royal-blue hero (white, softer).
-  static const Color onHeroSoft = Color(0xD1FFFFFF);
+  static const Color onHeroSoft = Color(0xD9FFFFFF);
   /// Main text, icons and links on a royal-blue hero.
   static const Color onHero = Color(0xFFFFFFFF);
   /// Outlines, dividers and disabled content on a royal-blue hero.

@@ -40,8 +40,8 @@ class CancellationsPage extends ConsumerWidget {
             KitRow(perRow: 3, children: [
               KitStat(icon: Icons.rate_review_outlined, label: tr.waitingForReview, value: '${review.length}',
                   hint: review.isEmpty ? 'Nothing to check' : 'Check these first', tone: review.isEmpty ? PillTone.good : PillTone.warn),
-              KitStat(icon: Icons.account_balance_wallet_outlined, label: 'Fees still to collect from sellers', value: naira(fr['openAmount'] as num?),
-                  hint: owing == 1 ? '1 fee owed' : '$owing fees owed'),
+              KitStat(icon: Icons.account_balance_wallet_outlined, label: 'Old seller debts', value: naira(fr['openAmount'] as num?),
+                  hint: owing == 0 ? 'None left' : owing == 1 ? '1 to write off' : '$owing to write off', tone: owing == 0 ? PillTone.good : PillTone.warn),
               KitStat(icon: Icons.event_busy_outlined, label: 'Cancelled in the last 30 days', value: '${recent.length}', hint: 'Deals where money was involved'),
             ]),
             _gap,
@@ -56,12 +56,12 @@ class CancellationsPage extends ConsumerWidget {
             if (review.isEmpty) _gap,
             KitTile(
               icon: Icons.account_balance_wallet_outlined,
-              title: 'Fees still to collect from sellers',
-              help: 'When a seller causes a cancellation, the buyer gets the 2% fee back and Cleer takes it from the seller’s next payout. Cleer never pays a fee, so these cannot be waived.',
+              title: 'Old seller debts',
+              help: 'Left over from the old rule that billed a seller’s next payout after a cancellation. Nothing is taken from payouts any more, so write each one off. A second admin must approve.',
               child: KitTable(
-                columns: const ['Amount', 'Why the seller owes it', 'Deal', 'Since', ''],
-                flex: const [2, 5, 2, 3, 2],
-                empty: 'No seller owes a fee right now.',
+                columns: const ['Amount', 'Where it came from', 'Deal', 'Since', '', ''],
+                flex: const [2, 4, 2, 3, 2, 2],
+                empty: 'No old debts are left.',
                 rows: [
                   for (final x in recoveries)
                     KitTableRow([
@@ -70,6 +70,11 @@ class CancellationsPage extends ConsumerWidget {
                       KitTable.cell((dealCode['${x['agreementId']}'] ?? '').isEmpty ? '—' : dealCode['${x['agreementId']}']!, lines: 1),
                       KitTable.cell(when(x['createdAt'] as String?), muted: true, lines: 1),
                       TextButton(onPressed: () => context.go('/risk/user/${x['sellerId']}'), child: const Text('Open seller')),
+                      TextButton(
+                        key: ValueKey('writeoff-${x['id']}'),
+                        onPressed: () async { if (await runAdminAction(context, ref, 'debt.writeOff', {'id': x['id']}, sensitive: true, confirmText: 'Write off ${naira(x['amount'] as num?)}')) refresh(); },
+                        child: const Text('Write off'),
+                      ),
                     ]),
                 ],
               ),

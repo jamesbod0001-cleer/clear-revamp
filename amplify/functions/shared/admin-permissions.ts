@@ -20,6 +20,8 @@ DUAL_APPROVAL.add('access.clearMfa');
 DUAL_APPROVAL.add('identity.revoke');
 DUAL_APPROVAL.add('kyb.revoke');
 DUAL_APPROVAL.add('staff.linkCustomer');
+// Writing off a seller's old debt puts the amount on Cleer: always four-eyes.
+DUAL_APPROVAL.add('debt.writeOff');
 // Accepting a bank name that failed the automatic check decides who is paid: always four-eyes.
 DUAL_APPROVAL.add('payout.acceptName');
 DUAL_APPROVAL.add('dataExport.fulfil');

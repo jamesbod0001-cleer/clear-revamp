@@ -61,7 +61,7 @@ export const POLICIES = {
    ],
    [
     "Refunds and fees",
-    "Our payment processor keeps the 2% fee on refunds. If you cancel by choice or agree to cancel, it isn’t refunded. If the seller is at fault (didn’t deliver, lost a dispute, or listed a banned item), Cleer refunds the fee to you and takes it from the seller’s next payout."
+    "Our payment processor keeps the 2% payment fee, so it isn’t refunded when a paid deal is cancelled, whoever cancels and whatever the reason. Delivery money a courier has already used isn’t refunded either. Everything else you paid comes back to you, and nothing is charged to anyone afterwards."
    ]
   ]
  ],
@@ -219,11 +219,11 @@ export const POLICIES = {
    ],
    [
     "Payment fee",
-    "If you cancel by choice, you get back what you paid minus the 2% payment fee. If the seller didn’t deliver, lost a dispute or listed a banned item, you get everything back, including the fee."
+    "When a paid deal is cancelled you get back what you paid minus the 2% payment fee, and minus any delivery money a courier has already used. This is the same whoever cancels."
    ],
    [
     "Didn’t arrive",
-    "If nothing is sent by the agreed delivery date (or 5 days after payment if no date was set), you can cancel for a full refund 48 hours later."
+    "If nothing is sent by the agreed delivery date (or 5 days after payment if no date was set), you can cancel 48 hours later and get your money back, less the 2% payment fee."
    ],
    [
     "Partial refunds",

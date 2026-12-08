@@ -34,7 +34,7 @@ const policies = <String, PolicyDoc>{
   'fees': PolicyDoc('fees', 'Fees', '2% gateway fee · Cleer fee free for now', '1 Oct 2026', 1, [
     PolicySection('What you pay', bullets: ['A 2% payment gateway fee (Flutterwave) on each funded agreement.', 'Cleer’s own service fee is free for now.', 'No fees to sign up, receive payouts or create payment links.', 'Silver and Gold members get 10–25% of fees back as cashback.']),
     PolicySection('Who pays', body: 'You choose on the review step: you pay, split it 50/50, or the other party pays. Both sides see the fee before any money moves.'),
-    PolicySection('Refunds and fees', body: 'Our payment processor keeps the 2% fee on refunds. If you cancel by choice or agree to cancel, it isn’t refunded. If the seller is at fault (didn’t deliver, lost a dispute, or listed a banned item), Cleer refunds the fee to you and takes it from the seller’s next payout.'),
+    PolicySection('Refunds and fees', body: 'Our payment processor keeps the 2% payment fee, so it isn’t refunded when a paid deal is cancelled, whoever cancels and whatever the reason. Delivery money a courier has already used isn’t refunded either. Everything else you paid comes back to you, and nothing is charged to anyone afterwards.'),
   ]),
   'verify': PolicyDoc('verify', 'Verification & limits', 'Phone, ID, bank and CAC checks', '30 Oct 2026', 2, [
     PolicySection('Your account limit', bullets: ['Phone only (accounts opened before ID was required): up to ₦50,000 in total until you verify.', 'ID verified (NIN or BVN + selfie, done at sign-up for every new account): ₦1,000,000 account limit, plus the Verified badge.', 'Registered business (CAC, BN or RC): ₦20,000,000 account limit, the Registered business badge and payouts to a business account.']),
@@ -64,8 +64,8 @@ const policies = <String, PolicyDoc>{
   'refunds': PolicyDoc('refunds', 'Refunds & returns', 'Where and how fast your money comes back', '5 Oct 2026', 1, [
     PolicySection('Timelines', bullets: ['Bank transfer, USSD or OPay: within 24h of the decision.', 'Card: 3–7 working days, depending on your bank.']),
     PolicySection('Where refunds go', body: 'Refunds always go back to the method you paid with.'),
-    PolicySection('Payment fee', body: 'If you cancel by choice, you get back what you paid minus the 2% payment fee. If the seller didn’t deliver, lost a dispute or listed a banned item, you get everything back, including the fee.'),
-    PolicySection('Didn’t arrive', body: 'If nothing is sent by the agreed delivery date (or 5 days after payment if no date was set), you can cancel for a full refund 48 hours later.'),
+    PolicySection('Payment fee', body: 'When a paid deal is cancelled you get back what you paid minus the 2% payment fee, and minus any delivery money a courier has already used. This is the same whoever cancels.'),
+    PolicySection('Didn’t arrive', body: 'If nothing is sent by the agreed delivery date (or 5 days after payment if no date was set), you can cancel 48 hours later and get your money back, less the 2% payment fee.'),
     PolicySection('Partial refunds', body: 'When part of an order was delivered, the agreed amount goes to the seller and the rest comes back to you.'),
   ]),
   'delivery': PolicyDoc('delivery', 'Delivery & evidence', 'Courier, rider, bus park and in person', '30 Oct 2026', 2, [

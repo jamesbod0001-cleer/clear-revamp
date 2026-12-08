@@ -1240,7 +1240,7 @@
   "sendRequest": "Fi ìbéèrè ránṣẹ́",
   "sendingcf765": "À ń fi ránṣẹ́…",
   "requestSentTheyHave24Hours": "A ti fi ìbéèrè ránṣẹ́. Wọ́n ní wákàtí 24 láti dáhùn.",
-  "ifTheyAgreeTheBuyerGets": "Tí wọ́n bá gbà, olùrà yóò gba gbogbo {p0} padà, pẹ̀lú owó iṣẹ́ ìsanwó. Owó iṣẹ́ {p1} yóò jáde láti inú owó tí wàá gbà tó kàn.",
+  "ifTheyAgreeTheBuyerGets": "Tí wọ́n bá gbà, olùrà yóò gba {p0} padà. A kò ní dá owó iṣẹ́ ìsanwó {p1} padà.",
   "@ifTheyAgreeTheBuyerGets": {
     "placeholders": {
       "p0": {
@@ -1287,7 +1287,7 @@
       }
     }
   },
-  "theBuyerGetsBackIncludingThe": "Olùrà yóò gba {p0} padà, pẹ̀lú owó iṣẹ́ ìsanwó.",
+  "theBuyerGetsBackIncludingThe": "Olùrà yóò gba {p0} padà. A kò ní dá owó iṣẹ́ ìsanwó padà.",
   "@theBuyerGetsBackIncludingThe": {
     "placeholders": {
       "p0": {
@@ -1309,7 +1309,7 @@
       }
     }
   },
-  "ifYouAgreeYouGetThe": "Tí o bá gbà, wàá gba gbogbo {p0} padà, pẹ̀lú owó iṣẹ́ ìsanwó.",
+  "ifYouAgreeYouGetThe": "Tí o bá gbà, wàá gba {p0} padà. A kò ní dá owó iṣẹ́ ìsanwó padà.",
   "@ifYouAgreeYouGetThe": {
     "placeholders": {
       "p0": {
@@ -1317,7 +1317,7 @@
       }
     }
   },
-  "ifNothingIsSentYouCan": "Tí wọn kò bá fi nǹkan kan ránṣẹ́, o lè fagilé kí o sì gba gbogbo owó rẹ padà láti {p0}.",
+  "ifNothingIsSentYouCan": "Tí wọn kò bá fi nǹkan kan ránṣẹ́, o lè fagilé kí o sì gba owó rẹ padà láti {p0}. A kò ní dá owó iṣẹ́ ìsanwó padà.",
   "@ifNothingIsSentYouCan": {
     "placeholders": {
       "p0": {
@@ -1338,7 +1338,7 @@
     }
   },
   "cancelForNonDelivery": "Ṣé kí o fagilé nítorí wọn kò fi jíṣẹ́?",
-  "nothingWasSentByTheDelivery": "Wọn kò fi nǹkan kan ránṣẹ́ títí di ọjọ́ ìfijíṣẹ́. Fagilé báyìí kí o sì gba gbogbo {p0} padà, pẹ̀lú owó iṣẹ́ ìsanwó.",
+  "nothingWasSentByTheDelivery": "Wọn kò fi nǹkan kan ránṣẹ́ títí di ọjọ́ ìfijíṣẹ́. Fagilé báyìí kí o sì gba {p0} padà. A kò ní dá owó iṣẹ́ ìsanwó padà.",
   "@nothingWasSentByTheDelivery": {
     "placeholders": {
       "p0": {

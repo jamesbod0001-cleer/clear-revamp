@@ -47,6 +47,7 @@ const _actions = <String, String>{
   'dispute.requestInfo': 'Ask for more dispute evidence',
   'exception.update': 'Update an exception',
   'fee.waive': 'Waive a fee',
+  'debt.writeOff': 'Write off an old seller debt',
   'file.view': 'Open a stored file',
   'identity.revoke': 'Remove a verified identity',
   'identity.unlock': 'Unlock ID verification',

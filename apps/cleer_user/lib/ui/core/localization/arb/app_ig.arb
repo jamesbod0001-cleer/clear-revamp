@@ -1317,7 +1317,7 @@
   },
   "sendingcf765": "A na-eziga…",
   "requestSentTheyHave24Hours": "E zigala arịrịọ. Ha nwere awa 24 ịza.",
-  "ifTheyAgreeTheBuyerGets": "Ọ bụrụ na ha kwenye, a ga-akwụghachi onye na-azụ {p0} dum, tinyere ụgwọ ọrụ ịkwụ ụgwọ. A ga-ewepụ ụgwọ ọrụ {p1} n’ego ị ga-anata ọzọ.",
+  "ifTheyAgreeTheBuyerGets": "Ọ bụrụ na ha kwenye, a ga-akwụghachi onye na-azụ {p0}. A naghị akwụghachi ụgwọ ọrụ ịkwụ ụgwọ {p1}.",
   "@ifTheyAgreeTheBuyerGets": {
     "placeholders": {
       "p0": {
@@ -1361,7 +1361,7 @@
       }
     }
   },
-  "theBuyerGetsBackIncludingThe": "A ga-akwụghachi onye na-azụ {p0}, tinyere ụgwọ ọrụ ịkwụ ụgwọ.",
+  "theBuyerGetsBackIncludingThe": "A ga-akwụghachi onye na-azụ {p0}. A naghị akwụghachi ụgwọ ọrụ ịkwụ ụgwọ.",
   "@theBuyerGetsBackIncludingThe": {
     "placeholders": {
       "p0": {
@@ -1381,7 +1381,7 @@
       }
     }
   },
-  "ifYouAgreeYouGetThe": "Ọ bụrụ na i kwenye, a ga-akwụghachi gị {p0} dum, tinyere ụgwọ ọrụ ịkwụ ụgwọ.",
+  "ifYouAgreeYouGetThe": "Ọ bụrụ na i kwenye, a ga-akwụghachi gị {p0}. A naghị akwụghachi ụgwọ ọrụ ịkwụ ụgwọ.",
   "@ifYouAgreeYouGetThe": {
     "placeholders": {
       "p0": {
@@ -1389,7 +1389,7 @@
       }
     }
   },
-  "ifNothingIsSentYouCan": "Ọ bụrụ na e zipụghị ihe ọ bụla, ị nwere ike ịkagbu ma nata nkwụghachi ego zuru ezu malite na {p0}.",
+  "ifNothingIsSentYouCan": "Ọ bụrụ na e zipụghị ihe ọ bụla, ị nwere ike ịkagbu ma nata ego gị malite na {p0}. A naghị akwụghachi ụgwọ ọrụ ịkwụ ụgwọ.",
   "@ifNothingIsSentYouCan": {
     "placeholders": {
       "p0": {
@@ -1409,7 +1409,7 @@
     }
   },
   "cancelForNonDelivery": "Kagbuo n’ihi na e nyefeghị ya?",
-  "nothingWasSentByTheDelivery": "E zipụghị ihe ọ bụla ruo ụbọchị nnyefe. Kagbuo ugbu a ka a kwụghachi gị {p0} dum, tinyere ụgwọ ọrụ ịkwụ ụgwọ.",
+  "nothingWasSentByTheDelivery": "E zipụghị ihe ọ bụla ruo ụbọchị nnyefe. Kagbuo ugbu a ka a kwụghachi gị {p0}. A naghị akwụghachi ụgwọ ọrụ ịkwụ ụgwọ.",
   "@nothingWasSentByTheDelivery": {
     "placeholders": {
       "p0": {

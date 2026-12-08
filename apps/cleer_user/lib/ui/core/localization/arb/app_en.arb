@@ -1217,7 +1217,7 @@
   "sendRequest": "Send request",
   "sendingcf765": "Sending…",
   "requestSentTheyHave24Hours": "Request sent. They have 24 hours to reply.",
-  "ifTheyAgreeTheBuyerGets": "If they agree, the buyer gets the full {p0} back, including the payment fee. The {p1} fee comes out of your next payout.",
+  "ifTheyAgreeTheBuyerGets": "If they agree, the buyer gets {p0} back. The {p1} payment fee isn’t refundable. You owe nothing afterwards.",
   "@ifTheyAgreeTheBuyerGets": {
     "placeholders": {
       "p0": {
@@ -1264,7 +1264,7 @@
       }
     }
   },
-  "theBuyerGetsBackIncludingThe": "The buyer gets {p0} back, including the payment fee.",
+  "theBuyerGetsBackIncludingThe": "The buyer gets {p0} back. The payment fee isn’t refundable.",
   "@theBuyerGetsBackIncludingThe": {
     "placeholders": {
       "p0": {
@@ -1286,7 +1286,7 @@
       }
     }
   },
-  "ifYouAgreeYouGetThe": "If you agree you get the full {p0} back, including the payment fee.",
+  "ifYouAgreeYouGetThe": "If you agree you get {p0} back. The payment fee isn’t refundable.",
   "@ifYouAgreeYouGetThe": {
     "placeholders": {
       "p0": {
@@ -1294,7 +1294,7 @@
       }
     }
   },
-  "ifNothingIsSentYouCan": "If nothing is sent, you can cancel for a full refund from {p0}.",
+  "ifNothingIsSentYouCan": "If nothing is sent, you can cancel from {p0} and get your money back. The payment fee isn’t refundable.",
   "@ifNothingIsSentYouCan": {
     "placeholders": {
       "p0": {
@@ -1315,7 +1315,7 @@
     }
   },
   "cancelForNonDelivery": "Cancel for non-delivery?",
-  "nothingWasSentByTheDelivery": "Nothing was sent by the delivery date. Cancel now for a full refund of {p0}, including the payment fee.",
+  "nothingWasSentByTheDelivery": "Nothing was sent by the delivery date. Cancel now and get {p0} back. The payment fee isn’t refundable.",
   "@nothingWasSentByTheDelivery": {
     "placeholders": {
       "p0": {
@@ -6485,7 +6485,7 @@
   "disputeConfirmCancelTitle": "Agree to cancel this deal?",
   "disputeConfirmCancelBody": "The deal is cancelled and the buyer is refunded. Cleer checks larger cancellations first. This cannot be undone.",
   "disputeConfirmRefundTitle": "Accept and refund the buyer?",
-  "disputeConfirmRefundBody": "This {amount} deal is cancelled and the money Cleer is still holding for it goes back to the buyer. You are not paid for it, and any payment fee or courier cost already spent is taken from your next payout. This cannot be undone.",
+  "disputeConfirmRefundBody": "This {amount} deal is cancelled and the money Cleer is still holding for it goes back to the buyer. You are not paid for it, and the payment fee and any courier cost already spent are not refunded to the buyer. You owe nothing afterwards. This cannot be undone.",
   "@disputeConfirmRefundBody": {
     "placeholders": {
       "amount": {

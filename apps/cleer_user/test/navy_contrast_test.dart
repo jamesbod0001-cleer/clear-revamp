@@ -145,9 +145,10 @@ void main() {
     expect(_inkOf(tester, find.text('Held in escrow')), AppColors.blue200);
   });
 
-  testWidgets('the shared hero is mint and gives its content navy ink that reads on it', (tester) async {
+  testWidgets('the shared hero is royal blue and gives its content white ink that reads on it', (tester) async {
     await _pump(tester, PHero(children: [TextButton(key: const ValueKey('hero-link'), onPressed: () {}, child: const Text('See all'))]));
     expect(tester.takeException(), isNull);
+    expect(_inkOf(tester, find.byKey(const ValueKey('hero-link'))), AppColors.onHero);
     for (final mint in [AppColors.heroTop, AppColors.heroBottom]) {
       expect(contrast(_inkOf(tester, find.byKey(const ValueKey('hero-link'))), mint, under: mint), greaterThanOrEqualTo(4.5));
       expect(contrast(AppColors.onHeroSoft, mint, under: mint), greaterThanOrEqualTo(4.5));

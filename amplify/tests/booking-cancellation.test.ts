@@ -15,13 +15,16 @@ function setup(overrides = {}) {
   return { agreement, db, client: db.client() };
 }
 
-test('a seller can cancel an unfulfilled paid booking for a full refund', async () => {
+test('a seller can cancel an unfulfilled paid booking: the buyer gets back what they paid less the payment fee, and the seller owes nothing', async () => {
   const { db, client, agreement } = setup();
   const options = await cancelOptions(client, agreement, 'seller');
-  assert.equal(options.refundPreview.SELLER_CANCEL?.refund, 1020);
+  assert.equal(options.refundPreview.SELLER_CANCEL?.refund, 1000, 'paid 1,020 less the 20 payment fee');
+  assert.equal(options.refundPreview.SELLER_CANCEL?.feeKept, 20);
+  assert.equal(options.refundPreview.SELLER_CANCEL?.recoverFromSeller, 0);
   await cancelAction(client, 'seller', 'cancelNow', { agreementId: 'booking' });
   assert.equal(db.rows('Agreement')[0].status, 'CANCELLED');
   assert.equal(db.rows('Agreement')[0].cancelReason, 'SELLER_CANCEL');
+  assert.equal(db.rows('FeeRecovery').length, 0);
 });
 
 test('a buyer within 48 hours starts the agreed 30/70 booking cancellation once', async () => {

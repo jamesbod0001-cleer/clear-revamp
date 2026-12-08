@@ -482,7 +482,6 @@ Future<bool> _refundDialog(
   Map a,
 ) async {
   String reason = 'ADMIN';
-  bool feeToBuyer = false, recover = false;
   final ok = await showDialog<bool>(
     context: context,
     builder: (d) => StatefulBuilder(
@@ -519,21 +518,12 @@ Future<bool> _refundDialog(
                   title: Text(l),
                   subtitle: Text(h),
                 ),
-              if (reason == 'ADMIN') ...[
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: feeToBuyer,
-                  onChanged: (x) => set(() => feeToBuyer = x),
-                  title: Text(tr.refundThe2FeeToThe),
-                ),
-                if (feeToBuyer)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: recover,
-                    onChanged: (x) => set(() => recover = x),
-                    title: Text(tr.recoverTheFeeFromTheSeller),
-                  ),
-              ],
+              // The money is the same for every reason: the payment fee and any courier money already spent are
+              // not refunded, and the seller owes nothing afterwards.
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('The buyer gets back what they paid, less the 2% payment fee and any delivery money already used. Nothing is charged to the seller later.'),
+              ),
             ],
           ),
         ),
@@ -558,8 +548,6 @@ Future<bool> _refundDialog(
     {
       'agreementId': id,
       'reason': reason,
-      if (reason == 'ADMIN') 'feeToBuyer': feeToBuyer,
-      if (reason == 'ADMIN') 'recoverFromSeller': recover,
     },
     sensitive: true,
     confirmText: tr.refund('${naira(a['amount'] as num?)}'),

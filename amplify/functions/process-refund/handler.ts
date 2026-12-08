@@ -54,7 +54,7 @@ async function refundBlocked(n: any, reason: string, detail: Record<string, unkn
  *  - "Paid" is decided by a SUCCESSFUL charge, not by the old status (fixes legacy pay-first agreements in
  *    AWAITING_RECIPIENT, which were skipped as "before funding").
  *  - The refund follows Agreement.cancelReason (server-written only) through FEE_POLICY:
- *    buyer's choice → paid − gateway fee; seller at fault → paid in full + FeeRecovery on the seller.
+ *    every reason → paid − payment fee − courier money already spent. No debt is left on the seller.
  *  - A client that writes CANCELLED/REJECTED on a paid agreement without a server reason is reverted and flagged.
  * v5 full replacement.
  * FIX: refunds were skipped when initiatorRole === 'RECIPIENT' (seller-created request), even though the buyer paid.
@@ -115,24 +115,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
       const amount = Math.round((Math.min(b.refund, ceiling) - already) * 100) / 100;
       if (amount <= 0) { logger.info(`Refund already covered for ${n.id}`); continue; }
 
-      // Seller at fault → Cleer returns the fee now and takes it from the seller's next payout (process-payouts).
-      // Recorded before any money is claimed, and confirmed: if it can't be saved, nothing is sent and the stream record
-      // is tried again. Saved after the refund, a failure here would lose the debt for good (a retry stops at
-      // "already claimed"). The fixed id makes a repeat a no-op.
-      const sellerId = sellerOf(n);
-      if (b.recoverFromSeller > 0 && sellerId) {
-        const debt = await client.models.FeeRecovery.create({ id: `FEE-${n.id}`, sellerId, sellerIds: [sellerId], agreementId: n.id, amount: b.recoverFromSeller, reason, status: 'OPEN', createdAt: new Date().toISOString() } as any);
-        if (debt.errors?.length || !debt.data) {
-          const found = await client.models.FeeRecovery.get({ id: `FEE-${n.id}` });
-          if (found.errors?.length || !found.data) throw new Error(`Seller fee recovery could not be saved for ${n.id}`);
-        } else if (reason === 'SELLER_DECLINED') {
-          // The buyer had already paid, so the payment fee was spent. Declining was the seller's choice: they carry it.
-          await createActivityRecord(client, sellerId, 'PAYMENT', 'You declined a paid deal',
-            `The buyer gets all their money back. The ${plainMoney(b.recoverFromSeller, n.currency ?? 'NGN')} payment fee will be taken from your next payout.`,
-            n.id, undefined, n.description, `fee-owed-${n.id}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120)).catch(() => undefined);
-        }
-      }
-
+      // No debts: the payment fee and any courier money already spent stay out of this refund (refundBreakdown).
+      // Nothing is ever owed by the seller afterwards, so no FeeRecovery row is written here.
       // A fixed id makes create fail if the row exists, so a redelivered stream record can't refund twice.
       const attempt = existing.filter(r => r.status === 'FAILED').length;
       let reserved: Awaited<ReturnType<typeof reserveOutflow>>;

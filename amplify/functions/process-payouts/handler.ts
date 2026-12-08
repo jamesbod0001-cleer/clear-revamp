@@ -460,13 +460,19 @@ export const handler = async (_event: any) => {
         if (unusedDelivery > 0 && a.deliveryFeeState !== 'RETURNED') await client.models.Agreement.update({ id: a.id, deliveryFeeState: 'RETURNED' } as any);
         const stillOwed = round2(charges - chargesTaken);
         if (stillOwed > 0 && a.senderId) {
-          // A fixed id, so a repeat sweep cannot record the debt twice.
-          const debt = await client.models.FeeRecovery.create({ id: `DCB-${a.id}`, sellerId: a.senderId, sellerIds: [a.senderId], agreementId: a.id, amount: stillOwed, reason: 'DELIVERY_CHARGE_BUYER', status: 'OPEN', createdAt: new Date().toISOString() } as any);
-          if (!debt.errors?.length) await client.models.Agreement.update({ id: a.id, deliveryChargesTaken: round2(Number(a.deliveryChargesTaken ?? 0) + charges) } as any);
-          else if (!(await client.models.FeeRecovery.get({ id: `DCB-${a.id}` })).data) {
+          // No debts: this is not carried to the buyer's later payouts. What the deal's own money could not cover is
+          // put in front of staff once (a fixed id), who ask the buyer to pay it. Nothing is hidden and nothing repeats.
+          const caseId = `DCB-${a.id}`;
+          const seen = await client.models.ExceptionCase.get({ id: caseId });
+          if (seen.errors?.length) throw new Error(`Buyer courier charge could not be checked for ${a.id}`);
+          if (!seen.data) {
+            const made = await client.models.ExceptionCase.create({ id: caseId, kind: 'FEE_RECOVERY', severity: 'MEDIUM', status: 'OPEN', agreementId: a.id, userId: a.senderId,
+              summary: `Courier charge of ${plainMoney(stillOwed, a.currency)} on the buyer was not covered by this deal`,
+              suggestedAction: 'The money going back to the buyer was less than the courier charge put on them. Ask the buyer to pay the difference. It is not taken from any later payout.', createdAt: new Date().toISOString() } as any);
             // Never pay out with the buyer's courier charge unrecorded: stop here and try again on the next run.
-            throw new Error(`Buyer courier charge could not be recorded for ${a.id}`);
+            if (made.errors?.length && !(await client.models.ExceptionCase.get({ id: caseId })).data) throw new Error(`Buyer courier charge could not be recorded for ${a.id}`);
           }
+          await client.models.Agreement.update({ id: a.id, deliveryChargesTaken: round2(Number(a.deliveryChargesTaken ?? 0) + charges) } as any);
         }
         await createAndExecutePayout('AGREEMENT', a.id, a, sellerAmount, a.participants as string[], dest, flwBaseUrl, token, businessEnv, gate.charge.amount as number, undefined, pct || !delivery ? undefined : round2(a.amount - milestonesPaid));
       } catch (error) { logger.error(`Agreement ${a.id} failed`, { error }); }

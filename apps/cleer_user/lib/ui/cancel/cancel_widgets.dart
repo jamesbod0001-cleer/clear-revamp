@@ -188,7 +188,8 @@ class AgreementCancelSection extends ConsumerWidget {
     ]));
   }
 
-  // Responding: a buyer is answering the SELLER's request (full refund); a seller is answering the BUYER's (fee kept).
+  // Responding: a buyer is answering the SELLER's request; a seller is answering the BUYER's. The money is the same
+  // either way: the payment fee is not refunded, and nobody owes anything afterwards.
   String _mutualLine(CancelOptions o) {
     final p = o.previews[o.isBuyer ? 'SELLER_CANCEL' : 'MUTUAL'];
     if (p == null) return '';
@@ -314,7 +315,7 @@ class RequestCancelSheet extends HookConsumerWidget {
           decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(10)),
           child: Text(options.isBuyer
               ? tr.ifTheyAgreeYouGetBack('${_naira(p.refund)}', '${_naira(p.feeKept)}')
-              : tr.ifTheyAgreeTheBuyerGets('${_naira(p.refund)}', '${_naira(p.recoverFromSeller)}'),
+              : tr.ifTheyAgreeTheBuyerGets('${_naira(p.refund)}', '${_naira(p.feeKept)}'),
             style: const TextStyle(fontSize: 13, height: 1.4, color: _ink)),
         ),
         SizedBox(height: 48, child: FilledButton(

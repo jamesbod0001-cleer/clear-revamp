@@ -1,4 +1,4 @@
-import { quoteCommitFields, storedPlace } from '../shared/delivery-commit';
+import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
 import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
 import { courierName } from '../shared/delivery-rules';
 import { callerContact } from '../shared/caller-contact';
@@ -156,7 +156,7 @@ export const handler = async (event: any): Promise<string> => {
           courierOffered: !!(a as any).deliveryPickup,
           // Once the seller has accepted a deal with courier delivery, the buyer can only take it out if the seller
           // changed the price afterwards (the same rule delivery-action applies).
-          courierRemovable: !!(a as any).deliveryFee && (!a.acceptedAt || (() => { try { return JSON.parse((a as any).deliveryQuote ?? 'null')?.changedBySeller === true; } catch { return false; } })()),
+          courierRemovable: buyerMayDeclineDelivery(a),
           shipmentBooked: !!a.activeShipmentId,
           // The new order of things for a person-to-person sale: the buyer's address (hidden from the seller), the
           // seller's choice of delivery, then the buyer reviews the total and pays.

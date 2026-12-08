@@ -309,8 +309,8 @@ class _ChargeDialog extends HookWidget {
         KitSwitch<String>(options: const {'SELLER': 'Seller', 'BUYER': 'Buyer'}, value: payer.value, onChanged: (v) => payer.value = v),
         const SizedBox(height: 8),
         Text(payer.value == 'SELLER'
-            ? 'It is taken from the seller’s next payout.'
-            : 'It is taken from any money going back to the buyer on this deal. Anything left stays owing on their account.', style: const TextStyle(fontSize: 12.5, color: kitMuted)),
+            ? 'It is taken from the seller’s payout for this deal. It can’t be added once that payout has gone.'
+            : 'It is taken from any money going back to the buyer on this deal. Anything it can’t cover comes to staff to collect.', style: const TextStyle(fontSize: 12.5, color: kitMuted)),
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
@@ -433,7 +433,7 @@ class ShipmentDetailPage extends HookConsumerWidget {
                   KitTableRow([
                     KitTable.cell(_chargeKinds['${c['kind']}']?.$1 ?? codeWords(c['kind']), strong: true, lines: 2),
                     KitTable.cell(_naira(c['amount'])),
-                    Pill(switch (c['status']) { 'RECOVERED' => 'Taken from a payout', 'WAIVED' => 'Cancelled', _ => 'Waiting for their next payout' }, tone: c['status'] == 'RECOVERED' ? PillTone.good : c['status'] == 'WAIVED' ? PillTone.neutral : PillTone.warn),
+                    Pill(switch (c['status']) { 'RECOVERED' => 'Taken from a payout', 'WAIVED' => 'Cancelled', _ => 'Waiting for this deal’s payout' }, tone: c['status'] == 'RECOVERED' ? PillTone.good : c['status'] == 'WAIVED' ? PillTone.neutral : PillTone.warn),
                     KitTable.cell(when(c['at']), muted: true),
                   ]),
               ],

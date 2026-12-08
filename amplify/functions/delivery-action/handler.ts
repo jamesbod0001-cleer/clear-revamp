@@ -4,7 +4,7 @@ import { reserveDeliverySlot, bookingReview, releaseDeliverySlot, courierWalletL
 import { cleanPlace, courierPlace, dropoffPlace, nigerianPhone, cleanPickup, cleanParcel, signQuote, verifyQuote, signPrequote, verifyPrequote, pickupHash, dropoffHash, dropoffArea, sealDropoff, sealAddress, openAddress, type PreQuote, type BoundQuote } from '../shared/courier-quote';
 import { itemAmountOf, deliveryFeeOf } from '../shared/rules';
 import { withinRateLimit } from '../shared/rate-limit';
-import { quoteCommitFields, storedPlace, type QuoteContext as CommitContext } from '../shared/delivery-commit';
+import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery, type QuoteContext as CommitContext } from '../shared/delivery-commit';
 import { fundedTopUp, useTopUp, currentTopUp, releaseTopUp, declineTopUp as declineTopUpRequest } from '../shared/delivery-topup';
 import { requestSellerPayment, fundedSellerPayment, spendSellerPayment, unspendSellerPayment, currentSellerPayment } from '../shared/delivery-seller-payment';
 import { holdRelease } from '../shared/dispute-holds';
@@ -1256,6 +1256,8 @@ async function priceCheck(sub: string, p: any) {
   };
 }
 
+/** How many times a buyer may decline a delivery price the seller set on one deal. */
+const DECLINE_LIMIT = 2;
 /** The buyer picks one price before paying. From here the deal's amount includes it and the price cannot change on them. */
 async function selectQuote(sub: string, agreementId: string, p: any) {
   const { data: a } = await client.models.Agreement.get({ id: agreementId });
@@ -1268,16 +1270,23 @@ async function selectQuote(sub: string, agreementId: string, p: any) {
   if (txs.some(t => t.status === 'PENDING' || t.status === 'SUCCESSFUL')) fail('PAYMENT_STARTED', 'A payment has already started for this deal, so delivery cannot be changed.');
   const item = itemAmountOf(agreement as any);
   if (p.clear === true) {
-    // The seller accepted the deal with courier delivery in it, so the buyer can't take it out on their own. The one
-    // exception is a price the seller changed afterwards (corrected parcel): the buyer may decline the new price.
-    const quote = typeof agreement.deliveryQuote === 'string' ? (() => { try { return JSON.parse(agreement.deliveryQuote as string); } catch { return null; } })() : agreement.deliveryQuote as any;
-    if (agreement.acceptedAt && toKobo(agreement.deliveryFee ?? 0) > 0 && quote?.changedBySeller !== true) {
-      fail('SELLER_ACCEPTED_DELIVERY', 'The seller already accepted this deal with courier delivery, so it can’t be removed now. You can cancel the deal before paying instead.');
+    // A delivery price the buyer picked and the seller accepted is the deal both agreed to: the buyer can't take it out
+    // alone. A price the seller set (while accepting, or changed afterwards) is the buyer's to decline before paying.
+    if (agreement.acceptedAt && toKobo(agreement.deliveryFee ?? 0) > 0 && !buyerMayDeclineDelivery(agreement)) {
+      fail('SELLER_ACCEPTED_DELIVERY', 'The seller already accepted this deal with the courier you chose, so it can’t be removed now. You can cancel the deal before paying instead.');
     }
+    // Declining sends the choice back to the seller. Twice is enough to find a price; after that the buyer cancels (free).
+    const declining = !!agreement.acceptedAt && toKobo(agreement.deliveryFee ?? 0) > 0;
+    if (declining && !await withinRateLimit(`delivery-decline:${agreement.id}`, sub, DECLINE_LIMIT, 7 * 86_400)) {
+      fail('DECLINE_LIMIT', 'You’ve declined the delivery price twice on this deal. Pay the total shown, or cancel the deal at no cost.');
+    }
+    // The seller gets a day to answer, so the deal doesn't run out while they choose again.
+    const moreTime = declining && agreement.payBy && Date.parse(agreement.payBy) < Date.now() + 86_400_000 ? { payBy: new Date(Date.now() + 86_400_000).toISOString() } : {};
     // On a deal with the buyer's own address, declining the seller's new price sends delivery back to the seller.
     if (!await updateAgreementIf(client, { id: agreement.id, amount: item, deliveryFee: null, deliveryQuote: null, deliveryFeeState: null, deliveryBookedPrice: null,
-      deliveryMethod: null, deliveryParcelConfirmed: null, ...((agreement as any).deliveryDropoff ? { deliveryChoice: null } : {}), lastUpdatedBy: sub } as any, { status: { eq: 'AWAITING_FUNDING' } })) fail('TOO_LATE', 'Delivery can only be changed before you pay.');
-    if (agreement.recipientId) await createActivityRecord(client, agreement.recipientId, 'DELIVERY', 'Courier delivery removed', 'The buyer removed courier delivery from this deal before paying. Agree with them how the item will reach them.', agreement.id, undefined, agreement.description);
+      deliveryMethod: null, deliveryParcelConfirmed: null, ...((agreement as any).deliveryDropoff ? { deliveryChoice: null } : {}), ...moreTime, lastUpdatedBy: sub } as any, { status: { eq: 'AWAITING_FUNDING' } })) fail('TOO_LATE', 'Delivery can only be changed before you pay.');
+    if (agreement.recipientId) await createActivityRecord(client, agreement.recipientId, 'DELIVERY', declining ? 'Buyer declined the delivery price' : 'Courier delivery removed',
+      declining ? 'The buyer did not agree to the delivery price. Choose a cheaper way to deliver, or cancel the deal.' : 'The buyer removed courier delivery from this deal before paying. Agree with them how the item will reach them.', agreement.id, undefined, agreement.description);
     return { amount: item, deliveryFee: 0 };
   }
   // On a deal the buyer gave their address for, the seller picks the courier; the buyer reviews it and pays.
