@@ -1,4 +1,5 @@
 import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderDealEntry;
+import 'package:cleer/ui/storefront/reorder/reorder_screen.dart';
 import 'package:cleer/ui/trust/trust_band_ui.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealCourierQuiet, LateReportBanner;
 import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart' show DecidedDisputeLink;
@@ -682,6 +683,8 @@ class _V5AgreementActions extends ConsumerWidget {
             icon: const Icon(Icons.call_split),
             label: Text(tr.splitPayouts),
           ),
+        // Back-2-Reorder: the buyer of a finished shop order can order the same thing again.
+        if (isBuyer && agreement.status == AgreementStatus.released) ReorderEntry(agreementId: id),
         if (rating?['available'] == true) RatePrompt(agreement: agreement),
         if (rating?['receivedStars'] case final int stars)
           Text(tr.dealReceivedRating(stars)),

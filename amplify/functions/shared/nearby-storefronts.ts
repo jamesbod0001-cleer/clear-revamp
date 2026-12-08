@@ -74,7 +74,7 @@ export type FindKind = 'product' | 'service';
 export const findKind = (value: unknown): FindKind | null => value === 'product' || value === 'service' ? value : null;
 export const listingMatchesKind = (category: unknown, kind: FindKind | null) =>
   kind == null || (kind === 'service') === (category === 'service_work');
-const DELIVERY_METHODS = ['COURIER', 'RIDER', 'BUS', 'MEETUP'];
+export const DELIVERY_METHODS = ['COURIER', 'RIDER', 'BUS', 'MEETUP'];
 
 const titled = (key: string) => key.replace(/\b\p{L}/gu, letter => letter.toUpperCase());
 /** Every way a seller may have typed a place the buyer named: as typed, "Ikeja", "ikeja" and "IKEJA". */

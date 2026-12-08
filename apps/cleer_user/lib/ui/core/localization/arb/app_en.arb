@@ -13383,5 +13383,60 @@
     }
   },
   "buy2LimitRaise": "Raise my limit",
-  "buy2LimitLifetime": "Your limit counts every deal you’ve done on Cleer, not just open ones, so finishing a deal doesn’t free it up."
+  "buy2LimitLifetime": "Your limit counts every deal you’ve done on Cleer, not just open ones, so finishing a deal doesn’t free it up.",
+  "buy2ReorderTitle": "Order again",
+  "buy2ReorderHeading": "Order again?",
+  "buy2ReorderEntry": "Order this again",
+  "buy2ReorderEntrySub": "{store} · {price} today",
+  "@buy2ReorderEntrySub": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2PriceUp": "The price went up {diff} since you last bought it on {date}.",
+  "@buy2PriceUp": {
+    "placeholders": {
+      "diff": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2PriceDown": "The price came down {diff} since you last bought it on {date}.",
+  "@buy2PriceDown": {
+    "placeholders": {
+      "diff": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2PriceSame": "Same price as when you last bought it on {date}.",
+  "@buy2PriceSame": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2ReorderUnavailable": "{store} isn’t selling this right now. Compare other sellers near you.",
+  "@buy2ReorderUnavailable": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2ReorderAddress": "You confirm the delivery address and phone at checkout.",
+  "buy2ReorderPay": "Order again · held safely",
+  "buy2ReorderCompare": "Compare other sellers first"
 }

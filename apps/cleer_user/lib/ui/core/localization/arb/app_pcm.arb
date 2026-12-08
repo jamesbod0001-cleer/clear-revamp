@@ -1221,5 +1221,16 @@
   "buy2LimitSplitSub": "One deal for {now} wey you fit accept now, and one for {later} after you raise your limit.",
   "buy2LimitSplitShare": "Hi, this deal ({code}) pass wetin my Cleer limit allow now. Abeg you fit send am as two deals: {now} now, and {later} after I raise my limit? Dem go still hold your money safe until you confirm each one.",
   "buy2LimitRaise": "Raise my limit",
-  "buy2LimitLifetime": "Your limit dey count every deal wey you don do for Cleer, no be only the open ones, so to finish one deal no go free am."
+  "buy2LimitLifetime": "Your limit dey count every deal wey you don do for Cleer, no be only the open ones, so to finish one deal no go free am.",
+  "buy2ReorderTitle": "Order again",
+  "buy2ReorderHeading": "You wan order again?",
+  "buy2ReorderEntry": "Order this one again",
+  "buy2ReorderEntrySub": "{store} · {price} today",
+  "buy2PriceUp": "The price don go up by {diff} since the last time you buy am on {date}.",
+  "buy2PriceDown": "The price don come down by {diff} since the last time you buy am on {date}.",
+  "buy2PriceSame": "Na the same price as the last time you buy am on {date}.",
+  "buy2ReorderUnavailable": "{store} no dey sell this one now. Compare other sellers near you.",
+  "buy2ReorderAddress": "You go confirm the delivery address and phone for checkout.",
+  "buy2ReorderPay": "Order again · we go hold am safe",
+  "buy2ReorderCompare": "Compare other sellers first"
 }
