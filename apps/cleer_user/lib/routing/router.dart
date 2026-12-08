@@ -71,6 +71,7 @@ GoRouter router(Ref ref) {
           p.startsWith('/r/') ||
           p == '/verify_link' ||
           p == '/nearby' ||
+          p == '/pay' ||
           p == '/check' ||
           p == NotFoundScreen.path ||
           p.startsWith('/policy/') ||

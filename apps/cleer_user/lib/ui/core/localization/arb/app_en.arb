@@ -9287,5 +9287,671 @@
   "flowListen": "Listen",
   "flowStop": "Stop",
   "flowPidgin": "Pidgin",
-  "flowEnglish": "English"
+  "flowEnglish": "English",
+  "sellArtHeld": "Money held until you get it",
+  "sellArtPaySecurely": "Pay securely via Cleer",
+  "sellArtScanOrType": "Scan, or type code {code}",
+  "@sellArtScanOrType": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBandAtRisk": "At risk · {min}–{max}",
+  "@sellBandAtRisk": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBandBuilding": "Building · {min}–{max}",
+  "@sellBandBuilding": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBandExcellent": "Excellent · {min}–{max}",
+  "@sellBandExcellent": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBandGood": "Good · {min}–{max}",
+  "@sellBandGood": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBandNew": "New account",
+  "sellBuyerIdVerified": "ID verified",
+  "sellBuyerLivePhoto": "See the seller’s live photo",
+  "sellBuyerLivePhotoTaken": "Taken {when} with Cleer’s code",
+  "@sellBuyerLivePhotoTaken": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBuyerNo": "No, different name",
+  "sellBuyerPaidOwnName": "Paid only to their own name",
+  "sellBuyerPhotoChecked": "Item photo checked",
+  "sellBuyerSales": "{count} sales",
+  "@sellBuyerSales": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBuyerSameSeller": "Is this the seller you saw?",
+  "sellBuyerSameSellerSub": "The name on the video or picture should match the name above.",
+  "sellBuyerSince": "on Cleer since {year}",
+  "@sellBuyerSince": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBuyerTrust": "Trust {score} · {word}",
+  "@sellBuyerTrust": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      },
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBuyerYes": "Yes, same seller",
+  "sellBuyerYouArePaying": "YOU ARE PAYING",
+  "sellChannelCode": "Typed pay code",
+  "sellChannelLink": "Shared link",
+  "sellChannelPicture": "Picture and flyer QR",
+  "sellChannelQr": "Scanned QR code",
+  "sellChannelStatus": "WhatsApp status",
+  "sellChannelVideo": "Video",
+  "sellChannelVideoCode": "Video · code {code}",
+  "@sellChannelVideoCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellChannelWebsite": "Website button",
+  "sellCodeCompleted": "{count} completed",
+  "@sellCodeCompleted": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellCodeContinue": "Continue to pay",
+  "sellCodeFind": "Find this code",
+  "sellCodeFound": "Code found · check this is what you saw",
+  "sellCodeHeading": "Got a pay code?",
+  "sellCodeNoSignUp": "No sign-up needed",
+  "sellCodeNotFound": "We couldn’t find that code. Check the letters and numbers on the advert and try again.",
+  "sellCodeScanSub": "Point your camera at the picture or screen",
+  "sellCodeScanTitle": "Scan a QR code instead",
+  "sellCodeSub": "Type the code from the video, picture or flyer.",
+  "sellCodeTitle": "Pay with a code",
+  "sellDetailCleerCollects": "You don’t chase payment or ask for an address. Cleer collects both and pays you when the buyer confirms.",
+  "sellDetailCopyAlert": "We found {count} of your product photos on another seller’s pay code and paused it.",
+  "@sellDetailCopyAlert": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellDetailHeld": "Being held now",
+  "sellDetailInReview": "Cleer is checking this pay code. Nobody can pay into it until it passes.",
+  "sellDetailKitSub": "Button, picture, video and print",
+  "sellDetailNotOpen": "This pay code isn’t open yet. Finish the checks so buyers can pay.",
+  "sellDetailOrders": "{count, plural, =1{1 order} other{{count} orders}}",
+  "@sellDetailOrders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellDetailPaidThrough": "Paid through this link",
+  "sellDetailPaused": "This pay code is paused while Cleer looks at buyer reports. Nobody can pay into it right now.",
+  "sellDetailPreviewSub": "The page buyers open from your link",
+  "sellDetailProduct": "product",
+  "sellDetailReceived": "Money received",
+  "sellDetailRejected": "Cleer stopped this pay code. Buyers can’t pay into it.",
+  "sellDetailSeeChecks": "See the checks",
+  "sellDetailSeeWhat": "See what happened",
+  "sellDetailShareSub": "Send the link with your post or chat",
+  "sellDetailWhereFrom": "Where your sales came from",
+  "sellGuardBankDone": "Money can only be paid to {name}",
+  "@sellGuardBankDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardBankMissing": "Add a bank account in your own name",
+  "sellGuardBankNotYours": "This account isn’t in your verified name ({name}). Add one that is.",
+  "@sellGuardBankNotYours": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardBankTitle": "Your bank account is in your name",
+  "sellGuardBuyersSeePhoto": "Buyers can see this photo on your checkout page.",
+  "sellGuardBuyersWhoPaidThem": "Buyers who paid them",
+  "sellGuardCodeChanges": "Changes every time, so an old or copied picture won’t pass.",
+  "sellGuardCopiedBody": "We found {count} of your product photos on another seller’s pay code and paused it before anyone paid.",
+  "@sellGuardCopiedBody": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardCopiedHeading": "Someone used your pictures with their own code",
+  "sellGuardCopiedTitle": "Copied advert",
+  "sellGuardCreateHeading": "Turn on Pay via Cleer",
+  "sellGuardCreateIntro": "Before a button, QR or pay code goes live, Cleer checks it is really yours to sell.",
+  "sellGuardCreateTitle": "Turn on pay code",
+  "sellGuardDo1Body": "If they can’t show it, the code is removed.",
+  "sellGuardDo1Title": "We ask them for a live photo of the item",
+  "sellGuardDo2Body": "And their ID can’t open another one.",
+  "sellGuardDo2Title": "Repeat copying closes their account",
+  "sellGuardDo3Body": "A copy is flagged the moment it’s uploaded.",
+  "sellGuardDo3Title": "Your photos are now marked as yours",
+  "sellGuardIdDone": "NIN matched to a live selfie",
+  "sellGuardIdMissing": "Verify your NIN with a live selfie",
+  "sellGuardIdTitle": "Your identity is verified",
+  "sellGuardLimitsHeading": "Pay code limits",
+  "sellGuardLimitsSub": "How much one buyer can pay into a code, by the seller’s score.",
+  "sellGuardLimitsTitle": "Limits",
+  "sellGuardLiveBody": "Buyers can pay into this code now. Money is held safely until they confirm delivery.",
+  "sellGuardLiveNow": "Your pay code is live",
+  "sellGuardLiveTitle": "Pay code is live",
+  "sellGuardLookCopies": "The same pictures aren’t already used by another seller",
+  "sellGuardLookPhoto": "The live photo shows this item and today’s code",
+  "sellGuardLookPrice": "The price is in the normal range for this item",
+  "sellGuardLookReports": "Your account has no open scam reports",
+  "sellGuardMyScore": "See my trust score",
+  "sellGuardNoGallery": "No photos from your gallery, the internet or a screenshot.",
+  "sellGuardNone": "None",
+  "sellGuardNotMyPhotos": "These aren’t my photos",
+  "sellGuardNotOpenShort": "Not open yet",
+  "sellGuardNotOpenYet": "Until then the button shows “Not open yet” and nobody can pay into it.",
+  "sellGuardNothingToDo": "Nothing for you to do. Your sales and your score are not affected.",
+  "sellGuardOpenKit": "Add it where you sell",
+  "sellGuardOverLimit": "At your score one buyer can pay up to {amount} into a code. Lower the price or build your score first.",
+  "@sellGuardOverLimit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardPausedUnderReview": "Paused · under review",
+  "sellGuardPhotoDone": "Photo taken. Cleer is checking it.",
+  "sellGuardPhotoTitle": "Live photo of the item",
+  "sellGuardPhotoWhyNew": "Needed for your first pay codes",
+  "sellGuardPhotoWhyPrice": "Needed because the price is over {amount}",
+  "@sellGuardPhotoWhyPrice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardProofHeading": "Live photo",
+  "sellGuardProofIntro": "Show the item with today’s code beside it. The photo must be taken now, inside Cleer.",
+  "sellGuardProofTitle": "Live photo",
+  "sellGuardRetake": "Retake",
+  "sellGuardReviewHeading": "Cleer is checking this pay code",
+  "sellGuardReviewHours": "Usually under {hours} hour, between {opens}:00 and {closes}:00",
+  "@sellGuardReviewHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "opens": {
+        "type": "String"
+      },
+      "closes": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardReviewScreenTitle": "Being checked",
+  "sellGuardReviewSub": "It goes live as soon as it passes, usually in under {hours} hour. We’ll let you know.",
+  "@sellGuardReviewSub": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardReviewTitle": "Cleer looks at it",
+  "sellGuardScoreTooLow": "Your trust score is too low to open pay codes right now.",
+  "sellGuardSeeLimits": "See limits",
+  "sellGuardSeeOtherLinks": "See my other links",
+  "sellGuardStillWorking": "{code} · Still working",
+  "@sellGuardStillWorking": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellGuardStoppedBody": "Cleer couldn’t confirm this item is yours to sell, so buyers can’t pay into this code.",
+  "sellGuardStoppedTitle": "This pay code was stopped",
+  "sellGuardStraightAway": "Cheaper items from sellers with a Good or Excellent score go live straight away.",
+  "sellGuardTakePhoto": "Take the live photo",
+  "sellGuardTheirCode": "Their code",
+  "sellGuardTurnOn": "Turn on",
+  "sellGuardUsePhoto": "Use this photo",
+  "sellGuardWhatCleerDoes": "What Cleer does",
+  "sellGuardWhatWeLookAt": "What we look at",
+  "sellGuardWriteCode": "Write this on paper and put it next to the item",
+  "sellGuardYourCode": "Your code",
+  "sellKitAds": "Facebook and Instagram ads",
+  "sellKitAdsSub": "Your link as the ad’s “Shop now” button",
+  "sellKitCodeCopied": "Pay code copied",
+  "sellKitHeading": "Add Pay via Cleer",
+  "sellKitIntro": "Put this button wherever you sell. Buyers tap it, pay on Cleer, and the money is held safely until they confirm delivery.",
+  "sellKitNotOpen": "This pay code isn’t open yet. You can get the kit ready, but buyers can’t pay until the checks pass.",
+  "sellKitPayCode": "Pay code, for videos and voice",
+  "sellKitPayCodeSub": "Buyers type it at {site}",
+  "@sellKitPayCodeSub": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "sellKitPicture": "A picture or flyer",
+  "sellKitPictureSub": "Button and QR code on your product photo",
+  "sellKitPrint": "Flyers, packaging and your shop counter",
+  "sellKitPrintSub": "Print the QR code",
+  "sellKitTitle": "Pay via Cleer",
+  "sellKitTurnOn": "Finish the checks",
+  "sellKitVideo": "A video",
+  "sellKitVideoSub": "End card, corner sticker and a pay code to say aloud",
+  "sellKitWebsite": "Your website or online store",
+  "sellKitWebsiteSub": "Button code for WordPress, Shopify, Wix…",
+  "sellKitWhere": "Where are you putting it?",
+  "sellLimitAccount": "Account limit",
+  "sellLimitAlways": "Always, for everyone",
+  "sellLimitAlways1": "Money is held until the buyer confirms: a scammer can’t cash out a sale they never deliver",
+  "sellLimitAlways2": "Payouts go only to a bank account in the seller’s verified name",
+  "sellLimitAlways3": "{count} reports pause a code until a person has looked",
+  "@sellLimitAlways3": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellLimitAlways4": "Electronics, cars and other high-risk items get a second check",
+  "sellLimitCantCreate": "Can’t create pay codes.",
+  "sellLimitEveryChecked": "Every code is checked.",
+  "sellLimitOff": "Off",
+  "sellLimitPhotoAlways": "Live photo always.",
+  "sellLimitPhotoOver": "Live photo over {amount}.",
+  "@sellLimitPhotoOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellLimitYou": " · you",
+  "sellNotOpenBody": "Cleer is still checking this seller’s pay code. Nobody can pay into it yet, so please don’t pay another way.",
+  "sellNotOpenHeading": "Not open yet",
+  "sellPausedAlreadyPaidBody": "Your money is still held and has not gone to the seller. We’ll let you know when the check is done, usually within a day.",
+  "sellPausedAlreadyPaidTitle": "If you already paid through Cleer",
+  "sellPausedBody": "Cleer is checking it after a report. You can’t pay into it right now.",
+  "sellPausedDontPayOther": "If the seller asks you to pay another way instead, such as a bank transfer or a different link, don’t. That is the scam.",
+  "sellPausedFindOther": "Find this item from another seller",
+  "sellPausedHeading": "This pay code is paused",
+  "sellPausedTellMe": "Tell me when it’s checked",
+  "sellPausedTellMeSub": "We’ll tell you",
+  "sellPausedTitle": "Paused",
+  "sellPausedWatching": "We’ll tell you when it’s checked",
+  "sellPausedWatchingSub": "Look in your activity for the result",
+  "sellPayCodeLine": "Pay code {code}",
+  "@sellPayCodeLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPhotosAdd": "Add photos",
+  "sellPhotosCopied": "These photos are already on another seller’s pay code. Cleer has paused this code and will look at it.",
+  "sellPhotosHeading": "Product photos",
+  "sellPhotosNone": "No photos yet. Photos you add are marked as yours, so a copy is flagged the moment it’s uploaded.",
+  "sellPhotosSaved": "Photos saved",
+  "sellPhotosSub": "Buyers see these on your checkout page.",
+  "sellPhotosTitle": "Photos",
+  "sellPictureCopiedSafe": "If a picture is copied by someone else, the QR and code still pay only you. Buyers always see your name and trust score before paying.",
+  "sellPictureOwnPhoto": "Use my own photo",
+  "sellPictureSave": "Save picture",
+  "sellPictureSaved": "Saved to your photos",
+  "sellPictureShowCode": "Show the pay code",
+  "sellPictureShowCodeSub": "For people who see it on another phone",
+  "sellPictureShowPrice": "Show the price",
+  "sellPictureShowPriceSub": "Updates if you change the price",
+  "sellPictureShowQr": "Show the QR code",
+  "sellPictureShowQrSub": "Buyers scan it straight from the picture",
+  "sellPictureSize": "Size",
+  "sellPictureTitle": "On a picture",
+  "sellQrBody": "Point your camera at the code on the picture, flyer, video or shop counter. We check the code is a real Cleer code before you pay.",
+  "sellQrHeading": "Scan a Cleer code",
+  "sellQrNotCleer": "That isn’t a Cleer link. Don’t pay through it.",
+  "sellQrOpen": "Open this link",
+  "sellQrPasteLabel": "Paste the link your camera found",
+  "sellQrStep1": "Open your phone’s camera",
+  "sellQrStep1Sub": "Point it at the QR code and tap the link that appears",
+  "sellQrStep2": "Check the address",
+  "sellQrStep2Sub": "A real Cleer code opens {site}",
+  "@sellQrStep2Sub": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "sellQrTitle": "Scan a pay code",
+  "sellQrTypeInstead": "Type the code instead",
+  "sellQrWeCheck": "We check the code is a real Cleer code before you pay.",
+  "sellSizeFlyer": "Flyer A5",
+  "sellSizeSquare": "Square post",
+  "sellSizeStatus": "WhatsApp status",
+  "sellSizeStory": "Story",
+  "sellStop1Body": "Check the name and the code again.",
+  "sellStop1Title": "Go back to the advert",
+  "sellStop2Body": "A real seller can send it in seconds.",
+  "sellStop2Title": "Ask the seller for their own Cleer link",
+  "sellStop3Body": "After {count} reports we pause the code while we look.",
+  "@sellStop3Body": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "sellStop3Title": "Report the advert",
+  "sellStopBody": "The seller on the advert and the seller on this code are different people. That is how copied adverts steal money.",
+  "sellStopHeading": "Stop. Don’t pay yet",
+  "sellStopNotCharged": "You have not been charged.",
+  "sellStopReport": "Report this advert",
+  "sellStopReported": "Thanks. Cleer will look at this advert.",
+  "sellStopSawLabel": "The name you saw on the advert",
+  "sellStopThisCodePays": "This code pays",
+  "sellStopTitle": "Names don’t match",
+  "sellStopTypedWrong": "I typed the code wrong, try again",
+  "sellStopWhatToDo": "What to do",
+  "sellTrustAtRisk": "At risk",
+  "sellTrustBuilding": "Building",
+  "sellTrustExcellent": "Excellent",
+  "sellTrustGood": "Good",
+  "sellVideoCaption": "Pay safely with Cleer 🔒 Your money is held until you get your order: {link}",
+  "@sellVideoCaption": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "sellVideoCaptionTitle": "Caption",
+  "sellVideoCodeLine": "Code {code} · link in bio",
+  "@sellVideoCodeLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellVideoCopyCaption": "Copy caption",
+  "sellVideoCorner": "Corner sticker with QR",
+  "sellVideoCornerSub": "Stays on screen for the whole video",
+  "sellVideoDownload": "Download stickers",
+  "sellVideoEndCard": "End card · last 3 seconds",
+  "sellVideoEndCardSub": "Big button, price and pay code",
+  "sellVideoNoButtons": "Video apps don’t allow buttons inside a video, so the code and QR do the job. The same code works in your bio link.",
+  "sellVideoSay": "“Pay with Cleer, code {spoken}. Your money is held until you get it.”",
+  "@sellVideoSay": {
+    "placeholders": {
+      "spoken": {
+        "type": "String"
+      }
+    }
+  },
+  "sellVideoSayIt": "Say it",
+  "sellVideoTitle": "In a video",
+  "sellVideoWhatToAdd": "What to add",
+  "sellComingAuto": "{title} · pays automatically",
+  "@sellComingAuto": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "sellComingConfirm": "{title} · after the buyer confirms",
+  "@sellComingConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "sellComingEmpty": "Nothing is on its way yet. Money shows here once a buyer pays into a deal.",
+  "sellComingFrom": "{count, plural, =1{from 1 deal} other{from {count} deals}}",
+  "@sellComingFrom": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sellComingNext7": "Coming in the next 7 days",
+  "sellComingNoDate": "When the buyer confirms",
+  "sellComingNote": "Amounts are what reaches you after fees. Dates move if a buyer raises a problem.",
+  "sellComingStage": "{title} · {stage}",
+  "@sellComingStage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "sellComingTitle": "Money coming",
+  "sellComingToday": "Today · {date}",
+  "@sellComingToday": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyAtPickup": "Paid at pickup ({pct})",
+  "@sellEarlyAtPickup": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyLostDispute": "You lost a dispute in the last {days} days",
+  "@sellEarlyLostDispute": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyNotYet": "Early payout isn’t switched on yet. This shows where you stand.",
+  "sellEarlyOff": "Early payout opens at a trust score of {min}, with no lost disputes in the last {days} days.",
+  "@sellEarlyOff": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyOnDeal": "On your {amount} deal",
+  "@sellEarlyOnDeal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyQualify": "You qualify for early payout",
+  "sellEarlyRest": "Paid when the buyer confirms",
+  "sellEarlyRule1": "Only for deals sent with a Cleer courier, so the pickup is recorded.",
+  "sellEarlyRule2": "Up to {cap} per deal.",
+  "@sellEarlyRule2": {
+    "placeholders": {
+      "cap": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlyRule3": "If the buyer wins a dispute, the early part comes out of your next payouts.",
+  "sellEarlyRules": "How it works",
+  "sellEarlyScoreLow": "You need a trust score of {min} or more",
+  "@sellEarlyScoreLow": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "sellEarlySub": "Sellers with a strong record can get part of a delivery deal paid when the courier picks it up.",
+  "sellEarlyTitle": "Early payout",
+  "sellEarlyTotal": "Total",
+  "sellEarlyTrust": "Your trust score is {score}",
+  "@sellEarlyTrust": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "sellNotYet": "Not yet",
+  "sellPaidAfterCheck": "After the buyer checks it",
+  "sellPaidAfterCheckSub": "The buyer pays now. You get paid when they confirm, or automatically {hours} hours after delivery.",
+  "@sellPaidAfterCheckSub": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPaidAfterCheckTag": "Most common",
+  "sellPaidAtDoor": "At the door",
+  "sellPaidAtDoorSub": "The buyer pays the rider when the item arrives. Cleer holds it safely and pays you once it’s handed over.",
+  "sellPaidAtDoorTag": "For buyers who won’t pay first",
+  "sellPaidComingSub": "What will reach your bank, and when",
+  "sellPaidDeposit": "Deposit first",
+  "sellPaidDepositSub": "Take part of the price now to secure the order. The rest is held safely until delivery.",
+  "sellPaidDepositTag": "For made-to-order items",
+  "sellPaidEarlySub": "Part of your money at pickup, if you qualify",
+  "sellPaidHeading": "When do you want to be paid?",
+  "sellPaidNotYetNote": "This way of getting paid isn’t open yet. Use “After the buyer checks it” for now.",
+  "sellPaidStages": "In stages",
+  "sellPaidStagesSub": "Split a big job into parts. Each part is paid when it’s done.",
+  "sellPaidStagesTag": "For services and big jobs",
+  "sellPaidStart": "Start a deal this way",
+  "sellPaidSub": "Pick how a buyer’s money reaches you. Cleer holds it safely until the condition is met.",
+  "sellPaidTitle": "Getting paid",
+  "sellPayoutAmount": "Amount",
+  "sellPayoutAskedRecently": "You asked us to try again recently. You can try again in a few hours.",
+  "sellPayoutBody": "We tried to send {amount} to {bank} ••{last4}. The money is still held safely for you.",
+  "@sellPayoutBody": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      },
+      "last4": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPayoutDeal": "Deal {code}",
+  "@sellPayoutDeal": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPayoutHeading": "Your bank didn’t accept the payout",
+  "sellPayoutNextTry": "Next try",
+  "sellPayoutNotFailed": "This payout is on its way. Nothing needs you.",
+  "sellPayoutOwnName": "Payouts only go to accounts in your name, {name}",
+  "@sellPayoutOwnName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPayoutReason": "Reason",
+  "sellPayoutRetryAt": "We’ll try again {when}",
+  "@sellPayoutRetryAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPayoutRetrying": "Trying the payout again",
+  "sellPayoutTitle": "Payout failed",
+  "sellPayoutTryAgain": "Try again",
+  "sellPayoutTrying": "We’ll keep trying automatically. You can also move it to another account.",
+  "sellPayoutWaitingForYou": "Waiting for you",
+  "sellPayoutYourBank": "your bank",
+  "sellPaidHubSub": "When and how money reaches you"
 }

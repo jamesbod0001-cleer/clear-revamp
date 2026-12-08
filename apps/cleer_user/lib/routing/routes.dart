@@ -25,6 +25,7 @@ import 'package:cleer/ui/kyb/widgets/business_verification_screen.dart';
 import 'package:cleer/ui/kyc/widgets/verify_identity_screen.dart';
 import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/ui/payment_links/checkout/payment_link_checkout_screen.dart';
+import 'package:cleer/ui/payment_links/pay_code/pay_code_entry_screen.dart';
 import 'package:cleer/ui/payment/rider_escrow_confirmation_screen.dart';
 import 'package:cleer/ui/payment_links/widgets/payment_link_detail_screen.dart';
 import 'package:cleer/ui/payment_links/widgets/payment_links_screen.dart';
@@ -266,9 +267,20 @@ class AcceptAgreementRoute extends GoRouteData with $AcceptAgreementRoute {
 class PaymentLinkCheckoutRoute extends GoRouteData with $PaymentLinkCheckoutRoute {
   final String handle;
   final String slug;
-  const PaymentLinkCheckoutRoute({required this.handle, required this.slug});
+  /// Where the buyer came from (video, picture, website, code, qr…), so the seller sees which share sells.
+  final String? c;
+  const PaymentLinkCheckoutRoute({required this.handle, required this.slug, this.c});
   @override
-  Widget build(BuildContext context, GoRouterState state) => PaymentLinkCheckoutScreen(handle: handle, slug: slug);
+  Widget build(BuildContext context, GoRouterState state) => PaymentLinkCheckoutScreen(handle: handle, slug: slug, channel: linkChannelFrom(c));
+}
+
+/// PayBtn-5-Code: public page where a buyer types a pay code from a video, picture or flyer.
+@TypedGoRoute<PayCodeRoute>(path: '/pay')
+class PayCodeRoute extends GoRouteData with $PayCodeRoute {
+  final String? code;
+  const PayCodeRoute({this.code});
+  @override
+  Widget build(BuildContext context, GoRouterState state) => PayCodeEntryScreen(initialCode: code);
 }
 
 @TypedGoRoute<RiderEscrowConfirmationRoute>(path: '/pod/:shortCode')
