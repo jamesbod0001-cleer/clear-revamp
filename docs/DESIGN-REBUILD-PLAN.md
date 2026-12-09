@@ -29,6 +29,10 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 
 ## Done
 
+- **Buyer journey, third pass: buyer hasn't confirmed** (seller's view):
+  - *Edge-Del-Silent* (`delivery/widgets/delivery_edge_screens.dart`, `SilentBuyerCard`, on the seller's deal page): after delivery, while the buyer has said nothing, the seller is told not to chase them, sees a countdown to when the money is paid on its own, and what the buyer is told. The board's proof line and "we remind them twice" are left out: the card does not know either.
+  - *Edge-Del-Late* is left as it is. The board says a problem can be reported "for 2 hours after release. After that Cleer can't pull the money back". An automatic release pays out at once, so Cleer cannot pull it back in those 2 hours either; the app says so. The report banner does stay for 2 hours.
+  - Tests: `test/buy_delivery_edges_test.dart`.
 - **Buyer journey, second pass: accept, locked link, link guard, over-limit board** (design with Edge-Limit-Mid corrected):
   - *Accept deal and the locked link* (`agreements/accept_agreement/widgets/steps/agreement_details_step.dart`): about 30 sentences typed into the page now come from the app's strings. A number-locked link says, as the board does, "This link is locked to the phone number ending 0142. Only that phone can open the deal."
   - *Suspicious link in chat* (`chat/widgets/chat_link_guard.dart`): a link to a page dressed up as Cleer gets the board's words ("It looks like a Cleer page but isn't…", "Looks like cleer-payments.com.ng"). Any other outside link is still hidden, and is only said to go elsewhere. It names cleerpayments.com only, as the board does (by decision, the only address named or accepted as Cleer's).

@@ -14684,5 +14684,45 @@
         "type": "String"
       }
     }
+  },
+  "buySilentTitle": "Delivered. {name} hasn’t confirmed yet",
+  "@buySilentTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "buySilentBody": "You don’t have to chase them. If they report nothing by the deadline, you’re paid automatically.",
+  "buySilentPaidIn": "Paid to you automatically in",
+  "buySilentHoursMinutes": "{hours}h {minutes}m",
+  "@buySilentHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "buySilentMinutes": "{minutes}m",
+  "@buySilentMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "buySilentMirror": "Check your item. If you do nothing, the money is released to {name} on {when}.",
+  "@buySilentMirror": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
   }
 }

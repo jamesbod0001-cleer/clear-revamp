@@ -52,6 +52,36 @@ void main() {
     expect(recentAutoRelease([_step('PROCESSING_RELEASE', 'AUTO_RELEASE', now.subtract(CleerRules.releaseCoolOff))], now), isNull);
   });
 
+  testWidgets('the seller is told not to chase a buyer who has not confirmed, and when the money is paid on its own', (tester) async {
+    final now = DateTime(2026, 12, 11, 16, 30);
+    final at = DateTime(2026, 12, 12, 14);
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease, releaseEligibleAt: at);
+    await pumpScreen(tester, Scaffold(body: SilentBuyerCard(agreement: deal, now: now)));
+    expect(find.textContaining(RegExp(r'^Delivered\. \S+ hasn’t confirmed yet$')), findsOneWidget);
+    expect(find.text('You don’t have to chase them. If they report nothing by the deadline, you’re paid automatically.'), findsOneWidget);
+    expect(find.text('Paid to you automatically in'), findsOneWidget);
+    expect(find.text('21h 30m'), findsOneWidget);
+    expect(find.text(paymentProblemTime(at)), findsOneWidget);
+    expect(find.textContaining('Check your item. If you do nothing, the money is released to Adaeze on ${paymentProblemTime(at)}.'), findsOneWidget);
+    expect(SilentBuyerCard.leftText(const Duration(minutes: 45)), '45m');
+    expect(SilentBuyerCard.leftText(const Duration(seconds: 20)), '1m');
+  });
+
+  testWidgets('the card is not shown before delivery, once the time has passed, or for a service', (tester) async {
+    final now = DateTime(2026, 12, 11, 16, 30);
+    final at = DateTime(2026, 12, 12, 14);
+    for (final deal in [
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.funded, releaseEligibleAt: at),
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease, releaseEligibleAt: now.subtract(const Duration(minutes: 1))),
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease),
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease, releaseEligibleAt: at, category: AgreementCategory.servicesWork),
+    ]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpScreen(tester, Scaffold(body: SilentBuyerCard(agreement: deal, now: now)));
+      expect(find.byKey(const Key('silent-buyer')), findsNothing);
+    }
+  });
+
   testWidgets('the late report screen shows when the money went and sends the buyer to a person', (tester) async {
     final at = DateTime(2026, 12, 12, 14);
     final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.released);

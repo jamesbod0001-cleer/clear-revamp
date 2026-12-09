@@ -87,6 +87,51 @@ DateTime? recentAutoRelease(List<StatusHistory> history, DateTime now) {
   return now.isBefore(at.add(CleerRules.releaseCoolOff)) ? at.toLocal() : null;
 }
 
+/// Edge-Del-Silent, on the seller's deal page: the item was delivered and the buyer has said nothing yet. Says the
+/// seller need not chase them, counts down to when the money is paid on its own, and shows what the buyer is told.
+/// The board's proof line and "we remind them twice" are left out: this card does not know either.
+class SilentBuyerCard extends StatelessWidget {
+  const SilentBuyerCard({super.key, required this.agreement, this.now});
+  final Agreement agreement;
+
+  /// The time now. Tests pass their own.
+  final DateTime? now;
+
+  /// "21h 30m", or "45m" inside the last hour.
+  static String leftText(Duration left) {
+    final minutes = left.inMinutes < 1 ? 1 : left.inMinutes;
+    return minutes >= 60 ? tr.buySilentHoursMinutes(minutes ~/ 60, minutes % 60) : tr.buySilentMinutes(minutes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final at = agreement.releaseEligibleAt?.toLocal();
+    final n = now ?? DateTime.now();
+    if (agreement.status != AgreementStatus.readyForRelease || agreement.category != AgreementCategory.physicalGoods || at == null || !at.isAfter(n)) {
+      return const SizedBox.shrink();
+    }
+    final (buyer, seller) = dealFirstNames(agreement);
+    final when = paymentProblemTime(at);
+    return KitCard(
+      key: const Key('silent-buyer'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr.buySilentTitle(buyer), style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+        const Gap(4),
+        Text(tr.buySilentBody, style: context.typo.bodySmall.copyWith(height: 1.4, color: AppColors.grey800)),
+        const Gap(12),
+        Row(children: [
+          Expanded(child: Text(tr.buySilentPaidIn, style: context.typo.bodySmall.copyWith(color: AppColors.grey700))),
+          Text(leftText(at.difference(n)), key: const Key('silent-buyer-left'), style: context.typo.titleSmall.copyWith(fontWeight: FontWeight.w700, color: AppColors.grey1000)),
+        ]),
+        const Gap(2),
+        Text(when, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+        const Gap(10),
+        MirrorBox(tr.buyMirror(buyer, tr.buySilentMirror(seller, when))),
+      ]),
+    );
+  }
+}
+
 /// On the deal page, for the buyer: the check time ended and the money went to the seller on its own. A way to say
 /// something was wrong, for a while after.
 class LateReportBanner extends ConsumerWidget {
