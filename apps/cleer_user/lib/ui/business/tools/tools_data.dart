@@ -682,7 +682,7 @@ class PromoData {
 
 final promoData = <BizMode, PromoData>{
   BizMode
-      .products: const PromoData('Adaeze Styles', 'AS', 'cleer.ng/s/adaeze', [
+      .products: const PromoData('Adaeze Styles', 'AS', 'cleerpayments.com/s/adaeze', [
     (
       'Just delivered',
       '214 happy buyers',
@@ -700,7 +700,7 @@ final promoData = <BizMode, PromoData>{
     ),
   ]),
   BizMode
-      .services: const PromoData('Glam by Ife', 'IF', 'cleer.ng/s/glambyife', [
+      .services: const PromoData('Glam by Ife', 'IF', 'cleerpayments.com/s/glambyife', [
     (
       'Just finished',
       '96 happy clients',
@@ -718,7 +718,7 @@ final promoData = <BizMode, PromoData>{
     ),
   ]),
   BizMode
-      .contractors: const PromoData('Kola Builds', 'KB', 'cleer.ng/s/kolabuilds', [
+      .contractors: const PromoData('Kola Builds', 'KB', 'cleerpayments.com/s/kolabuilds', [
     (
       'Just completed',
       '38 jobs, paid stage by stage',
@@ -738,7 +738,7 @@ final promoData = <BizMode, PromoData>{
   BizMode.freelance: const PromoData(
     'Tobi Designs',
     'TD',
-    'cleer.ng/s/tobidesigns',
+    'cleerpayments.com/s/tobidesigns',
     [
       (
         'Just delivered',

@@ -357,7 +357,7 @@ class AbroadBuyingRoute extends GoRouteData with $AbroadBuyingRoute {
   Widget build(BuildContext context, GoRouterState state) => const AbroadBuyingScreen();
 }
 
-/// The free checker anyone can open without an account (shared as cleer.ng/check).
+/// The free checker anyone can open without an account (shared as cleerpayments.com/check).
 @TypedGoRoute<ScamCheckRoute>(path: '/check')
 class ScamCheckRoute extends GoRouteData with $ScamCheckRoute {
   const ScamCheckRoute();

@@ -5,7 +5,9 @@ import { parseSubject, scamCheck, sellerMatch, storefrontLinkHandle } from './sc
 test('Trust-Verify: a Cleer shop link is read as its handle; other hosts and look-alikes are not', () => {
   assert.equal(storefrontLinkHandle('https://cleerpayments.com/s/bimbos-bakes'), 'bimbos-bakes');
   assert.equal(storefrontLinkHandle('cleerpayments.com/s/Bimbos-Bakes/'), 'bimbos-bakes');
-  assert.equal(storefrontLinkHandle('https://app.cleer.ng/s/bimbos-bakes?listing=x'), 'bimbos-bakes');
+  assert.equal(storefrontLinkHandle('https://app.cleerpayments.com/s/bimbos-bakes?listing=x'), 'bimbos-bakes');
+  // cleer.ng is not a Cleer address.
+  assert.equal(storefrontLinkHandle('https://app.cleer.ng/s/bimbos-bakes'), null);
   assert.equal(storefrontLinkHandle('https://cleer-payments.com.ng/s/bimbos-bakes'), null);
   assert.equal(storefrontLinkHandle('https://cleerpayments.com.evil.io/s/bimbos-bakes'), null);
   assert.equal(storefrontLinkHandle('https://cleerpayments.com@evil.io/s/bimbos-bakes'), null);

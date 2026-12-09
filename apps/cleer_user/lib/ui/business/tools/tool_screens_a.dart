@@ -818,7 +818,7 @@ class PreOrderToolScreen extends HookWidget {
           icon: PhosphorIconsBold.whatsappLogo,
           onTap: () => say(
             context,
-            'Pre-order link copied: pay.cleer.ng/p/WIG-DEC. Paste it in WhatsApp or your Instagram bio.',
+            'Pre-order link copied: cleerpayments.com/p/WIG-DEC. Paste it in WhatsApp or your Instagram bio.',
           ),
         ),
         if (outcome.value != null)
@@ -970,7 +970,7 @@ class VoiceListingToolScreen extends HookWidget {
                 Expanded(child: Text(tr.payCleerNgDA7q1, style: pt(13))),
                 InkWell(
                   onTap: () =>
-                      say(context, 'Payment link copied: pay.cleer.ng/d/A7Q1'),
+                      say(context, 'Payment link copied: cleerpayments.com/d/A7Q1'),
                   child: Text(
                     tr.copy,
                     style: pt(13, w: w6, c: PC.brand),

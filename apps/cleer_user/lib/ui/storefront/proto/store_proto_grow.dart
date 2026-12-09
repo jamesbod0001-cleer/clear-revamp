@@ -313,7 +313,7 @@ extension _Grow on StoreProtoState {
   // ---------------------------------------------------------------- Share
   List<Widget> _shareSection() {
     final p = _grow[shareP];
-    final link = 'cleer.ng/tunde/${p.$6}';
+    final link = 'cleerpayments.com/tunde/${p.$6}';
     void share(String app) {
       if (offline) return toast('Saved to your phone · we’ll post it when you’re back online');
       if (app == 'wa' && noWa) return toast('WhatsApp isn’t installed · link copied instead');
@@ -327,7 +327,7 @@ extension _Grow on StoreProtoState {
             ? (PhosphorIconsFill.wifiSlash, SC.amber, 'Waiting for connection', 'Last synced 2h ago · 5 products')
             : (PhosphorIconsFill.checkCircle, SC.green, '$live products synced', synced ? 'Synced just now' : 'Synced 2h ago · sold-out items removed');
     return [
-      _sectionCard(icon: PhosphorIconsBold.shareNetwork, title: 'Share kit', sub: 'Ready-made Status and Story cards. Every card carries your price, Verified badge and a safe cleer.ng link.', children: [
+      _sectionCard(icon: PhosphorIconsBold.shareNetwork, title: 'Share kit', sub: 'Ready-made Status and Story cards. Every card carries your price, Verified badge and a safe cleerpayments.com link.', children: [
         _chipWrap([for (final (i, g) in _grow.indexed) if (stock[i] > 0) _chip(_short(g.$1), shareP == i, () => set(() => shareP = i))]),
         IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -445,7 +445,7 @@ extension _Grow on StoreProtoState {
             const SizedBox(height: 6),
             Text(tr.youReplyTheBuyerPaysThrough, textAlign: TextAlign.right, style: pt(10, c: SC.grey)),
           ]),
-        _rules([_ok('Sold-out items are removed from your catalogue automatically.'), _info('No WhatsApp on the buyer’s phone? The button opens the product page instead.'), _warn('Only send buyers cleer.ng links. Never share your account number in chat.')]),
+        _rules([_ok('Sold-out items are removed from your catalogue automatically.'), _info('No WhatsApp on the buyer’s phone? The button opens the product page instead.'), _warn('Only send buyers cleerpayments.com links. Never share your account number in chat.')]),
       ]),
     ];
   }

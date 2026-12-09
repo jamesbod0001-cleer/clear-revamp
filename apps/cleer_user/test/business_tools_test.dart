@@ -147,7 +147,7 @@ void main() {
     await _tap(tester, 'Shipment failed');
     expect(find.text('₦912,000 refunded to 38 buyers'), findsOneWidget);
     await _tap(tester, 'Share pre-order link');
-    expect(find.textContaining('pay.cleer.ng/p/WIG-DEC'), findsOneWidget);
+    expect(find.textContaining('cleerpayments.com/p/WIG-DEC'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 

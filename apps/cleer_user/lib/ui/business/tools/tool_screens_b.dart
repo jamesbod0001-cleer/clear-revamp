@@ -611,7 +611,7 @@ class BookingToolScreen extends HookWidget {
           icon: PhosphorIconsBold.calendarPlus,
           onTap: () => say(
             context,
-            'Booking link copied: cleer.ng/b/glambyife. Clients pick a free slot and pay to confirm.',
+            'Booking link copied: cleerpayments.com/b/glambyife. Clients pick a free slot and pay to confirm.',
           ),
         ),
         if (book.value != null)

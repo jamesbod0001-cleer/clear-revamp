@@ -8,13 +8,13 @@ import 'package:gap/gap.dart';
 
 final _link = RegExp(r'(https?://|www\.)[^\s<>"]+', caseSensitive: false);
 
-/// Whether a link goes to Cleer: the host is cleer.ng or cleerpayments.com (or a subdomain of either), the same test as
+/// Whether a link goes to Cleer: the host is cleerpayments.com (or a subdomain of it), the same test as
 /// the chat scanner (functions/shared/chat-scan.ts). "cleer-payments.com.ng" and "cleerpayments.com@evil.io" are not.
 bool isCleerLink(String link) {
   final uri = Uri.tryParse(link.toLowerCase().startsWith('www.') ? 'https://$link' : link);
   if (uri == null || uri.userInfo.isNotEmpty) return false;
   final host = uri.host.toLowerCase();
-  return host == 'cleer.ng' || host.endsWith('.cleer.ng') || host == 'cleerpayments.com' || host.endsWith('.cleerpayments.com');
+  return host == 'cleerpayments.com' || host.endsWith('.cleerpayments.com');
 }
 
 /// The message with every link that doesn't go to Cleer replaced, and the hosts those links went to (to say where).

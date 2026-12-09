@@ -10,7 +10,10 @@ void main() {
   testWidgets('links that don’t go to Cleer are hidden and their host named; Cleer links stay', (tester) async {
     await pumpScreen(tester, const SizedBox());
     expect(isCleerLink('https://cleerpayments.com/pay/7KQ2M'), isTrue);
-    expect(isCleerLink('https://app.cleer.ng/s/halima'), isTrue);
+    expect(isCleerLink('https://app.cleerpayments.com/s/halima'), isTrue);
+    // cleer.ng is not a Cleer address: a link to it is hidden like any other outside link.
+    expect(isCleerLink('https://app.cleer.ng/s/halima'), isFalse);
+    expect(isCleerLink('https://cleer.ng/p/tunde'), isFalse);
     expect(isCleerLink('https://cleer-payments.com.ng/login'), isFalse);
     expect(isCleerLink('https://cleerpayments.com@evil.io/x'), isFalse);
     expect(isCleerLink('https://cleerpayments.com.evil.io/x'), isFalse);
