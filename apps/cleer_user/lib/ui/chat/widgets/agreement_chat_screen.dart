@@ -201,7 +201,7 @@ class ScamWarningCard extends HookConsumerWidget {
             Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton(
                 key: const ValueKey('scam-report'),
-                style: FilledButton.styleFrom(backgroundColor: AppColors.error, minimumSize: const Size(0, 40)),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: AppColors.white, minimumSize: const Size(0, 40)),
                 onPressed: busy.value ? null : report,
                 child: Text(staff ? tr.scamReportPerson : tr.scamReportSeller),
               ),
