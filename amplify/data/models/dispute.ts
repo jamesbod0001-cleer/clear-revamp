@@ -27,14 +27,10 @@ export const Dispute = a.model({
   awaitingReturn: a.boolean(),
   returnPayer: a.string(),          // SELLER | BUYER: who pays the return courier (shared/returns.ts)
   returnBookRequestedAt: a.datetime(),
-  // The return courier (shared/return-shipping.ts): its price, the courier, the seller's payment for it and when it is
-  // due, and the return delivery once booked. returnState: WAITING_FOR_SELLER | BOOKED | BACK.
-  returnPrice: a.float(),
-  returnProvider: a.string(),
-  returnPaymentId: a.id(),
-  returnPayDueAt: a.datetime(),
-  returnShipmentId: a.id(),
+  // The return courier (shared/return-shipping.ts). returnState: WAITING_FOR_SELLER | BOOKED | BACK. returnInfo (one
+  // JSON field, to keep the schema's types small): { price, provider, paymentId, payDueAt, shipmentId }.
   returnState: a.string(),
+  returnInfo: a.json(),
   decisionNote: a.string(),
   decidedById: a.id(),
   decidedAt: a.datetime(),

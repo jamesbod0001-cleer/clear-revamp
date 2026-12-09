@@ -3,7 +3,7 @@ import { fail } from './auth.utils';
 import { moneyKobo } from './outflow-reservations';
 import { listAll } from './list-all';
 import { finalizeCancel } from './cancel';
-import { closeReturnPayment } from './return-shipping';
+import { closeReturnPayment, isReturnPayment } from './return-shipping';
 
 /**
  * When a courier costs more than the buyer paid for delivery (or the buyer paid nothing for it), the seller pays the
@@ -120,7 +120,7 @@ export async function advanceSellerPayments(client: any) {
     for (const p of rows) {
       try {
         // A seller's payment for a return courier follows its dispute, not the item's delivery (return-shipping.ts).
-        if (p.returnForDisputeId) { if (!p.payoutHold && !p.autoReleaseBlocked) await closeReturnPayment(client, p); continue; }
+        if (isReturnPayment(p)) { if (!p.payoutHold && !p.autoReleaseBlocked) await closeReturnPayment(client, p); continue; }
         const parent = (await client.models.Agreement.get({ id: p.deliveryParentAgreementId })).data;
         if (!parent || p.payoutHold || p.autoReleaseBlocked) continue;
         const mine = sellerPaymentIds(parent).includes(p.id);

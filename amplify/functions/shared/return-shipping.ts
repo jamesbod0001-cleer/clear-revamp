@@ -27,6 +27,18 @@ import { toKobo, fromKobo } from './money';
 import { listAll } from './list-all';
 
 const H = 3_600_000;
+
+/** The return's details, kept as one JSON field on the dispute. */
+export type ReturnInfo = { price?: number; provider?: string; paymentId?: string; payDueAt?: string; shipmentId?: string };
+export function returnInfo(d: any): ReturnInfo {
+  const v = d?.returnInfo;
+  if (!v) return {};
+  try { return typeof v === 'string' ? JSON.parse(v) : v; } catch { return {}; }
+}
+const withInfo = (d: any, more: ReturnInfo) => JSON.stringify({ ...returnInfo(d), ...more });
+/** A seller's payment for a return courier is told apart by its code. */
+export const RETURN_PAYMENT_PREFIX = 'RETPAY-';
+export const isReturnPayment = (p: any) => typeof p?.shortCode === 'string' && p.shortCode.startsWith(RETURN_PAYMENT_PREFIX);
 const sellerPaysHours = () => RULES.returns.sellerPayMs / H;
 
 /** The buyer's address (collected from) and the seller's pickup address (delivered to), with phone numbers. */
@@ -62,7 +74,7 @@ export const sellerReturnCharge = (price: number) => Math.ceil(price * (1 + RULE
 /** Books the return and records it. The caller has made sure the side who pays has paid. */
 async function bookIt(client: any, key: string, a: any, d: any, actor: string, payer: 'BUYER' | 'SELLER', budgetNgn: number) {
   const route = await returnRoute(client, key, a);
-  const quote = await cheapestReturnQuote(route, Number(a.amount) || 0, d.returnProvider ?? null);
+  const quote = await cheapestReturnQuote(route, Number(a.amount) || 0, returnInfo(d).provider ?? null);
   if (quote.price > budgetNgn) fail('RETURN_PRICE_ROSE', payer === 'SELLER'
     ? 'The courier’s price went up past what was paid. Cleer is asking for the difference.'
     : 'The return costs more than your refund, so it can’t be taken from it. Chat with Cleer.');
@@ -90,10 +102,10 @@ async function bookIt(client: any, key: string, a: any, d: any, actor: string, p
   await appendDeliveryEvent(client, s, { type: 'BOOKED', source: 'COURIER_API', actorId: actor, note: `Return · ${quote.provider} · ${bk.providerRef}` });
   if (payer === 'BUYER') {
     await recordDeliveryCharge(client, { agreement: a, shipment: s, kind: 'RETURN', amount: quote.price, payer: 'BUYER', ref: safeRef(bk.providerRef, d.id) });
-  } else if (d.returnPaymentId) {
-    await client.models.Agreement.update({ id: d.returnPaymentId, deliveryFeeState: 'BOOKED', deliveryBookedPrice: quote.price, lastUpdatedBy: 'RETURN' } as any);
+  } else if (returnInfo(d).paymentId) {
+    await client.models.Agreement.update({ id: returnInfo(d).paymentId, deliveryFeeState: 'BOOKED', deliveryBookedPrice: quote.price, lastUpdatedBy: 'RETURN' } as any);
   }
-  await client.models.Dispute.update({ id: d.id, returnState: 'BOOKED', returnShipmentId: id, returnPrice: quote.price, returnProvider: quote.provider, lastUpdatedBy: actor } as any);
+  await client.models.Dispute.update({ id: d.id, returnState: 'BOOKED', returnInfo: withInfo(d, { shipmentId: id, price: quote.price, provider: quote.provider }), lastUpdatedBy: actor } as any);
   const when = bk.eta ? ` It’s due ${new Date(bk.eta).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short' })}.` : '';
   if (a.senderId) await createActivityRecord(client, a.senderId, 'DELIVERY', 'Return courier booked', `The courier will collect the item from you and take it back to the seller.${when} Your refund goes out when it arrives.`, a.id).catch(() => undefined);
   if (a.recipientId) await createActivityRecord(client, a.recipientId, 'DELIVERY', 'Return courier booked', `The item is on its way back to you.${when} When it arrives, Cleer refunds the buyer from the money it was holding.`, a.id).catch(() => undefined);
@@ -112,21 +124,22 @@ function buyerBudget(a: any) {
 /** "Book the return" (buyer), and booking once the seller has paid (anyone on the deal, or the sweep). */
 export async function bookReturn(client: any, key: string, a: any, d: any, actor: string) {
   if (!d.awaitingReturn || a.status !== 'DISPUTED' || a.activeDisputeId !== d.id) fail('NOT_AVAILABLE', 'There is no return to book on this case.');
-  if (d.returnState === 'BOOKED' || d.returnState === 'BACK') return { state: d.returnState, shipmentId: d.returnShipmentId ?? null };
+  if (d.returnState === 'BOOKED' || d.returnState === 'BACK') return { state: d.returnState, shipmentId: returnInfo(d).shipmentId ?? null };
   const payer = d.returnPayer === 'BUYER' ? 'BUYER' : 'SELLER';
   if (payer === 'BUYER') return bookIt(client, key, a, d, actor, 'BUYER', buyerBudget(a));
   // The seller pays: booked only with their payment in.
-  const paid = d.returnPaymentId ? (await client.models.Agreement.get({ id: d.returnPaymentId })).data : null;
+  const info = returnInfo(d);
+  const paid = info.paymentId ? (await client.models.Agreement.get({ id: info.paymentId })).data : null;
   if (paid && ['FUNDED', 'IN_PROGRESS'].includes(paid.status) && !paid.payoutHold) return bookIt(client, key, a, d, actor, 'SELLER', Number(paid.amount) || 0);
-  if (paid?.status === 'AWAITING_FUNDING') return { state: 'WAITING_FOR_SELLER' as const, price: d.returnPrice, payDueAt: d.returnPayDueAt, paymentId: paid.id };
+  if (paid?.status === 'AWAITING_FUNDING') return { state: 'WAITING_FOR_SELLER' as const, price: info.price, payDueAt: info.payDueAt, paymentId: paid.id };
   // First request: price it and ask the seller to pay.
   const route = await returnRoute(client, key, a);
   const quote = await cheapestReturnQuote(route, Number(a.amount) || 0);
   const charge = sellerReturnCharge(quote.price);
   const now = Date.now(), tag = randomBytes(5).toString('hex'), id = `ret-pay-${d.id}-${tag}`;
   const made = await client.models.Agreement.create({
-    id, shortCode: `RETPAY-${tag.toUpperCase()}`, amount: charge, currency: 'NGN', category: a.category, disbursementType: 'ONE_TIME',
-    description: `Return courier for ${a.shortCode ?? 'your sale'}`, serviceKind: 'DELIVERY_SELLER', deliveryParentAgreementId: a.id, returnForDisputeId: d.id,
+    id, shortCode: `${RETURN_PAYMENT_PREFIX}${tag.toUpperCase()}`, amount: charge, currency: 'NGN', category: a.category, disbursementType: 'ONE_TIME',
+    description: `Return courier for ${a.shortCode ?? 'your sale'}`, serviceKind: 'DELIVERY_SELLER', deliveryParentAgreementId: a.id,
     deliveryFee: charge, deliveryFeeState: 'QUOTED', initiatorId: a.recipientId, initiatorRole: 'SENDER', senderId: a.recipientId, recipientId: a.recipientId,
     participants: [a.recipientId], recipientAccountNumber: a.recipientAccountNumber, recipientBankCode: a.recipientBankCode, feeBearer: 'SENDER',
     status: 'AWAITING_FUNDING', acceptedAt: new Date(now).toISOString(), payBy: new Date(now + RULES.returns.sellerPayMs).toISOString(),
@@ -134,7 +147,7 @@ export async function bookReturn(client: any, key: string, a: any, d: any, actor
   } as any);
   if (made.errors?.length || !made.data) fail('RETURN_PAYMENT_FAILED', 'We couldn’t set up the return. Try again.');
   const due = new Date(now + RULES.returns.sellerPayMs).toISOString();
-  await client.models.Dispute.update({ id: d.id, returnState: 'WAITING_FOR_SELLER', returnPrice: quote.price, returnProvider: quote.provider, returnPaymentId: id, returnPayDueAt: due, returnBookRequestedAt: new Date(now).toISOString(), lastUpdatedBy: actor } as any);
+  await client.models.Dispute.update({ id: d.id, returnState: 'WAITING_FOR_SELLER', returnInfo: withInfo(d, { price: quote.price, provider: quote.provider, paymentId: id, payDueAt: due }), returnBookRequestedAt: new Date(now).toISOString(), lastUpdatedBy: actor } as any);
   if (a.recipientId) await createActivityRecord(client, a.recipientId, 'DISPUTE', 'Pay for the return courier',
     `The item is coming back to you. For a wrong or faulty item you pay the courier: ₦${charge.toLocaleString('en-NG')}, and anything it doesn’t need comes back to you. If it isn’t paid within ${sellerPaysHours()} hours, the buyer keeps the item and is refunded.`, a.id).catch(() => undefined);
   if (a.senderId) await createActivityRecord(client, a.senderId, 'DISPUTE', 'Return requested',
@@ -147,7 +160,7 @@ export async function bookPaidReturns(client: any, key: string) {
   const waiting = await listAll<any>(nextToken => client.models.Dispute.list({ filter: { returnState: { eq: 'WAITING_FOR_SELLER' } }, nextToken }));
   for (const d of waiting) {
     try {
-      const pay = d.returnPaymentId ? (await client.models.Agreement.get({ id: d.returnPaymentId })).data : null;
+      const pay = returnInfo(d).paymentId ? (await client.models.Agreement.get({ id: returnInfo(d).paymentId })).data : null;
       if (!pay || !['FUNDED', 'IN_PROGRESS'].includes(pay.status)) continue;
       const a = (await client.models.Agreement.get({ id: d.agreementId })).data;
       if (a) await bookReturn(client, key, a, d, 'SYSTEM');
@@ -160,8 +173,9 @@ export async function expireUnpaidReturns(client: any, now = Date.now()) {
   const waiting = await listAll<any>(nextToken => client.models.Dispute.list({ filter: { returnState: { eq: 'WAITING_FOR_SELLER' } }, nextToken }));
   for (const d of waiting) {
     try {
-      if (!d.returnPayDueAt || Date.parse(d.returnPayDueAt) > now) continue;
-      const pay = d.returnPaymentId ? (await client.models.Agreement.get({ id: d.returnPaymentId })).data : null;
+      const info = returnInfo(d);
+      if (!info.payDueAt || Date.parse(info.payDueAt) > now) continue;
+      const pay = info.paymentId ? (await client.models.Agreement.get({ id: info.paymentId })).data : null;
       // Paid, or a payment still going through: it is booked by the courier sweep instead.
       if (pay && ['FUNDED', 'IN_PROGRESS'].includes(pay.status)) continue;
       if (pay) {
@@ -178,8 +192,10 @@ export async function expireUnpaidReturns(client: any, now = Date.now()) {
 
 /** A seller's return payment once its case has ended: what the courier used stays spent, the rest goes back to them. */
 export async function closeReturnPayment(client: any, p: any) {
-  const d = (await client.models.Dispute.get({ id: p.returnForDisputeId })).data;
-  const mine = !!d && d.returnPaymentId === p.id;
+  // The case it pays for is the item deal's open dispute; once that has ended, so has the return.
+  const parent = p.deliveryParentAgreementId ? (await client.models.Agreement.get({ id: p.deliveryParentAgreementId })).data : null;
+  const d = parent?.activeDisputeId ? (await client.models.Dispute.get({ id: parent.activeDisputeId })).data : null;
+  const mine = !!d && returnInfo(d).paymentId === p.id;
   const over = !d || !d.awaitingReturn || ['RESOLVED', 'DISMISSED'].includes(d.status);
   if (p.status === 'AWAITING_FUNDING') { if (!mine || over) await finalizeCancel(client, p, 'UNPAID', 'RETURN'); return; }
   if (mine && !over) return;

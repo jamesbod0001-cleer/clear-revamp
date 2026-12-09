@@ -137,8 +137,6 @@ export const Agreement = a.model({
   pendingDispute: a.json().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   serviceKind: a.ref('ServiceKind').authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   deliveryParentAgreementId: a.id().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
-  // A seller's payment for a return courier: the dispute it pays for (shared/return-shipping.ts).
-  returnForDisputeId: a.id().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   deliveryShipmentId: a.id().authorization(allow => [allow.ownersDefinedIn('participants').identityClaim('sub').to(['read'])]),
   // A rider fee paid from delivery money the buyer already paid on the item deal (shared/held-rider-fee.ts).
   // riderFeeSource is on the fee ('HELD_DELIVERY'); deliveryRiderFeeId is on the item deal once the money is set aside.

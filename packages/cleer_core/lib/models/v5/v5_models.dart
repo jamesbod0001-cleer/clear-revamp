@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../../config/app_config.dart';
 import '../../config/cleer_rules.dart';
 
@@ -257,6 +258,19 @@ class DisputeMessageItem {
   factory DisputeMessageItem.fromJson(Map<String, dynamic> j) => DisputeMessageItem(id: j['id'], senderId: j['senderId'], senderRole: j['senderRole'] ?? 'SYSTEM', body: j['body'], senderName: j['senderName'], createdAt: _dt(j['createdAt']) ?? DateTime.now());
 }
 
+/// A dispute's return details: one JSON field (server return-shipping.ts), sent as a JSON string or a map.
+Map<String, dynamic> _returnInfo(Map<String, dynamic> j) {
+  final v = j['returnInfo'];
+  if (v is Map) return Map<String, dynamic>.from(v);
+  if (v is String && v.isNotEmpty) {
+    try {
+      final d = jsonDecode(v);
+      if (d is Map) return Map<String, dynamic>.from(d);
+    } catch (_) {}
+  }
+  return const {};
+}
+
 class DisputeCase {
   const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false, this.returnPayer, this.returnBookRequestedAt, this.returnState, this.returnPrice, this.returnPaymentId, this.returnPayDueAt});
   final String id, agreementId, reason, status, stage;
@@ -282,7 +296,8 @@ class DisputeCase {
       description: j['description'], respondentId: j['respondentId'], raisedById: j['raisedById'], respondBy: _dt(j['respondBy']), decision: j['decision'], decisionNote: j['decisionNote'], isLateClaim: j['isLateClaim'] == true,
       splitPercentToSeller: (j['splitPercentToSeller'] as num?)?.toInt(), decidedAt: _dt(j['decidedAt']), awaitingReturn: j['awaitingReturn'] == true,
       returnPayer: j['returnPayer'] as String?, returnBookRequestedAt: _dt(j['returnBookRequestedAt']),
-      returnState: j['returnState'] as String?, returnPrice: (j['returnPrice'] as num?)?.toDouble(), returnPaymentId: j['returnPaymentId'] as String?, returnPayDueAt: _dt(j['returnPayDueAt']));
+      returnState: j['returnState'] as String?, returnPrice: (_returnInfo(j)['price'] as num?)?.toDouble(), returnPaymentId: _returnInfo(j)['paymentId'] as String?,
+      returnPayDueAt: _dt(_returnInfo(j)['payDueAt']));
 }
 
 // ---------- Storefront ----------

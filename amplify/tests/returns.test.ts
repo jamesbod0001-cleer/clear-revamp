@@ -87,7 +87,8 @@ test('the seller pays (a wrong or faulty item): asked first, booked by the sweep
   const pay = db.table('Agreement').get(r.paymentId)!;
   assert.equal(pay.amount, sellerReturnCharge(r.price));
   assert.equal(pay.senderId, 'adaeze');
-  assert.equal(pay.returnForDisputeId, 'd');
+  assert.equal(pay.deliveryParentAgreementId, 'a');
+  assert.ok(pay.shortCode.startsWith('RETPAY-'));
   assert.ok(db.rows('Activity').some((x: any) => x.userId === 'adaeze' && x.heading === 'Pay for the return courier'));
   assert.equal(db.rows('Shipment').filter((x: any) => x.returnForDisputeId).length, 0, 'nothing booked before the seller pays');
 
