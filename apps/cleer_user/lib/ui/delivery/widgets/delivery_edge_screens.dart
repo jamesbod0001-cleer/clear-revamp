@@ -132,8 +132,16 @@ class SilentBuyerCard extends StatelessWidget {
   }
 }
 
+/// The last moment a problem can be reported in the pause after a release: shortly before the payout is due.
+/// Null when the deal is not in that pause.
+DateTime? reportDeadline(Agreement a) {
+  final due = a.releaseEligibleAt;
+  if (a.status != AgreementStatus.processingRelease || due == null || a.disbursementType == DisbursementType.milestones) return null;
+  return due.subtract(CleerRules.releaseReportCutoff).toLocal();
+}
+
 /// On the deal page, for the buyer: the check time ended and the money went to the seller on its own. A way to say
-/// something was wrong, for a while after.
+/// something was wrong, while the payout waits.
 class LateReportBanner extends ConsumerWidget {
   const LateReportBanner({super.key, required this.agreement});
   final Agreement agreement;
@@ -144,7 +152,8 @@ class LateReportBanner extends ConsumerWidget {
     final DateTime? at = ref.watch(guestModeProvider)
         ? SampleBuy.autoReleasedAt(agreement.id!)
         : recentAutoRelease(ref.watch(agreementStatusHistoryProvider(agreement.id!)).value ?? const [], DateTime.now());
-    if (at == null) return const SizedBox.shrink();
+    final until = ref.watch(guestModeProvider) ? at?.add(CleerRules.releaseCoolOff - CleerRules.releaseReportCutoff) : reportDeadline(agreement);
+    if (at == null || until == null || !until.isAfter(DateTime.now())) return const SizedBox.shrink();
     return KitBanner(
       key: const Key('late-report-banner'),
       title: tr.buyLateBannerTitle,
@@ -152,17 +161,17 @@ class LateReportBanner extends ConsumerWidget {
       tone: KitTone.info,
       icon: PhosphorIconsFill.clockCountdown,
       action: tr.buyLateReport,
-      onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LateReportScreen(agreement: agreement, releasedAt: at))),
+      onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LateReportScreen(agreement: agreement, releasedAt: at, until: until))),
     );
   }
 }
 
-/// Edge-Del-Late: the buyer's check time ended, so the money was released. Cleer can't pull it back, so the report
-/// goes to a person at Cleer through the support chat.
+/// Edge-Del-Late: the buyer's check time ended, so the money was released. The payout waits 2 hours, and a problem
+/// reported before [until] holds the money as any report does (the server checks the same time).
 class LateReportScreen extends ConsumerWidget {
-  const LateReportScreen({super.key, required this.agreement, required this.releasedAt});
+  const LateReportScreen({super.key, required this.agreement, required this.releasedAt, required this.until});
   final Agreement agreement;
-  final DateTime releasedAt;
+  final DateTime releasedAt, until;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -172,16 +181,21 @@ class LateReportScreen extends ConsumerWidget {
       agreement: agreement,
       isBuyer: true,
       heading: tr.buyLateHeading,
-      body: tr.buyLateBody,
+      body: tr.buyLateBody(CleerRules.releaseCoolOff.inHours),
       strip: (MoneyAt.seller, tr.buyLateStrip(naira(agreement.amount), seller, when)),
       primaryLabel: tr.buyLateReport,
-      onPrimary: () => guestGuard(context, ref, () => HelpSupportRoute().push(context)),
+      onPrimary: () => guestGuard(context, ref, () => DisputeRoute(id: agreement.id!).push(context)),
       secondaryLabel: tr.buyLateFine,
       onSecondary: () => Navigator.of(context).maybePop(),
       children: [
-        KitCard(child: FlowRow(tr.buyLateReleased, when)),
+        KitCard(
+          child: Column(children: [
+            FlowRow(tr.buyLateReleased, when),
+            FlowRow(tr.buyLateUntil, paymentProblemTime(until), key: const Key('late-report-until')),
+          ]),
+        ),
         const Gap(12),
-        KitNote(text: tr.buyLateNote, icon: PhosphorIconsFill.chatCircleDots),
+        KitNote(text: tr.buyLateNote, icon: PhosphorIconsFill.scales),
         const Gap(12),
         MirrorBox(tr.buyMirror(seller, tr.buyLateMirror)),
       ],

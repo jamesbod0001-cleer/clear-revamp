@@ -443,6 +443,10 @@ export const handler = async (_event: any) => {
     for (const a of agreements) {
       try {
         if (!a.releaseEligibleAt || new Date(a.releaseEligibleAt) > now || a.payoutHold || a.autoReleaseBlocked) continue;
+        // Read it again: a problem reported in the pause after release (shared/release-pause.ts) moves it out of
+        // PROCESSING_RELEASE, and the list above may be older than that.
+        const fresh = (await client.models.Agreement.get({ id: a.id })).data;
+        if (!fresh || fresh.status !== 'PROCESSING_RELEASE' || fresh.payoutHold || fresh.autoReleaseBlocked || fresh.releaseEligibleAt !== a.releaseEligibleAt) continue;
         if (!await riderServiceDelivered(client, a)) continue;
         const payouts = await listPayouts(client, a.id);
         const prior = payouts.filter(p => !p.milestoneId);

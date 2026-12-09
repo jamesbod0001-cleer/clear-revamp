@@ -1,7 +1,7 @@
 import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderDealEntry;
 import 'package:cleer/ui/storefront/reorder/reorder_screen.dart';
 import 'package:cleer/ui/trust/trust_band_ui.dart';
-import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealCourierQuiet, LateReportBanner, SilentBuyerCard;
+import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealCourierQuiet, LateReportBanner, SilentBuyerCard, reportDeadline;
 import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart' show DecidedDisputeLink;
 import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/deal_money_strip.dart';
@@ -676,8 +676,9 @@ class _V5AgreementActions extends ConsumerWidget {
           ),
           Gap(Dimens.spacing.sp8),
         ],
-        // The inspection card already carries Report issue; show this entry point in the other funded states.
-        if (funded && !(inspection != null)) Row(children: [
+        // The inspection card already carries Report issue; show this entry point in the other funded states, and to the
+        // buyer in the pause after a release, until shortly before the payout (shared/release-pause.ts).
+        if ((funded && !(inspection != null)) || (isBuyer && (reportDeadline(agreement)?.isAfter(DateTime.now()) ?? false))) Row(children: [
           chip(v5icons.PhosphorIconsRegular.warningCircle, agreement.status == AgreementStatus.disputed ? tr.dispute : tr.detailsReportProblem, () => DisputeRoute(id: id).push(context)),
         ]),
         if ((agreement.recipientId ?? agreement.recipient?.id) == userId &&
