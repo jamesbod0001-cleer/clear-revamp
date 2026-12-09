@@ -293,12 +293,6 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
   return true;
 }
 
-/** Back-4: the notice says what the money was for ("₦22,500 sent to your bank account for Cake deposit."). */
-function payoutFor(description: unknown) {
-  const d = String(description ?? '').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
-  return d ? ` for ${d.length > 60 ? `${d.slice(0, 59)}…` : d}` : '';
-}
-
 /** "Cleer job 7KQ2: ₦2,500 sent to your bank Opay •••• 3321." Best effort: a text never fails a payout that was sent. */
 async function textRiderPaid(fee: any, amount: number, destination: any) {
   try {
