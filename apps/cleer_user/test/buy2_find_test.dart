@@ -144,10 +144,11 @@ void main() {
     final total = 82000 + 2500 + PaymentBreakdown.of(item: 82000, delivery: 2500).buyerFee;
     expect(find.text('Delivery · rider, today'), findsOneWidget);
     expect(find.text('Delivers today'), findsWidgets);
-    expect(find.text('Totals include delivery and fee'), findsOneWidget);
     expect(find.byKey(const ValueKey('find-cost')), findsOneWidget);
     expect(find.textContaining(naira(total)), findsWidgets);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('find-seller-pl-rice-2')), 300, scrollable: find.byType(Scrollable).first);
+    // The "Other matches" line sits above the second result, below the fold in a lazy list.
+    expect(find.text('Totals include delivery and fee'), findsOneWidget);
     expect(find.byKey(const ValueKey('find-total')), findsWidgets);
     expect(find.text('Other exact and close matches'), findsOneWidget);
     // Further down, the 25kg × 2 bags result is the only one marked on its row.
