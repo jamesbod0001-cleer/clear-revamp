@@ -13038,7 +13038,7 @@
   "buyLinkHidden": "Link hidden: it doesn’t go to Cleer",
   "buyLinkHiddenBody": "Pages like this can be made to look like Cleer to steal a password or card.",
   "buyLinkLooksLike": "Looks like {host}",
-  "buyLinkRealCleer": "Real Cleer links end in cleerpayments.com or cleer.ng.",
+  "buyLinkRealCleer": "Real Cleer links end in cleerpayments.com.",
   "buyCheckLink": "Check a link in Scam Shield",
   "buyFakeAlertTitle": "Don’t send it yet: Cleer is not holding any money",
   "buyFakeAlertBody": "A buyer can show you a fake bank alert or screenshot. The only proof is this screen saying “Paid · held safely”.",

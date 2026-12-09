@@ -31,7 +31,7 @@ void main() {
     expect(find.text('We hid a link in this chat'), findsOneWidget);
     expect(find.text('It looks like a Cleer page but isn’t. Pages like this are made to steal your password or card.'), findsOneWidget);
     expect(find.text('Looks like cleer-payments.com.ng'), findsOneWidget);
-    expect(find.text('Real Cleer links end in cleerpayments.com or cleer.ng.'), findsOneWidget);
+    expect(find.text('Real Cleer links end in cleerpayments.com.'), findsOneWidget);
   });
 
   testWidgets('any other outside link is hidden too, without being called a copy of Cleer', (tester) async {
