@@ -144,6 +144,9 @@ class DeliveryScreen extends ConsumerWidget {
                             : back
                                 ? tr.trackFailedBackWithSeller
                                 : tr.trackLastDeliveryFailed,
+                    // Path-Failed: where the parcel is, and what the buyer can do next. Nothing has been released.
+                    title: failed && !back && s.kind != DeliveryKind.rider ? tr.trackReturningToSeller : null,
+                    note: failed ? tr.trackFailedNext(seller) : null,
                     // Only when the server would take it: not in a dispute, a booking under review, or once delivered.
                     onMeetup: st.can('setMeetup') ? () => guestGuard(context, ref, () => CustomBottomSheet.show(context: context, child: MeetupSheet(sellerName: sellerName, onSet: setMeetup))) : null,
                   );
@@ -1565,9 +1568,9 @@ class _RiderPaymentCard extends StatelessWidget {
 }
 
 class _Waiting extends StatelessWidget {
-  const _Waiting({super.key, required this.text, this.onMeetup, this.title, this.icon = PhosphorIconsFill.package});
+  const _Waiting({super.key, required this.text, this.onMeetup, this.title, this.note, this.icon = PhosphorIconsFill.package});
   final String text;
-  final String? title;
+  final String? title, note;
   final IconData icon;
   final VoidCallback? onMeetup;
   @override
@@ -1579,6 +1582,7 @@ class _Waiting extends StatelessWidget {
             const Gap(14),
             if (title != null) ...[Text(title!, textAlign: TextAlign.center, style: context.typo.titleMedium.copyWith(color: AppColors.grey1000)), const Gap(6)],
             Text(text, textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(color: AppColors.grey800)),
+            if (note != null) ...[const Gap(14), KitNote(key: const ValueKey('delivery-failed-next'), text: note!)],
             if (onMeetup != null) ...[
               const Gap(24),
               KitCard(

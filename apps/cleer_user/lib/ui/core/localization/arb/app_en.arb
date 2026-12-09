@@ -14675,5 +14675,14 @@
         "type": "String"
       }
     }
+  },
+  "trackReturningToSeller": "Returning to the seller",
+  "trackFailedNext": "Nothing is released. Agree a new delivery with {name}, or ask to cancel for a refund.",
+  "@trackFailedNext": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }
