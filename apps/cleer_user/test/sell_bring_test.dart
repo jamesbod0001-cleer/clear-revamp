@@ -2,7 +2,7 @@ import 'package:cleer/domain/providers/bring/bring_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/ui/bring/bring_screens.dart';
 import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
-import 'package:cleer/ui/core/localization/tr.dart' show loadTr;
+import 'package:cleer/ui/core/localization/generated/app_localizations_yo.dart' as yo;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'screenshots/harness.dart';
@@ -59,13 +59,13 @@ void main() {
     await pumpScreen(tester, const BringTellScreen(), size: _tall, overrides: [
       ..._guest,
       pickPhoneContactProvider.overrideWithValue(() async => const PhoneContact(ref: 'k1', name: 'Kemi Bello', whatsApp: '2348031234567')),
+      // Yorùbá is loaded from its own file in the app; here it is used directly.
+      messageLanguageLoaderProvider.overrideWithValue((_) async => yo.AppLocalizationsYo()),
     ]);
     expect(find.text('YOUR MESSAGE'), findsOneWidget);
     expect(find.textContaining('You can now order and pay me safely with Cleer'), findsOneWidget);
     expect(find.textContaining('[my link]'), findsOneWidget);
     expect(find.text('In Yorùbá'), findsOneWidget);
-    // Languages other than English load from their own file; fetched here, outside the test's fake clock.
-    await tester.runAsync(() => loadTr(const Locale('yo')));
     await _tap(tester, find.byKey(const Key('bring-language')));
     await _tap(tester, find.byKey(const Key('bring-lang-yo')));
     expect(find.textContaining('Ẹ n lẹ́ o!'), findsOneWidget);

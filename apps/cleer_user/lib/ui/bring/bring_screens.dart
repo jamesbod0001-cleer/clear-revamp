@@ -151,6 +151,9 @@ String _customerLine(BringCustomer c) {
 String bringMessageIn(AppLocalizations l, String owner, String storeName) =>
     owner.isEmpty || owner == storeName ? l.sellBringMessage(storeName) : l.sellBringMessageNamed(owner, storeName);
 
+/// Fetches a language's text for the message (other languages load from their own file). A seam for tests.
+final messageLanguageLoaderProvider = Provider<Future<AppLocalizations> Function(Locale)>((ref) => loadTr);
+
 String _initials(String name) {
   final w = name.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
   if (w.isEmpty) return '?';
@@ -200,7 +203,7 @@ class BringTellScreen extends HookConsumerWidget {
         ),
       );
       if (code == null || code == lang.value) return;
-      final l = await loadTr(Locale(code));
+      final l = await ref.read(messageLanguageLoaderProvider)(Locale(code));
       lang.value = code;
       message.text = bringMessageIn(l, owner, storeName);
     }
