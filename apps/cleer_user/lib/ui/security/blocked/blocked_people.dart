@@ -48,7 +48,7 @@ class BlockedPeopleScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr.blockedTitle)),
       body: list.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.secondary)),
         error: (e, _) => Center(child: Text(failureText(e))),
         data: (people) => ListView(
           padding: const EdgeInsets.all(20),
