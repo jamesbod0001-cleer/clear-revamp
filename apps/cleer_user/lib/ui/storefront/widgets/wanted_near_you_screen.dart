@@ -173,10 +173,13 @@ class _PostCard extends ConsumerWidget {
                 ),
               ),
             const SizedBox(width: 8),
-            FilledButton(
-              key: Key('wanted-offer-${post['id']}'),
-              onPressed: () => _offer(context, ref, post, mine),
-              child: Text(mine == null ? tr.storeWantedSendPrice : tr.storeWantedChangePrice),
+            // The theme's buttons are full width: each takes its share of the row.
+            Expanded(
+              child: FilledButton(
+                key: Key('wanted-offer-${post['id']}'),
+                onPressed: () => _offer(context, ref, post, mine),
+                child: Text(mine == null ? tr.storeWantedSendPrice : tr.storeWantedChangePrice, textAlign: TextAlign.center),
+              ),
             ),
           ]),
       ]),
