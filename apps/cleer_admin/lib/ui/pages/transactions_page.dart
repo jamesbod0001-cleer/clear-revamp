@@ -66,6 +66,7 @@ const _releaseBlock = {
   'CANCEL_REVIEW': 'a cancellation is waiting for review',
   'DELIVERY_ISSUE': 'there is a problem with the delivery',
   'TRUSTED_PERSON_REPORT': 'a trusted person reported a problem',
+  'WHATSAPP_PROBLEM': 'the buyer or seller reported a problem on WhatsApp',
 };
 String _releaseBlockWords(Object? r) => r == null ? 'no reason was recorded' : '$r'.startsWith('DISPUTE:') ? _releaseBlock['DISPUTE']! : _releaseBlock['$r'] ?? _lower(r);
 
