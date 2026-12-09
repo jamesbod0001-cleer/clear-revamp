@@ -13,6 +13,8 @@ export const AgreementMessage = a.model({
   photo: a.ref('Photo'),
   flagged: a.boolean(),
   flagReason: a.string(),           // FAKE_STAFF | ACCOUNT_NUMBER | PAY_DIRECT | PHONE_NUMBER | EXTERNAL_LINK
+  // On a WARNING: who sent the message it is about, so only the other person is offered "Report".
+  aboutUserId: a.string(),
   readBy: a.string().array(),
   participants: a.string().array(),
   createdAt: a.datetime(),

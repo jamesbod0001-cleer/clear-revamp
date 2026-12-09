@@ -14835,5 +14835,16 @@
   "sellCallOutHelp": "Paid with the job and held with it. Leave at ₦0 if there is none.",
   "sellPartsIncluded": "Parts are included in the price",
   "sellPricedAfterLook": "I price the job after a look",
-  "sellPricedAfterLookHelp": "The price you enter shows as “From”. Customers ask you for a quote instead of booking."
+  "sellPricedAfterLookHelp": "The price you enter shows as “From”. Customers ask you for a quote instead of booking.",
+  "scamFakeStaffTitle": "This is not Cleer",
+  "scamReportPerson": "Report to Cleer",
+  "scamKeepHeld": "Keep my money held",
+  "scamKeptHeld": "Your money stays held. Don’t release it until you have your item.",
+  "scamOffTitle": "Paying outside Cleer isn’t protected",
+  "scamOffBody": "Only money paid through Cleer is protected. Never transfer to a personal account for a Cleer deal.",
+  "scamOffRemoved": "We also remove phone numbers and account details from deal chats.",
+  "scamPaySafely": "Pay safely through Cleer",
+  "scamReportSeller": "Report this seller",
+  "scamReported": "Thanks. A person at Cleer will look at this chat.",
+  "scamNumberHidden": "[number hidden]"
 }

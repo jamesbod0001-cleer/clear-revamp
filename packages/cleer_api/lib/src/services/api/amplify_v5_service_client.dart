@@ -14,7 +14,7 @@ const _shipmentFields =
 const _eventFields =
     'id shipmentId agreementId type source note mediaKeys lat lng occurredAt hash';
 const _chatFields =
-    'id agreementId senderId kind body photo { key width height } flagged createdAt participants';
+    'id agreementId senderId kind body photo { key width height } flagged flagReason aboutUserId createdAt participants';
 const _disputeFields =
     'createdAt id agreementId reason description status stage respondentId raisedById respondBy decision decisionNote isLateClaim splitPercentToSeller decidedAt awaitingReturn';
 const _storeFields =

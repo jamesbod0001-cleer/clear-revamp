@@ -31,6 +31,13 @@ bool isCleerLink(String link) {
   return (text, hosts);
 }
 
+// A Nigerian phone number or a 10-digit bank account number, written with or without spaces.
+final _numbers = RegExp(r'(\+?234[\s-]?|0)[789][01](?:[\s-]?\d){8}\b|\b\d(?:[\s-]?\d){9}\b');
+
+/// Scam-Off-Platform: phone numbers and account numbers in the other person's message are hidden, so nobody is paid
+/// or called outside the deal. The message is kept as it was sent: Cleer can still read it if a problem is reported.
+String hideNumbers(String body) => body.replaceAll(_numbers, tr.scamNumberHidden);
+
 /// A host made to pass for Cleer's ("cleer-payments.com.ng"), as opposed to any other outside site.
 bool looksLikeCleer(String host) => host.toLowerCase().contains('cleer');
 

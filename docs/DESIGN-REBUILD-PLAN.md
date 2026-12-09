@@ -29,6 +29,12 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 
 ## Done
 
+- **Buyer journey: scam protection in the deal chat** (Scam-Fake-Staff, Scam-Off-Platform):
+  - When the chat scanner catches someone saying they are Cleer, or asking to be paid outside Cleer, the other person sees the board's card: "This is not Cleer" (report, or keep the money held) or "Paying outside Cleer isn't protected" (report the seller, or pay through Cleer). The person who sent the message is offered nothing (`aboutUserId` on the warning).
+  - *Report* (`shared/chat-report.ts`, account-action `reportChat`): a case for staff (`USER_REPORT`) with the deal and the reason, once per deal, person and reason. It moves no money.
+  - *Numbers hidden*: phone numbers and 10-digit account numbers in the other person's messages are hidden ("[number hidden]"), so the board's "We also remove phone numbers and account details from deal chats" is true on screen. The message is stored as sent, so staff can still read it.
+  - "Report and block" on the board is "Report to Cleer" here: there is no way to block someone yet, and blocking the other person on a deal with money held would stop them sorting it out. Asked as a decision.
+  - Tests: `amplify/tests/chat-report.test.ts`, `apps/cleer_user/test/buy_scam_guards_test.dart`.
 - **Buyer journey: what a result costs** (Nearby, Nearby-Service, Back-2-Reorder):
   - *The shop's own rider* (`shared/listing-terms.ts`, `storefront-action`): a seller sets a rider fee (₦0 to ₦5,000, `RULES.orders.listingOwnDeliveryFeeMax`) and a day (today to a week) on a listing sent by rider. Find shows "Delivery · rider, today ₦2,500", "Delivers today", "Lowest total" and "Totals include delivery and fee". At checkout the buyer chooses the shop's rider, a courier, or to arrange it; the rider fee is added, held, and the seller's only once the item reaches the buyer (the same rule as a seller's own rider chosen on a deal, `deliveryFeeState` SELLER_SHIPS), and back to the buyer otherwise.
   - *A service's terms*: call-out fee (added to the job and held with it, named on the deal), "parts included" or "labour only", and fixed or priced after a look. A job priced after a look shows "From ₦15,000 · estimate · Price not fixed · quote after a look", and is never bought at its estimate: the buyer asks for a quote.

@@ -1,4 +1,5 @@
 import 'package:cleer/ui/chat/widgets/chat_link_guard.dart';
+import 'package:cleer_api/cleer_api.dart' show kycRepositoryProvider;
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show webSafeMaxWidth, webSafeQuality;
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -72,7 +73,7 @@ class AgreementChatScreen extends HookConsumerWidget {
           error: (e, _) => Center(child: Text(failureText(e))),
           data: (msgs) => msgs.isEmpty
               ? Center(child: Text(agreement?.chatAccepted == true ? tr.sayHelloAndAgreeOnDelivery : tr.chatOpensAfterAcceptance, style: context.typo.bodyMedium))
-              : ListView.builder(controller: scroll, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: msgs.length, itemBuilder: (_, i) => _Msg(m: msgs[i], mine: msgs[i].senderId == me?.id)),
+              : ListView.builder(controller: scroll, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: msgs.length, itemBuilder: (_, i) => _Msg(m: msgs[i], mine: msgs[i].senderId == me?.id, agreementId: agreementId, meId: me?.id)),
         )),
         SafeArea(top: false, child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
@@ -94,12 +95,18 @@ class AgreementChatScreen extends HookConsumerWidget {
 }
 
 class _Msg extends StatelessWidget {
-  const _Msg({required this.m, required this.mine});
+  const _Msg({required this.m, required this.mine, required this.agreementId, this.meId});
   final ChatMessage m;
   final bool mine;
+  final String agreementId;
+  final String? meId;
   @override
   Widget build(BuildContext context) {
     final t = DateFormat('h:mm a').format(m.createdAt);
+    // Scam-Fake-Staff and Scam-Off-Platform: the person the message was sent to is offered what to do about it.
+    if (m.kind == ChatKind.warning && const {'FAKE_STAFF', 'PAY_DIRECT', 'ACCOUNT_NUMBER'}.contains(m.flagReason)) {
+      return ScamWarningCard(message: m, agreementId: agreementId, forMe: m.aboutUserId != null && m.aboutUserId != meId);
+    }
     if (m.kind == ChatKind.warning || m.kind == ChatKind.system) {
       return Container(
         margin: const EdgeInsets.symmetric(vertical: 8), padding: const EdgeInsets.all(12),
@@ -111,7 +118,8 @@ class _Msg extends StatelessWidget {
       );
     }
     // A link from the other person that doesn't go to Cleer is hidden, with a note saying where it went.
-    final (body, hiddenHosts) = m.body == null || mine ? (m.body, const <String>[]) : hideOutsideLinks(m.body!);
+    final (linksHidden, hiddenHosts) = m.body == null || mine ? (m.body, const <String>[]) : hideOutsideLinks(m.body!);
+    final body = linksHidden == null || mine ? linksHidden : hideNumbers(linksHidden);
     final bubble = Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -125,11 +133,76 @@ class _Msg extends StatelessWidget {
         ]),
       ),
     );
-    if (body == m.body) return bubble;
+    if (hiddenHosts.isEmpty) return bubble;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       bubble,
       ConstrainedBox(constraints: const BoxConstraints(maxWidth: 290), child: HiddenLinkNote(hosts: hiddenHosts)),
       const Gap(6),
     ]);
+  }
+}
+
+
+/// A warning the chat scanner posted. Who sent the message is offered nothing; the other person can report them, and
+/// is told what to do instead (keep the money held, or pay through Cleer).
+class ScamWarningCard extends HookConsumerWidget {
+  const ScamWarningCard({super.key, required this.message, required this.agreementId, required this.forMe});
+  final ChatMessage message;
+  final String agreementId;
+  final bool forMe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final staff = message.flagReason == 'FAKE_STAFF';
+    final done = useState<String?>(null);
+    final busy = useState(false);
+
+    Future<void> report() async {
+      if (busy.value) return;
+      busy.value = true;
+      final r = await ref.read(kycRepositoryProvider).accountAction('reportChat', {'agreementId': agreementId, 'reason': message.flagReason});
+      if (!context.mounted) return;
+      busy.value = false;
+      r.fold((_) => done.value = tr.scamReported, (e) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))));
+    }
+
+    return Container(
+      key: ValueKey('scam-${message.flagReason}'),
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: AppColors.errorLight, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.error.withValues(alpha: .3))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const PhosphorIcon(PhosphorIconsFill.warningOctagon, size: 18, color: AppColors.error),
+          const Gap(8),
+          Expanded(child: Text(staff ? tr.scamFakeStaffTitle : tr.scamOffTitle, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w700, color: AppColors.grey1000))),
+        ]),
+        const Gap(6),
+        // The scanner's own sentence for a fake member of staff; the board's for paying outside Cleer.
+        Text(staff ? (message.body ?? '').replaceFirst(RegExp(r'^This is not Cleer\.\s*'), '') : tr.scamOffBody, style: context.typo.bodySmall.copyWith(color: AppColors.grey800, height: 1.4)),
+        if (!staff) ...[const Gap(4), Text(tr.scamOffRemoved, style: context.typo.bodySmall.copyWith(color: AppColors.grey800, height: 1.4))],
+        if (forMe) ...[
+          const Gap(10),
+          if (done.value != null)
+            Text(done.value!, key: const ValueKey('scam-done'), style: context.typo.bodySmall.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000))
+          else
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton(
+                key: const ValueKey('scam-report'),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.error, minimumSize: const Size(0, 40)),
+                onPressed: busy.value ? null : report,
+                child: Text(staff ? tr.scamReportPerson : tr.scamReportSeller),
+              ),
+              OutlinedButton(
+                key: const ValueKey('scam-safe'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                // Nothing moves: the money is already held. For paying outside Cleer, the deal page is where to pay.
+                onPressed: () => staff ? done.value = tr.scamKeptHeld : Navigator.of(context).maybePop(),
+                child: Text(staff ? tr.scamKeepHeld : tr.scamPaySafely),
+              ),
+            ]),
+        ],
+      ]),
+    );
   }
 }

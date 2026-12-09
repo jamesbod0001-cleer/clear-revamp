@@ -355,13 +355,17 @@ class Storefront {
 enum ChatKind { text, photo, system, warning }
 
 class ChatMessage {
-  const ChatMessage({required this.id, required this.senderId, required this.kind, required this.createdAt, this.body, this.photoKey, this.flagged = false});
+  const ChatMessage({required this.id, required this.senderId, required this.kind, required this.createdAt, this.body, this.photoKey, this.flagged = false, this.flagReason, this.aboutUserId});
   final String id, senderId;
   final ChatKind kind;
   final String? body, photoKey;
+
+  /// On a WARNING: what was caught (FAKE_STAFF, PAY_DIRECT, ACCOUNT_NUMBER…), and who sent the message it is about.
+  final String? flagReason, aboutUserId;
   final bool flagged;
   final DateTime createdAt;
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(id: j['id'], senderId: j['senderId'],
       kind: switch (j['kind']) { 'PHOTO' => ChatKind.photo, 'SYSTEM' => ChatKind.system, 'WARNING' => ChatKind.warning, _ => ChatKind.text },
-      body: j['body'], photoKey: (j['photo'] as Map?)?['key'], flagged: j['flagged'] == true, createdAt: _dt(j['createdAt']) ?? DateTime.now());
+      body: j['body'], photoKey: (j['photo'] as Map?)?['key'], flagged: j['flagged'] == true, flagReason: j['flagReason'] as String?, aboutUserId: j['aboutUserId'] as String?,
+      createdAt: _dt(j['createdAt']) ?? DateTime.now());
 }

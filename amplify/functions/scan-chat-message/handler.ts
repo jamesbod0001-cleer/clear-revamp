@@ -20,7 +20,8 @@ export const handler: DynamoDBStreamHandler = async (event) => {
     const hit = scanChatMessage(String(m.body));
     if (!hit) continue;
     await client.models.AgreementMessage.update({ id: m.id, flagged: true, flagReason: hit.flag });
-    await client.models.AgreementMessage.create({ agreementId: m.agreementId, senderId: 'SYSTEM', kind: 'WARNING', body: CHAT_WARNINGS[hit.flag], participants: m.participants, createdAt: new Date().toISOString() });
+    await client.models.AgreementMessage.create({ agreementId: m.agreementId, senderId: 'SYSTEM', kind: 'WARNING', body: CHAT_WARNINGS[hit.flag],
+      flagReason: hit.flag, aboutUserId: m.senderId, participants: m.participants, createdAt: new Date().toISOString() });
     if (hit.review)
       await client.models.ExceptionCase.create({ kind: 'SUSPICIOUS_LINK', severity: 'MEDIUM', status: 'OPEN', agreementId: m.agreementId, userId: m.senderId, summary: `Chat flagged: ${hit.flag}`, suggestedAction: 'Review chat; warn or restrict sender if repeated', createdAt: new Date().toISOString() });
   }
