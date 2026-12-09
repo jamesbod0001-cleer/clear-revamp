@@ -8,7 +8,7 @@ import { dispatchNotifications } from '../shared/notification-dispatch';
 import { notificationAvailability, pushContent, pushDetailsHidden } from '../shared/notification-preferences';
 import { getMessaging } from '../shared/providers/messaging-provider';
 import { sendTermiiWhatsAppInteractive, sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
-import { sellerAlertCard } from '../shared/wa-bot/seller-cards';
+import { dealAlertCard, isDealAlertHeading, type AlertContext } from '../shared/wa-bot/seller-cards';
 import { WaStore } from '../shared/wa-bot/store';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Logger } from "@aws-lambda-powertools/logger";
@@ -82,8 +82,9 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                         // A seller's new-deal, paid and paid-out alerts come with buttons while the chat is open (an
                         // assistant session means they wrote in the last 30 minutes, well inside WhatsApp's 24 hours).
                         const to = (await whatsappNumber())!;
-                        const card = sellerAlertCard(activity);
-                        if (card && await new WaStore().session(to)) {
+                        const card = isDealAlertHeading(heading) && await new WaStore().session(to)
+                            ? dealAlertCard(activity, await alertContext(activity, userId)) : null;
+                        if (card) {
                             try { await sendTermiiWhatsAppInteractive(to, card); return; }
                             catch (e: any) { if (e?.message !== 'WHATSAPP_SUPPORT_NOT_READY') throw e; }
                         }
@@ -162,3 +163,32 @@ export const handler: DynamoDBStreamHandler = async (event) => {
 
     return { batchItemFailures };
 };
+
+/**
+ * The deal and the other side's name for a WhatsApp alert, read straight from the tables. Any failure just gives a
+ * plainer alert: an alert is never held up or lost because these couldn't be read.
+ */
+async function alertContext(activity: any, userId: string): Promise<AlertContext> {
+    const table = process.env.AGREEMENT_TABLE_NAME;
+    if (!table || typeof activity.entityId !== 'string' || !activity.entityId) return {};
+    try {
+        const got = await ddbClient.send(new GetItemCommand({ TableName: table, Key: { id: { S: activity.entityId } },
+            ProjectionExpression: '#f0, #f1, #f2, #f3, #f4, #f5, #f6', ExpressionAttributeNames: { '#f0': 'shortCode', '#f1': 'description', '#f2': 'amount', '#f3': 'senderId', '#f4': 'recipientId', '#f5': 'recipientAccountNumber', '#f6': 'recipientBankCode' } }));
+        const deal = got.Item ? unmarshall(got.Item) : null;
+        if (!deal || (deal.senderId !== userId && deal.recipientId !== userId)) return {};
+        // The account number is only ever shown, as its last four digits, to the seller it belongs to.
+        if (deal.recipientId !== userId) { delete deal.recipientAccountNumber; delete deal.recipientBankCode; }
+        const otherId = deal.senderId === userId ? deal.recipientId : deal.senderId;
+        let otherName = '';
+        if (otherId) {
+            const other = await ddbClient.send(new GetItemCommand({ TableName: process.env.USER_TABLE_NAME, Key: { id: { S: otherId } },
+                ProjectionExpression: '#a, #b', ExpressionAttributeNames: { '#a': 'firstName', '#b': 'lastName' } }));
+            const o = other.Item ? unmarshall(other.Item) : {};
+            otherName = [o.firstName, o.lastName].filter((x: unknown) => typeof x === 'string' && x.trim()).join(' ');
+        }
+        return { deal, otherName };
+    } catch (e) {
+        logger.warn('WhatsApp alert details unavailable', { activityId: activity.id, error: String(e) });
+        return {};
+    }
+}

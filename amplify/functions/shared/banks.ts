@@ -37,3 +37,8 @@ const FALLBACK: Bank[] = [
   ['566', 'VFD Microfinance Bank'], ['51318', 'FairMoney Microfinance Bank'], ['565', 'Carbon Microfinance Bank'], ['120001', '9 Payment Service Bank'],
   ['120003', 'MoMo Payment Service Bank'], ['120002', 'HopePSBank'], ['120004', 'SmartCash Payment Service Bank'], ['50549', 'LAPO Microfinance Bank'],
 ].map(([code, name]) => ({ code, name, type: typeOf(name) })).sort((a, b) => a.name.localeCompare(b.name));
+
+/** A bank's name from its code using the built-in list only (no network), for short notices. Empty when unknown. */
+export function knownBankName(code: unknown): string {
+  return FALLBACK.find(b => b.code === String(code ?? ''))?.name ?? '';
+}

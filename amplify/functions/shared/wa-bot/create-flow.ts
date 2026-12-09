@@ -78,10 +78,10 @@ function prompt(step: string, d: Draft, deps: CreateDeps, payouts?: Payout[]): R
     case 'c_role': return startCreate();
     case 'c_desc': return ask(step, d, { text: `${n}*What is the deal for?*\nDescribe the item or work, for example “iPhone 13, 128GB, black”.\n\n${BACK_HINT}` });
     case 'c_cat': return ask(step, d, buttons(`${n}*Is it goods or a service?*`, [{ id: 'wa_c_cat:physical_goods', title: 'Goods' }, { id: 'wa_c_cat:service_work', title: 'Service / work' }, CANCEL]));
-    case 'c_amount': return ask(step, d, { text: `${n}*What is the price?*\nIn naira, for example *450000* or *450k*.\n\n${BACK_HINT}` });
+    case 'c_amount': return ask(step, d, { text: `${n}*How much is it?*\nType the price in naira, for example *450000* or *450k*.\n\n${BACK_HINT}` });
     case 'c_fee': {
       const fee = feeShares(d.amount ?? 0, 'SENDER').buyer;
-      return ask(step, d, buttons(`${n}*Who pays the Cleer fee?*\nThe fee for ${naira(d.amount)} is *${naira(fee)}*.`,
+      return ask(step, d, buttons(`${n}*Who pays the Cleer fee?*\nThe fee on ${naira(d.amount)} is *${naira(fee)}*.`,
         [{ id: 'wa_c_fee:SENDER', title: 'Buyer pays' }, { id: 'wa_c_fee:SPLIT', title: 'Split 50/50' }, { id: 'wa_c_fee:RECIPIENT', title: 'Seller pays' }]));
     }
     case 'c_phone': return ask(step, d, { text: `${n}*What is the ${other}’s phone number?*\nWe’ll send them the deal. For example 0803 123 4567.\n\n${BACK_HINT}` });
@@ -107,7 +107,7 @@ function summary(d: Draft, deps: CreateDeps): Reply {
   const who = d.role === 'seller' ? 'Buyer' : 'Seller';
   const body = [
     '*Review your deal*', '',
-    `${d.role === 'seller' ? 'Selling' : 'Buying'}: ${d.description} (${d.category === 'service_work' ? 'service' : 'goods'})`,
+    `${d.role === 'seller' ? 'Selling' : 'Buying'}: ${d.description} (${d.category === 'service_work' ? 'Service' : 'Goods'})`,
     `Price: ${naira(d.amount)}`,
     `Cleer fee: ${naira(shares.buyer + shares.seller)} (${d.feeBearer === 'SPLIT' ? 'split 50/50' : d.feeBearer === 'RECIPIENT' ? 'seller pays' : 'buyer pays'})`,
     `Buyer pays: *${naira((d.amount ?? 0) + shares.buyer)}*`,
@@ -117,7 +117,8 @@ function summary(d: Draft, deps: CreateDeps): Reply {
     `Paid into: ${d.payout?.bankName} •••• ${d.payout?.accountNumber.slice(-4)} (${d.payout?.accountName})`,
     '', 'Tap *Create deal* to send it.',
   ].join('\n');
-  return buttons(body, [{ id: 'wa_c_create', title: 'Create deal' }, { id: 'wa_c_restart', title: 'Start again' }, CANCEL]);
+  // Create deal / Cancel, as in the design. BACK still changes an answer; an old "Start again" button keeps working.
+  return buttons(body, [{ id: 'wa_c_create', title: 'Create deal' }, CANCEL]);
 }
 
 /** The answer to the current question. `choice` is a tapped option id (or the option a typed number picked). */

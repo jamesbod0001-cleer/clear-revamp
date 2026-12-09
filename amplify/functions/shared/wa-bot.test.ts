@@ -119,6 +119,56 @@ test('money steps only ever produce a link to Cleer, never a chat action', async
   assert.deepEqual(nextActions(deal({ status: 'READY_FOR_RELEASE' }), 'seller'), ['track', 'problem']);
 });
 
+test('Pay shows what the checkout will collect: the amount plus the buyer’s share of the fee', async () => {
+  const h = harness({ deal: async () => deal({ feeBearer: 'SENDER' }) });
+  await h.say('', 'wa_act:pay:deal-0001-aaaa');
+  const text = h.sent[0].text;
+  assert.match(text, /^\*Pay safely into Cleer\*\nPay for deal \*ABCD-1234\*: \*₦459,000\* \(₦450,000 \+ ₦9,000 Cleer fee\)\./);
+  assert.match(text, /\*Pay ₦459,000 on Cleer:\*\nhttps:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-0001-aaaa\?action=pay/);
+  assert.match(text, /never ask for your PIN or card details in chat/);
+  const sellerPays = harness({ deal: async () => deal({ feeBearer: 'RECIPIENT' }) });
+  await sellerPays.say('', 'wa_act:pay:deal-0001-aaaa');
+  assert.match(sellerPays.sent[0].text, /Pay for deal \*ABCD-1234\*: \*₦450,000\*\./);
+});
+
+test('PROBLEM typed after a deal message reports that deal and pauses its release; staff take the chat', async () => {
+  const ready = deal({ status: 'READY_FOR_RELEASE' });
+  const holds: any[] = [];
+  const h = harness({ pinPage: true, deal: async () => ready, deals: async () => [ready], hold: async (u, d) => { holds.push([u, d.id]); } });
+  await h.say('', `wa_act:release:${ready.id}`);
+  assert.match(h.sent.at(-1).text, /Reply \*PROBLEM\* instead/);
+  await h.say('PROBLEM');
+  assert.deepEqual(holds, [[USER, ready.id]]);
+  assert.equal(h.sent.at(-1).text, '*We’re on it*\nA Cleer team member will reply here about *ABCD-1234*. Please tell us what happened.\n\n'
+    + 'We’ve paused the payment while we look into it. Until it’s sorted, don’t release the payment.');
+  assert.equal(h.states.at(-1)[1], 'WAITING_HUMAN');
+});
+
+test('a problem report still reaches staff when the pause can’t be placed, and unpaid deals aren’t paused', async () => {
+  const funded = deal({ status: 'FUNDED' });
+  const failing = harness({ deal: async () => funded, deals: async () => [funded], hold: async () => { throw new Error('CHANGED|x'); } });
+  await failing.say('', `wa_act:problem:${funded.id}`);
+  assert.doesNotMatch(failing.sent.at(-1).text, /paused/);
+  assert.match(failing.sent.at(-1).text, /Until it’s sorted, don’t release the payment\./);
+  assert.equal(failing.states.at(-1)[1], 'WAITING_HUMAN');
+  // Without a deal in the conversation, PROBLEM asks for the code; nothing is paused.
+  const holds: any[] = [];
+  const plain = harness({ hold: async (u, d) => { holds.push(d.id); } });
+  await plain.say('problem');
+  assert.match(plain.sent.at(-1).text, /tell us the deal code/);
+  assert.equal(holds.length, 0);
+});
+
+test('PROBLEM only reaches the caller’s own deal, even if the conversation remembers another', async () => {
+  const holds: any[] = [];
+  const theirs = deal({ status: 'FUNDED', senderId: 'someone', recipientId: 'else' });
+  const h = harness({ deal: async () => theirs, hold: async (u, d) => { holds.push(d.id); } });
+  await h.store.saveSession(NUMBER, { step: 'menu', dealId: theirs.id });
+  await h.say('problem');
+  assert.match(h.sent.at(-1).text, /tell us the deal code/);
+  assert.equal(holds.length, 0);
+});
+
 test('decline asks first and then runs the existing action as the linked customer; refusals fall back to the app', async () => {
   const h = harness();
   await h.say('', 'wa_act:decline:deal-0001-aaaa');
@@ -256,6 +306,8 @@ test('a seller starts a deal in chat; the app’s own createAgreement gets exact
   await h.say('', 'wa_c_days:7');
   assert.match(h.sent.at(-1).text, /GTBank/);
   await h.say('1'); // typed number picks the first payout account
+  assert.deepEqual(h.sent.at(-1).interactive.options.map((o: any) => o.title), ['Create deal', 'Cancel']);
+  assert.match(h.sent.at(-1).text, /Selling: iPhone 13, 128GB, black \(Goods\)/);
   assert.match(h.sent.at(-1).text, /Price: ₦450,000[\s\S]*Buyer’s phone: \+234803 ••• 4567[\s\S]*Deliver by: 8 Dec 2026[\s\S]*GTBank •••• 6789 \(ADA OBI\)/);
   assert.equal(h.created.length, 0, 'nothing is created before Create deal');
   await h.say('', 'wa_c_create');
@@ -358,7 +410,9 @@ test('after connecting, the confirmation and the menu arrive as one message', as
   await new WhatsAppAssistant(h.deps).welcome('wa_t', NUMBER, USER, 'Ada');
   assert.equal(h.sent.length, 1);
   assert.equal(h.sent[0].interactive.kind, 'buttons');
-  assert.match(h.sent[0].interactive.body, /Your account is connected[\s\S]*Ada/);
+  assert.equal(h.sent[0].interactive.body, '✅ *WhatsApp connected*\nThis number is now connected to your Cleer account.\n\nWhat would you like to do?\n\n'
+    + '🔒 _Paying and releasing money always opens Cleer. We never ask for your PIN or card details in chat._');
+  assert.deepEqual(h.sent[0].interactive.options.map((o: any) => o.title), ['My deals', 'Start a deal', 'More']);
 });
 
 test('a picture Termii refuses is sent again as plain text', async () => {
@@ -503,7 +557,8 @@ test('PIN page: the PIN goes to the app’s own releaseFunds as the customer; th
   const p = pinPage();
   const token = await p.mk();
   const view = await waPinAction(token, 'view', {}, p.deps);
-  assert.deepEqual(view, { action: 'release', shortCode: 'ABCD-1234', item: 'iPhone 13', amount: '₦450,000', chatLink: 'https://wa.me/2348000000001', step: 'enter', locked: false, seller: 'Tunde Bakare' });
+  assert.deepEqual(view, { action: 'release', shortCode: 'ABCD-1234', item: 'iPhone 13', amount: '₦450,000', chatLink: 'https://wa.me/2348000000001',
+    appLink: `https://testing.cleerpayments.com/agreements/details/${p.d.id}?action=release`, step: 'enter', locked: false, seller: 'Tunde Bakare' });
   await assert.rejects(waPinAction(token, 'release', { haveItem: true, pin: '12' }, p.deps), /PIN_INVALID/);
   await assert.rejects(waPinAction(token, 'release', { haveItem: true, pin: '111222' }, p.deps), /PIN_WRONG/);
   assert.equal((await p.h.store.pinToken(token))?.tries, 1);

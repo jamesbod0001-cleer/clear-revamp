@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { whatsappChallenge, verifyWhatsAppSignature, parseWhatsAppEvents, requireWhatsAppReply, waThreadId, waReplyId, whatsappSendFundsReply, WHATSAPP_SEND_FUNDS_ACTOR } from './whatsapp-support';
-import { WhatsAppSupportStore } from './whatsapp-support-store';
+import { WhatsAppSupportStore, staffChatText } from './whatsapp-support-store';
 import { sendMetaWhatsAppSupport } from './meta-whatsapp';
 const now = Date.UTC(2026, 10, 13, 12), at = new Date(now - 1000).toISOString();
 const source = { WHATSAPP_SUPPORT_ENABLED: 'true', WHATSAPP_PHONE_NUMBER_ID: '123456', WHATSAPP_BUSINESS_ACCOUNT_ID: '654321',
@@ -180,4 +180,29 @@ test('support API sends the stored phone/BSUID and opaque id with no automatic r
     }) as typeof fetch;
     await sendMetaWhatsAppSupport(to, 'Reply', waReplyId(tid, input.requestId), source, request);
   }
+});
+
+test('a team member’s first reply says they joined and how to get back to the menu; the inbox keeps their own words', async () => {
+  const texts: string[] = [];
+  const f = fixture(async (_to: string, text: string) => { texts.push(text); return { messageId: `wamid.${texts.length}` }; });
+  await f.store.inbound(inbound);
+  await f.store.reply({ ...input, actor: 'staff-ngozi', name: 'Ngozi' });
+  await f.store.reply({ ...input, requestId: 'b'.repeat(32), text: 'Can you send a photo?', actor: 'staff-ngozi', name: 'Ngozi' });
+  assert.equal(texts[0], '_Ngozi from the Cleer team joined_\n\n*Ngozi · Cleer team*\nHow can we help?\n\n_Type MENU to go back to the Cleer menu_');
+  assert.equal(texts[1], '*Ngozi · Cleer team*\nCan you send a photo?');
+  assert.equal(f.tables.get('messages')!.get(waReplyId(tid, input.requestId)).text, 'How can we help?');
+  // A second team member joining is announced too.
+  await f.store.reply({ ...input, requestId: 'c'.repeat(32), text: 'Hi', actor: 'staff-bola', name: 'Bola Ade' });
+  assert.match(texts[2], /^_Bola from the Cleer team joined_/);
+});
+
+test('automated replies and unusable names go out exactly as written', async () => {
+  assert.equal(staffChatText('Hello', '', true), 'Hello');
+  assert.equal(staffChatText('Hello', '<script>', true), '_script from the Cleer team joined_\n\n*script · Cleer team*\nHello\n\n_Type MENU to go back to the Cleer menu_');
+  assert.equal(staffChatText('x'.repeat(4090), 'Ngozi', true), 'x'.repeat(4090));
+  const texts: string[] = [];
+  const f = fixture(async (_to: string, text: string) => { texts.push(text); return { messageId: 'wamid.x' }; });
+  await f.store.inbound(inbound);
+  await f.store.reply({ ...input, actor: 'system:whatsapp-assistant', name: 'Cleer assistant' });
+  assert.equal(texts[0], 'How can we help?');
 });

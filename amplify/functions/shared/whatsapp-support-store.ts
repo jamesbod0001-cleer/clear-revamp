@@ -85,7 +85,11 @@ export class WhatsAppSupportStore {
       throw new Error('Conversation changed before sending. Refresh and try again.');
     }
     let accepted: { messageId: string };
-    try { accepted = await this.deliver(original!.channelAddress, input.text, id, this.source, input.interactive); }
+    // A team member's message reads as theirs in the chat ("Ngozi · Cleer team"); the first one from them also says
+    // they joined and how to get back to the menu. Only what is delivered changes: the inbox keeps the words they typed.
+    const automated = input.actor === WHATSAPP_SEND_FUNDS_ACTOR || input.actor.startsWith('system:');
+    const delivered = automated || input.interactive ? input.text : staffChatText(input.text, input.name, original!.assignedAdminId !== input.actor);
+    try { accepted = await this.deliver(original!.channelAddress, delivered, id, this.source, input.interactive); }
     catch {
       await this.markUnknown(id);
       throw new Error('WhatsApp acceptance is unconfirmed. Check delivery status before sending another message; this request will not be sent twice.');
@@ -97,7 +101,6 @@ export class WhatsAppSupportStore {
       const next = { ...message, providerMessageId: accepted.messageId, channelRevision: message.channelRevision + 1,
         deliveryStatus: message.deliveryRank > 1 ? message.deliveryStatus : 'ACCEPTED', deliveryRank: Math.max(message.deliveryRank ?? 0, 1), updatedAt: now };
       // System senders (Send Funds, the WhatsApp assistant) never take a conversation over from staff.
-      const automated = input.actor === WHATSAPP_SEND_FUNDS_ACTOR || input.actor.startsWith('system:');
       const updated = { ...thread, ...(automated ? {} : {
         status: input.resolve && thread.channelRevision === original!.channelRevision ? 'RESOLVED' : 'HUMAN',
         assignedAdminId: input.actor, assignedAdminName: input.name,
@@ -149,4 +152,17 @@ export class WhatsAppSupportStore {
     }
     throw new Error('Conversation changed. Refresh before resolving it.');
   }
+}
+
+/**
+ * How a team member's reply reads in WhatsApp (WA-Chat-Problem): their first name and "Cleer team" on top, and on the
+ * first message from them in this chat, a line saying they joined and the MENU hint. Falls back to the plain text when
+ * the name is unusable or the result would be too long for WhatsApp.
+ */
+export function staffChatText(text: string, name: string, joined: boolean) {
+  const first = String(name ?? '').trim().split(/\s+/)[0]?.replace(/[^\p{L}'-]/gu, '').slice(0, 30) ?? '';
+  if (!first) return text;
+  const out = [joined ? `_${first} from the Cleer team joined_\n` : '', `*${first} · Cleer team*`, text,
+    joined ? '\n_Type MENU to go back to the Cleer menu_' : ''].filter(Boolean).join('\n');
+  return out.length <= 4096 ? out : text;
 }

@@ -159,19 +159,41 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
           }
         }
 
+        final initials = [user?.firstName, user?.lastName].whereType<String>().where((x) => x.trim().isNotEmpty).map((x) => x.trim()[0].toUpperCase()).join();
+        // WA-Connect: the question, then whose Cleer account this is, so someone who opened another person's link can see it.
         return page([
-          const WhatsAppHero(),
-          const SizedBox(height: 24),
-          Text(tr.whatsAppConnectQuestion(number), style: theme.textTheme.titleLarge),
-          if (name.isNotEmpty) ...[const SizedBox(height: 8), Text(tr.whatsAppConnectAccount(name))],
-          if (p['matchesVerifiedPhone'] == true) ...[
-            const SizedBox(height: 8),
-            Row(children: [
-              const Icon(Icons.verified_outlined, size: 18, color: AppColors.success),
-              const SizedBox(width: 6),
-              Expanded(child: Text(tr.whatsAppVerifiedNumber)),
+          Semantics(header: true, child: Text(tr.whatsAppConnectQuestion(number), style: theme.textTheme.titleLarge)),
+          const SizedBox(height: 16),
+          Container(
+            key: const ValueKey('whatsapp-account-card'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+            child: Row(children: [
+              ExcludeSemantics(
+                child: CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.brandTint,
+                  child: initials.isEmpty
+                      ? const PhosphorIcon(PhosphorIconsFill.user, size: 20, color: AppColors.secondary)
+                      : Text(initials, style: pt(15, w: w7, c: AppColors.secondary)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (name.isNotEmpty) Text(tr.whatsAppConnectAccount(name), style: pt(15, w: w7)),
+                if (p['matchesVerifiedPhone'] == true) ...[
+                  if (name.isNotEmpty) const SizedBox(height: 4),
+                  Row(children: [
+                    const Icon(Icons.verified_outlined, size: 16, color: AppColors.success),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(tr.whatsAppVerifiedNumber, style: pt(13, c: AppColors.success))),
+                  ]),
+                ],
+              ])),
             ]),
-          ],
+          ),
+          const SizedBox(height: 16),
+          Text(tr.whatsAppConnectExplain, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
           if (error.value != null) ...[
             const SizedBox(height: 16),
             Text(error.value!, style: TextStyle(color: theme.colorScheme.error)),
@@ -193,7 +215,12 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
                   ]),
           ),
           const SizedBox(height: 8),
-          TextButton(onPressed: busy.value ? null : () => HomeRoute().go(context), child: Text(tr.whatsAppNotMe)),
+          // "Not me" connects nothing and goes to Profile, where they can see which account is signed in.
+          TextButton(
+            key: const ValueKey('whatsapp-not-me'),
+            onPressed: busy.value ? null : () => ProfileRoute().go(context),
+            child: Text(tr.whatsAppNotMe),
+          ),
         ]);
       },
     );
@@ -202,7 +229,10 @@ class ConnectWhatsAppScreen extends HookConsumerWidget {
 
 /// The WhatsApp row in settings: who it is connected to, and a way to disconnect.
 class WhatsAppConnectionTile extends HookConsumerWidget {
-  const WhatsAppConnectionTile({super.key});
+  const WhatsAppConnectionTile({super.key, this.withHero = false});
+
+  /// On the Cleer on WhatsApp page the banner always shows; in settings only while inviting someone to connect.
+  final bool withHero;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -239,7 +269,10 @@ class WhatsAppConnectionTile extends HookConsumerWidget {
     if (!linked && !status.isLoading && !status.hasError && chatNumber != null) {
       return Column(key: const ValueKey('whatsapp-connection'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         WhatsAppHero(
-          footer: _heroButton(
+          footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr.whatsAppNotConnected, key: const ValueKey('whatsapp-status-line'), style: pt(13, c: PP.mint)),
+            const SizedBox(height: 12),
+            _heroButton(
             key: const ValueKey('whatsapp-open-chat'),
             label: tr.whatsAppOpenChat,
             onPressed: () => launchUrl(Uri.https('wa.me', '/$chatNumber', {'text': tr.whatsAppChatHello}), mode: LaunchMode.externalApplication),
@@ -249,25 +282,35 @@ class WhatsAppConnectionTile extends HookConsumerWidget {
               Text(tr.whatsAppOpenChat),
             ]),
           ),
+          ]),
         ),
         const SizedBox(height: 8),
         Text(tr.whatsAppFree, textAlign: TextAlign.center, style: pt(12, c: PP.grey)),
       ]);
     }
 
-    return ListTile(
+    final row = ListTile(
       key: const ValueKey('whatsapp-connection'),
       contentPadding: EdgeInsets.zero,
       leading: PhosphorIcon(PhosphorIconsFill.whatsappLogo, color: linked ? AppColors.whatsapp : PP.grey),
       title: Text(tr.whatsAppRowTitle),
-      subtitle: Text(status.isLoading
-          ? '…'
-          : status.hasError
+      // An error shows even while a retry is under way, so an offline customer isn't left looking at "…".
+      subtitle: Text(status.hasError
           ? failureText(status.error!)
+          : status.isLoading
+          ? '…'
           : linked
           ? tr.whatsAppConnectedStatus(number)
           : tr.whatsAppNotConnected),
-      trailing: linked
+      // Offline or a failed read: say so and let them try again, rather than a dead row (or a stale Disconnect).
+      trailing: status.hasError
+          ? TextButton(
+              key: const ValueKey('whatsapp-status-retry'),
+              style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
+              onPressed: () => ref.invalidate(whatsAppStatusProvider),
+              child: Text(tr.tryAgain),
+            )
+          : linked
           ? TextButton(
               // The app theme makes buttons full width, which a ListTile's trailing slot can't hold.
               style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
@@ -276,5 +319,18 @@ class WhatsAppConnectionTile extends HookConsumerWidget {
             )
           : null,
     );
+    return withHero ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const WhatsAppHero(), const SizedBox(height: 16), row]) : row;
   }
+}
+
+/// WA-Hero: "Cleer on WhatsApp", opened from Profile. Not connected: the banner, the status and Open WhatsApp.
+/// Connected: the banner and the connected number with Disconnect.
+class WhatsAppScreen extends StatelessWidget {
+  const WhatsAppScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(tr.whatsAppHeroTitle)),
+    body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: const [WhatsAppConnectionTile(withHero: true)])),
+  );
 }

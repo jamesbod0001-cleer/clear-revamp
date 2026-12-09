@@ -22,6 +22,7 @@ import { waPinAction } from '../shared/wa-bot/pin-page';
 import { pinStatus } from '../shared/pin';
 import { sendCodeSms } from '../shared/otp-sms';
 import type { RiderChatDeps } from '../shared/wa-bot/rider-chat';
+import { holdRelease } from '../shared/dispute-holds';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -216,5 +217,11 @@ function assistantFor() {
     // Branded cards only from this environment's own site.
     mediaBase: process.env.WHATSAPP_MEDIA_BASE === `${webBase()}/wa` ? process.env.WHATSAPP_MEDIA_BASE : '',
     rider: process.env.WHATSAPP_RIDER_CHAT_ENABLED === 'true' ? riderDeps : undefined,
+    // A problem reported in chat pauses automatic release, read fresh so a deal that moved on since isn't touched.
+    hold: async (userId, deal) => {
+      const a = (await client.models.Agreement.get({ id: deal.id })).data;
+      if (!a || !roleOf(a, userId) || !['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status)) throw new Error('HOLD_NOT_AVAILABLE');
+      await holdRelease(client, a, 'WHATSAPP_PROBLEM', `WHATSAPP:${userId}`);
+    },
   });
 }
