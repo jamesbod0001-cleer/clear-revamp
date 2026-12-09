@@ -3,7 +3,11 @@ import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/common/flow_page.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/storefront/find/find_widgets.dart';
+import 'package:cleer/ui/storefront/voice/ava_session.dart';
+import 'package:cleer/ui/storefront/voice/ava_sheet.dart';
 import 'package:cleer/ui/storefront/widgets/ng_places.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -12,16 +16,23 @@ import 'package:gap/gap.dart';
 /// The radius chips Find-Edit offers: the two smallest of Find's radii, as the design shows.
 List<int> findEditRadii(List<int> all) => all.take(2).toList();
 
+/// What the mic on Find-Edit hears: Ava, the same assistant as Find's own mic. Tests pass their own.
+typedef FindEditListen = Future<AvaResult?> Function(BuildContext context, {required bool hasArea});
+
+Future<AvaResult?> _askAva(BuildContext context, {required bool hasArea}) => showAva(context, hasArea: () async => hasArea);
+
 /// Find-Edit and Find-Edit-Service: one form to change what the buyer wants. A product has item, type, where
 /// (within 5 km, within 10 km, anywhere in the city) and budget; a job has the job, parts and labour or labour
 /// only, where, when (today or tomorrow, this week, a date) and budget. "Show results" returns the new request.
+/// The mic in the first field fills the form from what the buyer says, in any of Ava's languages.
 class FindEditScreen extends HookWidget {
-  const FindEditScreen({super.key, required this.initial, required this.radii});
+  const FindEditScreen({super.key, required this.initial, required this.radii, this.listen = _askAva});
 
   final FindRequest initial;
 
   /// Find's radius chips (nearbyRadiiKm).
   final List<int> radii;
+  final FindEditListen listen;
 
   static Future<FindRequest?> open(BuildContext context, FindRequest initial, List<int> radii) =>
       Navigator.of(context).push<FindRequest>(MaterialPageRoute(builder: (_) => FindEditScreen(initial: initial, radii: radii)));
@@ -51,6 +62,20 @@ class FindEditScreen extends HookWidget {
       when.value = JobWhen.date;
     }
 
+    /// Say it: what Ava understood goes into the form for the buyer to check. Nothing is searched from here.
+    Future<void> say() async {
+      FocusScope.of(context).unfocus();
+      final heard = await listen(context, hasArea: where.text.trim().isNotEmpty);
+      if (heard == null || !context.mounted) return;
+      if (heard.product.trim().isNotEmpty) item.text = heard.product.trim();
+      final saidType = heard.details['type']?.trim() ?? '';
+      if (!service && saidType.isNotEmpty) type.text = saidType;
+      final saidBudget = avaBudget(heard.details['budget'])?.round();
+      if (saidBudget != null && saidBudget > 0) budget.text = '$saidBudget';
+      final saidWhere = (heard.place?.name ?? heard.typedArea ?? '').trim();
+      if (saidWhere.isNotEmpty) where.text = saidWhere;
+    }
+
     void show() {
       final b = int.tryParse(budget.text);
       Navigator.of(context).pop(initial.copyWith(
@@ -74,7 +99,20 @@ class FindEditScreen extends HookWidget {
       children: [
         FlowHeading(service ? tr.buy2FindEditServiceHeading : tr.buy2FindEditHeading, sub: tr.buy2FindEditSub),
         FlowLabel(service ? tr.buy2LineJob : tr.buy2LineItem),
-        TextField(key: const Key('find-edit-item'), controller: item, maxLength: 100, decoration: const InputDecoration(counterText: '')),
+        TextField(
+          key: const Key('find-edit-item'),
+          controller: item,
+          maxLength: 100,
+          decoration: InputDecoration(
+            counterText: '',
+            suffixIcon: IconButton(
+              key: const Key('find-edit-mic'),
+              tooltip: tr.nearbyVoiceStart,
+              onPressed: say,
+              icon: const PhosphorIcon(PhosphorIconsFill.microphone, size: 20, color: AppColors.brandDeep),
+            ),
+          ),
+        ),
         const Gap(12),
         if (service) ...[
           KitChips(children: [

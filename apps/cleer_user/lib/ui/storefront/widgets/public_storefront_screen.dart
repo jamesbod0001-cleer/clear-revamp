@@ -124,9 +124,9 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                     ),
                     const Gap(18),
                     // Someone sent this link: let them check who they are dealing with, or find the item from a real Cleer seller.
-                    DeadEndAction(label: 'Check a seller or link', filled: true, onPressed: () => const ScamCheckRoute().push(context)),
+                    DeadEndAction(label: tr.findCheckSellerOrLink, filled: true, onPressed: () => const ScamCheckRoute().push(context)),
                     const Gap(8),
-                    DeadEndAction(label: 'Find a product', onPressed: () => const NearbyStorefrontsRoute().push(context)),
+                    DeadEndAction(label: tr.nearbyTitle, onPressed: () => const NearbyStorefrontsRoute().push(context)),
                     const Gap(6),
                     const GoToCleerButton(),
                   ]),
