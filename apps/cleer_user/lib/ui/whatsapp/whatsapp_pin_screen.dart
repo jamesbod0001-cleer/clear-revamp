@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:cleer/ui/chat/widgets/chat_link_guard.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/widgets/dead_end.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
@@ -93,7 +94,11 @@ class WhatsAppPinScreen extends HookWidget {
     if (v?['codeSent'] == true) codeSent.value = true;
 
     // A PIN is hidden and never autofilled; the texted code is shown and may be filled from the SMS.
-    Widget digits(TextEditingController c, String? label, {bool autofocus = false, bool enabled = true, Key? key, bool oneTimeCode = false}) => TextField(
+    Widget digits(TextEditingController c, String? label, {bool autofocus = false, bool enabled = true, Key? key, bool oneTimeCode = false}) => Semantics(
+        // Screen readers name the field even where the heading above it stands in for a label.
+        label: label ?? tr.waPinEnter,
+        textField: true,
+        child: TextField(
           key: key,
           controller: c,
           enabled: enabled,
@@ -109,7 +114,24 @@ class WhatsAppPinScreen extends HookWidget {
           style: const TextStyle(fontSize: 26, letterSpacing: 14, fontWeight: FontWeight.w600),
           decoration: InputDecoration(labelText: label, counterText: '', filled: true, fillColor: Colors.white,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
-        );
+        ));
+
+    // "Back to WhatsApp" sits in the page's top bar on every step, as in the design, when the chat number is known.
+    Widget backToChat({bool filled = false}) => filled
+        ? FilledButton.icon(
+            key: const ValueKey('wa-pin-back'),
+            onPressed: () => launchUrl(Uri.parse(chatLink!), mode: LaunchMode.externalApplication),
+            icon: const PhosphorIcon(PhosphorIconsFill.whatsappLogo, size: 20),
+            label: Text(tr.waPinBackToWhatsApp),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.whatsapp, foregroundColor: Colors.white, minimumSize: const Size(0, 52)),
+          )
+        : TextButton.icon(
+            key: const ValueKey('wa-pin-back-top'),
+            onPressed: () => launchUrl(Uri.parse(chatLink!), mode: LaunchMode.externalApplication),
+            icon: const PhosphorIcon(PhosphorIconsBold.arrowLeft, size: 16),
+            label: Text(tr.waPinBackToWhatsApp),
+            style: TextButton.styleFrom(foregroundColor: AppColors.green700, minimumSize: const Size(48, 48)),
+          );
 
     Widget body;
     if (v == null) {
@@ -139,13 +161,7 @@ class WhatsAppPinScreen extends HookWidget {
         Text(tr.waPinDoneBody, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey800)),
         const SizedBox(height: 24),
         if (chatLink != null)
-          FilledButton.icon(
-            key: const ValueKey('wa-pin-back'),
-            onPressed: () => launchUrl(Uri.parse(chatLink), mode: LaunchMode.externalApplication),
-            icon: const PhosphorIcon(PhosphorIconsFill.whatsappLogo, size: 20),
-            label: Text(tr.waPinBackToWhatsApp),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.whatsapp, foregroundColor: Colors.white, minimumSize: const Size(0, 52)),
-          )
+          backToChat(filled: true)
         else
           Text(tr.waPinCloseHint, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.grey600)),
       ]);
@@ -168,7 +184,8 @@ class WhatsAppPinScreen extends HookWidget {
         Row(children: [
           const PhosphorIcon(PhosphorIconsFill.lockKey, size: 14, color: AppColors.success),
           const SizedBox(width: 6),
-          Text(tr.waPinSecurePage, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.success)),
+          Expanded(child: Semantics(header: true, child: Text(tr.waPinSecurePage, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.success)))),
+          if (chatLink != null) backToChat(),
         ]),
         const SizedBox(height: 6),
         Text(tr.waPinTitle, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
@@ -185,6 +202,18 @@ class WhatsAppPinScreen extends HookWidget {
           const SizedBox(height: 6),
           Text(tr.waPinOnlyIf, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
         ])),
+        const SizedBox(height: 16),
+        // The buyer confirms they have the item first, then types the PIN (WA-Pin).
+        _Card(child: CheckboxListTile(
+          key: const ValueKey('wa-pin-have-item'),
+          value: haveItem.value,
+          onChanged: busy.value ? null : (x) => haveItem.value = x ?? false,
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          activeColor: AppColors.secondary,
+          title: Text(v['service'] == true ? tr.waPinWorkDone : tr.waPinHaveItem, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        )),
         const SizedBox(height: 16),
         if (step == 'create') ...[
           Text(tr.waPinCreate, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
@@ -233,23 +262,17 @@ class WhatsAppPinScreen extends HookWidget {
           if (locked) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr.waPinLocked, style: const TextStyle(color: AppColors.error))),
         ],
         const SizedBox(height: 16),
-        _Card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CheckboxListTile(
-            key: const ValueKey('wa-pin-have-item'),
-            value: haveItem.value,
-            onChanged: busy.value ? null : (x) => haveItem.value = x ?? false,
-            controlAffinity: ListTileControlAffinity.leading,
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            activeColor: AppColors.secondary,
-            title: Text(v['service'] == true ? tr.waPinWorkDone : tr.waPinHaveItem, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-          ),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const PhosphorIcon(PhosphorIconsFill.warning, size: 16, color: AppColors.error),
-            const SizedBox(width: 8),
-            Expanded(child: Text(tr.waPinScamWarning, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800))),
-          ]),
+        Semantics(container: true, child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const PhosphorIcon(PhosphorIconsFill.warning, size: 16, color: AppColors.error),
+          const SizedBox(width: 8),
+          Expanded(child: Text(tr.waPinScamWarning, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800))),
         ])),
+        const SizedBox(height: 10),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const PhosphorIcon(PhosphorIconsBold.shieldCheck, size: 16, color: AppColors.grey600),
+          const SizedBox(width: 8),
+          Expanded(child: Text(tr.waPinNeverAsk, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey600))),
+        ]),
         if (error.value != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error.value!, style: const TextStyle(color: AppColors.error))),
         const SizedBox(height: 16),
         FilledButton(
@@ -260,14 +283,13 @@ class WhatsAppPinScreen extends HookWidget {
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.secondary))
               : Text(tr.waPinReleaseButton('${v['amount']}')),
         ),
-        if (step == 'password' && v['appLink'] is String)
-          TextButton(onPressed: () => launchUrl(Uri.parse(v['appLink'] as String), webOnlyWindowName: '_self'), child: Text(tr.waPinUseApp)),
-        const SizedBox(height: 18),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const PhosphorIcon(PhosphorIconsBold.shieldCheck, size: 16, color: AppColors.grey600),
-          const SizedBox(width: 8),
-          Expanded(child: Text(tr.waPinNeverAsk, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey600))),
-        ]),
+        if (v['appLink'] is String && _ownSite(v['appLink'] as String))
+          TextButton(
+            key: const ValueKey('wa-pin-use-app'),
+            onPressed: () => launchUrl(Uri.parse(v['appLink'] as String), webOnlyWindowName: '_self'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            child: Text(tr.waPinUseApp),
+          ),
       ]);
     }
 
@@ -277,6 +299,9 @@ class WhatsAppPinScreen extends HookWidget {
     );
   }
 }
+
+/// The app link is only followed when it is https on a Cleer site, so a changed server reply can't send the buyer elsewhere.
+bool _ownSite(String link) => link.startsWith('https://') && isCleerLink(link);
 
 class _Card extends StatelessWidget {
   const _Card({required this.child});

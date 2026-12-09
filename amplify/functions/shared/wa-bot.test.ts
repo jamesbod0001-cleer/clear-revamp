@@ -557,7 +557,8 @@ test('PIN page: the PIN goes to the app’s own releaseFunds as the customer; th
   const p = pinPage();
   const token = await p.mk();
   const view = await waPinAction(token, 'view', {}, p.deps);
-  assert.deepEqual(view, { action: 'release', shortCode: 'ABCD-1234', item: 'iPhone 13', amount: '₦450,000', chatLink: 'https://wa.me/2348000000001', step: 'enter', locked: false, seller: 'Tunde Bakare' });
+  assert.deepEqual(view, { action: 'release', shortCode: 'ABCD-1234', item: 'iPhone 13', amount: '₦450,000', chatLink: 'https://wa.me/2348000000001',
+    appLink: `https://testing.cleerpayments.com/agreements/details/${p.d.id}?action=release`, step: 'enter', locked: false, seller: 'Tunde Bakare' });
   await assert.rejects(waPinAction(token, 'release', { haveItem: true, pin: '12' }, p.deps), /PIN_INVALID/);
   await assert.rejects(waPinAction(token, 'release', { haveItem: true, pin: '111222' }, p.deps), /PIN_WRONG/);
   assert.equal((await p.h.store.pinToken(token))?.tries, 1);

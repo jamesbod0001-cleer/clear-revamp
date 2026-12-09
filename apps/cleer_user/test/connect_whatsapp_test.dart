@@ -17,6 +17,11 @@ class _Profile extends UserProfile {
   User? build() => null;
 }
 
+class _Named extends UserProfile {
+  @override
+  User? build() => const User(id: 'u1', identityId: 'i1', phoneNumber: '+2348031234567', firstName: 'Tunde', lastName: 'Adeyemi', flutterwaveCustomerId: 'f1');
+}
+
 class _SignedIn extends AuthUseCase {
   @override
   FutureOr<AuthState> build() => const AuthState.signedIn(identity: null);
@@ -62,6 +67,8 @@ void main() {
     expect(find.text('Connect WhatsApp +234 80•• ••• 4567 to your Cleer account?'), findsOneWidget);
     expect(find.text('This is your verified number.'), findsOneWidget);
     expect(find.text('Not me'), findsOneWidget);
+    expect(find.byKey(const ValueKey('whatsapp-hero')), findsNothing, reason: 'WA-Connect has no banner');
+    expect(find.text('You can check deals, start deals and get updates on WhatsApp. Paying and releasing money always opens Cleer.'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('whatsapp-connect')));
     await tester.pumpAndSettle();
@@ -111,4 +118,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('whatsapp-open-chat')), findsNothing);
   });
+
+  testWidgets('the account card names whose Cleer account it is, with initials', (tester) async {
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'tok123'), overrides: [
+      userProfileProvider.overrideWith(_Named.new),
+      authUseCaseProvider.overrideWith(_SignedIn.new),
+      growthRepositoryProvider.overrideWithValue(_WhatsApp()),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-account-card')), findsOneWidget);
+    expect(find.text('TA'), findsOneWidget);
+    expect(find.text('Cleer account: Tunde Adeyemi'), findsOneWidget);
+  });
+
+  testWidgets('the Cleer on WhatsApp page shows the banner, the status and Open WhatsApp; a failed read can be retried', (tester) async {
+    Future<void> show(Map<String, dynamic> status) => pumpScreen(tester, const WhatsAppScreen(),
+        overrides: [growthRepositoryProvider.overrideWithValue(_WhatsApp(status: status))]);
+    await show({'linked': false, 'chatNumber': '2348140779765'});
+    await tester.pumpAndSettle();
+    expect(find.text('Cleer on WhatsApp'), findsWidgets);
+    expect(find.text('Not connected. Message Cleer on WhatsApp to connect.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('whatsapp-open-chat')), findsOneWidget);
+    expect(find.text('Free · takes 10 seconds'), findsOneWidget);
+
+    await show({'linked': true, 'maskedNumber': '+234 80•• ••• 4567', 'chatNumber': '2348140779765'});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-hero')), findsOneWidget, reason: 'the page keeps its banner once connected');
+    expect(find.text('Connected · +234 80•• ••• 4567'), findsOneWidget);
+
+    await pumpScreen(tester, const WhatsAppScreen(key: ValueKey('offline')), overrides: [growthRepositoryProvider.overrideWithValue(_Offline())]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-status-retry')), findsOneWidget);
+  });
+}
+
+class _Offline extends Fake implements GrowthRepository {
+  @override
+  Future<ResultDart<Object, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]) async =>
+      const Failure(DataFailure.unknown(code: 'NETWORK', message: 'No internet connection.'));
 }

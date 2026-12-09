@@ -1,3 +1,4 @@
+import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart' show WhatsAppScreen;
 import 'package:cleer/ui/profile/language_settings_screen.dart';
 import 'package:cleer/ui/trust/trust_band_ui.dart';
 import 'dart:async';
@@ -335,6 +336,18 @@ class ProfileScreen extends ConsumerWidget {
               context,
               ref,
               () => ManageNotificationsRoute().push(context),
+            ),
+          ),
+          _Item(
+            PhosphorIconsDuotone.whatsappLogo,
+            tr.whatsAppHeroTitle,
+            tr.whatsAppHeroSubtitle,
+            c.successLight,
+            c.success,
+            () => guestGuard(
+              context,
+              ref,
+              () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WhatsAppScreen())),
             ),
           ),
           _Item(
