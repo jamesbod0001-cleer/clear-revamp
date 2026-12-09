@@ -1105,7 +1105,7 @@ class _SellerCard extends StatelessWidget {
       else if ((seller['city'] as String? ?? '').isNotEmpty)
         seller['city'] as String,
       if (deals is int && deals > 0) service ? tr.findJobs(deals) : tr.nearbyDeals(deals),
-      if (estimate) tr.buy2QuoteAfterLook,
+      if (seller['priceKind'] == 'QUOTE') tr.buy2QuoteAfterLook,
       if (rating is num) tr.findStars(rating.toStringAsFixed(1)),
     ].join(' · ');
     final storeLocation = PublicStorefrontRoute(handle: handle).location;
