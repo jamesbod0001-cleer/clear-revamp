@@ -5,6 +5,7 @@ import { withinRateLimit } from './rate-limit';
 import { getMessaging } from './providers/messaging-provider';
 import { canonicalPhone } from './contact-claims';
 import { assertGuestNumberSafe, type SimSwapCheck } from './guest-risk';
+import { verifyGuestBvn, type GuestIdDeps } from './guest-identity';
 
 /**
  * Pay without an account (PayBtn-5/6/7), owner's choice 9 Dec 2026: a phone-verified guest. The buyer types their
@@ -55,15 +56,26 @@ export async function startGuestCode(rawPhone: unknown, ip: string | null, opts:
   return { sentTo: maskedNumber(phone!) };
 }
 
+/**
+ * How far a guest is checked. PHONE: the texted code was right. BVN: their BVN is registered to that same number
+ * (guest-identity.ts, CBN Tier 1). Paying needs BVN.
+ */
+export type GuestTier = 'PHONE' | 'BVN';
+
 /** Signs a guest session for this number. */
-export function signGuestSession(phone: string, now = Date.now(), secret = process.env.GUEST_SESSION_KEY) {
+export function signGuestSession(phone: string, now = Date.now(), secret = process.env.GUEST_SESSION_KEY, tier: GuestTier = 'PHONE') {
   if (!secret) fail('UNAVAILABLE', 'Paying without an account isn’t available right now.');
-  const body = b64(JSON.stringify({ p: phone, exp: Math.floor(now / 1000) + GUEST.sessionSec }));
+  const body = b64(JSON.stringify({ p: phone, t: tier, exp: Math.floor(now / 1000) + GUEST.sessionSec }));
   return `${body}.${createHmac('sha256', secret!).update(`guest-session:${body}`).digest('base64url')}`;
 }
 
-/** The number a guest session is for, or null when it is forged, changed or expired. */
-export function guestSessionPhone(token: unknown, now = Date.now(), secret = process.env.GUEST_SESSION_KEY): string | null {
+/** The number a guest session is for, when it is genuine, in date and checked to at least [need]; otherwise null. */
+export function guestSessionPhone(token: unknown, now = Date.now(), secret = process.env.GUEST_SESSION_KEY, need: GuestTier = 'BVN'): string | null {
+  const s = guestSession(token, now, secret);
+  return s && (need === 'PHONE' || s.tier === 'BVN') ? s.phone : null;
+}
+
+export function guestSession(token: unknown, now = Date.now(), secret = process.env.GUEST_SESSION_KEY): { phone: string; tier: GuestTier } | null {
   if (!secret || typeof token !== 'string' || token.length > 600) return null;
   const [body, sig] = token.split('.');
   if (!body || !sig) return null;
@@ -71,8 +83,9 @@ export function guestSessionPhone(token: unknown, now = Date.now(), secret = pro
   const got = Buffer.from(sig, 'base64url');
   if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
   try {
-    const { p, exp } = JSON.parse(Buffer.from(body, 'base64url').toString());
-    return typeof p === 'string' && canonicalPhone(p) === p && Number(exp) * 1000 > now ? p : null;
+    const { p, t, exp } = JSON.parse(Buffer.from(body, 'base64url').toString());
+    const tier: GuestTier = t === 'BVN' ? 'BVN' : 'PHONE';
+    return typeof p === 'string' && canonicalPhone(p) === p && Number(exp) * 1000 > now ? { phone: p, tier } : null;
   } catch { return null; }
 }
 
@@ -93,4 +106,17 @@ export async function checkGuestCode(rawPhone: unknown, code: unknown, opts: Opt
   // Used once: a right code can't be replayed for a second session.
   await store.send(new UpdateCommand({ TableName: table, Key: key(phone!), UpdateExpression: 'REMOVE codeHash' })).catch(() => undefined);
   return { session: signGuestSession(phone!, now, opts.secret), number: maskedNumber(phone!), expiresInSec: GUEST.sessionSec };
+}
+
+/**
+ * After the code: the guest's BVN must be registered to the same number (guest-identity.ts). Gives a session that can
+ * pay. Same expiry as a fresh session, so a check can't be used to stretch an old one.
+ */
+export async function confirmGuestId(token: unknown, bvn: unknown, deps: GuestIdDeps & { client: any; secret?: string; enabled?: boolean }) {
+  const { now = Date.now(), enabled = guestCheckoutOn() } = deps;
+  if (!enabled) fail('NOT_AVAILABLE', 'Paying without an account isn’t open yet.');
+  const s = guestSession(token, now, deps.secret);
+  if (!s) fail('SESSION_ENDED', 'Your code has expired. Send a new one.');
+  const { firstName } = await verifyGuestBvn(deps.client, s!.phone, bvn, deps);
+  return { session: signGuestSession(s!.phone, now, deps.secret, 'BVN'), firstName, number: maskedNumber(s!.phone) };
 }

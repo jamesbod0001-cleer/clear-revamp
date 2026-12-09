@@ -41,7 +41,7 @@ test('a texted code gives a guest session for that number only, used once', asyn
   assert.match(sent[0], /not even the seller/);
   const r: any = await checkGuestCode('+2348031234567', codeIn(sent[0]), opts);
   assert.equal(r.number, '0803 ••• 4567');
-  assert.equal(guestSessionPhone(r.session, Date.now(), SECRET), '+2348031234567');
+  assert.equal(guestSessionPhone(r.session, Date.now(), SECRET, 'PHONE'), '+2348031234567');
   await assert.rejects(checkGuestCode('+2348031234567', codeIn(sent[0]), opts), /WRONG_CODE/, 'the same code can’t be used twice');
 });
 
@@ -64,10 +64,10 @@ test('an expired code, a bad number and too many texts are refused', async () =>
 test('a session that is changed, signed with another key or out of date is not trusted', () => {
   const now = Date.now();
   const s = signGuestSession('+2348031234567', now, SECRET);
-  assert.equal(guestSessionPhone(s, now, SECRET), '+2348031234567');
-  assert.equal(guestSessionPhone(s, now, 'other'), null);
-  assert.equal(guestSessionPhone(s.replace(/^./, c => (c === 'a' ? 'b' : 'a')), now, SECRET), null);
-  assert.equal(guestSessionPhone(s, now + 3 * 3600_000, SECRET), null);
+  assert.equal(guestSessionPhone(s, now, SECRET, 'PHONE'), '+2348031234567');
+  assert.equal(guestSessionPhone(s, now, 'other', 'PHONE'), null);
+  assert.equal(guestSessionPhone(s.replace(/^./, c => (c === 'a' ? 'b' : 'a')), now, SECRET, 'PHONE'), null);
+  assert.equal(guestSessionPhone(s, now + 3 * 3600_000, SECRET, 'PHONE'), null);
   assert.equal(guestSessionPhone('nonsense', now, SECRET), null);
   assert.equal(maskedNumber('+447700900123'), '+447 ••• 0123');
 });

@@ -9,7 +9,8 @@ import { hearSpeech, previewSpeech } from '../shared/speech';
 import { avaQuestions, splitSpokenSearch, spokenAnswer, VOICE_EXPECT } from '../shared/voice-search';
 import { runEmailSignup, cleanupEmailSignup } from './email-signup-adapter';
 import { callerIp } from '../shared/email-signup';
-import { checkGuestCode, startGuestCode } from '../shared/guest-session';
+import { checkGuestCode, confirmGuestId, startGuestCode } from '../shared/guest-session';
+import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { withinRateLimit } from '../shared/rate-limit';
 import { retainerPeriod } from '../shared/retainer-period';
 import { signupOtpCapabilities } from '../shared/otp-routing';
@@ -143,6 +144,7 @@ export const handler = async (event: any): Promise<string | undefined> => {
     // Pay without an account (shared/guest-session.ts): off until GUEST_CHECKOUT_ENABLED is 'true'.
     case 'guestCodeStart': return JSON.stringify(await startGuestCode(p.phone, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null, { client }));
     case 'guestCodeCheck': return JSON.stringify(await checkGuestCode(p.phone, p.code));
+    case 'guestIdCheck': return JSON.stringify(await confirmGuestId(p.session, p.bvn, { client, provider: await getIdentityProvider(), pepper: process.env.NIN_PEPPER ?? '' }));
     case 'linkOtpStart': return JSON.stringify(await startLinkOtp(client, p.shortCode, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null));
     case 'listingQuestions': return JSON.stringify(await publicQuestions(client, p.listingId));
     // Referral-Landing: who an invite link is from. The lookup reads the user table, so each visitor gets a few an hour.

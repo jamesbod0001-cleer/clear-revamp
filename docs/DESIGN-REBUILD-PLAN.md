@@ -28,8 +28,14 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 1. **Done (off)**: *Guest risk checks* (shared/guest-risk.ts), before any code is texted: Nigerian numbers only for
    now; refused when the number has any scam report or a frozen, suspended or closed account; refused when the SIM
    changed in the last 7 days or the SIM-swap check can't be made (provider set by SIM_SWAP_URL / SIM_SWAP_KEY; until
-   then every guest code is refused). Limits without ID (RULES.guestPay, enforced in step 2): ₦50,000 a deal,
-   ₦50,000 a day, ₦100,000 a month, 3 deals a day.
+   then every guest code is refused). Limits (RULES.guestPay, enforced in step 2), inside CBN Tier 1: ₦30,000 a deal,
+   ₦30,000 a day, ₦100,000 a month, 3 deals a day.
+1. **Done (off)**: *CBN Tier 1 for guests* (shared/guest-identity.ts): after the code the guest gives their BVN, checked
+   automatically (Dojah BVN lookup). It must be registered to the same number the code went to, the holder 18 or
+   over, not on a Cleer account (they sign in instead), and one BVN serves one guest number. 3 lookups a number a day.
+   Only a keyed fingerprint of the BVN is kept. A session can't pay until this passes.
+   *For counsel before switching on*: whether holding a guest's money needs Cleer's own licence or a licensed partner,
+   and whether guests are Cleer's customers under the KYC tiers (built as if they are).
 1. **Done (off)**: *Server, guest session* (shared/guest-session.ts; public `guestCodeStart` / `guestCodeCheck`; switched on with GUEST_CHECKOUT_ENABLED): "send code" and "check code" for a phone number (the same limits as the deal-link code: 10
    minutes, 5 tries, 3 sends an hour); a short-lived signed guest session for that number. A guest is a buyer record
    keyed by the number, with the phone-level (₦50,000) limit, so fraud and limit checks stay as they are.

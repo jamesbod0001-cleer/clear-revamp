@@ -1,6 +1,6 @@
 import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
+import { resolveBusinessEnv, identitySandbox, idRequiredFromDayOne } from '../shared/business-env';
 
 export const publicLookup = defineFunction({
   name: 'public-lookup',
@@ -18,5 +18,12 @@ export const publicLookup = defineFunction({
     GUEST_CHECKOUT_ENABLED: process.env.GUEST_CHECKOUT_ENABLED ?? 'false', GUEST_SESSION_KEY: secret('HANDOVER_CODE_KEY'),
     // SIM-swap provider (guest-risk.ts). Until both are set every guest code is refused. Move the key to a secret
     // (secret('SIM_SWAP_KEY')) once the account exists, so it isn't kept in the build settings.
-    SIM_SWAP_URL: process.env.SIM_SWAP_URL ?? '', SIM_SWAP_KEY: process.env.SIM_SWAP_KEY ?? '' },
+    SIM_SWAP_URL: process.env.SIM_SWAP_URL ?? '', SIM_SWAP_KEY: process.env.SIM_SWAP_KEY ?? '',
+    // A guest's BVN check (guest-identity.ts, CBN Tier 1): the same identity provider and ID fingerprint key as ID checks.
+    IDENTITY_PROVIDER: process.env.IDENTITY_PROVIDER || 'mock', IDENTITY_SANDBOX: identitySandbox(),
+    IDENTITY_BASE_URL: process.env.IDENTITY_BASE_URL || '', DOJAH_BASE_URL: process.env.DOJAH_BASE_URL || '', DOJAH_APP_ID: process.env.DOJAH_APP_ID || '',
+    ...(process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID
+      ? { DOJAH_SECRET_ID: process.env.DOJAH_SECRET_ID }
+      : { IDENTITY_API_KEY: secret('IDENTITY_API_KEY'), IDENTITY_APP_ID: secret('IDENTITY_APP_ID') }),
+    NIN_PEPPER: secret('NIN_PEPPER') },
 });

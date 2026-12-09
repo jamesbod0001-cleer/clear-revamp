@@ -1,4 +1,4 @@
-import type { IdentityProvider, NinResult, CacResult } from './identity-provider';
+import type { BvnRecord, IdentityProvider, NinResult, CacResult } from './identity-provider';
 
 const temporary = new Set([408, 424, 429, 500, 502, 503, 504]);
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -78,6 +78,16 @@ export class DojahIdentityProvider implements IdentityProvider {
       await this.delay(Math.max(250 * 2 ** n, Math.min((Number.isFinite(retryAfter) ? retryAfter : 0) * 1000, 2000)));
     }
     throw new DojahError(503);
+  }
+
+  /** BVN Basic (GET /api/v1/kyc/bvn/full): the bank's record, including phone_number1 and phone_number2. */
+  async lookupBvn(bvn: string): Promise<BvnRecord> {
+    if (!/^\d{11}$/.test(bvn)) return { found: false };
+    const r = await this.call('GET', `/api/v1/kyc/bvn/full?bvn=${bvn}`, undefined, true);
+    if (!r) return { found: false };
+    const e = r.entity;
+    const phones = [e.phone_number1, e.phone_number2].filter((p: unknown): p is string => typeof p === 'string' && p.trim() !== '');
+    return { found: true, phones, firstName: e.first_name, lastName: e.last_name, dob: e.date_of_birth };
   }
 
   async verifyBvnWithSelfie(bvn: string, selfie: Buffer): Promise<NinResult> {
