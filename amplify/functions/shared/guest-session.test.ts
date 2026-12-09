@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { FakeDb } from '../../test-support/fake-backend';
 import { checkGuestCode, guestSessionPhone, maskedNumber, signGuestSession, startGuestCode } from './guest-session';
 
 // A tiny stand-in for the DynamoDB table the codes live in.
@@ -24,7 +25,8 @@ const fakeStore = () => {
 const SECRET = 'test-secret';
 const base = () => {
   const store = fakeStore(), sent: string[] = [];
-  return { store, sent, opts: { store, table: 't', enabled: true, secret: SECRET, limit: async () => true, send: async (_to: string, text: string) => { sent.push(text); } } };
+  return { store, sent, opts: { store, table: 't', enabled: true, secret: SECRET, limit: async () => true, send: async (_to: string, text: string) => { sent.push(text); },
+    client: new FakeDb().client(), simSwap: async () => ({ swapped: false }) } };
 };
 const codeIn = (text: string) => /(\d{6})/.exec(text)![1];
 
@@ -45,10 +47,10 @@ test('a texted code gives a guest session for that number only, used once', asyn
 
 test('wrong codes count, and after 5 even the right one is refused', async () => {
   const { sent, opts } = base();
-  await startGuestCode('+447700900123', null, opts);
+  await startGuestCode('+2348091112222', null, opts);
   const right = codeIn(sent[0]), wrongCode = right === '000000' ? '111111' : '000000';
-  for (let i = 0; i < 5; i++) await assert.rejects(checkGuestCode('+447700900123', wrongCode, opts), /WRONG_CODE/);
-  await assert.rejects(checkGuestCode('+447700900123', right, opts), /WRONG_CODE/);
+  for (let i = 0; i < 5; i++) await assert.rejects(checkGuestCode('+2348091112222', wrongCode, opts), /WRONG_CODE/);
+  await assert.rejects(checkGuestCode('+2348091112222', right, opts), /WRONG_CODE/);
 });
 
 test('an expired code, a bad number and too many texts are refused', async () => {

@@ -4,6 +4,7 @@ import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@
 import { withinRateLimit } from './rate-limit';
 import { getMessaging } from './providers/messaging-provider';
 import { canonicalPhone } from './contact-claims';
+import { assertGuestNumberSafe, type SimSwapCheck } from './guest-risk';
 
 /**
  * Pay without an account (PayBtn-5/6/7), owner's choice 9 Dec 2026: a phone-verified guest. The buyer types their
@@ -11,7 +12,8 @@ import { canonicalPhone } from './contact-claims';
  * password and no account; the deals they make are tied to the number, and "Create my account" later claims them.
  *
  * Same limits as the deal-link code (link-otp.ts): 10 minutes, 5 tries, 3 texts an hour per number, 10 per network
- * address. The session is signed with GUEST_SESSION_KEY and lasts GUEST.sessionSec; it carries the number and nothing
+ * address. Before a code is sent the number must pass guest-risk.ts (country, reports, restrictions, recent SIM swap),
+ * which fails closed. The session is signed with GUEST_SESSION_KEY and lasts GUEST.sessionSec; it carries the number and nothing
  * else. Off until GUEST_CHECKOUT_ENABLED is 'true' (the checkout steps that use it ship in later pull requests).
  */
 const fail = (code: string, msg?: string): never => { const e = new Error(msg ? `${code}|${msg}` : code); e.name = code; throw e; };
@@ -31,7 +33,9 @@ export function maskedNumber(phone: string) {
   return `${local.slice(0, 4)} ••• ${local.slice(-4)}`;
 }
 
-type Opts = { store?: any; table?: string; limit?: typeof withinRateLimit; send?: (to: string, text: string) => Promise<unknown>; now?: number; enabled?: boolean };
+type Opts = { store?: any; table?: string; limit?: typeof withinRateLimit; send?: (to: string, text: string) => Promise<unknown>; now?: number; enabled?: boolean;
+  /** The data client and SIM-swap check for the risk checks (guest-risk.ts). Without a client no code is sent. */
+  client?: any; simSwap?: SimSwapCheck };
 
 export async function startGuestCode(rawPhone: unknown, ip: string | null, opts: Opts = {}) {
   const { store = db, table = process.env.AI_BUDGET_TABLE, limit = withinRateLimit, now = Date.now(), enabled = guestCheckoutOn() } = opts;
@@ -41,6 +45,9 @@ export async function startGuestCode(rawPhone: unknown, ip: string | null, opts:
   if (!table) fail('UNAVAILABLE', 'Codes are not available right now.');
   if (ip && !(await limit('guestOtpIp', ip, GUEST.sendsPerIpHour, 3600))) fail('TOO_MANY', 'Too many codes. Try again in an hour.');
   if (!(await limit('guestOtp', digest(phone!), GUEST.sendsPerHour, 3600))) fail('TOO_MANY', 'Too many codes for this number. Try again in an hour.');
+  // Who may pay without an account: allowed country, no reports or restrictions, no recent SIM swap. Fails closed.
+  if (!opts.client) fail('UNAVAILABLE', 'Paying without an account isn’t available right now.');
+  await assertGuestNumberSafe(opts.client, phone!, { simSwap: opts.simSwap, now });
   const otp = String(randomInt(0, 1_000_000)).padStart(6, '0');
   await store.send(new PutCommand({ TableName: table, Item: { ...key(phone!), codeHash: codeHash(phone!, otp), attempts: 0, expiresAt: Math.floor(now / 1000) + GUEST.ttlSec } }));
   const send = opts.send ?? ((to: string, text: string) => getMessaging().sendSms(to, text));

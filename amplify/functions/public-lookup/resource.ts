@@ -15,5 +15,8 @@ export const publicLookup = defineFunction({
     MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock', MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '', MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer', MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '', MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
     // Pay without an account (shared/guest-session.ts): dark until the checkout steps ship. Signed with the existing
     // HANDOVER_CODE_KEY under its own label ("guest-session:"), so no new secret has to be set before a deploy.
-    GUEST_CHECKOUT_ENABLED: process.env.GUEST_CHECKOUT_ENABLED ?? 'false', GUEST_SESSION_KEY: secret('HANDOVER_CODE_KEY') },
+    GUEST_CHECKOUT_ENABLED: process.env.GUEST_CHECKOUT_ENABLED ?? 'false', GUEST_SESSION_KEY: secret('HANDOVER_CODE_KEY'),
+    // SIM-swap provider (guest-risk.ts). Until both are set every guest code is refused. Move the key to a secret
+    // (secret('SIM_SWAP_KEY')) once the account exists, so it isn't kept in the build settings.
+    SIM_SWAP_URL: process.env.SIM_SWAP_URL ?? '', SIM_SWAP_KEY: process.env.SIM_SWAP_KEY ?? '' },
 });

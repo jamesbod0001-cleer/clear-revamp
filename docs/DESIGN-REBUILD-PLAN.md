@@ -25,6 +25,11 @@ By that count: 175 screens are in code, 104 partly, 12 new.
 Owner's choice, 9 Dec 2026: **phone-verified guest**. No account or password; the buyer confirms their number with a
 one-time code, then pays. It touches sign-in and payments, so it is built in steps, each its own pull request:
 
+1. **Done (off)**: *Guest risk checks* (shared/guest-risk.ts), before any code is texted: Nigerian numbers only for
+   now; refused when the number has any scam report or a frozen, suspended or closed account; refused when the SIM
+   changed in the last 7 days or the SIM-swap check can't be made (provider set by SIM_SWAP_URL / SIM_SWAP_KEY; until
+   then every guest code is refused). Limits without ID (RULES.guestPay, enforced in step 2): ₦50,000 a deal,
+   ₦50,000 a day, ₦100,000 a month, 3 deals a day.
 1. **Done (off)**: *Server, guest session* (shared/guest-session.ts; public `guestCodeStart` / `guestCodeCheck`; switched on with GUEST_CHECKOUT_ENABLED): "send code" and "check code" for a phone number (the same limits as the deal-link code: 10
    minutes, 5 tries, 3 sends an hour); a short-lived signed guest session for that number. A guest is a buyer record
    keyed by the number, with the phone-level (₦50,000) limit, so fraud and limit checks stay as they are.
@@ -36,6 +41,10 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
    with that number), and PayBtn-5's "Send the code to Cleer on WhatsApp".
 
 ## Rules for every phase
+
+- **Nigeria is high risk (owner, 9 Dec 2026).** Everything is built as if it will be attacked: checks fail closed (when
+  a check can't be made, the risky step is refused, not allowed), limits are low until someone is verified, money only
+  goes back where it came from, and every new money or identity path gets its own abuse tests.
 
 - No figure is typed into a screen. Amounts, counts, limits and fees come from providers or the backend; prices and limits still to be decided come from config with a placeholder.
 - Preview mode (`SampleData`) must show every new element, so each screen can be checked without an account.

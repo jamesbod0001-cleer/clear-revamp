@@ -69,7 +69,7 @@ export function sellerMatch(store: any, user: any) {
 
 const reportId = (subjectKey: string, reporterId: string) => createHash('sha256').update(`${subjectKey}|${reporterId}`).digest('hex').slice(0, 40);
 
-async function subjectUser(client: any, s: Subject) {
+export async function subjectUser(client: any, s: Subject) {
   if (s.type === 'PHONE') {
     const { data } = await client.models.User.userByPhone({ phoneNumber: s.value });
     return (data ?? []).find(discoverableByPhone) ?? null;
@@ -83,7 +83,7 @@ async function subjectUser(client: any, s: Subject) {
   return dest?.userId ? (await client.models.User.get({ id: dest.userId })).data ?? null : null;
 }
 
-async function recentReports(client: any, subjectKey: string, now: number) {
+export async function recentReports(client: any, subjectKey: string, now: number) {
   const since = new Date(now - SCAM.reportWindowDays * DAY).toISOString();
   const { data } = await client.models.ScamReport.reportsBySubject({ subjectKey }, { sortDirection: 'DESC', limit: 200 });
   const rows = (data ?? []).filter((r: any) => !r.removedAt && r.createdAt >= since);

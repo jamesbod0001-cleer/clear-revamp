@@ -141,7 +141,7 @@ export const handler = async (event: any): Promise<string | undefined> => {
     // The free checker at /check, no sign-up.
     case 'scamCheck': return JSON.stringify(await scamCheck(client, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null }, p.q));
     // Pay without an account (shared/guest-session.ts): off until GUEST_CHECKOUT_ENABLED is 'true'.
-    case 'guestCodeStart': return JSON.stringify(await startGuestCode(p.phone, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null));
+    case 'guestCodeStart': return JSON.stringify(await startGuestCode(p.phone, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null, { client }));
     case 'guestCodeCheck': return JSON.stringify(await checkGuestCode(p.phone, p.code));
     case 'linkOtpStart': return JSON.stringify(await startLinkOtp(client, p.shortCode, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null));
     case 'listingQuestions': return JSON.stringify(await publicQuestions(client, p.listingId));
