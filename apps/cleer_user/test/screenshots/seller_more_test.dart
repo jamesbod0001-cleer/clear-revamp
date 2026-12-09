@@ -9,6 +9,7 @@ import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer/ui/levels/widgets/proposed_levels_screen.dart';
 import 'package:cleer/ui/storefront/widgets/wanted_near_you_screen.dart';
 import 'package:cleer_core/cleer_core.dart';
+import 'package:cleer/ui/core/localization/tr.dart' show loadTr;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,6 +33,7 @@ void main() {
       ...guest,
       pickPhoneContactProvider.overrideWithValue(() async => const PhoneContact(ref: 'k1', name: 'Kemi Bello', whatsApp: '2348031234567')),
     ]);
+    await tester.runAsync(() => loadTr(const Locale('yo')));
     await tester.tap(find.byKey(const Key('bring-language')));
     await settle(tester);
     await tester.tap(find.byKey(const Key('bring-lang-yo')));

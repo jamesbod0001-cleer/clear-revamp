@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FakeDb } from '../../test-support/fake-backend';
 import { RULES } from './rules';
 import { collectTotal } from './level-perks';
-import { countingDeals, feeOfferFor, monthlyFeeBack, nextProposedLevel, proposedLevel, settleFeeOffer, slotId } from './proposals';
+import { countingDeals, feeOfferFor, monthlyFeeBack, nextProposedLevel, proposedLevel, settleFeeOffer, slotId, type ProposalRules } from './proposals';
 
 // The two pricing proposals are built switched off. These prove off changes nothing, and on works as designed
 // (Fee-2-Checkout "Free · deal 3 of your first 5"; Back-5-Level "2 more deals to Gold").
@@ -11,7 +11,7 @@ const ON = {
   ...RULES.proposals,
   firstDealsFree: { ...RULES.proposals.firstDealsFree, on: true },
   levelPerks: { ...RULES.proposals.levelPerks, on: true },
-} as typeof RULES.proposals;
+} as ProposalRules;
 
 const setup = () => {
   const db = new FakeDb();
@@ -32,7 +32,7 @@ test('both proposals ship switched off, the same in the app', async () => {
 test('off: the payment guard only takes an old waiver off, and the buyer pays the fee', async () => {
   const { db, client, deal } = setup();
   const a = deal('d1', { feeWaived: true });
-  const after = await settleFeeOffer(client, a);
+  const after: any = await settleFeeOffer(client, a);
   assert.equal(after.feeWaived, false);
   assert.equal(collectTotal({ ...after, feeWaived: true }), 153_000, 'a waiver on an unpaid deal never counts while off');
   assert.equal(db.rows('IdentityClaim').length, 0);
@@ -42,25 +42,25 @@ test('off: the payment guard only takes an old waiver off, and the buyer pays th
 test('on: a buyer’s first 5 deals are free, the same deal keeps its slot, and the 6th is charged', async () => {
   const { db, client, deal } = setup();
   for (let i = 1; i <= 6; i++) deal(`d${i}`);
-  assert.deepEqual(await feeOfferFor(client, db.table('Agreement').get('d1')!, ON), { dealNo: 1, of: 5 });
+  assert.deepEqual(await feeOfferFor(client, (db.table('Agreement') as any).get('d1')!, ON), { dealNo: 1, of: 5 });
   for (let i = 1; i <= 5; i++) {
-    const a = await settleFeeOffer(client, db.table('Agreement').get(`d${i}`)!, ON);
+    const a: any = await settleFeeOffer(client, (db.table('Agreement') as any).get(`d${i}`)!, ON);
     assert.equal(a.feeWaived, true, `deal ${i} is free`);
     assert.equal(collectTotal(a, ON), 150_000, 'the buyer pays the price alone');
   }
-  const again = await settleFeeOffer(client, db.table('Agreement').get('d3')!, ON);
+  const again = await settleFeeOffer(client, (db.table('Agreement') as any).get('d3')!, ON);
   assert.equal(again.feeWaived, true);
   assert.equal(db.rows('IdentityClaim').length, 5, 'paying twice for the same deal takes no new slot');
-  const sixth = await settleFeeOffer(client, db.table('Agreement').get('d6')!, ON);
+  const sixth: any = await settleFeeOffer(client, (db.table('Agreement') as any).get('d6')!, ON);
   assert.equal(sixth.feeWaived ?? false, false);
   assert.equal(collectTotal(sixth, ON), 153_000);
-  assert.equal(await feeOfferFor(client, db.table('Agreement').get('d6')!, ON), null);
+  assert.equal(await feeOfferFor(client, (db.table('Agreement') as any).get('d6')!, ON), null);
 });
 
 test('on: a free slot taken by a deal that was never paid and was cancelled goes to the next deal', async () => {
   const { db, client, deal } = setup();
   for (let i = 1; i <= 5; i++) await settleFeeOffer(client, deal(`d${i}`), ON);
-  db.table('Agreement').get('d2')!.status = 'CANCELLED';
+  (db.table('Agreement') as any).get('d2')!.status = 'CANCELLED';
   const next = await settleFeeOffer(client, deal('d7'), ON);
   assert.equal(next.feeWaived, true);
   assert.equal((db.table('IdentityClaim').get(slotId('ada', 2)) as any).userId, 'freedeal:d7');

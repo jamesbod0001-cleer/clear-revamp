@@ -1,5 +1,6 @@
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/data/countries.dart';
 import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -28,9 +29,10 @@ String? whatsAppNumber(String raw, {String? regionIso}) {
   } else if (digits.startsWith('00')) {
     digits = digits.substring(2);
   } else {
+    // The phone's region when it is a country Cleer lists abroad; otherwise Nigeria (Cleer's home).
     final iso = (regionIso ?? '').toUpperCase();
-    final region = countries.any((c) => c.iso == iso) ? iso : 'NG';
-    final dial = countryByIso(region).dial.replaceAll('+', '');
+    final abroad = countries.where((c) => c.iso == iso).firstOrNull;
+    final dial = (abroad?.dial ?? CleerRules.homeDialCode).replaceAll('+', '');
     if (digits.startsWith(dial) && digits.length > dial.length + 8) {
       // typed with the country code but no +
     } else {

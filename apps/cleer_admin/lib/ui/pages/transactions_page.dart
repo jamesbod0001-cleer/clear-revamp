@@ -651,7 +651,7 @@ Future<({num amount, String reference})?> _insuranceDialog(BuildContext context,
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialog).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: ok ? () => Navigator.of(dialog).pop((amount: n!, reference: reference.text.trim())) : null, child: const Text('Continue')),
+          FilledButton(onPressed: ok ? () => Navigator.of(dialog).pop((amount: n, reference: reference.text.trim())) : null, child: const Text('Continue')),
         ],
       );
     }),

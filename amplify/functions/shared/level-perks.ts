@@ -1,4 +1,5 @@
 import { RULES, gatewayFeeFor } from './rules';
+import type { ProposalRules } from './proposals';
 
 /**
  * What the 2% gateway fee costs each side, by who agreed to carry it.
@@ -22,7 +23,7 @@ export function feeShares(amount: number, feeBearer?: string | null, feeWaived?:
  * (card, bank transfer, USSD, OPay) collects this, so Cleer never carries the buyer's fee. Collection only happens on
  * an unpaid deal, and a fee waiver never applies to one any more, so the waiver flag is ignored here.
  */
-export function collectTotal(a: { amount: number; feeBearer?: string | null; feeWaived?: boolean | null }, rules = RULES.proposals): number {
+export function collectTotal(a: { amount: number; feeBearer?: string | null; feeWaived?: boolean | null }, rules: ProposalRules = RULES.proposals): number {
     // With the Fee-2 proposal on, the payment guard (shared/proposals.ts settleFeeOffer) sets the waiver for a buyer's
     // free deal just before collecting, so it is honoured here. Off, a waiver on an unpaid deal never counts.
     const waived = rules.firstDealsFree.on ? a.feeWaived : false;

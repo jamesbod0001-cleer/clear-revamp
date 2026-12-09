@@ -49,13 +49,13 @@ class TrustShareScreen extends HookConsumerWidget {
     }
 
     Future<void> copyBio() async {
-      await Clipboard.setData(ClipboardData(text: tr.sellShareBioText(from('bio'))));
       mark('bio');
+      await Clipboard.setData(ClipboardData(text: tr.sellShareBioText(from('bio'))));
     }
 
     Future<void> copyEmbed() async {
-      await Clipboard.setData(ClipboardData(text: payButtonEmbed(from('website'))));
       toast(tr.embedCodeCopied);
+      await Clipboard.setData(ClipboardData(text: payButtonEmbed(from('website'))));
     }
 
     // Goes out as a picture (the story sticker) with the link, so the status shows the badge, not just text.

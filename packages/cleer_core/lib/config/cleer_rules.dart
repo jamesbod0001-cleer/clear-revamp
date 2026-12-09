@@ -282,6 +282,9 @@ abstract final class CleerRules {
   // Feature flags
   static const bool walletEnabled = false;
 
+  /// Nigeria's dialling code: a phone-book number with no country code is read as Nigerian unless the phone says otherwise.
+  static const String homeDialCode = '+234';
+
   // Pricing proposals, built but switched off (RULES.proposals in amplify/functions/shared/rules.ts).
   /// Fee-2-Checkout: a buyer's first deals carry no Cleer fee ("Free · deal 3 of your first 5").
   static const bool firstDealsFreeOn = false;

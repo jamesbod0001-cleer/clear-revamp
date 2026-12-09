@@ -11,7 +11,15 @@ import { dropUnpaidWaiver } from './promo-use';
  * taken by a deal that was never paid and has since been cancelled or expired is given to the next deal. The waiver
  * then rides on the deal's existing `feeWaived` flag, which payouts, refunds and receipts already honour.
  */
-const P = RULES.proposals;
+/** The proposals' settings, widened so a test (or the owner) can switch them on. */
+export type ProposalRules = {
+  firstDealsFree: { on: boolean; deals: number; maxFeePerDeal: number };
+  levelPerks: {
+    on: boolean; minDeal: number; samePersonPerYear: number;
+    levels: readonly { level: string; deals: number; trust: number; feeBackPerMonth: number; earlyPayout: boolean; lowerFeeRate: number | null; sameDayPayout: boolean }[];
+  };
+};
+const P: ProposalRules = RULES.proposals;
 const UNPAID = ['DRAFT', 'AWAITING_RECIPIENT', 'AWAITING_FUNDING'];
 const DEAD = ['CANCELLED', 'EXPIRED', 'DECLINED'];
 type Row = Record<string, any>;
@@ -29,7 +37,7 @@ export function feeFreeEligible(amount: number, rules = P): boolean {
  * Which of the buyer's free deals this one is (1-based), claiming a slot if it needs one; null when they've used them
  * all. Read-only callers pass `claim: false` to see what a payment would get, for the checkout line.
  */
-export async function freeDealSlot(client: any, buyerId: string, agreementId: string, opts: { claim: boolean; rules?: typeof P } = { claim: true }): Promise<number | null> {
+export async function freeDealSlot(client: any, buyerId: string, agreementId: string, opts: { claim: boolean; rules?: ProposalRules } = { claim: true }): Promise<number | null> {
   const rules = opts.rules ?? P;
   const n = rules.firstDealsFree.deals;
   let firstOpen: number | null = null;
@@ -83,7 +91,7 @@ export async function feeOfferFor(client: any, a: { id: string; amount?: number 
  * countingDeals). Null below the first level ("where everyone starts"). Only used when the proposal is on.
  */
 export function proposedLevel(deals: number, trust: number | null | undefined, rules = P) {
-  let best: (typeof rules.levelPerks.levels)[number] | null = null;
+  let best: ProposalRules['levelPerks']['levels'][number] | null = null;
   for (const l of rules.levelPerks.levels) if (deals >= l.deals && (trust ?? 0) >= l.trust) best = l;
   return best;
 }
