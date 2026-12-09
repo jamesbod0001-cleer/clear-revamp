@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer/ui/auth/auth_state.dart';
 import 'package:cleer/ui/storefront/widgets/public_storefront_screen.dart';
