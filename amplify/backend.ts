@@ -345,6 +345,9 @@ tables['User'].grantReadData(backend.dispatchActivityNotification.resources.lamb
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('USER_TABLE_NAME', tables['User'].tableName);
 tables['NotificationDelivery'].grantReadWriteData(backend.dispatchActivityNotification.resources.lambda);
 (backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('DELIVERY_TABLE_NAME', tables['NotificationDelivery'].tableName);
+// WhatsApp deal alerts name the deal, the other side and (for the seller only) their bank: read-only.
+tables['Agreement'].grantReadData(backend.dispatchActivityNotification.resources.lambda);
+(backend.dispatchActivityNotification.resources.lambda as any).addEnvironment('AGREEMENT_TABLE_NAME', tables['Agreement'].tableName);
 if (process.env.NOTIFICATION_FROM_EMAIL) backend.dispatchActivityNotification.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));
 // The receiver of a parcel sent abroad is emailed their tracking link (delivery-action inviteAbroadRecipient).
 if (process.env.NOTIFICATION_FROM_EMAIL) backend.deliveryAction.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['ses:SendEmail'], resources: ['*'] }));

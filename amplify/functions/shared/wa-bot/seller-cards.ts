@@ -1,51 +1,109 @@
 import type { WhatsAppInteractive } from '../termii-whatsapp';
-import { ACTION_TITLES, type DealAction } from './deals';
+import { knownBankName } from '../banks';
+import { ACTION_TITLES, naira, type DealAction } from './deals';
 
 /**
- * WA-Chat-Seller: the three deal alerts a seller gets in WhatsApp, with the buttons from the design. The button ids
- * are the assistant's own (`wa_act:<action>:<dealId>`), so a tap runs through the same ownership and status checks as
- * choosing the deal from the menu: a button that is out of date answers "That isn’t available any more".
+ * WA-Chat-Seller and WA-Chat-Pay: the deal alerts a buyer or seller gets in WhatsApp while the chat is open, with the
+ * buttons from the design. The button ids are the assistant's own (`wa_act:<action>:<dealId>`), so a tap runs through
+ * the same ownership and status checks as choosing the deal from the menu: a button that is out of date answers
+ * "That isn’t available any more".
+ *
+ * Wording follows the code's rule, not the design's "held by Cleer": the money is held through the payment partner,
+ * so alerts say "held safely" (docs/DESIGN-REBUILD-PLAN.md).
  */
-export type SellerAlertKind = 'newDeal' | 'paid' | 'paidOut';
+export type DealAlertKind = 'newDeal' | 'paid' | 'released' | 'payoutSent' | 'buyerPaid' | 'onItsWay' | 'delivered';
+/** Kept for older callers. */
+export type SellerAlertKind = DealAlertKind;
 
-/** The activity headings, as generate-agreement-activity and process-payouts write them, that each alert answers. */
-const KINDS: Record<string, SellerAlertKind> = {
-  'Agreement Received': 'newDeal',
-  'Confirm a buyer’s amount': 'newDeal',
-  'Check your payment in Cleer': 'paid',
-  'Payout sent': 'paidOut',
+/** The activity headings, as the backend writes them, that each alert answers, and whose side each is for. */
+const KINDS: Record<string, { kind: DealAlertKind; side: 'seller' | 'buyer' }> = {
+  'Agreement Received': { kind: 'newDeal', side: 'seller' },
+  'Confirm a buyer’s amount': { kind: 'newDeal', side: 'seller' },
+  'Check your payment in Cleer': { kind: 'paid', side: 'seller' },
+  'Item Received': { kind: 'released', side: 'seller' },
+  'Payment Approved': { kind: 'released', side: 'seller' },
+  'Release Initiated': { kind: 'released', side: 'seller' },
+  'Payout sent': { kind: 'payoutSent', side: 'seller' },
+  'Funds Secured': { kind: 'buyerPaid', side: 'buyer' },
+  'Rider picked up your item': { kind: 'onItsWay', side: 'buyer' },
+  'Courier collected the parcel': { kind: 'onItsWay', side: 'buyer' },
+  'Out for delivery': { kind: 'onItsWay', side: 'buyer' },
+  'Confirm Item Received': { kind: 'delivered', side: 'buyer' },
 };
 
-const ACTIONS: Record<SellerAlertKind, DealAction[]> = {
+const ACTIONS: Record<DealAlertKind, DealAction[]> = {
   newDeal: ['accept', 'decline'],
   paid: ['track', 'problem'],
-  paidOut: ['receipt'],
+  released: ['receipt'],
+  payoutSent: ['receipt'],
+  buyerPaid: ['track', 'problem'],
+  onItsWay: ['track'],
+  delivered: ['release', 'problem'],
 };
 
 const FOOTER = 'Cleer · Payment held safely until delivery';
 const one = (s: unknown, max: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const first = (s: unknown) => one(s, 60).split(' ')[0] ?? '';
 
-export function sellerAlertKind(activity: { heading?: unknown; entityId?: unknown }): SellerAlertKind | null {
-  const kind = KINDS[String(activity.heading ?? '')];
-  return kind && typeof activity.entityId === 'string' && activity.entityId ? kind : null;
+type Activity = { userId?: unknown; heading?: unknown; supportingText?: unknown; entityId?: unknown; formattedAmount?: unknown; description?: unknown };
+/**
+ * What the alert can say beyond the activity itself, read by the sender: the deal, and the other side's name.
+ * Every field is optional; without them the alert still goes out, in plainer words.
+ */
+export type AlertContext = {
+  deal?: { shortCode?: unknown; description?: unknown; amount?: unknown; senderId?: unknown; recipientId?: unknown;
+    recipientAccountNumber?: unknown; recipientBankCode?: unknown } | null;
+  otherName?: string;
+};
+
+/** Whether this heading can become an alert with buttons, before anything is read. */
+export const isDealAlertHeading = (heading: unknown) => !!KINDS[String(heading ?? '')];
+
+export function dealAlertKind(activity: Activity, ctx: AlertContext = {}): DealAlertKind | null {
+  const hit = KINDS[String(activity.heading ?? '')];
+  if (!hit || typeof activity.entityId !== 'string' || !activity.entityId) return null;
+  // With the deal at hand, only its own buyer or seller gets that side's buttons ("Release Initiated" goes to both).
+  const deal = ctx.deal;
+  if (deal && activity.userId) {
+    const side = deal.senderId === activity.userId ? 'buyer' : deal.recipientId === activity.userId ? 'seller' : null;
+    if (side !== hit.side) return null;
+  } else if (activity.heading === 'Release Initiated') return null;
+  return hit.kind;
 }
+export const sellerAlertKind = (activity: Activity) => dealAlertKind(activity);
 
-/** The alert with buttons, or null when the activity isn't one of the three. */
-export function sellerAlertCard(activity: { heading?: unknown; supportingText?: unknown; entityId?: unknown; formattedAmount?: unknown; description?: unknown }): WhatsAppInteractive | null {
-  const kind = sellerAlertKind(activity);
+/** The alert with buttons, or null when the activity isn't one of these. */
+export function dealAlertCard(activity: Activity, ctx: AlertContext = {}): WhatsAppInteractive | null {
+  const kind = dealAlertKind(activity, ctx);
   if (!kind) return null;
   const dealId = String(activity.entityId);
-  const amount = one(activity.formattedAmount, 30);
-  const item = one(activity.description, 80);
+  const deal = ctx.deal ?? undefined;
+  const code = /^[A-Z0-9]{4}-[A-Z0-9]{4}(-[A-Z0-9]{4})?$/.test(String(deal?.shortCode ?? '')) ? String(deal!.shortCode) : '';
+  const amount = deal && Number(deal.amount) > 0 ? naira(deal.amount) : one(activity.formattedAmount, 30);
+  const item = one(deal?.description ?? activity.description, 80);
+  const other = one(ctx.otherName, 60);
+  const otherFirst = first(other);
   const forItem = item ? ` for ${item}` : '';
+  const tag = code ? ` · ${code}` : '';
+  const bankName = knownBankName(deal?.recipientBankCode);
+  const last4 = /^\d{10}$/.test(String(deal?.recipientAccountNumber ?? '')) ? String(deal!.recipientAccountNumber).slice(-4) : '';
+  const bank = bankName && last4 ? `${bankName} •••• ${last4}` : 'your bank account';
+  const line = [code, item].filter(Boolean).join(' · ');
   const body = {
-    newDeal: [`*New deal*`, `A buyer wants to pay you${amount ? ` *${amount}*` : ''}${forItem}.`, '',
+    newDeal: [`⏳ *New deal${tag}*`, `${other || 'A buyer'} wants to pay you${amount ? ` *${amount}*` : ''}${forItem}.`,
       'Don’t send anything until the money is held safely.'],
-    paid: [`*Paid · held safely*`, `The buyer paid${amount ? ` *${amount}*` : ''}${forItem}. It’s held for you.`,
-      'Send the item now. You’re paid when the buyer confirms.'],
-    paidOut: [`*You’ve been paid*`, one(activity.supportingText, 300) || `${amount} is on its way to your bank.`],
-  }[kind].join('\n');
+    paid: ['🛡️ *Paid · held safely*', `${otherFirst || 'The buyer'} paid${amount ? ` *${amount}*` : ''}${code ? ` for ${code}` : forItem}. It’s held for you.`,
+      `Send the item now. You’re paid when ${otherFirst || 'the buyer'} confirms.`],
+    released: [`🎉 *You’ve been paid${tag}*`, `${otherFirst || 'The buyer'} confirmed delivery. Your payment is on its way to ${bank}.`],
+    payoutSent: [`💸 *Payout sent${tag}*`, one(activity.supportingText, 300) || `${amount} is on its way to your bank.`],
+    buyerPaid: ['🛡️ *Paid · held safely*', ...(line ? [line] : []),
+      `We’re holding${amount ? ` ${amount}` : ' your payment'}. ${otherFirst || 'The seller'} can see it’s paid and will send the item. Nothing is released until you confirm delivery.`],
+    onItsWay: ['🚚 *On its way*', [code, one(activity.supportingText, 200)].filter(Boolean).join(' · '), 'Check it when it arrives, then confirm.'],
+    delivered: [`📦 *Delivered${tag}*`, one(activity.supportingText, 300) || 'Your item has been delivered.',
+      'Check it, then confirm to release the payment. Something wrong? Don’t release. Tap *Report a problem*.'],
+  }[kind].filter(Boolean).join('\n');
   const options = ACTIONS[kind].map(a => ({ id: `wa_act:${a}:${dealId}`, title: ACTION_TITLES[a] }));
   if (kind === 'newDeal') options.push({ id: 'wa_menu', title: 'Main menu' });
-  return { kind: 'buttons', body, footer: FOOTER, options };
+  return { kind: 'buttons', ...(kind === 'newDeal' && code ? { header: `Deal ${code}` } : {}), body, footer: FOOTER, options };
 }
+export const sellerAlertCard = (activity: Activity, ctx: AlertContext = {}) => dealAlertCard(activity, ctx);

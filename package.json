@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck:backend": "node scripts/check-backend-types.mjs",
-    "test:backend": "tsx --test amplify/functions/shared/*.test.ts && TSX_TSCONFIG_PATH=amplify/tests/tsconfig.json tsx --test amplify/tests/*.test.ts",
+    "test:backend": "tsx --test amplify/functions/shared/*.test.ts amplify/functions/shared/wa-bot/*.test.ts && TSX_TSCONFIG_PATH=amplify/tests/tsconfig.json tsx --test amplify/tests/*.test.ts",
     "test": "npm run typecheck:backend && npm run test:backend"
   },
   "repository": {
