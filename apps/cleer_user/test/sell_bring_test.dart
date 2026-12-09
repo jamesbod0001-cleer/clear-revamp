@@ -39,7 +39,9 @@ void main() {
     expect(find.text('Started an order, didn’t pay'), findsOneWidget);
     expect(find.text('Told 2 days ago'), findsOneWidget);
     expect(find.text('Pick who to tell'), findsWidgets);
+    expect(find.textContaining('Cleer never messages your contacts itself'), findsOneWidget);
     await _tap(tester, find.byKey(const Key('bring-all')));
+    expect(find.text('All selected'), findsOneWidget);
     expect(find.text('Send to 3 customers on WhatsApp'), findsOneWidget);
     await _tap(tester, find.byKey(const Key('bring-c-c2')));
     expect(find.text('Send to 2 customers on WhatsApp'), findsOneWidget);

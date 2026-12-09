@@ -43,10 +43,23 @@ void main() {
     await tester.tap(find.text('Reviews').last);
     await settle(tester);
     expect(find.text('Verified purchase via Cleer · 20 Oct 2026'), findsOneWidget);
+    expect(find.text('Only buyers who finished a deal with you can leave a rating.'), findsOneWidget);
     await snap(tester, 'store_reviews');
     await tester.tap(find.text('About'));
     await settle(tester);
     expect(find.text('7-day swap if not as described'), findsOneWidget);
+    // Storefront board: each tool with what it is for.
+    for (final (title, sub) in [
+      ('Where buyers find your shop', 'Area, distance and pickup'),
+      ('Questions on your listings', 'Answer once, every buyer sees it'),
+      ('Tell my customers', 'One message, they pay safely'),
+      ('Pay via Cleer button', 'For your website, pictures and videos'),
+      ('Seller badge', 'Show your trust score anywhere'),
+      ('Wanted near you', 'Buyers asking for what you sell'),
+    ]) {
+      expect(find.text(title, skipOffstage: false), findsWidgets);
+      expect(find.text(sub, skipOffstage: false), findsOneWidget);
+    }
     await snap(tester, 'store_about');
     await tester.tap(find.text('Grow'));
     await settle(tester);

@@ -6,6 +6,7 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
@@ -23,10 +24,43 @@ String _ago(String? iso) {
   final t = DateTime.tryParse(iso ?? '');
   if (t == null) return '';
   final m = DateTime.now().difference(t).inMinutes;
-  if (m < 60) return m < 1 ? 'just now' : '$m min ago';
+  if (m < 60) return m < 1 ? tr.storeWantedJustNow : tr.storeWantedMinAgo(m);
   final h = m ~/ 60;
-  return h < 24 ? '$h hour${h == 1 ? '' : 's'} ago' : '${h ~/ 24} day${h ~/ 24 == 1 ? '' : 's'} ago';
+  return h < 24 ? tr.storeWantedHoursAgo(h) : tr.storeWantedDaysAgo(h ~/ 24);
 }
+
+/// Store-Wanted "Not mine": the posts this seller hid, kept on this phone (memory only where the phone store fails).
+class WantedHiddenStore {
+  WantedHiddenStore([FlutterSecureStorage? storage]) : _storage = storage ?? const FlutterSecureStorage();
+  WantedHiddenStore.memory() : _storage = null;
+  final FlutterSecureStorage? _storage;
+  static const _key = 'wanted_hidden_posts';
+  static const _keep = 200;
+  Set<String>? _ids;
+
+  Future<Set<String>> load() async {
+    if (_ids != null) return _ids!;
+    var ids = <String>{};
+    try {
+      final raw = await _storage?.read(key: _key);
+      if (raw != null && raw.isNotEmpty) ids = raw.split(',').where((x) => x.isNotEmpty).toSet();
+    } catch (_) {/* memory only */}
+    return _ids = ids;
+  }
+
+  Future<void> hide(String id) async {
+    final ids = await load();
+    ids.add(id);
+    final kept = ids.length > _keep ? ids.skip(ids.length - _keep).toSet() : ids;
+    _ids = kept;
+    try {
+      await _storage?.write(key: _key, value: kept.join(','));
+    } catch (_) {/* memory only */}
+  }
+}
+
+final wantedHiddenStoreProvider = Provider<WantedHiddenStore>((ref) => WantedHiddenStore());
+final wantedHiddenProvider = FutureProvider.autoDispose<Set<String>>((ref) => ref.watch(wantedHiddenStoreProvider).load());
 
 class WantedNearYouScreen extends ConsumerWidget {
   const WantedNearYouScreen({super.key});
@@ -36,7 +70,7 @@ class WantedNearYouScreen extends ConsumerWidget {
     final data = ref.watch(wantedNearYouProvider);
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
-      appBar: AppBar(title: Text(tr.buyersLookingNearYou), backgroundColor: AppColors.surfaceMuted),
+      appBar: AppBar(title: Text(tr.buy2RemWantedSub), backgroundColor: AppColors.surfaceMuted),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -50,7 +84,11 @@ class WantedNearYouScreen extends ConsumerWidget {
                   TextButton(onPressed: () => ref.invalidate(wantedNearYouProvider), child: Text(tr.tryAgain)),
                 ]),
                 data: (d) {
-                  final posts = [for (final p in d['posts'] as List? ?? const []) Map<String, dynamic>.from(p as Map)];
+                  final hidden = ref.watch(wantedHiddenProvider).value ?? const <String>{};
+                  final posts = [
+                    for (final p in d['posts'] as List? ?? const [])
+                      if (!hidden.contains((p as Map)['id'])) Map<String, dynamic>.from(p),
+                  ];
                   if (d['shopLive'] != true) {
                     return ListView(padding: const EdgeInsets.all(24), children: [
                       Text(tr.openYourCleerShopToSee,
@@ -60,8 +98,7 @@ class WantedNearYouScreen extends ConsumerWidget {
                     ]);
                   }
                   return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
-                    Text(tr.buyersInPostedTheseOnFind('${d['shopCity'] ?? 'your city'}'),
-                        style: const TextStyle(fontSize: 13, height: 1.45, color: _grey)),
+                    Text(tr.storeWantedIntro, key: const Key('wanted-intro'), style: const TextStyle(fontSize: 13, height: 1.45, color: _grey)),
                     const SizedBox(height: 14),
                     if (posts.isEmpty)
                       Padding(
@@ -69,6 +106,8 @@ class WantedNearYouScreen extends ConsumerWidget {
                         child: Text(tr.nothingRightNowWellTellYou, textAlign: TextAlign.center, style: TextStyle(color: _grey)),
                       ),
                     for (final p in posts) _PostCard(post: p),
+                    const SizedBox(height: 6),
+                    Text(tr.storeWantedPrivacy, key: const Key('wanted-privacy'), style: const TextStyle(fontSize: 12, height: 1.45, color: _grey)),
                   ]);
                 },
               ),
@@ -97,7 +136,9 @@ class _PostCard extends ConsumerWidget {
         Text(post['item'] as String? ?? '', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _ink)),
         const SizedBox(height: 4),
         Row(children: [
-          Flexible(child: Text('${post['buyerName']} · ${post['area'] ?? ''} · ${_ago(post['postedAt'] as String?)}', style: const TextStyle(fontSize: 12, color: _grey))),
+          Flexible(
+              child: Text([if ((post['area'] ?? '').toString().isNotEmpty) '${post['area']}', tr.storeWantedAsked(_ago(post['postedAt'] as String?))].join(' · '),
+                  style: const TextStyle(fontSize: 12, color: _grey))),
           if (post['buyerVerified'] == true) ...[
             const SizedBox(width: 4),
             const PhosphorIcon(PhosphorIconsFill.sealCheck, size: 13, color: AppColors.green700),
@@ -109,7 +150,7 @@ class _PostCard extends ConsumerWidget {
         ],
         if (budget is num) ...[
           const SizedBox(height: 4),
-          Text(tr.budgetAbout('${_naira(budget)}'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.grey800)),
+          Text(tr.storeWantedUpTo(_naira(budget)), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.grey800)),
         ],
         const SizedBox(height: 10),
         if (state == 'ACCEPTED' && mine?['agreementId'] is String)
@@ -120,10 +161,22 @@ class _PostCard extends ConsumerWidget {
           Row(children: [
             if (mine != null)
               Expanded(child: Text(tr.yourOffer('${_naira(mine['price'] as num)}'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.success))),
-            if (mine == null) const Spacer(),
+            if (mine == null)
+              Expanded(
+                child: OutlinedButton(
+                  key: Key('wanted-not-mine-${post['id']}'),
+                  onPressed: () async {
+                    await ref.read(wantedHiddenStoreProvider).hide('${post['id']}');
+                    ref.invalidate(wantedHiddenProvider);
+                  },
+                  child: Text(tr.storeWantedNotMine),
+                ),
+              ),
+            const SizedBox(width: 8),
             FilledButton(
+              key: Key('wanted-offer-${post['id']}'),
               onPressed: () => _offer(context, ref, post, mine),
-              child: Text(mine == null ? 'I have it · send my price' : 'Change price'),
+              child: Text(mine == null ? tr.storeWantedSendPrice : tr.storeWantedChangePrice),
             ),
           ]),
       ]),

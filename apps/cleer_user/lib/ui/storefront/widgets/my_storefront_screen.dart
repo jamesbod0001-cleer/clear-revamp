@@ -34,6 +34,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/storefront/widgets/seller_card_screen.dart';
 import 'package:cleer/ui/storefront/widgets/store_location_screen.dart';
+import 'package:cleer/ui/bring/bring_screens.dart' show BringTellScreen;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
 import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList, sellerQuestionsProvider;
 
@@ -193,20 +194,41 @@ class MyStorefrontScreen extends HookConsumerWidget {
                         Padding(padding: const EdgeInsets.all(20), child: Text(tr.storeNoProductsMatch(query.value.trim()), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600))),
                       for (final l in shown) Padding(padding: const EdgeInsets.only(bottom: 8), child: _OwnerListingCard(store: s, l: l, now: now, act: act)),
                     ],
-                  _StoreTab.reviews => [StoreReviewsTab(profile: profile)],
+                  _StoreTab.reviews => [
+                      StoreReviewsTab(profile: profile),
+                      const Gap(10),
+                      Text(tr.storeReviewsOnlyFinished, key: const Key('store-reviews-finished-only'), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+                    ],
                   _StoreTab.about => [
                       StoreAboutTab(
                         store: s,
                         profile: profile,
                         onEdit: () => CustomBottomSheet.show(context: context, child: StoreDetailsSheet(store: s, act: act)),
-                        footer: KitOptionTile(
-                          icon: PhosphorIconsBold.briefcase,
-                          title: tr.businessToolsTitle,
-                          subtitle: tr.storeBusinessToolsSub,
-                          selected: false,
-                          trailing: PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.grey500),
-                          onTap: () => const BusinessToolsRoute().go(context),
-                        ),
+                        // Storefront board: the seller's tools, each with what it is for.
+                        footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          for (final (key, icon, title, sub, open) in <(String, IconData, String, String, VoidCallback)>[
+                            ('store-tool-where', PhosphorIconsBold.mapPin, tr.sellLocTitle, tr.storeToolWhereSub,
+                                () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StoreLocationScreen()))),
+                            ('store-tool-questions', PhosphorIconsBold.chatsCircle, tr.growQuestions, tr.storeToolQuestionsSub, () => showSellerQuestionsInbox(context)),
+                            ('store-tool-tell', PhosphorIconsBold.whatsappLogo, tr.sellBringTellTitle, tr.storeToolTellSub,
+                                () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BringTellScreen()))),
+                            ('store-tool-paybtn', PhosphorIconsBold.cursorClick, tr.storeToolPayBtn, tr.storeToolPayBtnSub, () => PaymentLinksRoute().push(context)),
+                            ('store-tool-badge', PhosphorIconsBold.sealCheck, tr.sellerBadge, tr.storeToolBadgeSub, () => SellerBadgeRoute().push(context)),
+                            ('store-tool-wanted', PhosphorIconsBold.megaphone, tr.buy2RemWantedSub, tr.storeToolWantedSub, () => const WantedNearYouRoute().push(context)),
+                            ('store-tool-business', PhosphorIconsBold.briefcase, tr.businessToolsTitle, tr.storeBusinessToolsSub, () => const BusinessToolsRoute().go(context)),
+                          ]) ...[
+                            KitOptionTile(
+                              key: Key(key),
+                              icon: icon,
+                              title: title,
+                              subtitle: sub,
+                              selected: false,
+                              trailing: PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.grey500),
+                              onTap: open,
+                            ),
+                            const Gap(8),
+                          ],
+                        ]),
                       ),
                     ],
                   _StoreTab.grow => [StoreGrowTab(store: s, profile: profile, funnel: funnel, act: act)],
@@ -959,6 +981,21 @@ class _LowStockCard extends StatelessWidget {
   );
 }
 
+/// The seller's answer inbox for questions buyers asked on listings.
+void showSellerQuestionsInbox(BuildContext context) => CustomBottomSheet.show(
+      context: context,
+      child: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr.qaInboxTitle, style: context.typo.titleMedium.copyWith(color: AppColors.grey1000)),
+            const Gap(12),
+            const Flexible(child: SingleChildScrollView(child: SellerQuestionsList())),
+          ]),
+        ),
+      ),
+    );
+
 /// Owner only: questions buyers asked on listings, with how many still need an answer. Opens the answer inbox.
 class OwnerQuestionsRow extends ConsumerWidget {
   const OwnerQuestionsRow({super.key});
@@ -968,19 +1005,7 @@ class OwnerQuestionsRow extends ConsumerWidget {
     final open = (loaded.value ?? const []).where((q) => q.answer == null).length;
     return KitCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: () => CustomBottomSheet.show(
-        context: context,
-        child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(tr.qaInboxTitle, style: context.typo.titleMedium.copyWith(color: AppColors.grey1000)),
-              const Gap(12),
-              const Flexible(child: SingleChildScrollView(child: SellerQuestionsList())),
-            ]),
-          ),
-        ),
-      ),
+      onTap: () => showSellerQuestionsInbox(context),
       child: Row(children: [
         PhosphorIcon(PhosphorIconsFill.chatsCircle, size: 20, color: AppColors.secondary),
         const Gap(10),

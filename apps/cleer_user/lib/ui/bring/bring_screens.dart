@@ -151,7 +151,9 @@ class BringTellScreen extends HookConsumerWidget {
     final async = ref.watch(bringCustomersProvider);
     final store = ref.watch(myStorefrontProvider).value;
     final storeName = store?.name ?? '';
-    final message = useTextEditingController(text: tr.sellBringMessage(storeName));
+    // Bring-2-Tell: "Hello! It's Bimbo from Bimbo's Bakes…", with the owner's first name when their ID name is known.
+    final owner = (store?.verifiedSellerName ?? '').trim().split(' ').first;
+    final message = useTextEditingController(text: owner.isEmpty || owner == storeName ? tr.sellBringMessage(storeName) : tr.sellBringMessageNamed(owner, storeName));
     useListenable(message);
     final picked = useState<Set<String>>({});
     final busy = useState(false);
@@ -209,14 +211,15 @@ class BringTellScreen extends HookConsumerWidget {
           data: (list) => list.isEmpty
               ? [KitNote(key: const Key('bring-no-customers'), text: tr.sellBringNoCustomers)]
               : [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
+                  Row(children: [
+                    if (allPicked) Text(tr.sellBringAllSelected, key: const Key('bring-all-selected'), style: context.typo.bodySmall.copyWith(color: AppColors.green700, fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    TextButton(
                       key: const Key('bring-all'),
                       onPressed: open.isEmpty ? null : () => picked.value = allPicked ? {} : {for (final c in open) c.id},
                       child: Text(allPicked ? tr.sellBringClear : tr.sellBringSelectAll),
                     ),
-                  ),
+                  ]),
                   KitCard(
                     padding: EdgeInsets.zero,
                     child: Column(children: [
