@@ -1194,7 +1194,8 @@ String? linkStep(Agreement a, String? userId, String? action, String? tab) {
       final milestoneReady = a.disbursementType == DisbursementType.milestones && a.activeMilestoneStatus == 'READY_FOR_RELEASE';
       if (isBuyer && (a.status == AgreementStatus.readyForRelease || milestoneReady)) return 'release';
     case 'receipt':
-      if (funded.contains(a.status) || const [AgreementStatus.released, AgreementStatus.cancelled, AgreementStatus.rejected].contains(a.status)) return 'receipt';
+      // Same deals as the Receipt button on this page: the seller's "You've been paid" alert links here while the payout is processing.
+      if (funded.contains(a.status) || const [AgreementStatus.processingRelease, AgreementStatus.released, AgreementStatus.cancelled, AgreementStatus.rejected].contains(a.status)) return 'receipt';
   }
   if (tab == 'delivery' && a.category == AgreementCategory.physicalGoods && funded.contains(a.status)) return 'delivery';
   return null;

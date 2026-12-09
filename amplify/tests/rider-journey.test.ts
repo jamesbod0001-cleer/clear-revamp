@@ -121,3 +121,16 @@ test('the rider’s wait wording is plain: no “secured held safely” before t
   assert.equal(r, 'Wait: your delivery fee hasn’t been paid yet. Don’t pick up.');
   assert.equal(db.table('Shipment').get('s')!.status, 'BOOKED');
 });
+
+test('rider chat: a wrong seller’s code on the way back is refused, never reported as “returned”', async () => {
+  // Found by driving the WhatsApp chat against the real backend: a wrong code was answered “Parcel returned”.
+  const { riderChatOp } = await import('../functions/shared/rider-chat-ops');
+  const db = returning();
+  const apply = (s: any, op: string, arg: string, source: string) => applyRiderOp(db.client(), s, op, arg, source, KEY);
+  const wrong = await riderChatOp(db.client(), { op: 'act', phone: RIDER, shipmentId: 's', action: 'returned', code: '1111' }, apply, KEY);
+  assert.equal(wrong.ok, false); assert.equal(wrong.wrongCode, true);
+  assert.equal(db.table('Shipment').get('s')!.status, 'RETURNING');
+  const right = await riderChatOp(db.client(), { op: 'act', phone: RIDER, shipmentId: 's', action: 'returned', code: '4829' }, apply, KEY);
+  assert.equal(right.ok, true);
+  assert.equal(db.table('Shipment').get('s')!.status, 'RETURNED');
+});

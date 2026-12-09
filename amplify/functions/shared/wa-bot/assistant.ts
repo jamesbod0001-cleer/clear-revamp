@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { WhatsAppImage, WhatsAppInteractive, WhatsAppOption } from '../termii-whatsapp';
-import { ACTION_TITLES, dealLine, dealSummary, naira, nextActions, roleOf, STATUS_WORDS, type DealAction } from './deals';
+import { ACTION_TITLES, dealLine, dealSummary, naira, nextActions, RECEIPT_STATUSES, roleOf, STATUS_WORDS, type DealAction } from './deals';
 import type { WaSession, WaStore } from './store';
 import { createStep, startCreate, type CreateDeps, type Step } from './create-flow';
 import { signupStep, signupWelcome, type SignupDeps } from './signup-flow';
@@ -53,6 +53,7 @@ const STAFF_WAIT_MS = 2 * 60 * 60 * 1000;
 const AGENT_WORDS = /^(agent|human|person|talk to (a )?(person|human|agent)|help me)[.! ]*$/i;
 const STOP_WORDS = /^(stop|unlink|disconnect|unsubscribe)[.! ]*$/i;
 const CODE = /\b([A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})?)\b/i;
+const DISCONNECTED = '*WhatsApp disconnected*\nThis number is no longer connected to your Cleer account, and we won’t send updates here.\n\nSend *hi* any time to connect again.';
 
 /** Plain-text form of a menu: used as the inbox record and for anyone who types a number instead of tapping. */
 export function menuText(m: WhatsAppInteractive) {
@@ -112,8 +113,7 @@ export class WhatsAppAssistant {
 
     if (STOP_WORDS.test(text) || m.choiceId === 'wa_unlink_yes') {
       if (link) await this.d.store.unlinkNumber(m.number);
-      out.push({ text: link ? '*WhatsApp disconnected*\nThis number is no longer connected to your Cleer account, and we won’t send updates here.\n\nSend *hi* any time to connect again.'
-        : 'This WhatsApp number isn’t connected to a Cleer account. Send *hi* to connect it.' });
+      out.push({ text: link ? DISCONNECTED : 'This WhatsApp number isn’t connected to a Cleer account. Send *hi* to connect it.' });
     } else if (AGENT_WORDS.test(text) || m.choiceId === 'wa_agent') {
       handoff = true;
       out.push({ text: '*A Cleer team member will reply here*\nTell us what you need help with, and include the deal code if you have one.' });
@@ -283,7 +283,7 @@ export class WhatsAppAssistant {
           pay: a => a.status === 'AWAITING_FUNDING' && roleOf(a, userId) === 'buyer',
           release: a => a.status === 'READY_FOR_RELEASE' && roleOf(a, userId) === 'buyer',
           problem: a => ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status),
-          receipt: a => ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'RELEASED'].includes(a.status),
+          receipt: a => RECEIPT_STATUSES.has(a.status),
         };
         const all = await this.d.deals(userId);
         const list = kind === 'wa_pick' && want[arg] ? all.filter(want[arg]) : all;
@@ -311,7 +311,9 @@ export class WhatsAppAssistant {
       case 'wa_act': {
         const deal = await this.ownDeal(id, userId);
         const action = arg as DealAction;
-        if (!deal || !nextActions(deal, roleOf(deal, userId)!).includes(action)) {
+        // A receipt is offered (More → Receipts) for every paid deal, not only where the deal card shows the button.
+        const allowed = deal && (nextActions(deal, roleOf(deal, userId)!).includes(action) || (action === 'receipt' && RECEIPT_STATUSES.has(deal.status)));
+        if (!deal || !allowed) {
           out.push({ text: deal ? `That isn’t available any more. The deal is now: ${STATUS_WORDS[deal.status] ?? deal.status}.` : 'I couldn’t find that deal on your account.' });
           show(this.menu('')); break;
         }
@@ -349,6 +351,11 @@ export class WhatsAppAssistant {
         else { out.push({ text: 'That isn’t available any more.' }); show(this.menu('')); }
         break;
       }
+      // "Disconnect" picked by typing its number (a tap is handled before this, with STOP).
+      case 'wa_unlink_yes':
+        await this.d.store.unlinkNumber(m.number);
+        out.push({ text: DISCONNECTED });
+        break;
       case 'wa_unlink':
         show({ kind: 'buttons', header: HEADER, body: '*Disconnect WhatsApp?*\nYou’ll stop getting deal updates on this number.', options: [{ id: 'wa_unlink_yes', title: 'Disconnect' }, { id: 'wa_menu', title: 'Keep connected' }] });
         break;

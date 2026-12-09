@@ -79,6 +79,11 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
     case '5': {
       // At the buyer's gate or door: the buyer is alerted in the app and by text, so a gate man or a phone on silent
       // doesn't leave the rider waiting.
+      // Straight from pickup to the gate (no "on the way" tap): the parcel is out for delivery first, in one step.
+      if (['PICKED_UP', 'IN_TRANSIT'].includes(s.status)) {
+        await moveRiderShipment(client, s, 'OUT_FOR_DELIVERY');
+        await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor });
+      }
       await appendDeliveryEvent(client, s, { type: 'AT_DOOR', source, actorId: actor });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is at the gate', `${s.riderName ?? 'Your rider'} is outside. Check the item before you give your code.`, s.agreementId);
       const { data: b } = await client.models.User.get({ id: s.buyerId });

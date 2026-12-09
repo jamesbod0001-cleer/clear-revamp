@@ -62,7 +62,8 @@ export async function riderChatOp(client: any, req: RiderChatRequest, apply: (s:
           const { data: row } = await client.models.HandoverCode.get({ id: s.id });
           return { ...r, ok: false, wrongCode: true, triesLeft: Math.max(0, MAX_CODE_ATTEMPTS - (row?.attempts ?? 0)) };
         }
-        if (req.action === 'pickup' && /doesn’t match/.test(String(r.message))) return { ...r, ok: false, wrongCode: true };
+        // A wrong seller's code, at pickup or when bringing the parcel back, changes nothing: the chat must not say it worked.
+        if ((req.action === 'pickup' || req.action === 'returned') && /doesn’t match/.test(String(r.message))) return { ...r, ok: false, wrongCode: true };
         return r;
       } catch (e) { return { ok: false, message: riderMessage(e) }; }
     }

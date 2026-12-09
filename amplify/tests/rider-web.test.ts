@@ -208,7 +208,7 @@ test('rider page: the bank page from WhatsApp shows the job, the account name fi
   const script = html.slice(html.indexOf('>', html.indexOf('<script')) + 1, html.indexOf('</script>'));
   assert.match(script, /bankShow:'We show you the account name before any money moves\. Check that it is yours\.'/);
   // "Sent" only once the fee is actually being paid out; otherwise the rider is told when it will be.
-  assert.match(script, /t\(paying\?'sentWay':'bankSaved'/);
+  assert.match(script, /t\(paying\?'sentWay':done\?'bankSoon':'bankSaved'/);
   // No help or chat text asks for a PIN, password or money.
   assert.doesNotMatch(html, /enter your PIN|send (us )?money|pay to (accept|take)/i);
 });
@@ -342,4 +342,39 @@ test('the rider page has "Not for me", shows the account name before saving a ba
   assert.match(body, /post\('bankName'/);
   assert.match(body, /https:\/\/wa.me\//);
   assert.match(body, /view=bank/);
+});
+
+// Found by tapping through the real page in a browser engine against the real backend (9 Dec 2026).
+test('rider page: “I’m at the gate” straight after pickup is one tap that is never dropped', async () => {
+  const picked = { ref: 'ABC123', status: 'PICKED_UP', canAct: true, accepted: true, arrived: true, atDoor: false, payment: null, pickup: { name: 'Adaeze' }, buyer: { name: 'Tunde' } };
+  const page = loadRiderPage(body => body.action === 'get' ? picked : { ok: true, message: 'The buyer has been told you are at the gate.' });
+  await page.settle();
+  await page.elements.get('atGate').onclick();
+  await page.settle();
+  // It used to send "on the way" first; the refresh that followed made the page busy and the gate tap was lost.
+  assert.deepEqual(page.sent.filter(b => b.action !== 'get').map(b => b.action), ['atGate']);
+});
+
+test('rider page: after “Not for me” the rider sees “Job passed on”, not a link error from a refresh', async () => {
+  const fresh = { ref: 'ABC123', status: 'BOOKED', canAct: true, canPass: true, accepted: false, payment: null, pickup: { name: 'Adaeze' } };
+  const page = loadRiderPage(body => body.action === 'get' ? fresh : { ok: true, closed: true, message: 'Job passed on. Thank you.' });
+  await page.settle();
+  const before = page.sent.length;
+  await page.elements.get('passJob').onclick();
+  await page.settle();
+  assert.deepEqual(page.sent.slice(before).map(b => b.action), ['decline'], 'no refresh of a link that is now closed');
+  assert.equal(page.elements.get('message').textContent, 'Job passed on · thank you');
+  assert.equal(page.elements.get('job').hidden, true);
+});
+
+test('rider page: after delivery the fee line is just the amount, and adding the bank says when it is paid', async () => {
+  const delivered = { ref: 'ABC123', status: 'DELIVERED', canAct: false, done: true, step: 3, accepted: true, pickup: { name: 'Adaeze' },
+    payment: { amount: 1500, currency: 'NGN', status: 'FUNDED', accepted: true, needsIdentity: false, needsBank: true, bankDue: true, bankLast4: null } };
+  const page = loadRiderPage(body => body.action === 'get' ? delivered : body.action === 'banks' ? { banks: [{ code: '058', name: 'GTBank' }] } : body.action === 'bankName' ? { accountName: 'MUSA IBRAHIM' } : { ok: true, message: 'Bank added.' });
+  await page.settle();
+  assert.equal(page.elements.get('payStatus').textContent, '₦1,500', 'no second “Delivered. Add your bank” under the heading that says it');
+  page.elements.get('bank').value = '058'; page.elements.get('account').value = '0123456789';
+  await page.elements.get('account').oninput(); await page.settle();
+  await page.elements.get('payee').onclick(); await page.settle();
+  assert.equal(page.elements.get('message').textContent, 'Bank added. Your ₦1,500 is sent to it within a day.');
 });
