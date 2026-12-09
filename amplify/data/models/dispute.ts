@@ -25,6 +25,8 @@ export const Dispute = a.model({
   splitPercentToSeller: a.integer(),
   // The seller agreed to refund after the item was sent: the buyer sends it back first, and staff arrange the return.
   awaitingReturn: a.boolean(),
+  returnPayer: a.string(),          // SELLER | BUYER: who pays the return courier (shared/returns.ts)
+  returnBookRequestedAt: a.datetime(),
   decisionNote: a.string(),
   decidedById: a.id(),
   decidedAt: a.datetime(),

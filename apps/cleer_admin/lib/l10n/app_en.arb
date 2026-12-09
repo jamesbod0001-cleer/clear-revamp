@@ -1146,5 +1146,7 @@
   "copyLink": "Copy link",
   "linkCopied": "Link copied.",
   "closeCourierBookingExplained": "Do this after you have cancelled it with the courier. Did the courier give back the full price?\n\nYes: the delivery money is held again for another way to deliver.\nNo: the courier cost stays paid by whoever paid it. Cleer pays nothing either way.",
-  "extraPermissionsExplained": "A role already comes with its own permissions. Tap one here to give it on top of the role, tap it again to take it away, and once more to let it follow the role again. A tick means given, a crossed circle means taken away, no mark means it follows the role. Each change needs a second admin."
+  "extraPermissionsExplained": "A role already comes with its own permissions. Tap one here to give it on top of the role, tap it again to take it away, and once more to let it follow the role again. A tick means given, a crossed circle means taken away, no mark means it follows the role. Each change needs a second admin.",
+  "parcelLostByCourier": "Parcel lost by the courier",
+  "parcelLostRefundHint": "The buyer gets the held money back, less the payment fee (and the delivery fee unless the courier refunded it). Claim the item’s value from the courier’s cover for the seller."
 }

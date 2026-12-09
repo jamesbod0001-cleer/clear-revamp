@@ -6,6 +6,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/scan-chat-message';
 import type { Schema } from '../../data/resource';
 import { CHAT_WARNINGS, scanChatMessage } from '../shared/chat-scan';
+import { dropBlockedMessage } from '../shared/blocks';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -16,6 +17,7 @@ export const handler: DynamoDBStreamHandler = async (event) => {
   for (const rec of event.Records) {
     if (rec.eventName !== 'INSERT') continue;
     const m = unmarshall(rec.dynamodb?.NewImage as any);
+    if (await dropBlockedMessage(client, m as any).catch(() => false)) continue;
     if (m.kind !== 'TEXT' || !m.body) continue;
     const hit = scanChatMessage(String(m.body));
     if (!hit) continue;

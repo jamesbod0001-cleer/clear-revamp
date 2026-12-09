@@ -12,7 +12,7 @@ The design is the canvas “Cleer app flows” (291 screens, nine journey pages)
 
 A status recorded by a person is never lowered by the script; it can only be raised. What the script cannot see is layout, spacing, colour and behaviour: those are checked when a page is rebuilt to its board, and the entries under Done say which pages have been. A board made of sample messages (a chat, a set of texts) measures low even when the feature exists. The sentences each board is missing are listed in `docs/DESIGN-AUDIT.md`. To run it again: `python3 scripts/design-audit.py <folder of the design's boards> --write`.
 
-By that count: 166 screens are in code, 112 partly, 13 new.
+By that count: 172 screens are in code, 107 partly, 12 new.
 
 ## Phases
 
@@ -29,6 +29,13 @@ By that count: 166 screens are in code, 112 partly, 13 new.
 
 ## Done
 
+- **Owner decisions, 9 Dec 2026**:
+  - *Fee*: the Cleer fee is 2% of everything the buyer pays, delivery included. The Nearby board now shows ₦1,690 and ₦86,190.
+  - *Report and block*: a person can block someone from a deal chat (with a report to staff), see and unblock them under Profile → Blocked people. While either has blocked the other: no new deal (shop, payment link, deal link), and chat messages between them are removed as they arrive. Paid deals carry on.
+  - *Complaint* (Nigerian practice: CBN wants a tracking number at once and resolution within two weeks; fintechs reply within a day): the number goes by text and email straight away, whatever the notification choices; a person replies within 1 working day; resolved within 14 days; past that, or if they disagree, we tell them how to take it to the FCCPC or the CBN. Staff cases carry the reply-by and resolve-by times.
+  - *Lost parcel*: no scan for 48 hours, Cleer chases; the courier then has 72 hours. Still nothing: staff declare it lost (high case), the buyer is refunded from the held money (the payment fee is kept, as on every refund; the delivery fee comes back if the courier refunds it), and Cleer claims the item's value from the courier's cover for the seller. Cleer pays neither. New refund reason "Parcel lost by the courier".
+  - *Returns*: the seller pays the return courier for a wrong or faulty item, before it is booked; if not paid within 48 hours the buyer keeps the item and is refunded. The buyer pays when they asked to cancel (from their refund). The buyer can "Book the return" or tell the seller "Adaeze said I can keep it"; the seller can confirm "It's back with me" or "Let Tunde keep it", and the refund goes out.
+  - *Held safely* stays the wording. *Nearby-Service* keeps "held until the work is done".
 - **Notifications and the public seller page**:
   - *Back-4-Notifications*: "Your rider is 5 minutes away. Have your delivery code ready. Check the item before you share it." is sent once per delivery, when the rider's shared location after pickup is within the distance covered in `riderNearMinutes` (5) at `riderCitySpeedKmh` (20), and not yet at the door. The payout notice says what the money was for: "₦22,500 sent to your bank account for Cake deposit." The rules (what happened, the amount, what next; no "we miss you"; no hidden amount) were already in notification-copy.ts. Not built: the fitting reminder and "2 more deals to Gold" (no scheduled reminders for appointments; the level nudge waits for the Back-5 decision).
   - *Trust-Public*: the seller page shows "Bank in Bimbo's name" when the account payouts go to carries the seller's verified name (only yes or no is shared), "Business registered", "Orders done", "Reviews come only from people who paid Bimbo through Cleer.", "Pay Bimbo safely", and "Report this page" (anyone can report; one case for staff per page, person and reason; nothing changes on the page until staff have looked).
@@ -215,7 +222,7 @@ By that count: 166 screens are in code, 112 partly, 13 new.
 
 ### 2 · Buyer journey
 
-60 in code, 22 partly, 1 new.
+62 in code, 20 partly, 1 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
@@ -287,11 +294,11 @@ By that count: 166 screens are in code, 112 partly, 13 new.
 | Edge-Cancel-Asked | They want to cancel (seller) | Partly in code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
 | Edge-Cancel-Check | Cancellation being checked | Partly in code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
 | Edge-Refund | Refund on its way | In code | `statements/statement_screens.dart` |
-| Edge-Del-Return | Refund needs the item back | Partly in code | `disputes/widgets/dispute_money_card.dart` |
+| Edge-Del-Return | Refund needs the item back | In code | `disputes/widgets/dispute_money_card.dart` |
 | Dispute-1-Raise | Raise Dispute | In code | `disputes/widgets/dispute_screen.dart` |
 | Dispute-2-Review | Dispute in review | Partly in code | `disputes/widgets/dispute_screen.dart` |
 | Edge-Dispute-Decided | Dispute decided (split) | In code | `disputes/widgets/dispute_money_card.dart` |
-| Complaint | Make a complaint | Partly in code | `trust/complaint_screen.dart` |
+| Complaint | Make a complaint | In code | `trust/complaint_screen.dart` |
 | Verify-Link | Scam Shield | In code | `security/verify_link/verify_link_screen.dart` |
 | Scam-Check | Scam Shield results | In code | `security/verify_link/verify_link_screen.dart` |
 | Scam-Fake-Staff | Scam · fake Cleer staff | Partly in code | `chat/widgets/agreement_chat_screen.dart` |
@@ -421,28 +428,28 @@ By that count: 166 screens are in code, 112 partly, 13 new.
 
 ### 6 · Rider journey
 
-0 in code, 17 partly, 1 new.
+4 in code, 14 partly, 0 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
 | Rider-Texts | Texts the rider gets | Partly in code | `amplify/functions/shared/rider-texts.ts` |
-| Rider-Intro | Rider · how it works | Partly in code | `amplify/functions/shared/rider-web.ts` |
+| Rider-Intro | Rider · how it works | In code | `amplify/functions/shared/rider-web.ts` |
 | Rider-Job | Rider · new job | Partly in code | `amplify/functions/shared/rider-web.ts` |
-| Rider-Wait | Rider · wait for the fee | New | — |
+| Rider-Wait | Rider · wait for the fee | In code | `amplify/functions/shared/rider-web.ts` |
 | Rider-Pickup | Rider · go to pickup | Partly in code | — |
-| Rider-Code | Rider · pickup code | Partly in code | — |
+| Rider-Code | Rider · pickup code | Partly in code | `amplify/functions/shared/rider-web.ts` |
 | Rider-Deliver | Rider · delivering | Partly in code | `amplify/functions/shared/rider-web.ts` |
-| Rider-Door | Rider · get the buyer’s code | Partly in code | `amplify/functions/shared/rider-web.ts` |
+| Rider-Door | Rider · get the buyer’s code | In code | `amplify/functions/shared/rider-web.ts` |
 | Rider-Paid | Rider · delivered, get paid | Partly in code | — |
-| Rider-Bank | Rider · add bank to get paid | Partly in code | — |
-| Rider-Problem | Rider · couldn’t deliver | Partly in code | `amplify/functions/shared/rider-web.ts` |
+| Rider-Bank | Rider · add bank to get paid | Partly in code | `amplify/functions/shared/rider-web.ts` |
+| Rider-Problem | Rider · couldn’t deliver | In code | `amplify/functions/shared/rider-web.ts` |
 | Rider-USSD | Rider · basic phone (USSD and call) | Partly in code | — |
 | RWA-Language | Rider on WhatsApp · language | Partly in code | `amplify/functions/shared/wa-bot/rider-chat.ts` |
 | RWA-Job | Rider on WhatsApp · job and fee | Partly in code | — |
 | RWA-Pickup | Rider on WhatsApp · pickup code | Partly in code | — |
 | RWA-Door | Rider on WhatsApp · buyer’s code | Partly in code | — |
 | RWA-Paid | Rider on WhatsApp · paid, next job | Partly in code | — |
-| RWA-Problem | Rider on WhatsApp · couldn’t deliver | Partly in code | — |
+| RWA-Problem | Rider on WhatsApp · couldn’t deliver | Partly in code | `amplify/functions/shared/wa-bot/rider-chat.ts` |
 
 ### 7 · Cleer on WhatsApp
 

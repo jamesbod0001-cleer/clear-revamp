@@ -1,3 +1,4 @@
+import { assertNotBlocked } from '../shared/blocks';
 import { RULES, payoutSendCost } from '../shared/rules';
 import { plainMoney } from '../shared/currency.utils';
 import { shownRating } from '../shared/rating-summary';
@@ -40,7 +41,7 @@ import { nameMatchScore, NAME_MATCH_AUTO } from '../shared/name-match';
 import { bankNameToCheck } from '../shared/payout-name';
 import { computeTrust, refreshTrust } from '../shared/trust';
 import { createActivityRecord } from '../shared/activity.utils';
-import { fileComplaint, readComplaint } from '../shared/complaint';
+import { complaintNotice, fileComplaint, readComplaint } from '../shared/complaint';
 import { v6Action } from './v6-actions';
 import { PAY_CODE_ACTIONS, payCodeAction, startPayCode } from '../shared/pay-code-actions';
 import { SELLER_CASH_ACTIONS, sellerCashAction } from '../shared/seller-cash-actions';
@@ -397,6 +398,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       };
       const existing = await existingRetainer();
       if (existing) return out({ id: existing.id });
+      await assertNotBlocked(client, sub, l!.ownerId);
       const dest = await sellerPayoutDestination(client, l!.ownerId);
       if (!dest) fail('SELLER_NO_PAYOUT', 'The seller hasn’t set up payouts yet.');
       // A courier price the buyer chose goes on in this same write. If it has expired, no deal is made.
@@ -582,7 +584,8 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       let input;
       try { input = readComplaint(p); } catch (e) { fail(String((e as Error).message), 'Choose what it is about and tell us what happened.'); }
       const filed = await fileComplaint(client, sub, input!);
-      await createActivityRecord(client, sub, 'AGREEMENT', 'Complaint received', `Your complaint number is ${filed.reference}. A person at Cleer will reply in your support chat.`, filed.agreementId ?? undefined).catch(() => undefined);
+      const notice = complaintNotice(filed.reference);
+      await createActivityRecord(client, sub, 'AGREEMENT', notice.heading, notice.text, filed.agreementId ?? undefined, undefined, undefined, notice.id).catch(() => undefined);
       return out({ reference: filed.reference });
     }
     case 'paymentIssue': {

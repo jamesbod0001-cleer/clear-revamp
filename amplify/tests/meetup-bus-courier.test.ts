@@ -72,3 +72,24 @@ test('the buyer can decline an extra courier cost, and the seller is told', asyn
   assert.notEqual(db.table('Agreement').get('t')!.status, 'AWAITING_FUNDING');
   assert.ok(db.rows('Activity').some((x: any) => x.userId === 'seller' && x.heading === 'The buyer declined the extra cost'));
 });
+
+test('Edge-Del-Lost: a quiet courier is chased, then after its 72 hours the parcel is declared lost for staff, once', async () => {
+  const H = 3600_000, now = Date.now();
+  const lastScan = now - 49 * H;
+  db.seed('Shipment', { id: 'q', agreementId: 'a', method: 'COURIER', provider: 'fez', providerRef: 'FZ2', status: 'IN_TRANSIT', createdAt: new Date(now - 80 * H).toISOString(), participants: ['buyer', 'seller'] });
+  db.seed('DeliveryEvent', { id: 'e1', shipmentId: 'q', type: 'IN_TRANSIT', occurredAt: new Date(lastScan).toISOString() });
+  db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'IN_PROGRESS', activeShipmentId: 'q' });
+  await watchDeliveries(db.client(), [db.table('Agreement').get('a')], now);
+  assert.equal(db.rows('ExceptionCase').filter((x: any) => x.kind === 'COURIER_LOST').length, 1, 'chased');
+  assert.ok(!db.rows('Activity').some((x: any) => /couldn’t find/.test(x.heading)), 'not lost yet');
+  // 72 hours after it went quiet, still no scan.
+  const later = lastScan + 48 * H + 72 * H + H;
+  await watchDeliveries(db.client(), [db.table('Agreement').get('a')], later);
+  await watchDeliveries(db.client(), [db.table('Agreement').get('a')], later);
+  const lost = db.rows('ExceptionCase').filter((x: any) => x.kind === 'COURIER_LOST' && x.severity === 'HIGH');
+  assert.equal(lost.length, 1);
+  assert.match(lost[0].suggestedAction, /Parcel lost by the courier/);
+  assert.equal(db.rows('Activity').filter((x: any) => x.heading === 'The courier couldn’t find your parcel' && x.userId === 'buyer').length, 1);
+  assert.equal(db.rows('Activity').filter((x: any) => x.heading === 'The courier couldn’t find the parcel' && x.userId === 'seller').length, 1);
+  assert.equal(db.table('Agreement').get('a')!.status, 'IN_PROGRESS', 'no money moves until staff decide');
+});

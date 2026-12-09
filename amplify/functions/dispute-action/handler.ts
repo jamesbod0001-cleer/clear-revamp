@@ -14,6 +14,8 @@ import { moveAgreement } from '../shared/agreement-state';
 import { payoutStarted, releasePauseOpen } from '../shared/release-pause';
 import { updateAgreementIf } from '../shared/conditional-update';
 import { moveAfterDispute, restoredDisputeHold } from '../shared/dispute-holds';
+import { returnCaseAction, returnPayer } from '../shared/returns';
+import { RULES } from '../shared/rules';
 import { agreedCancelReason, needsCancelReview, sendAgreedCancelToReview, closeAgreedCancelReview, CANCEL_NOT_ANSWERED, isShipped } from '../shared/cancel';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -163,10 +165,11 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
         // Once the item was sent, a refund needs the item back first: staff decide and arrange the return, so the buyer
         // can't end up with both the item and the money (and the courier cost isn't left on Cleer).
         if (decision === 'REFUND_BUYER' && await itemWasSent(client, a)) {
-          await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', awaitingReturn: true, lastUpdatedBy: sub } as any);
+          const payer = returnPayer(a as any, agreedCancel);
+          await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', awaitingReturn: true, returnPayer: payer, lastUpdatedBy: sub } as any);
           await client.models.ExceptionCase.create({ kind: 'RETURN_REVIEW', severity: (a as any).amount >= 500_000 ? 'HIGH' : 'MEDIUM', status: 'OPEN', agreementId: a!.id, userId: d.raisedById,
-            summary: `Seller agreed to refund after the item was sent · dispute ${d.id}`,
-            suggestedAction: 'Arrange the item’s return (or confirm the buyer keeps it), take any courier cost from the held money, then decide the dispute', createdAt: now });
+            summary: `Seller agreed to refund after the item was sent · dispute ${d.id} · return courier paid by the ${payer.toLowerCase()}`,
+            suggestedAction: returnCaseAction(payer, RULES.returns.sellerPayMs / 3_600_000), createdAt: now });
           return JSON.stringify({ ok: true, outcome: 'REVIEW' });
         }
         const cancelReason = agreedCancel ? agreedCancelReason(a) : 'DISPUTE_BUYER';
@@ -177,6 +180,41 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
         await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', lastUpdatedBy: sub });
       }
       return JSON.stringify({ ok: true });
+    }
+    // Edge-Del-Return "Book the return": the buyer asks Cleer to book the courier back to the seller. Staff book it
+    // once the side who pays has paid (shared/returns.ts); the money stays held until the item is back.
+    case 'bookReturn': {
+      if (side !== 'BUYER' || !(d as any).awaitingReturn) fail('NOT_AVAILABLE', 'There is no return to book on this case.');
+      if ((d as any).returnBookRequestedAt) return JSON.stringify({ ok: true, requested: true });
+      const payer = ((d as any).returnPayer === 'BUYER' ? 'BUYER' : 'SELLER') as 'BUYER' | 'SELLER';
+      await client.models.Dispute.update({ id: d.id, returnBookRequestedAt: now, lastUpdatedBy: sub } as any);
+      await client.models.ExceptionCase.create({ kind: 'RETURN_REVIEW', severity: 'HIGH', status: 'OPEN', agreementId: a!.id, userId: sub,
+        summary: `Buyer asked Cleer to book the return · dispute ${d.id} · paid by the ${payer.toLowerCase()}`,
+        suggestedAction: `Book the courier from the buyer to the seller. ${returnCaseAction(payer, RULES.returns.sellerPayMs / 3_600_000)}`, createdAt: now });
+      if (payer === 'SELLER' && a!.recipientId) await createActivityRecord(client, a!.recipientId, 'DISPUTE', 'Pay for the return courier',
+        `The item is coming back to you. You pay the courier for a wrong or faulty item: Cleer will send you the amount. If it isn’t paid within ${RULES.returns.sellerPayMs / 3_600_000} hours, the buyer keeps the item and is refunded.`, a!.id);
+      return JSON.stringify({ ok: true, requested: true });
+    }
+    // "Adaeze said I can keep it": the buyer tells the seller, who confirms with letKeep. Nothing moves on the buyer's word.
+    case 'askKeep': {
+      if (side !== 'BUYER' || !(d as any).awaitingReturn) fail('NOT_AVAILABLE');
+      if (a!.recipientId) await createActivityRecord(client, a!.recipientId, 'DISPUTE', 'Can the buyer keep the item?',
+        'The buyer says you told them to keep it. If you did, open the case and tap “Let them keep it”: they are refunded and nothing is sent back.', a!.id);
+      return JSON.stringify({ ok: true });
+    }
+    // The seller lets the buyer keep the item (no return), or confirms it is back with them: the refund goes out now,
+    // less any return courier charge put on the buyer.
+    case 'itemBack':
+    case 'letKeep': {
+      if (side !== 'SELLER' || !(d as any).awaitingReturn) fail('NOT_AVAILABLE', 'There is no return waiting on this case.');
+      requireActiveCase(a, d);
+      const agreedCancel = d.reason === CANCEL_NOT_ANSWERED;
+      const cancelReason = agreedCancel ? agreedCancelReason(a) : 'DISPUTE_BUYER';
+      if (!(await moveAfterDispute(client, a!, 'CANCELLED', { ...restoredDisputeHold(a, d), activeDisputeId: null, pendingDispute: null, statusReason: 'DISPUTE:REFUND_BUYER', cancelReason, cancelledAt: now, releaseEligibleAt: now }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+      await client.models.Dispute.update({ id: d.id, status: 'RESOLVED', stage: 'DECIDED', decision: 'REFUND_BUYER', awaitingReturn: false, decidedById: sub, decidedAt: now, decisionNote: action === 'letKeep' ? 'Seller let the buyer keep the item' : 'Seller confirmed the item is back', lastUpdatedBy: sub } as any);
+      if (a!.senderId) await createActivityRecord(client, a!.senderId, 'DISPUTE', action === 'letKeep' ? 'You can keep the item' : 'The seller has the item back',
+        action === 'letKeep' ? 'The seller let you keep it, so nothing goes back. Your refund is on its way.' : 'Your refund is on its way from the money Cleer was holding.', a!.id);
+      return JSON.stringify({ ok: true, outcome: 'REFUND_BUYER' });
     }
     case 'withdraw': {
       if (sub !== d.raisedById) fail('FORBIDDEN');

@@ -13,6 +13,7 @@ import { assertWithinLimit } from '../shared/limits';
 import { itemAmountOf } from '../shared/rules';
 import { PENDING_PAYOUT } from '../shared/cancel';
 import { holdForNewBank } from '../shared/new-bank-hold';
+import { blockedEitherWay } from '../shared/blocks';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -64,6 +65,8 @@ export const handler: Schema['joinAgreement']['functionHandler'] = async (event)
   };
 
   if (participants.includes(callerId!)) { await ensurePayoutDestinationUser(); return item!.id; } // idempotent
+  // Report and block: no new deal with someone either side has blocked.
+  if (await blockedEitherWay(client, callerId, item!.initiatorId)) err('BLOCKED', 'You can’t start a deal with this person on Cleer.');
 
   const log = (type: 'ACCEPTED' | 'BLOCKED_WRONG_NUMBER' | 'EXPIRED_ATTEMPT') =>
     client.models.LinkEvent.create({ agreementId: item!.id, type, actorId: callerId, participants, createdAt: new Date().toISOString() });

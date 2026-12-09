@@ -13013,26 +13013,26 @@
   "buyComplaintWhatHint": "Write it in your own words",
   "buyComplaintDeal": "Deal code (optional)",
   "buyComplaintStep1": "You get a complaint number",
-  "buyComplaintStep1Body": "On this screen and in your activity, straight away.",
+  "buyComplaintStep1Body": "By text and email, straight away.",
   "buyComplaintStep2": "A person at Cleer replies",
-  "buyComplaintStep2Body": "In your support chat. Not the staff member who made the first decision.",
+  "buyComplaintStep2Body": "Not the staff member who made the first decision.",
   "buyComplaintStep3": "Not satisfied?",
   "buyComplaintSend": "Send complaint",
   "buyComplaintSent": "Complaint sent",
-  "buyComplaintSentBody": "Your complaint number is {reference}. Keep it: a person at Cleer will reply in your support chat.",
+  "buyComplaintSentBody": "Your complaint number is {reference}. We've sent it to you by text and email. Keep it: a person at Cleer will reply in your support chat.",
   "buyComplaintOpenChat": "Open support chat",
   "buyComplaintTooShort": "Tell us a little more: at least 10 characters.",
   "buyLostBannerTitle": "No news from the courier",
   "buyLostBannerBody": "{courier} hasn’t scanned the parcel since {when}. Cleer is chasing them.",
-  "buyLostHeading": "The courier has gone quiet on your parcel",
-  "buyLostBodyBuyer": "{courier} hasn’t scanned it since {when}. You don’t need to do anything: your money stays held.",
-  "buyLostBodySeller": "{courier} hasn’t scanned the parcel since {when}. Cleer is checking with them.",
-  "buyLostStrip": "{amount} stays held. It isn’t released while the parcel is missing.",
+  "buyLostHeading": "The courier can’t find your parcel",
+  "buyLostBodyBuyer": "{courier} has not scanned it since {when}. You don’t need to do anything: your money is safe.",
+  "buyLostBodySeller": "{courier} has not scanned the parcel since {when}. Cleer is chasing them.",
+  "buyLostStrip": "{amount} stays held. It can’t be released for a lost parcel.",
   "buyLostStep1": "Cleer chases the courier",
-  "buyLostStep1Body": "You don’t have to.",
-  "buyLostStep2": "Found: delivery carries on",
-  "buyLostStep2Body": "The check time starts when it arrives.",
-  "buyLostStep3": "Not found: Cleer steps in",
+  "buyLostStep1Body": "We chase them, you don’t have to.",
+  "buyLostStep2": "Found: delivery continues",
+  "buyLostStep2Body": "Your check window starts again when it arrives.",
+  "buyLostStep3": "Not found: you’re refunded",
   "buyLostStep3Body": "Cleer checks the courier’s record and decides where the money goes. It stays held until then.",
   "buyLostMirror": "The courier hasn’t updated the tracking. Cleer is checking with them.",
   "buyLostLastScan": "Last scan",
@@ -14853,7 +14853,7 @@
   "sellPricedAfterLook": "I price the job after a look",
   "sellPricedAfterLookHelp": "The price you enter shows as “From”. Customers ask you for a quote instead of booking.",
   "scamFakeStaffTitle": "This is not Cleer",
-  "scamReportPerson": "Report to Cleer",
+  "scamReportPerson": "Report and block",
   "scamKeepHeld": "Keep my money held",
   "scamKeptHeld": "Your money stays held. Don’t release it until you have your item.",
   "scamOffTitle": "Paying outside Cleer isn’t protected",
@@ -14925,5 +14925,142 @@
   "storeReportOther": "Something else",
   "storeReportNoteHint": "Tell us more (optional)",
   "storeReportSend": "Send report",
-  "storeReportSent": "Report sent. Cleer will look at this page."
+  "storeReportSent": "Report sent. Cleer will look at this page.",
+  "blockedTitle": "Blocked people",
+  "blockedWhat": "People you block can't message you or start a new deal with you. Deals already paid carry on, and Cleer support can still help with them.",
+  "blockedNone": "You haven't blocked anyone.",
+  "blockedSomeone": "Someone",
+  "blockedSince": "Blocked {date}",
+  "@blockedSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "blockedUnblock": "Unblock",
+  "blockedUnblocked": "{name} is unblocked.",
+  "@blockedUnblocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileBlockedSub": "People who can't message you or deal with you",
+  "scamBlocked": "Reported and blocked. They can't message you or start a new deal with you. A person at Cleer will look at this chat.",
+  "buyComplaintReplyWithin": "A person replies within {days, plural, =1{1 working day} other{{days} working days}}",
+  "@buyComplaintReplyWithin": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "buyComplaintFurther": "We aim to resolve it within {days} days. If we can't, or you don't agree, we tell you how to take it further: to the FCCPC, or the Central Bank of Nigeria for a payment.",
+  "@buyComplaintFurther": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "parcelLostByCourier": "Parcel lost by the courier",
+  "buyLostFindWithin": "The courier has {hours} hours to find it",
+  "@buyLostFindWithin": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "buyLostRefundBuyer": "The item price comes back to you from the held money. The delivery fee comes back if the courier refunds it. The payment fee isn’t refunded.",
+  "buyLostPaidSeller": "The courier’s cover pays you. Cleer makes the claim for you.",
+  "buyLostMirrorBuyer": "Your money is safe. You’re refunded if it isn’t found.",
+  "buyLostMirrorSeller": "You’ll be paid by the courier’s cover if it isn’t found.",
+  "buyLostStep3Seller": "Not found: you’re still paid",
+  "buyReturnHeld": "{amount} stays held until the return is confirmed.",
+  "@buyReturnHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnSafely": "Return it safely",
+  "buyReturnBookStep": "Book the return in Cleer",
+  "buyReturnSellerPays": "{seller} pays the courier for a wrong or faulty item.",
+  "@buyReturnSellerPays": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnYouPay": "You pay the courier, because you asked to cancel. It comes out of your refund.",
+  "buyReturnSellerConfirms": "Seller confirms it’s back",
+  "buyReturnOrScan": "Or the courier’s delivery scan does it for them.",
+  "buyReturnSameDay": "Usually the same day.",
+  "buyReturnMirrorSeller": "{buyer} is returning the item. You don’t refund anything yourself: Cleer does it when it arrives.",
+  "@buyReturnMirrorSeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnBook": "Book the return",
+  "buyReturnBooked": "Cleer is booking the return. You’ll get the pickup time in your support chat.",
+  "buyReturnSaidKeep": "{seller} said I can keep it",
+  "@buyReturnSaidKeep": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnAskedKeep": "We’ve asked {seller} to confirm. Nothing changes until they do.",
+  "@buyReturnAskedKeep": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnSellerPayNote": "You pay the return courier for a wrong or faulty item. If it isn’t paid within {hours} hours, {buyer} keeps the item and is refunded.",
+  "@buyReturnSellerPayNote": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnBuyerPaysNote": "{buyer} pays the return courier, because they asked to cancel.",
+  "@buyReturnBuyerPaysNote": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnItsBack": "It’s back with me",
+  "buyReturnLetKeep": "Let {buyer} keep it",
+  "@buyReturnLetKeep": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnRefundSent": "Done. Cleer is refunding {buyer} from the held money.",
+  "@buyReturnRefundSent": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  }
 }
