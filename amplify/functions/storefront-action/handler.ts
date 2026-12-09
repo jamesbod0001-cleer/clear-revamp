@@ -1,3 +1,4 @@
+import { checkoutExtras, listingTerms, ownRiderFields } from '../shared/listing-terms';
 import { RULES } from '../shared/rules';
 import { cleanPickup } from '../shared/courier-quote';
 import { quoteCommitFields, storedPlace } from '../shared/delivery-commit';
@@ -250,8 +251,10 @@ export const handler = async (event: any) => {
       const kept = new Set((listing?.photos ?? []).map((x: any) => x?.key));
       await assertListingMedia(client, sub, Array.isArray(p.photos) ? p.photos.map((x: any) => x?.key).filter((k: unknown) => !kept.has(k)) : p.photos);
       const video = Object.hasOwn(p, 'videoKey') ? { videoKey: await checkListingVideo(client, sub, p.videoKey) } : {};
-      const fields = { title: p.title, description: p.description, price: p.price, category: p.category ?? 'physical_goods', photos: p.photos, deliveryMethods: p.deliveryMethods ?? ['COURIER', 'MEETUP'],
-        ...(Object.hasOwn(p, 'collection') ? { collection: label(p.collection) } : {}), ...(Object.hasOwn(p, 'tag') ? { tag: label(p.tag) } : {}), ...video, ...parcelFields(p) };
+      const methods: string[] = p.deliveryMethods ?? ['COURIER', 'MEETUP'];
+      const fields = { title: p.title, description: p.description, price: p.price, category: p.category ?? 'physical_goods', photos: p.photos, deliveryMethods: methods,
+        ...(Object.hasOwn(p, 'collection') ? { collection: label(p.collection) } : {}), ...(Object.hasOwn(p, 'tag') ? { tag: label(p.tag) } : {}), ...video, ...parcelFields(p),
+        ...listingTerms(p, p.category ?? 'physical_goods', methods, listing ?? {}) };
       if (listing) {
         const priceChanged = p.price !== listing.price;
         const categoryChanged = fields.category !== listing.category;
@@ -452,19 +455,21 @@ export const handler = async (event: any) => {
         if (batchDeadline < accepted.payBy) accepted.payBy = batchDeadline;
       }
       const code = crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase();
-      const itemNgn = Math.round(payPrice * quantity * 100) / 100;
+      // A service's call-out fee is paid with the job and held with it, like the price (shared/listing-terms.ts).
+      const extras = checkoutExtras(l, p);
+      const itemNgn = Math.round((payPrice * quantity + extras.callOut) * 100) / 100;
       // A courier price the buyer chose goes on in this same write. If it has expired, no deal is made.
       const courier = p.quoteToken == null ? {} : quoteCommitFields(env.HANDOVER_CODE_KEY, p.quoteToken, {
         contexts: [{ k: 'listing', id: l.id, n: quantity }], buyer: sub, seller: l.ownerId, pickup: storedPlace((s as any).pickupPlace), itemNgn,
         weightKg: Math.round(Number((l as any).weightKg) * quantity * 100) / 100,
       }).fields;
       const { data: a, errors } = await client.models.Agreement.create({
-        shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: itemNgn, ...courier, currency: 'NGN', disbursementType: 'ONE_TIME',
+        shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: itemNgn, ...courier, ...(extras.ownRider ? ownRiderFields(itemNgn, extras.ownRider, l.ownerId, now) : {}), currency: 'NGN', disbursementType: 'ONE_TIME',
         category: l.category,
         description: startsAt
           ? [`${l.title.slice(0, 120)} · ${new Date(startsAt).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' })} WAT`,
             l.description?.trim().slice(0, 320), noShowPercent ? bookingNoShowTerms : null, lateCancelAccepted ? bookingLateCancelTerms : null].filter(Boolean).join('\n')
-          : promo ? `${l.title} · ${promo.percent}% off with code ${promo.code}` : l.title,
+          : [promo ? `${l.title} · ${promo.percent}% off with code ${promo.code}` : l.title, extras.callOut > 0 ? `includes ₦${extras.callOut.toLocaleString('en-NG')} call-out` : null].filter(Boolean).join(' · '),
         participants: [sub, l.ownerId], initiatorId: sub, initiatorRole: 'SENDER',
         senderId: sub, recipientId: l.ownerId, recipientAccountNumber: dest!.accountNumber, recipientBankCode: dest!.bankCode,
         status: 'AWAITING_FUNDING', ...accepted, expectedReleaseDate: deliveryDate ?? undefined,

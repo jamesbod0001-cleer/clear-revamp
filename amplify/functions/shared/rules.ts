@@ -66,6 +66,11 @@ export const RULES = {
   // Made-to-order deposits and jobs in stages (shared/order-terms.ts). Mirror: CleerRules deposit*/event*/tailor*.
   orders: {
     listingMinPrice: 100,
+    // A shop's own delivery on a listing (Nearby: "Delivery · rider, today ₦2,500"): at most this much, the same cap
+    // delivery-action puts on a seller's own rider when no courier price is known. Delivered within this many days.
+    listingOwnDeliveryFeeMax: 5_000, listingOwnDeliveryDaysMax: 7,
+    // A service's call-out fee (Nearby-Service: "Call-out ₦0"), paid with the job and held with it.
+    listingCallOutFeeMax: 50_000,
     depositPercentMin: 10, depositPercentMax: 90,
     depositDefaultPercent: { cake: 50, photoVideo: 50, rentals: 50, other: 50, makeup: 30, entertainment: 30, hair: 20 } as Record<string, number>,
     depositStartDaysMax: 3, depositStartDaysMaxExcellent: 7, depositEarlyStartTrustMin: 85, depositReminderDaysBefore: 1,

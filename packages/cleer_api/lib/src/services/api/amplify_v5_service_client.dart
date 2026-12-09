@@ -14,13 +14,13 @@ const _shipmentFields =
 const _eventFields =
     'id shipmentId agreementId type source note mediaKeys lat lng occurredAt hash';
 const _chatFields =
-    'id agreementId senderId kind body photo { key width height } flagged createdAt participants';
+    'id agreementId senderId kind body photo { key width height } flagged flagReason aboutUserId createdAt participants';
 const _disputeFields =
     'createdAt id agreementId reason description status stage respondentId raisedById respondBy decision decisionNote isLateClaim splitPercentToSeller decidedAt awaitingReturn';
 const _storeFields =
     'id ownerId handle name bio city whatsapp instagram deliveryInfo returnsInfo hours createdAt status isRegisteredBusiness views courierReady offerPickup hideSoldOut';
 const _listingFields =
-    'id storefrontId ownerId title description price priceDropAmount priceDropEndsAt category collection tag photos { key } stock preOrderDeliveryDate bookingStartsAt deliveryMethods active soldCount videoKey boostedUntil bundleItems { listingId quantity } weightKg';
+    'id storefrontId ownerId title description price priceDropAmount priceDropEndsAt category collection tag photos { key } stock preOrderDeliveryDate bookingStartsAt deliveryMethods active soldCount videoKey boostedUntil bundleItems { listingId quantity } weightKg ownDeliveryFee ownDeliveryDays callOutFee partsIncluded priceKind';
 
 @Riverpod(keepAlive: true)
 AmplifyV5ServiceClient amplifyV5ServiceClient(Ref ref) =>

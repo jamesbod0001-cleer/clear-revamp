@@ -284,9 +284,17 @@ class StorefrontEligibility {
 }
 
 class StoreListing {
-  const StoreListing({required this.id, required this.title, required this.price, required this.category, this.description, this.preOrderDeliveryDate, this.bookingStartsAt, this.priceDropAmount, this.priceDropEndsAt, this.photoKeys = const [], this.stock, this.deliveryMethods = const [], this.active = true, this.soldCount = 0, this.collection, this.tag, this.bundleItems = const [], this.videoKey, this.boostedUntil, this.weightKg});
+  const StoreListing({required this.id, required this.title, required this.price, required this.category, this.description, this.preOrderDeliveryDate, this.bookingStartsAt, this.priceDropAmount, this.priceDropEndsAt, this.photoKeys = const [], this.stock, this.deliveryMethods = const [], this.active = true, this.soldCount = 0, this.collection, this.tag, this.bundleItems = const [], this.videoKey, this.boostedUntil, this.weightKg, this.ownDeliveryFee, this.ownDeliveryDays, this.callOutFee, this.partsIncluded, this.priceKind});
   /// Packed weight of one unit. Courier prices can be shown to buyers only when this is set.
   final double? weightKg;
+  /// The shop's own rider (storefront-action shared/listing-terms.ts): its fee, and 0 (today) to 7 days.
+  final double? ownDeliveryFee;
+  final int? ownDeliveryDays;
+  /// A service: call-out fee paid with the job, whether parts are in the price, and FIXED or QUOTE (priced after a look).
+  final double? callOutFee;
+  final bool? partsIncluded;
+  final String? priceKind;
+  bool get quoteOnly => priceKind == 'QUOTE';
   /// Paid boost end. Shown first in Find a product until then.
   final DateTime? boostedUntil;
   /// Short product video in the seller's shop folder.
@@ -314,6 +322,11 @@ class StoreListing {
       photoKeys: ((j['photos'] as List?) ?? []).map((p) => (p as Map)['key'] as String).toList(), stock: j['stock'], preOrderDeliveryDate: j['preOrderDeliveryDate'] as String?, bookingStartsAt: j['bookingStartsAt'] as String?, deliveryMethods: _sl(j['deliveryMethods']), active: j['active'] != false, soldCount: j['soldCount'] ?? 0, collection: j['collection'] as String?, tag: j['tag'] as String?,
       videoKey: j['videoKey'] as String?,
       weightKg: (j['weightKg'] as num?)?.toDouble(),
+      ownDeliveryFee: (j['ownDeliveryFee'] as num?)?.toDouble(),
+      ownDeliveryDays: (j['ownDeliveryDays'] as num?)?.toInt(),
+      callOutFee: (j['callOutFee'] as num?)?.toDouble(),
+      partsIncluded: j['partsIncluded'] as bool?,
+      priceKind: j['priceKind'] as String?,
       boostedUntil: DateTime.tryParse('${j['boostedUntil'] ?? ''}'),
       bundleItems: [for (final b in (j['bundleItems'] as List? ?? const [])) (listingId: '${(b as Map)['listingId']}', quantity: (b['quantity'] as num?)?.toInt() ?? 1)]);
 }
@@ -342,13 +355,17 @@ class Storefront {
 enum ChatKind { text, photo, system, warning }
 
 class ChatMessage {
-  const ChatMessage({required this.id, required this.senderId, required this.kind, required this.createdAt, this.body, this.photoKey, this.flagged = false});
+  const ChatMessage({required this.id, required this.senderId, required this.kind, required this.createdAt, this.body, this.photoKey, this.flagged = false, this.flagReason, this.aboutUserId});
   final String id, senderId;
   final ChatKind kind;
   final String? body, photoKey;
+
+  /// On a WARNING: what was caught (FAKE_STAFF, PAY_DIRECT, ACCOUNT_NUMBER…), and who sent the message it is about.
+  final String? flagReason, aboutUserId;
   final bool flagged;
   final DateTime createdAt;
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(id: j['id'], senderId: j['senderId'],
       kind: switch (j['kind']) { 'PHOTO' => ChatKind.photo, 'SYSTEM' => ChatKind.system, 'WARNING' => ChatKind.warning, _ => ChatKind.text },
-      body: j['body'], photoKey: (j['photo'] as Map?)?['key'], flagged: j['flagged'] == true, createdAt: _dt(j['createdAt']) ?? DateTime.now());
+      body: j['body'], photoKey: (j['photo'] as Map?)?['key'], flagged: j['flagged'] == true, flagReason: j['flagReason'] as String?, aboutUserId: j['aboutUserId'] as String?,
+      createdAt: _dt(j['createdAt']) ?? DateTime.now());
 }

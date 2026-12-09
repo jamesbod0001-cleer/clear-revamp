@@ -148,6 +148,11 @@ abstract final class CleerRules {
   // shared/order-terms.ts). The usual deposit for each kind of order is in [OrderKind]; the seller can change it.
   /// The lowest price a shop listing (a service on a price list included) can have, in naira. Mirrors RULES.orders.listingMinPrice.
   static const double listingMinPrice = 100;
+  /// A shop's own delivery fee on a listing, at most (RULES.orders.listingOwnDeliveryFeeMax), and how many days ahead.
+  static const double listingOwnDeliveryFeeMax = 5000;
+  static const int listingOwnDeliveryDaysMax = 7;
+  /// A service's call-out fee, at most (RULES.orders.listingCallOutFeeMax).
+  static const double listingCallOutFeeMax = 50000;
   static const List<int> depositPercentChoices = [30, 50, 70];
   /// The usual deposit by kind of order (config/order_terms.dart OrderKind). Kinds paid in parts are not listed.
   static const Map<String, int> depositDefaultPercent = {

@@ -88,6 +88,7 @@ class FindCostRows extends StatelessWidget {
     final c = cost;
     final service = c.delivery == FindDelivery.service;
     final (deliveryLabel, deliveryValue) = switch (c.delivery) {
+      FindDelivery.ownRider => (findRiderLabel(c.deliveryDays), naira(c.deliveryFee)),
       FindDelivery.courier => (tr.buy2DeliveryCourier, tr.buy2DeliveryAtCheckout),
       FindDelivery.seller => (tr.buy2DeliverySeller, tr.buy2DeliveryAgree),
       FindDelivery.pickupOnly => (tr.buy2DeliveryPickup, naira(0)),
@@ -95,7 +96,8 @@ class FindCostRows extends StatelessWidget {
     };
     final extra = c.delivery == FindDelivery.courier || c.delivery == FindDelivery.seller;
     return Column(key: const ValueKey('find-cost'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      FlowRow(service ? tr.buy2CostFixedPrice : tr.buy2CostPrice, naira(c.price)),
+      FlowRow(service ? findServicePriceLabel(c) : tr.buy2CostPrice, naira(c.price)),
+      if (service) FlowRow(tr.buy2CostCallOut, naira(c.callOut)),
       if (deliveryLabel.isNotEmpty) FlowRow(deliveryLabel, deliveryValue),
       FlowRow(tr.buy2CostFee, naira(c.fee)),
       FlowRow(extra ? tr.buy2CostTotalBeforeDelivery : tr.buy2CostTotal, naira(c.total), strong: true),
@@ -103,8 +105,33 @@ class FindCostRows extends StatelessWidget {
   }
 }
 
+/// "Delivery · rider, today" for the shop's own rider.
+String findRiderLabel(int? days) => switch (days) {
+      0 || null => tr.buy2DeliveryRiderToday,
+      1 => tr.buy2DeliveryRiderTomorrow,
+      final d => tr.buy2DeliveryRiderDays(d),
+    };
+
+/// "Delivers today" on a result whose shop delivers with its own rider.
+String? findDeliversTag(FindCost c) => c.delivery != FindDelivery.ownRider
+    ? null
+    : switch (c.deliveryDays) {
+        0 || null => tr.buy2DeliversToday,
+        1 => tr.buy2DeliversTomorrow,
+        final d => tr.buy2DeliversInDays(d),
+      };
+
+/// "Fixed price · parts included" (Nearby-Service), or "Fixed price" when the provider didn't say.
+String findServicePriceLabel(FindCost c) => switch (c.partsIncluded) {
+      true => tr.buy2FixedPartsIncluded,
+      false => tr.buy2FixedLabourOnly,
+      null => tr.buy2CostFixedPrice,
+    };
+
 /// "₦89,710 total" under a result that isn't the top one.
-String findTotalLine(FindCost c) => c.delivery == FindDelivery.pickupOnly
+String findTotalLine(FindCost c) => c.estimate
+    ? tr.buy2FromEstimate(naira(c.price))
+    : c.delivery == FindDelivery.pickupOnly
     ? tr.buy2TotalNoDelivery(naira(c.total))
     : c.delivery == FindDelivery.courier || c.delivery == FindDelivery.seller
         ? tr.buy2TotalPlusDelivery(naira(c.total))
@@ -113,6 +140,7 @@ String findTotalLine(FindCost c) => c.delivery == FindDelivery.pickupOnly
 /// "Delivers · courier", "Pick up only" and so on, for the small line under a result.
 String? findDeliveryShort(FindDelivery d) => switch (d) {
       FindDelivery.courier => tr.buy2ShortCourier,
+      FindDelivery.ownRider => null,
       FindDelivery.seller => tr.buy2ShortSeller,
       FindDelivery.pickupOnly => tr.buy2ShortPickup,
       FindDelivery.service || FindDelivery.unknown => null,

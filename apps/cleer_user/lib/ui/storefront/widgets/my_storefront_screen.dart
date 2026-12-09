@@ -10,6 +10,7 @@ import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 
 import 'package:cleer/ui/ava/widgets/ava_draft_sheet.dart';
 import 'package:cleer_core/config/app_config.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -590,6 +591,17 @@ class ListingEditorSheet extends HookConsumerWidget {
     final booking = useState(bookingTime.value != null);
     final bookingEnabled = booking.value && category.value == 'service_work';
     final methods = useState<Set<String>>({...?listing?.deliveryMethods, if (listing == null) ...['COURIER', 'MEETUP']});
+    // Nearby and Nearby-Service: the shop's rider fee and day, and a service's call-out, parts and how it is priced.
+    final riderFee = useTextEditingController(text: listing?.ownDeliveryFee?.round().toString());
+    final riderDays = useState<int>(listing?.ownDeliveryDays ?? 0);
+    final callOut = useTextEditingController(text: listing?.callOutFee?.round().toString());
+    final parts = useState<bool>(listing?.partsIncluded ?? false);
+    final afterLook = useState<bool>(listing?.quoteOnly ?? false);
+    useListenable(riderFee); useListenable(callOut);
+    final riderFeeValue = double.tryParse(riderFee.text);
+    final callOutValue = double.tryParse(callOut.text);
+    final termsValid = (riderFeeValue == null || (riderFeeValue >= 0 && riderFeeValue <= CleerRules.listingOwnDeliveryFeeMax)) &&
+        (callOutValue == null || (callOutValue >= 0 && callOutValue <= CleerRules.listingCallOutFeeMax));
     final photos = useState<List<String>>(listing?.photoKeys ?? []);
     final video = useState<String?>(listing?.videoKey);
     final videoBusy = useState(false);
@@ -726,6 +738,41 @@ class ListingEditorSheet extends HookConsumerWidget {
         Gap(8),
         Wrap(spacing: 6, children: [for (final m in [('COURIER', tr.courier), ('RIDER', tr.rider), ('BUS', tr.bus), ('MEETUP', tr.meetup)])
           FilterChip(label: Text(m.$2), selected: methods.value.contains(m.$1), onSelected: (v) { final n = {...methods.value}; v ? n.add(m.$1) : n.remove(m.$1); methods.value = n; })]),
+        if (methods.value.contains('RIDER')) ...[
+          const Gap(8),
+          TextField(
+            key: const Key('listing-rider-fee'),
+            controller: riderFee,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+            decoration: InputDecoration(labelText: tr.sellRiderFeeLabel, helperText: tr.sellRiderFeeHelp(naira(CleerRules.listingOwnDeliveryFeeMax)), helperMaxLines: 2),
+          ),
+          const Gap(6),
+          Text(tr.sellRiderWhen, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
+          Wrap(spacing: 6, children: [
+            for (final d in const [0, 1, 2])
+              ChoiceChip(key: Key('listing-rider-days-$d'), label: Text(shopRiderWhen(d)), selected: riderDays.value == d, onSelected: (_) => riderDays.value = d),
+          ]),
+        ],
+      ],
+      if (category.value == 'service_work' && !bookingEnabled) ...[
+        const Gap(8),
+        TextField(
+          key: const Key('listing-call-out'),
+          controller: callOut,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+          decoration: InputDecoration(labelText: tr.sellCallOutLabel, helperText: tr.sellCallOutHelp, helperMaxLines: 2),
+        ),
+        SwitchListTile(key: const Key('listing-parts'), contentPadding: EdgeInsets.zero, title: Text(tr.sellPartsIncluded), value: parts.value, onChanged: busy.value ? null : (v) => parts.value = v),
+        SwitchListTile(
+          key: const Key('listing-after-look'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr.sellPricedAfterLook),
+          subtitle: Text(tr.sellPricedAfterLookHelp),
+          value: afterLook.value,
+          onChanged: busy.value ? null : (v) => afterLook.value = v,
+        ),
       ],
       const Gap(8),
       // Shop files live in storefronts/, which buyers can open even when signed out.
@@ -761,7 +808,7 @@ class ListingEditorSheet extends HookConsumerWidget {
       ),
       const Gap(12),
       SizedBox(width: double.infinity, child: FilledButton(
-        onPressed: title.text.trim().isNotEmpty && p >= 100 && !busy.value && canSavePreOrder && canSaveBooking ? () async {
+        onPressed: title.text.trim().isNotEmpty && p >= 100 && !busy.value && canSavePreOrder && canSaveBooking && termsValid ? () async {
           busy.value = true;
           final saved = await onSave({
             if (listing != null) 'id': listing!.id,
@@ -782,6 +829,15 @@ class ListingEditorSheet extends HookConsumerWidget {
               if (listing != null) 'expectedStock': listing!.stock,
             },
             'deliveryMethods': methods.value.toList(),
+            if (category.value == 'physical_goods' && methods.value.contains('RIDER')) ...{
+              'ownDeliveryFee': riderFeeValue,
+              'ownDeliveryDays': riderFeeValue == null ? null : riderDays.value,
+            } else ...{'ownDeliveryFee': null, 'ownDeliveryDays': null},
+            if (category.value == 'service_work' && !bookingEnabled) ...{
+              'callOutFee': callOutValue ?? 0,
+              'partsIncluded': parts.value,
+              'priceKind': afterLook.value ? 'QUOTE' : 'FIXED',
+            },
             if (category.value == 'physical_goods' && (double.tryParse(weightKg.text) != listing?.weightKg)) 'weightKg': double.tryParse(weightKg.text),
             'photos': [for (final k in photos.value) {'key': k}],
             if (video.value != listing?.videoKey) 'videoKey': video.value,

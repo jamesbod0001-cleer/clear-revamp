@@ -35,6 +35,12 @@ export async function reorderInfo(client: any, sub: string, p: any, now = Date.n
     category: listing.category === 'service_work' ? 'service_work' : 'physical_goods',
     delivery: Array.isArray(listing.deliveryMethods) ? DELIVERY_METHODS.filter(m => listing.deliveryMethods.includes(m)) : [],
     pickup: shop.offerPickup === true, courierReady: shop.courierReady === true,
+    // The same terms Find shows (shared/listing-terms.ts), so the total here is the one checkout charges.
+    ownDeliveryFee: listing.category !== 'service_work' && Array.isArray(listing.deliveryMethods) && listing.deliveryMethods.includes('RIDER') && Number.isFinite(listing.ownDeliveryFee) ? listing.ownDeliveryFee : null,
+    ownDeliveryDays: Number.isInteger(listing.ownDeliveryDays) ? listing.ownDeliveryDays : null,
+    callOutFee: listing.category === 'service_work' && Number.isFinite(listing.callOutFee) ? listing.callOutFee : null,
+    partsIncluded: listing.category === 'service_work' && typeof listing.partsIncluded === 'boolean' ? listing.partsIncluded : null,
+    priceKind: listing.category === 'service_work' && listing.priceKind === 'QUOTE' ? 'QUOTE' : null,
   };
 }
 

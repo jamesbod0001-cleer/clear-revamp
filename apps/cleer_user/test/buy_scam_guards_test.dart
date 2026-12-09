@@ -3,6 +3,10 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/payment_problems/payment_problem_screens.dart' show FakeAlertWarning;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:result_dart/result_dart.dart';
+import 'package:cleer_core/cleer_core.dart';
+import 'package:cleer_api/cleer_api.dart';
+import 'package:cleer/ui/chat/widgets/agreement_chat_screen.dart' show ScamWarningCard;
 
 import 'screenshots/harness.dart';
 
@@ -52,4 +56,48 @@ void main() {
     expect(find.text(tr.buyFakeAlertTitle), findsOneWidget);
     expect(find.textContaining(tr.buyFakeAlertNotProofBody, findRichText: true), findsOneWidget);
   });
+
+  test('phone and account numbers in the other person’s message are hidden', () {
+    expect(hideNumbers('Just transfer to my OPay 08123456789 directly'), 'Just transfer to my OPay [number hidden] directly');
+    expect(hideNumbers('Acct 0123 456 789 GTB'), 'Acct [number hidden] GTB');
+    expect(hideNumbers('Call +234 803 123 4567 when you reach'), 'Call [number hidden] when you reach');
+    expect(hideNumbers('I will bring 2 bags on the 12th'), 'I will bring 2 bags on the 12th');
+  });
+
+  testWidgets('a fake member of staff: the buyer can report them or keep the money held; the sender is offered nothing', (tester) async {
+    final kyc = _Kyc();
+    final warning = ChatMessage(id: 'w1', senderId: 'SYSTEM', kind: ChatKind.warning, createdAt: DateTime(2026, 12, 9, 10),
+        body: 'This is not Cleer. Real Cleer staff only reply in Help & support, never in a deal chat, and never ask for a release, PIN or code.',
+        flagReason: 'FAKE_STAFF', aboutUserId: 'adaeze');
+    await pumpScreen(tester, Scaffold(body: ScamWarningCard(message: warning, agreementId: 'a1', forMe: true)), overrides: [kycRepositoryProvider.overrideWithValue(kyc)]);
+    expect(find.text('This is not Cleer'), findsOneWidget);
+    expect(find.text('Real Cleer staff only reply in Help & support, never in a deal chat, and never ask for a release, PIN or code.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('scam-report')));
+    await tester.pumpAndSettle();
+    expect(kyc.asked, ['reportChat {agreementId: a1, reason: FAKE_STAFF}']);
+    expect(find.text('Thanks. A person at Cleer will look at this chat.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpScreen(tester, Scaffold(body: ScamWarningCard(message: warning, agreementId: 'a1', forMe: false)), overrides: [kycRepositoryProvider.overrideWithValue(kyc)]);
+    expect(find.byKey(const ValueKey('scam-report')), findsNothing, reason: 'the person the warning is about');
+  });
+
+  testWidgets('paying outside Cleer: the board’s words, and the buyer can report the seller', (tester) async {
+    final warning = ChatMessage(id: 'w2', senderId: 'SYSTEM', kind: ChatKind.warning, createdAt: DateTime(2026, 12, 9, 10), body: 'x', flagReason: 'PAY_DIRECT', aboutUserId: 'adaeze');
+    await pumpScreen(tester, Scaffold(body: ScamWarningCard(message: warning, agreementId: 'a1', forMe: true)), overrides: [kycRepositoryProvider.overrideWithValue(_Kyc())]);
+    expect(find.text('Paying outside Cleer isn’t protected'), findsOneWidget);
+    expect(find.text('Only money paid through Cleer is protected. Never transfer to a personal account for a Cleer deal.'), findsOneWidget);
+    expect(find.text('We also remove phone numbers and account details from deal chats.'), findsOneWidget);
+    expect(find.text('Report this seller'), findsOneWidget);
+    expect(find.text('Pay safely through Cleer'), findsOneWidget);
+  });
+}
+
+class _Kyc extends Fake implements KycRepository {
+  final asked = <String>[];
+  @override
+  Future<ResultDart<Map<String, dynamic>, DataFailure>> accountAction(String action, [Map<String, dynamic> payload = const {}]) async {
+    asked.add('$action $payload');
+    return const Success({'ok': true, 'reported': true});
+  }
 }
