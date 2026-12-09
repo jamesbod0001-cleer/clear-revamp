@@ -112,15 +112,18 @@ void main() {
     // deal says so in its strip; on the rows below only a close match is marked.
     expect(find.descendant(of: find.byKey(const ValueKey('find-best-deal')), matching: find.text('Exact match')), findsOneWidget);
     expect(find.text('Exact match'), findsOneWidget);
-    expect(find.byKey(const ValueKey('find-close-match')), findsOneWidget);
-    expect(find.text('Close match'), findsOneWidget);
-    expect(find.text('Other exact and close matches'), findsOneWidget);
     expect(find.text('We only show sellers who have this exact item in stock.'), findsOneWidget);
     final total = 82000 + PaymentBreakdown.of(item: 82000).buyerFee;
     expect(find.byKey(const ValueKey('find-cost')), findsOneWidget);
     expect(find.textContaining(naira(total)), findsWidgets);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('find-seller-pl-rice-2')), 300, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const ValueKey('find-total')), findsWidgets);
+    expect(find.text('Other exact and close matches'), findsOneWidget);
+    // Further down, the 25kg × 2 bags result is the only one marked on its row.
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('find-seller-pl-rice-4')), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const ValueKey('find-seller-pl-rice-4')), matching: find.byKey(const ValueKey('find-close-match'))), findsOneWidget);
+    expect(find.text('Close match'), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('find-ask-sellers')), 300, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const ValueKey('find-ask-sellers')), findsOneWidget);
     expect(tester.takeException(), isNull);
