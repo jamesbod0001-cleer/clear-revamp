@@ -14999,7 +14999,7 @@
   },
   "buyReturnYouPay": "You pay the courier, because you asked to cancel. It comes out of your refund.",
   "buyReturnSellerConfirms": "Seller confirms it’s back",
-  "buyReturnOrScan": "Or the courier’s delivery scan does it for them.",
+  "buyReturnOrScan": "Or the seller confirms it’s back.",
   "buyReturnSameDay": "Usually the same day.",
   "buyReturnMirrorSeller": "{buyer} is returning the item. You don’t refund anything yourself: Cleer does it when it arrives.",
   "@buyReturnMirrorSeller": {
@@ -15010,7 +15010,7 @@
     }
   },
   "buyReturnBook": "Book the return",
-  "buyReturnBooked": "Cleer is booking the return. You’ll get the pickup time in your support chat.",
+  "buyReturnBooked": "Done. Cleer has booked the return or asked the seller to pay for it. You’ll see it here.",
   "buyReturnSaidKeep": "{seller} said I can keep it",
   "@buyReturnSaidKeep": {
     "placeholders": {
@@ -15062,5 +15062,54 @@
         "type": "String"
       }
     }
-  }
+  },
+  "buyReturnWaitingSeller": "Waiting for {seller} to pay for the return courier, until {when}. If they don’t, you keep the item and are refunded.",
+  "@buyReturnWaitingSeller": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnPaySeller": "Pay {amount} for the return courier",
+  "@buyReturnPaySeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnPayDue": "Pay by {when}, or {buyer} keeps the item and is refunded. Anything the courier doesn’t need comes back to you.",
+  "@buyReturnPayDue": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnCourierBooked": "Return courier booked",
+  "buyReturnCourierBookedBuyer": "The courier will collect the item from you. Your refund goes out when it reaches {seller}: the courier’s delivery scan does it.",
+  "@buyReturnCourierBookedBuyer": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnCourierBookedSeller": "The item is on its way back to you. When the courier delivers it, Cleer refunds {buyer} from the held money.",
+  "@buyReturnCourierBookedSeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "buyReturnBookAfterPaid": "Book the return courier",
+  "buyReturnScanStep": "The courier’s delivery scan confirms it’s back"
 }

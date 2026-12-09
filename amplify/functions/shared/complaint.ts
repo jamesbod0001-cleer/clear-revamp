@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { RULES } from './rules';
+import { isNigerianWorkingDay } from './ng-holidays';
 
 /**
  * A complaint about Cleer itself (Profile → Make a complaint), not a problem with a deal, which is reported from the
@@ -29,15 +30,14 @@ export function readComplaint(p: any): ComplaintInput {
   return { topic, text, dealCode: code || null };
 }
 
-/** Lagos working days (Monday to Friday) after `from`: the time staff have to reply. Public holidays are not counted out. */
+/** Lagos working days after `from`: Monday to Friday, less Nigerian public holidays (ng-holidays.ts). */
 export function addWorkingDays(from: Date, days: number): Date {
   const lagos = 3_600_000; // UTC+1, no daylight saving
   const d = new Date(from.getTime() + lagos);
   let left = days;
   while (left > 0) {
     d.setUTCDate(d.getUTCDate() + 1);
-    const day = d.getUTCDay();
-    if (day !== 0 && day !== 6) left--;
+    if (isNigerianWorkingDay(d.toISOString().slice(0, 10))) left--;
   }
   return new Date(d.getTime() - lagos);
 }

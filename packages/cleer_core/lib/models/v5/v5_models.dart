@@ -258,7 +258,7 @@ class DisputeMessageItem {
 }
 
 class DisputeCase {
-  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false, this.returnPayer, this.returnBookRequestedAt});
+  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false, this.returnPayer, this.returnBookRequestedAt, this.returnState, this.returnPrice, this.returnPaymentId, this.returnPayDueAt});
   final String id, agreementId, reason, status, stage;
   /// For a SPLIT decision: the seller's share of the item price, in percent (10 to 90). The buyer gets the rest back.
   final int? splitPercentToSeller;
@@ -269,6 +269,11 @@ class DisputeCase {
   final String? returnPayer;
   final DateTime? returnBookRequestedAt;
   bool get sellerPaysReturn => returnPayer != 'BUYER';
+  /// WAITING_FOR_SELLER | BOOKED | BACK (server return-shipping.ts); the courier price, the seller's payment and its due time.
+  final String? returnState;
+  final double? returnPrice;
+  final String? returnPaymentId;
+  final DateTime? returnPayDueAt;
   final String? description, respondentId, raisedById, decision, decisionNote;
   final DateTime? respondBy;
   final bool isLateClaim;
@@ -276,7 +281,8 @@ class DisputeCase {
   factory DisputeCase.fromJson(Map<String, dynamic> j) => DisputeCase(id: j['id'], agreementId: j['agreementId'], reason: j['reason'], status: j['status'] ?? 'OPEN', stage: j['stage'] ?? 'AWAITING_RESPONSE',
       description: j['description'], respondentId: j['respondentId'], raisedById: j['raisedById'], respondBy: _dt(j['respondBy']), decision: j['decision'], decisionNote: j['decisionNote'], isLateClaim: j['isLateClaim'] == true,
       splitPercentToSeller: (j['splitPercentToSeller'] as num?)?.toInt(), decidedAt: _dt(j['decidedAt']), awaitingReturn: j['awaitingReturn'] == true,
-      returnPayer: j['returnPayer'] as String?, returnBookRequestedAt: _dt(j['returnBookRequestedAt']));
+      returnPayer: j['returnPayer'] as String?, returnBookRequestedAt: _dt(j['returnBookRequestedAt']),
+      returnState: j['returnState'] as String?, returnPrice: (j['returnPrice'] as num?)?.toDouble(), returnPaymentId: j['returnPaymentId'] as String?, returnPayDueAt: _dt(j['returnPayDueAt']));
 }
 
 // ---------- Storefront ----------

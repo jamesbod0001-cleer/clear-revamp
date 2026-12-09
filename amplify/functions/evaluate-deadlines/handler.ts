@@ -2,6 +2,7 @@ import { reviewStuckBookings } from '../shared/delivery-booking';
 import { watchDeliveries } from '../shared/delivery-watch';
 import { runRetainerReminders } from '../shared/retainer-reminders';
 import { syncShipbubbleTracking, syncTrackedShipments } from '../shared/courier-status';
+import { bookPaidReturns } from '../shared/return-shipping';
 import { practiceTrack } from '../shared/providers/courier-provider';
 import { FezCourier } from '../shared/providers/fez';
 import { ShipbubbleCourier } from '../shared/providers/shipbubble';
@@ -53,6 +54,8 @@ export const handler = async (event: any) => {
     // The practice courier (testing only) steps through its stages by itself; it never counts as courier proof.
     if ((process.env.COURIER_PROVIDERS ?? 'mock').split(',').map(x => x.trim()).includes('mock') && process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod')
       await syncTrackedShipments(client, 'mock', { track: async (ref: string) => practiceTrack(ref) }, 100, 'COURIER_PRACTICE').catch(e => failures.push(e));
+    // Returns the seller has paid for are booked here, within a quarter of an hour (return-shipping.ts).
+    if (process.env.HANDOVER_CODE_KEY) await bookPaidReturns(client, process.env.HANDOVER_CODE_KEY).catch(e => failures.push(e));
     if (failures.length) throw new AggregateError(failures, 'Courier tracking had failures');
     return { success: true };
   }

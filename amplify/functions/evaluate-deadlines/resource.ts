@@ -10,6 +10,9 @@ export const evaluateDeadlines = defineFunction({
     environment: {
       ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
         AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
+        // Opens the buyer's sealed address to book a return the seller has paid for (shared/return-shipping.ts).
+        HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
+        COURIER_PROVIDERS: process.env.COURIER_PROVIDERS || 'mock',
         ...(process.env.COURIER_PROVIDERS?.split(',').some(name => name.trim() === 'shipbubble') ? {
             SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),
             SHIPBUBBLE_BASE_URL: process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com',

@@ -182,7 +182,7 @@ void main() {
     expect(find.text(tr.buyReturnStep4, skipOffstage: false), findsOneWidget);
     // Edge-Del-Return, with the rule decided for Nigeria: the seller pays the courier for a wrong or faulty item.
     expect(find.text('Kemi pays the courier for a wrong or faulty item.', skipOffstage: false), findsOneWidget);
-    expect(find.text('Or the courier’s delivery scan does it for them.', skipOffstage: false), findsOneWidget);
+    expect(find.text('The courier’s delivery scan confirms it’s back', skipOffstage: false), findsOneWidget);
     expect(find.text('Usually the same day.', skipOffstage: false), findsOneWidget);
     expect(find.text('Book the return', skipOffstage: false), findsOneWidget);
     expect(find.text('Kemi said I can keep it', skipOffstage: false), findsOneWidget);
@@ -209,7 +209,36 @@ void main() {
     await tester.tap(find.byKey(const Key('return-book')));
     await tester.pumpAndSettle();
     expect(asked.last, 'bookReturn');
-    expect(find.byKey(const Key('return-booked')), findsOneWidget);
+  });
+
+  testWidgets('Cleer books the return: the seller is asked to pay, the buyer waits, then both see it booked', (tester) async {
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.disputed);
+    final (buyer, seller) = dealFirstNames(deal);
+    final due = DateTime(2026, 12, 11, 15);
+    final waiting = DisputeCase(id: 'd', agreementId: 'a', reason: 'not_as_described', status: 'UNDER_REVIEW', stage: 'IN_REVIEW', awaitingReturn: true,
+        returnPayer: 'SELLER', returnState: 'WAITING_FOR_SELLER', returnPrice: 3100, returnPaymentId: 'ret-pay-1', returnPayDueAt: due);
+    Future<bool> ok(String a, String _) async => true;
+    await pumpScreen(tester, SingleChildScrollView(child: DisputeReturnCard(agreement: deal, iAmSeller: false, dispute: waiting, onAction: ok)),
+        overrides: [guestModeProvider.overrideWith(_GuestOff.new)]);
+    expect(find.byKey(const Key('return-waiting-seller'), skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('Fri 11 Dec', skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const Key('return-book'), skipOffstage: false), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpScreen(tester, SingleChildScrollView(child: DisputeReturnCard(agreement: deal, iAmSeller: true, dispute: waiting, onAction: ok)),
+        overrides: [guestModeProvider.overrideWith(_GuestOff.new)]);
+    // ₦3,100 plus the 10% margin, rounded up to ₦100: ₦3,500. What the courier doesn't need goes back.
+    expect(sellerReturnCharge(3100), 3500);
+    expect(find.text('Pay ₦3,500 for the return courier', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('or $buyer keeps the item and is refunded', skipOffstage: false), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final booked = DisputeCase(id: 'd', agreementId: 'a', reason: 'not_as_described', status: 'UNDER_REVIEW', stage: 'IN_REVIEW', awaitingReturn: true, returnPayer: 'SELLER', returnState: 'BOOKED');
+    await pumpScreen(tester, SingleChildScrollView(child: DisputeReturnCard(agreement: deal, iAmSeller: false, dispute: booked, onAction: ok)),
+        overrides: [guestModeProvider.overrideWith(_GuestOff.new)]);
+    expect(find.text('Return courier booked', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('reaches $seller', skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const Key('return-said-keep'), skipOffstage: false), findsNothing);
   });
 }
 

@@ -16,6 +16,7 @@ import { needsRiderBank, BANK_OPEN, createRiderFee, riderPayee, riderFeeFunded, 
 import { assertOwnUploads } from '../shared/upload-ownership';
 import { checkAtDoor, MEETUP_RADIUS_M } from '../shared/door-check';
 import { activeStaff, formerStaff, STAFF_DELIVERY_ACTIONS, STAFF_ROLE_REFUSAL } from '../shared/store-staff';
+import { bookReturn } from '../shared/return-shipping';
 import { kindOf, proofOf, usesHandoverCode, refusalFor, allowedActions, courierName, moveShipment, isActive, type Role, type Kind } from '../shared/delivery-rules';
 import { listAll } from '../shared/list-all';
 import { recordDeliveryPrice, deliveryEstimate } from '../shared/delivery-estimate';
@@ -446,6 +447,16 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     if (tu && tu.status === 'AWAITING_FUNDING') fail('ALREADY_COVERING', 'You’ve asked the buyer to pay the extra courier cost. Wait for their answer before paying it yourself.');
     const p = await requestSellerPayment(client, c.agreement, c.sub, fromKobo(gapKobo), courierName({ method: 'COURIER', provider, providerRef: 'quote' }) ?? 'courier');
     return { sellerPayment: { id: p.id, amount: p.amount, status: p.status, used: false } };
+  },
+  // Edge-Del-Return: "Book the return" (shared/return-shipping.ts). The buyer asks; once the seller has paid for it,
+  // either side asking books it (the courier sweep books it too).
+  async bookReturn(c) {
+    if (c.role === 'STAFF') fail('FORBIDDEN');
+    const d = c.agreement.activeDisputeId ? (await client.models.Dispute.get({ id: c.agreement.activeDisputeId })).data : null;
+    if (!d) fail('NOT_AVAILABLE', 'There is no return to book on this case.');
+    if (!isSeller(c.agreement, c.sub) && c.agreement.senderId !== c.sub) fail('FORBIDDEN');
+    if (isSeller(c.agreement, c.sub) && d!.returnState !== 'WAITING_FOR_SELLER') fail('NOT_AVAILABLE', 'The buyer books the return.');
+    return { return: await bookReturn(client, env.HANDOVER_CODE_KEY, c.agreement, d, c.sub) };
   },
   async attachInternationalTracking(c) {
     return addSellerTracking(c, false);

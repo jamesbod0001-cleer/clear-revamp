@@ -49,6 +49,8 @@ export const Shipment = a.model({
   lastPolledAt: a.datetime(),
   /** A failed courier parcel the courier reported back with the seller. Tracking stops then; money moves only by staff. */
   returnedAt: a.datetime(),
+  /** A return booked through Cleer (buyer → seller) for this dispute; it never moves the deal's own delivery. */
+  returnForDisputeId: a.id(),
   orderedById: a.id(),
   riderUserId: a.id(),
   riderFeeAgreementId: a.id(),

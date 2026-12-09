@@ -118,7 +118,8 @@ export const RULES = {
   // resolved within 14 days. Past that, or if they disagree, we tell them how to take it to the FCCPC.
   complaints: { replyWorkingDays: 1, resolveDays: 14 },
   // Edge-Del-Return (shared/returns.ts): a seller who owes the return courier has this long to pay for it.
-  returns: { sellerPayMs: 48 * H },
+  // priceMarginPercent: added to what the seller pays, for a dearer price at booking; what isn't used goes back to them.
+  returns: { sellerPayMs: 48 * H, priceMarginPercent: 10 },
   // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
   trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
   walletEnabled: false,

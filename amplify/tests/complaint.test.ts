@@ -44,3 +44,16 @@ test('a complaint number goes by text and email even when those are switched off
   assert.deepEqual(await sentTo({ id: 'complaint-CMP-1' }), ['email', 'sms']);
   assert.deepEqual(await sentTo({ id: 'other' }), []);
 });
+
+test('working days also skip Nigerian public holidays, moved off the weekend', async () => {
+  const { nigerianHolidays, easterSunday } = await import('../functions/shared/ng-holidays');
+  assert.equal(easterSunday(2027).toISOString().slice(0, 10), '2027-03-28');
+  const off = nigerianHolidays(2026);
+  // Christmas Friday 25 Dec; Boxing Day falls on Saturday and is taken on Monday 28 Dec.
+  assert.ok(off.has('2026-12-25') && off.has('2026-12-28') && !off.has('2026-12-26'));
+  assert.ok(nigerianHolidays(2027).has('2027-03-26') && nigerianHolidays(2027).has('2027-03-29'), 'Good Friday and Easter Monday');
+  // A complaint on Thursday 24 Dec 2026 at noon: Friday is Christmas and Monday is Boxing Day, so Tuesday 29 Dec.
+  assert.equal(addWorkingDays(new Date('2026-12-24T11:00:00Z'), 1).toISOString(), '2026-12-29T11:00:00.000Z');
+  // New Year's Day 2027 is a Friday: a complaint on Thursday 31 Dec is answered by Monday 4 Jan.
+  assert.equal(addWorkingDays(new Date('2026-12-31T11:00:00Z'), 1).toISOString(), '2027-01-04T11:00:00.000Z');
+});

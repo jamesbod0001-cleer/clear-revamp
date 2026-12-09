@@ -150,6 +150,8 @@ abstract final class CleerRules {
   static const int courierFindHours = 72;
   /// Edge-Del-Return (rules.ts returns.sellerPayMs): hours a seller has to pay the return courier.
   static const int returnSellerPayHours = 48;
+  /// rules.ts returns.priceMarginPercent: added to a seller's return courier payment; the unused part goes back.
+  static const int returnPriceMarginPercent = 10;
   /// The buyer is told once that the rider is close: within this many minutes at this city speed (rider-near.ts).
   static const int riderNearMinutes = 5;
   static const int riderCitySpeedKmh = 20;

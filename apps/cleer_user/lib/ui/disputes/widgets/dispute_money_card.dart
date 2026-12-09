@@ -13,6 +13,7 @@ import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:intl/intl.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:gap/gap.dart';
 
@@ -101,6 +102,10 @@ class DecidedDisputeLink extends ConsumerWidget {
 
 /// Edge-Del-Return: the seller agreed to refund after the item was sent, so the buyer sends it back first. Staff
 /// arrange the return (a RETURN_REVIEW case); the money stays held until the item is back.
+/// What a seller is asked to pay for a return courier (server return-shipping.ts sellerReturnCharge): the price with
+/// CleerRules.returnPriceMarginPercent added, rounded up to ₦100. What the courier doesn't need goes back to them.
+double sellerReturnCharge(double price) => ((price * (1 + CleerRules.returnPriceMarginPercent / 100)) / 100).ceil() * 100.0;
+
 class DisputeReturnCard extends HookConsumerWidget {
   const DisputeReturnCard({super.key, required this.agreement, required this.iAmSeller, this.dispute, this.onAction});
   final Agreement agreement;
@@ -113,7 +118,8 @@ class DisputeReturnCard extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final (buyer, seller) = dealFirstNames(agreement);
     final sellerPays = dispute?.sellerPaysReturn ?? true;
-    final booked = useState(dispute?.returnBookRequestedAt != null);
+    final state = dispute?.returnState;
+    final due = dispute?.returnPayDueAt == null ? '' : DateFormat('EEE d MMM, h:mm a').format(dispute!.returnPayDueAt!.toLocal());
     final busy = useState(false);
     Future<void> go(String action, String done) async {
       if (onAction == null || busy.value) return;
@@ -122,7 +128,6 @@ class DisputeReturnCard extends HookConsumerWidget {
       final ok = await onAction!(action, done);
       if (!context.mounted) return;
       busy.value = false;
-      if (ok && action == 'bookReturn') booked.value = true;
     }
 
     final mine = iAmSeller ? (tr.buyReturnHeadSeller(buyer), tr.buyReturnBodySeller) : (tr.buyReturnHeadBuyer(seller), tr.buyReturnBodyBuyer(naira(agreement.amount)));
@@ -139,7 +144,7 @@ class DisputeReturnCard extends HookConsumerWidget {
           PaymentSteps(steps: [
             (tr.buyReturnSafely, '${tr.buyReturnStep1}. ${tr.buyReturnStep1Body}'),
             (tr.buyReturnBookStep, sellerPays ? tr.buyReturnSellerPays(seller) : tr.buyReturnYouPay),
-            (tr.buyReturnSellerConfirms, tr.buyReturnOrScan),
+            (tr.buyReturnScanStep, tr.buyReturnOrScan),
             (tr.buyReturnStep4, tr.buyReturnSameDay),
           ])
         else
@@ -148,13 +153,29 @@ class DisputeReturnCard extends HookConsumerWidget {
         MirrorBox(tr.buyMirror(iAmSeller ? buyer : seller, theirs)),
         const Gap(8),
         if (onAction != null && !iAmSeller) ...[
-          if (booked.value)
-            KitBanner(key: const Key('return-booked'), title: tr.buyReturnBook, text: tr.buyReturnBooked, tone: KitTone.good, icon: PhosphorIconsFill.truck)
+          if (state == 'BOOKED' || state == 'BACK')
+            KitBanner(key: const Key('return-booked'), title: tr.buyReturnCourierBooked, text: tr.buyReturnCourierBookedBuyer(seller), tone: KitTone.good, icon: PhosphorIconsFill.truck)
+          else if (state == 'WAITING_FOR_SELLER')
+            KitBanner(key: const Key('return-waiting-seller'), text: tr.buyReturnWaitingSeller(seller, due), tone: KitTone.info, icon: PhosphorIconsFill.hourglass)
           else
             KitPrimaryButton(key: const Key('return-book'), label: tr.buyReturnBook, onPressed: busy.value ? null : () => go('bookReturn', tr.buyReturnBooked)),
-          const Gap(8),
-          OutlinedButton(key: const Key('return-said-keep'), onPressed: busy.value ? null : () => go('askKeep', tr.buyReturnAskedKeep(seller)), child: Text(tr.buyReturnSaidKeep(seller))),
+          if (state != 'BOOKED' && state != 'BACK') ...[
+            const Gap(8),
+            OutlinedButton(key: const Key('return-said-keep'), onPressed: busy.value ? null : () => go('askKeep', tr.buyReturnAskedKeep(seller)), child: Text(tr.buyReturnSaidKeep(seller))),
+          ],
         ] else if (onAction != null) ...[
+          if (state == 'WAITING_FOR_SELLER' && sellerPays && dispute?.returnPaymentId != null) ...[
+            KitBanner(key: const Key('return-pay-due'), text: tr.buyReturnPayDue(due, buyer), tone: KitTone.warn, icon: PhosphorIconsFill.hourglass),
+            const Gap(8),
+            KitPrimaryButton(key: const Key('return-pay'), label: tr.buyReturnPaySeller(naira(sellerReturnCharge(dispute!.returnPrice ?? 0))),
+                onPressed: () => AgreementDetailsRoute(id: dispute!.returnPaymentId!).push(context)),
+            const Gap(8),
+            OutlinedButton(key: const Key('return-book-paid'), onPressed: busy.value ? null : () => go('bookReturn', tr.buyReturnBooked), child: Text(tr.buyReturnBookAfterPaid)),
+            const Gap(8),
+          ] else if (state == 'BOOKED') ...[
+            KitBanner(key: const Key('return-booked'), title: tr.buyReturnCourierBooked, text: tr.buyReturnCourierBookedSeller(buyer), tone: KitTone.good, icon: PhosphorIconsFill.truck),
+            const Gap(8),
+          ],
           KitPrimaryButton(key: const Key('return-its-back'), label: tr.buyReturnItsBack, onPressed: busy.value ? null : () => go('itemBack', tr.buyReturnRefundSent(buyer))),
           const Gap(8),
           OutlinedButton(key: const Key('return-let-keep'), onPressed: busy.value ? null : () => go('letKeep', tr.buyReturnRefundSent(buyer)), child: Text(tr.buyReturnLetKeep(buyer))),

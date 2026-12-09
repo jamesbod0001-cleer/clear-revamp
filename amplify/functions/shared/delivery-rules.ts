@@ -175,7 +175,9 @@ export const START_ACTIONS: Record<string, { roles: readonly Role[]; startsDeliv
 export const PRE_DEAL_ACTIONS = new Set(['prequote', 'selectQuote', 'setPickup', 'myPickup', 'confirmParcel', 'sellerQuotes', 'sellerChooseDelivery', 'setDropoff', 'deliveryEstimate', 'myRiders', 'myDropoff', 'priceCheck']);
 
 /** Every action delivery-action knows, so a new one without rules fails the tests. */
-export const ALL_ACTIONS = new Set([...Object.keys(SHIPMENT_ACTIONS), ...Object.keys(START_ACTIONS), ...PRE_DEAL_ACTIONS]);
+/** Checked in refusalFor and by the action itself: a return belongs to the dispute (shared/return-shipping.ts). */
+export const DISPUTE_ACTIONS = ['bookReturn'] as const;
+export const ALL_ACTIONS = new Set([...Object.keys(SHIPMENT_ACTIONS), ...Object.keys(START_ACTIONS), ...PRE_DEAL_ACTIONS, ...DISPUTE_ACTIONS]);
 
 const ROLE_SENTENCE: Record<Role, string> = { SELLER: 'Only the seller can do this.', BUYER: 'Only the buyer can do this.', STAFF: 'Only the shop owner can do this.' };
 const PAYABLE = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED'];
@@ -200,6 +202,8 @@ export function refusalFor(i: GateInput): Refusal | null {
   const { action, role, agreement: a, shipment } = i;
   if (action === 'get') return null;
   if (role === 'STAFF' && !i.staffActions?.has(action)) return { code: 'FORBIDDEN', message: ROLE_SENTENCE.STAFF };
+  // A return (Edge-Del-Return) belongs to the dispute, not to the deal's own delivery: the action checks the rest.
+  if (action === 'bookReturn') return a.status === 'DISPUTED' ? null : { code: 'NOT_AVAILABLE', message: 'There is no return to book on this case.' };
   if (!PAYABLE.includes(a.status)) return { code: 'NOT_FUNDED', message: 'Delivery starts after the buyer funds escrow.' };
   const shipmentRule = SHIPMENT_ACTIONS[action];
   if (a.status === 'DISPUTED' && !shipmentRule?.allowedInDispute) return { code: 'DISPUTED', message: 'This agreement is in dispute.' };

@@ -107,7 +107,19 @@ class DisputeScreen extends HookConsumerWidget {
               _StatusCard(d: d, awaitingMe: awaitingMe),
               const Gap(12),
               if (agreement != null && iAmSeller != null && d.isOpen && d.awaitingReturn) ...[
-                DisputeReturnCard(agreement: agreement, iAmSeller: iAmSeller, dispute: d, onAction: (action, done) => run(action, const {}, done)),
+                DisputeReturnCard(agreement: agreement, iAmSeller: iAmSeller, dispute: d, onAction: (action, done) async {
+                  if (action != 'bookReturn') return run(action, const {}, done);
+                  // A return is booked by Cleer through the delivery service (it prices the courier and books it).
+                  try {
+                    await ref.read(agreementDeliveryProvider(agreementId).notifier).run('bookReturn');
+                    ref.invalidate(agreementDisputeCaseProvider(agreementId));
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+                    return true;
+                  } catch (e) {
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+                    return false;
+                  }
+                }),
                 const Gap(12),
               ],
               if (agreement != null && iAmSeller != null && !d.isOpen) ...[

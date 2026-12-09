@@ -1,6 +1,7 @@
 import { getMessaging } from '../shared/providers/messaging-provider';
 import { riderText } from '../shared/rider-texts';
 import { advanceSellerPayments } from '../shared/delivery-seller-payment';
+import { expireUnpaidReturns } from '../shared/return-shipping';
 import { MAX_PAYOUT_ATTEMPTS, PAYOUT_RETRY_WAIT_MS } from '../shared/seller-cash';
 import { isLateBookingSettlement } from '../shared/booking-no-show';
 // amplify/functions/process-payouts/handler.ts — v5 full replacement
@@ -454,6 +455,8 @@ export const handler = async (_event: any) => {
     try { await advanceRiderFees(client); } catch (error) { logger.error('Rider fee sweep failed', { error }); }
     try { await advanceTopUps(client); } catch (error) { logger.error('Delivery top-up sweep failed', { error }); }
     await advanceSellerPayments(client).catch((error: unknown) => logger.error('seller courier payments failed', { error }));
+    // A seller who hasn't paid for a return courier in time: the buyer keeps the item and is refunded (return-shipping.ts).
+    await expireUnpaidReturns(client).catch((error: unknown) => logger.error('unpaid returns failed', { error }));
     // A transfer or refund already sent is finished by asking the provider how it ended, on every run. The provider's
     // own message (webhook) does the same when it arrives, but a deal must not sit at "processing" for a day, until
     // the daily reconciliation, when that message is late or lost. Only the provider's answer settles anything.
