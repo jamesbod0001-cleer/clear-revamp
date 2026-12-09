@@ -12,7 +12,7 @@ The design is the canvas “Cleer app flows” (291 screens, nine journey pages)
 
 A status recorded by a person is never lowered by the script; it can only be raised. What the script cannot see is layout, spacing, colour and behaviour: those are checked when a page is rebuilt to its board, and the entries under Done say which pages have been. A board made of sample messages (a chat, a set of texts) measures low even when the feature exists. The sentences each board is missing are listed in `docs/DESIGN-AUDIT.md`. To run it again: `python3 scripts/design-audit.py <folder of the design's boards> --write`.
 
-By that count: 161 screens are in code, 113 partly, 17 new.
+By that count: 166 screens are in code, 111 partly, 14 new.
 
 ## Phases
 
@@ -29,6 +29,13 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 
 ## Done
 
+- **Buyer journey: tracking, failed delivery and the card page**:
+  - *Del-2-Track*: for a booked courier the code card says "Give it to the courier only after you have checked the item."; while it travels, "Your money stays held safely until you confirm, or until your check time ends with no problem reported." *Path-Abroad*: "…until you confirm the parcel arrived."
+  - *Path-Bus*: the bus company and parks ("ABC Transport · Jibowu → Utako Park") and "Show it at the parcel desk with your ID."
+  - *Path-Failed*: where the money is, "Chat with Adaeze", and the deal's own cancel options (Ask to cancel where it applies).
+  - *Pay-Card-Page*: Cleer's page before and around the payment company's: "Secure payment page · Run by Flutterwave", "Card details are entered on the payment company's page, not in Cleer.", and "Cancel and go back". The card form itself is the payment company's.
+  - Kept as the app says it, by the existing rule: "held safely" where boards say "held by Cleer"; the share message, which does not say "Cleer holds the money". Not built: the shared link's preview card (WA-Share), which needs the link to be served with a preview.
+  - Complaint is unchanged and asked as a decision: the board promises the number "by text and email" and "a person replies within 2 working days"; the app gives the number on screen and in activity and promises no reply time.
 - **Buyer journey: scam protection in the deal chat** (Scam-Fake-Staff, Scam-Off-Platform):
   - When the chat scanner catches someone saying they are Cleer, or asking to be paid outside Cleer, the other person sees the board's card: "This is not Cleer" (report, or keep the money held) or "Paying outside Cleer isn't protected" (report the seller, or pay through Cleer). The person who sent the message is offered nothing (`aboutUserId` on the warning).
   - *Report* (`shared/chat-report.ts`, account-action `reportChat`): a case for staff (`USER_REPORT`) with the deal and the reason, once per deal, person and reason. It moves no money.
@@ -205,7 +212,7 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 
 ### 2 · Buyer journey
 
-55 in code, 24 partly, 4 new.
+60 in code, 21 partly, 2 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
@@ -213,7 +220,7 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 | Find-How | How Find works | In code | `home/home/widgets/trust_score_explainer_sheet.dart` |
 | Find-Edit | Find · change what you want | In code | `storefront/find/find_edit_screen.dart` |
 | Find-Ask | Find · ask sellers for a price | In code | `storefront/find/find_ask_screen.dart` |
-| Nearby-Service | Find a service | Partly in code | `storefront/widgets/nearby_storefronts_screen.dart` |
+| Nearby-Service | Find a service | In code | `storefront/widgets/nearby_storefronts_screen.dart` |
 | Find-Edit-Service | Find · change the job | In code | `storefront/find/find_edit_screen.dart` |
 | Find-Quotes | Find · ask for quotes | In code | `storefront/find/find_ask_screen.dart` |
 | Store-Public | Shop, as a buyer sees it | Partly in code | `storefront/widgets/public_storefront_screen.dart` |
@@ -235,7 +242,7 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 | Fee-2-Checkout | Fees · shown at checkout (proposal) | Partly in code | `agreements/create_agreement/widgets/fee_breakdown_card.dart` |
 | Pay-2-Transfer | Pay with bank transfer | In code | `payment_orchestrator/widgets/steps/pay_with_bank_transfer_step.dart` |
 | PayPath-Card | Payment · card | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
-| Pay-Card-Page | Payment · secure card page | Partly in code | — |
+| Pay-Card-Page | Payment · secure card page | In code | `payment_orchestrator/widgets/steps/authorizing_web_view.dart` |
 | PayPath-USSD | Payment · USSD | In code | `payment_orchestrator/widgets/steps/pay_with_ussd_step.dart` |
 | PayPath-OPay | Payment · OPay app | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
 | PayPath-Foreign | Payment · foreign card | In code | `payment_problems/pay_help_screens.dart` |
@@ -253,15 +260,15 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 | Edge-Pay-Reversed | Card payment reversed | In code | `payment_problems/payment_problem_screens.dart` |
 | Both-3-Buyer | 3 · On its way (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Both-3-Seller | 3 · On its way (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
-| Del-2-Track | Delivery (buyer) | Partly in code | `delivery/widgets/delivery_screen.dart` |
+| Del-2-Track | Delivery (buyer) | In code | `delivery/widgets/delivery_screen.dart` |
 | Out-Courier | Courier’s own tracking page | In code | `delivery/widgets/delivery_edge_screens.dart` |
 | RWA-Everyone | What buyer and seller see meanwhile | Partly in code | — |
 | Path-Rider | Delivery · rider | In code | `delivery/widgets/delivery_screen.dart` |
 | Path-Bus | Delivery · bus park | Partly in code | `delivery/widgets/delivery_screen.dart` |
 | Path-Meetup | Delivery · meetup | In code | `delivery/widgets/delivery_screen.dart` |
-| Path-Abroad | Delivery · shipped abroad | Partly in code | `delivery/widgets/delivery_screen.dart` |
+| Path-Abroad | Delivery · shipped abroad | In code | `delivery/widgets/delivery_screen.dart` |
 | Edge-Del-See-First | Want to see it before paying | In code | `payment_problems/pay_help_screens.dart` |
-| Path-Failed | Delivery · failed, going back | Partly in code | — |
+| Path-Failed | Delivery · failed, going back | Partly in code | `delivery/widgets/delivery_screen.dart` |
 | Edge-Del-Lost | Courier lost the parcel | Partly in code | `delivery/widgets/delivery_edge_screens.dart` |
 | Both-4-Buyer | 4 · Check and release (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Both-4-Seller | 4 · Waiting for the check (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
@@ -271,8 +278,8 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 | Both-5-Buyer | 5 · Released (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Both-5-Seller | 5 · Paid out (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Statements | Receipt | In code | `statements/statement_screens.dart` |
-| Edge-Del-Silent | Buyer hasn’t confirmed | Partly in code | — |
-| Edge-Del-Late | Problem reported late | Partly in code | `delivery/widgets/delivery_edge_screens.dart` |
+| Edge-Del-Silent | Buyer hasn’t confirmed | Partly in code | `delivery/widgets/delivery_edge_screens.dart` |
+| Edge-Del-Late | Problem reported late | In code | `delivery/widgets/delivery_edge_screens.dart` |
 | Deal-Cancel | Ask to cancel | In code | `cancel/cancel_widgets.dart` |
 | Edge-Cancel-Asked | They want to cancel (seller) | Partly in code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
 | Edge-Cancel-Check | Cancellation being checked | Partly in code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
@@ -284,9 +291,9 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 | Complaint | Make a complaint | Partly in code | `trust/complaint_screen.dart` |
 | Verify-Link | Scam Shield | In code | `security/verify_link/verify_link_screen.dart` |
 | Scam-Check | Scam Shield results | In code | `security/verify_link/verify_link_screen.dart` |
-| Scam-Fake-Staff | Scam · fake Cleer staff | New | — |
+| Scam-Fake-Staff | Scam · fake Cleer staff | Partly in code | `chat/widgets/agreement_chat_screen.dart` |
 | Scam-Link | Scam · suspicious link in chat | In code | `chat/widgets/chat_link_guard.dart` |
-| Scam-Off-Platform | Scam · asked to pay outside Cleer | New | — |
+| Scam-Off-Platform | Scam · asked to pay outside Cleer | Partly in code | `chat/widgets/agreement_chat_screen.dart` |
 | Scam-Fake-Alert | Scam · fake payment alert | Partly in code | `payment_problems/payment_problem_screens.dart` |
 | Back-2-Reorder | Come back · order again in one tap | Partly in code | `storefront/reorder/reorder_screen.dart` |
 | Back-3-Reminders | Come back · reminders that are useful | Partly in code | `home/reminders/reminders_screen.dart` |
@@ -436,7 +443,7 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 
 ### 7 · Cleer on WhatsApp
 
-5 in code, 5 partly, 2 new.
+5 in code, 6 partly, 1 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
@@ -446,11 +453,11 @@ By that count: 161 screens are in code, 113 partly, 17 new.
 | WA-Chat-Menu | Chat · connected, main menu | Partly in code | — |
 | WA-Chat-Deals | Chat · my deals and one deal | New | — |
 | WA-Chat-Start | Chat · start a deal | Partly in code | — |
-| WA-Chat-Pay | Chat · pay, then held | Partly in code | — |
+| WA-Chat-Pay | Chat · pay, then held | Partly in code | `amplify/functions/shared/wa-bot/seller-cards.ts` |
 | WA-Chat-Seller | Chat · what the seller gets | Partly in code | `amplify/functions/shared/wa-bot/seller-cards.ts` |
 | WA-Chat-Release | Chat · confirm and release | Partly in code | — |
 | WA-Pin | Secure PIN page (from WhatsApp) | In code | `whatsapp/whatsapp_pin_screen.dart` |
-| WA-Chat-Problem | Chat · report a problem | New | — |
+| WA-Chat-Problem | Chat · report a problem | Partly in code | `amplify/functions/shared/whatsapp-support-store.ts` |
 | WA-Chat-More | Chat · more options | In code | `amplify/functions/shared/wa-bot/assistant.ts` |
 
 ### 8 · Account, trust and records

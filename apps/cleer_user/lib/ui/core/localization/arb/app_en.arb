@@ -14846,5 +14846,34 @@
   "scamPaySafely": "Pay safely through Cleer",
   "scamReportSeller": "Report this seller",
   "scamReported": "Thanks. A person at Cleer will look at this chat.",
-  "scamNumberHidden": "[number hidden]"
+  "scamNumberHidden": "[number hidden]",
+  "payCardRunBy": "Secure payment page · Run by Flutterwave",
+  "payCardDetailsNote": "Card details are entered on the payment company’s page, not in Cleer.",
+  "payCancelGoBack": "Cancel and go back",
+  "trackCodeHelpCourier": "Give it to the courier only after you have checked the item.",
+  "trackHeldUntilConfirm": "Your money stays held safely until you confirm, or until your check time ends with no problem reported.",
+  "trackHeldUntilArrived": "Your money stays held safely until you confirm the parcel arrived.",
+  "trackBusRoute": "{company} · {from} → {to}",
+  "@trackBusRoute": {
+    "placeholders": {
+      "company": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "trackBusDeskId": "Show it at the parcel desk with your ID.",
+  "trackFailedHeld": "{amount} is still held safely. Nobody has been paid.",
+  "@trackFailedHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }

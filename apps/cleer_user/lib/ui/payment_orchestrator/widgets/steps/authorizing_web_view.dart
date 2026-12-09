@@ -220,10 +220,14 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
                   children: [
                     const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
                     Gap(Dimens.spacing.sp16),
+                    Text(tr.payCardRunBy, key: const Key('card-run-by'), textAlign: TextAlign.center, style: context.typo.labelMedium.copyWith(color: AppColors.grey700)),
+                    Gap(Dimens.spacing.sp8),
                     Text(
                       tr.payCardWebInstruction,
                       textAlign: TextAlign.center,
                     ),
+                    Gap(Dimens.spacing.sp8),
+                    Text(tr.payCardDetailsNote, textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
                     Gap(Dimens.spacing.sp24),
                     PrimaryButton(
                       onPressed: _openPaymentPage,
@@ -241,7 +245,7 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
                     Gap(Dimens.spacing.sp12),
                     TextButton(
                       onPressed: _handleCancellation,
-                      child: Text(tr.cancelTryAgain),
+                      child: Text(tr.payCancelGoBack),
                     ),
                   ],
                 ),
@@ -272,14 +276,18 @@ class _AuthorizingWebViewState extends ConsumerState<AuthorizingWebView> {
                 top: Dimens.spacing.sp12,
                 bottom: Dimens.spacing.sp12,
               ),
-              child: OutlinedButton(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(tr.payCardDetailsNote, key: const Key('card-details-note'), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+                Gap(Dimens.spacing.sp8),
+                OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: context.color.grey800,
                   minimumSize: Size(double.infinity, Dimens.size.s48),
                 ),
                 onPressed: () => _handleCancellation(),
-                child: Text(tr.cancelTryAgain),
+                child: Text(tr.payCancelGoBack),
               ),
+              ]),
             ),
           ),
         ],
