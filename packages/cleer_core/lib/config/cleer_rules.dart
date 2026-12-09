@@ -143,6 +143,15 @@ abstract final class CleerRules {
   static const Duration extraCheckTime = Duration(hours: 24);
   static const Duration courierQuoteHold = Duration(minutes: 30);
   static const int riderLinkDays = 7;
+  /// Complaint board (rules.ts complaints): a person replies within this many working days; resolved within these days.
+  static const int complaintReplyWorkingDays = 1;
+  static const int complaintResolveDays = 14;
+  /// Edge-Del-Lost (rules.ts delivery.courierFindMs): hours the courier has to find a parcel after it went quiet.
+  static const int courierFindHours = 72;
+  /// Edge-Del-Return (rules.ts returns.sellerPayMs): hours a seller has to pay the return courier.
+  static const int returnSellerPayHours = 48;
+  /// rules.ts returns.priceMarginPercent: added to a seller's return courier payment; the unused part goes back.
+  static const int returnPriceMarginPercent = 10;
   /// The buyer is told once that the rider is close: within this many minutes at this city speed (rider-near.ts).
   static const int riderNearMinutes = 5;
   static const int riderCitySpeedKmh = 20;

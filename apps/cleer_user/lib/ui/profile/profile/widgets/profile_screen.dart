@@ -1,3 +1,4 @@
+import 'package:cleer/ui/security/blocked/blocked_people.dart';
 import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart' show WhatsAppScreen;
 import 'package:cleer/ui/profile/language_settings_screen.dart';
 import 'package:cleer/ui/trust/trust_band_ui.dart';
@@ -320,6 +321,7 @@ class ProfileScreen extends ConsumerWidget {
           _Item(PhosphorIconsDuotone.chartBar, tr.trustNumbers, tr.profileNumbersSub, AppColors.brandTint, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CleerNumbersScreen()))),
           _Item(PhosphorIconsDuotone.shieldStar, tr.trustBigDeal, tr.profileBigDealSub, AppColors.brandTint, c.secondary, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BigDealScreen()))),
           _Item(PhosphorIconsDuotone.shieldWarning, tr.scamShieldTitle, tr.profileScamShieldSub, c.errorLight, c.error, () => const ScamShieldRoute().push(context)),
+          _Item(PhosphorIconsDuotone.prohibit, tr.blockedTitle, tr.profileBlockedSub, c.grayComponent, c.grey800, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BlockedPeopleScreen()))),
           _Item(PhosphorIconsDuotone.megaphone, tr.trustMakeComplaint, tr.profileComplaintSub, c.grayComponent, c.grey800, () => const ComplaintRoute().push(context)),
         ],
       ),

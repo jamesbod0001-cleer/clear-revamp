@@ -54,13 +54,15 @@ class DisputeScreen extends HookConsumerWidget {
     final ctl = ref.read(agreementDisputeCaseProvider(agreementId).notifier);
     final messagesKey = GlobalKey();
 
-    Future<void> run(String a, Map<String, dynamic> p, [String? ok]) async {
+    Future<bool> run(String a, Map<String, dynamic> p, [String? ok]) async {
       try {
         final r = await ctl.run(a, p);
         if (r['outcome'] == 'REVIEW') ok = tr.disputeAgreedCleerChecks;
         if (ok != null && context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
+        return true;
       } catch (e) {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+        return false;
       }
     }
 
@@ -105,7 +107,19 @@ class DisputeScreen extends HookConsumerWidget {
               _StatusCard(d: d, awaitingMe: awaitingMe),
               const Gap(12),
               if (agreement != null && iAmSeller != null && d.isOpen && d.awaitingReturn) ...[
-                DisputeReturnCard(agreement: agreement, iAmSeller: iAmSeller),
+                DisputeReturnCard(agreement: agreement, iAmSeller: iAmSeller, dispute: d, onAction: (action, done) async {
+                  if (action != 'bookReturn') return run(action, const {}, done);
+                  // A return is booked by Cleer through the delivery service (it prices the courier and books it).
+                  try {
+                    await ref.read(agreementDeliveryProvider(agreementId).notifier).run('bookReturn');
+                    ref.invalidate(agreementDisputeCaseProvider(agreementId));
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+                    return true;
+                  } catch (e) {
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+                    return false;
+                  }
+                }),
                 const Gap(12),
               ],
               if (agreement != null && iAmSeller != null && !d.isOpen) ...[

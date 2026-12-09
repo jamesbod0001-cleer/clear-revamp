@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText, runGrowth;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
@@ -98,8 +99,8 @@ class ComplaintScreen extends HookConsumerWidget {
         const Gap(16),
         PaymentSteps(steps: [
           (tr.buyComplaintStep1, tr.buyComplaintStep1Body),
-          (tr.buyComplaintStep2, tr.buyComplaintStep2Body),
-          (tr.buyComplaintStep3, tr.trustComplaintRegulatorBody),
+          (tr.buyComplaintReplyWithin(CleerRules.complaintReplyWorkingDays), tr.buyComplaintStep2Body),
+          (tr.buyComplaintStep3, tr.buyComplaintFurther(CleerRules.complaintResolveDays)),
         ]),
       ],
     );

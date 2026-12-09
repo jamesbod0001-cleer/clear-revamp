@@ -1,3 +1,4 @@
+import { assertNotBlocked } from '../shared/blocks';
 import { checkoutExtras, listingTerms, ownRiderFields } from '../shared/listing-terms';
 import { RULES } from '../shared/rules';
 import { cleanPickup } from '../shared/courier-quote';
@@ -434,6 +435,7 @@ export const handler = async (event: any) => {
       if (l.stock != null && quantity > l.stock) fail('OUT_OF_STOCK', 'This item is sold out or there are not enough left.');
       await assertBundleAvailable(client, l, quantity);
       if (!(Number.isFinite(l.price) && l.price > 0)) fail('UNAVAILABLE');
+      await assertNotBlocked(client, sub, l.ownerId);
       const dest = await sellerPayoutDestination(client, l.ownerId);
       if (!dest) fail('SELLER_NO_PAYOUT', 'This seller can’t take orders yet: they haven’t added a payout bank.');
       const onSale = dropIsLive(l, now) && Number.isFinite(l.priceDropAmount) && l.priceDropAmount! >= 100;

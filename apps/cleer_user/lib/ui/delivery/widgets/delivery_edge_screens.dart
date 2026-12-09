@@ -269,12 +269,14 @@ class LostParcelScreen extends ConsumerWidget {
         KitCard(child: FlowRow(tr.buyLostLastScan, _when(quietAt))),
         const Gap(12),
         PaymentSteps(steps: [
-          (tr.buyLostStep1, tr.buyLostStep1Body),
+          (tr.buyLostFindWithin(CleerRules.courierFindHours), tr.buyLostStep1Body),
           (tr.buyLostStep2, tr.buyLostStep2Body),
-          (tr.buyLostStep3, tr.buyLostStep3Body),
+          // Not found: the buyer is refunded from the held money (the payment fee is kept, as on every refund); the
+          // seller is paid from the courier's cover, which Cleer claims. Cleer pays neither.
+          (isBuyer ? tr.buyLostStep3 : tr.buyLostStep3Seller, isBuyer ? tr.buyLostRefundBuyer : tr.buyLostPaidSeller),
         ]),
         const Gap(12),
-        MirrorBox(tr.buyMirror(isBuyer ? seller : buyer, tr.buyLostMirror)),
+        MirrorBox(tr.buyMirror(isBuyer ? seller : buyer, isBuyer ? tr.buyLostMirrorSeller : tr.buyLostMirrorBuyer)),
       ],
     );
   }

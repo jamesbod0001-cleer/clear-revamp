@@ -6,6 +6,7 @@ import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart';
 import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/deal_money_strip.dart' show dealFirstNames;
 import 'package:cleer/ui/disputes/widgets/dispute_screen.dart';
 import 'package:cleer/ui/payment_problems/payment_problem_screens.dart' show paymentProblemTime;
 import 'package:cleer_core/cleer_core.dart';
@@ -151,9 +152,18 @@ void main() {
     expect(find.text(tr.buyLostBodyBuyer('GIG Logistics', paymentProblemTime(at))), findsOneWidget);
     expect(find.text(tr.buyLostStrip(naira(450000))), findsOneWidget);
     expect(find.text(tr.buyLostStep3), findsOneWidget);
+    // Edge-Del-Lost, with the money rule decided for Nigeria: the courier has 72 hours; the buyer is refunded from the
+    // held money (the payment fee is kept); the seller is paid by the courier's cover.
+    expect(find.text('The courier can’t find your parcel'), findsOneWidget);
+    expect(find.text('The courier has 72 hours to find it'), findsOneWidget);
+    expect(find.text('Your check window starts again when it arrives.'), findsOneWidget);
+    expect(find.text(tr.buyLostRefundBuyer), findsOneWidget);
+    expect(find.textContaining('You’ll be paid by the courier’s cover if it isn’t found.'), findsOneWidget);
 
     await pumpScreen(tester, LostParcelScreen(agreement: deal, isBuyer: false, courierName: 'GIG Logistics', quietAt: at));
     expect(find.text(tr.buyLostBodySeller('GIG Logistics', paymentProblemTime(at))), findsOneWidget);
+    expect(find.text('The courier’s cover pays you. Cleer makes the claim for you.'), findsOneWidget);
+    expect(find.textContaining('Your money is safe. You’re refunded if it isn’t found.'), findsOneWidget);
   });
 
   testWidgets('the preview shows the quiet-courier banner on the sample deal', (tester) async {
@@ -170,5 +180,69 @@ void main() {
     expect(find.byKey(const Key('dispute-return')), findsOneWidget);
     expect(find.text(tr.buyReturnHeadBuyer('Kemi')), findsOneWidget);
     expect(find.text(tr.buyReturnStep4, skipOffstage: false), findsOneWidget);
+    // Edge-Del-Return, with the rule decided for Nigeria: the seller pays the courier for a wrong or faulty item.
+    expect(find.text('Kemi pays the courier for a wrong or faulty item.', skipOffstage: false), findsOneWidget);
+    expect(find.text('The courier’s delivery scan confirms it’s back', skipOffstage: false), findsOneWidget);
+    expect(find.text('Usually the same day.', skipOffstage: false), findsOneWidget);
+    expect(find.text('Book the return', skipOffstage: false), findsOneWidget);
+    expect(find.text('Kemi said I can keep it', skipOffstage: false), findsOneWidget);
   });
+
+  testWidgets('the seller of a returned item: who pays the courier, and "It’s back with me" refunds the buyer', (tester) async {
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.disputed);
+    final (buyer, _) = dealFirstNames(deal);
+    final asked = <String>[];
+    const d = DisputeCase(id: 'd', agreementId: 'a', reason: 'not_as_described', status: 'UNDER_REVIEW', stage: 'IN_REVIEW', awaitingReturn: true, returnPayer: 'SELLER');
+    await pumpScreen(tester, SingleChildScrollView(child: DisputeReturnCard(agreement: deal, iAmSeller: true, dispute: d, onAction: (a, _) async { asked.add(a); return true; })),
+        overrides: [guestModeProvider.overrideWith(_GuestOff.new)]);
+    expect(find.text(tr.buyReturnSellerPayNote(48, buyer)), findsOneWidget);
+    await tester.tap(find.byKey(const Key('return-its-back')));
+    await tester.pumpAndSettle();
+    expect(asked, ['itemBack']);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    const byBuyer = DisputeCase(id: 'd', agreementId: 'a', reason: 'CANCEL_NOT_ANSWERED', status: 'UNDER_REVIEW', stage: 'IN_REVIEW', awaitingReturn: true, returnPayer: 'BUYER');
+    await pumpScreen(tester, SingleChildScrollView(child: DisputeReturnCard(agreement: deal, iAmSeller: false, dispute: byBuyer, onAction: (a, _) async { asked.add(a); return true; })),
+        overrides: [guestModeProvider.overrideWith(_GuestOff.new)]);
+    expect(find.text(tr.buyReturnYouPay, skipOffstage: false), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('return-book')));
+    await tester.tap(find.byKey(const Key('return-book')));
+    await tester.pumpAndSettle();
+    expect(asked.last, 'bookReturn');
+  });
+
+  testWidgets('Cleer books the return: the seller is asked to pay, the buyer waits, then both see it booked', (tester) async {
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.disputed);
+    final (buyer, seller) = dealFirstNames(deal);
+    final due = DateTime(2026, 12, 11, 15);
+    final waiting = DisputeCase(id: 'd', agreementId: 'a', reason: 'not_as_described', status: 'UNDER_REVIEW', stage: 'IN_REVIEW', awaitingReturn: true,
+        returnPayer: 'SELLER', returnState: 'WAITING_FOR_SELLER', returnPrice: 3100, returnPaymentId: 'ret-pay-1', returnPayDueAt: due);
+    Future<bool> ok(String a, String _) async => true;
+    await pumpScreen(tester, SingleChildScrollView(child: DisputeReturnCard(agreement: deal, iAmSeller: false, dispute: waiting, onAction: ok)),
+        overrides: [guestModeProvider.overrideWith(_GuestOff.new)]);
+    expect(find.byKey(const Key('return-waiting-seller'), skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('Fri 11 Dec', skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const Key('return-book'), skipOffstage: false), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpScreen(tester, SingleChildScrollView(child: DisputeReturnCard(agreement: deal, iAmSeller: true, dispute: waiting, onAction: ok)),
+        overrides: [guestModeProvider.overrideWith(_GuestOff.new)]);
+    // ₦3,100 plus the 10% margin, rounded up to ₦100: ₦3,500. What the courier doesn't need goes back.
+    expect(sellerReturnCharge(3100), 3500);
+    expect(find.text('Pay ₦3,500 for the return courier', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('or $buyer keeps the item and is refunded', skipOffstage: false), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final booked = DisputeCase(id: 'd', agreementId: 'a', reason: 'not_as_described', status: 'UNDER_REVIEW', stage: 'IN_REVIEW', awaitingReturn: true, returnPayer: 'SELLER', returnState: 'BOOKED');
+    await pumpScreen(tester, SingleChildScrollView(child: DisputeReturnCard(agreement: deal, iAmSeller: false, dispute: booked, onAction: ok)),
+        overrides: [guestModeProvider.overrideWith(_GuestOff.new)]);
+    expect(find.text('Return courier booked', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('reaches $seller', skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const Key('return-said-keep'), skipOffstage: false), findsNothing);
+  });
+}
+
+class _GuestOff extends GuestMode {
+  @override
+  bool build() => false;
 }

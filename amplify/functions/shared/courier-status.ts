@@ -4,6 +4,7 @@ import { startInspection } from './inspection';
 import { holdRelease } from './dispute-holds';
 import { kindOf, canMove, courierName } from './delivery-rules';
 import { createActivityRecord } from './activity.utils';
+import { refundAfterReturn } from './returns';
 import type { CourierUpdate } from './providers/courier-provider';
 import { ShipbubbleCourier } from './providers/shipbubble';
 
@@ -27,6 +28,7 @@ export async function applyCourierStatus(client: any, shipment: any, provider: s
   if (ref.errors?.length) throw new Error('Shipment lookup failed');
   const s = ref.data;
   // Only deliveries Cleer booked with this courier take its updates; a seller's own waybill never does.
+  if (s?.returnForDisputeId) return applyReturnStatus(client, s, provider, update);
   const kind = kindOf(s);
   if (s && s.status === 'FAILED' && s.provider === provider && s.providerRef === update.providerRef) return followReturn(client, s, update);
   if (!s || s.provider !== provider || s.providerRef !== update.providerRef || (kind !== 'COURIER_BOOKED' && kind !== 'COURIER_PRACTICE') ||
@@ -78,6 +80,31 @@ export async function applyCourierStatus(client: any, shipment: any, provider: s
         `${courierName(s) ?? 'The courier'} recorded the delivery. You are paid when the buyer confirms, or when their check time ends, unless the courier reports a failed delivery or the buyer reports a problem.`, agreement.id).catch(() => undefined);
     }
   }
+}
+
+/**
+ * A return booked through Cleer (shared/return-shipping.ts): its scans move only the return itself, and its delivery
+ * at the seller refunds the buyer from the held money, once.
+ */
+async function applyReturnStatus(client: any, s: any, provider: string, update: CourierUpdate) {
+  if (s.provider !== provider || s.providerRef !== update.providerRef || ![...open, 'DELIVERED'].includes(s.status)) return;
+  if (s.status !== update.status) {
+    if (!canMove('COURIER_BOOKED', s.status, update.status)) return;
+    const written = await client.graphql({
+      query: 'mutation ReturnStatus($input: UpdateShipmentInput!, $condition: ModelShipmentConditionInput) { updateShipment(input: $input, condition: $condition) { id } }',
+      variables: { input: { id: s.id, status: update.status, ...(update.status === 'DELIVERED' ? { deliveredAt: update.occurredAt } : {}) }, condition: { status: { eq: s.status }, providerRef: { eq: s.providerRef } } },
+    });
+    if (written.errors?.length || !written.data?.updateShipment?.id) return;
+    await appendDeliveryEvent(client, s, { type: eventFor[update.status], source: 'COURIER_API', note: update.note ? `Return · ${update.note}` : 'Return', lat: update.lat, lng: update.lng, occurredAt: update.occurredAt });
+    if (update.status === 'FAILED' || update.status === 'CANCELLED') {
+      await client.models.ExceptionCase.create({ id: `return-exception-${s.id}`, kind: 'RETURN_REVIEW', severity: 'HIGH', status: 'OPEN', agreementId: s.agreementId,
+        summary: `${provider} reported the return ${update.status.toLowerCase()}`, suggestedAction: 'Check with the courier and both people, then book the return again or decide the dispute.', createdAt: new Date().toISOString() }).catch(() => undefined);
+      return;
+    }
+  }
+  if (update.status !== 'DELIVERED') return;
+  const [a, d] = await Promise.all([client.models.Agreement.get({ id: s.agreementId }), client.models.Dispute.get({ id: s.returnForDisputeId })]);
+  if (a.data && d.data) await refundAfterReturn(client, a.data, d.data, `COURIER:${provider}`, 'SCAN');
 }
 
 /** How long a failed parcel is followed until the courier reports it back with the seller. */

@@ -1,4 +1,5 @@
 import { reportChatPerson } from '../shared/chat-report';
+import { blockPerson, myBlocks, unblockPerson } from '../shared/blocks';
 import { listAll } from '../shared/list-all';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -121,6 +122,14 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
     // Edge-ID-Takeover. The device is read from the caller's sign-in token, never from what the app sends.
     case 'reportChat':
       return JSON.stringify(await reportChatPerson(client, sub, p));
+    // Report and block: the report goes to staff as above; the block is the caller's own and takes effect at once.
+    case 'blockPerson':
+      if (p.reason) await reportChatPerson(client, sub, p);
+      return JSON.stringify(await blockPerson(client, sub, p));
+    case 'unblockPerson':
+      return JSON.stringify(await unblockPerson(client, sub, p));
+    case 'myBlocks':
+      return JSON.stringify(await myBlocks(client, sub));
     case 'securityLock':
       return JSON.stringify(await lockStatus(sub, callerDeviceKey(event)));
     case 'bankChangeGuard':

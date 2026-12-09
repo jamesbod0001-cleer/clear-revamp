@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../../config/app_config.dart';
 import '../../config/cleer_rules.dart';
 
@@ -257,21 +258,46 @@ class DisputeMessageItem {
   factory DisputeMessageItem.fromJson(Map<String, dynamic> j) => DisputeMessageItem(id: j['id'], senderId: j['senderId'], senderRole: j['senderRole'] ?? 'SYSTEM', body: j['body'], senderName: j['senderName'], createdAt: _dt(j['createdAt']) ?? DateTime.now());
 }
 
+/// A dispute's return details: one JSON field (server return-shipping.ts), sent as a JSON string or a map.
+Map<String, dynamic> _returnInfo(Map<String, dynamic> j) {
+  final v = j['returnInfo'];
+  if (v is Map) return Map<String, dynamic>.from(v);
+  if (v is String && v.isNotEmpty) {
+    try {
+      final d = jsonDecode(v);
+      if (d is Map) return Map<String, dynamic>.from(d);
+    } catch (_) {}
+  }
+  return const {};
+}
+
 class DisputeCase {
-  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false});
+  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false, this.returnPayer, this.returnBookRequestedAt, this.returnState, this.returnPrice, this.returnPaymentId, this.returnPayDueAt});
   final String id, agreementId, reason, status, stage;
   /// For a SPLIT decision: the seller's share of the item price, in percent (10 to 90). The buyer gets the rest back.
   final int? splitPercentToSeller;
   final DateTime? decidedAt;
   /// The seller agreed to refund after sending the item: the buyer sends it back first (staff arrange the return).
   final bool awaitingReturn;
+  /// Edge-Del-Return: 'SELLER' (a wrong or faulty item) or 'BUYER' (they asked to cancel) pays the return courier.
+  final String? returnPayer;
+  final DateTime? returnBookRequestedAt;
+  bool get sellerPaysReturn => returnPayer != 'BUYER';
+  /// WAITING_FOR_SELLER | BOOKED | BACK (server return-shipping.ts); the courier price, the seller's payment and its due time.
+  final String? returnState;
+  final double? returnPrice;
+  final String? returnPaymentId;
+  final DateTime? returnPayDueAt;
   final String? description, respondentId, raisedById, decision, decisionNote;
   final DateTime? respondBy;
   final bool isLateClaim;
   bool get isOpen => status == 'OPEN' || status == 'UNDER_REVIEW';
   factory DisputeCase.fromJson(Map<String, dynamic> j) => DisputeCase(id: j['id'], agreementId: j['agreementId'], reason: j['reason'], status: j['status'] ?? 'OPEN', stage: j['stage'] ?? 'AWAITING_RESPONSE',
       description: j['description'], respondentId: j['respondentId'], raisedById: j['raisedById'], respondBy: _dt(j['respondBy']), decision: j['decision'], decisionNote: j['decisionNote'], isLateClaim: j['isLateClaim'] == true,
-      splitPercentToSeller: (j['splitPercentToSeller'] as num?)?.toInt(), decidedAt: _dt(j['decidedAt']), awaitingReturn: j['awaitingReturn'] == true);
+      splitPercentToSeller: (j['splitPercentToSeller'] as num?)?.toInt(), decidedAt: _dt(j['decidedAt']), awaitingReturn: j['awaitingReturn'] == true,
+      returnPayer: j['returnPayer'] as String?, returnBookRequestedAt: _dt(j['returnBookRequestedAt']),
+      returnState: j['returnState'] as String?, returnPrice: (_returnInfo(j)['price'] as num?)?.toDouble(), returnPaymentId: _returnInfo(j)['paymentId'] as String?,
+      returnPayDueAt: _dt(_returnInfo(j)['payDueAt']));
 }
 
 // ---------- Storefront ----------

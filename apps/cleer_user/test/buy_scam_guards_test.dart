@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/ui/security/blocked/blocked_people.dart';
 import 'package:cleer/ui/chat/widgets/chat_link_guard.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/payment_problems/payment_problem_screens.dart' show FakeAlertWarning;
@@ -72,10 +74,11 @@ void main() {
     await pumpScreen(tester, Scaffold(body: ScamWarningCard(message: warning, agreementId: 'a1', forMe: true)), overrides: [kycRepositoryProvider.overrideWithValue(kyc)]);
     expect(find.text('This is not Cleer'), findsOneWidget);
     expect(find.text('Real Cleer staff only reply in Help & support, never in a deal chat, and never ask for a release, PIN or code.'), findsOneWidget);
+    expect(find.text('Report and block'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('scam-report')));
     await tester.pumpAndSettle();
-    expect(kyc.asked, ['reportChat {agreementId: a1, reason: FAKE_STAFF}']);
-    expect(find.text('Thanks. A person at Cleer will look at this chat.'), findsOneWidget);
+    expect(kyc.asked, ['blockPerson {agreementId: a1, reason: FAKE_STAFF, userId: adaeze}']);
+    expect(find.text('Reported and blocked. They can\'t message you or start a new deal with you. A person at Cleer will look at this chat.'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpScreen(tester, Scaffold(body: ScamWarningCard(message: warning, agreementId: 'a1', forMe: false)), overrides: [kycRepositoryProvider.overrideWithValue(kyc)]);
@@ -91,13 +94,35 @@ void main() {
     expect(find.text('Report this seller'), findsOneWidget);
     expect(find.text('Pay safely through Cleer'), findsOneWidget);
   });
+
+  testWidgets('Blocked people: the list, and unblock', (tester) async {
+    final kyc = _Kyc()..blocks.add({'userId': 'adaeze', 'name': 'Adaeze Okafor', 'at': '2026-12-09T10:00:00Z'});
+    await pumpScreen(tester, const BlockedPeopleScreen(), overrides: [kycRepositoryProvider.overrideWithValue(kyc), guestModeProvider.overrideWith(_GuestOff.new)]);
+    expect(find.text('Blocked people'), findsOneWidget);
+    expect(find.text('Adaeze Okafor'), findsOneWidget);
+    expect(find.text('Blocked 9 Dec 2026'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('unblock-adaeze')));
+    await tester.pumpAndSettle();
+    expect(kyc.asked.last, 'myBlocks {}');
+    expect(kyc.asked, contains('unblockPerson {userId: adaeze}'));
+    expect(find.text('Adaeze Okafor is unblocked.'), findsOneWidget);
+    expect(find.text("You haven't blocked anyone."), findsOneWidget);
+  });
 }
 
 class _Kyc extends Fake implements KycRepository {
   final asked = <String>[];
+  final blocks = <Map<String, dynamic>>[];
   @override
   Future<ResultDart<Map<String, dynamic>, DataFailure>> accountAction(String action, [Map<String, dynamic> payload = const {}]) async {
     asked.add('$action $payload');
+    if (action == 'myBlocks') return Success({'blocks': blocks});
+    if (action == 'unblockPerson') blocks.removeWhere((b) => b['userId'] == payload['userId']);
     return const Success({'ok': true, 'reported': true});
   }
+}
+
+class _GuestOff extends GuestMode {
+  @override
+  bool build() => false;
 }

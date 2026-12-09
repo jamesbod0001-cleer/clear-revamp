@@ -486,7 +486,7 @@ const ACTIONS: Record<string, Def> = {
   'refund.issue': { perm: 'refund.issue', sensitive: true, run: async (c) => {
     const a = await get(client.models.Agreement, c.p.agreementId);
     if (!['AWAITING_RECIPIENT', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'CANCELLED', 'REJECTED'].includes(a.status!)) fail('NOT_REFUNDABLE', `Agreement is ${a.status}`);
-    const reason = ['PROHIBITED', 'SELLER_NO_DELIVERY'].includes(c.p.reason) ? c.p.reason : 'ADMIN';
+    const reason = ['PROHIBITED', 'SELLER_NO_DELIVERY', 'PARCEL_LOST'].includes(c.p.reason) ? c.p.reason : 'ADMIN';
     const requestedAt = new Date().toISOString();
     const moved = await updateAgreementIfStatus(client, { id: a.id, status: a.status === 'REJECTED' ? 'REJECTED' : 'CANCELLED', statusReason: `CANCEL:${reason}`, cancelReason: reason, cancelledAt: a.cancelledAt ?? requestedAt, refundRequestedAt: requestedAt,
       adminFeeToBuyer: null, adminRecoverFee: null, autoReleaseBlocked: false, lastUpdatedBy: c.sub }, a.status!);

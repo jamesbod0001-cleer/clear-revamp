@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 export const courierWebhook = defineFunction({
   name: 'courier-webhook',
@@ -8,6 +8,8 @@ export const courierWebhook = defineFunction({
   timeoutSeconds: 20,
   resourceGroupName: 'data',
   environment: {
+    // A return's delivery scan refunds the buyer (shared/returns.ts), which reads the limits.
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     SHIPBUBBLE_BASE_URL: process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com',
     SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),

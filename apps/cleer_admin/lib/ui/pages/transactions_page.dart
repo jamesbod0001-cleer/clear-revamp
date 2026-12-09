@@ -506,6 +506,11 @@ Future<bool> _refundDialog(
                   tr.feeRefundedToBuyerTakenFrom,
                 ),
                 (
+                  'PARCEL_LOST',
+                  tr.parcelLostByCourier,
+                  tr.parcelLostRefundHint,
+                ),
+                (
                   'ADMIN',
                   tr.otherChooseFeeHandling,
                   tr.useForGoodwillOrCleerErrors,

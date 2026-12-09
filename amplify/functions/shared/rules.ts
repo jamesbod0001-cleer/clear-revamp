@@ -49,7 +49,10 @@ export const RULES = {
   // debit that hasn't reached Cleer is watched this long before the bank is expected to reverse it; a buyer whose
   // card payment was reversed has this long to pay again. USSD sessions close after about this many seconds.
   paymentIssues: { underpaidTopUpMs: 48 * H, debitWatchMs: 24 * H, reversalRepayMs: 24 * H, overpaidRefundWorkingDays: 1, ussdSessionSeconds: 30 },
-  delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7, riderNearMinutes: 5, riderCitySpeedKmh: 20 },
+  delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7, riderNearMinutes: 5, riderCitySpeedKmh: 20,
+    // Edge-Del-Lost: a courier parcel with no scan for courierQuietMs is chased; the courier then has courierFindMs to
+    // find it before Cleer declares it lost (buyer refunded from the held money, claim on the courier's cover for the seller).
+    courierQuietMs: 48 * H, courierFindMs: 72 * H },
   // A parcel shipped abroad takes longer to arrive and clear customs than one inside Nigeria.
   international: {
     defaultDeliveryDays: 21,
@@ -110,6 +113,13 @@ export const RULES = {
   guarantee: { capPerDeal: 2_000_000 },
   diaspora: { bankCheckAmount: 50 },
   support: { maxMessagesPerDay: 50 },
+  // Complaint board, set by Nigerian practice (CBN: a tracking number at once, resolved within two weeks; fintechs reply
+  // within a working day): the number by text and email straight away, a person replies within 1 working day, and it is
+  // resolved within 14 days. Past that, or if they disagree, we tell them how to take it to the FCCPC.
+  complaints: { replyWorkingDays: 1, resolveDays: 14 },
+  // Edge-Del-Return (shared/returns.ts): a seller who owes the return courier has this long to pay for it.
+  // priceMarginPercent: added to what the seller pays, for a dearer price at booking; what isn't used goes back to them.
+  returns: { sellerPayMs: 48 * H, priceMarginPercent: 10 },
   // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
   trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
   walletEnabled: false,
@@ -158,6 +168,7 @@ export type CancelReason =
   | 'SELLER_NO_DELIVERY'   // seller missed the delivery date + 48h; buyer cancelled
   | 'DISPUTE_BUYER'        // dispute decided for the buyer
   | 'PROHIBITED'           // banned item listed by the seller
+  | 'PARCEL_LOST'          // the courier lost the parcel (Edge-Del-Lost); the seller is paid from the courier's cover
   | 'ADMIN';               // manual admin refund (admin chooses fee handling)
 
 /**
@@ -181,6 +192,7 @@ export const FEE_POLICY: Record<CancelReason, { feeToBuyer: boolean; recoverFrom
   SELLER_NO_DELIVERY:  { feeToBuyer: false, recoverFromSeller: false, label: 'Seller didn’t deliver' },
   DISPUTE_BUYER:       { feeToBuyer: false, recoverFromSeller: false, label: 'Dispute decided for the buyer' },
   PROHIBITED:          { feeToBuyer: false, recoverFromSeller: false, label: 'Prohibited item' },
+  PARCEL_LOST:         { feeToBuyer: false, recoverFromSeller: false, label: 'Parcel lost by the courier' },
   ADMIN:               { feeToBuyer: false, recoverFromSeller: false, label: 'Refund by Cleer' },
 };
 

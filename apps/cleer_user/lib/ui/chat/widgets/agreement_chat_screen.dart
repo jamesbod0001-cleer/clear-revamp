@@ -1,4 +1,5 @@
 import 'package:cleer/ui/chat/widgets/chat_link_guard.dart';
+import 'package:cleer/ui/security/blocked/blocked_people.dart';
 import 'package:cleer_api/cleer_api.dart' show kycRepositoryProvider;
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart' show webSafeMaxWidth, webSafeQuality;
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
@@ -71,9 +72,14 @@ class AgreementChatScreen extends HookConsumerWidget {
         Expanded(child: async.when(
           loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
           error: (e, _) => Center(child: Text(failureText(e))),
-          data: (msgs) => msgs.isEmpty
+          data: (all) {
+            // Messages from someone this person blocked are hidden here too (the server removes new ones).
+            final blocked = ref.watch(blockedIdsProvider);
+            final msgs = blocked.isEmpty ? all : all.where((m) => !blocked.contains(m.senderId)).toList();
+            return msgs.isEmpty
               ? Center(child: Text(agreement?.chatAccepted == true ? tr.sayHelloAndAgreeOnDelivery : tr.chatOpensAfterAcceptance, style: context.typo.bodyMedium))
-              : ListView.builder(controller: scroll, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: msgs.length, itemBuilder: (_, i) => _Msg(m: msgs[i], mine: msgs[i].senderId == me?.id, agreementId: agreementId, meId: me?.id)),
+              : ListView.builder(controller: scroll, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: msgs.length, itemBuilder: (_, i) => _Msg(m: msgs[i], mine: msgs[i].senderId == me?.id, agreementId: agreementId, meId: me?.id));
+          },
         )),
         SafeArea(top: false, child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
@@ -160,10 +166,16 @@ class ScamWarningCard extends HookConsumerWidget {
     Future<void> report() async {
       if (busy.value) return;
       busy.value = true;
-      final r = await ref.read(kycRepositoryProvider).accountAction('reportChat', {'agreementId': agreementId, 'reason': message.flagReason});
+      // Someone posing as Cleer staff is reported and blocked; a seller asking to be paid outside Cleer is reported.
+      final r = await ref.read(kycRepositoryProvider).accountAction(staff ? 'blockPerson' : 'reportChat', {
+        'agreementId': agreementId,
+        'reason': message.flagReason,
+        if (staff && message.aboutUserId != null) 'userId': message.aboutUserId,
+      });
       if (!context.mounted) return;
       busy.value = false;
-      r.fold((_) => done.value = tr.scamReported, (e) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))));
+      if (staff) ref.invalidate(blockedPeopleProvider);
+      r.fold((_) => done.value = staff ? tr.scamBlocked : tr.scamReported, (e) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))));
     }
 
     return Container(
@@ -189,7 +201,7 @@ class ScamWarningCard extends HookConsumerWidget {
             Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton(
                 key: const ValueKey('scam-report'),
-                style: FilledButton.styleFrom(backgroundColor: AppColors.error, minimumSize: const Size(0, 40)),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: AppColors.white, minimumSize: const Size(0, 40)),
                 onPressed: busy.value ? null : report,
                 child: Text(staff ? tr.scamReportPerson : tr.scamReportSeller),
               ),

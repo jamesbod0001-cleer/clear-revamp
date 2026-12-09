@@ -10,11 +10,19 @@ export interface NotificationDeps {
   whatsappNumber?: () => Promise<string | null>;
 }
 
+/**
+ * Notices that go by text and email whatever the person's notification choices (still only to a verified email and a
+ * number the account holds): a complaint number, which the Complaint board promises "by text and email, straight away".
+ */
+const MUST_REACH = ['complaint-'];
+export const mustReachEverywhere = (activity: any) => typeof activity?.id === 'string' && MUST_REACH.some(p => activity.id.startsWith(p));
+
 /** Claim before calling a provider. An unknown send outcome stays pending and is never blindly resent. */
 export async function dispatchNotifications(activity: any, user: any, deps: NotificationDeps): Promise<void> {
   const prefs = notificationPreferences(user.notificationPreferences);
+  const reachAll = mustReachEverywhere(activity);
   for (const channel of ['push', 'email', 'sms', 'whatsapp'] as const) {
-    if (!prefs[channel] || !deps.available[channel]) continue;
+    if (!(prefs[channel] || (reachAll && (channel === 'email' || channel === 'sms'))) || !deps.available[channel]) continue;
     if (channel === 'whatsapp' && !(deps.whatsappNumber && await deps.whatsappNumber())) continue;
     if (channel === 'push' && !user.deviceToken) continue;
     if (channel === 'email' && (!user.email || user.isEmailVerified !== true)) continue;

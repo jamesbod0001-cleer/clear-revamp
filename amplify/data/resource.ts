@@ -48,6 +48,7 @@ import { IdentityClaim, IdentityLock, IdentityVerificationLease, IdentityVerific
 import { HandoverCode, RiderAccess, Shipment, DeliveryEvent, Place, CourierQuote, NonDeliveryDay } from "./models/delivery";
 import { Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost } from "./models/storefront";
 import { AgreementMessage } from "./models/chat";
+import { UserBlock } from "./models/block";
 import { StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult } from "./models/admin";
 import { verifyIdentity } from "../functions/verify-identity/resource";
 import { verifyBusiness } from "../functions/verify-business/resource";
@@ -86,6 +87,7 @@ const schema = a.schema({
   Storefront, Listing, StorefrontEligibility, RestockWatch, ProductRequest, StorePromo, ListingQuestion, BundleItem, StoreStaff, ListingBoost, BusinessExpense,
   AgreementMessage,
   StaffMember, StaffAccessGrant, StaffSecurityPolicy, StaffElevation, AdminAuditLog, ApprovalRequest, ExceptionCase, AdminResult,
+  UserBlock,
   TrustedPerson, BankCheck, DataExportRequest, StatementEmail, FeeRecovery, TrustedLinkView, // v6
 
   trustedLinkAction: a.mutation()

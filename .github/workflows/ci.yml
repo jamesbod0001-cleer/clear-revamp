@@ -47,6 +47,14 @@ jobs:
       - run: for p in packages/cleer_core packages/cleer_ui packages/cleer_api apps/cleer_user apps/cleer_admin; do (cd $p && flutter analyze --no-fatal-infos --no-fatal-warnings) || exit 1; done
       - run: cd packages/cleer_core && flutter test
       - run: cd apps/cleer_user && flutter test
+      # The screenshot tests write each page as a PNG (test/screenshots/harness.dart); kept for a week to look at.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-screens
+          path: apps/cleer_user/build/shots
+          if-no-files-found: ignore
+          retention-days: 7
       - run: cd apps/cleer_admin && flutter test
       - name: Screens carry no raw text or colours
         run: |

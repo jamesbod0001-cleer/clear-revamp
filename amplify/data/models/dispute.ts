@@ -25,6 +25,12 @@ export const Dispute = a.model({
   splitPercentToSeller: a.integer(),
   // The seller agreed to refund after the item was sent: the buyer sends it back first, and staff arrange the return.
   awaitingReturn: a.boolean(),
+  returnPayer: a.string(),          // SELLER | BUYER: who pays the return courier (shared/returns.ts)
+  returnBookRequestedAt: a.datetime(),
+  // The return courier (shared/return-shipping.ts). returnState: WAITING_FOR_SELLER | BOOKED | BACK. returnInfo (one
+  // JSON field, to keep the schema's types small): { price, provider, paymentId, payDueAt, shipmentId }.
+  returnState: a.string(),
+  returnInfo: a.json(),
   decisionNote: a.string(),
   decidedById: a.id(),
   decidedAt: a.datetime(),
