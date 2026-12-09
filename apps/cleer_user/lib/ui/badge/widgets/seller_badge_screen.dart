@@ -276,6 +276,10 @@ class SellerBadgeScreen extends HookConsumerWidget {
             ],
             const Gap(14),
             KitPrimaryButton(label: label, icon: icon, navy: true, onPressed: action),
+            if (format.value == 'post') ...[
+              const Gap(6),
+              Text(tr.badgeSharePostSub, key: const Key('badge-post-sub'), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+            ],
             const Gap(8),
             OutlinedButton.icon(
               onPressed: () async {
@@ -293,6 +297,8 @@ class SellerBadgeScreen extends HookConsumerWidget {
             ]),
             const Gap(6),
             Text(tr.badgeStatsNote, textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, fontSize: 11)),
+            const Gap(6),
+            Text(tr.badgeLiveNote, key: const Key('badge-live-note'), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, fontSize: 11)),
           ]),
         ),
       ),

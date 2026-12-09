@@ -12,7 +12,7 @@ The design is the canvas “Cleer app flows” (291 screens, nine journey pages)
 
 A status recorded by a person is never lowered by the script; it can only be raised. What the script cannot see is layout, spacing, colour and behaviour: those are checked when a page is rebuilt to its board, and the entries under Done say which pages have been. A board made of sample messages (a chat, a set of texts) measures low even when the feature exists. The sentences each board is missing are listed in `docs/DESIGN-AUDIT.md`. To run it again: `python3 scripts/design-audit.py <folder of the design's boards> --write`.
 
-By that count: 172 screens are in code, 107 partly, 12 new.
+By that count: 175 screens are in code, 104 partly, 12 new.
 
 ## Phases
 
@@ -29,6 +29,11 @@ By that count: 172 screens are in code, 107 partly, 12 new.
 
 ## Done
 
+- **Seller journey, first pass**:
+  - *Storefront*: the About tab lists the seller's tools with what each is for (Where buyers find your shop · Area, distance and pickup; Questions on your listings · Answer once, every buyer sees it; Tell my customers · One message, they pay safely; Pay via Cleer button · For your website, pictures and videos; Seller badge · Show your trust score anywhere; Wanted near you · Buyers asking for what you sell; Business tools). Reviews: "Only buyers who finished a deal with you can leave a rating."
+  - *Store-Wanted*: "Wanted near you", the board's intro, "Ikeja · asked 12 min ago", "Up to ₦90,000", "I have it · send a price", "Not mine" (hidden on this phone), and "Buyers see your price, distance and trust score, not your phone number." Not built: "within 10 km" (the server has no buyer distance for a Wanted post yet).
+  - *Trust-Share*: "Scan to check me and pay", "Story sticker", "Post to my WhatsApp status · Goes out as a picture with the link", and "Your score on the badge updates by itself. If it drops, the badge changes colour too." The board's list layout (shop sticker, Instagram bio, website button, printed stickers as rows) is not built; the screen keeps its tabs.
+  - *Bring-2-Tell*: the message names the owner ("Hello! It’s Bimbo from Bimbo’s Bakes…") when their ID name is known, "All selected", and "Cleer never messages your contacts itself…". Kept: "held safely until you get what you paid for" (the board's "until you collect your cake" is one seller's own words). Not built: the Yorùbá version of the message, and customers from the phone's contacts.
 - **No more hand steps for returns and working days (owner, 9 Dec 2026)**:
   - *Return booked by Cleer* (shared/return-shipping.ts): "Book the return" prices a courier from the buyer's address back to the seller's pickup address (the courier that delivered it, when it quotes). Buyer pays (they asked to cancel): booked at once, the price recorded as a "Return to sender" charge on their refund, never more than that refund. Seller pays (wrong or faulty): they're asked to pay the price plus a 10% margin (unused part back to them); once paid it is booked by the courier sweep within 15 minutes, or at once if either taps again. Not paid in 48 hours: the payout sweep lets the buyer keep the item and refunds them.
   - *The courier's delivery scan* of the return at the seller refunds the buyer from the held money; the deal's own delivery is untouched. A failed return opens a staff case.
@@ -347,22 +352,22 @@ By that count: 172 screens are in code, 107 partly, 12 new.
 
 ### 4 · Seller journey
 
-25 in code, 24 partly, 4 new.
+27 in code, 22 partly, 4 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
 | Business-Verify | Business verification | In code | `kyb/widgets/business_verification_screen.dart` |
 | Payout | Bank account | In code | `profile/payout_destination/widgets/payout_destination_screen.dart` |
 | Payout-Add | Add Bank Account | In code | `profile/payout_destination/widgets/add_bank_account_bottom_sheet.dart` |
-| Storefront | My storefront | Partly in code | — |
+| Storefront | My storefront | Partly in code | `storefront/widgets/my_storefront_screen.dart` |
 | Store-Location | Storefront · where buyers find you | In code | `storefront/widgets/store_location_screen.dart` |
 | Listing-New | New listing | In code | `storefront/widgets/my_storefront_screen.dart` |
 | Seller-Badge | Seller badge | In code | `badge/widgets/seller_badge_screen.dart` |
 | Business-Tools | Business tools | In code | `storefront/widgets/my_storefront_screen.dart` |
-| Trust-Share | Trust · take your badge anywhere | Partly in code | `badge/widgets/trust_share_screen.dart` |
-| Store-Wanted | Wanted near you (seller) | Partly in code | — |
+| Trust-Share | Trust · take your badge anywhere | In code | `badge/widgets/trust_share_screen.dart` |
+| Store-Wanted | Wanted near you (seller) | In code | `storefront/widgets/wanted_near_you_screen.dart` |
 | Bring-1-Rewards | Bring buyers · seller rewards | In code | `bring/bring_screens.dart` |
-| Bring-2-Tell | Bring buyers · tell my customers | Partly in code | — |
+| Bring-2-Tell | Bring buyers · tell my customers | Partly in code | `bring/bring_screens.dart` |
 | Bring-3-Message | Bring buyers · what the customer gets | Partly in code | — |
 | Bring-4-Results | Bring buyers · results | In code | `bring/bring_screens.dart` |
 | Pay-Links | Payment links | In code | `payment_links/widgets/payment_links_screen.dart` |
@@ -511,12 +516,12 @@ By that count: 172 screens are in code, 107 partly, 12 new.
 
 ### 9 · Web, agents and staff
 
-3 in code, 6 partly, 0 new.
+4 in code, 5 partly, 0 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
 | Web-Home | Web · Home | In code | `home/home/widgets/quick_actions_section.dart` |
-| Web-Find | Web · Find a product | Partly in code | `apps/cleer_user/lib/domain/policies/find_sort.dart` |
+| Web-Find | Web · Find a product | In code | `apps/cleer_user/lib/domain/policies/find_sort.dart` |
 | Agent-1-Home | Agent · today | In code | `agents/agent_screens.dart` |
 | Agent-2-Setup | Agent · setting up a seller | Partly in code | `agents/agent_screens.dart` |
 | Agent-3-Consent | Agent · what the seller approves | Partly in code | `agents/agent_screens.dart` |

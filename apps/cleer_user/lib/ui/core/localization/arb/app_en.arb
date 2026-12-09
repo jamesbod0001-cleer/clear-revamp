@@ -5083,13 +5083,13 @@
   "badgeStep2": "I ship your order",
   "badgeStep3": "You check it, then release",
   "badgeBuyWithConfidence": "BUY WITH CONFIDENCE",
-  "badgeScanOrVisit": "Scan or visit",
+  "badgeScanOrVisit": "Scan to check me and pay",
   "badgePaidVia": "PAID VIA",
   "badgeEscrowProtected": "PROTECTED BY CLEER",
-  "badgeSharePost": "Share post",
+  "badgeSharePost": "Post to my WhatsApp status",
   "badgeCopyBio": "Copy bio text",
   "badgeSubtitle": "Show buyers your money-back promise",
-  "badgeStory": "Story",
+  "badgeStory": "Story sticker",
   "badgePost": "Post",
   "badgeSticker": "Sticker",
   "badgeBio": "Bio",
@@ -11322,7 +11322,7 @@
       }
     }
   },
-  "sellBringNeverMessages": "Cleer never messages your customers itself and doesn’t keep your contact list. Send to people who know you: bulk messages to strangers get numbers blocked.",
+  "sellBringNeverMessages": "Cleer never messages your contacts itself and doesn’t keep your contact list. Send to people who know you: bulk messages to strangers get numbers blocked.",
   "sellBringNewBuyer": "New buyer",
   "sellBringNewBuyers": "New buyers who paid through your links",
   "sellBringNext": "{count, plural, =1{1 more and your next {free} sales have no Cleer fee} other{{count} more and your next {free} sales have no Cleer fee}}",
@@ -15111,5 +15111,73 @@
     }
   },
   "buyReturnBookAfterPaid": "Book the return courier",
-  "buyReturnScanStep": "The courier’s delivery scan confirms it’s back"
+  "buyReturnScanStep": "The courier’s delivery scan confirms it’s back",
+  "storeToolWhereSub": "Area, distance and pickup",
+  "storeToolQuestionsSub": "Answer once, every buyer sees it",
+  "storeToolTellSub": "One message, they pay safely",
+  "storeToolPayBtn": "Pay via Cleer button",
+  "storeToolPayBtnSub": "For your website, pictures and videos",
+  "storeToolBadgeSub": "Show your trust score anywhere",
+  "storeToolWantedSub": "Buyers asking for what you sell",
+  "storeReviewsOnlyFinished": "Only buyers who finished a deal with you can leave a rating.",
+  "storeWantedIntro": "Buyers near your shop asked for these on Find. Reply with a price and they can pay you through Cleer.",
+  "storeWantedAsked": "asked {when}",
+  "@storeWantedAsked": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "storeWantedJustNow": "just now",
+  "storeWantedMinAgo": "{n} min ago",
+  "@storeWantedMinAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "storeWantedHoursAgo": "{n, plural, =1{1 hour ago} other{{n} hours ago}}",
+  "@storeWantedHoursAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "storeWantedDaysAgo": "{n, plural, =1{1 day ago} other{{n} days ago}}",
+  "@storeWantedDaysAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "storeWantedUpTo": "Up to {amount}",
+  "@storeWantedUpTo": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "storeWantedSendPrice": "I have it · send a price",
+  "storeWantedChangePrice": "Change price",
+  "storeWantedNotMine": "Not mine",
+  "storeWantedPrivacy": "Buyers see your price, distance and trust score, not your phone number.",
+  "badgeSharePostSub": "Goes out as a picture with the link",
+  "badgeLiveNote": "Your score on the badge updates by itself. If it drops, the badge changes colour too.",
+  "sellBringMessageNamed": "Hello! It’s {name} from {store}. You can now order and pay me safely with Cleer. Your money is held safely until you get what you paid for. Tap to see my prices:",
+  "@sellBringMessageNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringAllSelected": "All selected"
 }
