@@ -1,3 +1,4 @@
+import { RULES } from '../shared/rules';
 import { pausedDeadline, dealStates } from '../shared/non-delivery-days';
 import { nonDeliveryDays } from '../shared/cancel';
 import { createActivityRecord } from '../shared/activity.utils';
@@ -67,8 +68,10 @@ export async function runAutoRelease(client: any, track: Track = liveTrack) {
       const eligible = Date.parse(a.releaseEligibleAt), shipment = (await client.models.Shipment.get({ id: a.activeShipmentId })).data;
       if (pausedDeadline(eligible, eligible - a.inspectionWindowSec * 1000, await nonDeliveryDays(client), dealStates(a, shipment)) > Date.now()) return;
     }
+    // The payout waits RULES.release.coolOffMs, as after the buyer's own release: the buyer can still report a problem
+    // in that time (Edge-Del-Late), and a report stops the payout.
     const release = () => updateAgreementIf(client, {
-      id: a.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: now, lastUpdatedBy: 'AUTO_RELEASE',
+      id: a.id, status: 'PROCESSING_RELEASE', releaseEligibleAt: new Date(Date.now() + RULES.release.coolOffMs).toISOString(), lastUpdatedBy: 'AUTO_RELEASE',
     }, { and: [
       { status: { eq: 'READY_FOR_RELEASE' } },
       { releaseEligibleAt: { eq: a.releaseEligibleAt } },
@@ -84,11 +87,12 @@ export async function runAutoRelease(client: any, track: Track = liveTrack) {
     const events = await listAll<any>(nextToken => client.models.DeliveryEvent.deliveryEventsByShipment({ shipmentId: a.activeShipmentId }, { nextToken }));
     const shipment = (await client.models.Shipment.get({ id: a.activeShipmentId })).data;
     const kind = kindOf(shipment), proof = proofOf(kind);
+    const hours = Math.round(RULES.release.coolOffMs / 3_600_000);
     const released = async (why: string, sellerWhy = 'The buyer’s check time ended with no problem reported.') => {
       const moved = await release();
       if (!moved) return;
-      if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Funds released', why, a.id);
-      if (a.recipientId) await createActivityRecord(client, a.recipientId, 'PAYMENT', 'Payment released', `${sellerWhy} Cleer is now paying you out.`, a.id);
+      if (a.senderId) await createActivityRecord(client, a.senderId, 'PAYMENT', 'Funds released', `${why} You can still report a problem in the next ${hours} hours.`, a.id);
+      if (a.recipientId) await createActivityRecord(client, a.recipientId, 'PAYMENT', 'Payment released', `${sellerWhy} Cleer pays you out in ${hours} hours, once the buyer’s time to report a problem has passed.`, a.id);
     };
     const buyerConfirmed = events.some((e: any) => e.type === 'BUYER_CONFIRMED');
     const codeTyped = proof === 'CODE' && events.some((e: any) => e.type === 'CODE_CONFIRMED');

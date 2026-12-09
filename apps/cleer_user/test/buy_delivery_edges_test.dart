@@ -11,6 +11,7 @@ import 'package:cleer/ui/payment_problems/payment_problem_screens.dart' show pay
 import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'screenshots/harness.dart';
 
@@ -52,14 +53,58 @@ void main() {
     expect(recentAutoRelease([_step('PROCESSING_RELEASE', 'AUTO_RELEASE', now.subtract(CleerRules.releaseCoolOff))], now), isNull);
   });
 
-  testWidgets('the late report screen shows when the money went and sends the buyer to a person', (tester) async {
+  testWidgets('the seller is told not to chase a buyer who has not confirmed, and when the money is paid on its own', (tester) async {
+    final now = DateTime(2026, 12, 11, 16, 30);
     final at = DateTime(2026, 12, 12, 14);
-    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.released);
-    await pumpScreen(tester, LateReportScreen(agreement: deal, releasedAt: at));
-    expect(find.text(tr.buyLateHeading), findsOneWidget);
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease, releaseEligibleAt: at);
+    await pumpScreen(tester, Scaffold(body: SilentBuyerCard(agreement: deal, now: now)));
+    expect(find.textContaining(RegExp(r'^Delivered\. \S+ hasn’t confirmed yet$')), findsOneWidget);
+    expect(find.text('You don’t have to chase them. If they report nothing by the deadline, you’re paid automatically.'), findsOneWidget);
+    expect(find.text('Paid to you automatically in'), findsOneWidget);
+    expect(find.text('21h 30m'), findsOneWidget);
+    expect(find.text(paymentProblemTime(at)), findsOneWidget);
+    expect(find.textContaining('Check your item. If you do nothing, the money is released to Adaeze on ${paymentProblemTime(at)}.'), findsOneWidget);
+    expect(SilentBuyerCard.leftText(const Duration(minutes: 45)), '45m');
+    expect(SilentBuyerCard.leftText(const Duration(seconds: 20)), '1m');
+  });
+
+  testWidgets('the card is not shown before delivery, once the time has passed, or for a service', (tester) async {
+    final now = DateTime(2026, 12, 11, 16, 30);
+    final at = DateTime(2026, 12, 12, 14);
+    for (final deal in [
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.funded, releaseEligibleAt: at),
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease, releaseEligibleAt: now.subtract(const Duration(minutes: 1))),
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease),
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease, releaseEligibleAt: at, category: AgreementCategory.servicesWork),
+    ]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpScreen(tester, Scaffold(body: SilentBuyerCard(agreement: deal, now: now)));
+      expect(find.byKey(const Key('silent-buyer')), findsNothing);
+    }
+  });
+
+  testWidgets('the late report screen says how long a problem can still be reported, and opens the report', (tester) async {
+    final at = DateTime(2026, 12, 12, 14);
+    final until = at.add(CleerRules.releaseCoolOff - CleerRules.releaseReportCutoff);
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.processingRelease, releaseEligibleAt: at.add(CleerRules.releaseCoolOff));
+    await pumpScreen(tester, LateReportScreen(agreement: deal, releasedAt: at, until: until),
+        extraRoutes: [GoRoute(path: '/agreements/details/:id/dispute', builder: (_, s) => Text('report ${s.pathParameters['id']}'))]);
+    expect(find.text('Your check time ended, so the money was released'), findsOneWidget);
+    expect(find.text('You can still tell us about a problem for 2 hours after release. After that Cleer can’t pull the money back, but we still help.'), findsOneWidget);
     expect(find.text(tr.buyLateStrip(naira(450000), 'Adaeze', paymentProblemTime(at))), findsOneWidget);
-    expect(find.text(tr.buyLateReport), findsOneWidget);
+    expect(find.text('You can still report until'), findsOneWidget);
+    expect(find.text(paymentProblemTime(until)), findsOneWidget);
+    expect(find.text('A late report asks the seller to put it right. Cleer reviews the evidence, and repeated problems lower a seller’s trust score.'), findsOneWidget);
+    expect(find.text('Report a problem now'), findsOneWidget);
     expect(find.text(tr.buyLateFine), findsOneWidget);
+  });
+
+  test('a problem can be reported until 10 minutes before the payout, and only in the pause after a release', () {
+    final due = DateTime.utc(2026, 12, 12, 15);
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.processingRelease, releaseEligibleAt: due);
+    expect(reportDeadline(deal), due.subtract(const Duration(minutes: 10)).toLocal());
+    expect(reportDeadline(deal.copyWith(status: AgreementStatus.released)), isNull);
+    expect(reportDeadline(deal.copyWith(disbursementType: DisbursementType.milestones)), isNull);
   });
 
   testWidgets('the preview shows the late report on the released sample deal', (tester) async {

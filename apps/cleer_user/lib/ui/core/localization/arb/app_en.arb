@@ -12986,11 +12986,11 @@
   "buyLateBannerTitle": "Your check time ended",
   "buyLateBannerBody": "The money was released to {seller}. Something wrong with what you got? Tell Cleer.",
   "buyLateHeading": "Your check time ended, so the money was released",
-  "buyLateBody": "If something is wrong with what you got, tell Cleer now. The money has already gone to the seller, so Cleer can’t pull it back, but we still help.",
+  "buyLateBody": "You can still tell us about a problem for {hours} hours after release. After that Cleer can’t pull the money back, but we still help.",
   "buyLateStrip": "{amount} was released to {seller} on {when}.",
   "buyLateReleased": "Released",
-  "buyLateNote": "Tell us what went wrong. A person at Cleer reads it and helps you sort it out with the seller.",
-  "buyLateReport": "Tell Cleer about a problem",
+  "buyLateNote": "A late report asks the seller to put it right. Cleer reviews the evidence, and repeated problems lower a seller’s trust score.",
+  "buyLateReport": "Report a problem now",
   "buyLateFine": "Everything is fine",
   "buyLateMirror": "Your check time ended and the money was released to you.",
   "buyDecidedWhere": "Where the money went",
@@ -14700,5 +14700,53 @@
         "type": "String"
       }
     }
-  }
+  },
+  "buySilentTitle": "Delivered. {name} hasn’t confirmed yet",
+  "@buySilentTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "buySilentBody": "You don’t have to chase them. If they report nothing by the deadline, you’re paid automatically.",
+  "buySilentPaidIn": "Paid to you automatically in",
+  "buySilentHoursMinutes": "{hours}h {minutes}m",
+  "@buySilentHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "buySilentMinutes": "{minutes}m",
+  "@buySilentMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "buySilentMirror": "Check your item. If you do nothing, the money is released to {name} on {when}.",
+  "@buySilentMirror": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "@buyLateBody": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "buyLateUntil": "You can still report until"
 }

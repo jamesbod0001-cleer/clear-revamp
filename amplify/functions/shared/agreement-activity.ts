@@ -48,6 +48,14 @@ export function releaseNotices(newItem: any, oldItem: any, nowMs: number): { buy
       : { buyer: { heading: 'Release Initiated', text: `You approved the payment. ${buyerWhen}` },
           seller: { heading: 'Payment Approved', text: `The client approved the payment! ${sellerWhen}` } };
   }
+  if (newItem?.lastUpdatedBy === 'AUTO_RELEASE') {
+    // A delivered item: auto-release has already told both sides, with the reason.
+    if (newItem?.activeShipmentId) return null;
+    if (waits) return {
+      buyer: { heading: 'Release Initiated', text: `Your check time ended, so the payment is being released to the seller. You can still report a problem for ${about(left)}.` },
+      seller: { heading: 'Release Initiated', text: `The buyer’s check time ended. Funds will be released to your payout destination in ${about(left)}, once their time to report a problem has passed.` },
+    };
+  }
   return { buyer: { heading: 'Release Initiated', text: `The payment for this agreement is being released to the seller. ${buyerWhen}` },
     seller: { heading: 'Release Initiated', text: `The payment for this agreement is being released to you. ${sellerWhen}` } };
 }

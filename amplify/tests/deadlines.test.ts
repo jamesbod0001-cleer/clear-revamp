@@ -151,3 +151,15 @@ test('a response that lands while the sweep runs is not overwritten by the escal
   assert.equal(db.table('Dispute').get('answered')!.stage, 'RESPONDED');
   assert.equal(db.rows('DisputeMessage').length, 0);
 });
+
+test('an automatic release waits 2 hours before the payout, so the buyer can still report a problem', async () => {
+  db.seed('Agreement', { id: 'svc', status: 'READY_FOR_RELEASE', category: 'services', senderId: 'b', recipientId: 's', amount: 18000,
+    releaseEligibleAt: new Date(Date.now() - 1000).toISOString() });
+  const before = Date.now();
+  await runAutoRelease(db.client());
+  const a = db.table('Agreement').get('svc')!;
+  assert.equal(a.status, 'PROCESSING_RELEASE');
+  assert.equal(a.lastUpdatedBy, 'AUTO_RELEASE');
+  const wait = Date.parse(a.releaseEligibleAt) - before;
+  assert.ok(wait >= 2 * 3_600_000 - 60_000 && wait <= 2 * 3_600_000 + 60_000, `payout due in ${wait} ms`);
+});

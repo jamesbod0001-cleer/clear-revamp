@@ -11,6 +11,7 @@ import { caller, fail, isBuyer, isSeller, isParticipant } from '../shared/auth.u
 import { createActivityRecord } from '../shared/activity.utils';
 import { isLateClaim } from '../evaluate-deadlines/auto-release';
 import { moveAgreement } from '../shared/agreement-state';
+import { payoutStarted, releasePauseOpen } from '../shared/release-pause';
 import { updateAgreementIf } from '../shared/conditional-update';
 import { moveAfterDispute, restoredDisputeHold } from '../shared/dispute-holds';
 import { agreedCancelReason, needsCancelReview, sendAgreedCancelToReview, closeAgreedCancelReview, CANCEL_NOT_ANSWERED, isShipped } from '../shared/cancel';
@@ -68,7 +69,10 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
       }
       if (!pending || pending.raisedById !== sub) fail('ALREADY_OPEN');
     } else {
-      if (!['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status!)) fail('NOT_DISPUTABLE');
+      // In the pause after a release (the buyer's own or automatic), a problem can still be reported until shortly
+      // before the payout is due. Not for deals paid in stages, and never once a payout has started.
+      const paused = a.status === 'PROCESSING_RELEASE' && isBuyer(a, sub) && releasePauseOpen(a as any, Date.now()) && !(await payoutStarted(client, a.id));
+      if (!['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status!) && !paused) fail('NOT_DISPUTABLE', a.status === 'PROCESSING_RELEASE' ? 'The time to report a problem on this payment has ended. Contact Cleer Support.' : undefined);
       if (typeof p.reason !== 'string' || !p.reason.trim() || typeof p.description !== 'string' || !p.description.trim() || p.description.length > 10000) fail('INVALID_CLAIM');
       if (p.reason === bookingNoShowReason) {
         if (!['FUNDED', 'IN_PROGRESS'].includes(a.status!)) {
@@ -85,7 +89,7 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
         priorReleaseBlocked: a.autoReleaseBlocked === true, priorReleaseBlockReason: a.autoReleaseBlockReason ?? null,
         priorAgreementStatus: a.status, isLateClaim: isLateClaim(a, sh), participants: a.participants };
       // Persist the recoverable case intent together with the release hold. A failed case write can be retried safely.
-      const condition: any = { status: { eq: a.status },
+      const condition: any = { status: { eq: a.status }, ...(paused ? { releaseEligibleAt: { eq: a.releaseEligibleAt } } : {}),
         ...(a.autoReleaseBlocked == null
           // Older rows may store an explicit NULL, which still "exists" for DynamoDB; accept missing or not-true.
           ? { or: [{ autoReleaseBlocked: { attributeExists: false } }, { autoReleaseBlocked: { ne: true } }] }

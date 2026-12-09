@@ -138,6 +138,8 @@ abstract final class CleerRules {
 
   // Release and delivery (rules.ts RULES.release, RULES.delivery)
   static const Duration releaseCoolOff = Duration(hours: 2);
+  /// A problem can be reported in the pause after a release until this long before the payout is due (reportCutoffMs).
+  static const Duration releaseReportCutoff = Duration(minutes: 10);
   static const Duration extraCheckTime = Duration(hours: 24);
   static const Duration courierQuoteHold = Duration(minutes: 30);
   static const int riderLinkDays = 7;

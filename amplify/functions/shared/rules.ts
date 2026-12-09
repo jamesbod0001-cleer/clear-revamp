@@ -35,7 +35,9 @@ export const RULES = {
     priceProposalAnswerMs: 72 * H, // the buyer answers a price the seller proposed
   },
   // After the buyer's own release, the payout waits this long so a mistake can still be reported.
-  release: { coolOffMs: 2 * H, extraCheckMs: 24 * H },
+  // coolOffMs: every release, the buyer's own or automatic, waits this long before the payout is sent; a problem can be
+  // reported until reportCutoffMs before it ends, so a report can never race the payout.
+  release: { coolOffMs: 2 * H, extraCheckMs: 24 * H, reportCutoffMs: 10 * 60_000 },
   // A forgotten password can be replaced with only a texted code, so that code is what a scammer asks a buyer for.
   // Money the buyer releases in this time after a reset is sent when the time is up, not after the usual cool-off.
   // Nothing else waits: payouts to a seller's own bank carry on (shared/password-reset-guard.ts).
