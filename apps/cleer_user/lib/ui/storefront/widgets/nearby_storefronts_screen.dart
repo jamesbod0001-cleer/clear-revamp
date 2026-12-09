@@ -412,7 +412,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
     Future<void> askSellers() async {
       final area = areaName();
       if (area.isEmpty) return openAreaPicker();
-      final id = await postFindRequest(context, ref, current(), area: area);
+      final id = await postFindRequest(context, ref, current(), area: area, near: location.value);
       if (id != null && context.mounted) await FindAskScreen.open(context, id);
     }
 

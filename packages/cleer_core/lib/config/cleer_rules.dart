@@ -282,6 +282,16 @@ abstract final class CleerRules {
   // Feature flags
   static const bool walletEnabled = false;
 
+  /// Nigeria's dialling code: a phone-book number with no country code is read as Nigerian unless the phone says otherwise.
+  static const String homeDialCode = '+234';
+
+  // Pricing proposals, built but switched off (RULES.proposals in amplify/functions/shared/rules.ts).
+  /// Fee-2-Checkout: a buyer's first deals carry no Cleer fee ("Free · deal 3 of your first 5").
+  static const bool firstDealsFreeOn = false;
+  static const int firstDealsFreeCount = 5;
+  /// Back-5-Level: levels by deals finished and Trust Score, with their perks.
+  static const bool levelPerksOn = false;
+
   /// Window for a delivered physical item.
   /// - In person: zero (funds release the moment the buyer gives the handover code).
   /// - Perishable: 2h (never longer, even for Gold sellers).

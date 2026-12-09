@@ -15,15 +15,15 @@ void main() {
             'shopLive': true,
             'shopCity': 'Ikeja',
             'posts': [
-              {'id': 'r1', 'item': '50kg bag of rice, long grain', 'area': 'Ikeja', 'budget': 90000, 'postedAt': asked},
-              {'id': 'r2', 'item': 'Generator, 3.5kVA, fairly used', 'area': 'Ogba', 'budget': 250000, 'postedAt': hourAgo},
+              {'id': 'r1', 'item': '50kg bag of rice, long grain', 'area': 'Ikeja', 'budget': 90000, 'postedAt': asked, 'withinKm': 10},
+              {'id': 'r2', 'item': 'Generator, 3.5kVA, fairly used', 'area': 'Ogba', 'budget': 250000, 'postedAt': hourAgo, 'withinKm': 5},
             ],
           }),
     ]);
     expect(find.text('Wanted near you'), findsOneWidget);
     expect(find.text('Buyers near your shop asked for these on Find. Reply with a price and they can pay you through Cleer.'), findsOneWidget);
-    expect(find.text('Ikeja · asked 12 min ago'), findsOneWidget);
-    expect(find.text('Ogba · asked 1 hour ago'), findsOneWidget);
+    expect(find.text('Ikeja · within 10 km · asked 12 min ago'), findsOneWidget);
+    expect(find.text('Ogba · within 5 km · asked 1 hour ago'), findsOneWidget);
     expect(find.text('Up to ₦90,000'), findsOneWidget);
     expect(find.text('I have it · send a price'), findsNWidgets(2));
     expect(find.text('Buyers see your price, distance and trust score, not your phone number.'), findsOneWidget);

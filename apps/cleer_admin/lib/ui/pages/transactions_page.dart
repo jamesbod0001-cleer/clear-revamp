@@ -340,6 +340,20 @@ class TransactionDetailPage extends HookConsumerWidget {
                   if (await runAdminAction(context, ref, 'release.unblock', {'agreementId': id}, sensitive: true, confirmText: tr.unblockAutoRelease)) refresh();
                 },
               ),
+            // Courier lost the parcel: the buyer was refunded; the courier's insurance pays the seller the item's value.
+            // One person records it, a second approves (the server holds it for approval), once per deal.
+            if (a['cancelReason'] == 'PARCEL_LOST' && s?.can('refund.issue') == true)
+              KitAction(
+                title: 'Pay the seller the courier’s insurance',
+                text: 'Enter what the courier paid Cleer for the lost parcel and their settlement reference. Up to the item’s value. A second admin must approve before it is sent.',
+                button: 'Record insurance payout',
+                onPressed: () async {
+                  final claim = await _insuranceDialog(context, itemValue: ((a['amount'] as num?) ?? 0) - ((a['deliveryFee'] as num?) ?? 0));
+                  if (claim == null || !context.mounted) return;
+                  if (await runAdminAction(context, ref, 'delivery.insurancePayout', {'agreementId': id, 'amount': claim.amount, 'courierReference': claim.reference}, sensitive: true,
+                      confirmText: 'Send ₦${claim.amount} to the seller for courier settlement ${claim.reference}? A second admin must approve first.')) refresh();
+                },
+              ),
             // The server says when a held payout is waiting: the deal itself, or one milestone of a deal still in progress.
             if (s?.can('payout.retry') == true && a['payoutHold'] == true && d['payoutHeld'] is Map) ...[
               if (a['payoutHoldReason'] == 'NAME_MISMATCH' && d['payoutNameCheck'] is Map)
@@ -607,4 +621,39 @@ class _NameCheck extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// What the courier paid for a lost parcel, and their settlement reference. Capped at the item's value.
+Future<({num amount, String reference})?> _insuranceDialog(BuildContext context, {required num itemValue}) {
+  final amount = TextEditingController(), reference = TextEditingController();
+  return showDialog<({num amount, String reference})>(
+    context: context,
+    builder: (dialog) => StatefulBuilder(builder: (dialog, setState) {
+      final n = num.tryParse(amount.text.replaceAll(',', '').trim());
+      final ok = n != null && n > 0 && n <= itemValue && reference.text.trim().length >= 3;
+      return AlertDialog(
+        title: const Text('Courier insurance payout'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            key: const Key('insurance-amount'),
+            controller: amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: 'Amount the courier paid (₦)', helperText: 'Up to the item’s value: ₦$itemValue'),
+            onChanged: (_) => setState(() {}),
+          ),
+          TextField(
+            key: const Key('insurance-reference'),
+            controller: reference,
+            decoration: const InputDecoration(labelText: 'Courier’s settlement reference'),
+            onChanged: (_) => setState(() {}),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialog).pop(), child: const Text('Cancel')),
+          FilledButton(onPressed: ok ? () => Navigator.of(dialog).pop((amount: n, reference: reference.text.trim())) : null, child: const Text('Continue')),
+        ],
+      );
+    }),
+  );
 }

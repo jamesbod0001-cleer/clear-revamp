@@ -1259,5 +1259,7 @@
   "buy2RemSuggestionsSub": "Birthdays, the places you dey go regular, seasons. You fit off am any time.",
   "buy2RemQuiet": "Quiet hours",
   "buy2RemQuietSub": "No suggestion between {from} and {to}",
-  "buy2RemFooter": "{count, plural, =1{One suggestion} other{{count} suggestions}} a day at most. Deal updates and security alerts go always reach you."
+  "buy2RemFooter": "{count, plural, =1{One suggestion} other{{count} suggestions}} a day at most. Deal updates and security alerts go always reach you.",
+  "sellBringMessage": "How far! Na {store} dey talk. You fit order and pay me safe safe with Cleer now. Your money go dey kept safe until you collect wetin you pay for. Tap here to see my prices:",
+  "sellBringMessageNamed": "How far! Na me, {name} from {store}. You fit order and pay me safe safe with Cleer now. Your money go dey kept safe until you collect wetin you pay for. Tap here to see my prices:"
 }

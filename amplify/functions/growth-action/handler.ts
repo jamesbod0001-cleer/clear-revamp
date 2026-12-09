@@ -46,6 +46,7 @@ import { v6Action } from './v6-actions';
 import { PAY_CODE_ACTIONS, payCodeAction, startPayCode } from '../shared/pay-code-actions';
 import { SELLER_CASH_ACTIONS, sellerCashAction } from '../shared/seller-cash-actions';
 import { BRING_ACTIONS, bringAction } from '../shared/bring-buyers';
+import { feeOfferFor, nextProposedLevel, proposedLevel } from '../shared/proposals';
 import { payCodeAmountAllowed, payCodeBand, payCodeMaxPerBuyer, payCodeOpen } from '../shared/pay-code-guard';
 import { linkChannel } from '../shared/link-sales';
 import { answerPayer, parsePaymentIssue, paymentIssueView } from '../shared/payment-issue';
@@ -85,6 +86,23 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
 
   switch (event.arguments.action) {
     case 'scamCheck': return out(await scamCheck(client, { sub }, p.q));
+    // Proposals (RULES.proposals, off until the owner turns them on). Fee-2: the buyer's free-deal line at checkout.
+    case 'feeOffer': {
+      const { data: a } = await client.models.Agreement.get({ id: String(p.agreementId ?? '') });
+      if (!a || !(a.participants ?? []).includes(sub) && a.senderId !== sub) fail('NOT_FOUND', 'We could not find that deal.');
+      const buyer = a!.senderId ?? (a!.initiatorRole === 'RECIPIENT' ? sub : null);
+      if (buyer !== sub) return out({ offer: null });
+      return out({ offer: await feeOfferFor(client, { ...a!, senderId: sub }) });
+    }
+    // Back-5: the proposed level, from deals finished and Trust Score, and what's left to the next one.
+    case 'proposedLevel': {
+      const L = RULES.proposals.levelPerks;
+      if (!L.on) return out({ on: false });
+      const deals = Number(me!.completedCount ?? 0), trust = me!.trustScore ?? null;
+      const level = proposedLevel(deals, trust);
+      return out({ on: true, level: level?.level ?? null, deals, trust, next: nextProposedLevel(deals, trust),
+        levels: L.levels.map(l => ({ level: l.level, deals: l.deals, trust: l.trust })), minDeal: L.minDeal, samePersonPerYear: L.samePersonPerYear });
+    }
     case 'reorderInfo': return out(await reorderInfo(client, sub, p));
     case 'buyAgain': return out(await buyAgain(client, sub, p));
     case 'scamReport': return out(await addScamReport(client, sub, p));

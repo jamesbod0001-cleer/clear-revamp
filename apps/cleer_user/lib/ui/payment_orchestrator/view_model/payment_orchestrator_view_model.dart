@@ -7,6 +7,7 @@ import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/payment_method/payment_method.dart';
 import 'package:cleer_core/models/transaction/transaction_enums.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
+import 'package:cleer/domain/providers/proposals/proposals_provider.dart' show feeOfferProvider;
 import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer/ui/payment_orchestrator/state/payment_orchestrator_state.dart';
 import 'package:collection/collection.dart';
@@ -30,14 +31,18 @@ class PaymentOrchestratorViewModel extends _$PaymentOrchestratorViewModel {
 
   @override
   FutureOr<PaymentOrchestratorState> build(String agreementId) async {
-    final agreement = await _fetchAgreement(agreementId);
+    // Fee-2 proposal (off until switched on): a buyer's free deal is paid without the fee. The server makes the same
+    // choice when the payment starts and refuses any other total, so this only keeps the screen and the charge in step.
+    final offer = await ref.watch(feeOfferProvider(agreementId).future);
+    final fetched = await _fetchAgreement(agreementId);
+    final agreement = offer == null ? fetched : fetched.copyWith(feeWaived: true);
     // Preload without blocking bank/card checkout on saved-method availability.
     ref.listen(flutterwaveSavedPaymentMethodsProvider, (_, __) {});
 
     // Real-time Agreement Stream Listener
     ref.listen(agreementDetailsProvider(agreementId), (previous, next) {
       if (next.hasValue && next.value != null) {
-        final updatedAgreement = next.value!;
+        final updatedAgreement = offer == null ? next.value! : next.value!.copyWith(feeWaived: true);
         _log.info(
           '📡 Real-time agreement update received: ${updatedAgreement.status}',
         );

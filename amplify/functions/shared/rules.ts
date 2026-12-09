@@ -123,6 +123,23 @@ export const RULES = {
   // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
   trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
   walletEnabled: false,
+  // Two pricing proposals, built but switched OFF (9 Dec 2026): the owner turns one on here and in cleer_rules.dart.
+  // Fee-2-Checkout: a buyer's first `deals` deals carry no Cleer fee (Cleer absorbs the payment fee), at most
+  //   `maxFeePerDeal` naira of fee each, so one large deal can't take the offer far. Shared/proposals.ts.
+  // Back-5-Level: levels by deals finished (no dispute lost; buying and selling both count) and Trust Score, with
+  //   their perks. `feeBackPerMonth`: deals a Silver gets the fee back on each month. Deals under `minDeal` and more
+  //   than `samePersonPerYear` deals a year with the same person don't count.
+  proposals: {
+    firstDealsFree: { on: false, deals: 5, maxFeePerDeal: 5_000 },
+    levelPerks: {
+      on: false, minDeal: 2_000, samePersonPerYear: 3,
+      levels: [
+        { level: 'SILVER', deals: 10, trust: 0, feeBackPerMonth: 1, earlyPayout: false, lowerFeeRate: null, sameDayPayout: false },
+        { level: 'GOLD', deals: 40, trust: 80, feeBackPerMonth: 1, earlyPayout: true, lowerFeeRate: 0.015, sameDayPayout: false },
+        { level: 'PLATINUM', deals: 150, trust: 90, feeBackPerMonth: 1, earlyPayout: true, lowerFeeRate: 0.015, sameDayPayout: true },
+      ],
+    },
+  },
 } as const;
 
 export type LevelName = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' | string | null | undefined;

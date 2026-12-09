@@ -84,3 +84,15 @@ test('a seller without a live shop is told to open one first', async () => {
   const { customers } = await call('bringCustomers', {});
   await assert.rejects(call('bringTell', { ids: [customers[0].id] }), /NO_STOREFRONT/);
 });
+
+test('people picked from the phone get a message each, with only their first name sent to Cleer', async () => {
+  const told = await call('bringTell', { contacts: [{ ref: 'k1', firstName: 'Kemi Adeyemi', phone: '08031234567' }, { ref: 'k2', firstName: '  Ọlá  ' }, { ref: 'k1', firstName: 'Again' }, { ref: 'bad ref!', firstName: 'X' }] });
+  assert.deepEqual(told.sent.map((s: any) => [s.id, s.firstName, s.contact]), [['k1', 'Kemi', true], ['k2', 'Ọlá', true]]);
+  const saved = db.rows('BringInvite');
+  assert.equal(saved.length, 2);
+  assert.ok(saved.every((i: any) => i.buyerId.startsWith('contact-') && !JSON.stringify(i).includes('0803')), 'the number never reaches Cleer');
+  assert.deepEqual(await open({ handle: 'bimbos-bakes', token: told.sent[0].token }), { recorded: true });
+  const status = await call('bringStatus', {});
+  assert.deepEqual(status.results.map((r: any) => [r.firstName, r.state]).sort(), [['Kemi', 'OPENED'], ['Ọlá', 'SENT']]);
+  await assert.rejects(call('bringTell', { contacts: [] }), /NOTHING_PICKED/);
+});

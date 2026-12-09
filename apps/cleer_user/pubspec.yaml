@@ -33,6 +33,8 @@ dependencies:
   latlong2: ^0.9.1
   local_auth: ^2.3.0
   qr_flutter: ^4.1.0
+  # Bring-2: the phone's own contact picker. No contacts permission; only the person picked is shared with the app.
+  flutter_native_contact_picker: ^0.0.11
   geolocator: ^13.0.1
   cross_file: ^0.3.4
   sentry_flutter: ^9.22.0

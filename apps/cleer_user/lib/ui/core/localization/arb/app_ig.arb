@@ -6114,5 +6114,7 @@
   "riderFeeOverHeld": "Onye na-azụ kwụrụ {amount} maka nnyefe, ya mere ụgwọ onye ọkwọ ụgbọ agaghị agafe {amount}.",
   "acceptRiderFeeFromHeld": "Kwụọ onye ọkwọ ụgbọ {amount} site n’ego nnyefe onye na-azụ kwụrụ, ozugbo e nyefere ngwa ahịa.",
   "riderFeeAwaitingRiderHeld": "A na-eche ka onye ọkwọ ụgbọ nabata. Ụgwọ ya ga-esi n’ego nnyefe onye na-azụ kwụrụ. Ị gaghị akwụ ihe ọ bụla.",
-  "riderFeeSecuredHeld": "E debere ya site n’ego nnyefe onye na-azụ kwụrụ. A ga-akwụ onye ọkwọ ụgbọ mgbe e kwadoro nnyefe."
+  "riderFeeSecuredHeld": "E debere ya site n’ego nnyefe onye na-azụ kwụrụ. A ga-akwụ onye ọkwọ ụgbọ mgbe e kwadoro nnyefe.",
+  "sellBringMessage": "Ndewo! Ọ bụ {store}. Ugbu a, ị nwere ike ịtụ ihe ma kwụọ m ụgwọ n’enweghị nsogbu site na Cleer. A ga-echekwa ego gị nke ọma ruo mgbe ị natara ihe ị kwụrụ ụgwọ ya. Pịa ebe a ka ị hụ ọnụahịa m:",
+  "sellBringMessageNamed": "Ndewo! Ọ bụ m, {name} si {store}. Ugbu a, ị nwere ike ịtụ ihe ma kwụọ m ụgwọ n’enweghị nsogbu site na Cleer. A ga-echekwa ego gị nke ọma ruo mgbe ị natara ihe ị kwụrụ ụgwọ ya. Pịa ebe a ka ị hụ ọnụahịa m:"
 }

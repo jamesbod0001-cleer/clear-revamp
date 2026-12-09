@@ -5,6 +5,8 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/common/flow_page.dart';
 import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/core/localization/app_language.dart' show appLanguages;
+import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart' show sellerProfileProvider;
@@ -29,13 +31,14 @@ Widget _loading() => const Center(child: Padding(padding: EdgeInsets.all(32), ch
 String bringLink(String handle, String token) => '${AppConfig.publicBaseUrl}/s/$handle?b=$token';
 
 /// Opens WhatsApp with the message ready; the seller picks the customer there. Nothing is sent by Cleer.
-Future<void> openWhatsApp(BuildContext context, WidgetRef ref, String text) async {
+/// [to]: international digits of someone picked from the phone's contacts, to open their own chat.
+Future<void> openWhatsApp(BuildContext context, WidgetRef ref, String text, {String? to}) async {
   if (ref.read(guestModeProvider)) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.sellBringGuestNoSend)));
     return;
   }
   try {
-    await launchUrl(Uri.https('wa.me', '/', {'text': text}), mode: LaunchMode.externalApplication);
+    await launchUrl(Uri.https('wa.me', '/${to ?? ''}', {'text': text}), mode: LaunchMode.externalApplication);
   } catch (_) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.sellBringNoWhatsApp)));
   }
@@ -143,7 +146,22 @@ String _customerLine(BringCustomer c) {
   return c.orders > 1 ? tr.sellBringOrderedTimes(c.orders) : tr.sellBringOrderedOnce;
 }
 
-/// Bring-2: pick who to tell. The message goes from the seller's own WhatsApp, one customer at a time.
+/// The opening message in [l]'s language: "Hello! It's Bimbo from Bimbo's Bakes…", with the owner's first name when their
+/// ID name is known and differs from the shop's name.
+String bringMessageIn(AppLocalizations l, String owner, String storeName) =>
+    owner.isEmpty || owner == storeName ? l.sellBringMessage(storeName) : l.sellBringMessageNamed(owner, storeName);
+
+/// Fetches a language's text for the message (other languages load from their own file). A seam for tests.
+final messageLanguageLoaderProvider = Provider<Future<AppLocalizations> Function(Locale)>((ref) => loadTr);
+
+String _initials(String name) {
+  final w = name.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+  if (w.isEmpty) return '?';
+  return (w.length == 1 ? w.first.characters.take(2).toString() : '${w.first.characters.first}${w.last.characters.first}').toUpperCase();
+}
+
+/// Bring-2: pick who to tell. The message goes from the seller's own WhatsApp, one customer at a time. The message can
+/// be edited or put in another of the app's languages (Yorùbá first), and people can be added from the phone's contacts.
 class BringTellScreen extends HookConsumerWidget {
   const BringTellScreen({super.key});
   @override
@@ -151,30 +169,123 @@ class BringTellScreen extends HookConsumerWidget {
     final async = ref.watch(bringCustomersProvider);
     final store = ref.watch(myStorefrontProvider).value;
     final storeName = store?.name ?? '';
-    // Bring-2-Tell: "Hello! It's Bimbo from Bimbo's Bakes…", with the owner's first name when their ID name is known.
     final owner = (store?.verifiedSellerName ?? '').trim().split(' ').first;
-    final message = useTextEditingController(text: owner.isEmpty || owner == storeName ? tr.sellBringMessage(storeName) : tr.sellBringMessageNamed(owner, storeName));
+    final message = useTextEditingController(text: bringMessageIn(tr, owner, storeName));
     useListenable(message);
+    // The message's language: the app's own language to start with.
+    final lang = useState(appLanguages.any((l) => l.$1 == tr.localeName) ? tr.localeName : 'en');
+    final editing = useState(false);
     final picked = useState<Set<String>>({});
+    final contacts = useState<List<PhoneContact>>([]);
+    final pickedContacts = useState<Set<String>>({});
     final busy = useState(false);
     final open = (async.value ?? const <BringCustomer>[]).where((c) => c.canTell).toList();
-    final allPicked = open.isNotEmpty && open.every((c) => picked.value.contains(c.id));
+    final allPicked = (open.isNotEmpty || contacts.value.isNotEmpty) &&
+        open.every((c) => picked.value.contains(c.id)) && contacts.value.every((c) => pickedContacts.value.contains(c.ref));
+    void toast(String m) => ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
+
+    Future<void> chooseLanguage() async {
+      final code = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final (c, name) in appLanguages)
+              ListTile(
+                key: Key('bring-lang-$c'),
+                title: Text(name),
+                trailing: c == lang.value ? const PhosphorIcon(PhosphorIconsBold.check, size: 18, color: AppColors.brandDeep) : null,
+                onTap: () => Navigator.of(sheet).pop(c),
+              ),
+          ]),
+        ),
+      );
+      if (code == null || code == lang.value) return;
+      final l = await ref.read(messageLanguageLoaderProvider)(Locale(code));
+      lang.value = code;
+      message.text = bringMessageIn(l, owner, storeName);
+    }
+
+    Future<void> addContact() async {
+      try {
+        final c = await ref.read(pickPhoneContactProvider)();
+        if (c == null) return;
+        if (contacts.value.any((x) => x.whatsApp != null && x.whatsApp == c.whatsApp)) return;
+        contacts.value = [...contacts.value, c];
+        pickedContacts.value = {...pickedContacts.value, c.ref};
+      } catch (_) {
+        if (context.mounted) toast(tr.sellBringNoContacts);
+      }
+    }
 
     Future<void> send() async {
       busy.value = true;
       try {
-        final r = await bringTell(ref, picked.value.toList());
+        final r = await bringTell(ref, picked.value.toList(), [for (final c in contacts.value) if (pickedContacts.value.contains(c.ref)) c]);
         if (!context.mounted) return;
         picked.value = {};
+        contacts.value = [];
+        pickedContacts.value = {};
         await _push(context, BringSendScreen(handle: r.handle, message: message.text.trim(), sends: r.sends));
       } catch (e) {
-        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+        if (context.mounted) toast(failureText(e));
       } finally {
         if (context.mounted) busy.value = false;
       }
     }
 
-    final n = picked.value.length;
+    Widget row({required Key key, required String name, required String sub, required bool on, ValueChanged<bool>? onChanged}) => InkWell(
+          key: key,
+          onTap: onChanged == null ? null : () => onChanged(!on),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(children: [
+              CircleAvatar(
+                radius: 19,
+                backgroundColor: AppColors.brandTint,
+                child: Text(_initials(name), style: context.typo.labelMedium.copyWith(color: AppColors.brandDeep, fontWeight: FontWeight.w700)),
+              ),
+              const Gap(12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                  Text(sub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+                ]),
+              ),
+              Checkbox(
+                value: on,
+                onChanged: onChanged == null ? null : (v) => onChanged(v == true),
+                activeColor: AppColors.brandDeep,
+                side: const BorderSide(color: AppColors.outline, width: 2),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              ),
+            ]),
+          ),
+        );
+
+    final list = async.value ?? const <BringCustomer>[];
+    final rows = <Widget>[
+      for (final c in list)
+        row(
+          key: Key('bring-c-${c.id}'),
+          name: c.firstName,
+          sub: _customerLine(c),
+          on: picked.value.contains(c.id),
+          onChanged: c.canTell ? (v) => picked.value = v ? {...picked.value, c.id} : ({...picked.value}..remove(c.id)) : null,
+        ),
+      for (final c in contacts.value)
+        row(
+          key: Key('bring-k-${c.ref}'),
+          name: c.name,
+          sub: tr.sellBringInContacts,
+          on: pickedContacts.value.contains(c.ref),
+          onChanged: (v) => pickedContacts.value = v ? {...pickedContacts.value, c.ref} : ({...pickedContacts.value}..remove(c.ref)),
+        ),
+    ];
+    final n = picked.value.length + pickedContacts.value.length;
+    final langName = appLanguages.firstWhere((l) => l.$1 == (lang.value == 'en' ? 'yo' : lang.value)).$2;
     return FlowPage(
       title: tr.sellBringTellTitle,
       listenText: tr.sellBringTellHeadingSub,
@@ -182,17 +293,55 @@ class BringTellScreen extends HookConsumerWidget {
       primaryLabel: n == 0 ? tr.sellBringPickSomeone : tr.sellBringSendTo(n),
       onPrimary: n == 0 || busy.value || message.text.trim().isEmpty ? null : send,
       children: [
-        FlowHeading(tr.sellBringTellTitle, sub: tr.sellBringTellHeadingSub),
-        FlowLabel(tr.sellBringYourMessage),
+        Text(tr.sellBringTellHeadingSub, style: context.typo.bodyMedium.copyWith(color: AppColors.grey800, fontWeight: FontWeight.w500, height: 1.5)),
+        const Gap(12),
         KitCard(
-          child: TextField(
-            key: const Key('bring-message'),
-            controller: message,
-            minLines: 3,
-            maxLines: 7,
-            maxLength: 500,
-            decoration: InputDecoration(border: InputBorder.none, isDense: true, helperText: tr.sellBringLinkAdded),
-          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr.sellBringYourMessage.toUpperCase(), style: context.typo.labelSmall.copyWith(color: AppColors.grey600, fontWeight: FontWeight.w600, letterSpacing: .4)),
+            const Gap(8),
+            if (editing.value)
+              TextField(
+                key: const Key('bring-message'),
+                controller: message,
+                autofocus: true,
+                minLines: 3,
+                maxLines: 7,
+                maxLength: 500,
+                decoration: InputDecoration(helperText: tr.sellBringLinkAdded, helperMaxLines: 2),
+              )
+            else
+              Container(
+                key: const Key('bring-message-bubble'),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: const BoxDecoration(
+                  color: AppColors.successLight,
+                  borderRadius: BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12), bottomLeft: Radius.circular(12), bottomRight: Radius.circular(2)),
+                ),
+                child: Text('${message.text.trim()} ${tr.sellBringMyLink}', style: context.typo.bodyMedium.copyWith(color: AppColors.grey1000, height: 1.45)),
+              ),
+            const Gap(8),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('bring-edit'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38)),
+                  onPressed: () => editing.value = !editing.value,
+                  icon: PhosphorIcon(editing.value ? PhosphorIconsBold.check : PhosphorIconsBold.pencilSimple, size: 16),
+                  label: Text(editing.value ? tr.sellBringDone : tr.edit),
+                ),
+              ),
+              const Gap(8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('bring-language'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38)),
+                  onPressed: chooseLanguage,
+                  icon: const PhosphorIcon(PhosphorIconsBold.translate, size: 16),
+                  label: Text(tr.sellBringInLanguage(langName), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ]),
+          ]),
         ),
         Align(
           alignment: Alignment.centerLeft,
@@ -203,46 +352,55 @@ class BringTellScreen extends HookConsumerWidget {
             label: Text(tr.sellBringSeeWhatTheyGet),
           ),
         ),
-        const Gap(8),
-        FlowLabel(tr.sellBringCustomers),
-        ...async.when(
-          loading: () => [_loading()],
-          error: (e, _) => [RequestFailureView(error: e, onRetry: () => ref.invalidate(bringCustomersProvider))],
-          data: (list) => list.isEmpty
-              ? [KitNote(key: const Key('bring-no-customers'), text: tr.sellBringNoCustomers)]
-              : [
-                  Row(children: [
-                    if (allPicked) Text(tr.sellBringAllSelected, key: const Key('bring-all-selected'), style: context.typo.bodySmall.copyWith(color: AppColors.green700, fontWeight: FontWeight.w600)),
-                    const Spacer(),
-                    TextButton(
-                      key: const Key('bring-all'),
-                      onPressed: open.isEmpty ? null : () => picked.value = allPicked ? {} : {for (final c in open) c.id},
-                      child: Text(allPicked ? tr.sellBringClear : tr.sellBringSelectAll),
-                    ),
-                  ]),
-                  KitCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(children: [
-                      for (final c in list)
-                        CheckboxListTile(
-                          key: Key('bring-c-${c.id}'),
-                          value: picked.value.contains(c.id),
-                          onChanged: c.canTell
-                              ? (v) => picked.value = v == true ? {...picked.value, c.id} : ({...picked.value}..remove(c.id))
-                              : null,
-                          activeColor: AppColors.brandDeep,
-                          title: Text(c.firstName, style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600)),
-                          subtitle: Text(_customerLine(c), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
-                          secondary: CircleAvatar(
-                            backgroundColor: AppColors.brandTint,
-                            child: Text(c.firstName.isEmpty ? '?' : c.firstName.substring(0, 1).toUpperCase(), style: context.typo.labelLarge.copyWith(color: AppColors.brandDeep)),
-                          ),
-                        ),
-                    ]),
-                  ),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(child: Text(tr.sellBringCustomers, style: context.typo.titleSmall.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600))),
+          TextButton(
+            key: const Key('bring-all'),
+            onPressed: open.isEmpty && contacts.value.isEmpty
+                ? null
+                : () {
+                    if (allPicked) {
+                      picked.value = {};
+                      pickedContacts.value = {};
+                    } else {
+                      picked.value = {for (final c in open) c.id};
+                      pickedContacts.value = {for (final c in contacts.value) c.ref};
+                    }
+                  },
+            child: Text(allPicked ? tr.sellBringAllSelected : tr.sellBringSelectAll, key: allPicked ? const Key('bring-all-selected') : null),
+          ),
+        ]),
+        const Gap(4),
+        if (async.isLoading && list.isEmpty)
+          _loading()
+        else if (async.hasError && list.isEmpty)
+          RequestFailureView(error: async.error!, onRetry: () => ref.invalidate(bringCustomersProvider))
+        else if (rows.isEmpty)
+          KitNote(key: const Key('bring-no-customers'), text: tr.sellBringNoCustomers)
+        else
+          Container(
+            decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.outline), borderRadius: BorderRadius.circular(16)),
+            clipBehavior: Clip.antiAlias,
+            child: Material(
+              color: Colors.white,
+              child: Column(children: [
+                for (final (i, r) in rows.indexed) ...[
+                  if (i > 0) const Divider(height: 1, thickness: 1, color: AppColors.surfaceSoft),
+                  r,
                 ],
+              ]),
+            ),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('bring-contacts'),
+            onPressed: addContact,
+            icon: const PhosphorIcon(PhosphorIconsBold.addressBook, size: 16),
+            label: Text(tr.sellBringFromContacts),
+          ),
         ),
-        const Gap(12),
+        const Gap(4),
         KitNote(text: tr.sellBringNeverMessages, caution: true),
       ],
     );
@@ -274,7 +432,7 @@ class BringSendScreen extends HookConsumerWidget {
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
                 onPressed: () async {
                   opened.value = {...opened.value, s.token};
-                  await openWhatsApp(context, ref, '$message ${bringLink(handle, s.token)}');
+                  await openWhatsApp(context, ref, '$message ${bringLink(handle, s.token)}', to: s.whatsApp);
                 },
                 icon: PhosphorIcon(opened.value.contains(s.token) ? PhosphorIconsBold.check : PhosphorIconsBold.whatsappLogo, size: 16),
                 label: Text(opened.value.contains(s.token) ? tr.sellBringOpenedWhatsApp : tr.sellBringOpenWhatsApp),

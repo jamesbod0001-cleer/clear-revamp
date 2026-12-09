@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 import { listAll } from '../shared/list-all';
 import { assertPayable } from '../shared/payment-eligibility';
 import { collectTotal } from '../shared/level-perks';
-import { dropUnpaidWaiver } from '../shared/promo-use';
+import { settleFeeOffer } from '../shared/proposals';
 
 const FUNDING = /^\/(charges|virtual-accounts)(\?|$)/;
 const fail = (code: string, msg: string): never => { const e = new Error(`${code}|${msg}`); e.name = code; throw e; };
@@ -40,7 +40,7 @@ export async function guardFunding(method: string, endpoint: string, headersStr:
     const { data: found, errors } = await client.models.Agreement.get({ id: agreementId! });
     if (errors?.length) fail('LOOKUP_FAILED', 'Payment details could not be checked.');
     // A waiver left on an unpaid deal by a retired fee-free promo comes off first: the buyer pays the fee like anyone.
-    const a = found ? await dropUnpaidWaiver(client, found).catch(() => fail('LOOKUP_FAILED', 'Payment details could not be checked.')) : found;
+    const a = found ? await settleFeeOffer(client, found).catch(() => fail('LOOKUP_FAILED', 'Payment details could not be checked.')) : found;
     const body = JSON.parse(payloadStr ?? '{}');
     if (!a || !Number.isFinite(body.amount) || (body.currency && body.currency !== a.currency) || (endpoint === '/virtual-accounts' && body.account_type !== 'dynamic')) fail('INVALID_PAYMENT', 'Payment amount, currency or account type does not match the agreement.');
     // The buyer pays the deal amount plus their share of the payment fee, the same total as by card.

@@ -22,6 +22,7 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import { env } from '$amplify/env/admin-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
+import { insuranceClaimProblem, queueInsurancePayout } from '../shared/insurance-payout';
 import { can, roleOf, DUAL_APPROVAL, ROLE_PERMISSIONS, type Permission, type Role } from '../shared/admin-permissions';
 import { appendDeliveryEvent } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
@@ -63,7 +64,7 @@ const ROLES: Role[] = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALY
 
 type Ctx = { sub: string; name: string; role: Role; overrides: any; permanent: any; staff: any; event: any; ip?: string; p: any; reason?: string | null };
 type Def = { perm: Permission; sensitive?: boolean; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
-const MONEY_ACTIONS = new Set(['delivery.charge', 'delivery.close', 'dispute.decide', 'refund.issue', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil']);
+const MONEY_ACTIONS = new Set(['delivery.insurancePayout', 'delivery.charge', 'delivery.close', 'dispute.decide', 'refund.issue', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil']);
 
 /**
  * adminAction(action, payload, reason). Every call: role check → (four-eyes if required) → run → audit log.
@@ -618,6 +619,23 @@ const ACTIONS: Record<string, Def> = {
       before: { status: 'OPEN', amount: row.amount, sellerId: row.sellerId, agreementId: row.agreementId, reason: row.reason }, after: { status: 'WAIVED' } };
   } },
   /** Clears the payout hold set by process-payouts after 3 failures or a name mismatch; gives 3 more attempts. */
+  /**
+   * A courier lost the parcel and its insurance paid Cleer: send the seller the item's value. One person records the
+   * amount and the courier's settlement reference; a second approves (DUAL_APPROVAL). Capped at the item's value, once
+   * per deal, filed under its own ledger. The next payout sweep sends it (shared/insurance-payout.ts).
+   */
+  'delivery.insurancePayout': { perm: 'refund.issue', sensitive: true, run: async (c) => {
+    const a = await get(client.models.Agreement, c.p.agreementId);
+    const problem = insuranceClaimProblem(a, c.p.amount, c.p.courierReference);
+    if (problem) fail('INVALID_CLAIM', problem);
+    try {
+      await queueInsurancePayout(client, a, Number(c.p.amount), String(c.p.courierReference), c.sub);
+    } catch (e: any) {
+      const [code, msg] = String(e?.message ?? '').split('|');
+      fail(code || 'SAVE_FAILED', msg || 'The payout could not be saved. Try again.');
+    }
+    return { message: 'Insurance payout approved — the next 5-minute sweep sends it to the seller', target: ['Agreement', a.id] };
+  } },
   'payout.retry': { perm: 'payout.retry', sensitive: true, run: async (c) => {
     const a = await get(client.models.Agreement, c.p.agreementId);
     if (!(await payoutWaiting(client, a))) fail('NOT_PROCESSING', 'This agreement is not waiting for a payout.');

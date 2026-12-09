@@ -30,6 +30,8 @@ import 'package:cleer/ui/home/activity_timeline/widgets/activity_timeline_screen
 import 'package:cleer/ui/kyb/widgets/business_verification_screen.dart';
 import 'package:cleer/ui/kyc/widgets/verify_identity_screen.dart';
 import 'package:cleer/ui/levels/widgets/levels_screen.dart';
+import 'package:cleer/ui/levels/widgets/proposed_levels_screen.dart';
+import 'package:cleer/domain/providers/proposals/proposals_provider.dart' show proposedLevelsProvider;
 import 'package:cleer/ui/payment_links/checkout/payment_link_checkout_screen.dart';
 import 'package:cleer/ui/payment_links/pay_code/pay_code_entry_screen.dart';
 import 'package:cleer/ui/payment/rider_escrow_confirmation_screen.dart';
@@ -675,6 +677,9 @@ class LevelsRoute extends GoRouteData with $LevelsRoute {
   Widget build(BuildContext context, GoRouterState state) => Consumer(builder: (context, ref, _) {
         final eligibility = ref.watch(storefrontEligibilityProvider).value;
         final current = cleerLevelOf(eligibility, ref.watch(accountLimitProvider).value?.tier);
+        // Back-5 levels proposal: shown only when it is switched on (CleerRules.levelPerksOn) and the server answered.
+        final proposed = ref.watch(proposedLevelsProvider).value;
+        if (proposed != null) return ProposedLevelsScreen(data: proposed);
         return LevelsScreen(current: current, completed: eligibility?.completedCount ?? 0);
       });
 }

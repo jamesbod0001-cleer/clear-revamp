@@ -59,6 +59,7 @@ const _actions = <String, String>{
   'kyc.reject': 'Reject an ID check',
   'payout.changeDestination': 'Change a payout bank account',
   'payout.acceptName': 'Accept a bank account name for a seller',
+  'delivery.insurancePayout': 'Pay a seller the courier’s insurance for a lost parcel',
   'payout.retry': 'Retry a payout',
   'pii.reveal': 'Reveal personal details',
   'question.hide': 'Hide a public question',

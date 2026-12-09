@@ -33,6 +33,7 @@ import { heldClaimedFor, paidFromHeld } from '../shared/held-rider-fee';
 import { createFundingDeps, listPayouts } from '../shared/funding-deps';
 import { listAll } from '../shared/list-all';
 import { isDefiniteFailure } from '../shared/payout-outcome';
+import { insurancePayoutsToSend } from '../shared/insurance-payout';
 import { refreshOutflow } from '../shared/outflow-refresh';
 import { stuckItems } from '../shared/ledger';
 
@@ -294,6 +295,45 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
   return true;
 }
 
+/**
+ * Sends approved courier insurance payouts. The row id is the bank's idempotency key, so a try whose answer was lost is
+ * safe to repeat next run; only a definite refusal marks it failed. A frozen or closed seller is held for staff.
+ */
+async function sendInsurancePayouts(flwBaseUrl: string, flwToken: string, businessEnv: string) {
+  for (const p of await insurancePayoutsToSend(client)) {
+    try {
+      const { data: seller } = await client.models.User.get({ id: p.payeeId });
+      if (!seller || seller.accountStatus === 'FROZEN' || seller.accountStatus === 'CLOSED') {
+        logger.warn('Insurance payout held: seller not active', { id: p.id });
+        continue;
+      }
+      const headers: Record<string, string> = { Authorization: `Bearer ${flwToken}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': p.reference };
+      if (businessEnv !== 'prod') headers['X-Scenario-Key'] = 'scenario:successful';
+      const res = await fetch(`${flwBaseUrl}/direct-transfers`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ action: 'instant', type: 'bank', reference: p.reference, payment_instruction: {
+          source_currency: p.currency, destination_currency: p.currency,
+          amount: { applies_to: 'destination_currency', value: p.amount },
+          recipient: { bank: { account_number: p.recipientAccountNumber, code: p.recipientBankCode } },
+        } }),
+        signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
+      });
+      const body: any = await res.json().catch(() => null);
+      if (!res.ok || body?.status === 'failed') {
+        if (isDefiniteFailure(res.status, body)) await settleMoneyFailure(client, 'Payout', p.id, 'FAILED', `[${body?.error?.code ?? res.status}] ${body?.error?.message ?? 'Insurance payout refused'}`, 'SYSTEM:PAYOUT_SWEEPER');
+        continue;
+      }
+      if (typeof body?.data?.id === 'string') await client.models.Payout.update({ id: p.id, flutterwaveId: body.data.id });
+      await createActivityRecord(client, p.payeeId, 'PAYMENT', 'Insurance payout sent',
+        `${plainMoney(p.amount, p.currency)} sent to your bank account: the courier’s insurance for your lost parcel. ${plainMoney(Number(p.fee ?? 0), p.currency)} bank transfer charge taken.`,
+        undefined, formatCurrency(p.amount, p.currency), undefined, `insurance-sent-${p.id}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120)).catch(() => {});
+    } catch (error) {
+      // No answer: tried again next run with the same idempotency key.
+      logger.error('Insurance payout try failed', { id: p.id, error });
+    }
+  }
+}
+
 /** Back-4: the notice says what the money was for ("₦22,500 sent to your bank account for Cake deposit."). */
 function payoutFor(description: unknown) {
   const d = String(description ?? '').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
@@ -461,6 +501,8 @@ export const handler = async (_event: any) => {
     // own message (webhook) does the same when it arrives, but a deal must not sit at "processing" for a day, until
     // the daily reconciliation, when that message is late or lost. Only the provider's answer settles anything.
     try { await refreshSentOutflows(now.getTime(), ensureToken, businessEnv); } catch (error) { logger.error('Outflow refresh failed', { error }); }
+    // Courier insurance payouts a second admin approved (shared/insurance-payout.ts). One failure never stops the rest.
+    try { await sendInsurancePayouts(flwBaseUrl, await ensureToken(), businessEnv); } catch (error) { logger.error('Insurance payouts failed', { error }); }
     // 1. One-time agreements (incl. SPLIT decisions)
     const agreements = await listAll<any>((nextToken) => client.models.Agreement.agreementsByStatus({ status: 'PROCESSING_RELEASE' }, { nextToken }));
     for (const a of agreements) {

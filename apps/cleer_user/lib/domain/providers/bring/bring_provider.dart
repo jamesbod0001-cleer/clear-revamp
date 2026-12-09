@@ -1,8 +1,11 @@
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/bring/phone_contacts.dart';
 import 'package:cleer/domain/providers/guest/sample_sell.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+export 'package:cleer/domain/providers/bring/phone_contacts.dart';
 
 /// Bring buyers (Bring-1..4): the seller tells past customers about Cleer from their own WhatsApp.
 /// Server: amplify/functions/shared/bring-buyers.ts. First names only; Cleer never holds a phone number.
@@ -58,8 +61,9 @@ class BringCustomer {
       );
 }
 
-/// One message to open in WhatsApp: who it is for and the token that goes on the shop link.
-typedef BringSend = ({String firstName, String token});
+/// One message to open in WhatsApp: who it is for and the token that goes on the shop link. [whatsApp] is set for
+/// someone picked from the phone's contacts (their number never leaves the phone), so their own chat opens.
+typedef BringSend = ({String firstName, String token, String? whatsApp});
 
 final bringStatusProvider = FutureProvider.autoDispose<BringStatus>((ref) async {
   if (ref.watch(guestModeProvider)) return SampleSell.bringStatus;
@@ -72,25 +76,36 @@ final bringCustomersProvider = FutureProvider.autoDispose<List<BringCustomer>>((
   return [for (final c in (j['customers'] as List? ?? const [])) BringCustomer.fromJson(c as Map)];
 });
 
-/// Prepares one message per picked customer. Returns the shop handle and the messages to open.
-Future<({String handle, List<BringSend> sends})> bringTell(WidgetRef ref, List<String> ids) async {
+/// Prepares one message per picked customer and per person picked from the phone's contacts (first names only go to
+/// Cleer). Returns the shop handle and the messages to open.
+Future<({String handle, List<BringSend> sends})> bringTell(WidgetRef ref, List<String> ids, [List<PhoneContact> contacts = const []]) async {
   if (ref.read(guestModeProvider)) {
     final picked = SampleSell.bringCustomers.where((c) => ids.contains(c.id));
-    return (handle: SampleSell.bringHandle, sends: [for (final c in picked) (firstName: c.firstName, token: 'guest${c.id.padRight(7, '0').substring(0, 7)}')]);
+    return (handle: SampleSell.bringHandle, sends: [
+      for (final c in picked) (firstName: c.firstName, token: 'guest${c.id.padRight(7, '0').substring(0, 7)}', whatsApp: null),
+      for (final (i, c) in contacts.indexed) (firstName: c.firstName, token: 'guestk${'$i'.padLeft(6, '0')}', whatsApp: c.whatsApp),
+    ]);
   }
-  final j = await runGrowth(ref.read(growthRepositoryProvider), 'bringTell', {'ids': ids}) as Map;
+  final j = await runGrowth(ref.read(growthRepositoryProvider), 'bringTell', {
+    'ids': ids,
+    if (contacts.isNotEmpty) 'contacts': [for (final c in contacts) {'ref': c.ref, 'firstName': c.firstName}],
+  }) as Map;
   ref.invalidate(bringCustomersProvider);
   ref.invalidate(bringStatusProvider);
-  return (handle: '${j['handle']}', sends: [for (final s in (j['sent'] as List? ?? const [])) (firstName: '${(s as Map)['firstName']}', token: '${s['token']}')]);
+  final byRef = {for (final c in contacts) c.ref: c.whatsApp};
+  return (handle: '${j['handle']}', sends: [
+    for (final s in (j['sent'] as List? ?? const []))
+      (firstName: '${(s as Map)['firstName']}', token: '${s['token']}', whatsApp: s['contact'] == true ? byRef['${s['id']}'] : null),
+  ]);
 }
 
 /// One more message to someone who hasn't paid. The server allows it once.
 Future<({String handle, BringSend send})> bringNudge(WidgetRef ref, String inviteId) async {
   if (ref.read(guestModeProvider)) {
     final r = SampleSell.bringStatus.results.firstWhere((r) => r.id == inviteId);
-    return (handle: SampleSell.bringHandle, send: (firstName: r.firstName, token: 'guestnudge01'));
+    return (handle: SampleSell.bringHandle, send: (firstName: r.firstName, token: 'guestnudge01', whatsApp: null));
   }
   final j = await runGrowth(ref.read(growthRepositoryProvider), 'bringNudge', {'id': inviteId}) as Map;
   ref.invalidate(bringStatusProvider);
-  return (handle: '${j['handle']}', send: (firstName: '${j['firstName']}', token: '${j['token']}'));
+  return (handle: '${j['handle']}', send: (firstName: '${j['firstName']}', token: '${j['token']}', whatsApp: null));
 }

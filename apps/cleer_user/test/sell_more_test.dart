@@ -78,11 +78,23 @@ void main() {
 
   testWidgets('Trust-Share gathers every way to share the badge and copies the bio text', (tester) async {
     await pumpScreen(tester, const TrustShareScreen(storeName: 'Bimbo’s Bakes', storeUrl: 'https://example.com/s/bimbo', trust: 88), size: _tall, overrides: _guest);
-    expect(find.text('Trust 88 · pay safely with Cleer'), findsOneWidget);
-    expect(find.text('Put a “Pay via Cleer” button on my website'), findsOneWidget);
-    expect(find.text('Print stickers for my shop and packaging'), findsOneWidget);
+    // Board Trust-Share: two sticker previews, then the four ways in one list, then the live note.
+    expect(find.text('Share my badge'), findsWidgets);
+    expect(find.text('Trust 88 · Excellent'), findsOneWidget);
+    expect(find.text('Pay me safely with Cleer'), findsOneWidget);
+    expect(find.text('Story sticker'), findsOneWidget);
+    expect(find.text('Scan to check me and pay'), findsOneWidget);
+    expect(find.text('Shop sticker'), findsOneWidget);
+    expect(find.text('Goes out as a picture with the link'), findsOneWidget);
+    expect(find.text('Copy embed code'), findsOneWidget);
+    expect(find.text('With my QR code'), findsOneWidget);
+    expect(find.text('Your score on the badge updates by itself. If it drops, the badge changes colour too.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('share-bio')));
     await settle(tester);
     expect(find.text('Bio text copied'), findsOneWidget);
+    expect(find.text('Add the link to my Instagram bio'), findsNothing);
+    await tester.tap(find.byKey(const Key('share-website')));
+    await settle(tester);
+    expect(find.text('Embed code copied'), findsOneWidget);
   });
 }
