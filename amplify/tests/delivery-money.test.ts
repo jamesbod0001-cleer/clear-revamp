@@ -134,7 +134,7 @@ test('every reason a paid deal can be cancelled for gives the same refund from t
   const { FEE_POLICY } = await import('../functions/shared/rules');
   // UNPAID and PAY_EXPIRED describe a deal that was never paid, so they are left out as reasons for a paid deal.
   const paidReasons = (Object.keys(FEE_POLICY) as (keyof typeof FEE_POLICY)[]).filter(r => r !== 'UNPAID' && r !== 'PAY_EXPIRED');
-  assert.deepEqual([...paidReasons].sort(), ['ADMIN', 'BOOKING_EXPIRED', 'BUYER_BEFORE_ACCEPT', 'DISPUTE_BUYER', 'MUTUAL', 'NOT_ACCEPTED', 'PROHIBITED', 'RETAINER_EXPIRED', 'SELLER_CANCEL', 'SELLER_DECLINED', 'SELLER_NO_DELIVERY', 'STOCK_UNAVAILABLE']);
+  assert.deepEqual([...paidReasons].sort(), ['ADMIN', 'BOOKING_EXPIRED', 'BUYER_BEFORE_ACCEPT', 'DISPUTE_BUYER', 'MUTUAL', 'NOT_ACCEPTED', 'PARCEL_LOST', 'PROHIBITED', 'RETAINER_EXPIRED', 'SELLER_CANCEL', 'SELLER_DECLINED', 'SELLER_NO_DELIVERY', 'STOCK_UNAVAILABLE']);
   const cases = [
     { in: { paid: PAID, gatewayFee: FEE }, refund: 12500 },
     { in: { paid: PAID, gatewayFee: FEE, deliverySpent: DELIVERY }, refund: 10000 },
