@@ -49,7 +49,7 @@ export const deliveryAction = defineFunction({
     MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
     ...only('MESSAGING_USERNAME', process.env.MESSAGING_USERNAME),
     ...only('MESSAGING_VOICE_NUMBER', process.env.MESSAGING_VOICE_NUMBER),
-    ...only('USSD_CODE', process.env.USSD_CODE, '*347*2536#'),
+    ...only('USSD_CODE', process.env.USSD_CODE),
     ...only('MESSAGING_SENDER_ID', process.env.MESSAGING_SENDER_ID, 'Cleer'),
     MESSAGING_INBOUND_SECRET: secret('MESSAGING_INBOUND_SECRET'),
   },

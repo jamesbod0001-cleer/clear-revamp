@@ -7,12 +7,12 @@ import { startInspection } from './inspection';
 import { holdRelease } from './dispute-holds';
 import { buyerForRider } from './rider-web';
 import { riderText } from './rider-texts';
-import { riderFeeFunded } from './rider-payments';
+import { riderFeeFunded, needsRiderBank } from './rider-payments';
 
 /**
  * One rider step, the same whichever way the rider sends it: USSD, SMS, a call, the rider page or WhatsApp.
  *  1 Picked up (seller's code) · 2 On the way · 3 Delivered (buyer's code) · 4 Problem · 5 At the gate
- *  6 Couldn't deliver (reason) · 7 Buyer called, going again
+ *  6 Couldn't deliver (reason) · 7 Buyer called, going again · 8 Back with the seller (seller's code)
  */
 export async function applyRiderOp(client: any, s: any, op: string, arg: string | undefined, source: string, codeKey: string): Promise<string> {
   const { data: latest } = await client.models.Shipment.get({ id: s.id });
@@ -20,10 +20,10 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
   if (!latest || latest.riderPhone !== s.riderPhone || !agreement || agreement.activeShipmentId !== s.id || !['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(agreement.status!)) return 'Delivery updates are paused or closed. Refresh for the current status.';
   s = latest;
   if (s.riderDeclinedAt) return 'You passed on this job. The seller is choosing another rider.';
-  if (s.riderFeeAgreementId && !await riderFeeFunded(client, s)) return 'Your fee is not secured held safely yet. Do not pick up until it is paid.';
+  if (s.riderFeeAgreementId && !await riderFeeFunded(client, s)) return 'Wait: your delivery fee hasn’t been paid yet. Don’t pick up.';
   if (op === '1' && s.status !== 'BOOKED') return 'Pickup is already recorded or this delivery has moved on.';
   if (['2', '3', '5', '6'].includes(op) && !['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.status)) return 'Record pickup first, or refresh for the current delivery status.';
-  if (op === '7' && s.status !== 'RETURNING') return 'This delivery is not on its way back.';
+  if (['7', '8'].includes(op) && s.status !== 'RETURNING') return 'This delivery is not on its way back.';
   if (op === '2' && s.status === 'OUT_FOR_DELIVERY') return 'Status: already on the way.';
   const actor = `RIDER:${s.riderPhone}`;
   switch (op) {
@@ -60,7 +60,10 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await appendDeliveryEvent(client, s, { type: 'CODE_CONFIRMED', source, actorId: actor });
       const { data: ag } = await client.models.Agreement.get({ id: s.agreementId });
       if (ag) await startInspection(client, ag, actor, { deliveryMethod: s.method }); // v6 shared rules
-      return 'Delivered. Code confirmed.';
+      // A fee still waiting for a bank: the rider is told how much is theirs and where to add it (the link comes by SMS).
+      const fee = s.riderFeeAgreementId ? (await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data : null;
+      if (source !== 'RIDER_WEB' && source !== 'RIDER_WHATSAPP' && needsRiderBank(fee)) return `Delivered. Thank you. Add your bank to get your ₦${Number(fee.amount).toLocaleString('en-NG')}. We’ll text you the link.`;
+      return source === 'RIDER_WEB' || source === 'RIDER_WHATSAPP' ? 'Delivered. Code confirmed.' : 'Delivered. Thank you.';
     }
     case '4': {
       const note = ({ '1': 'Buyer not answering', '2': 'Wrong address', '3': 'Item damaged', '4': 'Other problem' } as any)[arg ?? ''] ?? arg ?? 'Problem reported';
@@ -76,6 +79,11 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
     case '5': {
       // At the buyer's gate or door: the buyer is alerted in the app and by text, so a gate man or a phone on silent
       // doesn't leave the rider waiting.
+      // Straight from pickup to the gate (no "on the way" tap): the parcel is out for delivery first, in one step.
+      if (['PICKED_UP', 'IN_TRANSIT'].includes(s.status)) {
+        await moveRiderShipment(client, s, 'OUT_FOR_DELIVERY');
+        await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor });
+      }
       await appendDeliveryEvent(client, s, { type: 'AT_DOOR', source, actorId: actor });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is at the gate', `${s.riderName ?? 'Your rider'} is outside. Check the item before you give your code.`, s.agreementId);
       const { data: b } = await client.models.User.get({ id: s.buyerId });
@@ -94,7 +102,9 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await createActivityRecord(client, s.sellerId, 'DELIVERY', 'The rider couldn’t deliver', `${reason}. If the buyer doesn’t call within the hour, the rider brings it back to you. Tap “Item is back with me” when you have it.`, s.agreementId);
       await client.models.ExceptionCase.create({ kind: 'RETURN_REVIEW', severity: 'MEDIUM', status: 'OPEN', agreementId: s.agreementId, userId: s.sellerId, summary: `Rider couldn’t deliver: ${reason}`,
         suggestedAction: 'Find out who caused it. Buyer unreachable, wrong address or refused without cause: the buyer pays the trip back (use a split so the seller is repaid from the buyer’s refund). Item wrong or damaged: the seller pays it. Then arrange a new delivery or cancel. Cleer pays nothing.', createdAt: new Date().toISOString() } as any).catch(() => undefined);
-      return `Recorded. Wait up to an hour for the buyer to call you, then take it back to the seller.`;
+      // The buyer who isn't picking up gets a call from Cleer too, so the rider isn't the only one trying.
+      const calling = (arg ?? '').toUpperCase() === 'UNREACHABLE' && await callBuyer(client, s);
+      return calling ? RIDER_CALLING_BUYER : `Recorded. Wait up to an hour for the buyer to call you, then take it back to the seller.`;
     }
     case '7':
       // The buyer called back: the rider goes again.
@@ -102,6 +112,31 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor, note: 'Going again after the buyer called' });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is coming again', `${s.riderName ?? 'Your rider'} is bringing your item again.`, s.agreementId);
       return 'Back on the way to the buyer.';
+    case '8': {
+      // Back with the seller: the seller's own 4-digit code (the one shown at pickup) proves the parcel is back in their hands.
+      if (!s.pickupCodeHash) return 'Ask the seller to tap “Item is back with me” in Cleer.';
+      if (!(arg ?? '').trim()) return 'Ask the seller for their 4-digit code and type it.';
+      if (!handoverCodeMatches(arg ?? '', s.pickupCodeHash, codeKey)) return 'That code doesn’t match. Ask the seller for their 4-digit code.';
+      await moveRiderShipment(client, s, 'RETURNED', { issueOpenAt: s.issueOpenAt ?? new Date().toISOString() });
+      await appendDeliveryEvent(client, s, { type: 'RETURNED', source, actorId: actor, note: 'Seller’s code typed by the rider' });
+      await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Your item is back with you', `${s.riderName ?? 'The rider'} brought it back and typed your code. Cleer will help you sort out what happens next.`, s.agreementId);
+      await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your item went back to the seller', 'The rider couldn’t deliver it. Your money stays held while Cleer and the seller sort out what happens next.', s.agreementId);
+      return 'Parcel returned. Thank you.';
+    }
     default: return 'Unknown option.';
   }
+}
+
+/** What a couldn't-deliver reply starts with when Cleer is calling the buyer, so the chat and page can say so. */
+export const RIDER_CALLING_BUYER = 'Recorded. We’re calling the buyer now. If they call you, go again. If not, take it back to the seller.';
+
+/** One call to a buyer the rider can't reach, with the rider's number. Best effort: false if no call was placed. */
+async function callBuyer(client: any, s: any) {
+  try {
+    const { data: b } = await client.models.User.get({ id: s.buyerId });
+    if (!b?.phoneNumber || b.isPhoneVerified === false) return false;
+    const rider = String(s.riderPhone ?? '').replace(/^\+234/, '0').split('').join(' ');
+    await getMessaging().callWithMessage(b.phoneNumber, `This is Cleer. Your rider is at your address with your parcel but couldn’t reach you. Call your rider on ${rider} within the hour, or the parcel goes back to the seller.`);
+    return true;
+  } catch { return false; }
 }

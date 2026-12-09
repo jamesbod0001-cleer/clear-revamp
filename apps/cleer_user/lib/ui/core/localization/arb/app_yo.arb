@@ -4291,7 +4291,7 @@
   "shipRiderCallPreviewTitle": "Ìpè sí ẹni tó ń gbé ẹrù",
   "shipRiderSmsPreviewSmart": "“Ìfijíṣẹ́ Cleer [ref]. Ṣí líǹkì náà láti sọ ibi tí ìfijíṣẹ́ yìí dé, kí o sì pín ibi tí o wà.” Líǹkì náà kò nílò app.",
   "shipRiderSmsPreviewBasic": "“Ìfijíṣẹ́ Cleer [ref]. Tẹ kóòdù USSD tàbí fèsì pẹ̀lú SMS: PICKUP, DELIVERED pẹ̀lú kóòdù olùrà, tàbí PROBLEM.”",
-  "shipRiderCallPreview": "Cleer máa pe {name}: “Tẹ 1 nígbà tí o bá ti gbé e, 2 nígbà tí o bá wà lọ́nà, tàbí 3 nígbà tí o bá ti fi jíṣẹ́.” Wọ́n á tún gba SMS náà.",
+  "shipRiderCallPreview": "Cleer máa pe {name}: “Tẹ 1 nígbà tí o bá gba ẹrù, pẹ̀lú kóòdù olùtajà. Tẹ 5 ní ẹnu ọ̀nà olùrà. Tẹ 3 àti kóòdù olùrà oní-nọ́mbà 6 nígbà tí o bá fi jíṣẹ́.” Wọ́n á tún gba SMS náà.",
   "@shipRiderCallPreview": {
     "placeholders": {
       "name": {

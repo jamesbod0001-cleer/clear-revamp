@@ -188,7 +188,7 @@ class DeliveryScreen extends ConsumerWidget {
                   // The seller's own rider is taking it: the seller needs the buyer's address to brief them.
                   if (isSeller && st.buyerAddress != null) ...[BuyerAddressCard(place: st.buyerAddress!), const Gap(14)],
                   // The seller's pickup code until the rider collects: the rider types it to confirm pickup.
-                  if (isSeller && st.pickupCode != null) ...[_PickupCodeCard(code: st.pickupCode!, rider: s.riderName ?? tr.theRider), const Gap(14)],
+                  if (isSeller && st.pickupCode != null) ...[_PickupCodeCard(code: st.pickupCode!, rider: s.riderName ?? tr.theRider, returning: s.status == ShipmentStatus.returning), const Gap(14)],
                   if (s.issueOpenAt != null && !done && s.status != ShipmentStatus.returning) ...[KitBanner(text: '${tr.trackIssueTitle}. ${tr.trackIssueDetail}', tone: KitTone.warn), const Gap(14)],
                   // The courier stopped scanning the parcel: both sides are told Cleer is chasing it.
                   if (st.courierQuietAt != null && agreement != null && !done) ...[
@@ -1388,11 +1388,12 @@ class _CodeCard extends HookConsumerWidget {
   }
 }
 
-/// The seller's 4-digit pickup code, shown until the rider collects. The rider types it on their phone (link, USSD or
-/// SMS) to confirm pickup, so a parcel can't leave with someone else.
+/// The seller's 4-digit pickup code, shown until the rider collects, and again while a parcel the rider couldn't deliver
+/// comes back. The rider types it on their phone (link, USSD or SMS) to confirm pickup, or the return.
 class _PickupCodeCard extends StatelessWidget {
-  const _PickupCodeCard({required this.code, required this.rider});
+  const _PickupCodeCard({required this.code, required this.rider, this.returning = false});
   final String code, rider;
+  final bool returning;
   @override
   Widget build(BuildContext context) {
     final name = rider.split(' ').first;
@@ -1405,7 +1406,7 @@ class _PickupCodeCard extends StatelessWidget {
         Row(children: [
           const PhosphorIcon(PhosphorIconsFill.key, size: 18, color: AppColors.success),
           const Gap(8),
-          Expanded(child: Text(tr.dlvPickupCodeShow(name), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.green1000))),
+          Expanded(child: Text(returning ? tr.dlvReturnCodeShow(name) : tr.dlvPickupCodeShow(name), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.green1000))),
         ]),
         const Gap(10),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -1421,7 +1422,7 @@ class _PickupCodeCard extends StatelessWidget {
           ],
         ]),
         const Gap(10),
-        Text(tr.dlvPickupCodeHelp(cap), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.45, color: AppColors.green850)),
+        Text(returning ? tr.dlvReturnCodeHelp(cap) : tr.dlvPickupCodeHelp(cap), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.45, color: AppColors.green850)),
       ]),
     );
   }

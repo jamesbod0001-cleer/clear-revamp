@@ -2301,7 +2301,7 @@
   "shipRiderCallPreviewTitle": "Kira zuwa ga mahayi",
   "shipRiderSmsPreviewSmart": "“Kai kaya na Cleer [ref]. Buɗe hanyar haɗin don sabunta wannan kai kayan da nuna inda kuke.” Hanyar haɗin ba ta buƙatar manhaja.",
   "shipRiderSmsPreviewBasic": "“Kai kaya na Cleer [ref]. Ku buga lambar USSD ko ku amsa ta SMS: PICKUP, DELIVERED tare da lambar mai siye, ko PROBLEM.”",
-  "shipRiderCallPreview": "Cleer zai kira {name}: “Danna 1 idan an ɗauka, 2 idan ana kan hanya, ko 3 idan an kai.” Za su kuma sami SMS ɗin.",
+  "shipRiderCallPreview": "Cleer zai kira {name}: “Danna 1 idan ka karɓi kaya, da lambar mai sayarwa. Danna 5 a bakin ƙofar mai saye. Danna 3 sannan lambar mai saye mai lambobi 6 idan ka kai.” Za su kuma sami SMS ɗin.",
   "shipAddRiderPhoto": "Ƙara hoton mahayi",
   "shipRiderPhotoAdded": "An ƙara hoton mahayi",
   "shipRiderPhotoHelp": "Hoton mahayin da lambar babur a wajen ɗaukar kaya. Ana adana shi tare da wurinku da lokaci.",

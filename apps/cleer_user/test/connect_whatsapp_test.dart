@@ -7,7 +7,9 @@ import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:result_dart/result_dart.dart';
 
 import 'screenshots/harness.dart';
@@ -149,6 +151,43 @@ void main() {
     await pumpScreen(tester, const WhatsAppScreen(key: ValueKey('offline')), overrides: [growthRepositoryProvider.overrideWithValue(_Offline())]);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('whatsapp-status-retry')), findsOneWidget);
+  });
+
+  testWidgets('WA-Connect: "Not me" connects nothing and opens Profile', (tester) async {
+    final where = [GoRoute(path: '/profile', builder: (_, _) => const Text('PROFILE PAGE'))];
+    final repo = _WhatsApp();
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'tok123'), extraRoutes: where, overrides: [
+      userProfileProvider.overrideWith(_Named.new), authUseCaseProvider.overrideWith(_SignedIn.new), growthRepositoryProvider.overrideWithValue(repo)]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('whatsapp-not-me')));
+    await tester.pumpAndSettle();
+    expect(find.text('PROFILE PAGE'), findsOneWidget);
+    expect(repo.calls.containsKey('linkWhatsApp'), isFalse);
+  });
+
+  testWidgets('signed out, Sign in opens login and comes back to the same connect link', (tester) async {
+    final where = [GoRoute(path: '/login', builder: (_, s) => Text('LOGIN PAGE ${s.uri.queryParameters['redirect-to']}'))];
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'tok123'), extraRoutes: where, overrides: [
+      userProfileProvider.overrideWith(_Profile.new), authUseCaseProvider.overrideWith(_SignedOut.new), growthRepositoryProvider.overrideWithValue(_WhatsApp())]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('whatsapp-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.text('LOGIN PAGE /w/tok123'), findsOneWidget);
+  });
+
+  testWidgets('Open WhatsApp starts a chat with Cleer’s own number (from the server), with "Hi Cleer" typed', (tester) async {
+    final opened = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/url_launcher'), (call) async {
+      opened.add((call.arguments as Map)['url'] as String);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/url_launcher'), null));
+    await pumpScreen(tester, const WhatsAppScreen(), overrides: [
+      growthRepositoryProvider.overrideWithValue(_WhatsApp(status: {'linked': false, 'chatNumber': '2348140779765'}))]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('whatsapp-open-chat')));
+    await tester.pumpAndSettle();
+    expect(opened, ['https://wa.me/2348140779765?text=Hi+Cleer']);
   });
 }
 

@@ -1,3 +1,4 @@
+import { riderText } from '../shared/rider-texts';
 import type { LambdaFunctionURLHandler } from 'aws-lambda';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -46,7 +47,7 @@ const payee: RiderPayeeDeps = {
  * Riders without data. One function URL handles USSD sessions, SMS replies and voice DTMF.
  * The rider's phone must match the phone the seller assigned. Delivery needs the buyer's 6-digit code.
  *
- *  USSD:  1 Picked up · 2 On the way · 3 Delivered (enter code) · 4 Problem
+ *  USSD:  1 Picked up · 2 On the way · 3 Delivered (enter code) · 4 Problem · 5 At the gate · 6 Couldn't deliver · 7 Go again · 8 Back with the seller
  *  SMS:   PICKUP ABC123 | DELIVERED ABC123 482913 | PROBLEM ABC123 buyer not answering
  *  Voice: press 1/2/3 (3 then code digits)
  */
@@ -91,8 +92,9 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     if (first === undefined) return m.ussdReply(ussdMenu(target), false);
     if (first === '6' && !rest[0]) return m.ussdReply('Why?\n1. Buyer not picking up\n2. Buyer refused\n3. Wrong address\n4. Problem with item', false);
     if (first === '6') return m.ussdReply(await apply(target, '6', ({ '1': 'UNREACHABLE', '2': 'REFUSED', '3': 'WRONG_ADDRESS', '4': 'ITEM_PROBLEM' } as any)[rest[0]] ?? '', src), true);
-    if (first === '1' && !rest[0] && target.pickupCodeHash && target.status === 'BOOKED') return m.ussdReply('Enter the seller’s 4-digit pickup code:', false);
-    if (first === '3' && !rest[0]) return m.ussdReply('Enter the buyer’s 6-digit code:', false);
+    if (first === '1' && !rest[0] && target.pickupCodeHash && target.status === 'BOOKED') return m.ussdReply('Type the seller’s 4-digit pickup code', false);
+    if (first === '3' && !rest[0]) return m.ussdReply('Type the buyer’s 6-digit code', false);
+    if (first === '8' && !rest[0]) return m.ussdReply('Type the seller’s 4-digit code', false);
     if (first === '4' && !rest[0]) return m.ussdReply('1. Buyer not answering\n2. Wrong address\n3. Item damaged\n4. Other', false);
     const res = await apply(target, first, rest[0], src);
     return m.ussdReply(res, true);
@@ -103,8 +105,11 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
     const selfUrl = `https://${event.requestContext.domainName}${event.rawPath}?${event.rawQueryString}`;
     if (!target) return m.voiceSay ? m.voiceSay('There is no active Cleer delivery for this number. Goodbye.') : { statusCode: 200, body: '' };
     if (!msg.text) {
-      const pickedUp = target.pickupCodeHash && target.status === 'BOOKED' ? "Press 1 then the seller's four digit pickup code then hash if you have picked up the item." : 'Press 1 if you have picked up the item.';
-      const prompt = `Cleer delivery ${(target.riderRef ?? '').split('').join(' ')}. ${pickedUp} Press 2 if you are on the way. Press 3 then the buyer's six digit code then hash if delivered. Press 4 to report a problem.`;
+      // The same script the rider hears when Cleer calls them, in their language; on the way back, how to finish the return.
+      const ref = (target.riderRef ?? '').split('').join(' ');
+      const prompt = target.status === 'RETURNING'
+        ? `This is Cleer. Delivery ${ref}. Press 7 if the buyer called and you are going again. Press 8 then the seller’s 4-digit code then hash when the parcel is back with the seller.`
+        : riderText(target.riderLang, 'voice', { ref });
       return m.voiceMenu ? m.voiceMenu(prompt, selfUrl) : { statusCode: 200, body: '' };
     }
     const res = await apply(target, msg.text[0], msg.text.slice(1).replace('#', ''), src);
@@ -115,7 +120,7 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
   const t = msg.text.trim().toUpperCase().split(/\s+/);
   let target, op, arg;
   {
-    const cmd = { PICKUP: '1', ONWAY: '2', DELIVERED: '3', PROBLEM: '4', GATE: '5', FAILED: '6', AGAIN: '7' }[t[0] as string];
+    const cmd = { PICKUP: '1', ONWAY: '2', DELIVERED: '3', PROBLEM: '4', GATE: '5', FAILED: '6', AGAIN: '7', RETURNED: '8' }[t[0] as string];
     target = active.find(a => a.riderRef === t[1]) ?? (!t[1] && active.length === 1 ? active[0] : undefined);
     op = cmd; arg = t.slice(2).join(' ');
   }
@@ -128,7 +133,7 @@ const apply = (s: any, op: string, arg: string | undefined, source: string) => a
 
 /** The USSD menu for one delivery: what the rider can do at this step. */
 function ussdMenu(s: any) {
-  if (s.status === 'RETURNING') return `Cleer ${s.riderRef}\n7. Buyer called, going again\n4. Problem`;
-  if (s.status === 'BOOKED') return `Cleer ${s.riderRef}\n1. Picked up\n4. Problem`;
-  return `Cleer ${s.riderRef}\n2. On the way\n5. At the gate\n3. Delivered\n6. Couldn't deliver\n4. Problem`;
+  if (s.status === 'RETURNING') return `Cleer job ${s.riderRef}\n7. Buyer called, go again\n8. Back with the seller\n4. Problem`;
+  if (s.status === 'BOOKED') return `Cleer job ${s.riderRef}\n1. Picked up\n4. Problem`;
+  return `Cleer job ${s.riderRef}\n5. At the gate\n3. Delivered\n6. Couldn’t deliver\n2. On the way\n4. Problem`;
 }
