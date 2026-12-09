@@ -108,6 +108,14 @@ void main() {
     expect(find.byKey(const ValueKey('find-looking-for')), findsOneWidget);
     expect(find.byKey(const ValueKey('find-best-deal')), findsOneWidget);
     expect(find.text(tr.buy2BestDealForYou), findsOneWidget);
+    // The server says which results are the exact thing and which are the same thing in another size. The best
+    // deal says so in its strip; on the rows below only a close match is marked.
+    expect(find.descendant(of: find.byKey(const ValueKey('find-best-deal')), matching: find.text('Exact match')), findsOneWidget);
+    expect(find.text('Exact match'), findsOneWidget);
+    expect(find.byKey(const ValueKey('find-close-match')), findsOneWidget);
+    expect(find.text('Close match'), findsOneWidget);
+    expect(find.text('Other exact and close matches'), findsOneWidget);
+    expect(find.text('We only show sellers who have this exact item in stock.'), findsOneWidget);
     final total = 82000 + PaymentBreakdown.of(item: 82000).buyerFee;
     expect(find.byKey(const ValueKey('find-cost')), findsOneWidget);
     expect(find.textContaining(naira(total)), findsWidgets);

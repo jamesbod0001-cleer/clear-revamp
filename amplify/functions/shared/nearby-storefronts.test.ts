@@ -188,3 +188,47 @@ test('Find Product / Service: a service search only matches service listings and
   const both = await searchNearbyStorefronts(client, { city: 'Lagos', product: 'sink' });
   assert.equal(both.sellers.length, 2);
 });
+
+test('a result is an exact match, or a close one when only the size or count differs', async () => {
+  const { listingMatch } = await import('./nearby-storefronts');
+  const asked = (text: string) => text.toLowerCase().replace(/(\p{L})(\p{N})/gu, '$1 $2').replace(/(\p{N})(\p{L})/gu, '$1 $2').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ');
+  const rice = asked('Rice, 50kg bag');
+  // The buyer said "bag"; a seller who wrote the size without it still has the exact thing.
+  assert.equal(listingMatch('50kg bag of rice, long grain', rice)?.match, 'exact');
+  assert.equal(listingMatch('Rice, 50kg (long grain)', rice)?.match, 'exact');
+  assert.equal(listingMatch('Rice, 50kg (Mama Gold)', rice)?.match, 'exact');
+  // The same thing packed differently.
+  assert.equal(listingMatch('Rice, 25kg × 2 bags', rice)?.match, 'close');
+  assert.equal(listingMatch('Rice 10kg', rice)?.match, 'close');
+  // Something else altogether, or rice with no size given.
+  assert.equal(listingMatch('Beans, 50kg bag', rice), null);
+  assert.equal(listingMatch('Rice (ask for sizes)', rice), null);
+  // A model number is not a size: another model is another phone, but another storage size is close.
+  assert.equal(listingMatch('iPhone 12', asked('iPhone 13')), null);
+  assert.equal(listingMatch('iPhone 13 256GB', asked('iPhone 13 128GB'))?.match, 'close');
+  assert.equal(listingMatch('iPhone 12 128GB', asked('iPhone 13 128GB')), null);
+  // "bag" is the thing itself when no size is given.
+  assert.equal(listingMatch('Leather shoes', asked('Leather bag')), null);
+  assert.equal(listingMatch('Brown leather bag', asked('Leather bag'))?.match, 'exact');
+});
+
+test('exact matches come before close ones, and each result says which it is', async () => {
+  const shops = [
+    { id: 'close', ownerId: 'trusted', name: 'Musa Grains', handle: 'musa-grains', status: 'LIVE', city: 'Ikeja' },
+    { id: 'exact', ownerId: 'newer', name: 'Halima Foods', handle: 'halima-foods', status: 'LIVE', city: 'Ikeja' },
+  ];
+  const client = { models: {
+    Storefront: { storefrontsByGeoCell: async () => ({ data: [] }), storefrontsByCity: async () => ({ data: shops }) },
+    // The shop with only a close match is the more trusted one: an exact match still goes first.
+    User: { get: async ({ id }: { id: string }) => ({ data: { kycTier: 'NIN', trustScore: id === 'trusted' ? 95 : 60 } }) },
+    Rating: { ratingsByRatee: async () => ({ data: [] }) },
+    Listing: { listingsByStorefront: async ({ storefrontId }: { storefrontId: string }) => ({ data: storefrontId === 'close'
+      ? [{ id: 'l1', active: true, title: 'Rice, 25kg × 2 bags', price: 81500 }]
+      : [{ id: 'l2', active: true, title: 'Rice, 25kg', price: 41000 }, { id: 'l3', active: true, title: '50kg bag of rice, long grain', price: 82000 }] }) },
+  } };
+  const result = await searchNearbyStorefronts(client, { city: 'Ikeja', product: 'Rice, 50kg bag' });
+  assert.deepEqual(result.sellers.map(seller => [seller.handle, seller.product, seller.match]), [
+    ['halima-foods', '50kg bag of rice, long grain', 'exact'],
+    ['musa-grains', 'Rice, 25kg × 2 bags', 'close'],
+  ]);
+});

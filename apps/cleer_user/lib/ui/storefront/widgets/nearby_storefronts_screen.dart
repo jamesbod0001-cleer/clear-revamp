@@ -1094,6 +1094,9 @@ class _SellerCard extends StatelessWidget {
     final cost = findCost(seller);
     final starts = DateTime.tryParse('${seller['startsAt'] ?? ''}')?.toLocal();
     final how = cost == null ? null : findDeliveryShort(cost.delivery);
+    // The server says whether this is the exact thing asked for, or the same thing in another size or count.
+    final close = seller['match'] == 'close';
+    final exact = seller['match'] == 'exact';
     final tags = [
       if (starts != null) tr.buy2NextOpen(DateFormat('EEE h:mm a').format(starts)),
       ?how,
@@ -1112,7 +1115,10 @@ class _SellerCard extends StatelessWidget {
                 const PhosphorIcon(PhosphorIconsFill.sparkle, size: 13, color: AppColors.success),
                 const SizedBox(width: 6),
                 Expanded(child: Text(tr.buy2BestDealForYou, style: _t(12, w: FontWeight.w700, c: AppColors.success))),
-                if (overBudget) Text(tr.buy2OverBudget, style: _t(11, w: FontWeight.w600, c: AppColors.amberText)),
+                if (overBudget)
+                  Text(tr.buy2OverBudget, style: _t(11, w: FontWeight.w600, c: AppColors.amberText))
+                else if (exact || close)
+                  Text(exact ? tr.buy2ExactMatch : tr.buy2CloseMatch, key: const ValueKey('find-match'), style: _t(11, w: FontWeight.w500, c: _body)),
               ]),
             ),
           Padding(
@@ -1123,7 +1129,19 @@ class _SellerCard extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (seller['sponsored'] == true) Text(tr.sponsored, style: _t(10, w: FontWeight.w600, c: _grey, ls: .4)),
-                  Text(seller['product'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, w: FontWeight.w600)),
+                  Row(children: [
+                    Flexible(child: Text(seller['product'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, w: FontWeight.w600))),
+                    // Only a close match is marked on the row itself: an exact one needs no label.
+                    if (close && !(best && !overBudget)) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        key: const ValueKey('find-close-match'),
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(color: AppColors.amberTint, borderRadius: BorderRadius.circular(20)),
+                        child: Text(tr.buy2CloseMatch, style: _t(10, w: FontWeight.w600, c: AppColors.amberText)),
+                      ),
+                    ],
+                  ]),
                   const SizedBox(height: 2),
                   Row(children: [
                     Flexible(child: Text(seller['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13, c: _body))),

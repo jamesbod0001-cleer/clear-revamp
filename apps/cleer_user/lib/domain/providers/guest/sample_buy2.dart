@@ -10,29 +10,29 @@ abstract final class SampleBuy2 {
 
   /// Cleer sellers for a product search, in the server's shape (shared/nearby-storefronts.ts).
   static List<Map<String, dynamic>> products() => [
-        {'handle': 'halima-foods', 'name': 'Halima Foods', 'city': 'Ikeja', 'product': '50kg bag of rice, long grain', 'listingId': 'pl-rice-1',
+        {'handle': 'halima-foods', 'name': 'Halima Foods', 'city': 'Ikeja', 'product': '50kg bag of rice, long grain', 'listingId': 'pl-rice-1', 'match': 'exact',
           'price': 82000, 'stock': 12, 'rating': 4.9, 'completed': 14, 'distanceKm': 2, 'business': true,
           'category': 'physical_goods', 'delivery': ['RIDER', 'COURIER'], 'pickup': true, 'courierReady': true},
-        {'handle': 'emeka-wholesale', 'name': 'Emeka Wholesale', 'city': 'Ikeja', 'product': 'Rice, 50kg (long grain)', 'listingId': 'pl-rice-2',
+        {'handle': 'emeka-wholesale', 'name': 'Emeka Wholesale', 'city': 'Ikeja', 'product': 'Rice, 50kg (long grain)', 'listingId': 'pl-rice-2', 'match': 'exact',
           'price': 85500, 'stock': 3, 'rating': 4.6, 'completed': 22, 'distanceKm': 6,
           'category': 'physical_goods', 'delivery': ['COURIER'], 'pickup': false, 'courierReady': true},
-        {'handle': 'bisi-provisions', 'name': 'Bisi Provisions', 'city': 'Ogba', 'product': 'Rice, 50kg (Mama Gold)', 'listingId': 'pl-rice-3',
+        {'handle': 'bisi-provisions', 'name': 'Bisi Provisions', 'city': 'Ogba', 'product': 'Rice, 50kg (Mama Gold)', 'listingId': 'pl-rice-3', 'match': 'exact',
           'price': 87000, 'stock': 30, 'rating': 4.8, 'completed': 9, 'distanceKm': 9,
           'category': 'physical_goods', 'delivery': <String>[], 'pickup': true, 'courierReady': false},
-        {'handle': 'musa-grains', 'name': 'Musa Grains', 'city': 'Ikeja', 'product': 'Rice, 25kg × 2 bags', 'listingId': 'pl-rice-4',
+        {'handle': 'musa-grains', 'name': 'Musa Grains', 'city': 'Ikeja', 'product': 'Rice, 25kg × 2 bags', 'listingId': 'pl-rice-4', 'match': 'close',
           'price': 80000, 'stock': 8, 'rating': 4.5, 'completed': 31, 'distanceKm': 4,
           'category': 'physical_goods', 'delivery': ['RIDER'], 'pickup': false, 'courierReady': false},
       ];
 
   /// Verified providers for a service search, with their next open time where they have one.
   static List<Map<String, dynamic>> services() => [
-        {'handle': 'chidi-plumbing', 'name': 'Chidi Plumbing', 'city': 'Ikeja', 'product': 'Kitchen sink leak repair', 'listingId': 'pl-sink-1',
+        {'handle': 'chidi-plumbing', 'name': 'Chidi Plumbing', 'city': 'Ikeja', 'product': 'Kitchen sink leak repair', 'listingId': 'pl-sink-1', 'match': 'exact',
           'price': 18000, 'rating': 4.8, 'completed': 31, 'distanceKm': 3, 'category': 'service_work',
           'startsAt': _now.add(const Duration(hours: 3)).toIso8601String()},
-        {'handle': 'tola-fix-it', 'name': 'Tola Fix-It', 'city': 'Ikeja', 'product': 'Sink and tap repairs', 'listingId': 'pl-sink-2',
+        {'handle': 'tola-fix-it', 'name': 'Tola Fix-It', 'city': 'Ikeja', 'product': 'Sink and tap repairs', 'listingId': 'pl-sink-2', 'match': 'exact',
           'price': 20000, 'rating': 4.6, 'completed': 12, 'distanceKm': 5, 'category': 'service_work',
           'startsAt': DateTime(_now.year, _now.month, _now.day + 1, 9).toIso8601String()},
-        {'handle': 'kunle-works', 'name': 'Kunle Works', 'city': 'Ikeja', 'product': 'General plumbing', 'listingId': 'pl-sink-3',
+        {'handle': 'kunle-works', 'name': 'Kunle Works', 'city': 'Ikeja', 'product': 'General plumbing', 'listingId': 'pl-sink-3', 'match': 'exact',
           'price': 15000, 'rating': 4.4, 'completed': 7, 'distanceKm': 2, 'category': 'service_work'},
       ];
 

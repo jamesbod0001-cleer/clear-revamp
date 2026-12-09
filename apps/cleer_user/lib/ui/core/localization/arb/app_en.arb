@@ -13138,7 +13138,7 @@
   },
   "buy2OnlyInStock": "We only show sellers who have this exact item in stock.",
   "buy2OnlyProviders": "We only show verified providers who do this job in your area.",
-  "buy2OtherMatches": "Other matches",
+  "buy2OtherMatches": "Other exact and close matches",
   "buy2OtherProviders": "Other providers",
   "buy2OverBudget": "Over your budget",
   "buy2PayAfterWork": "Held until the work is done",
@@ -14590,5 +14590,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "buy2ExactMatch": "Exact match",
+  "buy2CloseMatch": "Close match"
 }
