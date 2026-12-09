@@ -65,15 +65,33 @@ export async function acceptRiderFeeOnly(client: any, shipment: any) {
   if (fee.acceptedAt) return fee;
   if (fee.status !== 'AWAITING_RECIPIENT') fail('FEE_LOCKED');
   const now = new Date().toISOString();
+  // A rider paid before goes on being paid to the same verified account: they aren't asked for it again.
+  const bank = needsRiderBank(fee) ? await savedRiderBank(client, payee, fee.id) : null;
+  const toBank = bank ? { recipientAccountNumber: bank.accountNumber, recipientBankCode: bank.bankCode } : {};
   // Paid from the buyer's delivery money: there is nothing for anyone to pay in, so accepting secures it at once.
   if (paidFromHeld(fee)) {
     const parent = (await client.models.Agreement.get({ id: fee.deliveryParentAgreementId })).data;
     if (!heldFeeBacked(parent, fee)) fail('FEE_LOCKED', 'The delivery money for this job is no longer held. Ask the seller to check the deal.');
-    if (!await moveAgreement(client, fee, 'FUNDED', { acceptedAt: now }, shipment.riderUserId)) fail('CHANGED');
-    return { ...fee, status: 'FUNDED', acceptedAt: now };
+    if (!await moveAgreement(client, fee, 'FUNDED', { acceptedAt: now, ...toBank }, shipment.riderUserId)) fail('CHANGED');
+    return { ...fee, status: 'FUNDED', acceptedAt: now, ...toBank };
   }
-  if (!await moveAgreement(client, fee, 'AWAITING_FUNDING', { acceptedAt: now, payBy: new Date(Date.now()+48*3600000).toISOString() }, shipment.riderUserId)) fail('CHANGED');
-  return { ...fee, status: 'AWAITING_FUNDING', acceptedAt: now };
+  if (!await moveAgreement(client, fee, 'AWAITING_FUNDING', { acceptedAt: now, payBy: new Date(Date.now()+48*3600000).toISOString(), ...toBank }, shipment.riderUserId)) fail('CHANGED');
+  return { ...fee, status: 'AWAITING_FUNDING', acceptedAt: now, ...toBank };
+}
+/**
+ * The bank a rider's last paid-to fee went to, when it is still theirs and they are still verified: so the next fee goes
+ * straight there. Null for a new rider, an unverified or frozen one, or an account no longer on their name.
+ */
+export async function savedRiderBank(client: any, payee: any, exceptFeeId?: string): Promise<{ accountNumber: string; bankCode: string; bankName?: string } | null> {
+  if (!payee?.id || !['NIN', 'BUSINESS'].includes(payee.kycTier) || ['FROZEN', 'CLOSED'].includes(payee.accountStatus)) return null;
+  const listing = client.models.Agreement.agreementsBySellerAndDate;
+  if (typeof listing !== 'function') return null;
+  const { data } = await listing({ recipientId: payee.id }, { sortDirection: 'DESC', limit: 50 }).catch(() => ({ data: [] }));
+  const last = (data ?? []).find((a: any) => a.id !== exceptFeeId && a.serviceKind === 'RIDER_DELIVERY' && /^\d{10}$/.test(a.recipientAccountNumber ?? '') && a.recipientBankCode);
+  if (!last) return null;
+  const dest = (await client.models.PayoutDestination.get({ accountNumber: last.recipientAccountNumber, bankCode: last.recipientBankCode })).data;
+  if (!dest || dest.userId !== payee.id) return null;
+  return { accountNumber: last.recipientAccountNumber, bankCode: last.recipientBankCode, bankName: dest.bankName ?? undefined };
 }
 /** Fee states in which the rider may still add (or, before payment, set) the bank the fee is paid to. */
 // PROCESSING_RELEASE is here for a fee that reached payout before the rider added a bank: it waits on hold for one.

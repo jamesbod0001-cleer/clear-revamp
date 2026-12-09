@@ -16,6 +16,8 @@ const T: Record<RiderLang, Record<string, string>> = {
     fee: 'Cleer job {ref}: you earn {fee}. Open to accept and start: {link}',
     secured: 'Cleer job {ref}: your fee is secured. Go and pick up the parcel.',
     bank: 'Cleer job {ref}: delivered. Add your bank to receive {fee}: {link}',
+    sms: 'Cleer job {ref}: pick up a parcel from {seller}{area}. Reply PICKUP {ref} and the seller’s code · GATE {ref} at the buyer’s gate · DELIVERED {ref} and the buyer’s code',
+    paid: 'Cleer job {ref}: {fee} sent to your bank {bank}. From now on your fee goes straight to this account.',
   },
   pcm: {
     drop: 'Cleer work {ref}: carry am go give {who}{address}.{call}',
@@ -25,6 +27,8 @@ const T: Record<RiderLang, Record<string, string>> = {
     fee: 'Cleer work {ref}: you go collect {fee}. Open am to accept and start: {link}',
     secured: 'Cleer work {ref}: your money don secure. Go collect the parcel.',
     bank: 'Cleer work {ref}: you don deliver. Add your bank make you collect {fee}: {link}',
+    sms: 'Cleer work {ref}: collect parcel from {seller}{area}. Reply PICKUP {ref} and seller code · GATE {ref} for buyer gate · DELIVERED {ref} and buyer code',
+    paid: 'Cleer work {ref}: dem don send {fee} enter your bank {bank}. From now your money go enter this account straight.',
   },
   yo: {
     drop: 'Iṣẹ́ Cleer {ref}: gbé e lọ fún {who}{address}.{call}',
@@ -34,6 +38,8 @@ const T: Record<RiderLang, Record<string, string>> = {
     fee: 'Iṣẹ́ Cleer {ref}: o máa gba {fee}. Ṣí i láti gbà á: {link}',
     secured: 'Iṣẹ́ Cleer {ref}: owó rẹ wà ní ààbò. Lọ gba ẹrù náà.',
     bank: 'Iṣẹ́ Cleer {ref}: o ti fi jíṣẹ́. Fi àkáǹtì rẹ kún un láti gba {fee}: {link}',
+    sms: 'Iṣẹ́ Cleer {ref}: gba ẹrù lọ́wọ́ {seller}{area}. Fèsì PICKUP {ref} àti kóòdù olùtajà · GATE {ref} ní ẹnu ọ̀nà olùrà · DELIVERED {ref} àti kóòdù olùrà',
+    paid: 'Iṣẹ́ Cleer {ref}: a ti fi {fee} ránṣẹ́ sí àkáǹtì rẹ {bank}. Láti ìsinsìnyí owó rẹ yóò lọ tààrà sí àkáǹtì yìí.',
   },
   ha: {
     drop: 'Aikin Cleer {ref}: kai wa {who}{address}.{call}',
@@ -43,6 +49,8 @@ const T: Record<RiderLang, Record<string, string>> = {
     fee: 'Aikin Cleer {ref}: za ka samu {fee}. Buɗe don karɓa: {link}',
     secured: 'Aikin Cleer {ref}: kuɗinka sun tsaru. Je ka karɓi kayan.',
     bank: 'Aikin Cleer {ref}: ka kai. Saka bankinka don karɓar {fee}: {link}',
+    sms: 'Aikin Cleer {ref}: karɓi kaya daga {seller}{area}. Amsa PICKUP {ref} da lambar mai sayarwa · GATE {ref} a bakin ƙofa · DELIVERED {ref} da lambar mai saye',
+    paid: 'Aikin Cleer {ref}: an tura {fee} zuwa bankinka {bank}. Daga yanzu kuɗinka za su shiga wannan asusu kai tsaye.',
   },
   ig: {
     drop: 'Ọrụ Cleer {ref}: bugara {who}{address}.{call}',
@@ -52,17 +60,26 @@ const T: Record<RiderLang, Record<string, string>> = {
     fee: 'Ọrụ Cleer {ref}: ị ga-enweta {fee}. Mepee ka ị nabata: {link}',
     secured: 'Ọrụ Cleer {ref}: ego gị dị nchebe. Gaa nara ngwongwo ahụ.',
     bank: 'Ọrụ Cleer {ref}: i nyefere ya. Tinye akaụntụ gị ka ị nata {fee}: {link}',
+    sms: 'Ọrụ Cleer {ref}: nara ngwongwo n’aka {seller}{area}. Zaa PICKUP {ref} na koodu onye na-ere · GATE {ref} n’ọnụ ụzọ · DELIVERED {ref} na koodu onye na-azụ',
+    paid: 'Ọrụ Cleer {ref}: ezigala {fee} n’akaụntụ gị {bank}. Site ugbu a ego gị ga-aba n’akaụntụ a ozugbo.',
   },
 };
 
-/** One rider text with its blanks filled. `area` is the pickup area, e.g. "Balogun, Lagos" (optional). */
-export function riderText(lang: unknown, key: 'first' | 'basic' | 'voice' | 'fee' | 'secured' | 'bank' | 'drop', v: { ref?: string; seller?: string; area?: string; link?: string; ussd?: string; fee?: string; who?: string; address?: string; call?: string }) {
+/** The deployment's USSD code (USSD_CODE). Empty until the short code is live: then no rider is told to dial one. */
+export const ussdCode = () => (process.env.USSD_CODE ?? '').trim();
+
+/**
+ * One rider text with its blanks filled. `area` is the pickup area, e.g. "Allen Avenue, Ikeja" (optional). With no
+ * `ussd` code, a basic phone is texted the SMS replies instead of a code to dial.
+ */
+export function riderText(lang: unknown, key: 'first' | 'basic' | 'sms' | 'voice' | 'fee' | 'secured' | 'bank' | 'drop' | 'paid', v: { ref?: string; seller?: string; area?: string; link?: string; ussd?: string; fee?: string; who?: string; address?: string; call?: string; bank?: string }) {
   const l = riderLang(lang);
   const fill: Record<string, string> = {
-    ref: v.ref ?? '', seller: v.seller || (l === 'en' ? 'the seller' : l === 'pcm' ? 'the seller' : '…'), area: v.area ? ` (${v.area})` : '',
-    link: v.link ?? '', ussd: v.ussd ?? '*347*2536#', fee: v.fee ?? '',
-    who: v.who ?? '', address: v.address ?? '', call: v.call ?? '',
+    ref: v.ref ?? '', seller: v.seller || (l === 'en' ? 'the seller' : l === 'pcm' ? 'the seller' : '…'), area: v.area ? `, ${v.area}` : '',
+    link: v.link ?? '', ussd: v.ussd ?? '', fee: v.fee ?? '',
+    who: v.who ?? '', address: v.address ?? '', call: v.call ?? '', bank: v.bank ?? '',
   };
+  if (key === 'basic' && !fill.ussd) key = 'sms';
   const ref = key === 'voice' ? String(v.ref ?? '').split('').join(' ') : fill.ref;
   return (T[l][key] ?? T.en[key]).replace(/\{(\w+)\}/g, (_, k) => k === 'ref' ? ref : fill[k] ?? '');
 }

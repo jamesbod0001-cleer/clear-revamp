@@ -34,7 +34,7 @@ test('with no seller code, a basic-phone rider records pickup from the USSD menu
 
 test('once a seller code exists, USSD asks for it instead of refusing, and the right code records pickup', async () => {
   db.seed('Shipment', { ...shipment(), pickupCodeHash: hashHandoverCode('4821', 'key') });
-  assert.equal(await ussd('1'), 'CON Enter the seller’s 4-digit pickup code:');
+  assert.equal(await ussd('1'), 'CON Type the seller’s 4-digit pickup code');
   assert.equal(shipment().status, 'BOOKED');
   assert.match(await ussd('1*0000'), /^END That pickup code doesn’t match/);
   assert.match(await ussd('1*4821'), /^END Pickup recorded/);
@@ -62,7 +62,9 @@ test('a rider is texted in plain words in the seller’s chosen language, and th
     }
   } finally { console.log = log; }
   const [basic, smart] = sent.filter(t => /Cleer (job|work)/.test(t));
-  assert.match(basic, /^Cleer job [A-Z0-9]{6}: pick up a parcel from Ada\. Dial \*347\*2536# · 1 Picked up/);
+  // No USSD code is configured in this deployment, so a basic phone is told the SMS replies, never a made-up code to dial.
+  assert.match(basic, /^Cleer job ([A-Z0-9]{6}): pick up a parcel from Ada\. Reply PICKUP \1 and the seller’s code · GATE \1 at the buyer’s gate · DELIVERED \1 and the buyer’s code$/);
+  assert.doesNotMatch(basic, /Dial|\*347/);
   assert.doesNotMatch(basic, /<|dial .* or dial/i);
   assert.match(smart, /^Cleer work [A-Z0-9]{6}: collect parcel from Ada\. Open: https:\/\/rider\.example\.test\//);
   assert.equal(db.rows('Activity').filter((x: any) => x.userId === 'seller' && x.heading === 'Rider pickup code').length, 2);
@@ -93,7 +95,7 @@ test('a rider with several jobs picks one by its number, and "Other" problems ar
   db.seed('Agreement', { id: 'b', status: 'IN_PROGRESS', activeShipmentId: 't', senderId: 'buyer', recipientId: 'seller', participants: ['buyer', 'seller'], amount: 5000, currency: 'NGN' });
   db.seed('Shipment', { id: 't', agreementId: 'b', method: 'RIDER', status: 'PICKED_UP', riderPhone: phone, riderRef: 'XYZ789', sellerId: 'seller', buyerId: 'buyer', participants: ['buyer', 'seller'] });
   assert.match(await ussd(''), /^CON Choose a delivery:\n1\. (ABC123|XYZ789)\n2\./);
-  assert.match(await ussd('1'), /^CON Cleer [A-Z0-9]{6}\n2\. On the way/);
+  assert.match(await ussd('1'), /^CON Cleer job [A-Z0-9]{6}\n5\. At the gate\n3\. Delivered\n6\. Couldn’t deliver\n2\. On the way\n4\. Problem$/);
   db.table('Shipment').delete('t');
   await ussd('4*4');
   assert.ok(db.rows('DeliveryEvent').some((e: any) => e.type === 'ISSUE' && e.note === 'Other problem'));

@@ -1,3 +1,5 @@
+import { getMessaging } from '../shared/providers/messaging-provider';
+import { riderText } from '../shared/rider-texts';
 import { advanceSellerPayments } from '../shared/delivery-seller-payment';
 import { MAX_PAYOUT_ATTEMPTS, PAYOUT_RETRY_WAIT_MS } from '../shared/seller-cash';
 import { isLateBookingSettlement } from '../shared/booking-no-show';
@@ -276,6 +278,8 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
   if (typeof body?.data?.id !== 'string') { await flagUnknownPayout(agreement, reference, payeeId ?? agreement.recipientId, { httpStatus: res.status }); return false; }
   const linked = await client.models.Payout.update({ id: payout.id, flutterwaveId: body.data.id });
   if (linked.errors?.length) throw new Error('Provider transfer ID could not be saved');
+  // A rider has no app: their fee's payout is texted to them, with where it went. This run claimed the payout, so it is said once.
+  if (agreement.serviceKind === 'RIDER_DELIVERY') await textRiderPaid(agreement, amount, destination);
   // The seller sees what was sent and what the bank charge was. A fixed id, so a repeat run says it once.
   const paidTo = payeeId ?? agreement.recipientId;
   if (paidTo && sendCost > 0) {
@@ -287,6 +291,16 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
     } catch { /* a notice never fails a payout that was sent */ }
   }
   return true;
+}
+
+/** "Cleer job 7KQ2: ₦2,500 sent to your bank Opay •••• 3321." Best effort: a text never fails a payout that was sent. */
+async function textRiderPaid(fee: any, amount: number, destination: any) {
+  try {
+    const { data: s } = await client.models.Shipment.get({ id: fee.deliveryShipmentId });
+    if (!s?.riderPhone) return;
+    const bank = [destination.bankName, `•••• ${String(destination.accountNumber).slice(-4)}`].filter(Boolean).join(' ');
+    await getMessaging().sendSms(s.riderPhone, riderText(s.riderLang, 'paid', { ref: s.riderRef ?? '', fee: plainMoney(amount, fee.currency), bank }));
+  } catch (error) { logger.warn('Rider payout text not sent', { error }); }
 }
 
 async function payCollaborators(a: any, prior: any[], flwBaseUrl: string, token: string, businessEnv: string) {

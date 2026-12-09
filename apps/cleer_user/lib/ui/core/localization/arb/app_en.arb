@@ -4278,7 +4278,7 @@
   "shipRiderCallPreviewTitle": "Call to the rider",
   "shipRiderSmsPreviewSmart": "“Cleer delivery [ref]. Open the link to update this delivery and share your location.” The link needs no app.",
   "shipRiderSmsPreviewBasic": "“Cleer delivery [ref]. Dial the USSD code or reply by SMS: PICKUP, DELIVERED with the buyer’s code, or PROBLEM.”",
-  "shipRiderCallPreview": "Cleer calls {name}: “Press 1 when picked up, 2 when on the way, or 3 when delivered.” They also get the SMS.",
+  "shipRiderCallPreview": "Cleer calls {name}: “Press 1 when you collect it, with the seller’s code. Press 5 at the buyer’s gate. Press 3 then the buyer’s 6-digit code when delivered.” They also get the SMS.",
   "@shipRiderCallPreview": {
     "placeholders": {
       "name": {
@@ -7304,7 +7304,7 @@
       }
     }
   },
-  "riderSmsBasic": "Cleer job: pick up a parcel from {seller}{place}. Dial *347*2536# · 1 Picked up · 5 At the gate · 3 Delivered (buyer’s code)",
+  "riderSmsBasic": "Cleer job: pick up a parcel from {seller}{place}. Reply PICKUP and the seller’s code · GATE at the buyer’s gate · DELIVERED and the buyer’s code",
   "@riderSmsBasic": {
     "placeholders": {
       "seller": {
@@ -7372,6 +7372,22 @@
   },
   "dlvPickupCodeHelp": "{rider} types it on their phone to confirm pickup. Show it only when they’re with you to collect the parcel.",
   "@dlvPickupCodeHelp": {
+    "placeholders": {
+      "rider": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvReturnCodeShow": "{rider} is bringing it back. Show them this code",
+  "@dlvReturnCodeShow": {
+    "placeholders": {
+      "rider": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvReturnCodeHelp": "{rider} couldn’t deliver it. Check the parcel when it’s back with you, then show this code: they type it to confirm the return.",
+  "@dlvReturnCodeHelp": {
     "placeholders": {
       "rider": {
         "type": "String"

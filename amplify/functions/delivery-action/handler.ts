@@ -20,7 +20,7 @@ import { kindOf, proofOf, usesHandoverCode, refusalFor, allowedActions, courierN
 import { listAll } from '../shared/list-all';
 import { recordDeliveryPrice, deliveryEstimate } from '../shared/delivery-estimate';
 import { cleanQuery, configuredPlaceSearch, venuePoint } from '../shared/place-search';
-import { riderText, riderLang } from '../shared/rider-texts';
+import { riderText, riderLang, ussdCode } from '../shared/rider-texts';
 import { ensurePickupCode, pickupCodeFor } from '../shared/rider-web';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -312,7 +312,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     // Never send code hashes to either side: an old unkeyed six-digit hash can be reversed in seconds.
     const { handoverCodeHash: _h, pickupCodeHash: _p, ...shipment } = c.shipment as any;
     // The seller's pickup code, for them (or their shop staff) to show the rider. Never to the buyer.
-    const pickupCode = c.role !== 'BUYER' && kind === 'RIDER' && c.shipment.status === 'BOOKED' && isActive(c.shipment) ? await pickupCodeFor(client, c.shipment, env.HANDOVER_CODE_KEY) : null;
+    const pickupCode = c.role !== 'BUYER' && kind === 'RIDER' && ['BOOKED', 'RETURNING'].includes(c.shipment.status) && isActive(c.shipment) ? await pickupCodeFor(client, c.shipment, env.HANDOVER_CODE_KEY) : null;
     // The seller already asked Cleer to cancel this courier: say so instead of offering it again.
     const cancelRequested = kind === 'COURIER_BOOKED' && c.role !== 'BUYER' && !!(await client.models.ExceptionCase.get({ id: cancelCaseId(c.shipment) })).data;
     const shown = cancelRequested ? actions.filter(a => a !== 'askCancelCourier') : actions;
@@ -572,7 +572,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       const sellerName = String(me?.firstName ?? '').trim(), area = shortPlace((s as any).pickup?.address) ?? (c.agreement.deliveryPickup ? storedPlace(c.agreement.deliveryPickup)?.state ?? undefined : undefined);
       const text = riderPhoneType === 'SMART'
         ? riderText(lang, 'first', { ref: s.riderRef ?? '', seller: sellerName, area, link })
-        : riderText(lang, 'basic', { ref: s.riderRef ?? '', seller: sellerName, area, ussd: process.env.USSD_CODE ?? '*347*2536#' });
+        : riderText(lang, 'basic', { ref: s.riderRef ?? '', seller: sellerName, area, ussd: ussdCode() });
       const notificationSent = await bestEffortSms(riderPhone, text);
       const whatsappSent = riderPhoneType === 'SMART' && await bestEffortRiderWhatsApp(riderPhone, c.p.name, s.riderRef ?? '', `Open ${link} to update this delivery and share your location.`);
       if (riderPhoneType === 'VOICE') {

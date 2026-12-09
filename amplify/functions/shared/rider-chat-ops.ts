@@ -19,10 +19,10 @@ export type RiderChatRequest =
 /** One job as the chat shows it. Same facts as the rider page: the buyer's street only once the parcel is on its way. */
 export type RiderJob = {
   id: string; ref: string; status: string; step: number; accepted: boolean; arrived: boolean; declined: boolean; done: boolean;
-  canAct: boolean; atDoor: boolean; item: string | null; dropArea: string | null; lang: string; deliveredAt: string | null;
+  canAct: boolean; atDoor: boolean; item: string | null; dropArea: string | null; dropKm?: number | null; lang: string; deliveredAt: string | null;
   pickup: { name: string | null; phone: string | null; address: string | null; lat?: number; lng?: number } | null;
   buyer: { name: string | null; phone: string | null; address: string | null; lat?: number; lng?: number } | null;
-  fee: { amount: number; status: string; accepted: boolean; bankDue: boolean; bankLast4: string | null; paidAt: string | null } | null;
+  fee: { amount: number; status: string; accepted: boolean; bankDue: boolean; bankLast4: string | null; bankName?: string | null; paidAt: string | null } | null;
 };
 
 const phoneOk = (p: unknown) => typeof p === 'string' && /^\+[1-9]\d{9,14}$/.test(p);
@@ -45,10 +45,10 @@ export async function riderChatOp(client: any, req: RiderChatRequest, apply: (s:
         if (!view) continue;
         const fee = view.payment ? (await client.models.Agreement.get({ id: s.riderFeeAgreementId })).data : null;
         jobs.push({ id: s.id, ref: view.ref ?? '', status: view.status, step: view.step, accepted: view.accepted, arrived: view.arrived, declined: !!view.declined,
-          done: view.done, canAct: view.canAct, atDoor: view.atDoor, item: view.item, dropArea: view.dropArea, lang: riderLang(s.riderLang), deliveredAt: s.deliveredAt ?? null,
+          done: view.done, canAct: view.canAct, atDoor: view.atDoor, item: view.item, dropArea: view.dropArea, dropKm: view.dropKm ?? null, lang: riderLang(s.riderLang), deliveredAt: s.deliveredAt ?? null,
           pickup: view.pickup, buyer: view.buyer,
           fee: view.payment ? { amount: Number(view.payment.amount) || 0, status: view.payment.status, accepted: view.payment.accepted, bankDue: view.payment.bankDue,
-            bankLast4: view.payment.bankLast4, paidAt: fee && PAID.includes(fee.status) ? fee.releasedAt ?? fee.updatedAt ?? null : null } : null });
+            bankLast4: view.payment.bankLast4, bankName: view.payment.bankName ?? null, paidAt: fee && PAID.includes(fee.status) ? fee.releasedAt ?? fee.updatedAt ?? null : null } : null });
       }
       return { jobs };
     }

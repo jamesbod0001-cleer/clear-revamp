@@ -17,7 +17,7 @@ export const riderGateway = defineFunction({
     MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
     MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
     MESSAGING_VOICE_NUMBER: process.env.MESSAGING_VOICE_NUMBER || '',
-    USSD_CODE: process.env.USSD_CODE || '*347*2536#',
+    USSD_CODE: process.env.USSD_CODE || '',
     // Riders working in WhatsApp chat (shared/wa-bot/rider-chat.ts), via the assistant. Off unless set to true.
     WHATSAPP_RIDER_CHAT_ENABLED: process.env.WHATSAPP_RIDER_CHAT_ENABLED ?? 'false',
     MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',

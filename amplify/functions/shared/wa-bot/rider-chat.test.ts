@@ -57,8 +57,11 @@ test('at pickup: I’m here, then the seller’s code typed in chat; a wrong cod
   const booked = job({ fee: { amount: 2500, status: 'FUNDED', accepted: true, bankDue: false, bankLast4: null, paidAt: null } });
   const { d, acts } = deps([booked], { pickup: { ok: false, wrongCode: true, message: 'That pickup code doesn’t match.' } });
   const go = await riderChat(PHONE, 'hi', undefined, en, d);
-  assert.match(go.out[0].text, /Your fee is secured/);
-  assert.deepEqual(go.out[1].interactive && go.out[1].interactive.kind === 'buttons' && go.out[1].interactive.options.map(o => o.id), ['r_here:ship-1', 'r_map:ship-1', 'r_callseller:ship-1']);
+  // One message, as in the design: the fee is secured, where to go, and the buttons, with numbers for phones that can't tap.
+  assert.equal(go.out.length, 1);
+  assert.match(go.out[0].text, /Your fee is secured\. Go and pick up the parcel\.\n/);
+  assert.match(go.out[0].text, /No buttons on this phone\? Type the number: 1 I’m here · 2 Open map · 3 Call /);
+  assert.deepEqual(go.out[0].interactive && go.out[0].interactive.kind === 'buttons' && go.out[0].interactive.options.map(o => o.id), ['r_here:ship-1', 'r_map:ship-1', 'r_callseller:ship-1']);
   const here = await riderChat(PHONE, '', 'r_here:ship-1', go.session, d);
   assert.deepEqual(acts.map(a => a[1]), ['accept', 'arrived']);
   assert.equal(here.session?.step, 'rider:pickupCode');
@@ -136,4 +139,60 @@ test('the assistant hands a rider with no Cleer account to the rider chat, and k
   // A linked customer is not pulled into the rider chat by a greeting.
   await a.handle({ messageId: 'm2', threadId: 't2', number: '+2348099999999', name: 'Ada', text: 'hi' });
   assert.doesNotMatch(sent.at(-1).text, /Which language/);
+});
+
+test('the job card shows how far the drop-off is, and a rider with a saved bank sees where the fee goes', async () => {
+  const saved = job({ dropKm: 4.2, fee: { amount: 3800, status: 'AWAITING_RECIPIENT', accepted: false, bankDue: false, bankLast4: '3321', bankName: 'Opay', paidAt: null } });
+  const { d } = deps([saved]);
+  const r = await riderChat(PHONE, 'hi', undefined, en, d);
+  assert.match(r.out[0].text, /Drop-off: Ikeja, Lagos · about 4\.2 km/);
+  assert.match(r.out[0].text, /You get: ₦3,800 · paid to Opay •••• 3321/);
+  const plain = await riderChat(PHONE, 'hi', undefined, en, deps([job()]).d);
+  assert.match(plain.out[0].text, /You get: ₦2,500 · Cleer pays it to your bank/);
+  assert.doesNotMatch(plain.out[0].text, /about .* km/, 'no distance is made up without both pins');
+});
+
+test('couldn’t deliver: when Cleer is calling the buyer the rider is told, and the seller’s code ends the return', async () => {
+  const onWay = job({ status: 'OUT_FOR_DELIVERY', accepted: true, arrived: true, buyer: { name: 'Tunde', phone: '+2348030000002', address: '14 Adeniyi Jones Ave' },
+    fee: { amount: 2500, status: 'FUNDED', accepted: true, bankDue: false, bankLast4: null, paidAt: null } });
+  const { d, acts } = deps([onWay], { couldntDeliver: { ok: true, message: 'Recorded. We’re calling the buyer now. If they call you, go again. If not, take it back to the seller.' },
+    returned: { ok: false, message: 'That code doesn’t match. Ask the seller for their 4-digit code.' } });
+  const r = await riderChat(PHONE, '', 'r_reason:UNREACHABLE', { step: 'rider:reason', draft: { lang: 'en', jobId: 'ship-1' } }, d);
+  const back = r.out.find(o => o.interactive)!;
+  assert.match(back.text, /We’re calling Tunde now\. .* take it back to Adaeze and type the code Adaeze gives you\./);
+  assert.equal(r.session?.step, 'rider:returnCode');
+  const wrong = await riderChat(PHONE, '1111', undefined, r.session, d);
+  assert.deepEqual(acts.at(-1), ['ship-1', 'returned', { code: '1111' }]);
+  assert.match(wrong.out[0].text, /isn’t right\. Ask Adaeze for their 4-digit code again/);
+  d.act = async () => ({ ok: true, message: 'Parcel returned. Thank you.' });
+  const done = await riderChat(PHONE, '4829', undefined, r.session, d);
+  assert.match(done.out[0].text, /Parcel returned/);
+  assert.equal(done.session?.step, 'rider');
+});
+
+test('a paid rider sees where the money went, can get a receipt, and is told they won’t be asked for the bank again', async () => {
+  const paid = job({ status: 'CONFIRMED', accepted: true, arrived: true, done: true, deliveredAt: '2026-12-08T08:50:00Z',
+    fee: { amount: 2500, status: 'RELEASED', accepted: true, bankDue: false, bankLast4: '3321', bankName: 'Opay', paidAt: '2026-12-08T09:14:00Z' } });
+  const { d } = deps([paid]);
+  const earn = await riderChat(PHONE, '', 'r_earn', en, d);
+  const msg = earn.out.find(o => o.interactive)!;
+  assert.match(msg.text, /💸 \*₦2,500 sent to your bank\*\nOpay •••• 3321\nJob 7KQ2 · 10:14 AM/);
+  assert.equal(msg.interactive!.kind === 'buttons' && msg.interactive!.options[0].id, 'r_receipt:ship-1');
+  assert.ok(earn.out.some(o => /No need to add it again/.test(o.text)));
+  const receipt = await riderChat(PHONE, '', 'r_receipt:ship-1', earn.session, d);
+  assert.match(receipt.out[0].text, /Cleer receipt\*\nJob 7KQ2\nDelivery fee: ₦2,500\nPaid to: Opay •••• 3321\nSent: 10:14 AM/);
+  // Someone else's job id never produces a receipt.
+  const none = await riderChat(PHONE, '', 'r_receipt:not-mine', earn.session, d);
+  assert.ok(!none.out.some(o => /receipt/i.test(o.text)));
+});
+
+test('the bank step in chat only ever points to the secure page and never asks for numbers here', async () => {
+  const atDoor = job({ status: 'OUT_FOR_DELIVERY', accepted: true, arrived: true, atDoor: true, buyer: { name: 'Tunde', phone: null, address: null },
+    fee: { amount: 2500, status: 'FUNDED', accepted: true, bankDue: false, bankLast4: null, paidAt: null } });
+  const { d } = deps([atDoor], { delivered: { ok: true, message: 'Delivered. Code confirmed.' } });
+  const r = await riderChat(PHONE, '482913', undefined, { step: 'rider:doorCode', draft: { lang: 'en', jobId: 'ship-1' } }, d);
+  assert.match(r.out[0].text, /handed to Tunde at 10:00 AM/);
+  const bank = r.out.find(o => /Add your bank/.test(o.text))!;
+  assert.match(bank.text, /Add bank on a secure Cleer page: https:\/\/rider\.example\/\?view=bank#tok/);
+  assert.match(bank.text, /We never ask for bank details, NIN or a PIN in this chat/);
 });
