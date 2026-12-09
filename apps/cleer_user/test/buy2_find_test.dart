@@ -9,7 +9,8 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/storefront/find/find_ask_screen.dart';
 import 'package:cleer/ui/storefront/find/find_edit_screen.dart';
 import 'package:cleer/ui/storefront/voice/ava_session.dart' show AvaResult;
-import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart' show NearbyStorefrontsScreen;
+import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart' show NearbyStorefrontsScreen, lowestTotalOf;
+import 'package:cleer/ui/storefront/find/find_widgets.dart' show findTotalLine;
 import 'package:cleer/ui/storefront/widgets/product_requests.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
@@ -52,16 +53,43 @@ Future<void> _searchGuest(WidgetTester tester, String what) async {
 
 void main() {
   group('find rules', () {
-    test('the cost is the price plus the buyer fee; delivery is never guessed', () {
+    test('a service: call-out in the total, parts said, and a job priced after a look has no total', () {
+      final chidi = findCost(SampleBuy2.services()[0])!;
+      expect(chidi.callOut, 0);
+      expect(chidi.partsIncluded, isTrue);
+      expect(chidi.estimate, isFalse);
+      final tap = findCost(const {'price': 9000, 'category': 'service_work', 'callOutFee': 1500})!;
+      expect(tap.total, 9000 + 1500 + PaymentBreakdown.of(item: 10500).buyerFee);
+      final kunle = findCost(SampleBuy2.services()[2])!;
+      expect(kunle.estimate, isTrue);
+      expect(findTotalLine(kunle), 'From ₦15,000');
+    });
+
+    test('lowest total: only among totals fully known, and only when one is lower', () {
+      final rice = SampleBuy2.products();
+      // Halima (₦84,500 + fee) and Musa (₦82,500 + fee) both have their rider's fee; Emeka's courier and Bisi's
+      // collection are not compared. Musa's is lower.
+      expect(lowestTotalOf(rice)?['handle'], 'musa-grains');
+      expect(lowestTotalOf([rice[0]]), isNull, reason: 'one result is not "lowest"');
+    });
+
+    test('the cost is the price, the shop’s own rider fee where set, and the payment fee; a courier is never guessed', () {
       final now = DateTime(2026, 12, 8);
       final halima = SampleBuy2.products()[0];
       final c = findCost(halima, now: now)!;
+      // Halima's own rider delivers today for ₦2,500: it is in the total, and the payment fee is worked out as at checkout.
+      final fee = PaymentBreakdown.of(item: 82000, delivery: 2500).buyerFee;
       expect(c.price, 82000);
-      expect(c.fee, PaymentBreakdown.of(item: 82000).buyerFee);
-      expect(c.total, 82000 + PaymentBreakdown.of(item: 82000).buyerFee);
-      expect(c.delivery, FindDelivery.courier);
+      expect(c.deliveryFee, 2500);
+      expect(c.deliveryDays, 0);
+      expect(c.fee, fee);
+      expect(c.total, 82000 + 2500 + fee);
+      expect(c.delivery, FindDelivery.ownRider);
+      // Emeka: courier only, priced at checkout.
+      expect(findDelivery(SampleBuy2.products()[1]), FindDelivery.courier);
       expect(findDelivery(SampleBuy2.products()[2]), FindDelivery.pickupOnly);
-      expect(findDelivery(SampleBuy2.products()[3]), FindDelivery.seller);
+      expect(findDelivery(SampleBuy2.products()[3]), FindDelivery.ownRider);
+      expect(findDelivery({'delivery': ['RIDER']}), FindDelivery.seller, reason: 'a rider with no fee set is arranged with the seller');
       expect(findDelivery(SampleBuy2.services()[0]), FindDelivery.service);
       expect(findDelivery({'delivery': ['COURIER'], 'courierReady': false}), FindDelivery.seller);
       expect(findDelivery(const {}), FindDelivery.unknown);
@@ -113,7 +141,10 @@ void main() {
     expect(find.descendant(of: find.byKey(const ValueKey('find-best-deal')), matching: find.text('Exact match')), findsOneWidget);
     expect(find.text('Exact match'), findsOneWidget);
     expect(find.text('We only show sellers who have this exact item in stock.'), findsOneWidget);
-    final total = 82000 + PaymentBreakdown.of(item: 82000).buyerFee;
+    final total = 82000 + 2500 + PaymentBreakdown.of(item: 82000, delivery: 2500).buyerFee;
+    expect(find.text('Delivery · rider, today'), findsOneWidget);
+    expect(find.text('Delivers today'), findsWidgets);
+    expect(find.text('Totals include delivery and fee'), findsOneWidget);
     expect(find.byKey(const ValueKey('find-cost')), findsOneWidget);
     expect(find.textContaining(naira(total)), findsWidgets);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('find-seller-pl-rice-2')), 300, scrollable: find.byType(Scrollable).first);

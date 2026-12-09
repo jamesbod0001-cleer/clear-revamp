@@ -20,7 +20,7 @@ const _disputeFields =
 const _storeFields =
     'id ownerId handle name bio city whatsapp instagram deliveryInfo returnsInfo hours createdAt status isRegisteredBusiness views courierReady offerPickup hideSoldOut';
 const _listingFields =
-    'id storefrontId ownerId title description price priceDropAmount priceDropEndsAt category collection tag photos { key } stock preOrderDeliveryDate bookingStartsAt deliveryMethods active soldCount videoKey boostedUntil bundleItems { listingId quantity } weightKg';
+    'id storefrontId ownerId title description price priceDropAmount priceDropEndsAt category collection tag photos { key } stock preOrderDeliveryDate bookingStartsAt deliveryMethods active soldCount videoKey boostedUntil bundleItems { listingId quantity } weightKg ownDeliveryFee ownDeliveryDays callOutFee partsIncluded priceKind';
 
 @Riverpod(keepAlive: true)
 AmplifyV5ServiceClient amplifyV5ServiceClient(Ref ref) =>

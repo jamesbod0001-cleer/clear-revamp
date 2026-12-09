@@ -105,6 +105,9 @@ enum FindDelivery {
   /// A courier the buyer books at checkout: the price is shown there.
   courier,
 
+  /// The shop's own rider at a price it set on the listing: added to the total, and to what the buyer pays.
+  ownRider,
+
   /// The seller's own rider, or a meet-up: arranged with the seller.
   seller,
 
@@ -119,13 +122,21 @@ enum FindDelivery {
 }
 
 /// What a buyer would pay for one Find result, as far as the data goes: the price (the sale price while a sale
-/// runs), Cleer's fee on it (the buyer pays the fee, the default on a shop order), and the total before any
-/// delivery. Delivery is never guessed: a courier is priced at checkout.
+/// runs), a service's call-out fee, the shop's own rider fee where it set one, the payment fee on all of that (the buyer
+/// pays it, the default on a shop order, worked out as at checkout), and the total. A courier is never guessed: it is
+/// priced at checkout. A job priced after a look has no total: its price is an estimate.
 class FindCost {
-  const FindCost({required this.price, required this.fee, required this.delivery});
-  final double price, fee;
+  const FindCost({required this.price, required this.fee, required this.delivery, this.deliveryFee = 0, this.deliveryDays, this.callOut = 0, this.estimate = false, this.partsIncluded});
+  final double price, fee, deliveryFee, callOut;
   final FindDelivery delivery;
-  double get total => ((price + fee) * 100).round() / 100;
+
+  /// The shop's own rider: 0 is today, 1 tomorrow.
+  final int? deliveryDays;
+
+  /// Priced after a look: [price] is where it starts, and nothing can be bought at it.
+  final bool estimate;
+  final bool? partsIncluded;
+  double get total => ((price + callOut + deliveryFee + fee) * 100).round() / 100;
 }
 
 FindCost? findCost(Map<String, dynamic> result, {DateTime? now}) {
@@ -133,13 +144,21 @@ FindCost? findCost(Map<String, dynamic> result, {DateTime? now}) {
   final sale = result['salePrice'];
   final num? price = sale is num && (ends?.isAfter(now ?? DateTime.now()) ?? false) ? sale : result['price'] as num?;
   if (price == null || price <= 0) return null;
-  final b = PaymentBreakdown.of(item: price.toDouble());
-  return FindCost(price: b.item, fee: b.buyerFee, delivery: findDelivery(result));
+  final delivery = findDelivery(result);
+  final callOut = (result['callOutFee'] as num?)?.toDouble() ?? 0;
+  final rider = delivery == FindDelivery.ownRider ? (result['ownDeliveryFee'] as num).toDouble() : 0.0;
+  final b = PaymentBreakdown.of(item: price.toDouble() + callOut, delivery: rider);
+  return FindCost(
+    price: price.toDouble(), fee: b.buyerFee, delivery: delivery, deliveryFee: rider, callOut: callOut,
+    deliveryDays: delivery == FindDelivery.ownRider ? (result['ownDeliveryDays'] as num?)?.toInt() : null,
+    estimate: result['priceKind'] == 'QUOTE', partsIncluded: result['partsIncluded'] as bool?,
+  );
 }
 
 FindDelivery findDelivery(Map<String, dynamic> r) {
   if (r['category'] == 'service_work') return FindDelivery.service;
   final methods = [for (final m in r['delivery'] as List? ?? const []) '$m'];
+  if (methods.contains('RIDER') && r['ownDeliveryFee'] is num) return FindDelivery.ownRider;
   if (methods.contains('COURIER') && r['courierReady'] == true) return FindDelivery.courier;
   if (methods.contains('RIDER') || methods.contains('MEETUP') || methods.contains('COURIER') || methods.contains('BUS')) return FindDelivery.seller;
   if (r['pickup'] == true) return FindDelivery.pickupOnly;

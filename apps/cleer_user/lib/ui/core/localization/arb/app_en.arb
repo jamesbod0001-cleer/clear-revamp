@@ -14732,5 +14732,108 @@
       }
     }
   },
-  "buyLateUntil": "You can still report until"
+  "buyLateUntil": "You can still report until",
+  "buy2DeliveryRiderToday": "Delivery · rider, today",
+  "buy2DeliveryRiderTomorrow": "Delivery · rider, tomorrow",
+  "buy2DeliveryRiderDays": "Delivery · rider, in {days} days",
+  "@buy2DeliveryRiderDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2DeliversToday": "Delivers today",
+  "buy2DeliversTomorrow": "Delivers tomorrow",
+  "buy2DeliversInDays": "Delivers in {days} days",
+  "@buy2DeliversInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "buy2LowestTotal": "Lowest total",
+  "buy2TotalsIncludeDelivery": "Totals include delivery and fee",
+  "buy2CostCallOut": "Call-out",
+  "buy2FixedPartsIncluded": "Fixed price · parts included",
+  "buy2FixedLabourOnly": "Fixed price · labour only",
+  "buy2PriceNotFixed": "Price not fixed",
+  "buy2QuoteAfterLook": "quote after a look",
+  "buy2FromEstimate": "From {amount}",
+  "@buy2FromEstimate": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2Estimate": "estimate",
+  "buy2AskForQuote": "Ask for a quote",
+  "buy2TotalLabel": "total",
+  "shopRiderLine": "Shop’s rider · {when} · {fee}",
+  "@shopRiderLine": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "shopRiderToday": "today",
+  "shopRiderTomorrow": "tomorrow",
+  "shopRiderDays": "in {days} days",
+  "@shopRiderDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "shopCallOutLine": "Call-out {fee}",
+  "@shopCallOutLine": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "shopHowDelivered": "How should it get to you?",
+  "shopUseRider": "The shop’s rider, {when}",
+  "@shopUseRider": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "shopUseRiderSub": "{fee}, paid with the item and held. The shop gets it only once it reaches you.",
+  "@shopUseRiderSub": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "shopUseCourier": "A courier",
+  "shopUseCourierSub": "See courier prices for your address.",
+  "shopArrange": "Arrange with the shop",
+  "shopArrangeSub": "Agree delivery in the deal chat after you pay.",
+  "sellRiderFeeLabel": "Your rider’s fee (₦)",
+  "sellRiderFeeHelp": "Added to what the buyer pays, from ₦0 to {max}. You get it once the item reaches them.",
+  "@sellRiderFeeHelp": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sellRiderWhen": "Your rider delivers",
+  "sellCallOutLabel": "Call-out fee (₦)",
+  "sellCallOutHelp": "Paid with the job and held with it. Leave at ₦0 if there is none.",
+  "sellPartsIncluded": "Parts are included in the price",
+  "sellPricedAfterLook": "I price the job after a look",
+  "sellPricedAfterLookHelp": "The price you enter shows as “From”. Customers ask you for a quote instead of booking."
 }

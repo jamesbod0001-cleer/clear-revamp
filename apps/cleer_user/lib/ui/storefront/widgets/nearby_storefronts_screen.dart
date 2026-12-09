@@ -727,7 +727,7 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: Row(children: [
                             Expanded(child: Text(service ? tr.buy2OtherProviders : tr.buy2OtherMatches, style: _t(14, w: FontWeight.w600))),
-                            Text(service ? tr.buy2TotalsIncludeFee : tr.buy2TotalsInclude, style: _t(11, c: _grey)),
+                            Text(cleer.any((r) => findCost(r)?.delivery == FindDelivery.ownRider) ? tr.buy2TotalsIncludeDelivery : (service ? tr.buy2TotalsIncludeFee : tr.buy2TotalsInclude), style: _t(11, c: _grey)),
                           ]),
                         ),
                       _SellerCard(
@@ -737,6 +737,8 @@ class NearbyStorefrontsScreen extends HookConsumerWidget {
                         best: i == 0 && sortBy.value == FindSort.best,
                         service: service,
                         overBudget: current().overBudget(findCost(s)?.total ?? 0),
+                        lowest: identical(s, lowestTotalOf(cleer)),
+                        onAskQuote: askSellers,
                       ),
                     ],
                   ],
@@ -1043,6 +1045,18 @@ class _HowCard extends StatelessWidget {
   }
 }
 
+/// The result with the lowest total that is fully known (a price, any rider fee, any call-out; never an estimate and
+/// never a courier still to be priced). Null with fewer than two such results: one result is not "lowest".
+Map<String, dynamic>? lowestTotalOf(List<Map<String, dynamic>> results) {
+  final known = [
+    for (final r in results)
+      if (findCost(r) case final c? when !c.estimate && c.delivery != FindDelivery.courier && c.delivery != FindDelivery.seller) (r, c.total),
+  ];
+  if (known.length < 2) return null;
+  known.sort((a, b) => a.$2.compareTo(b.$2));
+  return known.first.$2 < known[1].$2 ? known.first.$1 : null;
+}
+
 /// An icon that fits what was found, as the prototype shows for phones, laptops, generators and food.
 (IconData, Color, Color) _itemLook(String title) {
   final t = title.toLowerCase();
@@ -1054,7 +1068,7 @@ class _HowCard extends StatelessWidget {
 }
 
 class _SellerCard extends StatelessWidget {
-  const _SellerCard({super.key, required this.seller, this.top = false, this.best = false, this.service = false, this.overBudget = false});
+  const _SellerCard({super.key, required this.seller, this.top = false, this.best = false, this.service = false, this.overBudget = false, this.lowest = false, this.onAskQuote});
   final Map<String, dynamic> seller;
 
   /// The first result shows the whole cost (price, delivery, Cleer fee, total); the rest show their total.
@@ -1064,6 +1078,12 @@ class _SellerCard extends StatelessWidget {
   final bool best;
   final bool service;
   final bool overBudget;
+
+  /// The lowest total among the results that have one ("Lowest total").
+  final bool lowest;
+
+  /// A job priced after a look: asks providers for a quote, as the page's own "Ask for quotes" does.
+  final VoidCallback? onAskQuote;
 
   @override
   Widget build(BuildContext context) {
@@ -1085,6 +1105,7 @@ class _SellerCard extends StatelessWidget {
       else if ((seller['city'] as String? ?? '').isNotEmpty)
         seller['city'] as String,
       if (deals is int && deals > 0) service ? tr.findJobs(deals) : tr.nearbyDeals(deals),
+      if (estimate) tr.buy2QuoteAfterLook,
       if (rating is num) tr.findStars(rating.toStringAsFixed(1)),
     ].join(' · ');
     final storeLocation = PublicStorefrontRoute(handle: handle).location;
@@ -1097,10 +1118,16 @@ class _SellerCard extends StatelessWidget {
     // The server says whether this is the exact thing asked for, or the same thing in another size or count.
     final close = seller['match'] == 'close';
     final exact = seller['match'] == 'exact';
+    final estimate = cost?.estimate ?? false;
+    final delivers = cost == null ? null : findDeliversTag(cost);
     final tags = [
+      if (estimate) tr.buy2PriceNotFixed,
+      if (lowest) tr.buy2LowestTotal,
+      if (!service && stock is int) lowStock ? tr.nearbyStockLeft(stock) : tr.nearbyInStock,
+      ?delivers,
       if (starts != null) tr.buy2NextOpen(DateFormat('EEE h:mm a').format(starts)),
       ?how,
-      if (service) tr.buy2PayAfterWork,
+      if (service && !estimate) tr.buy2PayAfterWork,
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -1153,11 +1180,11 @@ class _SellerCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                if (shown is num) Text(naira(shown), style: _t(15, w: FontWeight.w600)),
+                if (shown is num) Text(estimate ? tr.buy2FromEstimate(naira(shown)) : naira(shown), style: _t(15, w: FontWeight.w600)),
+                if (estimate) Text(tr.buy2Estimate, style: _t(11, c: _grey)),
                 if (saleActive && price is num) Text(naira(price), style: _t(11, c: _grey).copyWith(decoration: TextDecoration.lineThrough)),
                 const SizedBox(height: 2),
-                if (!service) Text(lowStock ? tr.nearbyStockLeft(stock as int) : tr.nearbyInStock, style: _t(11, w: FontWeight.w600, c: lowStock ? AppColors.amberText : AppColors.success)),
-                if (!top && cost != null) Text(findTotalLine(cost), key: const ValueKey('find-total'), style: _t(11, c: _grey)),
+                if (!top && cost != null && !estimate) Text(findTotalLine(cost), key: const ValueKey('find-total'), style: _t(11, c: _grey)),
               ]),
             ]),
           ),
@@ -1173,7 +1200,7 @@ class _SellerCard extends StatelessWidget {
                   ),
               ]),
             ),
-          if (top && cost != null) ...[
+          if (top && cost != null && !estimate) ...[
             Container(height: 1, color: _hair),
             Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 6), child: FindCostRows(cost: cost)),
           ],
@@ -1181,7 +1208,12 @@ class _SellerCard extends StatelessWidget {
           Row(children: [
             Expanded(child: _CardAction(icon: PhosphorIconsBold.storefront, label: tr.nearbyViewStore, fg: _blue, onTap: () => context.push(storeLocation))),
             Container(width: 1, height: 42, color: _hair),
-            Expanded(child: _CardAction(icon: PhosphorIconsBold.lockSimple, label: service ? tr.buy2BookSafely : tr.buy2BuySafely, fg: AppColors.success, bg: AppColors.successLight, onTap: () => context.push(buyLocation))),
+            Expanded(
+              child: estimate
+                  // Priced after a look: nothing is bought at an estimate, so the provider is asked for a quote.
+                  ? _CardAction(key: const ValueKey('find-ask-quote'), icon: PhosphorIconsBold.chatCircleText, label: tr.buy2AskForQuote, fg: _navy, bg: _mint, onTap: onAskQuote ?? () => context.push(storeLocation))
+                  : _CardAction(icon: PhosphorIconsBold.lockSimple, label: service ? tr.buy2BookSafely : tr.buy2BuySafely, fg: AppColors.success, bg: AppColors.successLight, onTap: () => context.push(buyLocation)),
+            ),
           ]),
           if (top)
             Padding(

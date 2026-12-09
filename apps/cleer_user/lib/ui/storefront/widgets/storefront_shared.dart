@@ -1,5 +1,6 @@
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -148,11 +149,29 @@ class StoreStatsStrip extends StatelessWidget {
 }
 
 String deliveryLine(StoreListing l) {
-  if (l.category != 'physical_goods') return tr.service;
+  if (l.category != 'physical_goods') {
+    // A service: its call-out fee, when it has one, is paid with the job.
+    final callOut = l.callOutFee ?? 0;
+    return callOut > 0 ? '${tr.service} · ${tr.shopCallOutLine(naira(callOut))}' : tr.service;
+  }
   final names = {'COURIER': tr.courier, 'RIDER': tr.rider, 'BUS': tr.bus, 'MEETUP': tr.storePickup};
   final list = [for (final m in l.deliveryMethods) if (names[m] != null) names[m]!];
-  return list.isEmpty ? tr.courier : list.join(' · ');
+  final line = list.isEmpty ? tr.courier : list.join(' · ');
+  final rider = shopRider(l);
+  return rider == null ? line : '$line\n${tr.shopRiderLine(shopRiderWhen(rider.days), naira(rider.fee))}';
 }
+
+/// The shop's own rider on this listing, when it set a fee: what it costs and in how many days (0 is today).
+({double fee, int days})? shopRider(StoreListing l) => l.category == 'physical_goods' && l.deliveryMethods.contains('RIDER') && l.ownDeliveryFee != null
+    ? (fee: l.ownDeliveryFee!, days: l.ownDeliveryDays ?? 0)
+    : null;
+
+/// "today", "tomorrow" or "in 3 days".
+String shopRiderWhen(int days) => switch (days) {
+      0 => tr.shopRiderToday,
+      1 => tr.shopRiderTomorrow,
+      final d => tr.shopRiderDays(d),
+    };
 
 /// The label over a product: sold out, a live price drop, low stock, or the seller's own tag.
 ({String text, KitTone tone})? listingTag(StoreListing l, DateTime now) {

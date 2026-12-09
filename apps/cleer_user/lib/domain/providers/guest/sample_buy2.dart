@@ -12,7 +12,7 @@ abstract final class SampleBuy2 {
   static List<Map<String, dynamic>> products() => [
         {'handle': 'halima-foods', 'name': 'Halima Foods', 'city': 'Ikeja', 'product': '50kg bag of rice, long grain', 'listingId': 'pl-rice-1', 'match': 'exact',
           'price': 82000, 'stock': 12, 'rating': 4.9, 'completed': 14, 'distanceKm': 2, 'business': true,
-          'category': 'physical_goods', 'delivery': ['RIDER', 'COURIER'], 'pickup': true, 'courierReady': true},
+          'category': 'physical_goods', 'delivery': ['RIDER', 'COURIER'], 'pickup': true, 'courierReady': true, 'ownDeliveryFee': 2500, 'ownDeliveryDays': 0},
         {'handle': 'emeka-wholesale', 'name': 'Emeka Wholesale', 'city': 'Ikeja', 'product': 'Rice, 50kg (long grain)', 'listingId': 'pl-rice-2', 'match': 'exact',
           'price': 85500, 'stock': 3, 'rating': 4.6, 'completed': 22, 'distanceKm': 6,
           'category': 'physical_goods', 'delivery': ['COURIER'], 'pickup': false, 'courierReady': true},
@@ -21,19 +21,19 @@ abstract final class SampleBuy2 {
           'category': 'physical_goods', 'delivery': <String>[], 'pickup': true, 'courierReady': false},
         {'handle': 'musa-grains', 'name': 'Musa Grains', 'city': 'Ikeja', 'product': 'Rice, 25kg × 2 bags', 'listingId': 'pl-rice-4', 'match': 'close',
           'price': 80000, 'stock': 8, 'rating': 4.5, 'completed': 31, 'distanceKm': 4,
-          'category': 'physical_goods', 'delivery': ['RIDER'], 'pickup': false, 'courierReady': false},
+          'category': 'physical_goods', 'delivery': ['RIDER'], 'pickup': false, 'courierReady': false, 'ownDeliveryFee': 2500, 'ownDeliveryDays': 0},
       ];
 
   /// Verified providers for a service search, with their next open time where they have one.
   static List<Map<String, dynamic>> services() => [
         {'handle': 'chidi-plumbing', 'name': 'Chidi Plumbing', 'city': 'Ikeja', 'product': 'Kitchen sink leak repair', 'listingId': 'pl-sink-1', 'match': 'exact',
-          'price': 18000, 'rating': 4.8, 'completed': 31, 'distanceKm': 3, 'category': 'service_work',
+          'price': 18000, 'rating': 4.8, 'completed': 31, 'distanceKm': 3, 'category': 'service_work', 'callOutFee': 0, 'partsIncluded': true, 'priceKind': 'FIXED',
           'startsAt': _now.add(const Duration(hours: 3)).toIso8601String()},
         {'handle': 'tola-fix-it', 'name': 'Tola Fix-It', 'city': 'Ikeja', 'product': 'Sink and tap repairs', 'listingId': 'pl-sink-2', 'match': 'exact',
-          'price': 20000, 'rating': 4.6, 'completed': 12, 'distanceKm': 5, 'category': 'service_work',
+          'price': 20000, 'rating': 4.6, 'completed': 12, 'distanceKm': 5, 'category': 'service_work', 'priceKind': 'FIXED',
           'startsAt': DateTime(_now.year, _now.month, _now.day + 1, 9).toIso8601String()},
         {'handle': 'kunle-works', 'name': 'Kunle Works', 'city': 'Ikeja', 'product': 'General plumbing', 'listingId': 'pl-sink-3', 'match': 'exact',
-          'price': 15000, 'rating': 4.4, 'completed': 7, 'distanceKm': 2, 'category': 'service_work'},
+          'price': 15000, 'rating': 4.4, 'completed': 7, 'distanceKm': 2, 'category': 'service_work', 'priceKind': 'QUOTE'},
       ];
 
   /// A posted request for rice (2 of 6 shops replied) and a job with 2 of 5 quotes, in requestView's shape.

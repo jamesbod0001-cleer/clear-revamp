@@ -381,7 +381,17 @@ class _ListingCard extends HookConsumerWidget {
         // Goods a courier can carry: the buyer sees the delivery price and the whole payment before any deal is made.
         BuyDeliveryChoice? delivery;
         final canQuote = courierReady && l.weightKg != null && l.category == 'physical_goods' && bookingLabel == null && l.deliveryMethods.contains('COURIER');
-        if (canQuote) {
+        // The shop's own rider at the fee it set: the buyer chooses it, a courier, or to arrange it with the shop.
+        final rider = bookingLabel == null && dateLabel == null ? shopRider(l) : null;
+        var useRider = false;
+        _HowDelivered? lastHow;
+        if (rider != null) {
+          final how = await showModalBottomSheet<_HowDelivered>(context: context, builder: (_) => _HowDeliveredSheet(rider: rider, courier: canQuote));
+          if (how == null || !context.mounted) return;
+          useRider = how == _HowDelivered.rider;
+          lastHow = how;
+        }
+        if (canQuote && !useRider && (rider == null || lastHow == _HowDelivered.courier)) {
           final me = ref.read(userProfileProvider).value;
           delivery = await CustomBottomSheet.show<BuyDeliveryChoice>(
             context: context,
@@ -397,6 +407,9 @@ class _ListingCard extends HookConsumerWidget {
             'quantity': quantity,
             // The courier price the buyer chose goes on in the same step. If it has expired, no deal is made.
             if (courierQuote?.quoteToken != null) 'quoteToken': courierQuote!.quoteToken,
+            if (useRider) ...{'ownRider': true, 'expectedOwnDeliveryFee': rider!.fee},
+            // A service's call-out fee goes on with the job; the server refuses if it changed since this page loaded.
+            if (l.category == 'service_work') 'expectedCallOutFee': l.callOutFee ?? 0,
             'expectedUnitPrice': unitPrice,
             if (promo != null && !reduced) 'promoCode': promo!.code,
             if (l.bookingStartsAt != null)
@@ -512,13 +525,15 @@ class _ListingCard extends HookConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(naira(payPrice), style: context.typo.titleLarge),
+                  child: Text(l.quoteOnly ? tr.buy2FromEstimate(naira(payPrice)) : naira(payPrice), style: context.typo.titleLarge),
                 ),
                 const Gap(8),
                 FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                  onPressed:
-                      l.stock == 0 ||
+                  // Priced after a look: nothing is bought at an estimate. The buyer asks the provider on the listing.
+                  onPressed: l.quoteOnly
+                      ? () => CustomBottomSheet.show(context: context, child: ListingQuestionsSheet(listingId: l.id, title: l.title, ownerId: ownerId))
+                      : l.stock == 0 ||
                           batchClosed ||
                           appointmentClosed ||
                           buying.value
@@ -529,7 +544,9 @@ class _ListingCard extends HookConsumerWidget {
                           accountGuard(context, ref, buy, redirectTo: here.replace(queryParameters: {...here.queryParameters, 'listing': l.id}).toString());
                         },
                   child: Text(
-                    appointmentClosed
+                    l.quoteOnly
+                        ? tr.buy2AskForQuote
+                        : appointmentClosed
                         ? tr.businessBookingClosed
                         : bookingLabel != null
                         ? tr.businessBookThisTime
@@ -546,6 +563,47 @@ class _ListingCard extends HookConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+enum _HowDelivered { rider, courier, arrange }
+
+/// Before buying an item the shop sends with its own rider: that rider at the fee the shop set, a courier (where the
+/// shop can be priced for one), or arranging it with the shop after paying.
+class _HowDeliveredSheet extends StatelessWidget {
+  const _HowDeliveredSheet({required this.rider, required this.courier});
+  final ({double fee, int days}) rider;
+  final bool courier;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(_HowDelivered how, IconData icon, String title, String sub) => KitCard(
+          key: ValueKey('how-${how.name}'),
+          onTap: () => Navigator.of(context).pop(how),
+          child: Row(children: [
+            KitIconBox(icon),
+            const Gap(12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                Text(sub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+              ]),
+            ),
+          ]),
+        );
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr.shopHowDelivered, style: context.typo.titleMedium.copyWith(color: AppColors.grey1000)),
+          const Gap(12),
+          option(_HowDelivered.rider, PhosphorIconsDuotone.moped, tr.shopUseRider(shopRiderWhen(rider.days)), tr.shopUseRiderSub(naira(rider.fee))),
+          if (courier) ...[const Gap(8), option(_HowDelivered.courier, PhosphorIconsDuotone.truck, tr.shopUseCourier, tr.shopUseCourierSub)],
+          const Gap(8),
+          option(_HowDelivered.arrange, PhosphorIconsDuotone.chatsCircle, tr.shopArrange, tr.shopArrangeSub),
+        ]),
       ),
     );
   }

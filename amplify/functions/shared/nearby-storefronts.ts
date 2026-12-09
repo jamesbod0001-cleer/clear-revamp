@@ -183,6 +183,13 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
       category: listing.category === 'service_work' ? 'service_work' : 'physical_goods',
       delivery: Array.isArray(listing.deliveryMethods) ? DELIVERY_METHODS.filter(m => listing.deliveryMethods.includes(m)) : [],
       pickup: shop.offerPickup === true, courierReady: shop.courierReady === true,
+      // The shop's own rider (shared/listing-terms.ts): its fee and how many days it takes, when it delivers this way.
+      ownDeliveryFee: listing.category !== 'service_work' && Array.isArray(listing.deliveryMethods) && listing.deliveryMethods.includes('RIDER') && Number.isFinite(listing.ownDeliveryFee) ? listing.ownDeliveryFee : null,
+      ownDeliveryDays: Number.isInteger(listing.ownDeliveryDays) ? listing.ownDeliveryDays : null,
+      // A service: call-out fee, parts in the price, and fixed or priced after a look.
+      callOutFee: listing.category === 'service_work' && Number.isFinite(listing.callOutFee) ? listing.callOutFee : null,
+      partsIncluded: listing.category === 'service_work' && typeof listing.partsIncluded === 'boolean' ? listing.partsIncluded : null,
+      priceKind: listing.category === 'service_work' && listing.priceKind === 'QUOTE' ? 'QUOTE' : listing.category === 'service_work' ? 'FIXED' : null,
       // A service's next open time (Soonest), only when it is still ahead.
       startsAt: typeof listing.bookingStartsAt === 'string' && Date.parse(listing.bookingStartsAt) > now ? listing.bookingStartsAt : null,
       stock: Number.isInteger(listing.stock) && listing.stock > 0 ? listing.stock : null,

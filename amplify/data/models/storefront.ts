@@ -74,6 +74,13 @@ export const Listing = a.model({
   preOrderDeliveryDate: a.date(),
   bookingStartsAt: a.datetime(),
   deliveryMethods: a.string().array(),// COURIER | RIDER | BUS | MEETUP
+  // The shop's own rider (shared/listing-terms.ts): its fee, paid with the item and held, and 0 (today) to 7 days.
+  ownDeliveryFee: a.float(),
+  ownDeliveryDays: a.integer(),
+  // A service: call-out fee paid with the job, whether parts are in the price, and FIXED or QUOTE (priced after a look).
+  callOutFee: a.float(),
+  partsIncluded: a.boolean(),
+  priceKind: a.string(),
   // Packed parcel for one unit: needed to price courier delivery before the buyer pays.
   weightKg: a.float(),
   lengthCm: a.float(),
