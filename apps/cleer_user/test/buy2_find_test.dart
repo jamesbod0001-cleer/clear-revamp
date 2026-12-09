@@ -134,6 +134,8 @@ void main() {
     expect(find.text(tr.nearbyTitle), findsWidgets);
     await _searchGuest(tester, 'Fix a leaking kitchen sink');
     expect(find.text('Chidi Plumbing'), findsOneWidget);
+    // A provider's finished work is counted as jobs, as the board has it.
+    expect(find.text('About 3 km away · 31 jobs · ★ 4.8'), findsOneWidget);
     expect(find.text(tr.buy2SortSoonest), findsOneWidget);
     expect(find.text(tr.buy2BookSafely), findsWidgets);
     expect(tester.takeException(), isNull);

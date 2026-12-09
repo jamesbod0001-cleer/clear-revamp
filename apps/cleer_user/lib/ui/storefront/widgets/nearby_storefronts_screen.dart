@@ -1084,7 +1084,7 @@ class _SellerCard extends StatelessWidget {
         distance < 1 ? tr.findUnderOneKm : (top ? tr.nearbyDistance(distance.round()) : tr.findAboutKm(distance.round()))
       else if ((seller['city'] as String? ?? '').isNotEmpty)
         seller['city'] as String,
-      if (deals is int && deals > 0) tr.nearbyDeals(deals),
+      if (deals is int && deals > 0) service ? tr.findJobs(deals) : tr.nearbyDeals(deals),
       if (rating is num) tr.findStars(rating.toStringAsFixed(1)),
     ].join(' · ');
     final storeLocation = PublicStorefrontRoute(handle: handle).location;

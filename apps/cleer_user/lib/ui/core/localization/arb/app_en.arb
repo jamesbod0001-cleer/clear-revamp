@@ -14592,5 +14592,13 @@
     }
   },
   "buy2ExactMatch": "Exact match",
-  "buy2CloseMatch": "Close match"
+  "buy2CloseMatch": "Close match",
+  "findJobs": "{count, plural, =1{1 job} other{{count} jobs}}",
+  "@findJobs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
