@@ -12983,7 +12983,7 @@
   "buyDecidedRefundYou": "Refunded to you ({pct}%)",
   "buyDecidedRefundBuyer": "Refunded to {name} ({pct}%)",
   "buyDecidedSplitBody": "Cleer split the money between both of you after reviewing the evidence from each side.",
-  "buyDecidedMirror": "{name} sees the same decision and the same amounts.",
+  "buyDecidedMirror": "{name} sees: the same decision and the same two amounts.",
   "buyDecidedLinkTitle": "Dispute decided",
   "buyDecidedLinkSub": "See where the money went",
   "buyComplaintIntro": "Tell us what went wrong with Cleer itself. For a problem with a deal, report it from the deal so the money stays held.",
@@ -13023,7 +13023,7 @@
   "buyChatWithCleer": "Chat with Cleer",
   "buyReturnTitle": "Refund needs the item back",
   "buyReturnHeadBuyer": "{seller} agreed to refund you. Send the item back first",
-  "buyReturnBodyBuyer": "Your {amount} stays held. It comes back to you when the item is back with the seller.",
+  "buyReturnBodyBuyer": "Your {amount} stays held. It returns to you when the item is back with the seller.",
   "buyReturnHeadSeller": "{buyer} is sending the item back",
   "buyReturnBodySeller": "You don’t refund anything yourself: Cleer does it when the item is back with you.",
   "buyReturnStep1": "Pack it and take photos",
@@ -13041,11 +13041,11 @@
   "buyLinkRealCleer": "Real Cleer links go to cleerpayments.com or cleer.ng.",
   "buyCheckLink": "Check a link in Scam Shield",
   "buyFakeAlertTitle": "Don’t send it yet: Cleer is not holding any money",
-  "buyFakeAlertBody": "A buyer can show you a fake bank alert or screenshot. The only proof is this deal showing it’s paid and held safely.",
+  "buyFakeAlertBody": "A buyer can show you a fake bank alert or screenshot. The only proof is this screen saying “Paid · held safely”.",
   "buyFakeAlertNotProof": "Not proof",
   "buyFakeAlertNotProofBody": "SMS alert · screenshot · “my bank says sent”",
   "buyFakeAlertProof": "Proof",
-  "buyFakeAlertProofBody": "This deal shows it’s paid and held safely, and Cleer messages you",
+  "buyFakeAlertProofBody": "This deal shows “Paid · held safely” and Cleer messages you",
   "buy2AskChange": "Change what I asked for",
   "buy2AskClosed": "This request has closed. Search again on Find to ask sellers near you.",
   "buy2AskForQuotes": "Ask for quotes",
@@ -13535,7 +13535,7 @@
   "buy2RemWantedSub": "Wanted near you",
   "buy2RemNew": "New",
   "buy2RemSuggestions": "Dates and suggestions",
-  "buy2RemSuggestionsSub": "Birthdays, usual visits, seasons. Turn off any time.",
+  "buy2RemSuggestionsSub": "Birthdays, usual haircuts, seasons. Turn off any time.",
   "buy2RemQuiet": "Quiet hours",
   "buy2RemQuietSub": "No suggestions between {from} and {to}",
   "@buy2RemQuietSub": {
@@ -14576,5 +14576,19 @@
     }
   },
   "findCall": "Call",
-  "findCheckSellerOrLink": "Check a seller or link"
+  "findCheckSellerOrLink": "Check a seller or link",
+  "@buyReturnBodyBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@buyDecidedMirror": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
