@@ -31,6 +31,9 @@ bool isCleerLink(String link) {
   return (text, hosts);
 }
 
+/// A host made to pass for Cleer's ("cleer-payments.com.ng"), as opposed to any other outside site.
+bool looksLikeCleer(String host) => host.toLowerCase().contains('cleer');
+
 /// Under a message from the other person whose link was hidden: why, where it went, and a way to check a link.
 class HiddenLinkNote extends StatelessWidget {
   const HiddenLinkNote({super.key, required this.hosts});
@@ -49,8 +52,12 @@ class HiddenLinkNote extends StatelessWidget {
             Expanded(child: Text(tr.buyLinkHidden, style: context.typo.labelMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000))),
           ]),
           const Gap(4),
-          Text(tr.buyLinkHiddenBody, style: context.typo.bodySmall.copyWith(color: AppColors.grey800)),
-          for (final h in hosts) Text(tr.buyLinkLooksLike(h), style: context.typo.bodySmall.copyWith(color: AppColors.grey800, fontWeight: FontWeight.w600)),
+          Text(tr.buyLinkWeHid, style: context.typo.bodySmall.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
+          // Scam-Link's words are for a page dressed up as Cleer. Any other outside link is hidden too, and is
+          // only said to go elsewhere.
+          Text(hosts.any(looksLikeCleer) ? tr.buyLinkLookalikeBody : tr.buyLinkHiddenBody, style: context.typo.bodySmall.copyWith(color: AppColors.grey800)),
+          for (final h in hosts)
+            Text(looksLikeCleer(h) ? tr.buyLinkLooksLike(h) : tr.buyLinkGoesTo(h), style: context.typo.bodySmall.copyWith(color: AppColors.grey800, fontWeight: FontWeight.w600)),
           Text(tr.buyLinkRealCleer, style: context.typo.bodySmall.copyWith(color: AppColors.grey800)),
           TextButton(
             style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36), alignment: Alignment.centerLeft),

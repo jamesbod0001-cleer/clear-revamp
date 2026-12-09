@@ -12,7 +12,7 @@ The design is the canvas “Cleer app flows” (291 screens, nine journey pages)
 
 A status recorded by a person is never lowered by the script; it can only be raised. What the script cannot see is layout, spacing, colour and behaviour: those are checked when a page is rebuilt to its board, and the entries under Done say which pages have been. A board made of sample messages (a chat, a set of texts) measures low even when the feature exists. The sentences each board is missing are listed in `docs/DESIGN-AUDIT.md`. To run it again: `python3 scripts/design-audit.py <folder of the design's boards> --write`.
 
-By that count: 157 screens are in code, 117 partly, 17 new.
+By that count: 161 screens are in code, 113 partly, 17 new.
 
 ## Phases
 
@@ -29,6 +29,12 @@ By that count: 157 screens are in code, 117 partly, 17 new.
 
 ## Done
 
+- **Buyer journey, second pass: accept, locked link, link guard, over-limit board** (design with Edge-Limit-Mid corrected):
+  - *Accept deal and the locked link* (`agreements/accept_agreement/widgets/steps/agreement_details_step.dart`): about 30 sentences typed into the page now come from the app's strings. A number-locked link says, as the board does, "This link is locked to the phone number ending 0142. Only that phone can open the deal."
+  - *Suspicious link in chat* (`chat/widgets/chat_link_guard.dart`): a link to a page dressed up as Cleer gets the board's words ("It looks like a Cleer page but isn't…", "Looks like cleer-payments.com.ng"). Any other outside link is still hidden, and is only said to go elsewhere. The app names both real domains, cleerpayments.com and cleer.ng, where the board names one.
+  - *Edge-Limit-Mid board corrected* (by decision): "Accept and wait" and "Accept anyway" are gone, because the limit counts every deal ever done and part-paying a deal is not built. The board now shows the two options that work.
+  - Not added: "Remind the buyer to pay" on the fake-alert card (the deal page already has Send reminder, limited to one every 12 hours); "Report this person" and "Report a fake alert" wait for a way to report someone.
+  - Tests: `test/buy_scam_guards_test.dart`, `test/find_product_deal_test.dart`.
 - **Buyer journey, first pass: finding** (design `1796774586-7217`, with Nearby-Service corrected):
   - *Find a product or service* (`storefront/widgets/nearby_storefronts_screen.dart`): title, the in-stock and provider lines, the shop count, "From Google · prices not shown" and the warning read as the boards do; the shop button is "Pay via Cleer", as the warning names it. The result line reads "About 2 km away · 14 deals · ★ 4.9". About 50 sentences that were typed into the page now come from the app's strings, most from strings that already had Hausa, Igbo and Yorùbá.
   - *Find-Edit, Find-Edit-Service* (`storefront/find/find_edit_screen.dart`): "Type it or say it", with a mic in the first field that fills the form from what the assistant understood. Nothing is searched until Show results.
@@ -183,7 +189,7 @@ By that count: 157 screens are in code, 117 partly, 17 new.
 
 ### 2 · Buyer journey
 
-51 in code, 28 partly, 4 new.
+55 in code, 24 partly, 4 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
@@ -203,11 +209,11 @@ By that count: 157 screens are in code, 117 partly, 17 new.
 | Deal-3-Review | Create deal · review | In code | `agreements/create_agreement/widgets/steps/agreement_review_step.dart` |
 | Deal-4-Share | Link ready | In code | `agreements/create_agreement/widgets/steps/agreement_created_step.dart` |
 | WA-Share | Shared deal link, as the seller sees it | Partly in code | — |
-| Sec-Locked-Link | Locked link (code to open) | Partly in code | — |
-| Deal-5-Accept | Accept deal (seller) | Partly in code | — |
+| Sec-Locked-Link | Locked link (code to open) | In code | `agreements/accept_agreement/widgets/steps/agreement_details_step.dart` |
+| Deal-5-Accept | Accept deal (seller) | In code | `agreements/accept_agreement/widgets/steps/agreement_details_step.dart` |
 | Both-1-Buyer | 1 · Offer sent (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Both-1-Seller | 1 · Offer received (seller) | In code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
-| Edge-Limit-Mid | Deal goes over your limit | Partly in code | `kyc/widgets/limit_mid_screen.dart` |
+| Edge-Limit-Mid | Deal goes over your limit | In code | `kyc/widgets/limit_mid_screen.dart` |
 | Pay-1-Confirm | Choose how to pay | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
 | Del-Address | Buyer · delivery address | In code | `delivery/widgets/delivery_address_form.dart` |
 | Fee-2-Checkout | Fees · shown at checkout (proposal) | Partly in code | `agreements/create_agreement/widgets/fee_breakdown_card.dart` |
@@ -263,7 +269,7 @@ By that count: 157 screens are in code, 117 partly, 17 new.
 | Verify-Link | Scam Shield | In code | `security/verify_link/verify_link_screen.dart` |
 | Scam-Check | Scam Shield results | In code | `security/verify_link/verify_link_screen.dart` |
 | Scam-Fake-Staff | Scam · fake Cleer staff | New | — |
-| Scam-Link | Scam · suspicious link in chat | Partly in code | — |
+| Scam-Link | Scam · suspicious link in chat | In code | `chat/widgets/chat_link_guard.dart` |
 | Scam-Off-Platform | Scam · asked to pay outside Cleer | New | — |
 | Scam-Fake-Alert | Scam · fake payment alert | Partly in code | `payment_problems/payment_problem_screens.dart` |
 | Back-2-Reorder | Come back · order again in one tap | Partly in code | `storefront/reorder/reorder_screen.dart` |

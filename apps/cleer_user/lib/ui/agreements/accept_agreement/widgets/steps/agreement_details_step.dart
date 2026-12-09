@@ -371,7 +371,7 @@ class _LockedPreview extends HookConsumerWidget {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr.enterThe6DigitCode, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: _ink)),
         const Gap(6),
-        Text(tr.sentToe6328('${sentTo.value!.isEmpty ? (preview.lockedToMasked ?? 'your number') : sentTo.value}'),
+        Text(tr.sentToe6328('${sentTo.value!.isEmpty ? (preview.lockedToMasked ?? tr.acceptYourNumber) : sentTo.value}'),
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.3, color: AppColors.grey700)),
         const Gap(16),
         SizedBox(
@@ -398,7 +398,7 @@ class _LockedPreview extends HookConsumerWidget {
         ),
         const Gap(16),
         _BigButton(
-          label: 'See the deal',
+          label: tr.acceptSeeDeal,
           bg: ready ? AppColors.primary : AppColors.grey200,
           fg: ready ? AppColors.green1000 : AppColors.grey600,
           onTap: ready ? verify : null,
@@ -407,7 +407,7 @@ class _LockedPreview extends HookConsumerWidget {
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           _TextLink(label: tr.linkCodeResend, onTap: send),
           const Text('  ·  ', style: TextStyle(fontSize: 13, color: AppColors.grey400)),
-          _TextLink(label: 'Back to preview', onTap: () => sentTo.value = null),
+          _TextLink(label: tr.acceptBackToPreview, onTap: () => sentTo.value = null),
         ]),
       ]);
     }
@@ -474,18 +474,23 @@ class _LockedPreview extends HookConsumerWidget {
         decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (locked) ...[
-            Row(children: [
-              const PhosphorIcon(PhosphorIconsFill.lockKey, size: 13, color: AppColors.secondary),
+            // Sec-Locked-Link: one sentence, naming the number by its last digits only.
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Padding(padding: EdgeInsets.only(top: 3), child: PhosphorIcon(PhosphorIconsFill.lockKey, size: 13, color: AppColors.secondary)),
               const Gap(6),
-              Text(tr.linkLockedTo, style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 13, height: 1.3, color: AppColors.grey800)),
+              Expanded(
+                child: Text(
+                  tr.linkLockedSentence(lockedNumberEnding(preview.lockedToMasked!)),
+                  key: const Key('link-locked-sentence'),
+                  style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 13, height: 1.4, color: AppColors.grey800),
+                ),
+              ),
             ]),
-            const Gap(6),
-            Text(preview.lockedToMasked!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.secondary)),
           ] else
             Text(tr.logInWithTheInvitedNumber, style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 13, height: 1.4, color: AppColors.grey800)),
           const Gap(12),
           _BigButton(
-            label: locked ? (busy.value ? 'Sending…' : 'Text me a code to see the deal') : tr.linkContinueWithNumber,
+            label: locked ? (busy.value ? tr.acceptSending : tr.acceptTextMeCode) : tr.linkContinueWithNumber,
             height: 48,
             radius: 12,
             fontSize: 15,
@@ -497,7 +502,7 @@ class _LockedPreview extends HookConsumerWidget {
       ),
       if (locked) ...[
         const Gap(12),
-        Center(child: _TextLink(label: 'Log in with this number instead', color: AppColors.grey700, onTap: onLogIn)),
+        Center(child: _TextLink(label: tr.acceptLogInInstead, color: AppColors.grey700, onTap: onLogIn)),
       ],
     ]);
   }
@@ -505,15 +510,18 @@ class _LockedPreview extends HookConsumerWidget {
 
 /// For a seller who got this link from someone they may not know: how they get paid, and the one rule that spots a
 /// fake, in three short lines.
+/// The last four digits of a masked number ("+234 803 ••• 0142" gives "0142"), as the locked-link sentence names it.
+String lockedNumberEnding(String masked) => RegExp(r'(\d{4})\D*$').firstMatch(masked)?.group(1) ?? masked;
+
 class _SellerSteps extends StatelessWidget {
   const _SellerSteps();
 
   @override
   Widget build(BuildContext context) {
-    const lines = [
-      (PhosphorIconsFill.shieldCheck, 'The buyer pays through Cleer first.'),
-      (PhosphorIconsFill.bank, 'You deliver. Cleer pays your bank account.'),
-      (PhosphorIconsFill.gift, 'Free to join. Cleer never asks you to pay to receive money.'),
+    final lines = [
+      (PhosphorIconsFill.shieldCheck, tr.acceptStepBuyerPays),
+      (PhosphorIconsFill.bank, tr.acceptStepYouDeliver),
+      (PhosphorIconsFill.gift, tr.acceptStepFree),
     ];
     return Container(
       key: const ValueKey('seller-steps'),
@@ -600,25 +608,25 @@ class _FullCard extends StatelessWidget {
     final p = preview;
     final name = p.initiator?.fullName.trim() ?? '';
     final paysMe = p.initiatorRole == InitiatorRole.sender;
-    final who = name.isEmpty ? 'Someone on Cleer' : name;
+    final who = name.isEmpty ? tr.acceptSomeone : name;
     final rows = <(String, String)>[
       if (p.disbursementType == DisbursementType.oneTime && p.expectedReleaseDate != null)
-        ('Delivery by', DateFormat(p.expectedReleaseDate!.year == DateTime.now().year ? 'EEE, d MMM' : 'EEE, d MMM yyyy').format(p.expectedReleaseDate!)),
+        (tr.acceptDeliveryBy, DateFormat(p.expectedReleaseDate!.year == DateTime.now().year ? 'EEE, d MMM' : 'EEE, d MMM yyyy').format(p.expectedReleaseDate!)),
       (
-        'Payment',
+        tr.acceptPayment,
         p.fundsSecured
-            ? 'Already held safely ✓'
+            ? tr.acceptHeldAlready
             : paysMe
-                ? 'Held safely before you deliver'
-                : 'Held safely until you confirm delivery',
+                ? tr.acceptHeldBeforeDeliver
+                : tr.acceptHeldUntilConfirm,
       ),
       (
-        'Paid to',
+        tr.acceptPaidTo,
         pendingPayout || p.recipientBankName == null
-            ? (paysMe ? 'Your bank account' : 'The seller’s bank account')
+            ? (paysMe ? tr.acceptYourBank : tr.acceptSellersBank)
             : '${p.recipientBankName} · ${p.recipientAccountName ?? ''}',
       ),
-      ('Category', p.category.label.isEmpty ? '' : p.category.label[0] + p.category.label.substring(1).toLowerCase()),
+      (tr.acceptCategory, p.category.label.isEmpty ? '' : p.category.label[0] + p.category.label.substring(1).toLowerCase()),
     ];
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
@@ -626,7 +634,7 @@ class _FullCard extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(paysMe ? '$who is paying you' : '$who is asking you to pay',
+            Text(paysMe ? tr.acceptPayingYou(who) : tr.acceptAskingYouToPay(who),
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 1.3, color: AppColors.grey600)),
             const Gap(4),
             Text(naira(p.amount),
@@ -818,19 +826,18 @@ class _ActionFooter extends StatelessWidget {
     final label = user == null && previewAgreement.amount == 0
         ? tr.linkLogInToView
         : previewAgreement.initiatorRole == InitiatorRole.sender
-            ? 'Accept deal'
+            ? tr.acceptDeal
             : l10n.continueToPayment;
     return SliverToBoxAdapter(
       child: Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 28 + MediaQuery.of(context).padding.bottom),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (previewAgreement.priceAgreed && previewAgreement.initiatorRole == InitiatorRole.sender) ...[
-            const _Note(icon: PhosphorIconsFill.checkCircle, color: AppColors.success, bg: AppColors.successLight,
-                text: 'The buyer agreed to the new price. Accept to finish, and they pay through Cleer next.'),
+            _Note(icon: PhosphorIconsFill.checkCircle, color: AppColors.success, bg: AppColors.successLight, text: tr.acceptPriceAgreed),
             const Gap(12),
           ] else if (previewAgreement.proposedByMe && previewAgreement.proposedAmount != null) ...[
             _Note(icon: PhosphorIconsFill.hourglassMedium, color: AppColors.amberText, bg: AppColors.amberTint,
-                text: 'You asked for ${naira(previewAgreement.proposedAmount!)}. We’ll tell you when the buyer answers. You can still accept the price they offered now.'),
+                text: tr.acceptYouAskedFor(naira(previewAgreement.proposedAmount!))),
             const Gap(12),
           ],
           const OfflineMoneyNotice(OfflineMoney.accept),
@@ -842,7 +849,7 @@ class _ActionFooter extends StatelessWidget {
           ),
           if (onPropose != null && canProposePrice(previewAgreement, signedIn: user != null)) ...[
             const Gap(14),
-            Center(child: _TextLink(label: 'Propose a different price', fontSize: 14, color: AppColors.brandDeep, onTap: isEligible || user != null ? onPropose : null)),
+            Center(child: _TextLink(label: tr.acceptProposePrice, fontSize: 14, color: AppColors.brandDeep, onTap: isEligible || user != null ? onPropose : null)),
           ],
           const Gap(16),
           Center(
@@ -938,13 +945,13 @@ class _ProposeSheet extends HookConsumerWidget {
             autofocus: true,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
-            decoration: const InputDecoration(labelText: 'Your price', prefixText: '₦ '),
+            decoration: InputDecoration(labelText: tr.acceptYourPrice, prefixText: '₦ '),
           ),
           const Gap(10),
           TextField(
             controller: note,
             maxLength: 200,
-            decoration: const InputDecoration(labelText: 'Why (optional)', hintText: 'For example: new stock, includes charger'),
+            decoration: InputDecoration(labelText: tr.acceptWhyOptional, hintText: tr.acceptWhyHint),
           ),
           if (error.value != null) ...[
             Text(error.value!, style: const TextStyle(fontSize: 13, color: AppColors.error)),
@@ -952,7 +959,7 @@ class _ProposeSheet extends HookConsumerWidget {
           ],
           const Gap(6),
           _BigButton(
-            label: busy.value ? 'Sending…' : 'Send to the buyer',
+            label: busy.value ? tr.acceptSending : tr.acceptSendToBuyer,
             bg: ready ? AppColors.primary : AppColors.grey200,
             fg: ready ? AppColors.green1000 : AppColors.grey600,
             onTap: ready ? send : null,

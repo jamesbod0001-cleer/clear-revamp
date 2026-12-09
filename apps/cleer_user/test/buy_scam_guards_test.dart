@@ -26,6 +26,22 @@ void main() {
     expect(find.text(tr.buyLinkHidden), findsOneWidget);
     expect(find.text(tr.buyLinkLooksLike('cleer-payments.com.ng')), findsOneWidget);
     expect(find.text(tr.buyCheckLink), findsOneWidget);
+    // A page dressed up as Cleer gets the board's words.
+    expect(find.text('Link hidden: it doesn’t go to Cleer'), findsOneWidget);
+    expect(find.text('We hid a link in this chat'), findsOneWidget);
+    expect(find.text('It looks like a Cleer page but isn’t. Pages like this are made to steal your password or card.'), findsOneWidget);
+    expect(find.text('Looks like cleer-payments.com.ng'), findsOneWidget);
+    expect(find.text('Real Cleer links end in cleerpayments.com or cleer.ng.'), findsOneWidget);
+  });
+
+  testWidgets('any other outside link is hidden too, without being called a copy of Cleer', (tester) async {
+    await pumpScreen(tester, const Scaffold(body: HiddenLinkNote(hosts: ['www.badsite.io'])));
+    expect(find.text('We hid a link in this chat'), findsOneWidget);
+    expect(find.text('It goes to www.badsite.io'), findsOneWidget);
+    expect(find.text('Pages like this can be made to look like Cleer to steal a password or card.'), findsOneWidget);
+    expect(find.textContaining('It looks like a Cleer page'), findsNothing);
+    expect(looksLikeCleer('CLEER-payments.com.ng'), isTrue);
+    expect(looksLikeCleer('www.badsite.io'), isFalse);
   });
 
   testWidgets('the seller is told a bank alert is not proof', (tester) async {
