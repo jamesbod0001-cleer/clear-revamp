@@ -8,6 +8,7 @@ import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/storefront/find/find_ask_screen.dart';
 import 'package:cleer/ui/storefront/find/find_edit_screen.dart';
+import 'package:cleer/ui/storefront/voice/ava_session.dart' show AvaResult;
 import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart' show NearbyStorefrontsScreen;
 import 'package:cleer/ui/storefront/widgets/product_requests.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
@@ -107,11 +108,22 @@ void main() {
     expect(find.byKey(const ValueKey('find-looking-for')), findsOneWidget);
     expect(find.byKey(const ValueKey('find-best-deal')), findsOneWidget);
     expect(find.text(tr.buy2BestDealForYou), findsOneWidget);
+    // The server says which results are the exact thing and which are the same thing in another size. The best
+    // deal says so in its strip; on the rows below only a close match is marked.
+    expect(find.descendant(of: find.byKey(const ValueKey('find-best-deal')), matching: find.text('Exact match')), findsOneWidget);
+    expect(find.text('Exact match'), findsOneWidget);
+    expect(find.text('We only show sellers who have this exact item in stock.'), findsOneWidget);
     final total = 82000 + PaymentBreakdown.of(item: 82000).buyerFee;
     expect(find.byKey(const ValueKey('find-cost')), findsOneWidget);
     expect(find.textContaining(naira(total)), findsWidgets);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('find-seller-pl-rice-2')), 300, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const ValueKey('find-total')), findsWidgets);
+    expect(find.text('Other exact and close matches'), findsOneWidget);
+    // Further down, the 25kg × 2 bags result is the only one marked on its row.
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('find-seller-pl-rice-4')), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const ValueKey('find-seller-pl-rice-4')), matching: find.byKey(const ValueKey('find-close-match'))), findsOneWidget);
+    expect(find.text('Close match'), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('find-ask-sellers')), 300, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const ValueKey('find-ask-sellers')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -122,9 +134,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byKey(const ValueKey('find-kind')), matching: find.text(tr.buy2KindService)));
     await tester.pumpAndSettle();
-    expect(find.text(tr.buy2FindServiceTitle), findsWidgets);
+    expect(find.text(tr.nearbyTitle), findsWidgets);
     await _searchGuest(tester, 'Fix a leaking kitchen sink');
     expect(find.text('Chidi Plumbing'), findsOneWidget);
+    // A provider's finished work is counted as jobs, as the board has it.
+    expect(find.text('About 3 km away · 31 jobs · ★ 4.8'), findsOneWidget);
     expect(find.text(tr.buy2SortSoonest), findsOneWidget);
     expect(find.text(tr.buy2BookSafely), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -155,6 +169,68 @@ void main() {
     expect(got!.includes, JobIncludes.labourOnly);
     expect(got!.when, JobWhen.thisWeek);
     expect(got!.budget, 20000);
+  });
+
+  testWidgets('Find-Edit: the mic fills the form from what was said, and nothing is searched until Show results', (tester) async {
+    FindRequest? got;
+    final asked = <bool>[];
+    Future<AvaResult?> heard(BuildContext context, {required bool hasArea}) async {
+      asked.add(hasArea);
+      return const AvaResult(
+        product: '50kg bag of rice',
+        details: {'type': 'Long grain', 'budget': '90k'},
+        place: (name: 'Ikeja', state: 'Lagos', label: 'Ikeja, Lagos', latitude: 6.6018, longitude: 3.3515),
+      );
+    }
+
+    await pumpScreen(
+      tester,
+      Builder(builder: (context) => Scaffold(body: TextButton(
+        onPressed: () async => got = await Navigator.of(context).push<FindRequest>(
+          MaterialPageRoute(builder: (_) => FindEditScreen(initial: const FindRequest(item: 'Rice'), radii: const [5, 10, 25], listen: heard)),
+        ),
+        child: const Text('open'),
+      ))),
+      size: const Size(390, 1400),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('What are you looking for?'), findsOneWidget);
+    expect(find.text('Type it or say it. Speak in English, Pidgin, Yorùbá, Hausa or Igbo.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('find-edit-mic')));
+    await tester.pumpAndSettle();
+    // No area was typed yet, so the assistant is told to ask for one.
+    expect(asked, [false]);
+    expect(tester.widget<TextField>(find.byKey(const Key('find-edit-item'))).controller!.text, '50kg bag of rice');
+    expect(tester.widget<TextField>(find.byKey(const Key('find-edit-type'))).controller!.text, 'Long grain');
+    expect(tester.widget<TextField>(find.byKey(const Key('find-edit-where'))).controller!.text, 'Ikeja');
+    expect(tester.widget<TextField>(find.byKey(const Key('find-edit-budget'))).controller!.text, '90000');
+    expect(got, isNull, reason: 'the buyer checks the form first');
+    await tester.tap(find.byKey(const Key('find-edit-show')));
+    await tester.pumpAndSettle();
+    expect(got!.item, '50kg bag of rice');
+    expect(got!.type, 'Long grain');
+    expect(got!.where, 'Ikeja');
+    expect(got!.budget, 90000);
+  });
+
+  testWidgets('Find-Edit: closing the mic without saying anything leaves the form as it was', (tester) async {
+    await pumpScreen(
+      tester,
+      FindEditScreen(
+        initial: const FindRequest(kind: FindKind.service, item: 'Fix a sink', where: 'Ikeja', budget: 25000),
+        radii: const [5, 10, 25],
+        listen: (context, {required hasArea}) async => null,
+      ),
+      size: const Size(390, 1400),
+    );
+    expect(find.text('What do you need done?'), findsOneWidget);
+    expect(find.text('Type it or say it. Speak in English, Pidgin, Yorùbá, Hausa or Igbo.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('find-edit-mic')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const Key('find-edit-item'))).controller!.text, 'Fix a sink');
+    expect(tester.widget<TextField>(find.byKey(const Key('find-edit-budget'))).controller!.text, '25000');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Find-Ask shows who replied out of the shops told, and the preview asks to sign up to buy', (tester) async {

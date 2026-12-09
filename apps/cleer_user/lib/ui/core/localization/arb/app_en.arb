@@ -1,7 +1,7 @@
 {
   "yourPhoneForPickup": "Your phone for pickup (Nigerian number)",
   "nearbyExternalTitle": "Nearby, not on Cleer",
-  "nearbyFromGoogle": "From Google",
+  "nearbyFromGoogle": "From Google · prices not shown",
   "nearbyNotProtected": "Not protected",
   "nearbyExternalWarning": "Cleer can’t protect money you send straight to these shops. Tap Pay via Cleer to send them a secure link on WhatsApp, so your money stays held safely until you have the item.",
   "nearbyExternalUnavailable": "Search outside Cleer is unavailable right now.",
@@ -173,7 +173,7 @@
   "nearbyNoMatches": "No matching sellers",
   "nearbyBusinessVerified": "Business verified",
   "nearbyIdVerified": "ID verified",
-  "nearbyTitle": "Find a product",
+  "nearbyTitle": "Find a product or service",
   "nearbySubtitle": "Cleer sellers first, then shops near you",
   "nearbyProduct": "What are you looking for?",
   "nearbyCity": "City",
@@ -5778,7 +5778,7 @@
     }
   },
   "qaAskHint": "Ask the seller a question",
-  "qaAskHelp": "Answers are public. Keep phone numbers, links and handles out: deals agreed outside Cleer aren’t protected.",
+  "qaAskHelp": "Answers are public. Keep phone numbers, links and handles out: deals agreed outside Cleer are not protected.",
   "qaSend": "Send",
   "qaSent": "Question sent. We’ll tell you when the seller answers.",
   "qaToAnswer": "Waiting for your answer",
@@ -12983,7 +12983,7 @@
   "buyDecidedRefundYou": "Refunded to you ({pct}%)",
   "buyDecidedRefundBuyer": "Refunded to {name} ({pct}%)",
   "buyDecidedSplitBody": "Cleer split the money between both of you after reviewing the evidence from each side.",
-  "buyDecidedMirror": "{name} sees the same decision and the same amounts.",
+  "buyDecidedMirror": "{name} sees: the same decision and the same two amounts.",
   "buyDecidedLinkTitle": "Dispute decided",
   "buyDecidedLinkSub": "See where the money went",
   "buyComplaintIntro": "Tell us what went wrong with Cleer itself. For a problem with a deal, report it from the deal so the money stays held.",
@@ -13023,7 +13023,7 @@
   "buyChatWithCleer": "Chat with Cleer",
   "buyReturnTitle": "Refund needs the item back",
   "buyReturnHeadBuyer": "{seller} agreed to refund you. Send the item back first",
-  "buyReturnBodyBuyer": "Your {amount} stays held. It comes back to you when the item is back with the seller.",
+  "buyReturnBodyBuyer": "Your {amount} stays held. It returns to you when the item is back with the seller.",
   "buyReturnHeadSeller": "{buyer} is sending the item back",
   "buyReturnBodySeller": "You don’t refund anything yourself: Cleer does it when the item is back with you.",
   "buyReturnStep1": "Pack it and take photos",
@@ -13041,11 +13041,11 @@
   "buyLinkRealCleer": "Real Cleer links go to cleerpayments.com or cleer.ng.",
   "buyCheckLink": "Check a link in Scam Shield",
   "buyFakeAlertTitle": "Don’t send it yet: Cleer is not holding any money",
-  "buyFakeAlertBody": "A buyer can show you a fake bank alert or screenshot. The only proof is this deal showing it’s paid and held safely.",
+  "buyFakeAlertBody": "A buyer can show you a fake bank alert or screenshot. The only proof is this screen saying “Paid · held safely”.",
   "buyFakeAlertNotProof": "Not proof",
   "buyFakeAlertNotProofBody": "SMS alert · screenshot · “my bank says sent”",
   "buyFakeAlertProof": "Proof",
-  "buyFakeAlertProofBody": "This deal shows it’s paid and held safely, and Cleer messages you",
+  "buyFakeAlertProofBody": "This deal shows “Paid · held safely” and Cleer messages you",
   "buy2AskChange": "Change what I asked for",
   "buy2AskClosed": "This request has closed. Search again on Find to ask sellers near you.",
   "buy2AskForQuotes": "Ask for quotes",
@@ -13100,7 +13100,7 @@
   "buy2FindEditHeading": "What are you looking for?",
   "buy2FindEditServiceHeading": "What do you need done?",
   "buy2FindEditServiceTitle": "Find · change the job",
-  "buy2FindEditSub": "Change any line, then show the results again.",
+  "buy2FindEditSub": "Type it or say it. Speak in English, Pidgin, Yorùbá, Hausa or Igbo.",
   "buy2FindEditTitle": "Find · change what you want",
   "buy2FindServiceSub": "Verified providers. Your money is held until the job is done",
   "buy2FindServiceTitle": "Find a service",
@@ -13136,9 +13136,9 @@
       }
     }
   },
-  "buy2OnlyInStock": "We only show Cleer sellers who have this item in stock.",
-  "buy2OnlyProviders": "We only show verified providers who offer this job in your area.",
-  "buy2OtherMatches": "Other matches",
+  "buy2OnlyInStock": "We only show sellers who have this exact item in stock.",
+  "buy2OnlyProviders": "We only show verified providers who do this job in your area.",
+  "buy2OtherMatches": "Other exact and close matches",
   "buy2OtherProviders": "Other providers",
   "buy2OverBudget": "Over your budget",
   "buy2PayAfterWork": "Held until the work is done",
@@ -13166,7 +13166,7 @@
   },
   "buy2QuotesHeading": "Ask for quotes",
   "buy2QuotesMore": "We tell you when more providers reply.",
-  "buy2QuotesSent": "Sent to verified service providers near you. They reply with a price and a time. You book one and pay through Cleer.",
+  "buy2QuotesSent": "Sent to service providers near you. They reply with a price and a time. You book one and pay through Cleer.",
   "buy2QuotesSoFar": "Quotes so far",
   "buy2QuotesTitle": "Find · ask for quotes",
   "buy2RepliesCount": "{count} of {total, plural, =1{1 seller} other{{total} sellers}}",
@@ -13535,7 +13535,7 @@
   "buy2RemWantedSub": "Wanted near you",
   "buy2RemNew": "New",
   "buy2RemSuggestions": "Dates and suggestions",
-  "buy2RemSuggestionsSub": "Birthdays, usual visits, seasons. Turn off any time.",
+  "buy2RemSuggestionsSub": "Birthdays, usual haircuts, seasons. Turn off any time.",
   "buy2RemQuiet": "Quiet hours",
   "buy2RemQuietSub": "No suggestions between {from} and {to}",
   "@buy2RemQuietSub": {
@@ -14402,6 +14402,199 @@
   "lockFaceOther": "We couldn’t confirm it’s you. Try again, or ask Cleer Support.",
   "lockFaceTriesLeft": "{count, plural, =0{No tries left today.} =1{1 try left today.} other{{count} tries left today.}}",
   "@lockFaceTriesLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findExternalWarning": "Cleer can’t protect money you send straight to these shops. Tap {action} on a shop to send it a secure link, so your money stays held until you have the item.",
+  "@findExternalWarning": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "findExternalCount": "{count, plural, =1{1 shop} other{{count} shops}}",
+  "@findExternalCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findUnderOneKm": "Under 1 km",
+  "findKm": "{distance} km",
+  "@findKm": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "findNearPlace": "Near {place}",
+  "@findNearPlace": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "findPressSearch": "Press Search to update the results.",
+  "findRoughLocation": "Your device only gave a rough location. Turn on GPS, or pick your area.",
+  "findNoLocation": "We couldn’t get your location. Allow location for Cleer, or pick your area.",
+  "findUsingLocation": "Using your phone’s location",
+  "findSearchingNear": "Searching near {place}",
+  "@findSearchingNear": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "findSearchingIn": "Searching in {area}",
+  "@findSearchingIn": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "findSayWhat": "Type or say what you need",
+  "findChooseWhere": "Choose where to look first",
+  "findFindingArea": "Finding your area…",
+  "findSetArea": "Set your area",
+  "findStepThenGoogle": "Then shops nearby on Google",
+  "findFoundOnCleer": "Found {count} on Cleer",
+  "@findFoundOnCleer": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findFoundOnCleerChecking": "Found {count} on Cleer · checking shops nearby on Google",
+  "@findFoundOnCleerChecking": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findFoundShops": "{count, plural, =1{Found 1 shop nearby} other{Found {count} shops nearby}}",
+  "@findFoundShops": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findOverBudgetShowing": "Showing {count} above your budget too",
+  "@findOverBudgetShowing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findOverBudgetHidden": "{count, plural, =1{1 on Cleer above your budget is hidden} other{{count} on Cleer above your budget are hidden}}",
+  "@findOverBudgetHidden": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findShow": "Show",
+  "findNoCleerRadiusTry": "No Cleer seller has this within {kilometres} km yet. Try a wider area or another name for it.",
+  "@findNoCleerRadiusTry": {
+    "placeholders": {
+      "kilometres": {
+        "type": "int"
+      }
+    }
+  },
+  "findNoCleerCityTry": "No Cleer seller has this in {city} yet. Try a wider area or another name for it.",
+  "@findNoCleerCityTry": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "findAvaChecking": "Ava is checking these shops for {item}…",
+  "@findAvaChecking": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "findAvaFound": "{count, plural, =1{Ava found it at 1 shop.} other{Ava found it at {count} shops.}}",
+  "@findAvaFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findAreaSearchHint": "Search a city, area or state",
+  "findUseTyped": "Use “{text}”",
+  "@findUseTyped": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "findAsTyped": "As typed",
+  "findStars": "★ {rating}",
+  "@findStars": {
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      }
+    }
+  },
+  "findOnWebsite": "On their website",
+  "findOnInstagram": "On their Instagram",
+  "findOnFacebook": "On their Facebook page",
+  "findClosedNow": "Closed now, may reply when it opens",
+  "findQuestionCopied": "Question copied. Send it to the shop however you can reach them.",
+  "findCouldNotOpen": "We couldn’t open that here.",
+  "findCopyQuestion": "Copy question",
+  "findAskedAgain": "Asked · ask again",
+  "findAskOnWhatsApp": "Ask on WhatsApp",
+  "findOnline": "Online",
+  "findAboutKm": "About {kilometres} km",
+  "@findAboutKm": {
+    "placeholders": {
+      "kilometres": {
+        "type": "int"
+      }
+    }
+  },
+  "findCall": "Call",
+  "findCheckSellerOrLink": "Check a seller or link",
+  "@buyReturnBodyBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@buyDecidedMirror": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "buy2ExactMatch": "Exact match",
+  "buy2CloseMatch": "Close match",
+  "findJobs": "{count, plural, =1{1 job} other{{count} jobs}}",
+  "@findJobs": {
     "placeholders": {
       "count": {
         "type": "int"

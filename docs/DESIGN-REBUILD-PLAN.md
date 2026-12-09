@@ -12,7 +12,7 @@ The design is the canvas “Cleer app flows” (291 screens, nine journey pages)
 
 A status recorded by a person is never lowered by the script; it can only be raised. What the script cannot see is layout, spacing, colour and behaviour: those are checked when a page is rebuilt to its board, and the entries under Done say which pages have been. A board made of sample messages (a chat, a set of texts) measures low even when the feature exists. The sentences each board is missing are listed in `docs/DESIGN-AUDIT.md`. To run it again: `python3 scripts/design-audit.py <folder of the design's boards> --write`.
 
-By that count: 152 screens are in code, 122 partly, 17 new.
+By that count: 157 screens are in code, 117 partly, 17 new.
 
 ## Phases
 
@@ -29,6 +29,13 @@ By that count: 152 screens are in code, 122 partly, 17 new.
 
 ## Done
 
+- **Buyer journey, first pass: finding** (design `1796774586-7217`, with Nearby-Service corrected):
+  - *Find a product or service* (`storefront/widgets/nearby_storefronts_screen.dart`): title, the in-stock and provider lines, the shop count, "From Google · prices not shown" and the warning read as the boards do; the shop button is "Pay via Cleer", as the warning names it. The result line reads "About 2 km away · 14 deals · ★ 4.9". About 50 sentences that were typed into the page now come from the app's strings, most from strings that already had Hausa, Igbo and Yorùbá.
+  - *Find-Edit, Find-Edit-Service* (`storefront/find/find_edit_screen.dart`): "Type it or say it", with a mic in the first field that fills the form from what the assistant understood. Nothing is searched until Show results.
+  - *Nearby-Service board corrected*: it said "Pay when the work is done", "Pay after the work" and "you only pay when the work is done". The buyer pays first and the money is held, so the board now says what the app says: held until the work is done.
+  - Not built, because the product has no such data yet: exact and close match labels, a delivery price and day on each result ("Delivers today", "Totals include delivery and fee", "Lowest total"), a service's call-out fee, parts included, "price not fixed" and "quote after a look", and where the job is done ("At my home"). Trust-Public (the seller page without login) is not built.
+  - Five sentences elsewhere in the journey were aligned with their boards (return, decided dispute, fake alert, reminders).
+  - Tests: `test/buy2_find_test.dart`, `test/nearby_storefronts_screen_test.dart`.
 - **Audit of every board against the code** (design `1796771164-db76`): the status table below had fallen behind the code. It was first worked out from app strings alone and only updated for boards rebuilt since, so many boards built in between still read "New". `scripts/design-audit.py` now measures each board (see "How the status column was worked out") and rewrites the table; `docs/DESIGN-AUDIT.md` lists, board by board, the sentences the product does not have. No status was lowered. Splash-Failed was on the canvas but missing from the table and has been added.
 - **Getting started: the account lock** (design `1796771164-db76`), built and switched off (`TAKEOVER_LOCK_ENABLED`, default `false`):
   - *What sets it off* (`amplify/functions/shared/takeover-lock.ts`): a payout bank change asked for from a device that first signed in within 24 hours (`RULES.security.newDeviceWindowMs`), on an account that already has an older device. The change is refused, the account is locked, releases are refused (`client-write` `releaseFunds`) and payouts are held. The device is read from the sign-in token, never from what the app sends. An account's first device never locks it.
@@ -176,17 +183,17 @@ By that count: 152 screens are in code, 122 partly, 17 new.
 
 ### 2 · Buyer journey
 
-46 in code, 33 partly, 4 new.
+51 in code, 28 partly, 4 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
-| Nearby | Find a product | Partly in code | — |
+| Nearby | Find a product | In code | `storefront/widgets/nearby_storefronts_screen.dart` |
 | Find-How | How Find works | In code | `home/home/widgets/trust_score_explainer_sheet.dart` |
-| Find-Edit | Find · change what you want | Partly in code | `storefront/find/find_edit_screen.dart` |
+| Find-Edit | Find · change what you want | In code | `storefront/find/find_edit_screen.dart` |
 | Find-Ask | Find · ask sellers for a price | In code | `storefront/find/find_ask_screen.dart` |
 | Nearby-Service | Find a service | Partly in code | `storefront/widgets/nearby_storefronts_screen.dart` |
-| Find-Edit-Service | Find · change the job | Partly in code | `storefront/find/find_edit_screen.dart` |
-| Find-Quotes | Find · ask for quotes | Partly in code | `storefront/find/find_ask_screen.dart` |
+| Find-Edit-Service | Find · change the job | In code | `storefront/find/find_edit_screen.dart` |
+| Find-Quotes | Find · ask for quotes | In code | `storefront/find/find_ask_screen.dart` |
 | Store-Public | Shop, as a buyer sees it | Partly in code | `storefront/widgets/public_storefront_screen.dart` |
 | Store-Questions | Questions on a listing | Partly in code | `storefront/widgets/listing_questions.dart` |
 | Trust-Verify | Trust · a buyer checks a badge | In code | `security/check_seller/check_seller_screen.dart` |
@@ -251,7 +258,7 @@ By that count: 152 screens are in code, 122 partly, 17 new.
 | Edge-Del-Return | Refund needs the item back | Partly in code | `disputes/widgets/dispute_money_card.dart` |
 | Dispute-1-Raise | Raise Dispute | In code | `disputes/widgets/dispute_screen.dart` |
 | Dispute-2-Review | Dispute in review | Partly in code | `disputes/widgets/dispute_screen.dart` |
-| Edge-Dispute-Decided | Dispute decided (split) | Partly in code | `disputes/widgets/dispute_money_card.dart` |
+| Edge-Dispute-Decided | Dispute decided (split) | In code | `disputes/widgets/dispute_money_card.dart` |
 | Complaint | Make a complaint | Partly in code | `trust/complaint_screen.dart` |
 | Verify-Link | Scam Shield | In code | `security/verify_link/verify_link_screen.dart` |
 | Scam-Check | Scam Shield results | In code | `security/verify_link/verify_link_screen.dart` |

@@ -10,13 +10,41 @@ export const clean = (value: string) => value.normalize('NFKD').replace(/\p{M}/g
 const productWords = (value: string) => clean(value)
   .replace(/(\p{L})(\p{N})/gu, '$1 $2').replace(/(\p{N})(\p{L})/gu, '$1 $2').split(' ');
 
-function listingRelevance(title: string, query: string[]) {
+/** Words that say how a thing is packed, not what it is. They are left out only when the buyer also gave a size
+ * or a count ("50kg bag of rice"), so "leather bag" still looks for a bag. */
+const PACK_WORDS = new Set(['bag', 'bags', 'pack', 'packs', 'of', 'x', 'pcs', 'piece', 'pieces']);
+const isNumber = (word: string) => /^\p{N}+$/u.test(word);
+
+/** Words that give a number its meaning as a size or a count. A number without one is a model ("iPhone 13"). */
+const UNIT_WORDS = new Set(['kg', 'g', 'l', 'ml', 'cl', 'litre', 'litres', 'liter', 'liters', 'yard', 'yards', 'm', 'cm', 'mm', 'inch', 'inches',
+  'ft', 'gb', 'tb', 'kva', 'w', 'pcs', 'pack', 'packs', 'carton', 'cartons', 'dozen', 'crate', 'crates', 'bag', 'bags', 'piece', 'pieces', 'pair', 'pairs']);
+
+/** What a listing must say: the words for the thing itself, its model numbers, and its sizes or counts. */
+export function wantedWords(query: string[]) {
+  const sizes = query.filter((word, i) => isNumber(word) && UNIT_WORDS.has(query[i + 1] ?? ''));
+  const kept = query.some(isNumber) ? query.filter(word => !PACK_WORDS.has(word)) : query;
+  const all = kept.some(word => !isNumber(word)) ? kept : query;
+  return { all, text: all.filter(word => !isNumber(word)), models: all.filter(word => isNumber(word) && !sizes.includes(word)), sizes };
+}
+
+/**
+ * How a listing answers what the buyer asked for (Nearby: "Exact match", "Close match").
+ *   exact: the title has every wanted word.
+ *   close: it is the same thing in another size or count ("Rice, 25kg × 2 bags" for a 50kg bag). A different
+ *          model is a different thing: a request for iPhone 13 never brings up iPhone 12.
+ * Null when it is something else.
+ */
+export function listingMatch(title: string, query: string[]): { relevance: number; match: 'exact' | 'close' } | null {
   const words = productWords(title);
-  if (!query.every(word => words.includes(word))) return 0;
-  const text = words.join(' ');
-  const phrase = query.join(' ');
-  if (text === phrase) return 3;
-  return (` ${text} `).includes(` ${phrase} `) ? 2 : 1;
+  const wanted = wantedWords(query);
+  if (wanted.all.every(word => words.includes(word))) {
+    const text = words.join(' ');
+    const phrase = query.join(' ');
+    return { relevance: text === phrase ? 3 : (` ${text} `).includes(` ${phrase} `) ? 2 : 1, match: 'exact' };
+  }
+  const sameThing = wanted.text.length > 0 && [...wanted.text, ...wanted.models].every(word => words.includes(word));
+  if (sameThing && wanted.sizes.length > 0 && words.some(isNumber)) return { relevance: 0.5, match: 'close' };
+  return null;
 }
 
 export function approximateNearbyLocation(latitude: unknown, longitude: unknown) {
@@ -128,8 +156,9 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
       client.models.Listing.listingsByStorefront({ storefrontId: shop.id }, { limit: 40, nextToken }));
     const best = listings
       .filter((row: any) => row.active === true && (row.stock == null || row.stock > 0) && listingMatchesKind(row.category, kind))
-      .map((row: any) => ({ listing: row, relevance: listingRelevance(row.title ?? '', words) }))
-      .filter((result: { relevance: number }) => result.relevance > 0)
+      .map((row: any) => ({ listing: row, found: listingMatch(row.title ?? '', words) }))
+      .filter((result: { found: ReturnType<typeof listingMatch> }) => result.found !== null)
+      .map((result: any) => ({ listing: result.listing, relevance: result.found.relevance as number, match: result.found.match as 'exact' | 'close' }))
       .sort((a: { relevance: number }, b: { relevance: number }) => b.relevance - a.relevance)[0];
     const listing = best?.listing;
     if (!listing) return null;
@@ -158,6 +187,8 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
       startsAt: typeof listing.bookingStartsAt === 'string' && Date.parse(listing.bookingStartsAt) > now ? listing.bookingStartsAt : null,
       stock: Number.isInteger(listing.stock) && listing.stock > 0 ? listing.stock : null,
       rating,
+      // "Exact match" or "Close match" on the result.
+      match: best.match,
       relevance: best.relevance, distanceKm: distance == null ? null : Math.round(distance), business: seller.level === 'BUSINESS', completed: seller.completed, trust: seller.trust ?? 0,
       boostedUntil: typeof listing.boostedUntil === 'string' ? listing.boostedUntil : null };
   }));
@@ -168,7 +199,7 @@ export async function searchNearbyStorefronts(client: any, input: NearbySearchIn
     radiusKm,
     // Boosted shops that already matched go first (labelled Sponsored), at most two; ranking rules still choose who matches.
     sellers: withSponsored(matches.filter(row => row !== null)
-      .sort((a, b) => Number(b.business) - Number(a.business) || b.trust - a.trust || b.completed - a.completed || b.relevance - a.relevance || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || a.handle.localeCompare(b.handle)), now)
+      .sort((a, b) => Number(b.match === 'exact') - Number(a.match === 'exact') || Number(b.business) - Number(a.business) || b.trust - a.trust || b.completed - a.completed || b.relevance - a.relevance || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || a.handle.localeCompare(b.handle)), now)
       .slice(0, 10)
       .map(({ trust, relevance, boostedUntil, ...row }) => row),
   };

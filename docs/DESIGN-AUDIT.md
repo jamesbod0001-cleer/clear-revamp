@@ -4,7 +4,7 @@ Written by `scripts/design-audit.py`. For each board: its status, how many of it
 the sentences that do not. Sentences are compared in lower case with sample data (names, amounts, dates) set aside.
 A sentence listed here is either missing or worded differently in the product. Layout is not measured.
 
-291 boards: 152 in code, 122 partly, 17 new.
+291 boards: 157 in code, 117 partly, 17 new.
 
 ## 1 · Getting started
 
@@ -84,45 +84,32 @@ A sentence listed here is either missing or worded differently in the product. L
 
 ## 2 · Buyer journey
 
-- **Nearby** (Find a product): Partly in code. 40 of 46 sentences are in the product, 35% from one folder.
-  - not in the product: “find a product or service”
-  - not in the product: “we only show sellers who have this exact item in stock.”
+- **Nearby** (Find a product): In code. 44 of 46 sentences are in the product, 54% from one folder.
   - not in the product: “other exact and close matches”
   - not in the product: “totals include delivery and fee”
-  - not in the product: “from google · prices not shown”
-  - not in the product: “cleer can't protect money you send straight to these shops. tap pay via cleer on a shop to send it a secure link, so your money stays held until you have the item.”
-- **Find-How** (How Find works): In code. 7 of 8 sentences are in the product, 12% from one folder.
+- **Find-How** (How Find works): In code. 7 of 8 sentences are in the product, 88% from one folder.
   - not in the product: “"best deal" weighs the price, how close the seller is and their trust score together.”
-- **Find-Edit** (Find · change what you want): Partly in code. 6 of 7 sentences are in the product, 86% from one folder.
-  - not in the product: “type it or say it. speak in english, pidgin, yorùbá, hausa or igbo.”
+- **Find-Edit** (Find · change what you want): In code. 7 of 7 sentences are in the product, 100% from one folder.
 - **Find-Ask** (Find · ask sellers for a price): In code. 14 of 15 sentences are in the product, 60% from one folder.
   - not in the product: “sent to sellers near you who stock this. they reply with a price. you choose one and pay through cleer.”
-- **Nearby-Service** (Find a service): Partly in code. 29 of 39 sentences are in the product, 31% from one folder.
-  - not in the product: “find a product or service”
-  - not in the product: “verified providers. pay when the work is done”
+- **Nearby-Service** (Find a service): Partly in code. 34 of 39 sentences are in the product, 44% from one folder.
   - not in the product: “at my home · ikeja, lagos”
-  - not in the product: “we only show verified providers who do this job in your area.”
-  - not in the product: “pay after the work”
   - not in the product: “fixed price · parts included”
   - not in the product: “call-out”
   - not in the product: “price not fixed”
   - not in the product: “about 2 km · quote after a look”
-  - not in the product: “describe the job once. providers near you send a fixed price, and you only pay when the work is done.”
-- **Find-Edit-Service** (Find · change the job): Partly in code. 8 of 9 sentences are in the product, 89% from one folder.
-  - not in the product: “type it or say it. speak in english, pidgin, yorùbá, hausa or igbo.”
-- **Find-Quotes** (Find · ask for quotes): Partly in code. 14 of 16 sentences are in the product, 62% from one folder.
+- **Find-Edit-Service** (Find · change the job): In code. 9 of 9 sentences are in the product, 100% from one folder.
+- **Find-Quotes** (Find · ask for quotes): In code. 15 of 16 sentences are in the product, 69% from one folder.
   - not in the product: “at my home · ikeja, lagos”
-  - not in the product: “sent to service providers near you. they reply with a price and a time. you book one and pay through cleer.”
 - **Store-Public** (Shop, as a buyer sees it): Partly in code. 11 of 13 sentences are in the product, 46% from one folder.
   - not in the product: “phone case bundle ×3”
   - not in the product: “fast charger 45w”
-- **Store-Questions** (Questions on a listing): Partly in code. 6 of 12 sentences are in the product, 42% from one folder.
+- **Store-Questions** (Questions on a listing): Partly in code. 7 of 12 sentences are in the product, 50% from one folder.
   - not in the product: “does it work with iphone and android?”
   - not in the product: “yes, both. bluetooth 5.3.”
   - not in the product: “is there a warranty?”
   - not in the product: “6 months from me. keep your cleer receipt.”
   - not in the product: “can you deliver to abuja?”
-  - not in the product: “answers are public. keep phone numbers, links and handles out: deals agreed outside cleer are not protected.”
 - **Trust-Verify** (Trust · a buyer checks a badge): In code. 16 of 16 sentences are in the product, 94% from one folder.
 - **Trust-Public** (Trust · public seller page (no login)): New. 5 of 15 sentences are in the product, 20% from one folder.
   - not in the product: “[your domain]/s/bimbosbakes”
@@ -280,8 +267,7 @@ A sentence listed here is either missing or worded differently in the product. L
   - not in the product: “adaeze sees: the same message. neither of you needs to do anything.”
 - **Edge-Refund** (Refund on its way): In code. 8 of 9 sentences are in the product, 67% from one folder.
   - not in the product: “you get ₦450,000 back. the ₦9,000 payment fee isn't refundable. bank transfer and ussd refunds usually arrive in 1-2 working days.”
-- **Edge-Del-Return** (Refund needs the item back): Partly in code. 7 of 17 sentences are in the product, 24% from one folder.
-  - not in the product: “your ₦450,000 stays held. it returns to you when the item is back with the seller.”
+- **Edge-Del-Return** (Refund needs the item back): Partly in code. 8 of 17 sentences are in the product, 29% from one folder.
   - not in the product: “₦450,000 stays held until the return is confirmed.”
   - not in the product: “return it safely”
   - not in the product: “book the return in cleer”
@@ -296,8 +282,7 @@ A sentence listed here is either missing or worded differently in the product. L
 - **Dispute-2-Review** (Dispute in review): Partly in code. 12 of 14 sentences are in the product, 64% from one folder.
   - not in the product: “the screen has a crack that wasn't in the photos.”
   - not in the product: “crack on the screen”
-- **Edge-Dispute-Decided** (Dispute decided (split)): Partly in code. 5 of 6 sentences are in the product, 83% from one folder.
-  - not in the product: “adaeze sees: the same decision and the same two amounts.”
+- **Edge-Dispute-Decided** (Dispute decided (split)): In code. 6 of 6 sentences are in the product, 100% from one folder.
 - **Complaint** (Make a complaint): Partly in code. 15 of 18 sentences are in the product, 83% from one folder.
   - not in the product: “by text and email, straight away.”
   - not in the product: “a person replies within 2 working days”
@@ -325,15 +310,13 @@ A sentence listed here is either missing or worded differently in the product. L
   - not in the product: “just transfer to my opay 0812••• directly, it's faster and i'll give you ₦5,000 off”
   - not in the product: “we also remove phone numbers and account details from deal chats.”
   - not in the product: “report this seller”
-- **Scam-Fake-Alert** (Scam · fake payment alert): Partly in code. 7 of 11 sentences are in the product, 27% from one folder.
-  - not in the product: “a buyer can show you a fake bank alert or screenshot. the only proof is this screen saying "paid · held safely".”
-  - not in the product: “this deal shows "paid · held safely" and cleer messages you”
+- **Scam-Fake-Alert** (Scam · fake payment alert): Partly in code. 9 of 11 sentences are in the product, 45% from one folder.
   - not in the product: “remind the buyer to pay”
   - not in the product: “report a fake alert”
 - **Back-2-Reorder** (Come back · order again in one tap): Partly in code. 8 of 10 sentences are in the product, 30% from one folder.
   - not in the product: “delivery to 14 adeniyi jones ave · today”
   - not in the product: “same address and phone as last time ·”
-- **Back-3-Reminders** (Come back · reminders that are useful): Partly in code. 15 of 24 sentences are in the product, 33% from one folder.
+- **Back-3-Reminders** (Come back · reminders that are useful): Partly in code. 16 of 24 sentences are in the product, 38% from one folder.
   - not in the product: “fitting with your tailor”
   - not in the product: “ngozi's dress · ₦8,000 released if it fits”
   - not in the product: “december parties”
@@ -341,7 +324,6 @@ A sentence listed here is either missing or worded differently in the product. L
   - not in the product: “rice is selling fast”
   - not in the product: “6 bags left, about 4 days of stock”
   - not in the product: “2 buyers asked for something you sell”
-  - not in the product: “birthdays, usual haircuts, seasons. turn off any time.”
   - not in the product: “nothing between 9 pm and 7 am”
 - **Back-4-Notifications** (Come back · notification wording): Partly in code. 2 of 10 sentences are in the product, 0% from one folder.
   - not in the product: “your rider is 5 minutes away”
@@ -587,7 +569,7 @@ A sentence listed here is either missing or worded differently in the product. L
   - not in the product: “see what the rider gets”
   - not in the product: “texts, a web link or whatsapp. no app needed”
 - **Del-1-Share** (How will you send it? (seller)): In code. 15 of 15 sentences are in the product, 87% from one folder.
-- **Cash-1-Options** (Cash flow · when do you get paid): Partly in code. 4 of 19 sentences are in the product, 16% from one folder.
+- **Cash-1-Options** (Cash flow · when do you get paid): Partly in code. 5 of 19 sentences are in the product, 16% from one folder.
   - not in the product: “when do you get paid?”
   - not in the product: “pick what suits this deal. the buyer sees it and agrees before paying.”
   - not in the product: “the buyer checks it in front of the rider and gives their code. you're paid in minutes.”
@@ -602,7 +584,6 @@ A sentence listed here is either missing or worded differently in the product. L
   - not in the product: “get part of it at pickup”
   - not in the product: “money coming to you”
   - not in the product: “everything held for you, by date”
-  - not in the product: “use "at the door"”
 - **Cash-3-Early** (Cash flow · early payout for trusted sellers): Partly in code. 6 of 17 sentences are in the product, 18% from one folder.
   - not in the product: “get part of your money when the courier collects, so you can restock.”
   - not in the product: “when the courier scans pickup”
@@ -1085,12 +1066,9 @@ A sentence listed here is either missing or worded differently in the product. L
   - not in the product: “held by cleer until you approve · payments by flutterwave”
   - not in the product: “held by cleer until you confirm delivery.”
   - not in the product: “iphone case · monday, 6:30 pm”
-- **Web-Find** (Web · Find a product): Partly in code. 32 of 37 sentences are in the product, 38% from one folder.
-  - not in the product: “find a product or service”
+- **Web-Find** (Web · Find a product): Partly in code. 35 of 37 sentences are in the product, 46% from one folder.
   - not in the product: “3 exact matches, 1 close match”
   - not in the product: “on cleer · protected · "you pay" includes delivery and the cleer fee”
-  - not in the product: “from google · prices not shown”
-  - not in the product: “cleer can't protect money you send straight to these shops. tap pay via cleer on a shop to send it a secure link, so your money stays held until you have the item.”
 - **Agent-1-Home** (Agent · today): In code. 18 of 19 sentences are in the product, 79% from one folder.
   - not in the product: “fabric seller · add photos”
 - **Agent-2-Setup** (Agent · setting up a seller): Partly in code. 17 of 19 sentences are in the product, 84% from one folder.

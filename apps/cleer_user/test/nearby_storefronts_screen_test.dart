@@ -179,12 +179,13 @@ void main() {
     expect(find.text('On Cleer · protected'), findsOneWidget);
     expect(find.text('1 in Alaba Market'), findsOneWidget);
     expect(find.text('Phone store'), findsOneWidget);
-    expect(find.text('Lagos · 2 km · 12 deals'), findsOneWidget);
+    // As drawn: the distance first, then deals. The city is only shown for a shop that shared no location.
+    expect(find.text('About 2 km away · 12 deals'), findsOneWidget);
     expect(find.textContaining('175,000'), findsWidgets);
     expect(find.text('2 left'), findsOneWidget);
     expect(find.text('View store'), findsOneWidget);
     expect(find.text('Buy safely'), findsOneWidget);
-    expect(find.text('Nearby, not on Cleer'), findsNothing);
+    expect(find.byKey(const ValueKey('find-external-title')), findsNothing);
     expect(find.text('How Find works'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -196,7 +197,7 @@ void main() {
     expect(find.text('No Cleer seller has this in Alaba Market yet. Try a wider area or another name for it.'), findsOneWidget);
     expect(find.text('Search outside Cleer is unavailable right now.'), findsOneWidget);
     expect(find.text('On Cleer · protected'), findsNothing);
-    expect(find.text('Nearby, not on Cleer'), findsNothing);
+    expect(find.byKey(const ValueKey('find-external-title')), findsNothing);
   });
 
   testWidgets('Find a product renders Google shops with call, directions and ask first', (tester) async {
@@ -205,8 +206,8 @@ void main() {
     await _search(tester);
     expect(repository.actionCalled, 'nearbySearch');
     expect(find.text('No Cleer seller has this in Alaba Market yet. We checked shops near you instead.'), findsOneWidget);
-    expect(find.text('Nearby, not on Cleer'), findsOneWidget);
-    expect(find.text('From Google'), findsOneWidget);
+    expect(find.text('Nearby, not on Cleer · 1 shop'), findsOneWidget);
+    expect(find.text('From Google · prices not shown'), findsOneWidget);
     expect(find.text('Outside phone shop'), findsOneWidget);
     expect(find.text('Lagos · 1.1 km'), findsOneWidget);
     expect(find.text('4.3 (126 reviews) · Open now'), findsOneWidget);
@@ -214,10 +215,14 @@ void main() {
     expect(find.text('Call'), findsOneWidget);
     expect(find.text('Directions'), findsOneWidget);
     expect(find.text('Ask on WhatsApp'), findsOneWidget);
-    expect(find.text('They have it, set up payment'), findsOneWidget);
+    // The warning names the button, in one sentence, as the board has it.
+    expect(
+      find.textContaining('Cleer can’t protect money you send straight to these shops. Tap Pay via Cleer on a shop to send it a secure link, so your money stays held until you have the item.', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Pay via Cleer'), findsOneWidget);
     // The buyer sees what we understood before contacting anyone.
     expect(find.byKey(const ValueKey('find-looking-for')), findsOneWidget);
-    expect(find.text('Pay via Cleer'), findsNothing);
     expect(find.text('On Cleer · protected'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -385,7 +390,7 @@ void main() {
     expect(askShopMessage(item: 'wig', found: 'Wig 18 inches', link: null), startsWith('Hello, I found your shop on Google Maps. Do you have wig?'));
   });
 
-  test('"They have it, set up payment" opens Send funds with the item and the shop’s number', () {
+  test('"Pay via Cleer" opens Send funds with the item and the shop’s number', () {
     final location = setUpPaymentLocation(item: 'iPhone 13 Pro', phone: '+2348021234567', requestId: 'req1', shopKey: '+2348021234567');
     final uri = Uri.parse(location);
     expect(uri.path, '/agreements/create_agreement/send');
