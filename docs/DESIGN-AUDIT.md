@@ -4,7 +4,7 @@ Written by `scripts/design-audit.py`. For each board: its status, how many of it
 the sentences that do not. Sentences are compared in lower case with sample data (names, amounts, dates) set aside.
 A sentence listed here is either missing or worded differently in the product. Layout is not measured.
 
-291 boards: 166 in code, 111 partly, 14 new.
+291 boards: 166 in code, 112 partly, 13 new.
 
 ## 1 · Getting started
 
@@ -105,17 +105,11 @@ A sentence listed here is either missing or worded differently in the product. L
   - not in the product: “6 months from me. keep your cleer receipt.”
   - not in the product: “can you deliver to abuja?”
 - **Trust-Verify** (Trust · a buyer checks a badge): In code. 16 of 16 sentences are in the product, 94% from one folder.
-- **Trust-Public** (Trust · public seller page (no login)): New. 5 of 15 sentences are in the product, 20% from one folder.
+- **Trust-Public** (Trust · public seller page (no login)): Partly in code. 11 of 15 sentences are in the product, 47% from one folder.
   - not in the product: “[your domain]/s/bimbosbakes”
-  - not in the product: “business registered”
-  - not in the product: “bank in her name”
-  - not in the product: “orders done”
   - not in the product: “dispute lost”
   - not in the product: “cake came exactly like the picture. on time.”
   - not in the product: “she called when she started baking. no stress.”
-  - not in the product: “reviews come only from people who paid her through cleer.”
-  - not in the product: “pay bimbo safely”
-  - not in the product: “report this page”
 - **Deal-1-Details** (Create deal · details): In code. 12 of 12 sentences are in the product, 83% from one folder.
 - **Deal-2-Terms** (Create deal · release): In code. 16 of 18 sentences are in the product, 83% from one folder.
   - not in the product: “iphone 13, 128 gb, midnight. used for 8 months. box and charger included.”
@@ -290,9 +284,7 @@ A sentence listed here is either missing or worded differently in the product. L
   - not in the product: “6 bags left, about 4 days of stock”
   - not in the product: “2 buyers asked for something you sell”
   - not in the product: “nothing between 9 pm and 7 am”
-- **Back-4-Notifications** (Come back · notification wording): Partly in code. 2 of 10 sentences are in the product, 0% from one folder.
-  - not in the product: “your rider is 5 minutes away”
-  - not in the product: “have your delivery code ready. check the item before you share it.”
+- **Back-4-Notifications** (Come back · notification wording): Partly in code. 4 of 10 sentences are in the product, 20% from one folder.
   - not in the product: “₦22,500 is in your bank”
   - not in the product: “amaka's cake deposit. start baking on thursday.”
   - not in the product: “ngozi's dress. ₦8,000 is released when she says it fits.”
@@ -854,7 +846,7 @@ A sentence listed here is either missing or worded differently in the product. L
 - **Activity** (Activity): Partly in code. 12 of 14 sentences are in the product, 21% from one folder.
   - not in the product: “the courier recorded the delivery. you are paid when the buyer confirms, or when their check time ends.”
   - not in the product: “see all alerts”
-- **Alerts-Map** (All alerts · what each one opens): New. 21 of 97 sentences are in the product, 4% from one folder.
+- **Alerts-Map** (All alerts · what each one opens): New. 23 of 97 sentences are in the product, 5% from one folder.
   - not in the product: “all alerts”
   - not in the product: “every alert opens the exact screen where you can act on it. each one says what happened, the amount and what to do next.”
   - not in the product: “how alerts look on your lock screen”
@@ -868,8 +860,6 @@ A sentence listed here is either missing or worded differently in the product. L
   - not in the product: “pay the rest or get a refund”
   - not in the product: “you sent more than the price”
   - not in the product: “raise your limit to accept it”
-  - not in the product: “your rider is 5 minutes away”
-  - not in the product: “have your delivery code ready”
   - not in the product: “your parcel is at the bus park”
   - not in the product: “collect it and check it there”
   - not in the product: “your parcel has left nigeria”

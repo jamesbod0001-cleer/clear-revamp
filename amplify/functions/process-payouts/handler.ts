@@ -281,12 +281,18 @@ async function createAndExecutePayout(entityType: 'AGREEMENT' | 'MILESTONE', ent
   if (paidTo && sendCost > 0) {
     try {
       await createActivityRecord(client, paidTo, 'PAYMENT', 'Payout sent',
-        `${plainMoney(amount, agreement.currency)} sent to your bank account. ${plainMoney(sendCost, agreement.currency)} bank transfer charge taken.`,
+        `${plainMoney(amount, agreement.currency)} sent to your bank account${payoutFor(agreement.description)}. ${plainMoney(sendCost, agreement.currency)} bank transfer charge taken.`,
         agreementId, formatCurrency(amount, agreement.currency), agreement.description ?? undefined,
         `payout-sent-${reference}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120));
     } catch { /* a notice never fails a payout that was sent */ }
   }
   return true;
+}
+
+/** Back-4: the notice says what the money was for ("₦22,500 sent to your bank account for Cake deposit."). */
+function payoutFor(description: unknown) {
+  const d = String(description ?? '').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
+  return d ? ` for ${d.length > 60 ? `${d.slice(0, 59)}…` : d}` : '';
 }
 
 async function payCollaborators(a: any, prior: any[], flwBaseUrl: string, token: string, businessEnv: string) {

@@ -14,10 +14,12 @@ import 'package:intl/intl.dart';
 
 /// Public facts about a shop's seller: verification, trust, completed deals and reviews.
 class SellerProfile {
-  const SellerProfile({this.verified = false, this.business = false, this.trust, this.completed = 0, this.memberSince, this.lostDisputes, this.reviewCount = 0, this.average, this.distribution = const [0, 0, 0, 0, 0], this.reviews = const [], this.disputedPercent, this.avgDeliveryDays});
+  const SellerProfile({this.verified = false, this.business = false, this.trust, this.completed = 0, this.memberSince, this.lostDisputes, this.reviewCount = 0, this.average, this.distribution = const [0, 0, 0, 0, 0], this.reviews = const [], this.disputedPercent, this.avgDeliveryDays, this.bankInName = false});
   /// Seller card figures, from finished Cleer deals only. Null until there is enough history.
   final double? disputedPercent, avgDeliveryDays;
   final bool verified, business;
+  /// Trust-Public: the account payouts go to is in the seller's verified name (only yes or no is shared).
+  final bool bankInName;
   final int? trust, lostDisputes;
   final int completed, reviewCount;
   final DateTime? memberSince;
@@ -33,6 +35,7 @@ class SellerProfile {
     final dist = ((r['distribution'] as List?) ?? const []).map((e) => (e as num).toInt()).toList();
     return SellerProfile(
       verified: p['verified'] == true,
+      bankInName: j['bankInName'] == true,
       business: p['level'] == 'BUSINESS',
       trust: (p['trust'] as num?)?.toInt(),
       completed: (p['completed'] as num?)?.toInt() ?? 0,
@@ -99,6 +102,7 @@ class StoreHeader extends StatelessWidget {
     final badges = <(IconData, String, KitTone)>[
       if (profile.verified) (PhosphorIconsFill.sealCheck, tr.storeIdVerified, KitTone.good),
       if (store.isRegisteredBusiness || profile.business) (PhosphorIconsFill.buildings, tr.storeCacRegistered, KitTone.info),
+      if (profile.bankInName) (PhosphorIconsFill.bank, tr.storeBankInName(storeFirstName(store)), KitTone.good),
       if (profile.trust != null) (PhosphorIconsFill.shootingStar, tr.trust('${profile.trust}'), profile.trust! < 60 ? KitTone.bad : KitTone.info),
       (profile.completed == 0 ? PhosphorIconsFill.sparkle : PhosphorIconsFill.medal, levelName(profile.completed), KitTone.neutral),
     ];
@@ -147,6 +151,9 @@ class StoreStatsStrip extends StatelessWidget {
     ]);
   }
 }
+
+/// The seller's first name for "Pay Bimbo safely": the verified name when there is one, else the shop name.
+String storeFirstName(Storefront s) => (s.verifiedSellerName ?? '').trim().isNotEmpty ? s.verifiedSellerName!.trim().split(' ').first : s.name;
 
 String deliveryLine(StoreListing l) {
   if (l.category != 'physical_goods') {

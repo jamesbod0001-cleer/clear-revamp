@@ -49,7 +49,7 @@ export const RULES = {
   // debit that hasn't reached Cleer is watched this long before the bank is expected to reverse it; a buyer whose
   // card payment was reversed has this long to pay again. USSD sessions close after about this many seconds.
   paymentIssues: { underpaidTopUpMs: 48 * H, debitWatchMs: 24 * H, reversalRepayMs: 24 * H, overpaidRefundWorkingDays: 1, ussdSessionSeconds: 30 },
-  delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7 },
+  delivery: { quoteHoldMs: 30 * 60_000, riderLinkDays: 7, riderNearMinutes: 5, riderCitySpeedKmh: 20 },
   // A parcel shipped abroad takes longer to arrive and clear customs than one inside Nigeria.
   international: {
     defaultDeliveryDays: 21,

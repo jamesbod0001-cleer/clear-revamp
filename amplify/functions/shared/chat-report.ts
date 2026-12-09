@@ -33,3 +33,36 @@ export async function reportChatPerson(client: any, sub: string, p: { agreementI
   }
   return { ok: true, reported: true };
 }
+
+export const SHOP_REPORT_REASONS = ['NOT_REAL', 'NOT_DELIVERED', 'PAY_OUTSIDE', 'OTHER'] as const;
+const SHOP_SUMMARY: Record<typeof SHOP_REPORT_REASONS[number], string> = {
+  NOT_REAL: 'Seller page reported: the shop or its items do not seem real',
+  NOT_DELIVERED: 'Seller page reported: paid and did not get the item',
+  PAY_OUTSIDE: 'Seller page reported: asked to pay outside Cleer',
+  OTHER: 'Seller page reported',
+};
+
+/**
+ * Trust-Public "Report this page": anyone, signed in or not, can report a seller page. One case per page and person
+ * (or connection) and reason; reporting again adds nothing. It changes nothing on the shop until staff have looked.
+ */
+export async function reportShopPage(client: any, who: string, p: { handle?: unknown; reason?: unknown; note?: unknown }) {
+  const handle = typeof p.handle === 'string' ? p.handle.toLowerCase() : '';
+  const reason = (SHOP_REPORT_REASONS as readonly string[]).includes(String(p.reason)) ? p.reason as typeof SHOP_REPORT_REASONS[number] : 'OTHER';
+  if (!/^[a-z0-9-]{3,24}$/.test(handle)) fail('NOT_FOUND', 'We could not find that seller page.');
+  const store = await client.models.Storefront.storefrontByHandle({ handle });
+  if (store.errors?.length) fail('LOOKUP_FAILED');
+  const shop = store.data?.length === 1 ? store.data[0] : null;
+  if (!shop) fail('NOT_FOUND', 'We could not find that seller page.');
+  const note = String(p.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 280);
+  const id = `SHOP-REPORT-${shop.id}-${who}-${reason}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 160);
+  const seen = await client.models.ExceptionCase.get({ id });
+  if (seen.errors?.length) fail('LOOKUP_FAILED');
+  if (!seen.data) {
+    const made = await client.models.ExceptionCase.create({ id, kind: 'USER_REPORT', severity: reason === 'OTHER' ? 'MEDIUM' : 'HIGH', status: 'OPEN', userId: shop.ownerId,
+      summary: `${SHOP_SUMMARY[reason]} (/s/${handle})${note ? `: ${note}` : ''}`,
+      suggestedAction: 'Look at the seller page, its listings and recent deals. Pause the shop if it is not genuine.', createdAt: new Date().toISOString() });
+    if (made.errors?.length && !(await client.models.ExceptionCase.get({ id })).data) fail('REPORT_FAILED', 'We couldn’t send your report. Try again.');
+  }
+  return { ok: true, reported: true };
+}

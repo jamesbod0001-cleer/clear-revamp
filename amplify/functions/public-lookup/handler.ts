@@ -20,6 +20,9 @@ import { usersWithReferralCode } from '../shared/referral-code';
 import { referrerView } from '../shared/referral-landing';
 import { contactHolder } from '../shared/contact-claims';
 import { createHash } from 'node:crypto';
+import { reportShopPage } from '../shared/chat-report';
+import { sellerPayoutDestination } from '../shared/seller-checkout';
+import { payoutNameVerdict } from '../shared/payout-name';
 import { normalizePayCode, payCodeOpen, stateAfterReport, validPayCode } from '../shared/pay-code-guard';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -164,8 +167,11 @@ export const handler = async (event: any): Promise<string | undefined> => {
       }));
       // Seller card figures read a year of deals, so only the seller card asks for them. A failure here must not take the page down.
       const card = p.card === true && profile?.active ? await sellerCardFigures(client, store.data[0].ownerId).catch(() => null) : null;
+      // Trust-Public "Bank in her name": the account payouts go to carries the seller's verified name. Only yes or no is told.
+      const bank = profile?.active ? await sellerPayoutDestination(client, store.data[0].ownerId).catch(() => null) : null;
+      const bankInName = !!bank && payoutNameVerdict(owner.data, bank.bankResolvedName ?? bank.accountName ?? '', bank.userId === store.data[0].ownerId ? bank.nameAcceptedName : null).ok;
       return JSON.stringify({
-        card,
+        card, bankInName,
         profile, available: store.data[0].status === 'LIVE' && profile?.verified === true,
         memberSince: owner.data?.createdAt ? owner.data.createdAt.slice(0, 10) : null,
         lostDisputes: profile?.active ? owner.data?.lostDisputes ?? 0 : null,
@@ -188,6 +194,11 @@ export const handler = async (event: any): Promise<string | undefined> => {
       if (!validPayCode(code)) return JSON.stringify(null);
       const { data } = await client.models.PaymentLink.paymentLinkByPayCode({ payCode: code });
       return JSON.stringify(await publicLinkView(data?.[0]));
+    }
+    case 'shopReport': {
+      const who = event.identity?.sub ?? callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown';
+      if (!(await withinRateLimit('shopReport', String(who), 5, 24 * 3600))) fail('TOO_MANY', 'You have sent a few reports today. We’re looking at them.');
+      return JSON.stringify(await reportShopPage(client, createHash('sha256').update(String(who)).digest('hex').slice(0, 16), p));
     }
     // "No, different name": a buyer reports the advert. Enough reports pause the code until a person has looked.
     case 'payCodeReport': {
