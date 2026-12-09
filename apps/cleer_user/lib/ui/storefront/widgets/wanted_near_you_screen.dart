@@ -137,7 +137,11 @@ class _PostCard extends ConsumerWidget {
         const SizedBox(height: 4),
         Row(children: [
           Flexible(
-              child: Text([if ((post['area'] ?? '').toString().isNotEmpty) '${post['area']}', tr.storeWantedAsked(_ago(post['postedAt'] as String?))].join(' · '),
+              child: Text([
+                if ((post['area'] ?? '').toString().isNotEmpty) '${post['area']}',
+                if (post['withinKm'] is num) tr.storeWantedWithinKm((post['withinKm'] as num).toInt()),
+                tr.storeWantedAsked(_ago(post['postedAt'] as String?)),
+              ].join(' · '),
                   style: const TextStyle(fontSize: 12, color: _grey))),
           if (post['buyerVerified'] == true) ...[
             const SizedBox(width: 4),

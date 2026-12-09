@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fail } from './auth.utils';
 import { listAll } from './list-all';
 import { createActivityRecord } from './activity.utils';
-import { cityVariants, clean as cleanPlace } from './nearby-storefronts';
+import { cityVariants, clean as cleanPlace, distanceKm } from './nearby-storefronts';
 import { publicSeller, sellerMayAcceptOrders } from './public-seller';
 import { preAccepted, sellerPayoutDestination } from './seller-checkout';
 
@@ -90,7 +90,9 @@ export type Offer = {
  * What the buyer filled in on Find-Edit / Find-Edit-Service beyond the item: the type for a product; for a job,
  * whether parts are included and when it is needed. Kept short and free of contact details, as other people read it.
  */
-export type RequestSpec = { type?: string; includes?: 'PARTS_AND_LABOUR' | 'LABOUR_ONLY'; when?: 'SOON' | 'THIS_WEEK' | 'DATE'; date?: string };
+export type RequestSpec = { type?: string; includes?: 'PARTS_AND_LABOUR' | 'LABOUR_ONLY'; when?: 'SOON' | 'THIS_WEEK' | 'DATE'; date?: string;
+  /** Store-Wanted "within 10 km": where the buyer was, to two decimals (about 1 km). Only a distance band is ever shown. */
+  near?: { lat: number; lng: number } };
 export function cleanSpec(raw: unknown): RequestSpec {
   const v: any = typeof raw === 'string' ? (() => { try { return JSON.parse(raw); } catch { return {}; } })() : raw ?? {};
   const out: RequestSpec = {};
@@ -99,6 +101,8 @@ export function cleanSpec(raw: unknown): RequestSpec {
   if (v?.includes === 'PARTS_AND_LABOUR' || v?.includes === 'LABOUR_ONLY') out.includes = v.includes;
   if (v?.when === 'SOON' || v?.when === 'THIS_WEEK') out.when = v.when;
   if (v?.when === 'DATE' && typeof v?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.date) && !Number.isNaN(Date.parse(v.date))) { out.when = 'DATE'; out.date = v.date; }
+  const near = nearPoint(v?.near);
+  if (near) out.near = near;
   return out;
 }
 const specOf = (raw: unknown) => cleanSpec(raw);
@@ -115,7 +119,23 @@ const offersOf = (row: any): Offer[] => {
   const raw = typeof row?.offers === 'string' ? JSON.parse(row.offers) : row?.offers;
   return Array.isArray(raw) ? raw : [];
 };
-export const WANTED_RULES = { maxSellersTold: 30, maxOffers: 20, noteMax: 160, whenMax: 40, minPrice: 100, maxPrice: 50_000_000 };
+export const WANTED_RULES = { maxSellersTold: 30, maxOffers: 20, noteMax: 160, whenMax: 40, minPrice: 100, maxPrice: 50_000_000,
+  // "within 10 km": the bands a seller sees, never the exact distance; past the last band nothing is said.
+  distanceBandsKm: [1, 2, 5, 10, 20, 50] };
+
+/** A point rounded to two decimals (about 1 km), or null when it isn't a real one. */
+export function nearPoint(raw: any): { lat: number; lng: number } | null {
+  const lat = Number(raw?.lat ?? raw?.latitude), lng = Number(raw?.lng ?? raw?.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
+  return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 };
+}
+
+/** The smallest band the distance fits in ("within 10 km"), or null when there is no point on either side or it is farther. */
+export function withinKm(shop: { lat?: number | null; lng?: number | null } | null, buyer: { lat: number; lng: number } | null | undefined): number | null {
+  if (!buyer || shop?.lat == null || shop?.lng == null || !Number.isFinite(shop.lat) || !Number.isFinite(shop.lng)) return null;
+  const km = distanceKm({ latitude: shop.lat, longitude: shop.lng }, { latitude: buyer.lat, longitude: buyer.lng });
+  return WANTED_RULES.distanceBandsKm.find(b => km <= b) ?? null;
+}
 /** ₦480,000, or ₦480,000.50 when there are kobo: how people write prices in a message. */
 const money = (n: number) => '₦' + Number(n).toLocaleString('en-NG', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 });
 const FUNDED_OR_LATER = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'RELEASED', 'DISPUTED'];
@@ -360,7 +380,7 @@ export async function postWanted(client: any, sub: string, p: any, now = new Dat
   const budgetRaw = p?.budget == null || p?.budget === '' ? null : Math.round(Number(p.budget));
   if (budgetRaw != null && (!Number.isFinite(budgetRaw) || budgetRaw < WANTED_RULES.minPrice || budgetRaw > WANTED_RULES.maxPrice)) fail('INVALID_BUDGET', 'Enter a budget in naira, or leave it empty.');
   const kind = p?.kind === 'SERVICE' ? 'SERVICE' : 'PRODUCT';
-  const spec = cleanSpec(p?.spec);
+  const spec = cleanSpec({ ...(typeof p?.spec === 'object' && p?.spec ? p.spec : {}), near: { lat: p?.latitude, lng: p?.longitude } });
   const at = now.toISOString();
   const mine = await openRequests(client, sub);
   let view = mine.find(r => itemKey(r.item) === itemKey(item));
@@ -373,7 +393,7 @@ export async function postWanted(client: any, sub: string, p: any, now = new Dat
   }
   const sellers = await shopsNear(client, city, state, sub, kind === 'SERVICE');
   // Posting again with changed details ("Change what I asked for") keeps the request and its offers.
-  const changed = p?.spec !== undefined;
+  const changed = p?.spec !== undefined || spec.near !== undefined;
   const updated = await change(client, sub, view.id, row => ({
     wanted: true, city: city || row.city || null, state: state || row.state || null, budget: budgetRaw ?? row.budget ?? null,
     postedAt: row.postedAt ?? at, sellersTold: Math.max(row.sellersTold ?? 0, sellers.length), kind,
@@ -400,6 +420,7 @@ export async function wantedNearMe(client: any, sub: string) {
   const shop = (shops ?? []).find((s: any) => s.ownerId === sub && s.status === 'LIVE');
   if (!shop) return { shopLive: false, posts: [] };
   const here = cleanPlace(shop.city ?? '');
+  const shopAt = { lat: shop.nearbyLatitude ?? null, lng: shop.nearbyLongitude ?? null };
   const rows = await listAll<any>(nextToken => client.models.ProductRequest.productRequestsByStatus({ status: 'OPEN' }, { sortDirection: 'DESC', limit: 500, nextToken }));
   const posts = [];
   for (const r of rows) {
@@ -409,7 +430,7 @@ export async function wantedNearMe(client: any, sub: string) {
     const buyer = publicSeller(owner);
     const mine = offersOf(r).find(o => o.sellerId === sub);
     posts.push({ id: r.id, item: r.item, area: r.city || r.state || r.area, budget: r.budget ?? null, postedAt: r.postedAt ?? r.openedAt,
-      kind: r.kind === 'SERVICE' ? 'SERVICE' : 'PRODUCT', details: specText(cleanSpec(r.spec)) || null,
+      kind: r.kind === 'SERVICE' ? 'SERVICE' : 'PRODUCT', details: specText(cleanSpec(r.spec)) || null, withinKm: withinKm(shopAt, cleanSpec(r.spec).near),
       buyerName: buyer?.name || 'A buyer', buyerVerified: !!buyer?.verified,
       myOffer: mine ? { price: mine.price, note: mine.note ?? null, when: mine.when ?? null, state: mine.state, agreementId: mine.state === 'ACCEPTED' ? mine.agreementId ?? null : null } : null });
     if (posts.length >= 50) break;

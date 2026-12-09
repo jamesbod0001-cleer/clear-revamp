@@ -6114,5 +6114,7 @@
   "riderFeeOverHeld": "Olùrà san {amount} fún ìfijíṣẹ́, nítorí náà owó ẹni tó ń gbé ọjà kò lè ju {amount} lọ.",
   "acceptRiderFeeFromHeld": "San {amount} fún ẹni tó ń gbé ọjà láti inú owó ìfijíṣẹ́ tí olùrà san, ní kété tí ọjà bá dé.",
   "riderFeeAwaitingRiderHeld": "À ń dúró kí ẹni tó ń gbé ọjà gbà. Owó rẹ̀ yóò wá láti inú owó ìfijíṣẹ́ tí olùrà san. O kò ní san ohunkóhun.",
-  "riderFeeSecuredHeld": "A ti pa á mọ́ láti inú owó ìfijíṣẹ́ tí olùrà san. A ó san án fún ẹni tó ń gbé ọjà lẹ́yìn tí a bá fìdí ìfijíṣẹ́ múlẹ̀."
+  "riderFeeSecuredHeld": "A ti pa á mọ́ láti inú owó ìfijíṣẹ́ tí olùrà san. A ó san án fún ẹni tó ń gbé ọjà lẹ́yìn tí a bá fìdí ìfijíṣẹ́ múlẹ̀.",
+  "sellBringMessage": "Ẹ n lẹ́ o! {store} ni. Ẹ lè máa ra ọjà kí ẹ sì sanwó fún mi láìléwu pẹ̀lú Cleer báyìí. Owó yín yóò wà ní ìpamọ́ láìléwu títí ẹ ó fi gba ohun tí ẹ sanwó fún. Ẹ tẹ ibí láti wo iye ọjà mi:",
+  "sellBringMessageNamed": "Ẹ n lẹ́ o! Èmi {name} láti {store} ni. Ẹ lè máa ra ọjà kí ẹ sì sanwó fún mi láìléwu pẹ̀lú Cleer báyìí. Owó yín yóò wà ní ìpamọ́ láìléwu títí ẹ ó fi gba ohun tí ẹ sanwó fún. Ẹ tẹ ibí láti wo iye ọjà mi:"
 }

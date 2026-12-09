@@ -11614,8 +11614,8 @@
     }
   },
   "sellShareStatus": "Post to my WhatsApp status",
-  "sellShareStatusSub": "Goes out with the link to your live page",
-  "sellShareStatusDone": "Ready to post",
+  "sellShareStatusSub": "Goes out as a picture with the link",
+  "sellShareStatusDone": "Posted to your status",
   "sellShareStatusText": "{store} · pay me safely with Cleer. Your money is held safely until you get your order: {link}",
   "@sellShareStatusText": {
     "placeholders": {
@@ -11628,10 +11628,10 @@
     }
   },
   "sellShareWebsite": "Put a “Pay via Cleer” button on my website",
-  "sellShareWebsiteSub": "Pick a link, then copy the button code",
+  "sellShareWebsiteSub": "Copy embed code",
   "sellSharePrint": "Print stickers for my shop and packaging",
   "sellSharePrintSub": "With my QR code",
-  "sellShareLive": "Your score on the badge updates by itself. If it drops, the badge changes too.",
+  "sellShareLive": "Your score on the badge updates by itself. If it drops, the badge changes colour too.",
   "sellShareOpen": "Share my badge",
   "xtraAddrYourAddressAbroad": "Your address abroad",
   "xtraAddrWhichCountry": "Which country is it going to?",
@@ -15179,5 +15179,102 @@
       }
     }
   },
-  "sellBringAllSelected": "All selected"
+  "sellBringAllSelected": "All selected",
+  "storeWantedWithinKm": "within {n} km",
+  "@storeWantedWithinKm": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sellSharePayMe": "Pay me safely with Cleer",
+  "sellShareShopSticker": "Shop sticker",
+  "sellBringMyLink": "[my link]",
+  "sellBringInLanguage": "In {language}",
+  "@sellBringInLanguage": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "sellBringInContacts": "In your contacts",
+  "sellBringFromContacts": "Add from my contacts",
+  "sellBringNoContacts": "We couldn’t open your contacts on this phone.",
+  "feeFreeDealOf": "Free · deal {n} of your first {count}",
+  "@feeFreeDealOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "propYouAre": "You are {level}",
+  "@propYouAre": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "propDealsTrust": "{n} of {count} deals · trust {trust} ✓",
+  "@propDealsTrust": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      },
+      "trust": {
+        "type": "String"
+      }
+    }
+  },
+  "propDealsDone": "{n} deals completed",
+  "@propDealsDone": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "propDealsAndTrust": "{n} deals · trust {trust}+",
+  "@propDealsAndTrust": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "trust": {
+        "type": "String"
+      }
+    }
+  },
+  "propPerkFeeBack": "Fee back on 1 deal a month",
+  "propPerkEarly": "Early payout · lower fee",
+  "propPerkSameDay": "Same-day payout",
+  "propWhatCounts": "What counts",
+  "propCountsNoDispute": "Deals finished with no dispute lost",
+  "propCountsBoth": "Buying and selling both count",
+  "propNotSmall": "Deals under {amount}",
+  "@propNotSmall": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "propNotSamePerson": "More than {count} deals a year with the same person",
+  "@propNotSamePerson": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "propTopLevel": "You’re at the top level"
 }

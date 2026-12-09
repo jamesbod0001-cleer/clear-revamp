@@ -234,3 +234,18 @@ test('a product request keeps its type; a seller\'s "when" is ignored on a produ
   const [req] = await openRequests(client, 'buyer') as any[];
   assert.equal(req.offers[0].when, null);
 });
+
+test('Store-Wanted "within 10 km": a seller sees a distance band from their shop, never the buyer’s point', async () => {
+  const { db, client } = wantedSetup();
+  // Kemi's shop is on Allen Avenue, Ikeja; Ola's shop has no map point.
+  db.seed('Storefront', { ...db.table('Storefront').get('s1')!, nearbyLatitude: 6.601, nearbyLongitude: 3.351 });
+  // The buyer posts from Ogba, about 4 km away: sent to two decimals only.
+  await postWanted(client, 'buyer', { item: 'Generator, 3.5kVA', area: 'Ikeja', state: 'Lagos', latitude: 6.6334, longitude: 3.3389 });
+  const kemi: any = await wantedNearMe(client, 'kemi');
+  assert.equal(kemi.posts[0].withinKm, 5);
+  assert.ok(!JSON.stringify(kemi).includes('6.63'), 'no point is sent to the seller');
+  const ola: any = await wantedNearMe(client, 'ola');
+  assert.equal(ola.posts[0].withinKm, null, 'no band without the shop’s own point');
+  const stored = JSON.parse(db.rows('ProductRequest')[0].spec);
+  assert.deepEqual(stored.near, { lat: 6.63, lng: 3.34 });
+});

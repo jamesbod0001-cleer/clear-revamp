@@ -1,6 +1,7 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/domain/providers/proposals/proposals_provider.dart' show feeOfferProvider;
 // import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
@@ -107,7 +108,7 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
               // v7 · say it before they pay: the gateway fee isn’t refundable when the buyer cancels.
               if (state.value?.agreement != null)
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  PaymentBreakdownCard(breakdown: state.value!.agreement.breakdown),
+                  PaymentBreakdownCard(breakdown: state.value!.agreement.breakdown, freeDeal: ref.watch(feeOfferProvider(agreementId)).value),
                   // What delivery is and who pays what on top: reviewed here, before any payment starts.
                   if (deliverySummaryLine(state.value!.agreement) case final line?)
                     Padding(padding: const EdgeInsets.only(top: 8), child: Text(line, style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4))),

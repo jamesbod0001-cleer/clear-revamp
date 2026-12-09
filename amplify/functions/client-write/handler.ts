@@ -25,7 +25,7 @@ import { caller, fail, isBuyer, isParticipant, isSeller } from '../shared/auth.u
 import { assertPayable } from '../shared/payment-eligibility';
 import { createHostedLink, HOSTED_PREFIX } from '../shared/flutterwave-v3';
 import { feeShares, foreignCardExtra, waiverStands } from '../shared/level-perks';
-import { dropUnpaidWaiver } from '../shared/promo-use';
+import { settleFeeOffer } from '../shared/proposals';
 import { gatewayFeeFor, inspectionWindowMs, RULES } from '../shared/rules';
 import { payoutNameVerdict, destinationName, bankNameToCheck } from '../shared/payout-name';
 import { failedPayoutCount, openDealsOnAccount, payoutAccountMissing } from '../shared/payout-hold';
@@ -436,7 +436,7 @@ export const handler = async (event: any): Promise<string> => {
       await assertPayable(client, a, sub);
       if (!isBuyer(a!, sub)) fail('FORBIDDEN', 'Only the buyer pays.');
       // A waiver left on an unpaid deal by a retired fee-free promo comes off before the card is charged.
-      const agreement = await dropUnpaidWaiver(client, a!).catch(() => fail('TRY_AGAIN', 'We could not check this payment just now. Try again.'));
+      const agreement = await settleFeeOffer(client, a!).catch(() => fail('TRY_AGAIN', 'We could not check this payment just now. Try again.'));
       const redirect = new URL(String(input.redirectUrl));
       const hosts = (process.env.CHECKOUT_REDIRECT_HOSTS ?? '').split(',').map((h) => h.trim());
       if (redirect.protocol !== 'https:' || !hosts.includes(redirect.host)) fail('INVALID_REDIRECT', 'This payment page isn’t allowed.');

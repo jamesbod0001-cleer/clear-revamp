@@ -19,6 +19,24 @@ const firstName = (u: Row | null | undefined) => String(u?.legalFirstName ?? u?.
 export const bringCustomerId = (sellerId: string, buyerId: string) => createHash('sha256').update(`bring|${sellerId}|${buyerId}`).digest('hex').slice(0, 24);
 export const BRING_TOKEN = /^[A-Za-z0-9_-]{12}$/;
 
+/**
+ * Someone the seller picked from their phone's contacts. Only a first name and the app's own reference come here: the
+ * number stays on the phone, where the app opens that person's WhatsApp chat itself (Bring-2: "In your contacts").
+ */
+export function contactsPicked(raw: unknown): { ref: string; firstName: string }[] {
+  if (!Array.isArray(raw)) return [];
+  const out: { ref: string; firstName: string }[] = [];
+  const seen = new Set<string>();
+  for (const c of raw.slice(0, R.tellPerDay)) {
+    const ref = String((c as Row)?.ref ?? '');
+    if (!/^[A-Za-z0-9]{1,16}$/.test(ref) || seen.has(ref)) continue;
+    seen.add(ref);
+    const first = String((c as Row)?.firstName ?? '').normalize('NFC').replace(/[^\p{L}\p{M}'’ -]/gu, ' ').trim().split(/\s+/)[0] ?? '';
+    out.push({ ref, firstName: first.slice(0, 30) || 'A customer' });
+  }
+  return out;
+}
+
 const sellerDeals = (client: any, sub: string) =>
   listAll<Row>(nextToken => client.models.Agreement.agreementsBySellerAndDate({ recipientId: sub }, { sortDirection: 'DESC', limit: 200, nextToken }));
 
@@ -114,12 +132,13 @@ export async function bringAction(client: any, me: Row, sub: string, action: (ty
       const { data: [store] } = await client.models.Storefront.storefrontByOwner({ ownerId: sub });
       if (!store || store.status !== 'LIVE') fail('NO_STOREFRONT', 'Open your shop first, so your customers have a page to visit.');
       const wanted = new Set<string>(Array.isArray(p.ids) ? p.ids.map(String) : []);
-      if (!wanted.size) fail('NOTHING_PICKED', 'Pick at least one customer.');
+      const contacts = contactsPicked(p.contacts);
+      if (!wanted.size && !contacts.length) fail('NOTHING_PICKED', 'Pick at least one customer.');
       const { rows, invites } = await customers(client, sub, deals, now);
       const today = invites.filter(i => now - Date.parse(i.sentAt) < DAY).length;
       const picked = rows.filter(r => wanted.has(r.id));
       const room = Math.max(0, R.tellPerDay - today);
-      if (picked.length && !room) fail('TOO_MANY', 'You’ve told enough people today. Try again tomorrow.');
+      if ((picked.length || contacts.length) && !room) fail('TOO_MANY', 'You’ve told enough people today. Try again tomorrow.');
       const sent = [], skipped = [];
       for (const r of picked) {
         if (!r.canTell || sent.length >= room) { skipped.push(r.id); continue; }
@@ -127,6 +146,15 @@ export async function bringAction(client: any, me: Row, sub: string, action: (ty
         const { data, errors } = await client.models.BringInvite.create({ sellerId: sub, buyerId: r.buyerId, firstName: r.firstName, token, sentAt: nowIso });
         if (errors?.length || !data) fail('SAVE_FAILED', 'We could not prepare your messages. Try again.');
         sent.push({ id: r.id, inviteId: data.id, firstName: r.firstName, token });
+      }
+      // From the phone's contacts: not Cleer customers yet, so each gets its own made-up buyer reference. Opens count;
+      // the message goes to their own chat from the seller's WhatsApp.
+      for (const c of contacts) {
+        if (sent.length >= room) { skipped.push(c.ref); continue; }
+        const token = randomBytes(9).toString('base64url');
+        const { data, errors } = await client.models.BringInvite.create({ sellerId: sub, buyerId: `contact-${randomBytes(9).toString('hex')}`, firstName: c.firstName, token, sentAt: nowIso });
+        if (errors?.length || !data) fail('SAVE_FAILED', 'We could not prepare your messages. Try again.');
+        sent.push({ id: c.ref, inviteId: data.id, firstName: c.firstName, token, contact: true });
       }
       return { handle: store.handle, storeName: store.name, sent, skipped };
     }

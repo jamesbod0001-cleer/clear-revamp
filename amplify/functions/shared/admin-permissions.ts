@@ -13,7 +13,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 };
 
 /** Actions that always require a second admin's approval (four-eyes), regardless of role. */
-export const DUAL_APPROVAL = new Set(['staff.role.change', 'staff.permission.override', 'data.export', 'user.unfreeze', 'staff.deactivate']);
+// delivery.insurancePayout: money Cleer sends that no buyer paid in, so a second person always approves it.
+export const DUAL_APPROVAL = new Set(['staff.role.change', 'staff.permission.override', 'data.export', 'user.unfreeze', 'staff.deactivate', 'delivery.insurancePayout']);
 DUAL_APPROVAL.add('security.configure');
 // Clearing two-step sign-in or removing a verified identity are account-takeover and fraud paths: always four-eyes.
 DUAL_APPROVAL.add('access.clearMfa');

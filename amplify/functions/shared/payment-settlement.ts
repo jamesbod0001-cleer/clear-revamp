@@ -202,6 +202,8 @@ export async function settlePayout(client: any, payoutId: string, changedBy = ac
       id: p.id, status: 'SUCCESSFUL', lastUpdatedBy: changedBy, settledAt: new Date().toISOString(),
     }, statusIs(p.status));
   }
+  // A courier insurance payout (shared/insurance-payout.ts) is filed under its own ledger: there is no deal to move on.
+  if (String(p.id).startsWith('INSURE-')) return;
   const a = await moneyRecord(client, 'Agreement', p.agreementId);
   // A provider success must not undo a dispute or cancellation that won the race.
   if (!['PROCESSING_RELEASE', 'IN_PROGRESS', 'FUNDED', 'READY_FOR_RELEASE', 'RELEASED'].includes(a.status)) {

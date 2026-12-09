@@ -26,7 +26,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// Posts [request] to verified Cleer shops near the buyer (growth action wantedPost) and returns the request id.
 /// [area] is the city or area searched; the state it sits in widens the shops told. Signed out, sign-in comes first.
-Future<String?> postFindRequest(BuildContext context, WidgetRef ref, FindRequest request, {required String area}) async {
+/// [near]: the buyer's location to two decimals, when Find has it, so sellers see "within 10 km" (never the point).
+Future<String?> postFindRequest(BuildContext context, WidgetRef ref, FindRequest request, {required String area, ({double latitude, double longitude})? near}) async {
   if (ref.read(guestModeProvider)) {
     // The preview has its own posted request and job to open.
     return request.isService ? 'req-sink' : 'req-rice';
@@ -43,6 +44,8 @@ Future<String?> postFindRequest(BuildContext context, WidgetRef ref, FindRequest
       'budget': ?request.budget,
       'kind': request.isService ? 'SERVICE' : 'PRODUCT',
       'spec': request.spec,
+      if (near != null) 'latitude': near.latitude,
+      if (near != null) 'longitude': near.longitude,
     }) as Map);
     ref.invalidate(productRequestsProvider);
     return r['id'] as String?;
