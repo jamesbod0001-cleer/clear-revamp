@@ -79,7 +79,7 @@ test('a payout is the seller’s money less the bank transfer charge, which is r
   const [row] = db.rows('Payout');
   assert.deepEqual([row.amount, row.fee], [9_975, 25]);
   const notes = db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout sent');
-  assert.deepEqual(notes.map(n => n.supportingText), ['₦9,975 sent to your bank account. ₦25 bank transfer charge taken.']);
+  assert.deepEqual(notes.map(n => n.supportingText), ['₦9,975 sent to your bank account for Logo design. ₦25 bank transfer charge taken.']);
   assert.equal(db.rows('Activity').filter(r => r.userId === 'buyer' && /bank transfer charge/.test(r.supportingText)).length, 0, 'the buyer is not charged or told');
   // The charge left the held money with the transfer, so it counts as paid out when anything else is worked out.
   assert.equal(committedPayouts(db.rows('Payout') as any), 10_000);
@@ -281,7 +281,7 @@ test('an open row from an earlier deal is not taken from the seller’s next pay
   await payouts({});
   assert.deepEqual(sent(flw), [9_975], '₦10,000 less only the ₦25 bank transfer charge');
   assert.deepEqual(db.rows('FeeRecovery').map(r => [r.id, r.status, r.amount, r.recoveredOnPayoutId]), [['FEE-other', 'OPEN', 100, undefined]]);
-  assert.deepEqual(db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout sent').map(n => n.supportingText), ['₦9,975 sent to your bank account. ₦25 bank transfer charge taken.']);
+  assert.deepEqual(db.rows('Activity').filter(r => r.userId === 'seller' && r.heading === 'Payout sent').map(n => n.supportingText), ['₦9,975 sent to your bank account for Logo design. ₦25 bank transfer charge taken.']);
 });
 
 for (const reason of ['NOT_ACCEPTED', 'BOOKING_EXPIRED', 'RETAINER_EXPIRED'] as const) {

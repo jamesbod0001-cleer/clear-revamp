@@ -3,7 +3,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeDb } from '../test-support/fake-backend';
-import { reportChatPerson } from '../functions/shared/chat-report';
+import { reportChatPerson, reportShopPage } from '../functions/shared/chat-report';
 import { scanChatMessage, CHAT_WARNINGS } from '../functions/shared/chat-scan';
 
 const db = new FakeDb();
@@ -41,4 +41,17 @@ test('only someone on the deal can report, and only for a known reason', async (
   await assert.rejects(reportChatPerson(client, 'tunde', { agreementId: 'a', reason: 'RUDE' }), /INVALID_REPORT/);
   await assert.rejects(reportChatPerson(client, 'tunde', { agreementId: 'nope', reason: 'FAKE_STAFF' }), /NOT_FOUND/);
   assert.equal(db.rows('ExceptionCase').length, 0);
+});
+
+test('Trust-Public "Report this page": a seller page report reaches staff once and changes nothing on the shop', async () => {
+  db.seed('Storefront', { id: 'shop1', handle: 'bimbosbakes', ownerId: 'bimbo', status: 'LIVE' });
+  assert.deepEqual(await reportShopPage(client, 'visitor1', { handle: 'BimbosBakes', reason: 'NOT_DELIVERED', note: 'Paid, no cake.' }), { ok: true, reported: true });
+  await reportShopPage(client, 'visitor1', { handle: 'bimbosbakes', reason: 'NOT_DELIVERED' });
+  const cases = db.rows('ExceptionCase');
+  assert.equal(cases.length, 1);
+  assert.equal(cases[0].userId, 'bimbo');
+  assert.equal(cases[0].severity, 'HIGH');
+  assert.match(cases[0].summary, /paid and did not get the item \(\/s\/bimbosbakes\): Paid, no cake\./);
+  assert.equal(db.table('Storefront').get('shop1')!.status, 'LIVE');
+  await assert.rejects(reportShopPage(client, 'visitor1', { handle: 'nobodyhere' }), /NOT_FOUND/);
 });

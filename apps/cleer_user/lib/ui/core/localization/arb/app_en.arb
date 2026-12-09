@@ -4615,8 +4615,8 @@
   "storeLevelBronze": "Bronze seller",
   "storeNewSeller": "New seller",
   "storeIdVerified": "ID verified",
-  "storeCacRegistered": "CAC registered",
-  "storeStatSales": "Sales",
+  "storeCacRegistered": "Business registered",
+  "storeStatSales": "Orders done",
   "storeStatRating": "Rating",
   "storeStatReviews": "Reviews",
   "storeStatDisputesLost": "Disputes lost",
@@ -14891,5 +14891,39 @@
         "type": "String"
       }
     }
-  }
+  },
+  "storeBankInName": "Bank in {name}'s name",
+  "@storeBankInName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeReviewsOnlyPaid": "Reviews come only from people who paid {name} through Cleer.",
+  "@storeReviewsOnlyPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storePaySafely": "Pay {name} safely",
+  "@storePaySafely": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeReportPage": "Report this page",
+  "storeReportTitle": "What is wrong with this page?",
+  "storeReportSub": "Cleer looks at every report. Nothing changes on the page until we have checked.",
+  "storeReportNotReal": "The shop or its items don't seem real",
+  "storeReportNotDelivered": "I paid and didn't get my item",
+  "storeReportPayOutside": "They asked me to pay outside Cleer",
+  "storeReportOther": "Something else",
+  "storeReportNoteHint": "Tell us more (optional)",
+  "storeReportSend": "Send report",
+  "storeReportSent": "Report sent. Cleer will look at this page."
 }

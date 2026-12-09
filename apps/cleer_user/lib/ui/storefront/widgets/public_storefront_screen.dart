@@ -142,7 +142,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
             ...s.listings.where((l) => l.id == listingId),
             ...s.listings.where((l) => l.id != listingId),
           ].where((l) => inShelf(l, shelf.value) && (q.isEmpty || l.title.toLowerCase().contains(q)) && !(hideSoldOut && l.stock == 0)).toList();
-          final seller = (s.verifiedSellerName ?? '').isNotEmpty ? s.verifiedSellerName!.split(' ').first : s.name;
+          final seller = storeFirstName(s);
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
@@ -226,10 +226,32 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                       ),
                     if (s.listings.isEmpty) Text(tr.noListingsYet)
                     else if (ordered.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(tr.storeNoProductsMatch(query.value.trim()), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600))),
-                  ] else if (tab.value == 1)
-                    StoreReviewsTab(profile: profile)
-                  else
+                  ] else if (tab.value == 1) ...[
+                    StoreReviewsTab(profile: profile),
+                    const Gap(10),
+                    Text(tr.storeReviewsOnlyPaid(seller), key: const Key('store-reviews-paid-only'), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+                  ] else
                     StoreAboutTab(store: s, profile: profile),
+                  // Trust-Public: from the reviews or the seller's details, the way to pay, and a way to report the page.
+                  if (tab.value != 0 && s.listings.isNotEmpty) ...[
+                    const Gap(16),
+                    FilledButton.icon(
+                      key: const Key('store-pay-safely'),
+                      onPressed: () => tab.value = 0,
+                      icon: const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 18),
+                      label: Text(tr.storePaySafely(seller)),
+                    ),
+                  ],
+                  const Gap(8),
+                  Center(
+                    child: TextButton.icon(
+                      key: const Key('store-report-page'),
+                      style: TextButton.styleFrom(foregroundColor: AppColors.grey600),
+                      onPressed: () => CustomBottomSheet.show(context: context, child: ReportShopSheet(handle: handle)),
+                      icon: const PhosphorIcon(PhosphorIconsBold.flag, size: 16),
+                      label: Text(tr.storeReportPage),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -769,6 +791,67 @@ class _QuantityDialog extends HookWidget {
           child: Text(tr.continueToPayment),
         ),
       ],
+    );
+  }
+}
+
+
+/// Trust-Public "Report this page": anyone can report a seller page, signed in or not. Staff look before anything changes.
+class ReportShopSheet extends HookConsumerWidget {
+  const ReportShopSheet({super.key, required this.handle});
+  final String handle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reason = useState<String?>(null);
+    final note = useTextEditingController();
+    final busy = useState(false);
+    final reasons = [
+      ('NOT_REAL', tr.storeReportNotReal, PhosphorIconsBold.question),
+      ('NOT_DELIVERED', tr.storeReportNotDelivered, PhosphorIconsBold.package),
+      ('PAY_OUTSIDE', tr.storeReportPayOutside, PhosphorIconsBold.warning),
+      ('OTHER', tr.storeReportOther, PhosphorIconsBold.chatText),
+    ];
+    Future<void> send() async {
+      busy.value = true;
+      try {
+        await runPublic(ref.read(growthRepositoryProvider), 'shopReport', {'handle': handle.toLowerCase(), 'reason': reason.value, 'note': note.text.trim()});
+        if (!context.mounted) return;
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.storeReportSent)));
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      } finally {
+        if (context.mounted) busy.value = false;
+      }
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(tr.storeReportTitle, style: context.typo.titleMedium.copyWith(fontWeight: FontWeight.w700, color: AppColors.grey1000)),
+          const Gap(4),
+          Text(tr.storeReportSub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+          const Gap(12),
+          for (final (code, label, icon) in reasons) ...[
+            KitOptionTile(
+              key: Key('report-$code'),
+              icon: icon,
+              title: label,
+              selected: reason.value == code,
+              onTap: () => reason.value = code,
+            ),
+            const Gap(6),
+          ],
+          const Gap(8),
+          TextField(controller: note, maxLength: 280, maxLines: 2, decoration: InputDecoration(hintText: tr.storeReportNoteHint)),
+          const Gap(8),
+          FilledButton(key: const Key('report-send'), onPressed: reason.value == null || busy.value ? null : send, child: Text(tr.storeReportSend)),
+        ],
+      ),
     );
   }
 }

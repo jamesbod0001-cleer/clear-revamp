@@ -6,6 +6,7 @@ import { bookFundedRiderShipment, acceptRiderFeeOnly, needsRiderBank, BANK_OPEN 
 import { renewRiderLink } from './rider-link';
 import { riderPayeeAction, type RiderVerificationDeps } from './rider-payee';
 import { checkAtDoor } from './door-check';
+import { riderMinutesAway, riderNearNotice } from './rider-near';
 import { openAddress } from './courier-quote';
 import { sealCode, openCode } from './handover-code';
 
@@ -240,6 +241,12 @@ export async function riderLinkAction(client: any, link: any, input: any, apply:
     } });
     if (claim.errors?.length) fail('TRY_AGAIN');
     await appendDeliveryEvent(client, s, { type: 'LOCATION', source: 'RIDER_WEB', actorId: `RIDER:${link.phone}`, lat, lng, accuracyM, occurredAt: at });
+    const minutes = s.buyerId ? riderMinutesAway(s.status, s.dropoff, { lat, lng, accuracyM }) : null;
+    if (minutes) {
+      const n = riderNearNotice(s.riderName, minutes);
+      // A fixed id: the buyer hears it once per delivery, however often the location comes in.
+      await createActivityRecord(client, s.buyerId, 'DELIVERY', n.heading, n.text, s.agreementId, undefined, undefined, `rider-near-${s.id}`).catch(() => undefined);
+    }
     return { ok: true, message: 'Location shared.' };
   }
   const op = ({ pickup: '1', onway: '2', delivered: '3', problem: '4' } as Record<string, string>)[input.action];

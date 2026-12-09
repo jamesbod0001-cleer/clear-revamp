@@ -143,6 +143,9 @@ abstract final class CleerRules {
   static const Duration extraCheckTime = Duration(hours: 24);
   static const Duration courierQuoteHold = Duration(minutes: 30);
   static const int riderLinkDays = 7;
+  /// The buyer is told once that the rider is close: within this many minutes at this city speed (rider-near.ts).
+  static const int riderNearMinutes = 5;
+  static const int riderCitySpeedKmh = 20;
 
   // Made-to-order deposits and jobs in stages (rules.ts RULES.orders; logic in config/order_terms.dart and
   // shared/order-terms.ts). The usual deposit for each kind of order is in [OrderKind]; the seller can change it.

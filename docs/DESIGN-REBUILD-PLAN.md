@@ -12,7 +12,7 @@ The design is the canvas “Cleer app flows” (291 screens, nine journey pages)
 
 A status recorded by a person is never lowered by the script; it can only be raised. What the script cannot see is layout, spacing, colour and behaviour: those are checked when a page is rebuilt to its board, and the entries under Done say which pages have been. A board made of sample messages (a chat, a set of texts) measures low even when the feature exists. The sentences each board is missing are listed in `docs/DESIGN-AUDIT.md`. To run it again: `python3 scripts/design-audit.py <folder of the design's boards> --write`.
 
-By that count: 166 screens are in code, 111 partly, 14 new.
+By that count: 166 screens are in code, 112 partly, 13 new.
 
 ## Phases
 
@@ -29,6 +29,9 @@ By that count: 166 screens are in code, 111 partly, 14 new.
 
 ## Done
 
+- **Notifications and the public seller page**:
+  - *Back-4-Notifications*: "Your rider is 5 minutes away. Have your delivery code ready. Check the item before you share it." is sent once per delivery, when the rider's shared location after pickup is within the distance covered in `riderNearMinutes` (5) at `riderCitySpeedKmh` (20), and not yet at the door. The payout notice says what the money was for: "₦22,500 sent to your bank account for Cake deposit." The rules (what happened, the amount, what next; no "we miss you"; no hidden amount) were already in notification-copy.ts. Not built: the fitting reminder and "2 more deals to Gold" (no scheduled reminders for appointments; the level nudge waits for the Back-5 decision).
+  - *Trust-Public*: the seller page shows "Bank in Bimbo's name" when the account payouts go to carries the seller's verified name (only yes or no is shared), "Business registered", "Orders done", "Reviews come only from people who paid Bimbo through Cleer.", "Pay Bimbo safely", and "Report this page" (anyone can report; one case for staff per page, person and reason; nothing changes on the page until staff have looked).
 - **Buyer journey: tracking, failed delivery and the card page**:
   - *Del-2-Track*: for a booked courier the code card says "Give it to the courier only after you have checked the item."; while it travels, "Your money stays held safely until you confirm, or until your check time ends with no problem reported." *Path-Abroad*: "…until you confirm the parcel arrived."
   - *Path-Bus*: the bus company and parks ("ABC Transport · Jibowu → Utako Park") and "Show it at the parcel desk with your ID."
@@ -212,7 +215,7 @@ By that count: 166 screens are in code, 111 partly, 14 new.
 
 ### 2 · Buyer journey
 
-60 in code, 21 partly, 2 new.
+60 in code, 22 partly, 1 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
@@ -226,7 +229,7 @@ By that count: 166 screens are in code, 111 partly, 14 new.
 | Store-Public | Shop, as a buyer sees it | Partly in code | `storefront/widgets/public_storefront_screen.dart` |
 | Store-Questions | Questions on a listing | Partly in code | `storefront/widgets/listing_questions.dart` |
 | Trust-Verify | Trust · a buyer checks a badge | In code | `security/check_seller/check_seller_screen.dart` |
-| Trust-Public | Trust · public seller page (no login) | New | — |
+| Trust-Public | Trust · public seller page (no login) | Partly in code | `storefront/widgets/storefront_shared.dart` |
 | Deal-1-Details | Create deal · details | In code | `agreements/create_agreement/widgets/steps/agreement_setup_step.dart` |
 | Deal-2-Terms | Create deal · release | In code | `agreements/create_agreement/widgets/steps/additional_details_step.dart` |
 | Deal-3-Review | Create deal · review | In code | `agreements/create_agreement/widgets/steps/agreement_review_step.dart` |
