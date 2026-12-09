@@ -4327,7 +4327,7 @@
   "shipRiderCallPreviewTitle": "Oku a na-akpọ onye ọkada",
   "shipRiderSmsPreviewSmart": "“Nnyefe Cleer [ref]. Meghee njikọ a ka i melite nnyefe a ma gosi ebe ị nọ.” Njikọ ahụ achọghị ngwa.",
   "shipRiderSmsPreviewBasic": "“Nnyefe Cleer [ref]. Pịa koodu USSD ma ọ bụ jiri SMS zaa: PICKUP, DELIVERED ya na koodu onye na-azụ, ma ọ bụ PROBLEM.”",
-  "shipRiderCallPreview": "Cleer na-akpọ {name}: “Pịa 1 mgbe i buliri ya, 2 mgbe ị nọ n’ụzọ, ma ọ bụ 3 mgbe i nyefere ya.” Ọ na-anatakwa SMS ahụ.",
+  "shipRiderCallPreview": "Cleer na-akpọ {name}: “Pịa 1 mgbe ị natara ya, ya na koodu onye na-ere. Pịa 5 n’ọnụ ụzọ onye na-azụ. Pịa 3 na koodu ọnụọgụ 6 nke onye na-azụ mgbe i nyefere ya.” Ọ na-anatakwa SMS ahụ.",
   "@shipRiderCallPreview": {
     "placeholders": {
       "name": {

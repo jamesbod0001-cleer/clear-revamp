@@ -18,7 +18,7 @@ test('rider link only exposes minimal delivery state and rejects expired/changed
   assert.deepEqual(await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply), {
     ref: 'ABC123', status: 'BOOKED', agreementStatus: 'IN_PROGRESS', canAct: true, declined: false, canPass: true, payment: null,
     accepted: false, arrived: false, step: 0, atDoor: false, done: false, item: null,
-    pickup: { name: null, phone: null, address: null }, buyer: null, dropArea: null,
+    pickup: { name: null, phone: null, address: null }, buyer: null, dropArea: null, dropKm: null,
   });
   db.table('Shipment').get('s')!.riderPhone = '+2348000000000';
   await assert.rejects(riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply), /LINK_EXPIRED/);
@@ -101,42 +101,116 @@ test('rider page: every element id is unique and every id the script uses exists
   for (const [, id] of script.matchAll(/\$\('([A-Za-z]+)'\)/g)) assert.ok(ids.includes(id), `missing element ${id}`);
 });
 
-test('rider page: "Accept job" sends accept, and the fee tick box can be ticked before the fee is accepted', async () => {
-  const booked = { ref: 'ABC123', status: 'BOOKED', agreementStatus: 'IN_PROGRESS', canAct: true, payment: null, accepted: false, arrived: false, stepKey: 0, stepLabels: [], stepLine: '' };
+test('rider page: "Accept job" sends accept, and a job with a fee is accepted by ticking the fee on the job card', async () => {
+  const booked = { ref: 'ABC123', status: 'BOOKED', agreementStatus: 'IN_PROGRESS', canAct: true, payment: null, accepted: false, arrived: false, step: 0 };
   const page = loadRiderPage(body => body.action === 'get' ? booked : { ok: true, message: 'Job accepted. Head to pickup.' });
   await page.settle();
   const button = page.elements.get('acceptJob');
   assert.equal(button.disabled, false);
+  assert.equal(page.elements.get('acceptCheck').hidden, true, 'no fee to tick when the seller pays the rider directly');
   button.onclick();
   await page.settle();
   assert.ok(page.sent.some(b => b.action === 'accept'), 'the button sends the accept action');
 
-  // A fee job waits at CREATED until the rider accepts the fee, so the tick box must be usable then.
-  const waiting = { ...booked, status: 'CREATED', canAct: false, payment: { amount: 1500, currency: 'NGN', status: 'AWAITING_RECIPIENT', accepted: false, needsIdentity: false, bankLast4: null } };
-  const fee = loadRiderPage(body => body.action === 'get' ? waiting : body.action === 'banks' ? { banks: [{ code: '058', name: 'GTBank' }] } : { ok: true, message: 'Fee accepted.' });
+  // A fee job waits at CREATED until the rider accepts. One button: the tick box on the job card, then "Accept job".
+  const waiting = { ...booked, status: 'CREATED', canAct: false, canPass: true, dropArea: 'Ikeja, Lagos', dropKm: 4.2, item: 'Phone',
+    pickup: { name: 'Adaeze', address: 'Allen Avenue, Ikeja' }, payment: { amount: 2500, currency: 'NGN', status: 'AWAITING_RECIPIENT', accepted: false, needsIdentity: false, bankLast4: null } };
+  const fee = loadRiderPage(body => body.action === 'get' ? waiting : { ok: true, message: 'Fee accepted.' });
   await fee.settle();
-  const tick = fee.elements.get('acceptFee');
-  assert.equal(tick.disabled, false, 'the fee tick box is never disabled by the job state');
-  assert.equal(fee.elements.get('acceptJob').disabled, true);
-  // One tap: the rider accepts the fee without any ID or bank (those come after delivery).
-  assert.equal(fee.elements.get('bankFields').hidden, true, 'no bank form before the job');
-  tick.checked = true;
-  await fee.elements.get('payee').onclick();
+  assert.equal(fee.elements.get('title').textContent, 'New delivery job');
+  assert.match(fee.elements.get('jobTable').innerHTML, /Drop-off<\/span><b>Ikeja, Lagos · about 4\.2 km/);
+  assert.match(fee.elements.get('jobTable').innerHTML, /You get<\/span><b>₦2,500 · Cleer pays it to your bank/);
+  assert.equal(fee.elements.get('acceptCheck').hidden, false, 'the fee tick box sits on the job card');
+  assert.equal(fee.elements.get('pay').hidden, true, 'no separate fee card before the job');
+  assert.equal(fee.elements.get('acceptJob').disabled, true, 'nothing to accept until the fee is ticked');
+  await fee.elements.get('acceptJob').onclick();
+  assert.ok(!fee.sent.some(b => b.action === 'acceptFee'), 'an unticked fee is never accepted');
+  fee.elements.get('acceptFee').checked = true; fee.elements.get('acceptFee').onchange();
+  assert.equal(fee.elements.get('acceptJob').disabled, false);
+  await fee.elements.get('acceptJob').onclick();
   await fee.settle();
   const accepted = fee.sent.find(b => b.action === 'acceptFee');
   assert.ok(accepted && accepted.bankCode === undefined && accepted.identifier === undefined, 'accepting sends no bank or ID');
 
-  // After delivery the same card asks for the bank, with the ID check for a rider not yet verified.
+  // Accepted but not paid in: the wait screen, never the pickup step.
+  const unpaid = { ...waiting, accepted: true, canPass: false, payment: { ...waiting.payment, status: 'AWAITING_FUNDING', accepted: true } };
+  const wait = loadRiderPage(body => body.action === 'get' ? unpaid : { ok: true });
+  await wait.settle();
+  assert.equal(wait.elements.get('title').textContent, 'Wait: your delivery fee hasn’t been paid yet. Don’t pick up.');
+  assert.match(wait.elements.get('body').textContent, /This page changes by itself/);
+  assert.equal(wait.elements.get('waitRow').hidden, false);
+  assert.equal(wait.elements.get('arriveRow').hidden, true);
+  assert.equal(wait.elements.get('pickRow').hidden, true);
+  const gets = wait.sent.filter(b => b.action === 'get').length;
+  await wait.elements.get('checkAgain').onclick();
+  assert.equal(wait.sent.filter(b => b.action === 'get').length, gets + 1, '"Check again" reloads the job');
+
+  // Paid in: "Your fee is secured." on the way to pickup.
+  const go = loadRiderPage(body => body.action === 'get' ? { ...unpaid, status: 'BOOKED', canAct: true, payment: { ...unpaid.payment, status: 'FUNDED' } } : { ok: true });
+  await go.settle();
+  assert.equal(go.elements.get('secured').hidden, false);
+  assert.equal(go.elements.get('stepLine').textContent, 'Step 1 of 3 · Go to pickup');
+
+  // After delivery the fee card asks for the bank, with the ID check for a rider not yet verified.
   const delivered = { ...booked, status: 'DELIVERED', canAct: false, done: true, step: 3, payment: { amount: 1500, currency: 'NGN', status: 'READY_FOR_RELEASE', accepted: true, needsIdentity: true, needsBank: true, bankDue: true, bankLast4: null } };
   const bank = loadRiderPage(body => body.action === 'get' ? delivered : body.action === 'banks' ? { banks: [{ code: '058', name: 'GTBank' }] } : { ok: true, message: 'Bank added.' });
   await bank.settle();
   assert.equal(bank.elements.get('bankFields').hidden, false);
   assert.equal(bank.elements.get('idFields').hidden, false);
-  assert.equal(bank.elements.get('acceptCheck').hidden, true);
+  assert.equal(bank.elements.get('bankNext').hidden, false, 'tells the rider they won’t be asked again');
+  assert.equal(bank.elements.get('stepLine').textContent, 'Step 3 of 3 · Done');
   bank.elements.get('bank').value = '058'; bank.elements.get('account').value = '0123456789';
   await bank.elements.get('payee').onclick();
   await bank.settle();
   assert.ok(!bank.sent.some(b => b.action === 'payee'), 'the ID is required before the bank is sent');
+});
+
+test('rider page: language chips switch the words and are remembered', async () => {
+  const page = loadRiderPage(body => body.action === 'get' ? { ref: 'ABC123', status: 'BOOKED', canAct: true, accepted: false, payment: null } : { ok: true });
+  await page.settle();
+  assert.equal(page.elements.get('langen').className, 'on');
+  page.elements.get('langpcm').onclick();
+  assert.equal(page.elements.get('langpcm').className, 'on');
+  assert.equal(page.elements.get('langen').className, '');
+  assert.equal(page.elements.get('introSafe').textContent, 'Cleer no go ever ask you make you pay money to collect work.');
+});
+
+test('rider page: "I couldn’t deliver" asks why, needs a reason or words, and the return needs the seller’s code', async () => {
+  const onWay = { ref: 'ABC123', status: 'OUT_FOR_DELIVERY', canAct: true, accepted: true, arrived: true, atDoor: false, payment: null,
+    pickup: { name: 'Adaeze' }, buyer: { name: 'Tunde', address: '14 Adeniyi Jones Ave', phone: '08030000142' } };
+  const page = loadRiderPage(body => body.action === 'get' ? onWay : { ok: true, message: 'Recorded.' });
+  await page.settle();
+  assert.equal(page.elements.get('locRow').hidden, false, 'location sharing is on the card while delivering');
+  assert.match(page.elements.get('jobTable').innerHTML, /Person<\/span><b>Tunde · 0803 ••• 0142/, 'the buyer’s number is shown masked');
+  page.elements.get('cantDeliver').onclick();
+  assert.equal(page.elements.get('title').textContent, 'I couldn’t deliver');
+  assert.equal(page.elements.get('stepLine').textContent, 'Step 3 of 3 · On hold');
+  assert.equal(page.elements.get('gateRow').hidden, true);
+  assert.equal(page.elements.get('cantNote').textContent, 'Taking it back: if Tunde calls you, tap “Buyer called, go again”. If not, take it back to Adaeze.');
+  await page.elements.get('reportCant').onclick();
+  assert.ok(!page.sent.some(b => b.action === 'couldntDeliver' || b.action === 'problem'), 'nothing is reported without a reason');
+  page.elements.get('cUNREACHABLE').checked = true;
+  await page.elements.get('reportCant').onclick();
+  await page.settle();
+  assert.deepEqual(page.sent.find(b => b.action === 'couldntDeliver')?.reason, 'UNREACHABLE');
+
+  const back = loadRiderPage(body => body.action === 'get' ? { ...onWay, status: 'RETURNING' } : { ok: true, message: 'Parcel returned. Thank you.' });
+  await back.settle();
+  assert.equal(back.elements.get('backRow').hidden, false);
+  assert.equal(back.elements.get('locRow').hidden, true, 'location stops once not delivering');
+  back.elements.get('bcode').value = '4829';
+  await back.elements.get('backDone').onclick();
+  assert.deepEqual(back.sent.find(b => b.action === 'returned'), { riderToken: token, action: 'returned', code: '4829' });
+});
+
+test('rider page: the bank page from WhatsApp shows the job, the account name first, and says honestly when money moves', async () => {
+  const html = riderWebPage().body;
+  const script = html.slice(html.indexOf('>', html.indexOf('<script')) + 1, html.indexOf('</script>'));
+  assert.match(script, /bankShow:'We show you the account name before any money moves\. Check that it is yours\.'/);
+  // "Sent" only once the fee is actually being paid out; otherwise the rider is told when it will be.
+  assert.match(script, /t\(paying\?'sentWay':done\?'bankSoon':'bankSaved'/);
+  // No help or chat text asks for a PIN, password or money.
+  assert.doesNotMatch(html, /enter your PIN|send (us )?money|pay to (accept|take)/i);
 });
 
 test('a refused rider action is always explained in a sentence, never a bare code', async () => {
@@ -206,7 +280,7 @@ test('a job with no delivery address at all still tells the rider who to call, n
   const html = riderWebPage().body;
   // The page asks the rider to call when there is no address, shows directions from the first step, and draws no fake map.
   assert.match(html, /askDrop:'No address yet\. Call \{s\} to ask where to deliver it\.'/);
-  assert.match(html, /if\(bk&&!d\.arrived\)nav=/);
+  assert.match(html, /if\(bk&&d\.accepted&&!d\.arrived\)nav=/);
   assert.match(html, /nav\.askDrop\?t\('askDrop'/);
   assert.doesNotMatch(html, /class="map"/);
   for (const lang of ['pcm', 'yo', 'ha', 'ig']) assert.equal(html.split("askDrop:'").length, 6, lang);
@@ -268,4 +342,39 @@ test('the rider page has "Not for me", shows the account name before saving a ba
   assert.match(body, /post\('bankName'/);
   assert.match(body, /https:\/\/wa.me\//);
   assert.match(body, /view=bank/);
+});
+
+// Found by tapping through the real page in a browser engine against the real backend (9 Dec 2026).
+test('rider page: “I’m at the gate” straight after pickup is one tap that is never dropped', async () => {
+  const picked = { ref: 'ABC123', status: 'PICKED_UP', canAct: true, accepted: true, arrived: true, atDoor: false, payment: null, pickup: { name: 'Adaeze' }, buyer: { name: 'Tunde' } };
+  const page = loadRiderPage(body => body.action === 'get' ? picked : { ok: true, message: 'The buyer has been told you are at the gate.' });
+  await page.settle();
+  await page.elements.get('atGate').onclick();
+  await page.settle();
+  // It used to send "on the way" first; the refresh that followed made the page busy and the gate tap was lost.
+  assert.deepEqual(page.sent.filter(b => b.action !== 'get').map(b => b.action), ['atGate']);
+});
+
+test('rider page: after “Not for me” the rider sees “Job passed on”, not a link error from a refresh', async () => {
+  const fresh = { ref: 'ABC123', status: 'BOOKED', canAct: true, canPass: true, accepted: false, payment: null, pickup: { name: 'Adaeze' } };
+  const page = loadRiderPage(body => body.action === 'get' ? fresh : { ok: true, closed: true, message: 'Job passed on. Thank you.' });
+  await page.settle();
+  const before = page.sent.length;
+  await page.elements.get('passJob').onclick();
+  await page.settle();
+  assert.deepEqual(page.sent.slice(before).map(b => b.action), ['decline'], 'no refresh of a link that is now closed');
+  assert.equal(page.elements.get('message').textContent, 'Job passed on · thank you');
+  assert.equal(page.elements.get('job').hidden, true);
+});
+
+test('rider page: after delivery the fee line is just the amount, and adding the bank says when it is paid', async () => {
+  const delivered = { ref: 'ABC123', status: 'DELIVERED', canAct: false, done: true, step: 3, accepted: true, pickup: { name: 'Adaeze' },
+    payment: { amount: 1500, currency: 'NGN', status: 'FUNDED', accepted: true, needsIdentity: false, needsBank: true, bankDue: true, bankLast4: null } };
+  const page = loadRiderPage(body => body.action === 'get' ? delivered : body.action === 'banks' ? { banks: [{ code: '058', name: 'GTBank' }] } : body.action === 'bankName' ? { accountName: 'MUSA IBRAHIM' } : { ok: true, message: 'Bank added.' });
+  await page.settle();
+  assert.equal(page.elements.get('payStatus').textContent, '₦1,500', 'no second “Delivered. Add your bank” under the heading that says it');
+  page.elements.get('bank').value = '058'; page.elements.get('account').value = '0123456789';
+  await page.elements.get('account').oninput(); await page.settle();
+  await page.elements.get('payee').onclick(); await page.settle();
+  assert.equal(page.elements.get('message').textContent, 'Bank added. Your ₦1,500 is sent to it within a day.');
 });

@@ -34,10 +34,10 @@ type L = 'en' | 'pcm';
 const W: Record<L, Record<string, string>> = {
   en: {
     lang: 'Which language do you want?\nTap one, or type its number.', langBtn: 'Choose language',
-    job: '*New delivery job · {ref}*\nPick up a parcel from {s}.{pickup}{drop}{item}{fee}', pickupL: '\nPickup: {v}', dropL: '\nDrop-off: {v}', itemL: '\nItem: {v}', feeL: '\nYou get: {v} · Cleer pays it to your bank',
+    job: '*New delivery job · {ref}*\nPick up a parcel from {s}.{pickup}{drop}{item}{fee}', pickupL: '\nPickup: {v}', dropL: '\nDrop-off: {v}', itemL: '\nItem: {v}', feeL: '\nYou get: {v} · Cleer pays it to your bank', feeBankL: '\nYou get: {v} · paid to {bank}', km: 'about {k} km', hint: '\n\n_No buttons on this phone? Type the number: {list}_',
     accept: 'Accept job', acceptFee: 'Accept job · {f}', pass: 'Not for me', passed: 'Job passed on. Thank you.',
     waitFee: '⏳ Fee accepted. Waiting for it to be paid. Don’t pick up yet. We’ll message you here when it is.',
-    secured: '🔒 Your fee is secured. Go and pick up the parcel.', goPickup: '*Go to pickup · {ref}*{addr}', here: 'I’m here', map: 'Open map', call: 'Call {n}',
+    secured: '🔒 Your fee is secured. Go and pick up the parcel.{addr}', goPickup: '*Go to pickup · {ref}*{addr}', here: 'I’m here', map: 'Open map', call: 'Call {n}',
     askPickup: '{s} has been told you’ve arrived.\n\nAsk {s} for the 4-digit code and type it here. Check the sealed parcel first. Don’t take it without the code.',
     pickupWrong: '❌ That code isn’t right. Ask {s} for the 4-digit code again.',
     toBuyer: '✅ Code correct. You have the parcel.\n\n*Take it to {b}*{addr}\nCall {b} if you can’t find the place.', gate: 'I’m at the gate', fail: 'I couldn’t deliver',
@@ -45,11 +45,13 @@ const W: Record<L, Record<string, string>> = {
     askDoor: '{b} has been told you’re outside.\n\nAsk {b} for the 6-digit code and type it here. Let {b} check the parcel in front of you. Keep it until the code works.',
     doorWrong: '❌ That code isn’t right. Ask {b} to read it again. {n} tries left.\nDon’t hand over the parcel yet.',
     delivered: '✅ *Delivered. Thank you.*\n{ref} · handed to {b} at {t}.',
-    bank: '*Add your bank to receive {f}*\nUse an account in your own name. We check your NIN or BVN once, with a selfie, on a secure Cleer page.\n\n{link}\n\n🔒 We never ask for bank details, NIN or a PIN in this chat.',
+    bank: '*Add your bank to receive {f}*\nUse an account in your own name. We check your NIN or BVN once, with a selfie, on a secure Cleer page.\n\nAdd bank on a secure Cleer page: {link}\n\n🔒 We never ask for bank details, NIN or a PIN in this chat.',
+    paid: '💸 *{f} sent to your bank*\n{bank}\nJob {ref} · {t}', receipt: 'Get receipt', receiptText: '*Cleer receipt*\nJob {ref}\nDelivery fee: {f}\nPaid to: {bank}\nSent: {t}', paidNext: 'From now on your fee goes straight to this account. No need to add it again.',
+    backCalling: '*Taking it back*\nWe’re calling {b} now. If {b} calls you, tap the button below. If not, take it back to {s} and type the code {s} gives you.', returnWrong: '❌ That code isn’t right. Ask {s} for their 4-digit code again.', returned: '✅ *Parcel returned. Thank you.*\n{s} has it back. Cleer will sort out what happens next.', staffD: 'A person will reply here',
     why: 'Why couldn’t you deliver?\nTap one, or type its number. Keep the parcel safe.', whyBtn: 'Choose a reason',
     rUNREACHABLE: 'Buyer not picking up', rREFUSED: 'Buyer refused it', rWRONG_ADDRESS: 'Wrong address', rITEM_PROBLEM: 'Problem with parcel', rOTHER: 'Something else', rOTHERd: 'Type it here',
     typeIt: 'Tell us what happened in a few words.', reported: 'Problem recorded. {s} and the buyer have been told. A Cleer team member may call you.',
-    back: '*Taking it back*\nIf {b} calls you, tap the button below. If not, take it back to {s}.', resume: 'Buyer called, go again', staff: 'Talk to Cleer',
+    back: '*Taking it back*\nIf {b} calls you, tap the button below. If not, take it back to {s} and type the code {s} gives you.', resume: 'Buyer called, go again', staff: 'Talk to Cleer',
     neighbour: '⚠️ Never leave the parcel with a neighbour or gateman without the buyer’s code.',
     menu: 'What do you need?', jobs: 'My jobs today', earn: 'My earnings', earnD: '{f} today',
     noJobs: 'You have no Cleer jobs today.', jobsList: '*Your jobs today*\n{list}', earnings: '*Your earnings*\nToday: {today} from {n} job(s)\nPaid to your bank: {paid}{owed}', owed: '\nStill to come: {v}',
@@ -58,10 +60,10 @@ const W: Record<L, Record<string, string>> = {
   },
   pcm: {
     lang: 'Which language you want?\nTap one, or type the number.', langBtn: 'Choose language',
-    job: '*New delivery work · {ref}*\nCollect parcel from {s}.{pickup}{drop}{item}{fee}', pickupL: '\nPickup: {v}', dropL: '\nDrop-off: {v}', itemL: '\nItem: {v}', feeL: '\nYou go collect: {v} · Cleer go pay am enter your bank',
+    job: '*New delivery work · {ref}*\nCollect parcel from {s}.{pickup}{drop}{item}{fee}', pickupL: '\nPickup: {v}', dropL: '\nDrop-off: {v}', itemL: '\nItem: {v}', feeL: '\nYou go collect: {v} · Cleer go pay am enter your bank', feeBankL: '\nYou go collect: {v} · e go enter {bank}', km: 'like {k} km', hint: '\n\n_Button no dey your phone? Type the number: {list}_',
     accept: 'Accept the work', acceptFee: 'Accept · {f}', pass: 'No be for me', passed: 'You don pass the work. Thank you.',
     waitFee: '⏳ You don accept. Dem never pay the money. No collect parcel yet. We go message you here when dem pay.',
-    secured: '🔒 Your money don secure. Go collect the parcel.', goPickup: '*Go pickup · {ref}*{addr}', here: 'I don reach', map: 'Open map', call: 'Call {n}',
+    secured: '🔒 Your money don secure. Go collect the parcel.{addr}', goPickup: '*Go pickup · {ref}*{addr}', here: 'I don reach', map: 'Open map', call: 'Call {n}',
     askPickup: 'We don tell {s} say you don reach.\n\nAsk {s} for the 4-digit code, type am here. Check the parcel first. No collect am without the code.',
     pickupWrong: '❌ The code no correct. Ask {s} for the 4-digit code again.',
     toBuyer: '✅ Code correct. You don collect the parcel.\n\n*Carry am go give {b}*{addr}\nCall {b} if you no see the place.', gate: 'I dey the gate', fail: 'I no fit deliver',
@@ -69,11 +71,13 @@ const W: Record<L, Record<string, string>> = {
     askDoor: 'We don tell {b} say you dey outside.\n\nAsk {b} for the 6-digit code, type am here. Make {b} check the parcel for your front. Hold am till the code work.',
     doorWrong: '❌ The code no correct. Make {b} read am again. {n} tries remain.\nNo give the parcel yet.',
     delivered: '✅ *E don deliver. Thank you.*\n{ref} · {b} collect am {t}.',
-    bank: '*Add your bank make you collect {f}*\nUse account wey dey your own name. We go check your NIN or BVN one time, with selfie, for secure Cleer page.\n\n{link}\n\n🔒 We no dey ask for bank details, NIN or PIN for this chat.',
+    bank: '*Add your bank make you collect {f}*\nUse account wey dey your own name. We go check your NIN or BVN one time, with selfie, for secure Cleer page.\n\nAdd bank for secure Cleer page: {link}\n\n🔒 We no dey ask for bank details, NIN or PIN for this chat.',
+    paid: '💸 *Dem don send {f} enter your bank*\n{bank}\nWork {ref} · {t}', receipt: 'Get receipt', receiptText: '*Cleer receipt*\nWork {ref}\nDelivery money: {f}\nPaid to: {bank}\nSent: {t}', paidNext: 'From now your money go enter this account straight. You no need add am again.',
+    backCalling: '*Dey carry am back*\nWe dey call {b} now. If {b} call you, press the button for down. If e no call, carry am back to {s} and type the code {s} give you.', returnWrong: '❌ The code no correct. Ask {s} for their 4-digit code again.', returned: '✅ *Parcel don go back. Thank you.*\n{s} don collect am back. Cleer go sort wetin go happen next.', staffD: 'Person go reply you here',
     why: 'Why you no fit deliver?\nTap one, or type the number. Keep the parcel safe.', whyBtn: 'Choose reason',
     rUNREACHABLE: 'Buyer no dey pick call', rREFUSED: 'Buyer no gree collect', rWRONG_ADDRESS: 'Address no correct', rITEM_PROBLEM: 'Parcel get problem', rOTHER: 'Another thing', rOTHERd: 'Type am here',
     typeIt: 'Tell us wetin happen for few words.', reported: 'We don record the problem. We don tell {s} and the buyer. Cleer fit call you.',
-    back: '*Dey carry am back*\nIf {b} call you, press the button for down. If e no call, carry am back to {s}.', resume: 'Buyer don call', staff: 'Talk to Cleer',
+    back: '*Dey carry am back*\nIf {b} call you, press the button for down. If e no call, carry am back to {s} and type the code {s} give you.', resume: 'Buyer don call', staff: 'Talk to Cleer',
     neighbour: '⚠️ No ever leave the parcel with neighbour or gateman without buyer code.',
     menu: 'Wetin you need?', jobs: 'My work today', earn: 'My money', earnD: '{f} today',
     noJobs: 'You no get Cleer work today.', jobsList: '*Your work today*\n{list}', earnings: '*Your money*\nToday: {today} from {n} work\nDem don pay your bank: {paid}{owed}', owed: '\nWey still dey come: {v}',
@@ -87,6 +91,9 @@ const tr = (lang: string, k: string, v: Record<string, string | number> = {}) =>
 };
 const cut = (s: string, n: number) => s.length > n ? `${s.slice(0, n - 1)}…` : s;
 const buttons = (body: string, options: WhatsAppOption[]): WhatsAppInteractive => ({ kind: 'buttons', header: 'Cleer', body, footer: FOOTER, options: options.map(o => ({ ...o, title: cut(o.title, 20) })) });
+/** "9:53 AM" in Lagos (UTC+1). */
+export const lagosClock = (ms: number) => { const d = new Date(ms + 3_600_000), h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+const bankOf = (f: { bankName?: string | null; bankLast4: string | null } | null | undefined) => f?.bankLast4 ? `${f.bankName ?? 'Bank'} •••• ${f.bankLast4}` : null;
 const mapLink = (p: { address?: string | null; lat?: number; lng?: number } | null) => !p ? null : typeof p.lat === 'number' && typeof p.lng === 'number'
   ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}` : p.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address)}` : null;
 
@@ -115,7 +122,9 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
   if (!choice && /^\d$/.test(typed) && session?.options?.[Number(typed) - 1]) choice = session.options[Number(typed) - 1];
   let options: string[] | undefined;
   let handoff = false;
-  const keep = (i: WhatsAppInteractive) => { ask(i); options = i.kind === 'buttons' ? i.options.map(o => o.id) : i.sections.flatMap(s => s.options.map(o => o.id)); };
+  const keep = (i: WhatsAppInteractive) => {
+    if (i.kind === 'buttons') i = { ...i, body: i.body + tr(lang || 'en', 'hint', { list: i.options.map((o, n) => `${n + 1} ${o.title}`).join(' · ') }) };
+    ask(i); options = i.kind === 'buttons' ? i.options.map(o => o.id) : i.sections.flatMap(s => s.options.map(o => o.id)); };
 
   const langMenu = (): WhatsAppInteractive => ({ kind: 'list', body: tr('en', 'lang'), button: tr('en', 'langBtn'), footer: FOOTER,
     sections: [{ title: 'Language', options: LANGS.map(([id, title]) => ({ id: `r_lang:${id}`, title })) }] });
@@ -138,6 +147,7 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
   const s = (j: RiderJob | null) => j?.pickup?.name ?? 'the seller';
   const b = (j: RiderJob | null) => j?.buyer?.name ?? 'the buyer';
   const act = async (j: RiderJob, action: string, extra?: { code?: string; reason?: string; note?: string }) => d.act(phone, j.id, action, extra);
+  let calling = false;
   const callLine = (name: string, p?: string | null) => p ? say(`📞 ${tr(lang, 'call', { n: name })}: ${p}`) : undefined;
 
   /** What the rider sees for a job at its current step. */
@@ -147,18 +157,19 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
     if (j.declined || (!j.canAct && !j.done && !['CREATED'].includes(j.status))) { step = 'rider'; say(tr(lang, 'closed')); return; }
     if (!j.accepted && ['CREATED', 'BOOKED'].includes(j.status) && !(j.fee?.accepted)) {
       const body = tr(lang, 'job', { ref: j.ref, s: s(j), pickup: j.pickup?.address ? tr(lang, 'pickupL', { v: j.pickup.address }) : '',
-        drop: j.dropArea ? tr(lang, 'dropL', { v: j.dropArea }) : '', item: j.item ? tr(lang, 'itemL', { v: j.item }) : '', fee: j.fee ? tr(lang, 'feeL', { v: naira(j.fee.amount) }) : '' });
+        drop: j.dropArea || j.dropKm != null ? tr(lang, 'dropL', { v: [j.dropArea, j.dropKm != null ? tr(lang, 'km', { k: j.dropKm }) : ''].filter(Boolean).join(' · ') }) : '', item: j.item ? tr(lang, 'itemL', { v: j.item }) : '',
+        fee: !j.fee ? '' : bankOf(j.fee) ? tr(lang, 'feeBankL', { v: naira(j.fee.amount), bank: bankOf(j.fee)! }) : tr(lang, 'feeL', { v: naira(j.fee.amount) }) });
       step = 'rider';
       return keep(buttons(body, [{ id: `r_accept:${j.id}`, title: j.fee ? tr(lang, 'acceptFee', { f: naira(j.fee.amount) }) : tr(lang, 'accept') }, { id: `r_pass:${j.id}`, title: tr(lang, 'pass') }]));
     }
     if (j.status === 'CREATED') { step = 'rider'; return say(tr(lang, 'waitFee')); }
     if (j.status === 'BOOKED' && !j.arrived) {
       step = 'rider';
-      say(j.fee ? tr(lang, 'secured') : tr(lang, 'goPickup', { ref: j.ref, addr: '' }));
       const opts: WhatsAppOption[] = [{ id: `r_here:${j.id}`, title: tr(lang, 'here') }];
       if (mapLink(j.pickup)) opts.push({ id: `r_map:${j.id}`, title: tr(lang, 'map') });
       if (j.pickup?.phone) opts.push({ id: `r_callseller:${j.id}`, title: tr(lang, 'call', { n: s(j) }) });
-      return keep(buttons(tr(lang, 'goPickup', { ref: j.ref, addr: j.pickup?.address ? `\n${j.pickup.address}` : '' }), opts));
+      const addr = j.pickup?.address ? `\n${j.pickup.address}` : '';
+      return keep(buttons(j.fee ? tr(lang, 'secured', { addr }) : tr(lang, 'goPickup', { ref: j.ref, addr }), opts));
     }
     if (j.status === 'BOOKED') { step = 'rider:pickupCode'; return say(tr(lang, 'askPickup', { s: s(j) })); }
     if (ON_THE_WAY.includes(j.status) && j.atDoor) { step = 'rider:doorCode'; return say(tr(lang, 'askDoor', { b: b(j) })); }
@@ -170,9 +181,9 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
       return keep(buttons(tr(lang, 'toBuyer', { b: b(j), addr: j.buyer?.address ? `\n${j.buyer.address}` : '' }).replace(/^.*\n\n/, ''), opts));
     }
     if (j.status === 'RETURNING') {
-      step = 'rider';
-      return keep(buttons(tr(lang, 'back', { b: b(j), s: s(j) }), [{ id: `r_resume:${j.id}`, title: tr(lang, 'resume') },
-        ...(j.pickup?.phone ? [{ id: `r_callseller:${j.id}`, title: tr(lang, 'call', { n: s(j) }) }] : []), { id: 'r_staff', title: tr(lang, 'staff') }]));
+      step = 'rider:returnCode';
+      return keep(buttons(tr(lang, calling ? 'backCalling' : 'back', { b: b(j), s: s(j) }), [{ id: `r_resume:${j.id}`, title: tr(lang, 'resume') },
+        ...(j.pickup?.phone ? [{ id: `r_callseller:${j.id}`, title: tr(lang, 'call', { n: s(j) }) }] : []), { id: 'r_staff', title: tr(lang, 'staff'), description: tr(lang, 'staffD') }]));
     }
     if (j.done && j.fee?.bankDue) { step = 'rider'; return say(tr(lang, 'bank', { f: naira(j.fee.amount), link: await d.bankLink(phone, j.id) })); }
     step = 'rider';
@@ -181,7 +192,7 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
   const menu = () => {
     const today = lagosDay((d.now ?? Date.now)());
     const earned = jobs.filter(j => j.fee && j.deliveredAt && lagosDay(Date.parse(j.deliveredAt)) === today).reduce((t, j) => t + (j.fee?.amount ?? 0), 0);
-    keep(buttons(tr(lang, 'menu'), [{ id: 'r_jobs', title: tr(lang, 'jobs') }, { id: 'r_earn', title: tr(lang, 'earn'), description: tr(lang, 'earnD', { f: naira(earned) }) }, { id: 'r_staff', title: tr(lang, 'staff') }]));
+    keep(buttons(tr(lang, 'menu'), [{ id: 'r_jobs', title: tr(lang, 'jobs') }, { id: 'r_earn', title: tr(lang, 'earn'), description: tr(lang, 'earnD', { f: naira(earned) }) }, { id: 'r_staff', title: tr(lang, 'staff'), description: tr(lang, 'staffD') }]));
   };
 
   switch (verb) {
@@ -232,6 +243,7 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
       if (id === 'OTHER') { step = 'rider:note'; say(tr(lang, 'typeIt')); break; }
       const r = await act(job, 'couldntDeliver', { reason: id });
       if (!r.ok) { say(r.message); break; }
+      calling = /calling the buyer/i.test(r.message);
       say(tr(lang, 'neighbour'));
       await show({ ...job, status: 'RETURNING' });
       break;
@@ -257,8 +269,20 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
       const paid = jobs.filter(j => j.fee?.paidAt && lagosDay(Date.parse(j.fee.paidAt)) === today).reduce((t, j) => t + j.fee!.amount, 0);
       const owed = jobs.filter(j => j.fee && j.done && !j.fee.paidAt).reduce((t, j) => t + j.fee!.amount, 0);
       say(tr(lang, 'earnings', { today: naira(done.reduce((t, j) => t + j.fee!.amount, 0)), n: done.length, paid: naira(paid), owed: owed ? tr(lang, 'owed', { v: naira(owed) }) : '' }));
+      // The last fee paid out, with where it went and a receipt to keep.
+      const last = jobs.filter(j => j.fee?.paidAt).sort((x, y) => Date.parse(y.fee!.paidAt!) - Date.parse(x.fee!.paidAt!))[0];
+      if (last) {
+        keep(buttons(tr(lang, 'paid', { f: naira(last.fee!.amount), bank: bankOf(last.fee) ?? '', ref: last.ref, t: lagosClock(Date.parse(last.fee!.paidAt!)) }), [{ id: `r_receipt:${last.id}`, title: tr(lang, 'receipt') }]));
+        if (bankOf(last.fee)) say(tr(lang, 'paidNext'));
+      }
       const due = jobs.find(j => j.done && j.fee?.bankDue);
       if (due) say(tr(lang, 'bank', { f: naira(due.fee!.amount), link: await d.bankLink(phone, due.id) }));
+      break;
+    }
+    case 'r_receipt': {
+      // A receipt in the chat, from the job itself: the fee, where it went and when.
+      const paid = jobs.find(j => j.id === id && j.fee?.paidAt);
+      if (paid) say(tr(lang, 'receiptText', { ref: paid.ref, f: naira(paid.fee!.amount), bank: bankOf(paid.fee) ?? '', t: lagosClock(Date.parse(paid.fee!.paidAt!)) }));
       break;
     }
     case 'r_staff': handoff = true; say(tr(lang, 'staffOk')); step = 'rider'; break;
@@ -280,10 +304,18 @@ export async function riderChat(phone: string, text: string, choiceId: string | 
         const r = await act(job, 'delivered', { code: digits });
         if (r.wrongCode) { say(tr(lang, 'doorWrong', { b: b(job), n: r.triesLeft ?? 0 })); break; }
         if (!r.ok) { say(r.message); break; }
-        const t = new Date((d.now ?? Date.now)() + 3_600_000).toISOString().slice(11, 16);
+        const t = lagosClock((d.now ?? Date.now)());
         say(tr(lang, 'delivered', { ref: job.ref, b: b(job), t }));
         step = 'rider';
+        if (job.fee && job.fee.bankLast4) say(tr(lang, 'feeBankL', { v: naira(job.fee.amount), bank: bankOf(job.fee)! }).trim());
         if (job.fee && !job.fee.bankLast4) say(tr(lang, 'bank', { f: naira(job.fee.amount), link: await d.bankLink(phone, job.id) }));
+        break;
+      }
+      if (step === 'rider:returnCode' && job && /^\d{4}$/.test(digits)) {
+        const r = await act(job, 'returned', { code: digits });
+        if (!r.ok) { say(/doesn’t match/.test(r.message) ? tr(lang, 'returnWrong', { s: s(job) }) : r.message); break; }
+        say(tr(lang, 'returned', { s: s(job) }));
+        step = 'rider'; jobId = undefined;
         break;
       }
       if (step === 'rider:note' && job && typed.length >= 5 && !RIDER_WORDS.test(typed)) {

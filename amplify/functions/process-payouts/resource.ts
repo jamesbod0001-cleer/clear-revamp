@@ -21,6 +21,13 @@ export const processPayouts = defineFunction({
         FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'),
         FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET'),
         ...(hostedCardsEnabled() ? { FLW_V3_SECRET_KEY: secret(resolveBusinessEnv() === 'prod' ? 'FLW_V3_LIVE_SECRET_KEY' : 'FLW_V3_SECRET_KEY') } : {}),
+        // A rider's fee payout is texted to them (they have no app). Same SMS settings as the rider gateway.
+        MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock',
+        MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
+        MESSAGING_VOICE_URL: process.env.MESSAGING_VOICE_URL || '',
+        MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
+        MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '',
+        MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
         AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv()
     }
 });
