@@ -8,6 +8,8 @@ import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/app_language.dart' show appLanguages;
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/trust/trust_band_ui.dart' show trustBandLook;
+import 'package:cleer_core/config/trust_bands.dart';
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart' show sellerProfileProvider;
 import 'package:cleer_core/cleer_core.dart';
@@ -477,7 +479,7 @@ class BringMessagePreviewScreen extends ConsumerWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(storeName, style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
-                        Text(trust == null ? tr.sellBringPaySafely : tr.sellBringTrustLine('$trust'), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+                        Text(trust == null ? tr.sellBringPaySafely : tr.sellBringTrustBandLine('$trust', trustBandLook(TrustBands.of(trust)).label), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
                       ]),
                     ),
                   ]),

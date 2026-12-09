@@ -20,6 +20,21 @@ By that count: 175 screens are in code, 104 partly, 12 new.
 2. **Seller and business tools.**
 3. **New features**, one at a time, each with backend, sample data and tests: deposits, Pay via Cleer and its checks, rider flows, the abroad flow, service providers, agents, fee and level plans.
 
+## Next: pay from a code or link without an account (PayBtn-5, 6, 7)
+
+Owner's choice, 9 Dec 2026: **phone-verified guest**. No account or password; the buyer confirms their number with a
+one-time code, then pays. It touches sign-in and payments, so it is built in steps, each its own pull request:
+
+1. *Server, guest session*: "send code" and "check code" for a phone number (the same limits as the deal-link code: 10
+   minutes, 5 tries, 3 sends an hour); a short-lived signed guest session for that number. A guest is a buyer record
+   keyed by the number, with the phone-level (₦50,000) limit, so fraud and limit checks stay as they are.
+2. *Server, guest deal and payment*: make the deal from the link with the address and delivery choice (PayBtn-6), and
+   start the hosted payment through the same payment guard as a signed-in buyer.
+3. *Text messages*: the tracking link and the delivery code by text after payment, and every update after.
+4. *App*: PayBtn-6 checkout (number, address and landmark, rider or collect, Cleer fee, "Pay ₦47,900"), PayBtn-7 "Paid"
+   page (what happens now, "We texted 0803 ••• 4567", "Track my order", "Create my account" which claims the deals made
+   with that number), and PayBtn-5's "Send the code to Cleer on WhatsApp".
+
 ## Rules for every phase
 
 - No figure is typed into a screen. Amounts, counts, limits and fees come from providers or the backend; prices and limits still to be decided come from config with a placeholder.
@@ -33,6 +48,7 @@ By that count: 175 screens are in code, 104 partly, 12 new.
   - *Storefront*: the About tab lists the seller's tools with what each is for (Where buyers find your shop · Area, distance and pickup; Questions on your listings · Answer once, every buyer sees it; Tell my customers · One message, they pay safely; Pay via Cleer button · For your website, pictures and videos; Seller badge · Show your trust score anywhere; Wanted near you · Buyers asking for what you sell; Business tools). Reviews: "Only buyers who finished a deal with you can leave a rating."
   - *Store-Wanted*: "Wanted near you", the board's intro, "Ikeja · asked 12 min ago", "Up to ₦90,000", "I have it · send a price", "Not mine" (hidden on this phone), and "Buyers see your price, distance and trust score, not your phone number." "Ikeja · within 10 km · asked 12 min ago": the buyer's Find location goes with the post, rounded to about 1 km, and the seller sees only the distance band (1, 2, 5, 10, 20 or 50 km), never the point.
   - *Trust-Share*: "Scan to check me and pay", "Story sticker", "Post to my WhatsApp status · Goes out as a picture with the link", and "Your score on the badge updates by itself. If it drops, the badge changes colour too." Built to the board's list: the story and shop sticker previews side by side, then one card with "Add the link to my Instagram bio" (→ "Bio text copied"), "Post to my WhatsApp status" (shares the story sticker as a picture with the link → "Posted to your status"), "Put a “Pay via Cleer” button on my website · Copy embed code" and "Print stickers for my shop and packaging · With my QR code", and the live-score note. Each way carries its own `from=` tag on the shop link.
+  - *Bring-3-Message*: the shop card reads "Trust 88 · Excellent · Pay safely with Cleer", with the band's word.
   - *Bring-2-Tell*: the message names the owner ("Hello! It’s Bimbo from Bimbo’s Bakes…") when their ID name is known, "All selected", and "Cleer never messages your contacts itself…". Kept: "held safely until you get what you paid for" (the board's "until you collect your cake" is one seller's own words). The board's layout: the message in a WhatsApp bubble with "Edit" and "In Yorùbá" (the message in Yorùbá, Pidgin, Hausa or Igbo, written for the app's languages: a native speaker should read them before launch), "Customers · Select all", rows with initials and a tick box. "Add from my contacts" opens the phone's own picker (no contacts permission; only the person picked is shared with the app): they show as "In your contacts", Cleer is sent the first name only, and the number stays on the phone, where it opens that person's own WhatsApp chat (a number starting 0 is read for the phone's country, so sellers abroad work too).
 - **No more hand steps for returns and working days (owner, 9 Dec 2026)**:
   - *Return booked by Cleer* (shared/return-shipping.ts): "Book the return" prices a courier from the buyer's address back to the seller's pickup address (the courier that delivered it, when it quotes). Buyer pays (they asked to cancel): booked at once, the price recorded as a "Return to sender" charge on their refund, never more than that refund. Seller pays (wrong or faulty): they're asked to pay the price plus a 10% margin (unused part back to them); once paid it is booked by the courier sweep within 15 minutes, or at once if either taps again. Not paid in 48 hours: the payout sweep lets the buyer keep the item and refunds them.
