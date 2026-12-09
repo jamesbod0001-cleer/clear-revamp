@@ -310,7 +310,7 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       const monthlyRetainer = p.monthlyRetainer === true;
       if (amount != null && (!Number.isFinite(amount) || amount < 100)) fail('INVALID_AMOUNT', 'Minimum ₦100.');
       if (monthlyRetainer && amount == null) fail('INVALID_AMOUNT', 'Set a fixed monthly price for the retainer.');
-      // Links read cleer.ng/p/tunde8k2/…: the same short code as the referral code.
+      // Links read cleerpayments.com/p/tunde8k2/…: the same short code as the referral code.
       const handle = (await ensureReferralCode(client, me, sub)).toLowerCase().replace(/[^a-z0-9]/g, '');
       const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24)}-${rand(4)}`;
       // Courier delivery needs a fixed price for physical goods, a pickup address and a packed weight.

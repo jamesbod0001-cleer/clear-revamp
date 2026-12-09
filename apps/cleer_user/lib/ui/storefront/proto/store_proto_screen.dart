@@ -156,7 +156,7 @@ class StoreProtoState extends ConsumerState<StoreProtoScreen> {
       if (eligible) (PhosphorIconsFill.lightning, 'Replies in ~5 min', SC.amberBg, SC.brown),
     ];
     final sampleStats = [('$completed', 'Sales'), (isNew ? '—' : (paused ? '4.6★' : '4.9★'), 'Rating'), (isNew ? '—' : (paused ? '91%' : '97%'), 'On time'), (paused ? '1' : '0', 'Disputes lost')];
-    final h = real ?? StoreHead('Tunde’s Gadgets', 'TB', 'cleer.ng/tunde', 'Phones, laptops & accessories · Ikeja, Lagos', true, sampleBadges, sampleStats, sample: true);
+    final h = real ?? StoreHead('Tunde’s Gadgets', 'TB', 'cleerpayments.com/tunde', 'Phones, laptops & accessories · Ikeja, Lagos', true, sampleBadges, sampleStats, sample: true);
     final badges = h.badges, stats = h.stats;
     return Stack(children: [
       Container(

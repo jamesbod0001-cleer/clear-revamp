@@ -16,7 +16,7 @@ Future<void> _tap(WidgetTester tester, String text) async {
 void main() {
   testWidgets('owner shop: header, stats, grid and filters', (tester) async {
     await pumpScreen(tester, const StoreProtoScreen(), size: const Size(390, 2300), overrides: guestOverrides);
-    for (final t in ['Tunde’s Gadgets', 'cleer.ng/tunde', 'ID verified', 'Trust 92', 'This week', 'Add product', 'iPhone 15 Pro Max · 256GB', '−10% · 23h left', 'Out of stock · hidden']) {
+    for (final t in ['Tunde’s Gadgets', 'cleerpayments.com/tunde', 'ID verified', 'Trust 92', 'This week', 'Add product', 'iPhone 15 Pro Max · 256GB', '−10% · 23h left', 'Out of stock · hidden']) {
       expect(find.text(t), findsWidgets, reason: t);
     }
     await snap(tester, 'store_owner_shop');

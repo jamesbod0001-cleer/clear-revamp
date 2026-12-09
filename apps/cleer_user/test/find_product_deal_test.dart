@@ -93,6 +93,8 @@ void main() {
       expect(find.descendant(of: steps, matching: find.text('You deliver. Cleer pays your bank account.')), findsOneWidget);
       expect(find.descendant(of: steps, matching: find.text('Free to join. Cleer never asks you to pay to receive money.')), findsOneWidget);
       expect(find.text('Text me a code to see the deal'), findsOneWidget);
+      // Sec-Locked-Link: one sentence, naming the number by its last four digits only.
+      expect(find.text('This link is locked to the phone number ending 1234. Only that phone can open the deal.'), findsOneWidget);
       expect(find.textContaining('iPhone'), findsNothing);
       // Short to read: the old two cards ("How you get paid" and "Sell on Cleer") are gone.
       expect(find.text('How you get paid'), findsNothing);

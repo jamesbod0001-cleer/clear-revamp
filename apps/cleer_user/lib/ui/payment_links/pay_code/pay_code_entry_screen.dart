@@ -122,7 +122,7 @@ class PayCodeEntryScreen extends HookConsumerWidget {
   }
 }
 
-/// The checkout address inside a pasted Cleer link (cleer.ng/p/tunde/headphones), or null when it isn't one.
+/// The checkout address inside a pasted Cleer link (cleerpayments.com/p/tunde/headphones), or null when it isn't one.
 ({String handle, String slug})? cleerLinkTarget(String raw, String host) {
   final text = raw.trim();
   final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');

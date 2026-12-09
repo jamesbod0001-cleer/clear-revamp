@@ -7,7 +7,7 @@ test('Cleer links, paying with OPay and delivery talk are not flagged', () => {
   for (const body of [
     'Here is the link https://cleerpayments.com/a/ABCD-1234',
     'Open https://testing.cleerpayments.com/t/abc to track it',
-    'https://app.cleer.ng/x',
+    'https://app.cleerpayments.com/x',
     'I will pay with OPay inside Cleer now',
     'Please send it directly to my office in Ikeja',
     'Can you send the shoes direct to my sister?',
@@ -15,7 +15,8 @@ test('Cleer links, paying with OPay and delivery talk are not flagged', () => {
 });
 
 test('look-alike and outside links are still flagged', () => {
-  for (const body of ['pay here https://cleerpayments.com.evil.io/x', 'see http://notcleerpayments.com', 'https://bit.ly/abc'])
+  // cleer.ng is not a Cleer address: a link to it is an outside link like any other.
+  for (const body of ['pay here https://cleerpayments.com.evil.io/x', 'see http://notcleerpayments.com', 'https://bit.ly/abc', 'https://app.cleer.ng/x', 'https://cleer.ng/s/halima'])
     assert.equal(scanChatMessage(body)?.flag, 'EXTERNAL_LINK', body);
 });
 

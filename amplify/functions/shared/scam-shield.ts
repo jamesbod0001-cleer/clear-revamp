@@ -18,7 +18,7 @@ export type Subject = { type: 'PHONE' | 'ACCOUNT' | 'HANDLE'; value: string; key
 /** A Cleer web host (the app's isCleerLink mirrors this). */
 export const isCleerHost = (host: string) => {
   const h = host.toLowerCase();
-  return h === 'cleer.ng' || h.endsWith('.cleer.ng') || h === 'cleerpayments.com' || h.endsWith('.cleerpayments.com');
+  return h === 'cleerpayments.com' || h.endsWith('.cleerpayments.com');
 };
 
 /** The shop handle in a Cleer storefront link (cleerpayments.com/s/<handle>), or null for any other text or host. */

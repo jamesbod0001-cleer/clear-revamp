@@ -25,7 +25,7 @@ const _themes = {
 };
 
 class BadgeProtoScreen extends HookWidget {
-  const BadgeProtoScreen({super.key, this.storeName = 'Tunde’s Gadgets', this.initials = 'TB', this.link = 'cleer.ng/tunde', this.trust = 92, this.completed = 34, this.stats = const ['1,284', '96', '14']});
+  const BadgeProtoScreen({super.key, this.storeName = 'Tunde’s Gadgets', this.initials = 'TB', this.link = 'cleerpayments.com/tunde', this.trust = 92, this.completed = 34, this.stats = const ['1,284', '96', '14']});
   final String storeName, initials, link;
   final int trust, completed;
   final List<String> stats;

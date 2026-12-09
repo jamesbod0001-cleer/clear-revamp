@@ -22,7 +22,7 @@ const RULES: [ChatFlag, RegExp][] = [
   ['PHONE_NUMBER', /(\+?234|0)[789][01]\d{8}\b/],
   // A Cleer link is the Cleer host (optionally a port) and then a path, a space or the end. Anything else after the
   // host, such as "@evil.com" (which makes the Cleer name a username) or ".evil.io", is an outside link.
-  ['EXTERNAL_LINK', /https?:\/\/(?!([a-z0-9-]+\.)*(cleer\.ng|cleerpayments\.com)(:\d{1,5})?(?=[/?#\s]|[.,;:!)\]'"]*(\s|$)))/i],
+  ['EXTERNAL_LINK', /https?:\/\/(?!([a-z0-9-]+\.)*(cleerpayments\.com)(:\d{1,5})?(?=[/?#\s]|[.,;:!)\]'"]*(\s|$)))/i],
 ];
 const BANK_CONTEXT = new RegExp(String.raw`\b(account|acct|a\/c|bank|transfer|pay|send|gtb|gtbank|uba|zenith|access|fidelity|first bank|opay|${WALLETS})\b`, 'i');
 

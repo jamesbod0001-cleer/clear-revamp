@@ -8874,7 +8874,7 @@
   "showABankLandlordOrSupplier": "Show a bank, landlord or supplier your real, checked sales. Cleer doesn't lend; this helps you get credit elsewhere.",
   "verified": "Verified",
   "adaezeStylesAdaezeOkaforNinChecked": "Adaeze Styles · Adaeze Okafor (NIN checked)",
-  "scanToConfirmOnCleerNg": "Scan to confirm on cleer.ng. Anyone who edits the PDF will fail this check.",
+  "scanToConfirmOnCleerNg": "Scan to confirm on cleerpayments.com. Anyone who edits the PDF will fail this check.",
   "statementDownloaded": "Statement downloaded",
   "bisiIbrahim": "Bisi Ibrahim",
   "salesAssistantJoinedOct": "Sales assistant · joined Oct",
@@ -8976,7 +8976,7 @@
   "pidginYorubaIgboHausaOrEnglish": "Pidgin, Yoruba, Igbo, Hausa or English. Say the name, sizes, colours and price.",
   "listingReadyCheckBeforePosting": "Listing ready · check before posting",
   "ankaraGown": "Ankara gown",
-  "payCleerNgDA7q1": "pay.cleer.ng/d/A7Q1",
+  "payCleerNgDA7q1": "cleerpayments.com/d/A7Q1",
   "beforeYouShipSeeWhatOther": "Before you ship, see what other Cleer sellers reported about this phone number.",
   "ordersWaitingToShip": "Orders waiting to ship",
   "reportAProblemWithThisBuyer": "Report a problem with this buyer",
@@ -13037,8 +13037,8 @@
   "buyLinkHiddenInline": "[link hidden]",
   "buyLinkHidden": "Link hidden: it doesn’t go to Cleer",
   "buyLinkHiddenBody": "Pages like this can be made to look like Cleer to steal a password or card.",
-  "buyLinkLooksLike": "It goes to {host}",
-  "buyLinkRealCleer": "Real Cleer links go to cleerpayments.com or cleer.ng.",
+  "buyLinkLooksLike": "Looks like {host}",
+  "buyLinkRealCleer": "Real Cleer links end in cleerpayments.com.",
   "buyCheckLink": "Check a link in Scam Shield",
   "buyFakeAlertTitle": "Don’t send it yet: Cleer is not holding any money",
   "buyFakeAlertBody": "A buyer can show you a fake bank alert or screenshot. The only proof is this screen saying “Paid · held safely”.",
@@ -14598,6 +14598,90 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "buyLinkWeHid": "We hid a link in this chat",
+  "buyLinkLookalikeBody": "It looks like a Cleer page but isn’t. Pages like this are made to steal your password or card.",
+  "@buyLinkLooksLike": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLinkGoesTo": "It goes to {host}",
+  "@buyLinkGoesTo": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "acceptSeeDeal": "See the deal",
+  "acceptBackToPreview": "Back to preview",
+  "acceptSending": "Sending…",
+  "acceptTextMeCode": "Text me a code to see the deal",
+  "acceptLogInInstead": "Log in with this number instead",
+  "acceptStepBuyerPays": "The buyer pays through Cleer first.",
+  "acceptStepYouDeliver": "You deliver. Cleer pays your bank account.",
+  "acceptStepFree": "Free to join. Cleer never asks you to pay to receive money.",
+  "acceptSomeone": "Someone on Cleer",
+  "acceptDeliveryBy": "Delivery by",
+  "acceptPayment": "Payment",
+  "acceptHeldAlready": "Already held safely ✓",
+  "acceptHeldBeforeDeliver": "Held safely before you deliver",
+  "acceptHeldUntilConfirm": "Held safely until you confirm delivery",
+  "acceptPaidTo": "Paid to",
+  "acceptYourBank": "Your bank account",
+  "acceptSellersBank": "The seller’s bank account",
+  "acceptCategory": "Category",
+  "acceptPayingYou": "{name} is paying you",
+  "@acceptPayingYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "acceptAskingYouToPay": "{name} is asking you to pay",
+  "@acceptAskingYouToPay": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "acceptDeal": "Accept deal",
+  "acceptPriceAgreed": "The buyer agreed to the new price. Accept to finish, and they pay through Cleer next.",
+  "acceptYouAskedFor": "You asked for {amount}. We’ll tell you when the buyer answers. You can still accept the price they offered now.",
+  "@acceptYouAskedFor": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "acceptProposePrice": "Propose a different price",
+  "acceptYourPrice": "Your price",
+  "acceptWhyOptional": "Why (optional)",
+  "acceptWhyHint": "For example: new stock, includes charger",
+  "acceptSendToBuyer": "Send to the buyer",
+  "acceptYourNumber": "your number",
+  "linkLockedSentence": "This link is locked to the phone number ending {digits}. Only that phone can open the deal.",
+  "@linkLockedSentence": {
+    "placeholders": {
+      "digits": {
+        "type": "String"
+      }
+    }
+  },
+  "trackReturningToSeller": "Returning to the seller",
+  "trackFailedNext": "Nothing is released. Agree a new delivery with {name}, or ask to cancel for a refund.",
+  "@trackFailedNext": {
+    "placeholders": {
+      "name": {
+        "type": "String"
       }
     }
   }
