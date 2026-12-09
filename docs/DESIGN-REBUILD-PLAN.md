@@ -1,12 +1,18 @@
 # Design rebuild plan
 
-The design is the canvas “Cleer app flows” (286 screens, nine journey pages). This file tracks how the code is brought in line with it, one journey at a time. Each phase is a pull request that must pass CI.
+The design is the canvas “Cleer app flows” (291 screens, nine journey pages). This file tracks how the code is brought in line with it, one journey at a time. Each phase is a pull request that must pass CI.
 
 ## How the status column was worked out
 
-Each design screen's visible text was matched against `app_en.arb`. **In code** means at least half of its text already exists as app strings, **Partly in code** a fifth to a half, **New** less than a fifth. The closest file, given only for screens already in code, is the one that uses most of the matched strings. It is a first sort by machine, not a review: confirm each screen when its phase starts.
+`scripts/design-audit.py` reads every board's sentences and looks for them in the product: the app strings, the Dart source and the server's messages. Sample data (names, amounts, dates) is set aside. It also finds which folder of code uses those sentences, which shows that a page was built for the board.
 
-By that count: 74 screens are in code, 85 partly, 127 new.
+- **In code**: at least 90% of the board's sentences exist, and at least half are used from one folder.
+- **New**: under 40% exist, or under 70% with no folder using a quarter of the board, and no code names the board.
+- **Partly in code**: everything between. Either a page exists with wording missing or different, or the wording exists but spread over other pages.
+
+A status recorded by a person is never lowered by the script; it can only be raised. What the script cannot see is layout, spacing, colour and behaviour: those are checked when a page is rebuilt to its board, and the entries under Done say which pages have been. A board made of sample messages (a chat, a set of texts) measures low even when the feature exists. The sentences each board is missing are listed in `docs/DESIGN-AUDIT.md`. To run it again: `python3 scripts/design-audit.py <folder of the design's boards> --write`.
+
+By that count: 152 screens are in code, 122 partly, 17 new.
 
 ## Phases
 
@@ -23,6 +29,7 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ## Done
 
+- **Audit of every board against the code** (design `1796771164-db76`): the status table below had fallen behind the code. It was first worked out from app strings alone and only updated for boards rebuilt since, so many boards built in between still read "New". `scripts/design-audit.py` now measures each board (see "How the status column was worked out") and rewrites the table; `docs/DESIGN-AUDIT.md` lists, board by board, the sentences the product does not have. No status was lowered. Splash-Failed was on the canvas but missing from the table and has been added.
 - **Getting started: the account lock** (design `1796771164-db76`), built and switched off (`TAKEOVER_LOCK_ENABLED`, default `false`):
   - *What sets it off* (`amplify/functions/shared/takeover-lock.ts`): a payout bank change asked for from a device that first signed in within 24 hours (`RULES.security.newDeviceWindowMs`), on an account that already has an older device. The change is refused, the account is locked, releases are refused (`client-write` `releaseFunds`) and payouts are held. The device is read from the sign-in token, never from what the app sends. An account's first device never locks it.
   - *Edge-ID-Takeover* (`lib/ui/security/takeover/takeover_screens.dart`): opens over Home when the account is locked, and when a bank change is refused (`add_bank_account_bottom_sheet.dart`). By decision no place is shown, and the board was changed.
@@ -114,35 +121,36 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ### 1 · Getting started
 
-40 in code, 6 partly, 1 new.
+48 in code, 0 partly, 0 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
-| Splash | Splash | Partly in code | — |
+| Splash | Splash | In code | `splash/widgets/splash_screen.dart` |
+| Splash-Failed | Splash · could not start | In code | `splash/widgets/splash_screen.dart` |
 | Main | Onboarding | In code | `onboarding/widgets/onboarding_carousel.dart` |
 | Referral-Landing | Referral link landing | In code | `referrals/widgets/referral_landing_screen.dart` |
 | First-5-Proof | First deal · proof it is real | In code | `trust/trust_more_screens.dart` |
 | Where-Money | Where your money is | In code | `trust/trust_screens.dart` |
 | Signup-1-Phone | Create account | In code | `auth/create_account/widgets/create_account_form.dart` |
 | Signup-2-Code | Verify Phone Number | In code | `auth/verify_phone_number/widgets/verify_phone_number_screen.dart` |
-| Edge-SMS-Late | Code not arriving | New | — |
+| Edge-SMS-Late | Code not arriving | In code | `auth/verify_phone_number/widgets/code_not_arriving_screen.dart` |
 | Signup-3-NIN | Create a password | In code | `auth/create_password/widgets/create_password_screen.dart` |
 | Signup-4-Done | Account secured | In code | `auth/registration_success/widgets/registration_success_screen.dart` |
 | Signup-Abroad | Signing up from abroad | In code | `auth/abroad/abroad_signup_screens.dart` |
 | Phone-Country | Phone number country | In code | `common/pickers.dart` |
 | Bank-Check | Bank check | In code | `auth/abroad/bank_check_screen.dart` |
-| ID-NIN | Verify your NIN | Partly in code | — |
-| ID-BVN | Verify with BVN | Partly in code | — |
+| ID-NIN | Verify your NIN | In code | `kyc/widgets/verify_identity_screen.dart` |
+| ID-BVN | Verify with BVN | In code | `kyc/widgets/verify_identity_screen.dart` |
 | ID-Selfie | Selfie check | In code | `kyc/widgets/verify_identity_screen.dart` |
 | ID-Result | NIN verified | In code | `profile/profile/widgets/profile_screen.dart` |
-| ID-Review | Under review | Partly in code | — |
+| ID-Review | Under review | In code | `kyc/widgets/verify_identity_screen.dart` |
 | ID-Failed | Verification failed | In code | `kyc/widgets/verify_identity_screen.dart` |
 | Edge-ID-Duplicate | Already have an account | In code | `kyc/widgets/verify_identity_screen.dart` |
 | Edge-ID-Recover | Move your account to this number? | In code | `kyc/widgets/verify_identity_screen.dart` |
 | Edge-ID-Recovered | Account recovered | In code | `kyc/widgets/verify_identity_screen.dart` |
 | Edge-ID-NIN-Used | NIN linked to someone else | In code | `kyc/widgets/verify_identity_screen.dart` |
 | Edge-ID-Recycled | Phone number has a previous owner | In code | `auth/verify_phone_number/widgets/recycled_number_screen.dart` |
-| Edge-ID-Underage | Under 18 | Partly in code | — |
+| Edge-ID-Underage | Under 18 | In code | `kyc/widgets/verify_identity_screen.dart` |
 | Limit-Gate | Account limit reached | In code | `kyc/widgets/limit_gate.dart` |
 | Login | Log in | In code | `auth/login/widgets/login_form.dart` |
 | Quick-Unlock | Quick unlock | In code | `auth/quick_unlock/widgets/quick_unlock_screen.dart` |
@@ -156,7 +164,7 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 | Edge-Money-Password | Confirm with your password | In code | `common/money_move_gate.dart` |
 | Edge-ID-Takeover | Account locked for safety | In code (switched off) | `security/takeover/takeover_screens.dart` |
 | Email-Add | Add email | In code | `auth/forgot_password/widgets/request_code_step.dart` |
-| Email-Verify | Verify email | Partly in code | — |
+| Email-Verify | Verify email | In code | `auth/verify_email_address/widgets/verify_email_address_screen.dart` |
 | First-1-Welcome | First deal · welcome | In code | `first_deal/first_deal_screens.dart` |
 | Home | Home | In code | `home/home/widgets/quick_actions_section.dart` |
 | How-It-Works | How Cleer works | In code | `first_deal/first_deal_screens.dart` |
@@ -168,126 +176,126 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 
 ### 2 · Buyer journey
 
-24 in code, 37 partly, 22 new.
+46 in code, 33 partly, 4 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
 | Nearby | Find a product | Partly in code | — |
 | Find-How | How Find works | In code | `home/home/widgets/trust_score_explainer_sheet.dart` |
-| Find-Edit | Find · change what you want | Partly in code | — |
-| Find-Ask | Find · ask sellers for a price | New | — |
-| Nearby-Service | Find a service | New | — |
-| Find-Edit-Service | Find · change the job | New | — |
-| Find-Quotes | Find · ask for quotes | New | — |
-| Store-Public | Shop, as a buyer sees it | Partly in code | — |
-| Store-Questions | Questions on a listing | New | — |
-| Trust-Verify | Trust · a buyer checks a badge | New | — |
+| Find-Edit | Find · change what you want | Partly in code | `storefront/find/find_edit_screen.dart` |
+| Find-Ask | Find · ask sellers for a price | In code | `storefront/find/find_ask_screen.dart` |
+| Nearby-Service | Find a service | Partly in code | `storefront/widgets/nearby_storefronts_screen.dart` |
+| Find-Edit-Service | Find · change the job | Partly in code | `storefront/find/find_edit_screen.dart` |
+| Find-Quotes | Find · ask for quotes | Partly in code | `storefront/find/find_ask_screen.dart` |
+| Store-Public | Shop, as a buyer sees it | Partly in code | `storefront/widgets/public_storefront_screen.dart` |
+| Store-Questions | Questions on a listing | Partly in code | `storefront/widgets/listing_questions.dart` |
+| Trust-Verify | Trust · a buyer checks a badge | In code | `security/check_seller/check_seller_screen.dart` |
 | Trust-Public | Trust · public seller page (no login) | New | — |
 | Deal-1-Details | Create deal · details | In code | `agreements/create_agreement/widgets/steps/agreement_setup_step.dart` |
 | Deal-2-Terms | Create deal · release | In code | `agreements/create_agreement/widgets/steps/additional_details_step.dart` |
 | Deal-3-Review | Create deal · review | In code | `agreements/create_agreement/widgets/steps/agreement_review_step.dart` |
 | Deal-4-Share | Link ready | In code | `agreements/create_agreement/widgets/steps/agreement_created_step.dart` |
 | WA-Share | Shared deal link, as the seller sees it | Partly in code | — |
-| Sec-Locked-Link | Locked link (code to open) | New | — |
-| Deal-5-Accept | Accept deal (seller) | New | — |
-| Both-1-Buyer | 1 · Offer sent (buyer) | Partly in code | — |
-| Both-1-Seller | 1 · Offer received (seller) | Partly in code | — |
-| Edge-Limit-Mid | Deal goes over your limit | New | — |
+| Sec-Locked-Link | Locked link (code to open) | Partly in code | — |
+| Deal-5-Accept | Accept deal (seller) | Partly in code | — |
+| Both-1-Buyer | 1 · Offer sent (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
+| Both-1-Seller | 1 · Offer received (seller) | In code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
+| Edge-Limit-Mid | Deal goes over your limit | Partly in code | `kyc/widgets/limit_mid_screen.dart` |
 | Pay-1-Confirm | Choose how to pay | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
 | Del-Address | Buyer · delivery address | In code | `delivery/widgets/delivery_address_form.dart` |
-| Fee-2-Checkout | Fees · shown at checkout (proposal) | Partly in code | — |
+| Fee-2-Checkout | Fees · shown at checkout (proposal) | Partly in code | `agreements/create_agreement/widgets/fee_breakdown_card.dart` |
 | Pay-2-Transfer | Pay with bank transfer | In code | `payment_orchestrator/widgets/steps/pay_with_bank_transfer_step.dart` |
 | PayPath-Card | Payment · card | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
 | Pay-Card-Page | Payment · secure card page | Partly in code | — |
 | PayPath-USSD | Payment · USSD | In code | `payment_orchestrator/widgets/steps/pay_with_ussd_step.dart` |
 | PayPath-OPay | Payment · OPay app | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
-| PayPath-Foreign | Payment · foreign card | Partly in code | — |
+| PayPath-Foreign | Payment · foreign card | In code | `payment_problems/pay_help_screens.dart` |
 | PayPath-Slow | Payment · bank is slow | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
 | Pay-3-Secured | Payment confirmed | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
 | Pay-4-Deal | Deal details | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
-| Both-2-Buyer | 2 · Paid and held (buyer) | Partly in code | — |
-| Both-2-Seller | 2 · Paid, send the item (seller) | Partly in code | — |
+| Both-2-Buyer | 2 · Paid and held (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
+| Both-2-Seller | 2 · Paid, send the item (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | PayPath-Failed | Payment · not confirmed | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
-| Edge-USSD-Timeout | USSD payment timed out | New | — |
-| Edge-Pay-Debited | Debited, not confirmed | Partly in code | — |
-| Edge-Pay-Name | Paid from another name | Partly in code | — |
-| Edge-Pay-Under | Underpaid transfer | New | — |
-| Edge-Pay-Over | Overpaid transfer | Partly in code | — |
-| Edge-Pay-Reversed | Card payment reversed | Partly in code | — |
-| Both-3-Buyer | 3 · On its way (buyer) | Partly in code | — |
-| Both-3-Seller | 3 · On its way (seller) | Partly in code | — |
-| Del-2-Track | Delivery (buyer) | Partly in code | — |
-| Out-Courier | Courier’s own tracking page | New | — |
+| Edge-USSD-Timeout | USSD payment timed out | In code | `payment_problems/pay_help_screens.dart` |
+| Edge-Pay-Debited | Debited, not confirmed | In code | `payment_problems/payment_problem_screens.dart` |
+| Edge-Pay-Name | Paid from another name | In code | `payment_problems/payment_problem_screens.dart` |
+| Edge-Pay-Under | Underpaid transfer | In code | `payment_problems/payment_problem_screens.dart` |
+| Edge-Pay-Over | Overpaid transfer | In code | `payment_problems/payment_problem_screens.dart` |
+| Edge-Pay-Reversed | Card payment reversed | In code | `payment_problems/payment_problem_screens.dart` |
+| Both-3-Buyer | 3 · On its way (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
+| Both-3-Seller | 3 · On its way (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
+| Del-2-Track | Delivery (buyer) | Partly in code | `delivery/widgets/delivery_screen.dart` |
+| Out-Courier | Courier’s own tracking page | In code | `delivery/widgets/delivery_edge_screens.dart` |
 | RWA-Everyone | What buyer and seller see meanwhile | Partly in code | — |
 | Path-Rider | Delivery · rider | In code | `delivery/widgets/delivery_screen.dart` |
-| Path-Bus | Delivery · bus park | Partly in code | — |
-| Path-Meetup | Delivery · meetup | Partly in code | — |
-| Path-Abroad | Delivery · shipped abroad | Partly in code | — |
-| Edge-Del-See-First | Want to see it before paying | New | — |
+| Path-Bus | Delivery · bus park | Partly in code | `delivery/widgets/delivery_screen.dart` |
+| Path-Meetup | Delivery · meetup | In code | `delivery/widgets/delivery_screen.dart` |
+| Path-Abroad | Delivery · shipped abroad | Partly in code | `delivery/widgets/delivery_screen.dart` |
+| Edge-Del-See-First | Want to see it before paying | In code | `payment_problems/pay_help_screens.dart` |
 | Path-Failed | Delivery · failed, going back | Partly in code | — |
-| Edge-Del-Lost | Courier lost the parcel | Partly in code | — |
-| Both-4-Buyer | 4 · Check and release (buyer) | Partly in code | — |
-| Both-4-Seller | 4 · Waiting for the check (seller) | Partly in code | — |
+| Edge-Del-Lost | Courier lost the parcel | Partly in code | `delivery/widgets/delivery_edge_screens.dart` |
+| Both-4-Buyer | 4 · Check and release (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
+| Both-4-Seller | 4 · Waiting for the check (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Del-3-Release | Release money | In code | `agreements/agreement_details/widgets/release_funds_bottom_sheet.dart` |
 | Cash-2-Door | Cash flow · paid at the door | New | — |
 | Del-4-Done | Money released | In code | `agreements/agreement_details/widgets/rate_counterparty_sheet.dart` |
-| Both-5-Buyer | 5 · Released (buyer) | Partly in code | — |
-| Both-5-Seller | 5 · Paid out (seller) | Partly in code | — |
+| Both-5-Buyer | 5 · Released (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
+| Both-5-Seller | 5 · Paid out (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Statements | Receipt | In code | `statements/statement_screens.dart` |
 | Edge-Del-Silent | Buyer hasn’t confirmed | Partly in code | — |
-| Edge-Del-Late | Problem reported late | Partly in code | — |
+| Edge-Del-Late | Problem reported late | Partly in code | `delivery/widgets/delivery_edge_screens.dart` |
 | Deal-Cancel | Ask to cancel | In code | `cancel/cancel_widgets.dart` |
-| Edge-Cancel-Asked | They want to cancel (seller) | Partly in code | — |
-| Edge-Cancel-Check | Cancellation being checked | Partly in code | — |
+| Edge-Cancel-Asked | They want to cancel (seller) | Partly in code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
+| Edge-Cancel-Check | Cancellation being checked | Partly in code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
 | Edge-Refund | Refund on its way | In code | `statements/statement_screens.dart` |
-| Edge-Del-Return | Refund needs the item back | New | — |
+| Edge-Del-Return | Refund needs the item back | Partly in code | `disputes/widgets/dispute_money_card.dart` |
 | Dispute-1-Raise | Raise Dispute | In code | `disputes/widgets/dispute_screen.dart` |
-| Dispute-2-Review | Dispute in review | Partly in code | — |
-| Edge-Dispute-Decided | Dispute decided (split) | Partly in code | — |
-| Complaint | Make a complaint | Partly in code | — |
+| Dispute-2-Review | Dispute in review | Partly in code | `disputes/widgets/dispute_screen.dart` |
+| Edge-Dispute-Decided | Dispute decided (split) | Partly in code | `disputes/widgets/dispute_money_card.dart` |
+| Complaint | Make a complaint | Partly in code | `trust/complaint_screen.dart` |
 | Verify-Link | Scam Shield | In code | `security/verify_link/verify_link_screen.dart` |
 | Scam-Check | Scam Shield results | In code | `security/verify_link/verify_link_screen.dart` |
 | Scam-Fake-Staff | Scam · fake Cleer staff | New | — |
-| Scam-Link | Scam · suspicious link in chat | New | — |
+| Scam-Link | Scam · suspicious link in chat | Partly in code | — |
 | Scam-Off-Platform | Scam · asked to pay outside Cleer | New | — |
-| Scam-Fake-Alert | Scam · fake payment alert | Partly in code | — |
-| Back-2-Reorder | Come back · order again in one tap | New | — |
-| Back-3-Reminders | Come back · reminders that are useful | New | — |
-| Back-4-Notifications | Come back · notification wording | New | — |
+| Scam-Fake-Alert | Scam · fake payment alert | Partly in code | `payment_problems/payment_problem_screens.dart` |
+| Back-2-Reorder | Come back · order again in one tap | Partly in code | `storefront/reorder/reorder_screen.dart` |
+| Back-3-Reminders | Come back · reminders that are useful | Partly in code | `home/reminders/reminders_screen.dart` |
+| Back-4-Notifications | Come back · notification wording | Partly in code | `amplify/functions/shared/notification-copy.ts` |
 | Back-5-Level | Come back · level progress | Partly in code | — |
 
 ### 3 · Abroad and family
 
-4 in code, 10 partly, 8 new.
+7 in code, 14 partly, 1 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
-| Abroad-Buying | Buying from abroad | Partly in code | — |
+| Abroad-Buying | Buying from abroad | In code | `abroad/abroad_screens.dart` |
 | Abroad-1-Where | Abroad · where should it go | Partly in code | — |
-| Abroad-2-Seller | Abroad · check the seller | New | — |
+| Abroad-2-Seller | Abroad · check the seller | Partly in code | `abroad/seller_check_screen.dart` |
 | Abroad-3-Address | Abroad · your address | In code | `delivery/widgets/delivery_address_form.dart` |
-| Addr-Country | Address · choose the country | New | — |
-| Addr-US | Address · United States | Partly in code | — |
-| Addr-CA | Address · Canada | Partly in code | — |
-| Addr-AE | Address · United Arab Emirates | Partly in code | — |
-| Addr-GH | Address · Ghana | Partly in code | — |
-| Addr-DE | Address · Germany | Partly in code | — |
+| Addr-Country | Address · choose the country | In code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-US | Address · United States | Partly in code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-CA | Address · Canada | Partly in code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-AE | Address · United Arab Emirates | Partly in code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-GH | Address · Ghana | Partly in code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-DE | Address · Germany | Partly in code | `delivery/widgets/delivery_address_form.dart` |
 | Abroad-4-Total | Abroad · the full price before you pay | New | — |
-| Abroad-5-Proof | Abroad · packing proof | New | — |
-| Abroad-6-Track | Abroad · tracking, both time zones | New | — |
-| Out-DHL | DHL’s own tracking page (abroad) | New | — |
-| Abroad-7-Customs | Abroad · held at customs | New | — |
+| Abroad-5-Proof | Abroad · packing proof | Partly in code | `abroad/abroad_screens.dart` |
+| Abroad-6-Track | Abroad · tracking, both time zones | Partly in code | `abroad/abroad_screens.dart` |
+| Out-DHL | DHL’s own tracking page (abroad) | In code | `abroad/abroad_screens.dart` |
+| Abroad-7-Customs | Abroad · held at customs | Partly in code | `abroad/abroad_screens.dart` |
 | Abroad-8-Check | Abroad · arrived, check and release | Partly in code | — |
 | Abroad-9-Seller | Abroad · the seller’s side | Partly in code | — |
-| Abroad-10-Protect | Abroad · how it stays honest | New | — |
+| Abroad-10-Protect | Abroad · how it stays honest | Partly in code | `abroad/abroad_screens.dart` |
 | Trusted-Setup | Trusted person · set up | In code | `trusted/trusted_person_screens.dart` |
 | Trusted-Link | Trusted person · their link | In code | `trusted/trusted_person_screens.dart` |
 | Trusted-Report | Trusted person · report a problem | In code | `trusted/trusted_person_screens.dart` |
-| Trusted-Done | Trusted person · what the buyer sees | Partly in code | — |
+| Trusted-Done | Trusted person · what the buyer sees | Partly in code | `trusted/trusted_person_screens.dart` |
 
 ### 4 · Seller journey
 
-12 in code, 10 partly, 31 new.
+25 in code, 24 partly, 4 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
@@ -295,173 +303,173 @@ By that count: 74 screens are in code, 85 partly, 127 new.
 | Payout | Bank account | In code | `profile/payout_destination/widgets/payout_destination_screen.dart` |
 | Payout-Add | Add Bank Account | In code | `profile/payout_destination/widgets/add_bank_account_bottom_sheet.dart` |
 | Storefront | My storefront | Partly in code | — |
-| Store-Location | Storefront · where buyers find you | New | — |
+| Store-Location | Storefront · where buyers find you | In code | `storefront/widgets/store_location_screen.dart` |
 | Listing-New | New listing | In code | `storefront/widgets/my_storefront_screen.dart` |
 | Seller-Badge | Seller badge | In code | `badge/widgets/seller_badge_screen.dart` |
 | Business-Tools | Business tools | In code | `storefront/widgets/my_storefront_screen.dart` |
-| Trust-Share | Trust · take your badge anywhere | New | — |
-| Store-Wanted | Wanted near you (seller) | New | — |
-| Bring-1-Rewards | Bring buyers · seller rewards | New | — |
-| Bring-2-Tell | Bring buyers · tell my customers | New | — |
-| Bring-3-Message | Bring buyers · what the customer gets | New | — |
-| Bring-4-Results | Bring buyers · results | New | — |
-| Pay-Links | Payment links | Partly in code | — |
+| Trust-Share | Trust · take your badge anywhere | Partly in code | `badge/widgets/trust_share_screen.dart` |
+| Store-Wanted | Wanted near you (seller) | Partly in code | — |
+| Bring-1-Rewards | Bring buyers · seller rewards | In code | `bring/bring_screens.dart` |
+| Bring-2-Tell | Bring buyers · tell my customers | Partly in code | — |
+| Bring-3-Message | Bring buyers · what the customer gets | Partly in code | — |
+| Bring-4-Results | Bring buyers · results | In code | `bring/bring_screens.dart` |
+| Pay-Links | Payment links | In code | `payment_links/widgets/payment_links_screen.dart` |
 | Pay-Link-New | Create payment link | In code | `payment_links/widgets/create_payment_link_sheet.dart` |
-| Pay-Link-Detail | Payment link detail | Partly in code | — |
-| PayBtn-1-Kit | Pay via Cleer · kit for one product | Partly in code | — |
-| PayBtn-2-Website | Pay via Cleer · on a website | Partly in code | — |
-| PayBtn-3-Image | Pay via Cleer · on a picture or flyer | New | — |
-| PayBtn-4-Video | Pay via Cleer · in a video | New | — |
-| PayBtn-5-Code | Pay via Cleer · buyer types the code | New | — |
-| QR-Scan | Scan a pay code | New | — |
+| Pay-Link-Detail | Payment link detail | In code | `payment_links/widgets/payment_link_detail_screen.dart` |
+| PayBtn-1-Kit | Pay via Cleer · kit for one product | In code | `payment_links/pay_code/pay_kit_screens.dart` |
+| PayBtn-2-Website | Pay via Cleer · on a website | Partly in code | `payment_links/widgets/pay_via_cleer_guide.dart` |
+| PayBtn-3-Image | Pay via Cleer · on a picture or flyer | In code | `payment_links/pay_code/pay_kit_screens.dart` |
+| PayBtn-4-Video | Pay via Cleer · in a video | In code | `payment_links/pay_code/pay_kit_screens.dart` |
+| PayBtn-5-Code | Pay via Cleer · buyer types the code | Partly in code | `payment_links/pay_code/pay_code_entry_screen.dart` |
+| QR-Scan | Scan a pay code | In code | `payment_links/pay_code/pay_code_entry_screen.dart` |
 | Pay-Link-Checkout | Payment link checkout (buyer) | In code | `payment_links/checkout/payment_link_checkout_screen.dart` |
 | PayBtn-6-Checkout | Pay via Cleer · one-page checkout | New | — |
 | PayBtn-7-Rest | Pay via Cleer · paid, Cleer does the rest | New | — |
-| PayBtn-8-Seller | Pay via Cleer · the seller’s side | New | — |
-| Guard-1-Create | Guard · turning on a pay code | New | — |
-| Guard-2-Proof | Guard · live proof photo | New | — |
-| Guard-3-Review | Guard · being checked | New | — |
-| Guard-4-Buyer | Guard · who you are paying | New | — |
-| Guard-5-Stop | Guard · names don’t match | New | — |
-| Guard-6-Paused | Guard · this code is paused | New | — |
-| Guard-7-Copied | Guard · someone copied your advert | New | — |
-| Guard-8-Limits | Guard · limits by trust score | New | — |
-| Del-Choice | Seller · how will you send it | Partly in code | — |
+| PayBtn-8-Seller | Pay via Cleer · the seller’s side | Partly in code | — |
+| Guard-1-Create | Guard · turning on a pay code | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
+| Guard-2-Proof | Guard · live proof photo | Partly in code | `payment_links/pay_code/pay_code_guard_screens.dart` |
+| Guard-3-Review | Guard · being checked | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
+| Guard-4-Buyer | Guard · who you are paying | Partly in code | `payment_links/pay_code/buyer_guard_screens.dart` |
+| Guard-5-Stop | Guard · names don’t match | Partly in code | `payment_links/pay_code/buyer_guard_screens.dart` |
+| Guard-6-Paused | Guard · this code is paused | Partly in code | `payment_links/pay_code/buyer_guard_screens.dart` |
+| Guard-7-Copied | Guard · someone copied your advert | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
+| Guard-8-Limits | Guard · limits by trust score | Partly in code | `payment_links/pay_code/pay_code_guard_screens.dart` |
+| Del-Choice | Seller · how will you send it | Partly in code | `delivery/widgets/seller_delivery_choice.dart` |
 | Del-Shipped | Seller · send the item | In code | `delivery/widgets/mark_as_shipped_view.dart` |
 | Del-1-Share | How will you send it? (seller) | In code | `delivery/widgets/seller_delivery_choice.dart` |
-| Cash-1-Options | Cash flow · when do you get paid | New | — |
-| Cash-3-Early | Cash flow · early payout for trusted sellers | New | — |
-| Cash-4-Coming | Cash flow · money coming to you | New | — |
-| Edge-Payout-Failed | Payout failed | New | — |
+| Cash-1-Options | Cash flow · when do you get paid | Partly in code | `get_paid/get_paid_screens.dart` |
+| Cash-3-Early | Cash flow · early payout for trusted sellers | Partly in code | `get_paid/get_paid_screens.dart` |
+| Cash-4-Coming | Cash flow · money coming to you | Partly in code | `get_paid/get_paid_screens.dart` |
+| Edge-Payout-Failed | Payout failed | Partly in code | `amplify/functions/shared/seller-cash.ts` |
 | Fees-Deadlines | Fees and deadlines | Partly in code | — |
-| Fee-1-Plan | Fees · a simple plan (proposal) | New | — |
+| Fee-1-Plan | Fees · a simple plan (proposal) | Partly in code | `fees/fee_plan_screen.dart` |
 | Fee-3-Levels | Fees · levels, faster releases and cashback (proposal) | Partly in code | — |
-| Biz-Books | My books | Partly in code | — |
+| Biz-Books | My books | Partly in code | `business/widgets/business_books_screen.dart` |
 | Biz-Expense | Record an expense | In code | `business/widgets/business_books_screen.dart` |
 | Biz-Stock | Stock | Partly in code | — |
-| Biz-Customers | Customers | New | — |
-| Biz-Autopilot | Autopilot rules | New | — |
+| Biz-Customers | Customers | In code | `business/tools/real_tools.dart` |
+| Biz-Autopilot | Autopilot rules | Partly in code | `business/tools/real_tools.dart` |
 | Biz-Staff | Shop team | New | — |
 | Staff-Invite | Shop team · invite | New | — |
 | Deal-Stages | Deal in stages | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 
 ### 5 · Service providers
 
-0 in code, 1 partly, 19 new.
+3 in code, 15 partly, 2 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
-| Svc-1-Work | Service · what do you do | New | — |
-| Svc-2-Prices | Service · prices by voice | New | — |
-| Svc-3-Poster | Service · shop poster to scan | New | — |
-| Svc-4-Book | Service · the customer books | New | — |
-| Svc-5-Today | Service · today’s customers | Partly in code | — |
-| Biz-Bookings | Bookings | New | — |
-| Svc-6-Collect | Service · finished, get paid | New | — |
-| Svc-8-Money | Service · my money | New | — |
-| Dep-1-Kind | Deposit · what is the order | New | — |
-| Dep-2-Setup | Deposit · set the deposit | New | — |
-| Dep-3-Customer | Deposit · what the customer sees | New | — |
-| Dep-4-Serious | Deposit · paid, customer is serious | New | — |
-| Dep-6-Cancel | Deposit · the customer cancels | New | — |
+| Svc-1-Work | Service · what do you do | In code | `service/service_setup_screens.dart` |
+| Svc-2-Prices | Service · prices by voice | Partly in code | `service/service_setup_screens.dart` |
+| Svc-3-Poster | Service · shop poster to scan | Partly in code | `service/service_setup_screens.dart` |
+| Svc-4-Book | Service · the customer books | Partly in code | `service/service_booking_screens.dart` |
+| Svc-5-Today | Service · today’s customers | In code | `service/service_booking_screens.dart` |
+| Biz-Bookings | Bookings | Partly in code | `service/service_booking_screens.dart` |
+| Svc-6-Collect | Service · finished, get paid | Partly in code | — |
+| Svc-8-Money | Service · my money | Partly in code | `service/service_booking_screens.dart` |
+| Dep-1-Kind | Deposit · what is the order | In code | `service/service_deposit_screens.dart` |
+| Dep-2-Setup | Deposit · set the deposit | Partly in code | — |
+| Dep-3-Customer | Deposit · what the customer sees | Partly in code | — |
+| Dep-4-Serious | Deposit · paid, customer is serious | Partly in code | — |
+| Dep-6-Cancel | Deposit · the customer cancels | Partly in code | `service/service_deposit_screens.dart` |
 | Dep-7-NoShow | Deposit · customer didn’t come | New | — |
 | Svc-7-Tailor | Service · tailor job in stages | New | — |
-| Dep-5-Owambe | Deposit · owambe in three parts | New | — |
-| Biz-Quote | Quote becomes a paid job | New | — |
-| Stage-Edit | Quote · edit a stage | New | — |
-| Svc-9-WhatsApp | Service · run it by voice note | New | — |
-| Svc-10-Help | Service · help from a person | New | — |
+| Dep-5-Owambe | Deposit · owambe in three parts | Partly in code | `service/service_staged_screens.dart` |
+| Biz-Quote | Quote becomes a paid job | Partly in code | `service/service_staged_screens.dart` |
+| Stage-Edit | Quote · edit a stage | Partly in code | `service/service_staged_screens.dart` |
+| Svc-9-WhatsApp | Service · run it by voice note | Partly in code | — |
+| Svc-10-Help | Service · help from a person | Partly in code | `service/service_help_screens.dart` |
 
 ### 6 · Rider journey
 
-0 in code, 3 partly, 15 new.
+0 in code, 17 partly, 1 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
-| Rider-Texts | Texts the rider gets | New | — |
-| Rider-Intro | Rider · how it works | New | — |
-| Rider-Job | Rider · new job | New | — |
+| Rider-Texts | Texts the rider gets | Partly in code | `amplify/functions/shared/rider-texts.ts` |
+| Rider-Intro | Rider · how it works | Partly in code | `amplify/functions/shared/rider-web.ts` |
+| Rider-Job | Rider · new job | Partly in code | `amplify/functions/shared/rider-web.ts` |
 | Rider-Wait | Rider · wait for the fee | New | — |
-| Rider-Pickup | Rider · go to pickup | New | — |
-| Rider-Code | Rider · pickup code | New | — |
-| Rider-Deliver | Rider · delivering | New | — |
-| Rider-Door | Rider · get the buyer’s code | New | — |
+| Rider-Pickup | Rider · go to pickup | Partly in code | — |
+| Rider-Code | Rider · pickup code | Partly in code | — |
+| Rider-Deliver | Rider · delivering | Partly in code | `amplify/functions/shared/rider-web.ts` |
+| Rider-Door | Rider · get the buyer’s code | Partly in code | `amplify/functions/shared/rider-web.ts` |
 | Rider-Paid | Rider · delivered, get paid | Partly in code | — |
 | Rider-Bank | Rider · add bank to get paid | Partly in code | — |
-| Rider-Problem | Rider · couldn’t deliver | New | — |
+| Rider-Problem | Rider · couldn’t deliver | Partly in code | `amplify/functions/shared/rider-web.ts` |
 | Rider-USSD | Rider · basic phone (USSD and call) | Partly in code | — |
-| RWA-Language | Rider on WhatsApp · language | New | — |
-| RWA-Job | Rider on WhatsApp · job and fee | New | — |
-| RWA-Pickup | Rider on WhatsApp · pickup code | New | — |
-| RWA-Door | Rider on WhatsApp · buyer’s code | New | — |
-| RWA-Paid | Rider on WhatsApp · paid, next job | New | — |
-| RWA-Problem | Rider on WhatsApp · couldn’t deliver | New | — |
+| RWA-Language | Rider on WhatsApp · language | Partly in code | `amplify/functions/shared/wa-bot/rider-chat.ts` |
+| RWA-Job | Rider on WhatsApp · job and fee | Partly in code | — |
+| RWA-Pickup | Rider on WhatsApp · pickup code | Partly in code | — |
+| RWA-Door | Rider on WhatsApp · buyer’s code | Partly in code | — |
+| RWA-Paid | Rider on WhatsApp · paid, next job | Partly in code | — |
+| RWA-Problem | Rider on WhatsApp · couldn’t deliver | Partly in code | — |
 
 ### 7 · Cleer on WhatsApp
 
-3 in code, 6 partly, 3 new.
+5 in code, 5 partly, 2 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
 | WA-Hero | Cleer on WhatsApp (in app) | In code | `whatsapp/connect_whatsapp_screen.dart` |
-| WA-Chat-Welcome | Chat · first message | Partly in code | — |
+| WA-Chat-Welcome | Chat · first message | In code | `amplify/functions/shared/wa-bot/assistant.ts` |
 | WA-Connect | Connect WhatsApp (in app) | In code | `whatsapp/connect_whatsapp_screen.dart` |
 | WA-Chat-Menu | Chat · connected, main menu | Partly in code | — |
 | WA-Chat-Deals | Chat · my deals and one deal | New | — |
 | WA-Chat-Start | Chat · start a deal | Partly in code | — |
 | WA-Chat-Pay | Chat · pay, then held | Partly in code | — |
-| WA-Chat-Seller | Chat · what the seller gets | New | — |
+| WA-Chat-Seller | Chat · what the seller gets | Partly in code | `amplify/functions/shared/wa-bot/seller-cards.ts` |
 | WA-Chat-Release | Chat · confirm and release | Partly in code | — |
 | WA-Pin | Secure PIN page (from WhatsApp) | In code | `whatsapp/whatsapp_pin_screen.dart` |
 | WA-Chat-Problem | Chat · report a problem | New | — |
-| WA-Chat-More | Chat · more options | Partly in code | — |
+| WA-Chat-More | Chat · more options | In code | `amplify/functions/shared/wa-bot/assistant.ts` |
 
 ### 8 · Account, trust and records
 
-13 in code, 4 partly, 9 new.
+15 in code, 8 partly, 3 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
 | Deals-List | Deals | In code | `agreements/extensions/agreement_ui_extensions.dart` |
 | Deals-Completed | Deals · completed | In code | `agreements/agreements/widgets/agreements_screen.dart` |
 | Edge-Empty | No deals yet | In code | `agreements/create_agreement/widgets/create_agreement_screen.dart` |
-| Activity | Activity | New | — |
+| Activity | Activity | Partly in code | — |
 | Alerts-Map | All alerts · what each one opens | New | — |
 | Activity-Detail | Activity detail | Partly in code | — |
-| Deal-Chat | Deal chat | New | — |
-| Statements-List | Statements and receipts | Partly in code | — |
+| Deal-Chat | Deal chat | Partly in code | `chat/widgets/agreement_chat_screen.dart` |
+| Statements-List | Statements and receipts | Partly in code | `statements/statement_screens.dart` |
 | Profile | Profile | In code | `profile/profile/widgets/profile_screen.dart` |
 | Guarantee | Cleer guarantee | In code | `trust/trust_more_screens.dart` |
 | Big-Deal | Big deal protection | In code | `trust/trust_more_screens.dart` |
 | Trust-Score | Cleer Levels | In code | `levels/widgets/levels_screen.dart` |
-| Trust-Colours | Trust score · colour by band | New | — |
-| Trust-Everywhere | Trust score · where the colour shows | New | — |
-| Trust-Change | Trust score · it went down | New | — |
+| Trust-Colours | Trust score · colour by band | Partly in code | `trust/score_history_screen.dart` |
+| Trust-Everywhere | Trust score · where the colour shows | Partly in code | `home/home/widgets/escrow_summary_card.dart` |
+| Trust-Change | Trust score · it went down | In code | `apps/cleer_user/lib/routing/routes.dart` |
 | Referrals | Refer & earn | In code | `referrals/widgets/referrals_screen.dart` |
 | Wallet | Wallet (coming soon) | In code | `wallet/widgets/wallet_screen.dart` |
 | Notifications | Notifications | In code | `profile/manage_notifications/widgets/manage_notifications_screen.dart` |
-| Edge-Language | Language and read aloud | New | — |
+| Edge-Language | Language and read aloud | Partly in code | `profile/language_settings_screen.dart` |
 | Data-Privacy | Data and privacy | Partly in code | — |
 | Legal-Terms | Terms of Service | New | — |
 | Legal-Privacy | Privacy Policy | New | — |
 | Support | Support chat (Ava) | In code | `support/widgets/support_chat_screen.dart` |
 | Account-Close | Close account | In code | `profile/close_account/exit_survey_sheet.dart` |
-| Edge-Offline | Offline: what still works | Partly in code | — |
+| Edge-Offline | Offline: what still works | In code | `core/widgets/offline_money.dart` |
 | Edge-Error | Could not load | In code | `agreements/create_agreement/widgets/create_agreement_screen.dart` |
 
 ### 9 · Web, agents and staff
 
-0 in code, 3 partly, 6 new.
+3 in code, 6 partly, 0 new.
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
-| Web-Home | Web · Home | Partly in code | — |
-| Web-Find | Web · Find a product | Partly in code | — |
-| Agent-1-Home | Agent · today | New | — |
-| Agent-2-Setup | Agent · setting up a seller | Partly in code | — |
-| Agent-3-Consent | Agent · what the seller approves | New | — |
-| Agent-4-Badge | Agent · proving the agent is real | New | — |
-| Agent-5-Followup | Agent · follow-ups | New | — |
-| Admin-Overview | Staff console · Overview | New | — |
-| Guard-9-Staff | Guard · staff review of pay codes | New | — |
+| Web-Home | Web · Home | In code | `home/home/widgets/quick_actions_section.dart` |
+| Web-Find | Web · Find a product | Partly in code | `apps/cleer_user/lib/domain/policies/find_sort.dart` |
+| Agent-1-Home | Agent · today | In code | `agents/agent_screens.dart` |
+| Agent-2-Setup | Agent · setting up a seller | Partly in code | `agents/agent_screens.dart` |
+| Agent-3-Consent | Agent · what the seller approves | Partly in code | `agents/agent_screens.dart` |
+| Agent-4-Badge | Agent · proving the agent is real | Partly in code | `agents/agent_screens.dart` |
+| Agent-5-Followup | Agent · follow-ups | In code | `agents/agent_screens.dart` |
+| Admin-Overview | Staff console · Overview | Partly in code | — |
+| Guard-9-Staff | Guard · staff review of pay codes | Partly in code | `apps/cleer_admin/lib/ui/pages/pay_codes_page.dart` |
 
