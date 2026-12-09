@@ -12,5 +12,8 @@ export const publicLookup = defineFunction({
     ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     NUMBER_RECOVERY_ENABLED: process.env.NUMBER_RECOVERY_ENABLED ?? 'false', TAKEOVER_LOCK_ENABLED: process.env.TAKEOVER_LOCK_ENABLED ?? 'false', EMAIL_SIGNUP_ENABLED: process.env.EMAIL_SIGNUP_ENABLED ?? 'false', EMAIL_SIGNUP_DAILY_CAP: process.env.EMAIL_SIGNUP_DAILY_CAP ?? '40', WHATSAPP_OTP_ENABLED: process.env.WHATSAPP_OTP_ENABLED ?? 'false', VOICE_OTP_ENABLED: process.env.VOICE_OTP_ENABLED ?? 'false', NANP_SMS_READY: process.env.NANP_SMS_READY ?? 'false', FLW_PAYMENTS_READY: process.env.FLW_PAYMENTS_READY ?? 'false', FLW_HOSTED_CARDS_ENABLED: String(hostedCardsEnabled()), FLW_INTERNATIONAL_CARDS_ENABLED: process.env.FLW_INTERNATIONAL_CARDS_ENABLED ?? 'false', PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com', MIN_APP_BUILD: process.env.MIN_APP_BUILD ?? '0', AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     // Texting the in-page code that unlocks a shared link (link-otp.ts).
-    MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock', MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '', MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer', MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '', MESSAGING_API_KEY: secret('MESSAGING_API_KEY') },
+    MESSAGING_PROVIDER: process.env.MESSAGING_PROVIDER || 'mock', MESSAGING_USERNAME: process.env.MESSAGING_USERNAME || '', MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer', MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '', MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
+    // Pay without an account (shared/guest-session.ts): dark until the checkout steps ship. Signed with the existing
+    // HANDOVER_CODE_KEY under its own label ("guest-session:"), so no new secret has to be set before a deploy.
+    GUEST_CHECKOUT_ENABLED: process.env.GUEST_CHECKOUT_ENABLED ?? 'false', GUEST_SESSION_KEY: secret('HANDOVER_CODE_KEY') },
 });

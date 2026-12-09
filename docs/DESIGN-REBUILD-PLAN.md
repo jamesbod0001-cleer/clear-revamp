@@ -25,7 +25,7 @@ By that count: 175 screens are in code, 104 partly, 12 new.
 Owner's choice, 9 Dec 2026: **phone-verified guest**. No account or password; the buyer confirms their number with a
 one-time code, then pays. It touches sign-in and payments, so it is built in steps, each its own pull request:
 
-1. *Server, guest session*: "send code" and "check code" for a phone number (the same limits as the deal-link code: 10
+1. **Done (off)**: *Server, guest session* (shared/guest-session.ts; public `guestCodeStart` / `guestCodeCheck`; switched on with GUEST_CHECKOUT_ENABLED): "send code" and "check code" for a phone number (the same limits as the deal-link code: 10
    minutes, 5 tries, 3 sends an hour); a short-lived signed guest session for that number. A guest is a buyer record
    keyed by the number, with the phone-level (₦50,000) limit, so fraud and limit checks stay as they are.
 2. *Server, guest deal and payment*: make the deal from the link with the address and delivery choice (PayBtn-6), and

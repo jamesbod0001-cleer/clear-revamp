@@ -1,0 +1,89 @@
+import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { withinRateLimit } from './rate-limit';
+import { getMessaging } from './providers/messaging-provider';
+import { canonicalPhone } from './contact-claims';
+
+/**
+ * Pay without an account (PayBtn-5/6/7), owner's choice 9 Dec 2026: a phone-verified guest. The buyer types their
+ * number, gets a 6-digit code by text, and entering it gives a short-lived guest session for that number only. No
+ * password and no account; the deals they make are tied to the number, and "Create my account" later claims them.
+ *
+ * Same limits as the deal-link code (link-otp.ts): 10 minutes, 5 tries, 3 texts an hour per number, 10 per network
+ * address. The session is signed with GUEST_SESSION_KEY and lasts GUEST.sessionSec; it carries the number and nothing
+ * else. Off until GUEST_CHECKOUT_ENABLED is 'true' (the checkout steps that use it ship in later pull requests).
+ */
+const fail = (code: string, msg?: string): never => { const e = new Error(msg ? `${code}|${msg}` : code); e.name = code; throw e; };
+export const GUEST = { ttlSec: 600, maxAttempts: 5, sendsPerHour: 3, sendsPerIpHour: 10, sessionSec: 2 * 3600 } as const;
+
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const digest = (v: string) => createHash('sha256').update(v).digest('hex');
+const codeHash = (phone: string, code: string) => digest(`guest:${phone}:${code}`);
+const key = (phone: string) => ({ id: `GUESTOTP#${digest(phone)}` });
+const b64 = (s: string) => Buffer.from(s).toString('base64url');
+
+export const guestCheckoutOn = () => process.env.GUEST_CHECKOUT_ENABLED === 'true';
+
+/** "0803 ••• 4567" for the screen: never the whole number back to the page. */
+export function maskedNumber(phone: string) {
+  const local = phone.startsWith('+234') ? `0${phone.slice(4)}` : phone;
+  return `${local.slice(0, 4)} ••• ${local.slice(-4)}`;
+}
+
+type Opts = { store?: any; table?: string; limit?: typeof withinRateLimit; send?: (to: string, text: string) => Promise<unknown>; now?: number; enabled?: boolean };
+
+export async function startGuestCode(rawPhone: unknown, ip: string | null, opts: Opts = {}) {
+  const { store = db, table = process.env.AI_BUDGET_TABLE, limit = withinRateLimit, now = Date.now(), enabled = guestCheckoutOn() } = opts;
+  if (!enabled) fail('NOT_AVAILABLE', 'Paying without an account isn’t open yet.');
+  const phone = canonicalPhone(rawPhone);
+  if (!phone) fail('BAD_NUMBER', 'Enter your phone number with its country code.');
+  if (!table) fail('UNAVAILABLE', 'Codes are not available right now.');
+  if (ip && !(await limit('guestOtpIp', ip, GUEST.sendsPerIpHour, 3600))) fail('TOO_MANY', 'Too many codes. Try again in an hour.');
+  if (!(await limit('guestOtp', digest(phone!), GUEST.sendsPerHour, 3600))) fail('TOO_MANY', 'Too many codes for this number. Try again in an hour.');
+  const otp = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  await store.send(new PutCommand({ TableName: table, Item: { ...key(phone!), codeHash: codeHash(phone!, otp), attempts: 0, expiresAt: Math.floor(now / 1000) + GUEST.ttlSec } }));
+  const send = opts.send ?? ((to: string, text: string) => getMessaging().sendSms(to, text));
+  await send(phone!, `Your Cleer code is ${otp}. Enter it to pay for your order. It expires in 10 minutes. Don’t share it with anyone, not even the seller.`);
+  return { sentTo: maskedNumber(phone!) };
+}
+
+/** Signs a guest session for this number. */
+export function signGuestSession(phone: string, now = Date.now(), secret = process.env.GUEST_SESSION_KEY) {
+  if (!secret) fail('UNAVAILABLE', 'Paying without an account isn’t available right now.');
+  const body = b64(JSON.stringify({ p: phone, exp: Math.floor(now / 1000) + GUEST.sessionSec }));
+  return `${body}.${createHmac('sha256', secret!).update(`guest-session:${body}`).digest('base64url')}`;
+}
+
+/** The number a guest session is for, or null when it is forged, changed or expired. */
+export function guestSessionPhone(token: unknown, now = Date.now(), secret = process.env.GUEST_SESSION_KEY): string | null {
+  if (!secret || typeof token !== 'string' || token.length > 600) return null;
+  const [body, sig] = token.split('.');
+  if (!body || !sig) return null;
+  const want = createHmac('sha256', secret).update(`guest-session:${body}`).digest();
+  const got = Buffer.from(sig, 'base64url');
+  if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
+  try {
+    const { p, exp } = JSON.parse(Buffer.from(body, 'base64url').toString());
+    return typeof p === 'string' && canonicalPhone(p) === p && Number(exp) * 1000 > now ? p : null;
+  } catch { return null; }
+}
+
+/** A right code gives a guest session; a wrong one counts, and after 5 the code is spent. */
+export async function checkGuestCode(rawPhone: unknown, code: unknown, opts: Opts & { secret?: string } = {}) {
+  const { store = db, table = process.env.AI_BUDGET_TABLE, now = Date.now(), enabled = guestCheckoutOn() } = opts;
+  if (!enabled) fail('NOT_AVAILABLE', 'Paying without an account isn’t open yet.');
+  const phone = canonicalPhone(rawPhone);
+  const wrong = () => fail('WRONG_CODE', 'That code isn’t right, or it has expired. Check it or send a new one.');
+  if (!phone || !table || !/^\d{6}$/.test(String(code ?? ''))) return wrong();
+  // The try is taken before comparing, in one conditional write, so parallel guesses can't slip under the cap.
+  try {
+    await store.send(new UpdateCommand({ TableName: table, Key: key(phone!), UpdateExpression: 'ADD attempts :one',
+      ConditionExpression: 'attribute_exists(codeHash) AND attempts < :max', ExpressionAttributeValues: { ':one': 1, ':max': GUEST.maxAttempts } }));
+  } catch { return wrong(); }
+  const item = (await store.send(new GetCommand({ TableName: table, Key: key(phone!), ConsistentRead: true })))?.Item;
+  if (!item || item.expiresAt * 1000 < now || item.attempts > GUEST.maxAttempts || item.codeHash !== codeHash(phone!, String(code))) return wrong();
+  // Used once: a right code can't be replayed for a second session.
+  await store.send(new UpdateCommand({ TableName: table, Key: key(phone!), UpdateExpression: 'REMOVE codeHash' })).catch(() => undefined);
+  return { session: signGuestSession(phone!, now, opts.secret), number: maskedNumber(phone!), expiresInSec: GUEST.sessionSec };
+}
