@@ -1,7 +1,7 @@
 import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderDealEntry;
 import 'package:cleer/ui/storefront/reorder/reorder_screen.dart';
 import 'package:cleer/ui/trust/trust_band_ui.dart';
-import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealCourierQuiet, LateReportBanner;
+import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealCourierQuiet, LateReportBanner, SilentBuyerCard;
 import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart' show DecidedDisputeLink;
 import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/deal_money_strip.dart';
