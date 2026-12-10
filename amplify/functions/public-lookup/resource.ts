@@ -28,7 +28,7 @@ export const publicLookup = defineFunction({
     NIN_PEPPER: secret('NIN_PEPPER'),
     // A guest's deal and payment page (guest-deal.ts): addresses are sealed with HANDOVER_CODE_KEY; Flutterwave's page.
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
-    ...(hostedCardsEnabled() ? { FLW_V3_SECRET_KEY: secret(resolveBusinessEnv() === 'prod' ? 'FLW_V3_LIVE_SECRET_KEY' : 'FLW_V3_SECRET_KEY') } : {}),
+    ...(hostedCardsEnabled() ? { FLW_V3_SECRET_KEY: secret(`FLW_V3${resolveBusinessEnv() === 'prod' ? '_LIVE' : ''}_SECRET_KEY`) } : {}),
     CHECKOUT_REDIRECT_HOSTS: process.env.CHECKOUT_REDIRECT_HOSTS ?? 'app.cleerpayments.com,cleerpayments.com',
     CHECKOUT_NO_EMAIL_DOMAIN: process.env.CHECKOUT_NO_EMAIL_DOMAIN ?? 'cleerpayments.com' },
 });
