@@ -590,12 +590,12 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Web-Home | Web · Home | In code | `home/home/widgets/quick_actions_section.dart` |
 | Web-Find | Web · Find a product | In code | `apps/cleer_user/lib/domain/policies/find_sort.dart` |
 | Agent-1-Home | Agent · today | In code | `agents/agent_screens.dart` |
-| Agent-2-Setup | Agent · setting up a seller | Partly in code | `agents/agent_screens.dart` |
-| Agent-3-Consent | Agent · what the seller approves | Partly in code | `agents/agent_screens.dart` |
-| Agent-4-Badge | Agent · proving the agent is real | Partly in code | `agents/agent_screens.dart` |
+| Agent-2-Setup | Agent · setting up a seller | In code | `agents/agent_screens.dart` |
+| Agent-3-Consent | Agent · what the seller approves | In code | `agents/agent_screens.dart` |
+| Agent-4-Badge | Agent · proving the agent is real | In code | `agents/agent_screens.dart` |
 | Agent-5-Followup | Agent · follow-ups | In code | `agents/agent_screens.dart` |
-| Admin-Overview | Staff console · Overview | Partly in code | — |
-| Guard-9-Staff | Guard · staff review of pay codes | Partly in code | `apps/cleer_admin/lib/ui/pages/pay_codes_page.dart` |
+| Admin-Overview | Staff console · Overview | In code | `apps/cleer_admin/lib/ui/pages/overview_page.dart` |
+| Guard-9-Staff | Guard · staff review of pay codes | In code | `apps/cleer_admin/lib/ui/pages/pay_codes_page.dart` |
 
 ## Money and safety boards, checked against the code (10 Dec 2026)
 
@@ -754,3 +754,20 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - **Edge-Language**: the note says to tap Listen. "Hold the mic and ask Ava" is not on every screen.
   - **Alerts-Map**: "Your parcel has left Nigeria" and "held at customs" still need a carrier tracking feed.
   - **Abroad-5-Proof**: says "held safely" where the board says "held by Cleer".
+
+## Agents and staff, checked against the code (10 Dec 2026)
+
+- *Built here*: **Admin-Overview**:
+  - The labels now match the board: "Paid volume", "New users", and "Names or selfies that need a person" on the ID queue.
+  - Cleer revenue is shown as a share of paid volume ("2% of paid volume").
+  - An "Updated …" time shows when the figures were read.
+  - The page's English text moved into the console's strings.
+- *Already built, now marked done*:
+  - **Agent-2, Agent-3 and Agent-4**: the set-up steps with who does each, consent with what the agent can and can't do, and the rotating badge numbers.
+  - **Guard-9-Staff**: waiting time, oldest first, seller trust, the four checks and the three decisions.
+- *Honest differences*:
+  - **Agent pages** say "the agent" and "the name and face" rather than "his". Agents are not all men.
+  - **Agent-4**: says "ask Cleer from their own phone, in Help". Replying AGENT on WhatsApp reaches support, not agent checks.
+  - **Agent-2**: shows no "minutes left" estimate.
+  - **Admin-Overview**: doesn't count "2 with a reply overdue" on disputes yet. The overview roll-up doesn't track reply deadlines.
+  - **Pay-code page**: its English text is still written in the page, not in the console's strings.

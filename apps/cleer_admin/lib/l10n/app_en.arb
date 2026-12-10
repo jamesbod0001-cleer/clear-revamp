@@ -723,10 +723,10 @@
   "ninetyDays": "90 days",
   "analyticsPeriodDefinition": "Periods use Lagos time. Agreement value is grouped by creation date; payment volume uses successful charges in the selected period.",
   "agreementValue": "Agreement value created",
-  "successfulPaymentVolume": "Successful payment volume",
+  "successfulPaymentVolume": "Paid volume",
   "cleerRevenue": "Cleer revenue",
   "excludesProcessorFees": "Excludes processor fees",
-  "newAccounts": "New accounts",
+  "newAccounts": "New users",
   "fundedAgreementValue": "Funded agreement value",
   "operationalValueNotBankBalance": "Operational agreement value, not a bank balance",
   "agreementValueByDay": "Agreement value by day",
@@ -1148,5 +1148,35 @@
   "closeCourierBookingExplained": "Do this after you have cancelled it with the courier. Did the courier give back the full price?\n\nYes: the delivery money is held again for another way to deliver.\nNo: the courier cost stays paid by whoever paid it. Cleer pays nothing either way.",
   "extraPermissionsExplained": "A role already comes with its own permissions. Tap one here to give it on top of the role, tap it again to take it away, and once more to let it follow the role again. A tick means given, a crossed circle means taken away, no mark means it follows the role. Each change needs a second admin.",
   "parcelLostByCourier": "Parcel lost by the courier",
-  "parcelLostRefundHint": "The buyer gets the held money back, less the payment fee (and the delivery fee unless the courier refunded it). Claim the item’s value from the courier’s cover for the seller."
+  "parcelLostRefundHint": "The buyer gets the held money back, less the payment fee (and the delivery fee unless the courier refunded it). Claim the item’s value from the courier’s cover for the seller.",
+  "overviewTrendTitle": "Agreements created by day",
+  "overviewLast90": "Last 90 days",
+  "overviewWaitingTitle": "Waiting on the team",
+  "overviewRightNow": "Right now",
+  "overviewOpenList": "Open the list",
+  "overviewNothingWaiting": "Nothing waiting",
+  "overviewIdDetail": "Names or selfies that need a person",
+  "overviewValueToggle": "Value (₦)",
+  "overviewNumberToggle": "Number",
+  "overviewStageFunded": "Paid, not started",
+  "overviewStageInProgress": "In progress",
+  "overviewStageReady": "Ready to release",
+  "overviewStagePaying": "Paying out",
+  "overviewStageDisputed": "In dispute",
+  "overviewRevenueShare": "{percent}% of paid volume",
+  "@overviewRevenueShare": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "overviewUpdated": "Updated {time}",
+  "@overviewUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }
