@@ -23,8 +23,11 @@ abstract interface class VoiceMic {
 /// Records up to [maxSeconds] of speech as 16 kHz mono WAV, the format Cleer's server transcribes.
 /// Works the same in a browser and on a phone, so the mic doesn't depend on the browser's own speech engine.
 class VoiceCapture implements VoiceMic {
-  VoiceCapture({this.maxSeconds = 15});
+  VoiceCapture({this.maxSeconds = 15, this.endAfterQuiet = const Duration(milliseconds: 1600)});
   final int maxSeconds;
+
+  /// Quiet after speech that ends the recording. Long descriptions (a listing) need more room to pause than a quick answer.
+  final Duration endAfterQuiet;
   static const sampleRate = 16000;
 
   // Created on first use, so opening a page with a mic does no plugin work.
@@ -43,7 +46,7 @@ class VoiceCapture implements VoiceMic {
   bool get spoke => _spoke;
 
   /// Starts recording. Returns false when the mic is unavailable or permission was refused.
-  // Simple end-of-speech detection: once someone has spoken, 1.6 seconds of quiet ends the recording.
+  // Simple end-of-speech detection: once someone has spoken, [endAfterQuiet] of quiet ends the recording.
   DateTime? _lastLoud;
   bool _spoke = false;
   void Function()? _onEnd;
@@ -69,7 +72,7 @@ class VoiceCapture implements VoiceMic {
     if (peak > 1800) {
       _spoke = true;
       _lastLoud = now;
-    } else if (_spoke && _lastLoud != null && now.difference(_lastLoud!) > const Duration(milliseconds: 1600)) {
+    } else if (_spoke && _lastLoud != null && now.difference(_lastLoud!) > endAfterQuiet) {
       _end();
     }
   }

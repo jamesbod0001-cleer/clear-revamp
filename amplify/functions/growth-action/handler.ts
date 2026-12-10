@@ -3,7 +3,7 @@ import { RULES, payoutSendCost } from '../shared/rules';
 import { plainMoney } from '../shared/currency.utils';
 import { shownRating } from '../shared/rating-summary';
 import { withinRateLimit } from '../shared/rate-limit';
-import { avaQuestions, parseSpokenSearch, spokenAnswer, VOICE_EXPECT } from '../shared/voice-search';
+import { avaTurn, parseSpokenSearch, spokenAnswer, VOICE_EXPECT } from '../shared/voice-search';
 import { ensureReferralCode, usersWithReferralCode } from '../shared/referral-code';
 import { scamCheck, addScamReport } from '../shared/scam-shield';
 import { hearSpeech, previewSpeech } from '../shared/speech';
@@ -107,9 +107,16 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
     case 'buyAgain': return out(await buyAgain(client, sub, p));
     case 'scamReport': return out(await addScamReport(client, sub, p));
     case 'nearbyVoiceParse': return out(await parseSpokenSearch(sub, p));
-    // Ava: the words so far while the buyer is still speaking, and the details worth asking about before searching.
+    // Ava: the words so far while the buyer is still speaking, then one call per turn that hears the words and replies.
     case 'voicePreview': return out({ text: await previewSpeech(p.audio, { sub }) });
-    case 'avaQuestions': return out(await avaQuestions(sub, p));
+    case 'avaTurn': {
+      const typed = typeof p.text === 'string' ? p.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+      const { text, unsure } = typed ? { text: typed, unsure: false } : await hearSpeech(p.audio, { sub });
+      if (text.length < 2) return out({ text: '', unsure: false, product: '' });
+      return out({ text, unsure, ...(await avaTurn(sub, text, p)) });
+    }
+    // Older app versions asked for fixed questions here; they now go straight to the search.
+    case 'avaQuestions': return out({ details: [] });
     // Ava checks shops outside Cleer (their website, and Meta pages once approved) for the exact product.
     case 'shopProducts': return out(await shopProducts(sub, p));
     case 'voiceSearch': {
