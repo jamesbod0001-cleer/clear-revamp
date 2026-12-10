@@ -38,15 +38,6 @@ void main() {
     expect(find.byType(DepKindScreen), findsOneWidget, reason: 'Deposit first opens the order set-up');
   });
 
-  testWidgets('Cash-3 shows the seller’s standing and the split of a deal', (tester) async {
-    await pumpScreen(tester, const EarlyPayoutScreen(), size: _tall, overrides: _guest);
-    expect(find.byKey(const Key('early-standing')), findsOneWidget);
-    expect(find.text('You qualify for early payout'), findsOneWidget);
-    expect(find.byKey(const Key('early-split')), findsOneWidget);
-    expect(find.text('₦225,000'), findsNWidgets(2));
-    expect(find.byKey(const Key('early-not-yet')), findsOneWidget);
-  });
-
   testWidgets('Cash-4 lists money coming by day with the 7-day total', (tester) async {
     await pumpScreen(tester, const MoneyComingScreen(), size: _tall, overrides: _guest);
     expect(find.byKey(const Key('coming-total')), findsOneWidget);

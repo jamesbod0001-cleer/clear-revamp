@@ -26,7 +26,6 @@ import 'package:intl/intl.dart';
 
 void _push(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-String _pct(double share) => '${(share * 100).round()}%';
 
 enum PaidWhen { atDoor, afterCheck, deposit, stages }
 
@@ -81,12 +80,6 @@ class PaidWhenScreen extends HookWidget {
         if (!ok) KitNote(key: const Key('paid-not-yet'), text: tr.sellPaidNotYetNote, caution: true),
         const Gap(4),
         KitCard(
-          key: const Key('paid-early'),
-          onTap: () => _push(context, const EarlyPayoutScreen()),
-          child: _LinkRow(icon: PhosphorIconsDuotone.lightning, title: tr.sellEarlyTitle, sub: tr.sellPaidEarlySub),
-        ),
-        const Gap(8),
-        KitCard(
           key: const Key('paid-coming'),
           onTap: () => _push(context, const MoneyComingScreen()),
           child: _LinkRow(icon: PhosphorIconsDuotone.calendarDots, title: tr.sellComingTitle, sub: tr.sellPaidComingSub),
@@ -112,62 +105,6 @@ class _LinkRow extends StatelessWidget {
         ),
         const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: AppColors.grey500),
       ]);
-}
-
-/// Cash-3-Early: whether this seller qualifies for part of a courier deal at pickup, on their own figures.
-/// Paying early is not switched on in Cleer yet (needs backend), so the page explains the rules and the seller's standing.
-class EarlyPayoutScreen extends ConsumerWidget {
-  const EarlyPayoutScreen({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(earlyPayoutStatusProvider);
-    return FlowPage(
-      title: tr.sellEarlyTitle,
-      listenText: tr.sellEarlySub,
-      secondaryLabel: tr.sellComingTitle,
-      onSecondary: () => _push(context, const MoneyComingScreen()),
-      children: [
-        FlowHeading(tr.sellEarlyTitle, sub: tr.sellEarlySub),
-        ...async.when(
-          loading: () => [const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator(color: AppColors.brandDeep)))],
-          error: (e, _) => [RequestFailureView(error: e, onRetry: () => ref.invalidate(earlyPayoutStatusProvider))],
-          data: (s) => [
-            KitBanner(
-              key: const Key('early-standing'),
-              tone: s.eligible || s.blockers.every((b) => b == EarlyPayoutBlocker.notBookedInCleer) ? KitTone.good : KitTone.warn,
-              title: s.trust == null ? null : tr.sellEarlyTrust('${s.trust}'),
-              text: s.blockers.contains(EarlyPayoutBlocker.score)
-                  ? tr.sellEarlyScoreLow('${CleerRules.earlyPayoutMinTrust}')
-                  : s.blockers.contains(EarlyPayoutBlocker.recentLostDispute)
-                      ? tr.sellEarlyLostDispute('${CleerRules.earlyPayoutCleanDisputeDays}')
-                      : tr.sellEarlyQualify,
-            ),
-            const Gap(12),
-            if (s.dealAmount != null) ...[
-              FlowLabel(tr.sellEarlyOnDeal(naira(s.dealAmount!))),
-              KitCard(
-                key: const Key('early-split'),
-                child: Column(children: [
-                  FlowRow(tr.sellEarlyAtPickup(_pct(CleerRules.earlyPayoutShare)), naira(s.early)),
-                  FlowRow(tr.sellEarlyRest, naira(s.rest)),
-                  FlowRow(tr.sellEarlyTotal, naira(s.dealAmount!), strong: true),
-                ]),
-              ),
-              const Gap(12),
-            ],
-            FlowLabel(tr.sellEarlyRules),
-            KitRule(tr.sellEarlyRule1),
-            KitRule(tr.sellEarlyRule2(naira(s.cap))),
-            KitRule(tr.sellEarlyRule3),
-            const Gap(8),
-            KitNote(text: tr.sellEarlyOff('${CleerRules.earlyPayoutMinTrust}', '${CleerRules.earlyPayoutCleanDisputeDays}')),
-            const Gap(8),
-            KitNote(key: const Key('early-not-yet'), text: tr.sellEarlyNotYet, caution: true),
-          ],
-        ),
-      ],
-    );
-  }
 }
 
 /// Cash-4-Coming: money held for the seller, by the day it is expected, from their real deals.

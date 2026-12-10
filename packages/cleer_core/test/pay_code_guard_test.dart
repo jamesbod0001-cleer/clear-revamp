@@ -49,18 +49,6 @@ void main() {
     expect(payCodeStateFrom('PAUSED'), PayCodeState.paused);
   });
 
-  test('early payout', () {
-    final now = DateTime.utc(2026, 12, 8, 12);
-    final plan = earlyPayoutPlan(trust: 91, level: 'SILVER', now: now, bookedInCleer: true, amount: 450000, outstanding: 0);
-    expect(plan.eligible, isTrue);
-    expect(plan.early, 225000);
-    expect(plan.rest, 225000);
-    expect(
-        earlyPayoutPlan(trust: 79, level: null, now: now, bookedInCleer: false, amount: 1000, outstanding: 0, lastLostDisputeAt: DateTime.utc(2026, 11, 1)).blockers,
-        [EarlyPayoutBlocker.score, EarlyPayoutBlocker.recentLostDispute, EarlyPayoutBlocker.notBookedInCleer]);
-    expect(earlyPayoutPlan(trust: 90, level: null, now: now, bookedInCleer: true, amount: 450000, outstanding: 300000).blockers, [EarlyPayoutBlocker.overCap]);
-  });
-
   test('fee plans: today’s flat fee is the default; the proposal is data', () {
     expect(CleerRules.activeFeePlan.id, 'flat');
     expect(CleerRules.activeFeePlan.feeFor(45000), 900);

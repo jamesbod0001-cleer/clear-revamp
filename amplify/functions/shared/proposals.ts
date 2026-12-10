@@ -16,7 +16,7 @@ export type ProposalRules = {
   firstDealsFree: { on: boolean; deals: number; maxFeePerDeal: number };
   levelPerks: {
     on: boolean; minDeal: number; samePersonPerYear: number;
-    levels: readonly { level: string; deals: number; trust: number; feeBackPerMonth: number; earlyPayout: boolean; lowerFeeRate: number | null; sameDayPayout: boolean }[];
+    levels: readonly { level: string; deals: number; trust: number; feeBackPerMonth: number; lowerFeeRate: number | null; sameDayPayout: boolean }[];
   };
 };
 const P: ProposalRules = RULES.proposals;

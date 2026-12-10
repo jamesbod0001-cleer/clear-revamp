@@ -462,7 +462,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Del-Shipped | Seller · send the item | In code | `delivery/widgets/mark_as_shipped_view.dart` |
 | Del-1-Share | How will you send it? (seller) | In code | `delivery/widgets/seller_delivery_choice.dart` |
 | Cash-1-Options | Cash flow · when do you get paid | In code | `get_paid/get_paid_screens.dart` (PaidWhenScreen) |
-| Cash-3-Early | Cash flow · early payout for trusted sellers | Partly in code | `get_paid/get_paid_screens.dart` |
+| Cash-3-Early | Cash flow · early payout for trusted sellers | Not built: owner decision | — |
 | Cash-4-Coming | Cash flow · money coming to you | In code | `get_paid/get_paid_screens.dart` (MoneyComingScreen) |
 | Edge-Payout-Failed | Payout failed | In code | `get_paid/get_paid_screens.dart` (PayoutFailedScreen) |
 | Fees-Deadlines | Fees and deadlines | In code | `trust/trust_screens.dart` (FeesDeadlinesScreen) |
@@ -701,7 +701,7 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - **Fees-Deadlines**: the abroad check time, the window to report a problem after a release, and who pays the fee.
   - **Cash-4**: the board's title and note.
 - *Proposals, built and switched off*: Fee-1, Fee-2 and Fee-3 (`RULES.proposals`). Turning one on is the owner's pricing decision. Fee-1's numbers (free under ₦5,000, 1.5% capped at ₦5,000, free payouts) are the board's examples, not adopted. Fee-2's "who pays after your free deals" is chosen when the deal is made, not at checkout.
-- *Next*: Cash-3, early payout. Its rules and page exist; the payout itself is a separate change, switched off.
+- *Cash-3, early payout: not offered (owner decision, 10 Dec 2026)*. A seller paid early could lose a dispute and never come back, leaving Cleer to fund the buyer's refund. Cleer pays a seller only after the buyer confirms or their check time ends. The page, its rules (`RULES.earlyPayout`, `CleerRules.earlyPayout*`), the status action and Gold's "Early payout" level perk were removed; Gold's proposed perk is now the lower fee alone.
 
 ## Pay via Cleer and the shop, checked against the code (10 Dec 2026)
 

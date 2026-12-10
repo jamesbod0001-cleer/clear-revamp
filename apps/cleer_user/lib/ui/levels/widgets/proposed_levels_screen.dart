@@ -21,7 +21,7 @@ class ProposedLevelsScreen extends StatelessWidget {
     return levelSpecs.firstWhere((s) => s.level == level).name;
   }
 
-  static String perkOf(String code) => switch (code) { 'SILVER' => tr.propPerkFeeBack, 'GOLD' => tr.propPerkEarly, _ => tr.propPerkSameDay };
+  static String perkOf(String code) => switch (code) { 'SILVER' => tr.propPerkFeeBack, 'GOLD' => tr.propPerkLowerFee, _ => tr.propPerkSameDay };
 
   @override
   Widget build(BuildContext context) {

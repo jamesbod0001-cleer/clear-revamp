@@ -72,11 +72,6 @@ abstract final class SampleSell {
     ComingItem(id: 'g6', code: '4NB8C', title: 'Wireless headphones', amount: 225000, date: _day(4), kind: ComingKind.afterConfirm),
   ]..sort((a, b) => a.date!.compareTo(b.date!)));
 
-  /// Cash-3: the sample seller qualifies (trust 91, Gold).
-  static const earlyPayout = EarlyPayoutStatus(
-    eligible: true, blockers: [], trust: 91, level: 'GOLD', cap: 1000000, dealTitle: 'iPhone 13', dealAmount: 450000, early: 225000, rest: 225000,
-  );
-
   /// Edge-Payout-Failed: a bank refused the transfer once; Cleer tries again automatically.
   static final payoutFailure = PayoutFailure(
     failed: true, amount: 450000, reason: 'Account restricted', failedAt: _now.subtract(const Duration(minutes: 40)),

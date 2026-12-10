@@ -374,7 +374,6 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
     case 'moneyComing':
     case 'payoutFailure':
     case 'retryPayout':
-    case 'earlyPayoutStatus':
       return out(await sellerCashAction(client, me, sub, event.arguments.action as (typeof SELLER_CASH_ACTIONS)[number], p, now));
     case 'bringStatus':
     case 'bringCustomers':

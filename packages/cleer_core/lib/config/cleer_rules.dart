@@ -260,13 +260,6 @@ abstract final class CleerRules {
   static const int bringNewBuyerWindowDays = 30;
   static const int bringTellAgainDays = 30;
 
-  // Early payout at courier pickup (rules.ts RULES.earlyPayout). Example figures.
-  static const int earlyPayoutMinTrust = 80;
-  static const double earlyPayoutShare = 0.5;
-  static const int earlyPayoutCleanDisputeDays = 90;
-  static const int earlyPayoutCapDefault = 500000;
-  static const Map<String, int> earlyPayoutCapByLevel = {'GOLD': 1000000, 'PLATINUM': 2000000};
-
   // Fee plans. The fee charged today is [currentFeePlan] (the flat [gatewayFeeRate], what the backend charges).
   // [simpleFeePlanProposal] is the design's proposal, kept as data for the pricing decision; switching
   // [activeFeePlan] changes what the app shows, and the backend (rules.ts fees) must change with it.

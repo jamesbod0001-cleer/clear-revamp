@@ -2,12 +2,8 @@ import { fail } from './auth.utils';
 import { listAll } from './list-all';
 import { payoutNameVerdict, destinationName } from './payout-name';
 import { moneyComing, payoutFailure, sellerMayRetry } from './seller-cash';
-import { earlyPayoutPlan } from './pay-code-guard';
-import { RULES } from './rules';
 
-export const SELLER_CASH_ACTIONS = ['moneyComing', 'payoutFailure', 'retryPayout', 'earlyPayoutStatus'] as const;
-
-const HELD = ['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE'];
+export const SELLER_CASH_ACTIONS = ['moneyComing', 'payoutFailure', 'retryPayout'] as const;
 
 const sellerDeals = (client: any, sub: string) =>
   listAll<any>(nextToken => client.models.Agreement.agreementsBySellerAndDate({ recipientId: sub }, { sortDirection: 'DESC', limit: 200, nextToken }));
@@ -16,18 +12,6 @@ async function ownDeal(client: any, sub: string, id: unknown) {
   const { data: a } = await client.models.Agreement.get({ id: String(id ?? '') });
   if (!a || a.recipientId !== sub) fail('NOT_FOUND', 'This deal is not one you are paid for.');
   return a;
-}
-
-/** The most recent dispute Cleer decided for the buyer on one of this seller's deals, within the clean-record window. */
-async function lastLostDispute(client: any, sub: string, now: number): Promise<string | null> {
-  const since = new Date(now - RULES.earlyPayout.cleanDisputeDays * 86400_000).toISOString();
-  const rows = await listAll<any>(nextToken => client.models.Dispute.list({ filter: { decision: { eq: 'REFUND_BUYER' }, decidedAt: { gt: since } }, limit: 500, nextToken }));
-  let last: string | null = null;
-  for (const d of rows.filter(r => (r.participants ?? []).includes(sub) && r.decision === 'REFUND_BUYER' && String(r.decidedAt ?? '') > since)) {
-    const { data: a } = await client.models.Agreement.get({ id: d.agreementId });
-    if (a?.recipientId === sub && (!last || d.decidedAt > last)) last = d.decidedAt;
-  }
-  return last;
 }
 
 export async function sellerCashAction(client: any, me: any, sub: string, action: (typeof SELLER_CASH_ACTIONS)[number], p: any, now: string): Promise<unknown> {
@@ -66,17 +50,6 @@ export async function sellerCashAction(client: any, me: any, sub: string, action
       const failedCount = own.filter(x => !x.milestoneId && !x.payeeId && x.status === 'FAILED').length;
       await client.models.Agreement.update({ id: a.id, payoutHold: false, payoutHoldReason: null, payoutAttemptsBase: failedCount, sellerPayoutRetryAt: now, lastUpdatedBy: sub });
       return { retrying: true };
-    }
-    // Cash-3: whether this seller qualifies for early payout at courier pickup, with the deal it would apply to.
-    case 'earlyPayoutStatus': {
-      const deals = await sellerDeals(client, sub);
-      const held = deals.filter(d => HELD.includes(d.status));
-      const deal = p.agreementId ? held.find(d => d.id === p.agreementId) : held.filter(d => d.deliveryChoice === 'COURIER').sort((x, y) => y.amount - x.amount)[0];
-      const plan = earlyPayoutPlan({
-        trust: me.trustScore ?? null, level: me.level ?? null, lastLostDisputeAt: await lastLostDispute(client, sub, t), now: t,
-        bookedInCleer: deal?.deliveryChoice === 'COURIER', amount: Number(deal?.amount ?? 0), outstanding: 0,
-      });
-      return { trust: me.trustScore ?? null, level: me.level ?? null, deal: deal ? { id: deal.id, title: deal.description ?? '', amount: deal.amount } : null, ...plan };
     }
   }
 }
