@@ -248,11 +248,6 @@ void main() {
     expect(find.textContaining('reaches $seller', skipOffstage: false), findsOneWidget);
     expect(find.byKey(const Key('return-said-keep'), skipOffstage: false), findsNothing);
   });
-}
-
-class _GuestOff extends GuestMode {
-  @override
-  bool build() => false;
 
   group('Cash-2-Door: released at the door, as the seller sees it', () {
     final codeAt = DateTime(2026, 12, 12, 9, 53);
@@ -295,4 +290,9 @@ class _GuestOff extends GuestMode {
       expect(find.byKey(const Key('door-release')), findsNothing);
     });
   });
+}
+
+class _GuestOff extends GuestMode {
+  @override
+  bool build() => false;
 }
