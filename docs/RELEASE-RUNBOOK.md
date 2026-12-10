@@ -10,7 +10,7 @@ Do these in order. Nothing here has been run yet: the code has only been tested 
 - `SENTRY_DSN`: a build setting (`--dart-define=SENTRY_DSN=...`). Empty turns reporting off.
 - `CHECKOUT_REDIRECT_HOSTS`: hosts allowed as the hosted-card return page. Defaults to `app.cleerpayments.com,cleerpayments.com`.
 - `SUPPORT_LLM_MODEL_ID` (default `anthropic.claude-opus-5-5`) and `SUPPORT_LLM_REGION` (default: the stack's region). AVA has no API key: it uses the function's AWS role, so enable the model in Bedrock model access in that account first.
-- `AZURE_SPEECH_REGION` (for example `westeurope`) and optionally `AVA_VOICE_NAME` (default `en-NG-EzinneNeural`): Ava's own voice. Empty keeps the phone's voice.
+- `AZURE_SPEECH_REGION` (the region of your Speech resource, all lower case, for example `northeurope` or `eastus`; Azure may close a region to new customers, so use whichever one the resource was created in) and optionally `AVA_VOICE_NAME` (default `en-NG-EzinneNeural`): Ava's own voice. Empty keeps the phone's voice.
 - Leave `LOCK_CLIENT_ACCESS` unset and `MIN_APP_BUILD` at `0` until step 4.
 
 **Secrets**
