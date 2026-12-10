@@ -100,9 +100,12 @@ void main() {
       expect(find.text('All time'), findsWidgets);
       expect(find.textContaining(RegExp('6 transactions', caseSensitive: false)), findsOneWidget);
       // Admin-Overview: the board's words, and when the figures were read.
-      for (final t in ['Paid volume', 'New users', 'Waiting on the team', 'Names or selfies that need a person']) {
+      for (final t in ['Paid volume', 'New users']) {
         expect(find.text(t), findsWidgets, reason: t);
       }
+      // The queue sits further down on a phone.
+      await tester.scrollUntilVisible(find.text('Names or selfies that need a person'), 300, scrollable: find.byType(Scrollable).last);
+      expect(find.text('Waiting on the team'), findsOneWidget);
       expect(find.byKey(const Key('overview-updated')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
