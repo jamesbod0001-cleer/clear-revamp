@@ -7,6 +7,8 @@ import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/abroad/seller_check_screen.dart';
 import 'package:cleer/ui/agreements/create_agreement/models/agreement_type.dart';
+import 'package:cleer/ui/cancel/cancel_widgets.dart' show openPayIntoEscrow;
+import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_view_model.dart' show foreignCardExtra;
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/common/flow_page.dart';
 import 'package:cleer/ui/core/format/naira.dart';
@@ -606,5 +608,87 @@ class AbroadDealLinks extends StatelessWidget {
       tile(const Key('abroad-link-customs'), PhosphorIconsDuotone.stamp, tr.xtraTrackAtCustoms, () => AbroadCustomsScreen(agreementId: agreementId)),
       tile(const Key('abroad-link-protect'), PhosphorIconsDuotone.shieldCheck, tr.xtraProtectTitle, () => const AbroadProtectScreen()),
     ]);
+  }
+}
+
+// ---------------- Abroad-4-Total ----------------
+
+/// The full price for a deal shipped abroad, before paying: the item, the carrier price the seller added, the payment
+/// fee, what a card from outside Nigeria adds, and the dates. Every figure comes from the deal's own breakdown and the
+/// rules (CleerRules), the same as the pay step charges. Opened from the buyer's "check the total" card.
+class AbroadTotalScreen extends ConsumerWidget {
+  const AbroadTotalScreen({super.key, required this.agreementId});
+  final String agreementId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final loaded = ref.watch(agreementDetailsProvider(agreementId));
+    final a = loaded.value;
+    if (a == null) {
+      return FlowPage(title: tr.abroadTotalTitle, children: [
+        if (loaded.isLoading) const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(color: AppColors.brandDeep))),
+        if (loaded.hasError) KitBanner(tone: KitTone.bad, text: failureText(loaded.error!), action: tr.tryAgain, onAction: () => ref.invalidate(agreementDetailsProvider(agreementId))),
+      ]);
+    }
+    final b = a.breakdown;
+    final d = a.deliveryChoiceSummary ?? const <String, dynamic>{};
+    final courier = '${d['courier'] ?? tr.courier}';
+    final place = (a.deliveryArea ?? '').trim().isEmpty ? tr.xtraAbroadTitle : a.deliveryArea!.trim();
+    final seller = (a.recipientName ?? a.recipient?.fullName ?? '').trim().split(' ').first;
+    final eta = (d['etaHours'] as num?)?.toDouble();
+    final days = eta == null ? CleerRules.internationalDeliveryDays : (eta / 24).ceil();
+    final extra = foreignCardExtra(b.buyerTotal);
+    final total = ((b.buyerTotal + extra) * 100).round() / 100;
+    final payable = a.status == AgreementStatus.awaitingFunding;
+    final row = (String label, String? sub, double amount, {bool strong = false, Key? key}) => Padding(
+          key: key,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: context.typo.bodyMedium.copyWith(fontWeight: strong ? FontWeight.w700 : FontWeight.w600, color: AppColors.grey1000)),
+                if (sub != null) Text(sub, style: context.typo.bodySmall.copyWith(height: 1.35, color: AppColors.grey700)),
+              ]),
+            ),
+            const Gap(12),
+            Text(naira(amount), style: context.typo.bodyMedium.copyWith(fontWeight: strong ? FontWeight.w700 : FontWeight.w600, color: AppColors.grey1000)),
+          ]),
+        );
+    return FlowPage(
+      title: tr.abroadTotalTitle,
+      listenText: '${tr.abroadTotalTitle}. ${tr.abroadTotalYouPay} ${naira(total)}. ${tr.abroadTotalDuty}',
+      primaryKey: const Key('abroad-total-pay'),
+      primaryLabel: payable ? tr.abroadTotalPay(naira(total)) : null,
+      onPrimary: payable ? () => openPayIntoEscrow(context, a) : null,
+      secondaryLabel: tr.abroadTotalAsk,
+      onSecondary: () => AgreementChatRoute(id: agreementId).push(context),
+      children: [
+        Text(d['enteredBySeller'] == true && seller.isNotEmpty ? tr.abroadTotalIntroSeller(seller, courier, place) : tr.abroadTotalIntro(courier, place),
+            style: context.typo.bodyMedium.copyWith(height: 1.45, color: AppColors.grey800)),
+        const Gap(12),
+        KitCard(
+          key: const Key('abroad-total-rows'),
+          child: Column(children: [
+            row(a.description, tr.abroadTotalItemSub, b.item),
+            if (b.delivery > 0) row(tr.abroadTotalShipping(courier), eta == null ? tr.abroadTotalShippingSub(place) : tr.abroadTotalShippingDays(place, days), b.delivery),
+            if (b.buyerFee > 0) row(tr.abroadTotalFee, tr.abroadTotalFeeSub, b.buyerFee),
+            if (extra > 0) row(tr.abroadTotalForeignCard, tr.abroadTotalForeignCardSub, extra, key: const Key('abroad-total-foreign')),
+            const Divider(height: 16, color: AppColors.surfaceSoft),
+            row(tr.abroadTotalYouPay, tr.abroadTotalYouPaySub, total, strong: true, key: const Key('abroad-total-pay-row')),
+            Align(alignment: Alignment.centerLeft, child: Text(tr.abroadTotalNigerianCard(naira(b.buyerTotal)), style: context.typo.bodySmall.copyWith(color: AppColors.grey600))),
+          ]),
+        ),
+        const Gap(10),
+        KitNote(icon: PhosphorIconsDuotone.info, text: tr.abroadTotalDuty),
+        const Gap(14),
+        FlowLabel(tr.abroadTotalDates),
+        KitCard(
+          child: Column(children: [
+            FlowRow(tr.abroadTotalExpected, tr.abroadTotalExpectedValue(days)),
+            FlowRow(tr.abroadTotalCheck, tr.abroadTotalCheckValue(CleerRules.internationalInspection.inHours)),
+          ]),
+        ),
+      ],
+    );
   }
 }

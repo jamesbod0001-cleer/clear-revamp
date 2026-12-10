@@ -13,6 +13,7 @@ import 'package:cleer_api/cleer_api.dart' show deliveryRepositoryProvider;
 import 'package:cleer/domain/providers/trust/trust_history_provider.dart';
 import 'package:cleer/routing/routes.dart' show DisputeRoute;
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadTotalScreen;
 import 'package:cleer/ui/payment_orchestrator/widgets/payment_orchestrator_view.dart';
 import 'package:cleer/ui/support/widgets/ava_button.dart' show pushOverAppActions;
 import 'package:cleer_core/cleer_core.dart';
@@ -100,6 +101,10 @@ class AgreementCancelSection extends ConsumerWidget {
       if (o.isBuyer && agreement.hasDeliveryAddress && agreement.deliveryChoice == null && (o.status == 'AWAITING_FUNDING' || (o.status == 'AWAITING_RECIPIENT' && o.acceptedAt != null)))
         _Card(tone: _Tone.info, icon: Icons.hourglass_top, title: tr.waitSellerDelivery, body: tr.waitSellerDeliveryBody,
           secondary: (tr.bdaChange, () { setBuyerDeliveryAddress(context, ref, agreement); })),
+      // Abroad-4-Total: a parcel going abroad gets the full price on its own page (shipping, fees, a foreign card, dates).
+      if (o.status == 'AWAITING_FUNDING' && o.isBuyer && o.acceptedAt != null && agreement.shippedAbroad && agreement.deliveryChoiceSummary != null && agreement.id != null)
+        _Card(tone: _Tone.info, icon: Icons.public, title: tr.abroadTotalTitle, body: tr.abroadTotalEntry,
+          primary: (tr.abroadTotalOpen, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AbroadTotalScreen(agreementId: agreement.id!))))),
       if (o.status == 'AWAITING_FUNDING' && o.isBuyer && o.acceptedAt != null && !agreement.needsDeliveryAddress && !(agreement.hasDeliveryAddress && agreement.deliveryChoice == null))
         // The seller set the delivery price: the buyer sees the whole sum and agrees by paying, or declines it (no
         // cost), which sends delivery back to the seller to choose again.

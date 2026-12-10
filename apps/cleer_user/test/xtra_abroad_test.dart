@@ -1,6 +1,11 @@
 import 'package:cleer/domain/policies/abroad_address.dart';
 import 'package:cleer/domain/policies/abroad_tracking.dart';
+import 'dart:async';
+
+import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_view_model.dart' show foreignCardExtra;
 import 'package:cleer/domain/providers/guest/sample_xtra.dart';
 import 'package:cleer/ui/abroad/abroad_screens.dart';
 import 'package:cleer/ui/abroad/seller_check_screen.dart';
@@ -19,6 +24,13 @@ class _GuestOn extends GuestMode {
 }
 
 final _guest = [guestModeProvider.overrideWith(_GuestOn.new)];
+
+class _Details extends AgreementDetails {
+  _Details(this.value);
+  final Agreement value;
+  @override
+  FutureOr<Agreement> build(String agreementId) => value;
+}
 
 /// Where the abroad screens send people, drawn as plain markers.
 final _routes = [
@@ -249,5 +261,28 @@ void main() {
       expect(find.text('Trust 35 · At risk'), findsOneWidget);
       expect(find.text('Payouts go only to their own name'), findsNothing);
     });
+  });
+
+  testWidgets('Abroad-4-Total: the full price from the deal itself, with a foreign card, duty and dates', (tester) async {
+    const a = Agreement(
+      id: 'ab1', shortCode: 'ABRD-0001', amount: 518000, deliveryFee: 68000, currency: 'NGN', disbursementType: DisbursementType.oneTime,
+      category: AgreementCategory.physicalGoods, description: 'iPhone 13, 128 GB, Midnight', initiatorRole: InitiatorRole.sender,
+      status: AgreementStatus.awaitingFunding, goodsDestination: 'shippedAbroad', deliveryArea: 'London', recipientName: 'Adaeze Okafor',
+      deliveryChoiceSummary: {'kind': 'COURIER', 'courier': 'DHL Express', 'etaHours': 96, 'enteredBySeller': true, 'fee': 68000},
+      participants: ['buyer', 'seller'], senderId: 'buyer', recipientId: 'seller');
+    await pumpScreen(tester, const AbroadTotalScreen(agreementId: 'ab1'), size: const Size(390, 1400), overrides: [agreementDetailsProvider('ab1').overrideWith(() => _Details(a))]);
+    await settle(tester);
+    final b = a.breakdown;
+    final total = ((b.buyerTotal + foreignCardExtra(b.buyerTotal)) * 100).round() / 100;
+    expect(find.text(tr.abroadTotalIntroSeller('Adaeze', 'DHL Express', 'London')), findsOneWidget);
+    expect(find.text(naira(450000)), findsOneWidget, reason: 'the item, without shipping');
+    expect(find.text(naira(68000)), findsOneWidget);
+    expect(find.byKey(const Key('abroad-total-foreign')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('abroad-total-pay-row')), matching: find.text(naira(total))), findsOneWidget);
+    expect(find.text(tr.abroadTotalNigerianCard(naira(b.buyerTotal))), findsOneWidget);
+    expect(find.text(tr.abroadTotalDuty), findsOneWidget);
+    expect(find.text(tr.abroadTotalCheckValue(CleerRules.internationalInspection.inHours)), findsOneWidget);
+    expect(find.text(tr.abroadTotalPay(naira(total))), findsOneWidget);
+    await snap(tester, 'abroad-total');
   });
 }
