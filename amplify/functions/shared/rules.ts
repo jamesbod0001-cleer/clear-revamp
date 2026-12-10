@@ -123,6 +123,15 @@ export const RULES = {
   // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
   trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
   walletEnabled: false,
+  // Pay without an account (shared/guest-session.ts, guest-risk.ts), owner 9 Dec 2026: Nigeria is treated as high risk,
+  // so every check fails closed. Codes only to these countries' numbers; no code for a number whose SIM changed within
+  // simSwapHours, or that is reported (reportsBlockAt or more) or restricted. Without ID a guest may pay up to
+  // perDeal a deal and perDay / perMonth in all, and at most dealsPerDay deals; above that they make an account and
+  // verify their ID.
+  // CBN's tiered KYC: a guest is held to Tier 1, so their BVN is checked (and must be registered to the same number)
+  // and the limits sit inside the lowest published Tier 1 figure (₦30,000 a day). idTriesPerDay: BVN lookups a
+  // number may make in a day, so nobody can try BVNs one after another.
+  guestPay: { countries: ['+234'], simSwapHours: 168, reportsBlockAt: 1, perDeal: 30_000, perDay: 30_000, perMonth: 100_000, dealsPerDay: 3, idTriesPerDay: 3 },
   // Two pricing proposals, built but switched OFF (9 Dec 2026): the owner turns one on here and in cleer_rules.dart.
   // Fee-2-Checkout: a buyer's first `deals` deals carry no Cleer fee (Cleer absorbs the payment fee), at most
   //   `maxFeePerDeal` naira of fee each, so one large deal can't take the offer far. Shared/proposals.ts.

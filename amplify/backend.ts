@@ -79,7 +79,8 @@ const backend = defineBackend({
 });
 
 if (process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID) {
-  for (const fn of [backend.verifyIdentity, backend.verifyBusiness, backend.riderGateway]) {
+  // publicLookup: a guest's BVN check before paying without an account (shared/guest-identity.ts).
+  for (const fn of [backend.verifyIdentity, backend.verifyBusiness, backend.riderGateway, backend.publicLookup]) {
     const lambda = fn.resources.lambda as LambdaFn;
     const id = process.env.DOJAH_SECRET_ID;
     const credential = id.startsWith('arn:')
