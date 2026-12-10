@@ -9,7 +9,8 @@ import { hearSpeech, previewSpeech } from '../shared/speech';
 import { avaQuestions, splitSpokenSearch, spokenAnswer, VOICE_EXPECT } from '../shared/voice-search';
 import { runEmailSignup, cleanupEmailSignup } from './email-signup-adapter';
 import { callerIp } from '../shared/email-signup';
-import { checkGuestCode, confirmGuestId, startGuestCode } from '../shared/guest-session';
+import { checkGuestCode, confirmGuestId, guestCheckoutOn, guestSession, startGuestCode } from '../shared/guest-session';
+import { createGuestDeal, startGuestCheckout } from '../shared/guest-deal';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { withinRateLimit } from '../shared/rate-limit';
 import { retainerPeriod } from '../shared/retainer-period';
@@ -144,6 +145,16 @@ export const handler = async (event: any): Promise<string | undefined> => {
     // Pay without an account (shared/guest-session.ts): off until GUEST_CHECKOUT_ENABLED is 'true'.
     case 'guestCodeStart': return JSON.stringify(await startGuestCode(p.phone, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null, { client }));
     case 'guestCodeCheck': return JSON.stringify(await checkGuestCode(p.phone, p.code));
+    // Paying needs a session whose BVN check passed (guest-session.ts guestSessionPhone).
+    case 'guestCreateDeal':
+    case 'guestCheckout': {
+      if (!guestCheckoutOn()) fail('NOT_AVAILABLE', 'Paying without an account isn’t open yet.');
+      const s = guestSession(p.session);
+      if (!s || s.tier !== 'BVN') fail('SESSION_ENDED', 'Your session has ended. Confirm your number again.');
+      return JSON.stringify(kind === 'guestCreateDeal'
+        ? await createGuestDeal(client, s!.phone, s!.firstName, p, { secret: process.env.HANDOVER_CODE_KEY ?? '' })
+        : await startGuestCheckout(client, s!.phone, p));
+    }
     case 'guestIdCheck': return JSON.stringify(await confirmGuestId(p.session, p.bvn, { client, provider: await getIdentityProvider(), pepper: process.env.NIN_PEPPER ?? '' }));
     case 'linkOtpStart': return JSON.stringify(await startLinkOtp(client, p.shortCode, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null));
     case 'listingQuestions': return JSON.stringify(await publicQuestions(client, p.listingId));

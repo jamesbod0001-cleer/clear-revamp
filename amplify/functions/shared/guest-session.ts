@@ -63,9 +63,9 @@ export async function startGuestCode(rawPhone: unknown, ip: string | null, opts:
 export type GuestTier = 'PHONE' | 'BVN';
 
 /** Signs a guest session for this number. */
-export function signGuestSession(phone: string, now = Date.now(), secret = process.env.GUEST_SESSION_KEY, tier: GuestTier = 'PHONE') {
+export function signGuestSession(phone: string, now = Date.now(), secret = process.env.GUEST_SESSION_KEY, tier: GuestTier = 'PHONE', firstName?: string) {
   if (!secret) fail('UNAVAILABLE', 'Paying without an account isn’t available right now.');
-  const body = b64(JSON.stringify({ p: phone, t: tier, exp: Math.floor(now / 1000) + GUEST.sessionSec }));
+  const body = b64(JSON.stringify({ p: phone, t: tier, ...(firstName ? { n: firstName.slice(0, 40) } : {}), exp: Math.floor(now / 1000) + GUEST.sessionSec }));
   return `${body}.${createHmac('sha256', secret!).update(`guest-session:${body}`).digest('base64url')}`;
 }
 
@@ -75,7 +75,7 @@ export function guestSessionPhone(token: unknown, now = Date.now(), secret = pro
   return s && (need === 'PHONE' || s.tier === 'BVN') ? s.phone : null;
 }
 
-export function guestSession(token: unknown, now = Date.now(), secret = process.env.GUEST_SESSION_KEY): { phone: string; tier: GuestTier } | null {
+export function guestSession(token: unknown, now = Date.now(), secret = process.env.GUEST_SESSION_KEY): { phone: string; tier: GuestTier; firstName: string } | null {
   if (!secret || typeof token !== 'string' || token.length > 600) return null;
   const [body, sig] = token.split('.');
   if (!body || !sig) return null;
@@ -83,9 +83,9 @@ export function guestSession(token: unknown, now = Date.now(), secret = process.
   const got = Buffer.from(sig, 'base64url');
   if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
   try {
-    const { p, t, exp } = JSON.parse(Buffer.from(body, 'base64url').toString());
+    const { p, t, n, exp } = JSON.parse(Buffer.from(body, 'base64url').toString());
     const tier: GuestTier = t === 'BVN' ? 'BVN' : 'PHONE';
-    return typeof p === 'string' && canonicalPhone(p) === p && Number(exp) * 1000 > now ? { phone: p, tier } : null;
+    return typeof p === 'string' && canonicalPhone(p) === p && Number(exp) * 1000 > now ? { phone: p, tier, firstName: typeof n === 'string' ? n : '' } : null;
   } catch { return null; }
 }
 
@@ -118,5 +118,5 @@ export async function confirmGuestId(token: unknown, bvn: unknown, deps: GuestId
   const s = guestSession(token, now, deps.secret);
   if (!s) fail('SESSION_ENDED', 'Your code has expired. Send a new one.');
   const { firstName } = await verifyGuestBvn(deps.client, s!.phone, bvn, deps);
-  return { session: signGuestSession(s!.phone, now, deps.secret, 'BVN'), firstName, number: maskedNumber(s!.phone) };
+  return { session: signGuestSession(s!.phone, now, deps.secret, 'BVN', firstName), firstName, number: maskedNumber(s!.phone) };
 }
