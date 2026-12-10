@@ -54,7 +54,7 @@ class DataApi extends AdminApi {
         },
         'inEscrow': 0,
         'openDisputes': 0,
-        'kycQueue': 0,
+        'kycQueue': 14,
         'openExceptions': 0,
         'highExceptions': 0,
       };
