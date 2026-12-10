@@ -15668,5 +15668,104 @@
         "type": "String"
       }
     }
-  }
+  },
+  "abroadTotalTitle": "The full price",
+  "abroadTotalIntroSeller": "{seller} added a {courier} price for {place}. Nothing is charged until you tap Pay.",
+  "@abroadTotalIntroSeller": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      },
+      "courier": {
+        "type": "String"
+      },
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "abroadTotalIntro": "The {courier} price for {place} is in. Nothing is charged until you tap Pay.",
+  "@abroadTotalIntro": {
+    "placeholders": {
+      "courier": {
+        "type": "String"
+      },
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "abroadTotalItemSub": "Price agreed with the seller",
+  "abroadTotalShipping": "Shipping · {courier}",
+  "@abroadTotalShipping": {
+    "placeholders": {
+      "courier": {
+        "type": "String"
+      }
+    }
+  },
+  "abroadTotalShippingSub": "Lagos → {place}",
+  "@abroadTotalShippingSub": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "abroadTotalShippingDays": "Lagos → {place} · about {days} days",
+  "@abroadTotalShippingDays": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "abroadTotalFee": "Payment fee",
+  "abroadTotalFeeSub": "Taking your payment and holding it safely",
+  "abroadTotalForeignCard": "Card from outside Nigeria",
+  "abroadTotalForeignCardSub": "Foreign cards cost more to take",
+  "abroadTotalYouPay": "You pay",
+  "abroadTotalYouPaySub": "With a card from outside Nigeria. Your bank shows the amount in your currency before you approve.",
+  "abroadTotalNigerianCard": "With a Nigerian card or a transfer: {amount}",
+  "@abroadTotalNigerianCard": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "abroadTotalDuty": "Import duty and taxes abroad are not included; the receiver pays them on arrival. A return, if needed, is paid by whoever is at fault.",
+  "abroadTotalDates": "Dates",
+  "abroadTotalExpected": "Expected with you",
+  "abroadTotalExpectedValue": "In about {days} days from sending",
+  "@abroadTotalExpectedValue": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "abroadTotalCheck": "You then have",
+  "abroadTotalCheckValue": "{hours} hours to check it",
+  "@abroadTotalCheckValue": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "abroadTotalPay": "Pay {amount} · held safely",
+  "@abroadTotalPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "abroadTotalAsk": "Ask about the shipping price",
+  "abroadTotalOpen": "See the full price",
+  "abroadTotalEntry": "Shipping abroad, fees and dates in one place, before you pay."
 }
