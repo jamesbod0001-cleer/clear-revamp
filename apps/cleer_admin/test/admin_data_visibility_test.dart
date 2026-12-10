@@ -99,9 +99,20 @@ void main() {
       expect(api.calls.firstWhere((c) => c['view'] == 'overview')['days'], 0);
       expect(find.text('All time'), findsWidgets);
       expect(find.textContaining(RegExp('6 transactions', caseSensitive: false)), findsOneWidget);
+      // Admin-Overview: the board's words, and when the figures were read.
+      for (final t in ['Paid volume', 'New users', 'Waiting on the team', 'Names or selfies that need a person']) {
+        expect(find.text(t), findsWidgets, reason: t);
+      }
+      expect(find.byKey(const Key('overview-updated')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
+
+  test('revenue as a share of paid volume, or nothing when nothing was paid', () {
+    expect(revenueShare(2860000, 142900000), '2% of paid volume');
+    expect(revenueShare(150, 10000), '1.5% of paid volume');
+    expect(revenueShare(0, 0), isNull);
+  });
   testWidgets(
     'transactions show total and clear an empty search without overflowing on a phone',
     (tester) async {
