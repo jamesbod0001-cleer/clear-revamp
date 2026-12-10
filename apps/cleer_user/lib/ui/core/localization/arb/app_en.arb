@@ -15880,5 +15880,32 @@
   "buyFakeAlertReported": "Reported. A person at Cleer will look at it. Keep the item until this deal shows “Paid · held safely”.",
   "buySilentProofDoor": "Proof: the buyer’s code was accepted at the door",
   "buySilentProofMeetup": "Proof: the buyer’s code was accepted at the handover",
-  "buySilentProofCourier": "Proof: the courier’s delivery record"
+  "buySilentProofCourier": "Proof: the courier’s delivery record",
+  "buyLineRiderBuyer": "{amount} stays held until your code is accepted and you’ve checked it.",
+  "@buyLineRiderBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineRiderSeller": "{amount} stays held until {name}’s code is accepted and they’ve checked it.",
+  "@buyLineRiderSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesSameTimeline": "{name} sees the same timeline. Neither of you sees the rider’s bank details or ID.",
+  "@buySeesSameTimeline": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

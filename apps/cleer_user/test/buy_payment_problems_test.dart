@@ -64,6 +64,19 @@ void main() {
       expect(dealMoneyCopy(_deal(AgreementStatus.cancelled), isBuyer: true).line, tr.buyLineEndedUnpaid);
     });
 
+    testWidgets('RWA-Everyone: while a rider carries it, the money waits for the buyer’s code; both see the same steps', (tester) async {
+      await pumpScreen(tester, const SizedBox());
+      const rider = Shipment(id: 's', agreementId: 'b1', method: DeliveryMethod.rider, status: ShipmentStatus.outForDelivery, kind: DeliveryKind.rider);
+      final buyer = dealMoneyCopy(_deal(AgreementStatus.inProgress), isBuyer: true, shipment: rider);
+      expect(buyer.at, MoneyAt.cleer);
+      expect(buyer.line, tr.buyLineRiderBuyer(naira(450000)));
+      expect(buyer.mirror, tr.buySeesSameTimeline('Adaeze'));
+      expect(dealMoneyCopy(_deal(AgreementStatus.inProgress), isBuyer: false, shipment: rider).line, tr.buyLineRiderSeller(naira(450000), 'Guest'));
+      // A courier on the way keeps its own line.
+      const courier = Shipment(id: 's', agreementId: 'b1', method: DeliveryMethod.courier, status: ShipmentStatus.inTransit, kind: DeliveryKind.courierBooked);
+      expect(dealMoneyCopy(_deal(AgreementStatus.inProgress), isBuyer: true, shipment: courier).line, tr.buyLineTravelBuyer(naira(450000)));
+    });
+
     testWidgets('Edge-Cancel-Asked and Edge-Cancel-Check: the money stays held while a cancel waits', (tester) async {
       await pumpScreen(tester, const SizedBox());
       final now = DateTime(2026, 12, 8, 20, 15), by = DateTime(2026, 12, 9, 14, 15); // 18 hours to reply

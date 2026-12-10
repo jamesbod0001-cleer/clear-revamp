@@ -191,7 +191,10 @@ export async function riderLinkAction(client: any, link: any, input: any, apply:
   if (s.riderDeclinedAt && input.action !== 'get') fail('NOT_ACTIVE');
   if (input.action === 'accept') {
     if (s.status !== 'BOOKED') fail('INVALID_STEP');
-    if (!s.riderAcceptedAt) await client.models.Shipment.update({ id: s.id, riderAcceptedAt: new Date().toISOString() });
+    if (!s.riderAcceptedAt) {
+      await client.models.Shipment.update({ id: s.id, riderAcceptedAt: new Date().toISOString() });
+      await appendDeliveryEvent(client, s, { type: 'RIDER_ACCEPTED', source, actorId: `RIDER:${s.riderPhone}` });
+    }
     return { ok: true, message: 'Job accepted. Head to pickup.' };
   }
   // "Not for me": a rider who hasn't accepted can pass the job on. The seller is told to choose another rider, and this
@@ -208,6 +211,7 @@ export async function riderLinkAction(client: any, link: any, input: any, apply:
     if (s.status !== 'BOOKED' || !s.riderAcceptedAt) fail('INVALID_STEP');
     if (!s.riderArrivedPickupAt) {
       await client.models.Shipment.update({ id: s.id, riderArrivedPickupAt: new Date().toISOString() });
+      await appendDeliveryEvent(client, s, { type: 'RIDER_AT_PICKUP', source, actorId: `RIDER:${s.riderPhone}` });
       await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Rider arrived for pickup', 'Your rider is here. Open the delivery in Cleer and show them your 4-digit pickup code: they type it on their phone to confirm pickup.', s.agreementId);
     }
     return { ok: true, message: 'Seller has been told you have arrived.' };
@@ -218,7 +222,16 @@ export async function riderLinkAction(client: any, link: any, input: any, apply:
     if (!s.riderFeeAgreementId) fail('NO_RIDER_PAYMENT');
     const fee = await acceptRiderFeeOnly(client, s);
     // One button in the design: accepting the fee is accepting the job.
-    if (!s.riderAcceptedAt) await client.models.Shipment.update({ id: s.id, riderAcceptedAt: new Date().toISOString() });
+    if (!s.riderAcceptedAt) {
+      await client.models.Shipment.update({ id: s.id, riderAcceptedAt: new Date().toISOString() });
+      await appendDeliveryEvent(client, s, { type: 'RIDER_ACCEPTED', source, actorId: `RIDER:${s.riderPhone}` });
+    }
+    // Paid in already (from money Cleer holds): the timeline says so now. A fee still to be paid in is marked when it
+    // is, in bookFundedRiderShipment.
+    if (fee.status === 'FUNDED') {
+      if (s.status === 'CREATED') await bookFundedRiderShipment(client, s);
+      else await appendDeliveryEvent(client, s, { type: 'RIDER_FEE_SECURED', source: 'SYSTEM', note: 'Held by Cleer until the parcel is delivered' });
+    }
     return { ok: true, message: fee.status === 'AWAITING_FUNDING' ? 'Fee accepted. Waiting for it to be paid. Don’t pick up yet.' : 'Job accepted. Your fee is secured. Head to pickup.' };
   }
   if (input.action === 'banks' || input.action === 'payee' || input.action === 'bankName') {

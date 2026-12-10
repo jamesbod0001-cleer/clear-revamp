@@ -350,7 +350,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Both-3-Seller | 3 · On its way (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Del-2-Track | Delivery (buyer) | In code | `delivery/widgets/delivery_screen.dart` |
 | Out-Courier | Courier’s own tracking page | In code | `delivery/widgets/delivery_edge_screens.dart` |
-| RWA-Everyone | What buyer and seller see meanwhile | Partly in code | — |
+| RWA-Everyone | What buyer and seller see meanwhile | In code | `amplify/functions/shared/rider-web.ts` (timeline steps), `delivery/widgets/delivery_screen.dart` (ProofTimeline), `deal_money_strip.dart` |
 | Path-Rider | Delivery · rider | In code | `delivery/widgets/delivery_screen.dart` |
 | Path-Bus | Delivery · bus park | Partly in code | `delivery/widgets/delivery_screen.dart` |
 | Path-Meetup | Delivery · meetup | In code | `delivery/widgets/delivery_screen.dart` |
@@ -510,24 +510,24 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
-| Rider-Texts | Texts the rider gets | Partly in code | `amplify/functions/shared/rider-texts.ts` |
+| Rider-Texts | Texts the rider gets | In code | `amplify/functions/shared/rider-texts.ts` |
 | Rider-Intro | Rider · how it works | In code | `amplify/functions/shared/rider-web.ts` |
-| Rider-Job | Rider · new job | Partly in code | `amplify/functions/shared/rider-web.ts` |
+| Rider-Job | Rider · new job | In code | `amplify/functions/shared/rider-web.ts` |
 | Rider-Wait | Rider · wait for the fee | In code | `amplify/functions/shared/rider-web.ts` |
-| Rider-Pickup | Rider · go to pickup | Partly in code | — |
-| Rider-Code | Rider · pickup code | Partly in code | `amplify/functions/shared/rider-web.ts` |
-| Rider-Deliver | Rider · delivering | Partly in code | `amplify/functions/shared/rider-web.ts` |
+| Rider-Pickup | Rider · go to pickup | In code | — |
+| Rider-Code | Rider · pickup code | In code | `amplify/functions/shared/rider-web.ts` |
+| Rider-Deliver | Rider · delivering | In code | `amplify/functions/shared/rider-web.ts` |
 | Rider-Door | Rider · get the buyer’s code | In code | `amplify/functions/shared/rider-web.ts` |
-| Rider-Paid | Rider · delivered, get paid | Partly in code | — |
-| Rider-Bank | Rider · add bank to get paid | Partly in code | `amplify/functions/shared/rider-web.ts` |
+| Rider-Paid | Rider · delivered, get paid | In code | — |
+| Rider-Bank | Rider · add bank to get paid | In code | `amplify/functions/shared/rider-web.ts` |
 | Rider-Problem | Rider · couldn’t deliver | In code | `amplify/functions/shared/rider-web.ts` |
-| Rider-USSD | Rider · basic phone (USSD and call) | Partly in code | — |
-| RWA-Language | Rider on WhatsApp · language | Partly in code | `amplify/functions/shared/wa-bot/rider-chat.ts` |
-| RWA-Job | Rider on WhatsApp · job and fee | Partly in code | — |
-| RWA-Pickup | Rider on WhatsApp · pickup code | Partly in code | — |
-| RWA-Door | Rider on WhatsApp · buyer’s code | Partly in code | — |
-| RWA-Paid | Rider on WhatsApp · paid, next job | Partly in code | — |
-| RWA-Problem | Rider on WhatsApp · couldn’t deliver | Partly in code | `amplify/functions/shared/wa-bot/rider-chat.ts` |
+| Rider-USSD | Rider · basic phone (USSD and call) | In code | — |
+| RWA-Language | Rider on WhatsApp · language | In code | `amplify/functions/shared/wa-bot/rider-chat.ts` |
+| RWA-Job | Rider on WhatsApp · job and fee | In code | — |
+| RWA-Pickup | Rider on WhatsApp · pickup code | In code | — |
+| RWA-Door | Rider on WhatsApp · buyer’s code | In code | — |
+| RWA-Paid | Rider on WhatsApp · paid, next job | In code | — |
+| RWA-Problem | Rider on WhatsApp · couldn’t deliver | In code | `amplify/functions/shared/wa-bot/rider-chat.ts` |
 
 ### 7 · Cleer on WhatsApp
 
@@ -612,3 +612,18 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - **Guard-6-Paused** says "We’ll let you know" where the board says "We’ll text you": the result comes as an alert in Cleer.
   - **Guard-2-Proof** has no "Code in frame ✓": Cleer doesn't read the code in the photo, so it can't claim it.
 - *Left out because they are samples, not product text*: the sample chat messages on Scam-Fake-Staff and Scam-Off-Platform, the sample dispute on Dispute-2-Review, "[your domain]" links and "Lagos phone hub" on Guard-4 and Guard-5, and Guard-8's note to the risk team.
+
+## Rider boards, checked against the code (10 Dec 2026)
+
+- *Built here (RWA-Everyone)*:
+  - The buyer's and seller's delivery timeline now shows each rider step and who recorded it: "Rider accepted the job", "Rider’s fee secured" (Cleer), "Rider arrived at pickup", "Parcel collected · Seller’s 4-digit code accepted", "At the buyer’s gate", "Delivered with the buyer’s code".
+  - The first three are new delivery events (`RIDER_ACCEPTED`, `RIDER_FEE_SECURED`, `RIDER_AT_PICKUP`), recorded once each and kept in the proof chain.
+  - Steps that used to show their raw names ("AT_DOOR", "NOT_DELIVERED", "RETURNED", "NO_SHOW", meetup changes) now have names.
+  - While a rider carries the parcel, the money strip says the money waits for the buyer's code, and that neither side sees the rider's bank details or ID.
+- *Already built*. The audit missed these because the text is split across lines or uses WhatsApp's bold markers:
+  - the rider page's "Delivered. Add your bank to receive your fee";
+  - WhatsApp's "✅ *Delivered. Thank you.*";
+  - the USSD menu, which re-opens at the job's current step after a timeout;
+  - Cleer calling the rider with the board's script;
+  - texts in Pidgin when the seller picks it.
+- *Samples, not product text*: the addresses, items and distances on Rider-Job, Rider-Pickup, Rider-Deliver and the RWA boards; the map apps' "Opening…" labels.
