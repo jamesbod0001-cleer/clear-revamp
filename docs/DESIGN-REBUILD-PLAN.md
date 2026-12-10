@@ -28,6 +28,12 @@ The screen (StagedJobScreen: style, measurements, three stages split by `tailorS
 
 Not cash: the board is the seller's view after the buyer checks the item at a rider or meetup handover and gives the code. Owner decision, 10 Dec 2026: built with Cleer's existing release rule, not the board's "payout started at once". Every release waits `RULES.release.coolOffMs` (2 hours) before the payout is sent, and the buyer can report a problem until `reportCutoffMs` (10 minutes) before then, so a report never comes after the money has left. The card (DoorReleaseCard, on the seller's deal page) says: code accepted at 9:53; the amount is held for the 2-hour check, then sent at 11:53; until 11:43 the buyer can still report a problem; what the buyer sees; View receipt. Once paid: "on its way to your bank". The board's bank name and last four digits are left out: the deal page doesn't hold the payout account.
 
+## The full price before you pay, from abroad (Abroad-4-Total) · built 10 Dec 2026
+
+AbroadTotalScreen opens from the buyer's card ("See the full price") on a parcel going abroad, once the seller has priced the carrier. Every figure comes from the deal's own breakdown and the rules, so the page and the pay step agree: the item, the carrier price, the payment fee, the extra for a card from outside Nigeria (`internationalCardRate` minus the normal fee, as the pay step charges), the total, and the total with a Nigerian card or a transfer. Then the duty note, the expected time (the carrier's estimate, else `internationalDeliveryDays`), the 72 hours to check it, Pay, and "Ask about the shipping price".
+
+Differences from the board: Cleer's service fee is 0 (`cleerServiceRate`), so the 2% is called the payment fee; the foreign card line uses the configured rate; "View the DHL quote" and "Seller sends it by" are left out (no quote file or send-by date is stored).
+
 ## Deposit · customer didn't come (Dep-7) · built 10 Dec 2026
 
 - *When*: a paid deposit order whose collection time (Lagos) is `collectionLateAfterMs` (2 hours) past, and the balance not yet asked for. Without a collection time nobody is chased.
@@ -398,7 +404,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Addr-AE | Address · United Arab Emirates | Partly in code | `delivery/widgets/delivery_address_form.dart` |
 | Addr-GH | Address · Ghana | Partly in code | `delivery/widgets/delivery_address_form.dart` |
 | Addr-DE | Address · Germany | Partly in code | `delivery/widgets/delivery_address_form.dart` |
-| Abroad-4-Total | Abroad · the full price before you pay | New | — |
+| Abroad-4-Total | Abroad · the full price before you pay | In code | `abroad/abroad_screens.dart` (AbroadTotalScreen) |
 | Abroad-5-Proof | Abroad · packing proof | Partly in code | `abroad/abroad_screens.dart` |
 | Abroad-6-Track | Abroad · tracking, both time zones | Partly in code | `abroad/abroad_screens.dart` |
 | Out-DHL | DHL’s own tracking page (abroad) | In code | `abroad/abroad_screens.dart` |
