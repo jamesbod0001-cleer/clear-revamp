@@ -42,6 +42,14 @@ void main() {
     expect(find.text('How to get back to Excellent'), findsOneWidget);
     expect(find.text('Excellent · 80–100'), findsOneWidget);
     expect(find.text('At risk · 0–39'), findsOneWidget);
+    // Trust-Colours: what each band means, as the board says it and as the rules behind it do.
+    for (final t in [
+      'Top of search. Higher limits. Buyers see a green seal.',
+      'New, or recovering. Smaller deals while you build history.',
+      'Recent lost disputes or cancellations. Cleer checks your pay codes first, and buyers see a warning before they pay you.',
+    ]) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
     expect(find.text('Ask for a review'), findsOneWidget);
   });
 
