@@ -8,6 +8,7 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_view_model.dart' show foreignCardExtra;
 import 'package:cleer/domain/providers/guest/sample_xtra.dart';
 import 'package:cleer/domain/providers/guest/sample_buy.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/abroad/abroad_screens.dart';
 import 'package:cleer/ui/abroad/seller_check_screen.dart';
 import 'package:cleer/ui/core/format/naira.dart';
@@ -323,7 +324,8 @@ void main() {
     for (final abroad in [true, false]) {
       final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.awaitingFunding, goodsDestination: abroad ? 'shippedAbroad' : null);
       await tester.pumpWidget(const SizedBox.shrink());
-      await pumpScreen(tester, Scaffold(body: Consumer(builder: (context, ref, _) => TextButton(onPressed: () => setBuyerDeliveryAddress(context, ref, deal), child: const Text('open')))), size: const Size(390, 1400));
+      await pumpScreen(tester, Scaffold(body: Consumer(builder: (context, ref, _) => TextButton(onPressed: () => setBuyerDeliveryAddress(context, ref, deal), child: const Text('open')))),
+          size: const Size(390, 1400), overrides: [userProfileProvider.overrideWith(_Buyer.new)]);
       await tester.tap(find.text('open'));
       await settle(tester);
       expect(find.text(tr.abroadAddrOnlyAfterPay), abroad ? findsOneWidget : findsNothing);
@@ -339,4 +341,10 @@ void main() {
     expect(find.text('The buyer follows it on the carrier’s own tracking page.'), findsOneWidget, reason: 'Cleer only checks the number’s format, so it never claims to check it with the carrier');
     expect(find.text(tr.sdcPaid4Title(72)), findsOneWidget);
   });
+}
+
+/// A signed-in buyer for screens that read the profile.
+class _Buyer extends UserProfile {
+  @override
+  Future<User?> build() async => const User(id: 'guest', identityId: 'guest', phoneNumber: '+447700900123', firstName: 'Tunde', lastName: 'Adeyemi', flutterwaveCustomerId: '');
 }
