@@ -79,7 +79,7 @@ test('Alerts-Map: the owner is told once, by name of the phone, when the account
   const { alerts, store, cognito, client } = await locked();
   assert.deepEqual(alerts, [['ngozi', 'Tecno Spark']]);
   // Asking again while locked doesn't alert again.
-  await guardBankChange(client, 'ngozi', NEW_PHONE, { cognito, store, source: ON, now: NOW + 60_000, alert: async () => { alerts.push('again'); } });
+  await guardBankChange(client, 'ngozi', NEW_PHONE, { cognito, store, source: ON, now: NOW + 60_000, alert: async () => { alerts.push(['again']); } });
   assert.equal(alerts.length, 1);
   const { heading, body } = lockAlertText({ deviceName: 'Tecno Spark' });
   assert.equal(heading, 'We locked your account to keep it safe');
