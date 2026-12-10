@@ -138,6 +138,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('staffAccept:o1')));
     await settle(tester);
     expect(shop.calls.where((c) => c.$1 == 'staffAcceptOrder').single.$2, {'asStoreId': 'shop', 'agreementId': 'o1'});
+    expect(find.text('Order accepted'), findsOneWidget);
+    // Let the "Order accepted" note go, so it doesn't sit over the chat's send button.
+    ScaffoldMessenger.of(tester.element(find.byType(StaffShopScreen))).removeCurrentSnackBar();
+    await settle(tester);
     await tester.tap(find.byKey(const ValueKey('staffChat:o1')));
     await settle(tester);
     expect(find.text('Is it still available?'), findsOneWidget);
