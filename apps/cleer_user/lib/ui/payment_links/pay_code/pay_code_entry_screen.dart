@@ -11,6 +11,7 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -54,6 +55,7 @@ class PayCodeEntryScreen extends HookConsumerWidget {
       return null;
     }, const []);
 
+    final chat = ref.watch(paymentConfigurationProvider).value?['whatsAppChat'] as String?;
     final l = found.value;
     final s = l?.seller;
     return FlowPage(
@@ -117,6 +119,15 @@ class PayCodeEntryScreen extends HookConsumerWidget {
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const QrScanScreen())),
           child: GuardCheckRow(title: tr.sellCodeScanTitle, subtitle: tr.sellCodeScanSub, tone: KitTone.info, icon: PhosphorIconsBold.qrCode),
         ),
+        // PayBtn-5: send the code to Cleer on WhatsApp and get the same page back (only while Cleer answers there).
+        if (chat != null) ...[
+          const Gap(10),
+          KitCard(
+            key: const Key('pay-code-whatsapp'),
+            onTap: () => launchUrl(Uri.https('wa.me', '/$chat', {'text': normal.isEmpty ? '' : normal}), mode: LaunchMode.externalApplication),
+            child: GuardCheckRow(title: tr.sellCodeWhatsAppTitle, subtitle: tr.sellCodeWhatsAppSub, tone: KitTone.info, icon: PhosphorIconsBold.whatsappLogo),
+          ),
+        ],
       ],
     );
   }

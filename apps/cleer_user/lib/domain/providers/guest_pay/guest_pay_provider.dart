@@ -21,8 +21,20 @@ class GuestPayApi {
     return (session: '${j['session']}', firstName: '${j['firstName'] ?? ''}', number: '${j['number'] ?? ''}');
   }
 
-  Future<({String id, String shortCode, double total})> createDeal(String session, {required String linkId, required Map<String, dynamic> address, required String channel}) async {
-    final j = (await _run('guestCreateDeal', {'session': session, 'linkId': linkId, 'address': address, 'delivery': 'COLLECT', 'channel': channel})) as Map;
+  /// Rider prices to the guest's address for this link: the courier, how long and the price, each with a token only
+  /// this guest can commit.
+  Future<List<GuestRider>> quote(String session, {required String linkId, required Map<String, dynamic> address}) async {
+    final j = (await _run('guestQuote', {'session': session, 'linkId': linkId, 'dropoff': address})) as Map;
+    return [
+      for (final q in (j['quotes'] as List? ?? const []))
+        (name: '${(q as Map)['providerName'] ?? q['provider'] ?? ''}', etaHours: (q['etaHours'] as num?)?.toInt(), price: (q['price'] as num).toDouble(), token: '${q['quoteToken']}'),
+    ];
+  }
+
+  /// [quoteToken] null: the guest collects it.
+  Future<({String id, String shortCode, double total})> createDeal(String session, {required String linkId, required Map<String, dynamic> address, required String channel, String? quoteToken}) async {
+    final j = (await _run('guestCreateDeal', {'session': session, 'linkId': linkId, 'address': address, 'channel': channel,
+      if (quoteToken == null) 'delivery': 'COLLECT' else 'quoteToken': quoteToken})) as Map;
     return (id: '${j['id']}', shortCode: '${j['shortCode']}', total: (j['total'] as num).toDouble());
   }
 
@@ -37,6 +49,8 @@ class GuestPayApi {
 
   Future<void> notMe(String shortCode, String key) => _run('guestNotMe', {'shortCode': shortCode, 'key': key});
 }
+
+typedef GuestRider = ({String name, int? etaHours, double price, String token});
 
 final guestPayApiProvider = Provider<GuestPayApi>((ref) => GuestPayApi((kind, params) => runPublic(ref.watch(growthRepositoryProvider), kind, params)));
 

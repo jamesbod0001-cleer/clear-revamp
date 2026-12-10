@@ -26,10 +26,11 @@ String guestReturnUrl() => '${AppConfig.publicBaseUrl}/pay';
 
 bool guestPayAllowed(PaymentLink l) => CleerRules.guestPayOn && l.amount != null && !l.monthlyRetainer && l.active;
 
-enum _Step { form, code, bvn }
+enum _Step { form, code, bvn, delivery }
 
-/// PayBtn-6-Checkout: one page to order and pay without an account. Number and address, collect it, the total with
-/// the Cleer fee, then the texted code and the BVN check (CBN Tier 1), then Flutterwave's page.
+/// PayBtn-6-Checkout: one page to order and pay without an account. Number and address, then the texted code and the
+/// BVN check (CBN Tier 1), then delivery (a rider price to that address, or collect it) and the total with the Cleer
+/// fee, then Flutterwave's page.
 class GuestCheckoutScreen extends HookConsumerWidget {
   const GuestCheckoutScreen({super.key, required this.link, this.channel = LinkChannel.link});
   final PaymentLink link;
@@ -48,7 +49,10 @@ class GuestCheckoutScreen extends HookConsumerWidget {
     final phone = useState<String?>(null);
     final place = useState<Map<String, dynamic>?>(null);
     final session = useState<String?>(null);
-    final breakdown = PaymentBreakdown.of(item: link.amount ?? 0);
+    final paySession = useState<({String session, String firstName, String number})?>(null);
+    final riders = useState<List<GuestRider>>([]);
+    final rider = useState<GuestRider?>(null);
+    final breakdown = PaymentBreakdown.of(item: link.amount ?? 0, delivery: rider.value?.price ?? 0);
     final api = ref.read(guestPayApiProvider);
     void toast(String m) => ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -81,9 +85,22 @@ class GuestCheckoutScreen extends HookConsumerWidget {
           step.value = _Step.bvn;
         });
 
-    Future<void> pay() => run(() async {
+    Future<void> confirmId() => run(() async {
           final ok = await api.confirmBvn(session.value!, bvn.text.trim());
-          final deal = await api.createDeal(ok.session, linkId: link.id, address: place.value!, channel: channel.name);
+          paySession.value = ok;
+          if (link.deliveryEnabled) {
+            try {
+              riders.value = await api.quote(ok.session, linkId: link.id, address: place.value!);
+            } catch (_) {
+              riders.value = [];
+            }
+          }
+          step.value = _Step.delivery;
+        });
+
+    Future<void> pay() => run(() async {
+          final ok = paySession.value!;
+          final deal = await api.createDeal(ok.session, linkId: link.id, address: place.value!, channel: channel.name, quoteToken: rider.value?.token);
           final started = await api.checkout(ok.session, agreementId: deal.id, redirectUrl: guestReturnUrl(), expectedTotal: deal.total);
           await launchUrl(Uri.parse(started.page), mode: LaunchMode.externalApplication);
           if (!context.mounted) return;
@@ -93,9 +110,10 @@ class GuestCheckoutScreen extends HookConsumerWidget {
         });
 
     final (label, action) = switch (step.value) {
-      _Step.form => (tr.guestPay(naira(breakdown.buyerTotal)), start),
+      _Step.form => (tr.guestContinue, start),
       _Step.code => (tr.guestContinue, code.text.trim().length == 6 ? confirmCode : null),
-      _Step.bvn => (tr.guestPay(naira(breakdown.buyerTotal)), bvn.text.trim().length == 11 ? pay : null),
+      _Step.bvn => (tr.guestContinue, bvn.text.trim().length == 11 ? confirmId : null),
+      _Step.delivery => (tr.guestPay(naira(breakdown.buyerTotal)), pay),
     };
     return FlowPage(
       title: tr.guestPayWithout,
@@ -116,20 +134,6 @@ class GuestCheckoutScreen extends HookConsumerWidget {
           Text(tr.guestWhereSub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
           const Gap(8),
           DeliveryAddressForm(key: form),
-          const Gap(14),
-          FlowLabel(tr.guestDeliveryTitle),
-          KitCard(
-            key: const Key('guest-collect'),
-            borderColor: AppColors.brandDeep,
-            child: Row(children: [
-              const PhosphorIcon(PhosphorIconsFill.radioButton, size: 20, color: AppColors.brandDeep),
-              const Gap(10),
-              Expanded(child: Text(tr.guestCollect, style: context.typo.labelLarge.copyWith(color: AppColors.grey1000))),
-              Text(naira(0), style: context.typo.labelLarge.copyWith(color: AppColors.grey1000)),
-            ]),
-          ),
-          const Gap(6),
-          Text(tr.guestCourierLater, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
         ],
         if (step.value == _Step.code) ...[
           FlowLabel(tr.guestCodeTitle(sentTo.value)),
@@ -155,8 +159,21 @@ class GuestCheckoutScreen extends HookConsumerWidget {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
         ],
+        if (step.value == _Step.delivery) ...[
+          FlowLabel(tr.guestDeliveryTitle),
+          for (final r in riders.value) ...[
+            _Choice(key: Key('guest-rider-${r.token.hashCode}'), on: rider.value == r, title: r.etaHours == null ? r.name : tr.guestRiderEta(r.name, r.etaHours!), price: naira(r.price), onTap: () => rider.value = r),
+            const Gap(8),
+          ],
+          _Choice(key: const Key('guest-collect'), on: rider.value == null, title: tr.guestCollect, price: naira(0), onTap: () => rider.value = null),
+          if (link.deliveryEnabled && riders.value.isEmpty) ...[
+            const Gap(6),
+            Text(tr.guestNoRiders, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+          ],
+        ],
         const Gap(14),
         FlowRow(link.title, naira(breakdown.item)),
+        if (rider.value != null) FlowRow(tr.delivery, naira(breakdown.delivery)),
         FlowRow(tr.buyForeignFee, naira(breakdown.buyerFee)),
         FlowRow(tr.guestYouPay, naira(breakdown.buyerTotal), strong: true),
         const Gap(10),
@@ -303,4 +320,22 @@ class GuestOrderScreen extends HookConsumerWidget {
       ],
     );
   }
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice({super.key, required this.on, required this.title, required this.price, required this.onTap});
+  final bool on;
+  final String title, price;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => KitCard(
+        borderColor: on ? AppColors.brandDeep : null,
+        onTap: onTap,
+        child: Row(children: [
+          PhosphorIcon(on ? PhosphorIconsFill.radioButton : PhosphorIconsRegular.circle, size: 20, color: on ? AppColors.brandDeep : AppColors.grey600),
+          const Gap(10),
+          Expanded(child: Text(title, style: context.typo.labelLarge.copyWith(color: AppColors.grey1000))),
+          Text(price, style: context.typo.labelLarge.copyWith(color: AppColors.grey1000)),
+        ]),
+      );
 }

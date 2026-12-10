@@ -15293,7 +15293,6 @@
   "guestWhereSub": "We text you the tracking link. Your delivery code is on it.",
   "guestDeliveryTitle": "2 · Delivery",
   "guestCollect": "I’ll collect it myself",
-  "guestCourierLater": "Rider delivery for orders without an account is coming. Make an account to choose a rider now.",
   "guestYouPay": "You pay",
   "guestHeldNote": "Your money is held by Cleer, not sent to the seller, until you confirm you got it.",
   "guestPay": "Pay {amount}",
@@ -15390,5 +15389,19 @@
   "guestNotMeSub": "If you didn’t make this order, tell us. We stop it and keep the money safe.",
   "guestNotMeConfirm": "Stop this order? Cleer holds the money and a person checks it. If it was paid, it goes back only to the card or account that paid.",
   "guestNotMeDone": "Thank you. The order is stopped and a person at Cleer will check it.",
-  "guestOrderLinkBad": "This tracking link isn’t valid. Use the link in your latest text from Cleer."
+  "guestOrderLinkBad": "This tracking link isn’t valid. Use the link in your latest text from Cleer.",
+  "guestRiderEta": "{name} · about {hours} hours",
+  "@guestRiderEta": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "guestNoRiders": "No rider price to this address right now. You can collect it yourself.",
+  "sellCodeWhatsAppTitle": "Or send the code to Cleer on WhatsApp",
+  "sellCodeWhatsAppSub": "We reply with the same page"
 }

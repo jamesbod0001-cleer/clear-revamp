@@ -223,6 +223,10 @@ for (const caller of [backend.whatsappWebhook, backend.growthAction]) {
   (caller.resources.lambda as LambdaFn).addEnvironment('WHATSAPP_ASSISTANT_FUNCTION', backend.whatsappAssistant.resources.lambda.functionName);
   backend.whatsappAssistant.resources.lambda.grantInvoke(caller.resources.lambda);
 }
+// Pay without an account (shared/guest-quote.ts): public-lookup asks the delivery service for a rider price as the
+// guest's own buyer record, after the guest's BVN check.
+(backend.publicLookup.resources.lambda as LambdaFn).addEnvironment('DELIVERY_ACTION_FUNCTION', backend.deliveryAction.resources.lambda.functionName);
+backend.deliveryAction.resources.lambda.grantInvoke(backend.publicLookup.resources.lambda);
 // The assistant creates deals through the app's own createAgreement, as the linked customer.
 (backend.whatsappAssistant.resources.lambda as LambdaFn).addEnvironment('CLIENT_WRITE_FUNCTION', backend.clientWrite.resources.lambda.functionName);
 // Riders in WhatsApp chat: the assistant asks the rider gateway (same rules as the rider page) and sends its bank link.

@@ -26,6 +26,8 @@ GuestPayApi _fake(_Calls c, {bool badLink = false}) => GuestPayApi((kind, params
           return {'description': 'Wireless headphones', 'amount': 25000, 'step': 'PAID', 'number': '0803 ••• 4567'};
         case 'guestNotMe':
           return {'stopped': true, 'paid': true};
+        case 'guestQuote':
+          return {'quotes': [{'providerName': 'Kwik', 'etaHours': 4, 'price': 2000, 'quoteToken': 'tok'}]};
       }
       return {};
     });
@@ -45,12 +47,17 @@ void main() {
     await pumpScreen(tester, const GuestCheckoutScreen(link: _link), size: _tall);
     expect(find.text('1 · Where should it go?'), findsOneWidget);
     expect(find.text('We text you the tracking link. Your delivery code is on it.'), findsOneWidget);
-    expect(find.text('2 · Delivery'), findsOneWidget);
-    expect(find.text('I’ll collect it myself'), findsOneWidget);
     expect(find.text('₦25,500'), findsOneWidget, reason: 'item plus the 2% fee');
     expect(find.text('Your money is held by Cleer, not sent to the seller, until you confirm you got it.'), findsOneWidget);
     expect(find.text('Without an account you can pay up to ₦30,000 a day.'), findsOneWidget);
-    expect(find.text('Pay ₦25,500'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget, reason: 'the number is confirmed before anything is paid');
+  });
+
+  test('rider prices are read with the token only this guest can commit', () async {
+    final riders = await _fake(_Calls()).quote('s', linkId: 'l1', address: const {'state': 'Lagos'});
+    expect(riders.single.name, 'Kwik');
+    expect(riders.single.price, 2000);
+    expect(riders.single.token, 'tok');
   });
 
   testWidgets('PayBtn-7: paid and held, what happens now, the texted number, track and create account', (tester) async {
