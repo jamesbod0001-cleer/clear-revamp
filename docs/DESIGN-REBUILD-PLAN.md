@@ -574,8 +574,8 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Notifications | Notifications | In code | `profile/manage_notifications/widgets/manage_notifications_screen.dart` |
 | Edge-Language | Language and read aloud | Partly in code | `profile/language_settings_screen.dart` |
 | Data-Privacy | Data and privacy | Partly in code | — |
-| Legal-Terms | Terms of Service | New | — |
-| Legal-Privacy | Privacy Policy | New | — |
+| Legal-Terms | Terms of Service | In code (wording from counsel to come) | `ui/policies/policy_screens.dart` (LegalDocScreen), `cleer_core/data/policies.dart` (legalTexts) |
+| Legal-Privacy | Privacy Policy | In code (wording from counsel to come) | `ui/policies/policy_screens.dart` (LegalDocScreen), `cleer_core/data/policies.dart` (legalTexts) |
 | Support | Support chat (Ava) | In code | `support/widgets/support_chat_screen.dart` |
 | Account-Close | Close account | In code | `profile/close_account/exit_survey_sheet.dart` |
 | Edge-Offline | Offline: what still works | In code | `core/widgets/offline_money.dart` |

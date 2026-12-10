@@ -15769,5 +15769,39 @@
   "abroadTotalOpen": "See the full price",
   "abroadTotalEntry": "Shipping abroad, fees and dates in one place, before you pay.",
   "activityOpenAccountLock": "See what happened",
-  "activityLockLifted": "Your account isn’t locked any more."
+  "activityLockLifted": "Your account isn’t locked any more.",
+  "legalTermsTitle": "Terms of Service",
+  "legalPrivacyTitle": "Privacy Policy",
+  "legalPlaceholderNote": "Final legal text to follow. The summary below only repeats what the app already does.",
+  "legalInShort": "In short",
+  "legalTextToFollow": "Final wording to follow",
+  "legalLastUpdated": "Last updated: {date}",
+  "@legalLastUpdated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "legalReadPlainGuide": "Read the plain-English guide",
+  "legalTermsShort1": "Money a buyer pays is held until they confirm, or their check time ends.",
+  "legalTermsShort2": "Fees are shown before you pay.",
+  "legalTermsShort3": "A person decides disputes, using evidence from both sides.",
+  "legalTermsShort4": "You can close your account once your deals are finished.",
+  "legalTerms1": "1. Your account",
+  "legalTerms2": "2. Deals and holding money",
+  "legalTerms3": "3. Fees",
+  "legalTerms4": "4. Delivery and checking",
+  "legalTerms5": "5. Disputes and refunds",
+  "legalTerms6": "6. Closing your account",
+  "legalPrivacyShort1": "We use your phone number, and your NIN or BVN check, to confirm who you are.",
+  "legalPrivacyShort2": "Your bank details are used only to pay you.",
+  "legalPrivacyShort3": "The other person sees your name and trust score. A seller sees your address only after you pay.",
+  "legalPrivacyShort4": "You can ask for a copy of your data, or close your account.",
+  "legalPrivacy1": "1. What we collect",
+  "legalPrivacy2": "2. Why we use it",
+  "legalPrivacy3": "3. Who we share it with",
+  "legalPrivacy4": "4. How long we keep it",
+  "legalPrivacy5": "5. Your choices",
+  "legalPrivacy6": "6. How to contact us"
 }
