@@ -99,3 +99,21 @@ const policies = <String, PolicyDoc>{
     PolicySection('What you should do', body: 'Never share your password, SMS codes or handover code with anyone, including people claiming to be Cleer. Cleer staff will never ask for them.'),
   ]),
 };
+
+/// The lawyer's final wording for the Terms of Service and Privacy Policy pages (boards Legal-Terms, Legal-Privacy).
+/// One entry per numbered section, in the page's order (six each). Empty until counsel signs it off: until
+/// then each page shows a notice, the plain "In short" summary of what the app already does, and the
+/// section headings with "Final wording to follow".
+class LegalText {
+  const LegalText({this.sections = const [], this.updated});
+  final List<String> sections;
+  final String? updated;
+  bool get isFinal => sections.isNotEmpty && updated != null;
+}
+
+const legalSectionCount = 6;
+
+const legalTexts = <String, LegalText>{
+  'tos': LegalText(),
+  'privacy': LegalText(),
+};
