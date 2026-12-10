@@ -15403,5 +15403,99 @@
   },
   "guestNoRiders": "No rider price to this address right now. You can collect it yourself.",
   "sellCodeWhatsAppTitle": "Or send the code to Cleer on WhatsApp",
-  "sellCodeWhatsAppSub": "We reply with the same page"
+  "sellCodeWhatsAppSub": "We reply with the same page",
+  "teamTitle": "My team",
+  "teamOwnerYou": "{name} (you)",
+  "@teamOwnerYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "teamOwnerRole": "Owner · everything",
+  "teamManagerRole": "Manager · products, orders, chat",
+  "teamPackerRole": "Packer · marks orders as sent",
+  "teamInvitedRole": "{role} · invited",
+  "@teamInvitedRole": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "teamWhatEachRole": "What each role can do",
+  "teamPermProducts": "See and edit products",
+  "teamPermSent": "Mark orders as sent",
+  "teamPermChat": "Reply to buyers",
+  "teamPermPayouts": "See payouts and bank",
+  "teamPermMoney": "Release or refund money",
+  "teamWhoManager": "Manager",
+  "teamWhoBoth": "Manager · Packer",
+  "teamWhoOwner": "Owner only",
+  "teamRemoveNote": "Remove someone and they lose access at once. Anything they already did stays as it is.",
+  "teamInviteButton": "Invite a team member",
+  "teamInviteName": "Their name",
+  "teamInvitePhone": "Their phone number",
+  "teamInviteWhat": "What they can do",
+  "teamInviteOrders": "See and accept orders",
+  "teamInviteOrdersSub": "From your shop and payment links",
+  "teamInviteSent": "Mark items as sent",
+  "teamInviteSentSub": "With a packing photo",
+  "teamInviteNote": "Helpers without bank access. They sign in with their own phone number.",
+  "teamInviteSend": "Send invite",
+  "teamInviteAsManager": "They’ll join as a Manager: products, orders and replying to buyers.",
+  "teamInviteAsPacker": "They’ll join as a Packer: marking orders as sent.",
+  "teamInvitePickOne": "Turn on at least one to send the invite.",
+  "teamInviteSentToast": "Invite sent. They accept from Business tools.",
+  "teamFull": "Your team is full ({count} people). Remove someone to invite another.",
+  "@teamFull": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "teamMakeManager": "Make Manager",
+  "teamMakePacker": "Make Packer",
+  "teamRemoveFromTeam": "Remove from team",
+  "staffOrdersTitle": "Orders",
+  "staffOrderAccept": "Accept",
+  "staffOrderAccepted": "Order accepted",
+  "staffOrderMessage": "Message buyer",
+  "staffOrderToAccept": "to accept",
+  "staffOrderOwnerAccepts": "the owner accepts this one",
+  "staffOrderWaitingPay": "waiting for payment",
+  "staffOrderToShip": "to ship",
+  "staffOrderOnWay": "on its way",
+  "staffOrderStatusLine": "#{code} · for {buyer} · {state}",
+  "@staffOrderStatusLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "buyer": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "staffChatTitle": "Chat · {code}",
+  "@staffChatTitle": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "staffChatBuyer": "Buyer",
+  "staffChatShop": "Shop",
+  "staffChatCleer": "Cleer",
+  "staffChatHint": "Reply as the shop",
+  "staffChatNote": "Your replies show your first name and the shop’s name. Never ask a buyer to pay outside Cleer.",
+  "staffChatEmpty": "No messages yet.",
+  "staffChatSend": "Send",
+  "teamWhoPacker": "Packer"
 }

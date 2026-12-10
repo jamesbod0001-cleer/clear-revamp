@@ -122,6 +122,9 @@ test('shipping staff act as the seller on shop orders only; the buyer’s steps 
  assert.ok(await call('get',{},'sam'));
  await assert.rejects(call('buyerConfirm',{},'sam'),/Only the shop owner can do this/,'staff never take the buyer’s steps, and are told so plainly');
  await assert.rejects(call('cancel',{},'sam'),/Only the shop owner can do this/,'or cancel');
+ // Managers mark orders as sent too (Biz-Staff: "Manager · Packer").
  db.seed('StoreStaff',{id:'st',storefrontId:'shop',ownerId:'seller',staffUserId:'sam',role:'LISTINGS',status:'ACTIVE'});
- await assert.rejects(call('get',{},'sam'),/You don’t have access to this as staff/,'products staff have no delivery access');
+ assert.ok(await call('get',{},'sam'),'a Manager can send the order');
+ db.seed('StoreStaff',{id:'st',storefrontId:'shop',ownerId:'seller',staffUserId:'sam',role:'LISTINGS',status:'REMOVED'});
+ await assert.rejects(call('get',{},'sam'),/no longer on this shop’s team/);
 });

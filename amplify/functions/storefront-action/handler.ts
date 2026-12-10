@@ -27,7 +27,7 @@ import { warmLeads, nudgeLead } from '../shared/warm-leads';
 import { boostInfo, boostListing } from '../shared/listing-boost';
 import { draftListingFromVoice } from '../shared/voice-listing';
 import { transcribeSpeech } from '../shared/speech';
-import { STAFF_STORE_ACTIONS, STAFF_ROLE_REFUSAL, activeStaff, formerStaff, shopForStaff, staffList, staffInvite, staffRemove, staffSetRole, staffLeave, myStaffShops, staffRespond, staffOrders } from '../shared/store-staff';
+import { STAFF_STORE_ACTIONS, STAFF_ROLE_REFUSAL, activeStaff, formerStaff, shopForStaff, staffList, staffInvite, staffRemove, staffSetRole, staffLeave, myStaffShops, staffRespond, staffOrders, staffAcceptOrder, staffChat, staffChatSend, type StaffRole } from '../shared/store-staff';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -85,6 +85,7 @@ export const handler = async (event: any) => {
   const action = event.arguments.action as string;
   // Staff act on someone else's shop with asStoreId, limited by role. `owner` is whose shop it is.
   let owner = sub;
+  let staffRole: StaffRole | null = null;
   if (p.asStoreId) {
     const staff = await activeStaff(client, sub, String(p.asStoreId));
     if (!staff) {
@@ -97,6 +98,7 @@ export const handler = async (event: any) => {
     if (shop.status === 'SUSPENDED') fail('SHOP_SUSPENDED', 'Cleer has paused this shop, so its team can’t make changes right now.');
     store = shop as any;
     owner = shop.ownerId;
+    staffRole = staff.role as StaffRole;
   }
   const mustOwnListing = async (id: string) => { const { data: l } = await client.models.Listing.get({ id }); if (!l || l.ownerId !== owner) fail('NOT_FOUND'); return l; };
 
@@ -108,7 +110,11 @@ export const handler = async (event: any) => {
     case 'staffLeave': return JSON.stringify(await staffLeave(client, sub, p));
     case 'myStaffShops': return JSON.stringify(await myStaffShops(client, sub));
     case 'staffRespond': return JSON.stringify(await staffRespond(client, sub, p, now));
-    case 'staffOrders': if (owner === sub) fail('FORBIDDEN'); return JSON.stringify(await staffOrders(client, owner));
+    case 'staffOrders': if (owner === sub || !staffRole) fail('FORBIDDEN'); return JSON.stringify(await staffOrders(client, owner, staffRole!));
+    // Managers only (STAFF_STORE_ACTIONS): accept an order for the owner, and read or answer the buyer's chat.
+    case 'staffAcceptOrder': if (owner === sub) fail('FORBIDDEN'); return JSON.stringify(await staffAcceptOrder(client, owner, sub, store, p));
+    case 'staffChat': if (owner === sub) fail('FORBIDDEN'); return JSON.stringify(await staffChat(client, owner, p));
+    case 'staffChatSend': if (owner === sub) fail('FORBIDDEN'); return JSON.stringify(await staffChatSend(client, owner, sub, store, p, now, withinRateLimit));
     // Products staff see the shop's items and only its public details: never the pickup address, map position or counts.
     case 'staffShop': if (owner === sub || !store) fail('FORBIDDEN'); return JSON.stringify({ store: shopForStaff(store), listings: (await client.models.Listing.listingsByStorefront({ storefrontId: store.id }, { limit: 200 })).data });
     case 'draftListingFromVoice': {

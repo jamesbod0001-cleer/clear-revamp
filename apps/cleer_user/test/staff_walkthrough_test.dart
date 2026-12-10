@@ -53,25 +53,103 @@ Future<void> _confirmDialog(WidgetTester tester, String yes) async {
 }
 
 void main() {
-  testWidgets('the owner moves a staff member to Shipping, and is asked before removing them', (tester) async {
+  testWidgets('the team shows the owner and each role as on the board; the owner changes a role and is asked before removing', (tester) async {
     final shop = _Shop({
-      'staffList': {'staff': [{'id': 'st1', 'name': 'Kemi A', 'role': 'LISTINGS', 'status': 'ACTIVE'}]},
+      'staffList': {
+        'owner': {'name': 'Tunde Adeyemi'},
+        'max': 5,
+        'staff': [
+          {'id': 'st1', 'name': 'Blessing Okoro', 'role': 'LISTINGS', 'status': 'ACTIVE'},
+          {'id': 'st2', 'name': 'Sani Abubakar', 'role': 'SHIPPING', 'status': 'ACTIVE'},
+        ],
+      },
     });
-    await pumpScreen(tester, const RealStaffScreen(), overrides: [storefrontRepositoryProvider.overrideWithValue(shop)]);
+    await pumpScreen(tester, const RealStaffScreen(), size: const Size(390, 1000), overrides: [storefrontRepositoryProvider.overrideWithValue(shop)]);
     await settle(tester);
+    // Biz-Staff: owner first, then each person and what they can do; payouts and money stay with the owner.
+    expect(find.text('My team'), findsOneWidget);
+    expect(find.text('Tunde Adeyemi (you)'), findsOneWidget);
+    expect(find.text('Owner · everything'), findsOneWidget);
+    expect(find.text('Manager · products, orders, chat'), findsOneWidget);
+    expect(find.text('Packer · marks orders as sent'), findsOneWidget);
+    expect(find.text('See payouts and bank'), findsOneWidget);
+    expect(find.text('Owner only'), findsNWidgets(2));
+    expect(find.text('Invite a team member'), findsOneWidget);
     await snap(tester, 'staff-owner-team');
-    await tester.tap(find.text('Move to Shipping'));
+    await tester.tap(find.byKey(const ValueKey('staffRow:st1')));
     await settle(tester);
-    expect(shop.calls.where((c) => c.$1 == 'staffSetRole').single.$2, {'id': 'st1', 'role': 'SHIPPING'});
-    await tester.tap(find.byKey(const ValueKey('staffRemove:st1')));
+    await tester.tap(find.text('Make Packer'));
     await settle(tester);
-    expect(find.text('Remove Kemi A from your team?'), findsOneWidget);
+    expect(shop.calls.where((c) => c.$1 == 'staffSetRole').single.$2, {'id': 'st1', 'role': 'PACKER'});
+    await tester.tap(find.byKey(const ValueKey('staffRow:st1')));
+    await settle(tester);
+    await tester.tap(find.text('Remove from team'));
+    await settle(tester);
+    expect(find.text('Remove Blessing Okoro from your team?'), findsOneWidget);
     expect(shop.calls.any((c) => c.$1 == 'staffRemove'), isFalse, reason: 'nothing happens until the owner confirms');
     await _confirmDialog(tester, 'Remove');
     expect(shop.calls.where((c) => c.$1 == 'staffRemove').single.$2, {'id': 'st1'});
   });
 
-  testWidgets('products staff remove an item for the shop and can leave the team', (tester) async {
+  testWidgets('the invite takes a name and number; the switches choose Manager or Packer; there is no bank switch', (tester) async {
+    final shop = _Shop({});
+    await pumpScreen(tester, const StaffInviteScreen(), size: const Size(390, 1000), overrides: [storefrontRepositoryProvider.overrideWithValue(shop)]);
+    await settle(tester);
+    expect(find.text('See and accept orders'), findsOneWidget);
+    expect(find.text('Mark items as sent'), findsOneWidget);
+    expect(find.textContaining('payouts'), findsNothing, reason: 'payouts and bank details are the owner’s only');
+    expect(find.text('Helpers without bank access. They sign in with their own phone number.'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('inviteName')), 'Blessing');
+    await tester.enterText(find.byKey(const ValueKey('invitePhone')), '0803 555 0142');
+    await settle(tester);
+    expect(find.textContaining('join as a Manager'), findsOneWidget);
+    await snap(tester, 'staff-invite');
+    // Orders off: a Packer. Both off: nothing to send.
+    await tester.tap(find.byKey(const ValueKey('inviteOrders')));
+    await settle(tester);
+    expect(find.textContaining('join as a Packer'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('inviteSent')));
+    await settle(tester);
+    expect(find.text('Turn on at least one to send the invite.'), findsOneWidget);
+    await tester.tap(find.text('Send invite'));
+    await settle(tester);
+    expect(shop.calls.any((c) => c.$1 == 'staffInvite'), isFalse);
+    await tester.tap(find.byKey(const ValueKey('inviteSent')));
+    await settle(tester);
+    await tester.tap(find.text('Send invite'));
+    await settle(tester);
+    expect(shop.calls.where((c) => c.$1 == 'staffInvite').single.$2, {'name': 'Blessing', 'phone': '08035550142', 'role': 'PACKER'});
+  });
+
+  testWidgets('a Manager accepts an order and answers the buyer as the shop', (tester) async {
+    final shop = _Shop({
+      'staffShop': {'store': {'id': 'shop', 'name': 'Tunde Gadgets'}, 'listings': []},
+      'myListingQuestions': {'questions': []},
+      'staffOrders': {'orders': [
+        {'id': 'o1', 'code': 'AAAA-BBBB', 'item': 'iPhone 13', 'buyer': 'Tolu', 'status': 'AWAITING_RECIPIENT', 'shipped': false, 'canAccept': true, 'canChat': true},
+      ]},
+      'staffChat': {'code': 'AAAA-BBBB', 'messages': [{'id': 'm1', 'from': 'BUYER', 'body': 'Is it still available?'}]},
+    });
+    const me = (id: 'st1', storefrontId: 'shop', shopName: 'Tunde Gadgets', role: 'LISTINGS', status: 'ACTIVE');
+    await pumpScreen(tester, const StaffShopScreen(shop: me), size: const Size(390, 1400), overrides: [storefrontRepositoryProvider.overrideWithValue(shop)]);
+    await settle(tester);
+    expect(find.text('#AAAA-BBBB · for Tolu · to accept'), findsOneWidget);
+    await snap(tester, 'staff-manager-orders');
+    await tester.tap(find.byKey(const ValueKey('staffAccept:o1')));
+    await settle(tester);
+    expect(shop.calls.where((c) => c.$1 == 'staffAcceptOrder').single.$2, {'asStoreId': 'shop', 'agreementId': 'o1'});
+    await tester.tap(find.byKey(const ValueKey('staffChat:o1')));
+    await settle(tester);
+    expect(find.text('Is it still available?'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('staffChatInput')), 'Yes, ready today');
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('staffChatSend')));
+    await settle(tester);
+    expect(shop.calls.where((c) => c.$1 == 'staffChatSend').single.$2, {'asStoreId': 'shop', 'agreementId': 'o1', 'body': 'Yes, ready today'});
+    await snap(tester, 'staff-manager-chat');
+  });
+
+  testWidgets('a Manager removes an item for the shop and can leave the team', (tester) async {
     final shop = _Shop({
       'staffShop': {
         'store': {'id': 'shop', 'name': 'Tunde Gadgets'},
@@ -94,7 +172,7 @@ void main() {
     expect(shop.calls.where((c) => c.$1 == 'staffLeave').single.$2, {'id': 'st1'});
   });
 
-  testWidgets('shipping staff open an order and the delivery page says which order it is', (tester) async {
+  testWidgets('a Packer opens an order and the delivery page says which order it is', (tester) async {
     final shop = _Shop({
       'staffOrders': {'orders': [{'id': 'o1', 'code': 'AAAA-BBBB', 'item': 'iPhone 13', 'buyer': 'Tolu', 'status': 'FUNDED', 'shipped': false}]},
     });
