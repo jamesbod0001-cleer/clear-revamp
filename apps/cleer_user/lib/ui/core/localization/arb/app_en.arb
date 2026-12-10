@@ -15649,5 +15649,24 @@
       }
     }
   },
-  "doorViewReceipt": "View receipt"
+  "doorViewReceipt": "View receipt",
+  "svcReadyByTitle": "Ready by {day}",
+  "@svcReadyByTitle": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "svcReadyByRemind": "We remind you {days} days before, and tell {name} if you’re late.",
+  "@svcReadyByRemind": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

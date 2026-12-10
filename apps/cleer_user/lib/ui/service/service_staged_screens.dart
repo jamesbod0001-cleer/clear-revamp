@@ -506,9 +506,22 @@ class StagedJobScreen extends HookConsumerWidget {
               ),
           ]),
         ),
+        // Svc-7: the ready date, and what Cleer does about it (shared/job-reminders.ts sends both messages).
         if (d.readyDay != null) ...[
           const Gap(10),
-          KitNote(icon: PhosphorIconsFill.calendarCheck, text: tr.svcReadyByNote(svcDay(d.readyDay!), name)),
+          KitCard(
+            key: const Key('svc-ready-by'),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const KitIconBox(PhosphorIconsFill.calendarCheck, size: 36),
+              const Gap(12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr.svcReadyByTitle(svcDay(d.readyDay!)), style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                  Text(tr.svcReadyByRemind(CleerRules.jobReminderDaysBefore, name), style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
+                ]),
+              ),
+            ]),
+          ),
         ],
         if (asked.value || waiting != null) ...[
           const Gap(10),

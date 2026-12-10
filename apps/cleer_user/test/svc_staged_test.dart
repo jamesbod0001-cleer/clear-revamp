@@ -77,6 +77,9 @@ void main() {
     expect(find.text('Off-shoulder mermaid gown'), findsOneWidget);
     expect(find.text('36'), findsOneWidget);
     expect(find.text(tr.svcStageDoneAsk('Fitting', 'Ngozi')), findsOneWidget);
+    // The board's ready date and what Cleer does about it.
+    expect(find.byKey(const Key('svc-ready-by')), findsOneWidget);
+    expect(find.text(tr.svcReadyByRemind(CleerRules.jobReminderDaysBefore, 'Ngozi')), findsOneWidget);
     await tester.tap(find.byKey(const Key('svc-job-primary')));
     await settle(tester);
     expect(find.byKey(const Key('svc-job-asked')), findsOneWidget);
