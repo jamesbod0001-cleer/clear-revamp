@@ -67,3 +67,16 @@ export async function sendMetaWhatsAppOtp(to: string, code: string,
   }
   return { messageId: result.messages[0].id as string }; // Accepted, not evidence of handset delivery.
 }
+
+/**
+ * An approved template with body parameters in order: the only message WhatsApp allows to someone who hasn't written to
+ * Cleer in the last 24 hours (Svc-9's deal invite). Returns Meta's message id; that is acceptance, not delivery.
+ */
+export async function sendMetaWhatsAppTemplate(to: string, name: string, language: string, params: string[],
+  source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch) {
+  const c = metaWhatsAppConfig(source);
+  if (!/^\+[1-9]\d{7,14}$/.test(to) || !/^[a-z0-9_]{1,512}$/.test(name) || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(language) || params.length > 10) throw new Error('WHATSAPP_REPLY_INVALID');
+  const clean = params.map(p => String(p).replace(/[\n\t]+/g, ' ').replace(/ {4,}/g, '   ').slice(0, 300));
+  return sendMetaMessage(c, { messaging_product: 'whatsapp', recipient_type: 'individual', to: to.slice(1), type: 'template',
+    template: { name, language: { code: language }, components: [{ type: 'body', parameters: clean.map(text => ({ type: 'text', text })) }] } }, request);
+}

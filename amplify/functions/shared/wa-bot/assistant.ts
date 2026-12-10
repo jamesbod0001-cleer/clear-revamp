@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import type { WhatsAppImage, WhatsAppInteractive, WhatsAppOption } from '../termii-whatsapp';
 import { ACTION_TITLES, dealLine, dealSummary, naira, nextActions, RECEIPT_STATUSES, roleOf, STATUS_WORDS, type DealAction } from './deals';
 import type { WaSession, WaStore } from './store';
-import { createStep, startCreate, type CreateDeps, type Step } from './create-flow';
+import { createStep, prompt as createPrompt, startCreate, type CreateDeps, type Step } from './create-flow';
+import { dealFromWords, draftFromVoice, heardMessage, maskedPhone, missing, type VoiceAudio, type VoiceDeps } from './voice-deal';
+import { inviteLine, type InviteChannel } from '../deal-invite';
 import { signupStep, signupWelcome, type SignupDeps } from './signup-flow';
 import { normalizePayCode, validPayCode } from '../pay-code-guard';
 import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-chat';
@@ -14,7 +16,7 @@ const WA = RULES.whatsapp;
 type Row = Record<string, any>;
 /** `image` is a branded card from WHATSAPP_MEDIA_BASE, sent with the text as its caption. */
 export type Outgoing = { text: string; interactive?: WhatsAppInteractive; image?: string };
-export type Incoming = { messageId: string; threadId: string; number: string; name: string; text: string; choiceId?: string };
+export type Incoming = { messageId: string; threadId: string; number: string; name: string; text: string; choiceId?: string; audio?: VoiceAudio };
 
 export interface AssistantDeps {
   store: Pick<WaStore, 'claim' | 'link' | 'linkNumber' | 'newLinkToken' | 'unlinkNumber' | 'session' | 'saveSession' | 'clearSession'> & Partial<Pick<WaStore, 'newPinToken'>>;
@@ -52,6 +54,10 @@ export interface AssistantDeps {
    * and the seller's checkout page sent back. Only an open code answers; anything else gets the same "not found".
    */
   payCode?(code: string): Promise<{ title: string; seller: string; url: string } | null>;
+  /** Svc-9: starting a deal from a voice note (WHATSAPP_VOICE_DEALS_ENABLED). Needs [create] too. */
+  voice?: VoiceDeps;
+  /** Sends a deal made in chat to the other person (shared/deal-invite.ts). Without it, the seller shares the link. */
+  invite?(userId: string, deal: { id: string; shortCode: string }, phone: string, item: string): Promise<InviteChannel>;
   now?: () => number;
 }
 
@@ -168,6 +174,81 @@ export class WhatsAppAssistant {
     if (isRiderTurn(session, choiceId, text)) return true;
     if (linked || choiceId?.startsWith('wa_') || session?.step?.startsWith('s_')) return false;
     return !!currentJob(await this.d.rider!.jobs(number).catch(() => []));
+  }
+
+  /** The invite line goes into the "Deal created" message itself, so that message keeps its branded card (only a reply's last message has one). */
+  private addLine(out: Outgoing[], lines: Outgoing[]) {
+    const last = out.at(-1);
+    if (!lines.length) return;
+    if (last && !last.interactive) last.text = `${last.text}\n\n${lines.map(l => l.text).join('\n')}`; else out.push(...lines);
+  }
+
+  /** After a deal is made in chat: send it to the other person and say how (Svc-9 "✅ Sent to Ngozi"). */
+  private async invited(userId: string, created: { id: string; shortCode: string; phone?: string; customerName?: string; role?: 'seller' | 'buyer' }, item: string): Promise<Outgoing[]> {
+    if (!created.phone) return [];
+    const who = created.customerName ?? maskedPhone(created.phone);
+    // The invite says "Cleer holds your payment", so it only goes to a customer who pays: a buyer's deal is shared by them.
+    if (!this.d.invite || created.role === 'buyer') return this.d.invite ? [{ text: inviteLine('none', who, false).replace(' We couldn’t send it to them.', '') }] : [];
+    const channel = await this.d.invite(userId, created, created.phone, item).catch(() => 'none' as const);
+    return [{ text: inviteLine(channel, who, true) }];
+  }
+
+  /**
+   * Svc-9: a voice note is heard, read into a deal and shown back ("I heard: … Is that right?"). Yes makes the deal
+   * through the create flow (its payout account, if there are several, is asked first); "say it again" waits for another
+   * note; "type it instead" opens the typed flow with what was heard filled in.
+   */
+  private async voiceTurn(m: Incoming, userId: string, session: WaSession | null, choice: string | undefined) {
+    const out: Outgoing[] = [];
+    const now = (this.d.now ?? Date.now)();
+    const deps: CreateDeps = { ...this.d.create!, webBase: this.d.webBase, ownNumber: m.number, now: this.d.now ?? Date.now };
+    const asReply = (r: { text: string; interactive?: WhatsAppInteractive }) => r.interactive ? { text: menuText(r.interactive), interactive: r.interactive } : { text: r.text };
+    const fromCreate = (r: Awaited<ReturnType<typeof createStep>>) => {
+      out.push(...r.replies.map(asReply));
+      const last = r.replies.at(-1)?.interactive;
+      return r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } as WaSession : null;
+    };
+    if (m.audio) {
+      let heard: { text: string; unsure: boolean };
+      try {
+        const file = await this.d.voice!.fetchAudio(m.audio);
+        heard = await this.d.voice!.hear(file.bytes, file.mime, userId);
+      } catch (e: any) {
+        const [code, message] = String(e?.message ?? '').split('|');
+        out.push({ text: message && message.length < 160 ? message : code === 'AUDIO_TOO_LONG' ? 'That voice note is too long. Keep it under a minute.' : 'I couldn’t listen to that voice note. Try again, or type *menu* and start the deal by typing.' });
+        return { out, session, handoff: false };
+      }
+      if (!heard.text) {
+        out.push({ text: 'I couldn’t hear anything in that voice note. Try again somewhere quieter, and say the customer’s name, what it is, the price, the day and their number.' });
+        return { out, session, handoff: false };
+      }
+      const today = new Date(now + 3_600_000).toISOString().slice(0, 10);
+      const fields = await dealFromWords(heard.text, today, this.d.voice!.extract);
+      if (fields.phone === m.number) fields.phone = null;
+      const reply = heardMessage(fields, heard.unsure);
+      out.push(asReply(reply));
+      return { out, session: { step: 'v_confirm', draft: draftFromVoice(fields, now), options: reply.interactive ? optionIds(reply.interactive) : undefined } as WaSession, handoff: false };
+    }
+    const draft = { ...(session?.draft ?? {}) } as any;
+    if (choice === 'wa_v_again') {
+      out.push({ text: 'OK. Send another voice note with the customer’s name, what it is, the price, the day it’s ready and their number.' });
+      return { out, session: { step: 'v_confirm', draft }, handoff: false };
+    }
+    if (choice === 'wa_v_type') {
+      return { out, session: fromCreate(createPrompt(draft.description ? 'c_amount' : 'c_desc', { ...draft, role: 'seller' }, deps)), handoff: false };
+    }
+    // Yes: only with everything a deal needs.
+    if (missing({ customerName: draft.customerName ?? null, description: draft.description ?? null, amount: draft.amount ?? null, readyDate: draft.readyDate ?? null, category: draft.category ?? null, phone: draft.phone ?? null }).length) {
+      out.push({ text: 'Something is still missing. Send another voice note, or tap *Type it instead*.' });
+      return { out, session, handoff: false };
+    }
+    const payouts = await this.d.create!.payouts(userId);
+    if (payouts.length !== 1) return { out, session: fromCreate(createPrompt('c_payout', draft, deps, payouts)), handoff: false };
+    draft.payout = { accountNumber: payouts[0].accountNumber, bankCode: payouts[0].bankCode, bankName: payouts[0].bankName, accountName: payouts[0].accountName };
+    const r = await createStep({ step: 'c_confirm', draft }, '', 'wa_c_create', userId, deps);
+    const next = fromCreate(r);
+    if (r.created) this.addLine(out, await this.invited(userId, r.created, draft.description ?? ''));
+    return { out, session: r.created ? null : next, handoff: false };
   }
 
   /** The assistant could not answer (too many messages, or it failed): queue the chat for staff and say so once. */
@@ -293,6 +374,11 @@ export class WhatsAppAssistant {
     const greeting = !choice && MENU_WORDS.test(text);
     if (greeting) choice = 'wa_menu';
 
+    // Svc-9: a voice note starts a deal; its "Is that right?" buttons answer it.
+    if (this.d.voice && this.d.create && (m.audio || (session?.step === 'v_confirm' && choice?.startsWith('wa_v_')))) {
+      return this.voiceTurn(m, userId, session, choice);
+    }
+
     // Inside "Start a deal": answers and its own options go to the create flow; any other menu choice leaves it.
     const creating = session?.step?.startsWith('c_') && (!choice || choice.startsWith('wa_c_'));
     if ((creating || choice === 'wa_start') && this.d.create) {
@@ -301,7 +387,7 @@ export class WhatsAppAssistant {
       out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
       const last = r.replies.at(-1)?.interactive;
       next = r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null;
-      if (r.created) next = null;
+      if (r.created) { next = null; this.addLine(out, await this.invited(userId, r.created, session?.draft?.description ?? '')); }
       return { out, session: next as WaSession | null, handoff };
     }
 

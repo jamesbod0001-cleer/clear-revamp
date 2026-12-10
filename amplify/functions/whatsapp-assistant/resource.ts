@@ -22,6 +22,11 @@ export const whatsappAssistant = defineFunction({
     WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_CHAT_NUMBER ?? '',
     // Riders working in chat (shared/wa-bot/rider-chat.ts): job, codes, problems and the bank link. Off unless set to true.
     WHATSAPP_RIDER_CHAT_ENABLED: process.env.WHATSAPP_RIDER_CHAT_ENABLED ?? 'false',
+    // Svc-9: deals from voice notes (shared/wa-bot/voice-deal.ts). Off unless set to true.
+    WHATSAPP_VOICE_DEALS_ENABLED: process.env.WHATSAPP_VOICE_DEALS_ENABLED ?? 'false',
+    // The approved template that sends a chat-made deal to its customer (shared/deal-invite.ts). Empty: a text instead.
+    WHATSAPP_DEAL_INVITE_TEMPLATE: process.env.WHATSAPP_DEAL_INVITE_TEMPLATE ?? '',
+    ...(process.env.WHATSAPP_DEAL_INVITE_LANGUAGE ? { WHATSAPP_DEAL_INVITE_LANGUAGE: process.env.WHATSAPP_DEAL_INVITE_LANGUAGE } : {}),
     // SMS, for the code that must come with a first PIN set on the PIN page (texted, so the chat alone can't set it).
     // Sent like the sign-up codes (shared/otp-sms.ts): Termii, then AWS (sns:Publish is granted in backend.ts).
     OTP_DELIVERY: process.env.OTP_DELIVERY || '',

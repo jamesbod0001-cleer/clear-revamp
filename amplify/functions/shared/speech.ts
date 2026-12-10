@@ -1,4 +1,4 @@
-import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
+import { BedrockRuntimeClient, ConverseCommand, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import { withinRateLimit } from './rate-limit';
 
 /**
@@ -94,7 +94,7 @@ export async function hearSpeech(audio: unknown, who: { sub?: string; ip?: strin
     console.warn('SPEECH_FAILED', (e as Error)?.name);
     fail('VOICE_UNAVAILABLE', 'We couldn’t hear that. Try again or type instead.');
   }
-  const [first, second] = heard.map(tidyTranscript);
+  const [first, second] = heard.map(t => tidyTranscript(t));
   if (first && second && sameWords(first, second)) return { text: first, unsure: false };
   // Invented text from noise tends to be a long sentence, while a search is a few words, so the shorter one is the guess.
   const guesses = [first, second].filter(Boolean).sort((a, b) => a.split(' ').length - b.split(' ').length);
@@ -121,11 +121,11 @@ export async function previewSpeech(audio: unknown, who: { sub?: string; ip?: st
 }
 
 /** The transcript as plain text, or '' when the reply is the model talking and not the speaker. */
-function tidyTranscript(text: string): string {
-  // A transcript of a 15-second clip is short, single-line text.
-  if (/\[none\]/i.test(text) || text.length > 400 || /\n\s*\n|\*\*|^#|^\d+\.\s/m.test(text)) return '';
+function tidyTranscript(text: string, max = 400): string {
+  // A transcript of a 15-second clip is short, single-line text; a voice note up to a minute or two.
+  if (/\[none\]/i.test(text) || text.length > max || /\n\s*\n|\*\*|^#|^\d+\.\s/m.test(text)) return '';
   // The model sometimes wraps the words in quotes.
-  return text.replace(/\s+/g, ' ').trim().replace(/^["“'‘]+|["”'’]+$/g, '').slice(0, 400);
+  return text.replace(/\s+/g, ' ').trim().replace(/^["“'‘]+|["”'’]+$/g, '').slice(0, max);
 }
 
 /** True when two transcripts are of the same speech: at least half of all their words are shared. */
@@ -135,4 +135,61 @@ export function sameWords(a: string, b: string): boolean {
   if (!x.size || !y.size) return false;
   const shared = [...x].filter(w => y.has(w)).length;
   return shared / (x.size + y.size - shared) >= 0.5;
+}
+
+// ---------------- WhatsApp voice notes (Svc-9) ----------------
+
+/** A voice note from WhatsApp: Ogg/Opus from a phone, or an audio file someone attached. */
+export const VOICE_NOTE = { maxBytes: 1_000_000, maxChars: 1200, perUserDay: 40, globalPerDay: 3000 } as const;
+type NoteFormat = 'ogg' | 'mp3' | 'm4a' | 'aac' | 'wav';
+type NoteTranscriber = (audio: Buffer, format: NoteFormat, prompt: string) => Promise<string>;
+
+/** The audio format Bedrock should read, from WhatsApp's mime type. Null for one it can't (AMR, video, anything else). */
+export function noteFormat(mime: string | undefined): NoteFormat | null {
+  const m = String(mime ?? '').toLowerCase().split(';')[0].trim();
+  return m === 'audio/ogg' || m === 'audio/opus' ? 'ogg' : m === 'audio/mpeg' || m === 'audio/mp3' ? 'mp3'
+    : m === 'audio/mp4' || m === 'audio/m4a' || m === 'audio/x-m4a' ? 'm4a' : m === 'audio/aac' ? 'aac'
+    : m === 'audio/wav' || m === 'audio/x-wav' ? 'wav' : null;
+}
+
+/**
+ * Voxtral through Bedrock's Converse API, which takes Ogg/Opus as it comes from WhatsApp (no decoding here). If the
+ * model refuses Converse audio, the older call is tried with the same bytes.
+ */
+async function voxtralNote(audio: Buffer, format: NoteFormat, prompt: string): Promise<string> {
+  const modelId = process.env.SPEECH_MODEL_ID || SPEECH.model;
+  try {
+    const r = await bedrock.send(new ConverseCommand({ modelId, inferenceConfig: { maxTokens: 600, temperature: 0 },
+      messages: [{ role: 'user', content: [{ audio: { format, source: { bytes: audio } } } as any, { text: prompt }] }] }));
+    return (r.output?.message?.content ?? []).map((c: any) => c.text ?? '').join('');
+  } catch (e) {
+    if ((e as Error)?.name !== 'ValidationException') throw e;
+    const body = { messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: { data: audio.toString('base64'), format } }, { type: 'text', text: prompt }] }], max_tokens: 600, temperature: 0 };
+    const r = await bedrock.send(new InvokeModelCommand({ modelId, contentType: 'application/json', body: JSON.stringify(body) }));
+    return String(JSON.parse(Buffer.from(r.body).toString('utf8'))?.choices?.[0]?.message?.content ?? '');
+  }
+}
+
+/**
+ * The words in a WhatsApp voice note, from a signed-in Cleer customer. The same two-wording check as the app's mic:
+ * when they disagree, the shorter is returned marked unsure, and the person checks it before anything happens.
+ * Audio is sent for transcription only and is not stored.
+ */
+export async function hearVoiceNote(audio: Buffer, mime: string | undefined, sub: string, transcribe: NoteTranscriber = voxtralNote, limit = withinRateLimit): Promise<{ text: string; unsure: boolean }> {
+  const format = noteFormat(mime);
+  if (!format) fail('INVALID_AUDIO', 'We can only listen to voice notes. Record one in WhatsApp and send it.');
+  if (!audio?.length || audio.length > VOICE_NOTE.maxBytes) fail('INVALID_AUDIO', 'That voice note is too long. Keep it under a minute.');
+  if (!(await limit('voiceNoteUser', sub, VOICE_NOTE.perUserDay, 86_400))) fail('TOO_MANY', 'You’ve sent a lot of voice notes today. Type the details instead.');
+  if (!(await limit('voiceNoteAll', 'all', VOICE_NOTE.globalPerDay, 86_400))) fail('VOICE_UNAVAILABLE', 'Voice notes are busy right now. Type the details instead.');
+  let heard: string[] = [];
+  try {
+    heard = await Promise.all(SPEECH_PROMPTS.map(prompt => transcribe(audio, format!, prompt)));
+  } catch (e) {
+    console.warn('VOICE_NOTE_FAILED', (e as Error)?.name);
+    fail('VOICE_UNAVAILABLE', 'We couldn’t listen to that voice note. Try again, or type the details.');
+  }
+  const [first, second] = heard.map(t => tidyTranscript(t, VOICE_NOTE.maxChars));
+  if (first && second && sameWords(first, second)) return { text: first, unsure: false };
+  const guesses = [first, second].filter(Boolean).sort((a, b) => a.split(' ').length - b.split(' ').length);
+  return { text: guesses[0] ?? '', unsure: !!guesses[0] };
 }
