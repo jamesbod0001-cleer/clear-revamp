@@ -103,9 +103,11 @@ void main() {
       for (final t in ['Paid volume', 'New users']) {
         expect(find.text(t), findsWidgets, reason: t);
       }
-      // The queue sits further down on a phone.
-      await tester.scrollUntilVisible(find.text('Names or selfies that need a person'), 300, scrollable: find.byType(Scrollable).last);
+      // The queue sits further down on a phone: make the phone tall enough to build it.
+      tester.view.physicalSize = const Size(390, 4000);
+      await tester.pumpAndSettle();
       expect(find.text('Waiting on the team'), findsOneWidget);
+      expect(find.text('Names or selfies that need a person'), findsOneWidget);
       expect(find.byKey(const Key('overview-updated')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
