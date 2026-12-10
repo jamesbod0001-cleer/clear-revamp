@@ -122,6 +122,17 @@ export const RULES = {
   returns: { sellerPayMs: 48 * H, priceMarginPercent: 10 },
   // Trust bands, as packages/cleer_core/lib/config/trust_bands.dart. A drop of alertDrop points or into a lower band is alerted.
   trust: { bands: { excellent: 80, good: 60, building: 40 }, alertDrop: 5 },
+  // Cleer on WhatsApp (shared/wa-bot/assistant.ts, design boards WA-Chat-*). brand: the header on every button message;
+  // footer: under every button message. cards: the branded pictures under WHATSAPP_MEDIA_BASE; a card is the picture at
+  // the top of its message, with the words as its caption, so it can never arrive after them. Limits per number:
+  // botMessages per botWindowSec, connectLinksPerHour, payCodesPerHour, staffNudgeEverySec (the "a team member will reply"
+  // note when someone writes while waiting for staff). staffWaitMs: a hand-off nobody picked up, or a team member who
+  // stopped replying, stops keeping the chat quiet after this long. Provider calls wait textTimeoutMs, or mediaTimeoutMs
+  // for a picture (the provider fetches it first).
+  whatsapp: { brand: 'Cleer', footer: 'Cleer · Payment held safely until delivery',
+    cards: { welcome: 'wa-welcome.png', pay: 'wa-pay.png', release: 'wa-release.png', created: 'wa-created.png' },
+    botMessages: 30, botWindowSec: 600, connectLinksPerHour: 3, payCodesPerHour: 20, staffNudgeEverySec: 600, staffWaitMs: 2 * H,
+    textTimeoutMs: 8_000, mediaTimeoutMs: 20_000 },
   walletEnabled: false,
   // Pay without an account (shared/guest-session.ts, guest-risk.ts), owner 9 Dec 2026: Nigeria is treated as high risk,
   // so every check fails closed. Codes only to these countries' numbers; no code for a number whose SIM changed within

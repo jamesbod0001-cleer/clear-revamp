@@ -104,6 +104,8 @@ export class WhatsAppSupportStore {
       const updated = { ...thread, ...(automated ? {} : {
         status: input.resolve && thread.channelRevision === original!.channelRevision ? 'RESOLVED' : 'HUMAN',
         assignedAdminId: input.actor, assignedAdminName: input.name,
+        // When a team member last wrote, so a chat they stopped answering doesn't keep the assistant quiet for ever.
+        staffRepliedAt: now,
       }), channelRevision: thread.channelRevision + 1, updatedAt: now };
       try {
         await this.db.send(new TransactWriteCommand({ TransactItems: [this.put('MESSAGE', next, message), this.put('THREAD', updated, thread)] }));

@@ -6,6 +6,7 @@ import { WhatsAppAssistant, menuText, type AssistantDeps, type Incoming } from '
 import { nextActions } from './wa-bot/deals';
 import { whatsAppLinkAction } from './wa-bot/link-actions';
 import { waPinAction, type PinPageDeps } from './wa-bot/pin-page';
+import { publicWebBase } from './public-web-base';
 import { termiiChoice, termiiInteractiveBody, parseTermiiEvents } from './termii-whatsapp';
 
 /** Enough of DynamoDB for the store: get, put/update/delete with the conditions the store uses. */
@@ -123,12 +124,12 @@ test('Pay shows what the checkout will collect: the amount plus the buyer’s sh
   const h = harness({ deal: async () => deal({ feeBearer: 'SENDER' }) });
   await h.say('', 'wa_act:pay:deal-0001-aaaa');
   const text = h.sent[0].text;
-  assert.match(text, /^\*Pay safely into Cleer\*\nPay for deal \*ABCD-1234\*: \*₦459,000\* \(₦450,000 \+ ₦9,000 Cleer fee\)\./);
-  assert.match(text, /\*Pay ₦459,000 on Cleer:\*\nhttps:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-0001-aaaa\?action=pay/);
-  assert.match(text, /never ask for your PIN or card details in chat/);
+  // WA-Chat-Pay: title, the deal, held by Cleer, then "Pay securely:" with the total the checkout collects.
+  assert.match(text, /^\*Pay safely into Cleer\*\nPay for deal \*ABCD-1234\*\nYour payment is held by Cleer, not sent to the seller, until you confirm delivery\./);
+  assert.match(text, /\*Pay securely:\*\nPay ₦459,000 on Cleer: https:\/\/testing\.cleerpayments\.com\/agreements\/details\/deal-0001-aaaa\?action=pay$/);
   const sellerPays = harness({ deal: async () => deal({ feeBearer: 'RECIPIENT' }) });
   await sellerPays.say('', 'wa_act:pay:deal-0001-aaaa');
-  assert.match(sellerPays.sent[0].text, /Pay for deal \*ABCD-1234\*: \*₦450,000\*\./);
+  assert.match(sellerPays.sent[0].text, /Pay ₦450,000 on Cleer: /);
 });
 
 test('PROBLEM typed after a deal message reports that deal and pauses its release; staff take the chat', async () => {
@@ -196,15 +197,37 @@ test('someone else’s deal, a retried message and staff conversations are left 
   assert.equal(await h.say('menu'), 'handled');
 });
 
-test('a greeting while staff are handling the chat stays with staff; only MENU or a tapped option leaves', async () => {
-  const h = harness();
-  h.thread.status = 'HUMAN';
+test('a greeting while a team member is chatting stays with them; while waiting for one, it is answered and stays queued', async () => {
+  const now = Date.parse('2026-12-10T10:00:00Z');
+  const h = harness({ now: () => now });
+  h.thread.status = 'HUMAN'; h.thread.staffRepliedAt = new Date(now - 5 * 60_000).toISOString();
   for (const hello of ['hello', 'Good morning', 'hi!']) assert.equal(await h.say(hello), 'staff');
-  h.thread.status = 'WAITING_HUMAN'; h.thread.assistantHandoffAt = new Date(Date.now() - 60_000).toISOString();
+  assert.equal(h.sent.length, 0);
+  h.thread.status = 'WAITING_HUMAN'; h.thread.assistantHandoffAt = new Date(now - 60_000).toISOString();
   assert.equal(await h.say('hey'), 'staff');
-  assert.equal(h.sent.length, 0); assert.equal(h.states.length, 0);
+  assert.equal(h.sent.length, 1, '"Hi" is never met with silence');
+  assert.match(h.sent[0].text, /team member will reply here soon/); assert.match(h.sent[0].text, /Reply \*MENU\*/);
+  assert.equal(h.states.length, 0, 'still in the team’s queue');
+  assert.equal(await h.say('my parcel is late'), 'staff');
+  assert.equal(h.sent.length, 1, 'other words go to the team as before');
   assert.equal(await h.say('menu'), 'handled');
   assert.deepEqual(h.states.at(-1), ['wa_t', 'AI', USER, true]);
+});
+
+test('the "team will reply" note goes at most once per window', async () => {
+  let allowed = true;
+  const h = harness({ limit: async name => name === 'waStaffNudge' ? (allowed ? (allowed = false, true) : false) : true });
+  h.thread.status = 'WAITING_HUMAN'; h.thread.assistantHandoffAt = new Date(Date.now() - 60_000).toISOString();
+  await h.say('hi'); await h.say('hello');
+  assert.equal(h.sent.length, 1);
+});
+
+test('a team member who stopped replying no longer keeps the chat quiet', async () => {
+  const now = Date.parse('2026-12-10T10:00:00Z');
+  const h = harness({ now: () => now });
+  h.thread.status = 'HUMAN'; h.thread.staffRepliedAt = new Date(now - 3 * 60 * 60_000).toISOString();
+  assert.equal(await h.say('hi'), 'handled');
+  assert.match(h.sent.at(-1).text, /^Hi Ada, what would you like to do\?/);
 });
 
 test('STOP is answered even while the chat is waiting for staff', async () => {
@@ -224,8 +247,7 @@ test('a hand-off no team member picked up within 2 hours stops silencing the cha
   now = at + 2 * 60 * 60 * 1000;
   assert.equal(await h.say('hello'), 'handled');
   assert.deepEqual(h.states.at(-1), ['wa_t', 'AI', USER, true]);
-  h.thread.status = 'HUMAN';
-  now = at + 48 * 60 * 60 * 1000;
+  h.thread.status = 'HUMAN'; h.thread.staffRepliedAt = new Date(now - 60_000).toISOString();
   assert.equal(await h.say('hello'), 'staff', 'a team member who replied keeps the chat');
 });
 
@@ -393,16 +415,45 @@ test('branded cards go with the connect, pay and created messages only when a ca
   assert.match(pay.sent.at(-1).text, /^Hi Ada, what would you like to do\?/);
 });
 
-test('a message with buttons gets its Cleer card just before it, since a button message can’t carry a picture', async () => {
+test('"Hi" from a new number is one message with the Cleer card at the top (WA-Chat-Welcome), never a picture after it', async () => {
+  for (const hello of ['Hi', 'hi', 'Hello!', 'Hi Cleer', 'good morning']) {
+    const h = signupHarness({ mediaBase: 'https://testing.cleerpayments.com/wa' });
+    await h.say(hello);
+    assert.equal(h.sent.length, 1, hello);
+    assert.deepEqual(h.sent[0].interactive, { kind: 'image', url: 'https://testing.cleerpayments.com/wa/wa-welcome.png' });
+    assert.match(h.sent[0].text, /^\*Welcome to Cleer\*\nBuy and sell with anyone, safely\./);
+    assert.match(h.sent[0].text, /\*Connect your account:\*\nhttps:\/\/testing\.cleerpayments\.com\/w\/[A-Za-z0-9_-]{22}\n/);
+    assert.match(h.sent[0].text, /reply \*JOIN\* to sign up right here/);
+    assert.match(h.sent[0].text, /_Link valid for 15 minutes · Reply AGENT for help_$/);
+  }
+  const off = harness({ mediaBase: 'https://testing.cleerpayments.com/wa' }, false);
+  await off.say('hi');
+  assert.doesNotMatch(off.sent[0].text, /JOIN/, 'JOIN is only offered when sign-up in chat is on');
+});
+
+test('button messages carry the Cleer header inside them; a card only goes on the last message of a reply', async () => {
   const h = signupHarness({ mediaBase: 'https://testing.cleerpayments.com/wa' });
-  await h.say('hello');
-  assert.deepEqual(h.sent[0].interactive, { kind: 'image', url: 'https://testing.cleerpayments.com/wa/wa-welcome.png' });
-  assert.equal(h.sent[0].text, '*Welcome to Cleer*');
-  assert.equal(h.sent[1].interactive.kind, 'buttons');
-  const plain = signupHarness();
-  await plain.say('hello');
-  assert.equal(plain.sent.length, 1, 'no card location: buttons only');
-  assert.equal(plain.sent[0].interactive.kind, 'buttons');
+  await h.say('', 'wa_s_what');
+  assert.deepEqual(h.sent.at(-1).interactive.options.map((o: any) => o.title), ['Create my account', 'I have an account']);
+  for (const s of h.sent) assert.notEqual(s.interactive?.kind, 'image');
+  assert.equal(h.sent.at(-1).interactive.header, 'Cleer');
+  // "I have an account": the connect card comes last, as a single message.
+  const k = signupHarness({ mediaBase: 'https://testing.cleerpayments.com/wa' });
+  await k.say('', 'wa_s_have');
+  assert.equal(k.sent.at(-1).interactive.kind, 'image');
+  const linked = harness({ mediaBase: 'https://testing.cleerpayments.com/wa' });
+  await linked.say('hi');
+  assert.equal(linked.sent.length, 1);
+  assert.equal(linked.sent[0].interactive.kind, 'buttons');
+  assert.equal(linked.sent[0].interactive.header, 'Cleer');
+  assert.equal(linked.sent[0].interactive.footer, 'Cleer · Payment held safely until delivery');
+});
+
+test('a linked customer still gets the menu for "Hi" when the site address is missing; only links refuse', async () => {
+  const h = harness({ webBase: '' });
+  assert.equal(await h.say('Hi'), 'handled');
+  assert.match(h.sent[0].text, /^Hi Ada, what would you like to do\?/);
+  await assert.rejects(h.say('', 'wa_act:pay:deal-0001-aaaa'), /WHATSAPP_ASSISTANT_NOT_READY/);
 });
 
 test('after connecting, the confirmation and the menu arrive as one message', async () => {
@@ -430,6 +481,27 @@ test('a picture Termii refuses is sent again as plain text', async () => {
   assert.equal(calls[1].content, 'Hello');
 });
 
+test('a picture that timed out is not sent again as text, so the card can’t land after its own words', async () => {
+  const env = { WHATSAPP_PROVIDER: 'termii', WHATSAPP_SUPPORT_ENABLED: 'true', WHATSAPP_API_KEY: 'k', WHATSAPP_PHONE_NUMBER_ID: 'device-123',
+    WHATSAPP_TERMII_BASE_URL: 'https://v4.api.termii.com' };
+  const calls: any[] = [];
+  const slow = (async (_url: string, init: any) => { calls.push(JSON.parse(init.body)); throw new DOMException('timeout', 'TimeoutError'); }) as typeof fetch;
+  await assert.rejects(sendWhatsAppReply('+2348031234567', 'Hello', 'cb', env, { kind: 'image', url: 'https://testing.cleerpayments.com/wa/wa-pay.png' }, slow),
+    /WHATSAPP_DELIVERY_UNCONFIRMED/);
+  assert.equal(calls.length, 1);
+  const refused = (async (_url: string, init: any) => { const b = JSON.parse(init.body); calls.push(b);
+    return new Response(JSON.stringify(b.type === 'image' ? { code: 'error', message: 'media' } : { code: 'ok', message_id: 'x2' }), { status: 200 }); }) as typeof fetch;
+  await sendWhatsAppReply('+2348031234567', 'Hello', 'cb', env, { kind: 'image', url: 'https://testing.cleerpayments.com/wa/wa-pay.png' }, refused);
+  assert.equal(calls.at(-1).content, 'Hello', 'a clear refusal still goes as text');
+});
+
+test('the site address comes from PUBLIC_WEB_BASE, as a bare https origin, or not at all', () => {
+  assert.equal(publicWebBase({ PUBLIC_WEB_BASE: 'https://testing.cleerpayments.com/' }), 'https://testing.cleerpayments.com');
+  assert.equal(publicWebBase({ PUBLIC_WEB_BASE: ' https://shop.example.ng ' }), 'https://shop.example.ng');
+  for (const bad of [undefined, '', 'http://cleerpayments.com', 'https://cleerpayments.com/app', 'https://a@cleerpayments.com', 'https://cleerpayments.com/?x=1', 'nonsense'])
+    assert.equal(publicWebBase({ PUBLIC_WEB_BASE: bad }), '', String(bad));
+});
+
 /** Chat sign-up with a fake account service: codes, the taken check and what reaches start(). */
 function signupHarness(over: { taken?: boolean; mediaBase?: string } = {}) {
   const calls: any[] = []; let codeOk = '123456';
@@ -448,8 +520,8 @@ test('a new number can create an account in chat: name, optional email, terms, t
   const h = signupHarness();
   await h.say('hi');
   assert.match(h.sent[0].text, /Welcome to Cleer/);
-  assert.deepEqual(h.sent[0].interactive.options.map((o: any) => o.title), ['Create my account', 'I have an account', 'What is Cleer?']);
-  await h.say('', 'wa_s_new');
+  assert.match(h.sent[0].text, /reply \*JOIN\*/);
+  await h.say('JOIN');
   assert.match(h.sent.at(-1).text, /first name/);
   await h.say('ada');
   await h.say('obi-nwosu');

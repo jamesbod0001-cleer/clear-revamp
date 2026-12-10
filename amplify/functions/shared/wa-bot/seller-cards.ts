@@ -1,5 +1,6 @@
 import type { WhatsAppInteractive } from '../termii-whatsapp';
 import { knownBankName } from '../banks';
+import { RULES } from '../rules';
 import { ACTION_TITLES, naira, type DealAction } from './deals';
 
 /**
@@ -41,7 +42,7 @@ const ACTIONS: Record<DealAlertKind, DealAction[]> = {
   delivered: ['release', 'problem'],
 };
 
-const FOOTER = 'Cleer · Payment held safely until delivery';
+const FOOTER = RULES.whatsapp.footer;
 const one = (s: unknown, max: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const first = (s: unknown) => one(s, 60).split(' ')[0] ?? '';
 
