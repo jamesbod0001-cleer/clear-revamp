@@ -501,7 +501,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Dep-5-Owambe | Deposit · owambe in three parts | In code | `service/service_staged_screens.dart` |
 | Biz-Quote | Quote becomes a paid job | In code | `service/service_staged_screens.dart` |
 | Stage-Edit | Quote · edit a stage | In code | `service/service_staged_screens.dart` |
-| Svc-9-WhatsApp | Service · run it by voice note | Partly in code | — |
+| Svc-9-WhatsApp | Service · run it by voice note | In code | `shared/wa-bot/voice-deal.ts`, `shared/deal-invite.ts`, `shared/wa-media.ts`, `shared/speech.ts` (hearVoiceNote) |
 | Svc-10-Help | Service · help from a person | In code | `service/service_help_screens.dart` |
 
 ### 6 · Rider journey
@@ -656,10 +656,7 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
 - *Fixed here*: **WA-Share**. A Cleer link pasted into WhatsApp used to preview as "cleer · A new Flutter project". The web page now names Cleer and says the money is held until delivery.
 - *Needs a decision*:
   - **WA-Share's per-deal preview**: built (owner decision, 10 Dec 2026). See "Deal link previews" below.
-  - **Svc-9-WhatsApp, run a business by voice note**. The transcriber exists (shared/speech.ts), but three things are needed first:
-    - WhatsApp voice notes don't reach the bot yet: the webhook turns them into "[audio message received]".
-    - Fetching media from both WhatsApp providers.
-    - Messaging a customer who never wrote to Cleer, which WhatsApp allows only with an approved message template.
+  - **Svc-9-WhatsApp, run a business by voice note**: built (owner decision, 10 Dec 2026). See "Deals from WhatsApp voice notes" below.
 
 ## Deal link previews (WA-Share, owner decision 10 Dec 2026)
 
@@ -669,3 +666,26 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - It takes the site's own index.html (kept for 5 minutes, with a built-in copy if the site can't be reached) and swaps in the description and og tags. So the same address still opens the app.
   - Web hosting sends `/a/<code>` to it with a 200 rewrite (`scripts/deploy-testing.sh hosting`, reading `linkPreviewUrl` from the backend outputs). Without that output the links keep the general preview.
 - *Deploy order*: backend, then web, then hosting.
+
+## Deals from WhatsApp voice notes (Svc-9, owner decision 10 Dec 2026)
+
+- *What happens*:
+  1. A seller with a connected WhatsApp sends Cleer a voice note, such as "Ngozi, a dress, twenty-five thousand, ready Saturday, her number is 0806…".
+  2. Cleer replies "I heard: Ngozi · dress · ₦25,000 · ready Sat 19 Dec / Their number: 0806 ••• 2210 / Cleer fee ₦…, paid by Ngozi / Is that right?". The buttons are Yes, send to Ngozi · No, say it again · Type it instead.
+  3. On yes the deal is made by the app's own createAgreement, the same as the typed chat flow. If the seller has several payout accounts, they pick one first.
+  4. The deal is sent to the customer: "✅ Sent to Ngozi on WhatsApp. I’ll tell you here when they pay." The paid alert that follows is the existing seller alert.
+- *What is heard and kept*:
+  - Voxtral hears the Ogg/Opus note through Bedrock's Converse API, with no decoding. The same two-wording check as the app's mic applies, and a disagreement is shown as hard to hear.
+  - Haiku reads the name, item, price, date and goods or service. Only what the seller said is kept.
+  - The phone number is read locally and never sent to the model. Spaced numbers ("0806 123 2210") and numbers said digit by digit are removed first.
+  - Anything missing is asked for. Nothing is made without a yes.
+- *Sending it to the customer* (`deal-invite.ts`). This applies to the typed chat flow as well, which used to say "We’ve sent it to the buyer" when it hadn't:
+  - Someone with a Cleer account is told in the app, as before.
+  - Anyone else gets the approved WhatsApp template `WHATSAPP_DEAL_INVITE_TEMPLATE` (Utility): "{{1}} sent you a deal on Cleer for {{2}}. Cleer holds your payment safely until you have it. Open the deal: {{3}}". On Termii the variables are named seller, item and link.
+  - Without a template, the customer gets a text, but only when real SMS is set up (`OTP_DELIVERY=aws`). Failing that, the seller is told to share the link.
+  - There is a limit of 30 invites per seller per day. Only deals where the customer pays get an invite; a buyer's typed deal is shared by the buyer.
+- *Switches*: `WHATSAPP_VOICE_DEALS_ENABLED=true` (off by default), and `WHATSAPP_DEAL_INVITE_TEMPLATE` (with `WHATSAPP_DEAL_INVITE_LANGUAGE` on Meta, default `en`) once the template is approved.
+- *To check on testing with one real voice note*:
+  - Termii documents no media shape. The parser reads the usual fields, and the webhook now logs `messageKeys`, which shows where Termii puts the file.
+  - Media is fetched only from Meta's hosts, Termii's and S3. Any other host is refused and logged.
+- *Not built*: "🔊 Tap to hear this in Yorùbá" (spoken replies), and the board's "₦10,000 for materials is on its way" (a staged job's first payment, which the existing alerts already cover).

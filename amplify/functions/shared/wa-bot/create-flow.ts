@@ -14,6 +14,8 @@ export type Draft = {
   feeBearer?: 'SENDER' | 'SPLIT' | 'RECIPIENT'; phone?: string; days?: number;
   payout?: { accountNumber: string; bankCode: string; bankName: string; accountName: string };
   banks?: { code: string; name: string }[]; bank?: { code: string; name: string };
+  /** From a voice note (voice-deal.ts): the day it is ready, said by the seller, used instead of [days]. */
+  readyDate?: string; customerName?: string;
 };
 export type Payout = { accountNumber: string; bankCode: string; bankName: string; accountName: string };
 export interface CreateDeps {
@@ -25,7 +27,7 @@ export interface CreateDeps {
 }
 export type Step = { step: string; draft: Draft; options?: string[] };
 export type Reply = { text: string; interactive?: WhatsAppInteractive; image?: string };
-type Result = { replies: Reply[]; next: Step | null; created?: { id: string; shortCode: string } };
+type Result = { replies: Reply[]; next: Step | null; created?: { id: string; shortCode: string; phone?: string; customerName?: string; role?: 'seller' | 'buyer' } };
 
 const CANCEL = { id: 'wa_c_cancel', title: 'Cancel' };
 const BACK_HINT = '_Reply BACK to change your last answer, or CANCEL to stop._';
@@ -72,7 +74,7 @@ export function startCreate(): Result {
 const ORDER = ['c_role', 'c_desc', 'c_cat', 'c_amount', 'c_fee', 'c_phone', 'c_days', 'c_payout', 'c_bank', 'c_bank_pick', 'c_acct', 'c_name_ok', 'c_confirm'];
 
 /** The question for a step, so BACK can re-ask it. */
-function prompt(step: string, d: Draft, deps: CreateDeps, payouts?: Payout[]): Result {
+export function prompt(step: string, d: Draft, deps: CreateDeps, payouts?: Payout[]): Result {
   const other = d.role === 'seller' ? 'buyer' : 'seller';
   const n = stepOf(step, d);
   switch (step) {
@@ -104,7 +106,7 @@ function prompt(step: string, d: Draft, deps: CreateDeps, payouts?: Payout[]): R
 
 function summary(d: Draft, deps: CreateDeps): Reply {
   const shares = feeShares(d.amount ?? 0, d.feeBearer);
-  const date = lagosDate(deps.now() + (d.days ?? 7) * 86400_000);
+  const date = d.readyDate ?? lagosDate(deps.now() + (d.days ?? 7) * 86400_000);
   const who = d.role === 'seller' ? 'Buyer' : 'Seller';
   const body = [
     '*Review your deal*', '',
@@ -234,7 +236,7 @@ export async function createStep(state: Step, text: string, choice: string | und
       const request = {
         agreement: {
           initiatorRole: d.role === 'seller' ? 'RECIPIENT' : 'SENDER', amount: d.amount, disbursementType: 'ONE_TIME', category: d.category,
-          description: d.description, expectedReleaseDate: lagosDate(deps.now() + (d.days ?? 7) * 86400_000),
+          description: d.description, expectedReleaseDate: d.readyDate ?? lagosDate(deps.now() + (d.days ?? 7) * 86400_000),
           recipientAccountNumber: d.payout!.accountNumber, recipientBankCode: d.payout!.bankCode,
           ...(d.role === 'buyer' ? { payoutLocked: true, expectedRecipientName: d.payout!.accountName } : {}),
         },
@@ -248,9 +250,9 @@ export async function createStep(state: Step, text: string, choice: string | und
         return { replies: [{ text: `The deal wasn’t created: ${message && message.length < 200 ? message : 'something went wrong.'}\nYou can try again in Cleer: ${new URL('/agreements/create_agreement/send', deps.webBase).href}` }], next: null };
       }
       const link = new URL(`/a/${created.shortCode}`, deps.webBase).href;
-      return { created: { id: created.id, shortCode: created.shortCode }, next: null, replies: [{ image: RULES.whatsapp.cards.created, text: d.role === 'seller'
-        ? `*Deal ${created.shortCode} created*\nWe’ve sent it to the buyer (${masked(d.phone!)}). They pay *${naira((d.amount ?? 0) + feeShares(d.amount ?? 0, d.feeBearer).buyer)}* into Cleer, and we hold it until they confirm delivery.\n\n*Share the deal with the buyer:*\n${link}\n\nDon’t hand over the item until we confirm the buyer has paid.`
-        : `*Deal ${created.shortCode} created*\nWe’ve sent it to the seller (${masked(d.phone!)}). They have 48 hours to accept it, using the account in the name *${d.payout!.accountName}*.\n\nWe’ll message you here when it’s time to pay.\n\n*Deal link:*\n${link}` }] };
+      return { created: { id: created.id, shortCode: created.shortCode, phone: d.phone, customerName: d.customerName, role: d.role }, next: null, replies: [{ image: RULES.whatsapp.cards.created, text: d.role === 'seller'
+        ? `*Deal ${created.shortCode} created*\nThe buyer (${masked(d.phone!)}) pays *${naira((d.amount ?? 0) + feeShares(d.amount ?? 0, d.feeBearer).buyer)}* into Cleer, and we hold it until they confirm delivery.\n\n*Deal link:*\n${link}\n\nDon’t hand over the item until we confirm the buyer has paid.`
+        : `*Deal ${created.shortCode} created*\nThe seller (${masked(d.phone!)}) has 48 hours to accept it, using the account in the name *${d.payout!.accountName}*.\n\nWe’ll message you here when it’s time to pay.\n\n*Deal link:*\n${link}` }] };
     }
   }
   return startCreate();

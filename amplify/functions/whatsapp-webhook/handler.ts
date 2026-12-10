@@ -43,7 +43,7 @@ export const handler: LambdaFunctionURLHandler = async event => {
     if (assistant) {
       // The assistant answers separately, so a slow reply never delays this acknowledgement or causes a Termii retry.
       await lambda.send(new InvokeCommand({ FunctionName: assistant, InvocationType: 'Event', Payload: Buffer.from(JSON.stringify({
-        messageId: m.id, threadId: waThreadId(m.accountId, m.phoneId, m.address), number: m.address, name: m.name, text: m.text, choiceId: m.choiceId,
+        messageId: m.id, threadId: waThreadId(m.accountId, m.phoneId, m.address), number: m.address, name: m.name, text: m.text, choiceId: m.choiceId, audio: m.audio,
       })) }));
       return;
     }
@@ -84,7 +84,7 @@ function termiiShape(raw: Buffer, headers: Record<string, string | undefined>, d
   return { array: Array.isArray(body), keys: Object.keys(e ?? {}).slice(0, 30), type: word(e?.type), channel: word(e?.channel),
     status: word(e?.status), receiverIsDevice: e?.receiver === device, receiverKind: word(typeof e?.receiver === 'string' && /^\d+$/.test(e.receiver) ? 'digits' : typeof e?.receiver),
     senderDigits: String(e?.waId ?? e?.from ?? e?.sender ?? '').replace(/\D/g, '').length, messageType: word(e?.messageType),
-    messageKind: typeof e?.message, idKind: typeof (e?.messageId ?? e?.message_id), receivedAt: typeof (e?.receivedAt ?? e?.received_at),
+    messageKind: typeof e?.message, messageKeys: e?.message && typeof e.message === 'object' ? Object.keys(e.message).slice(0, 20) : [], idKind: typeof (e?.messageId ?? e?.message_id), receivedAt: typeof (e?.receivedAt ?? e?.received_at),
     contentType: headers['content-type'], choicePaths: choicePaths(e) };
 }
 /** Where a button or list choice sits: paths to values that look like Cleer's own option ids, and object shapes. */

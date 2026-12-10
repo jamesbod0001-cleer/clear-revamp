@@ -99,9 +99,25 @@ export function parseTermiiEvents(payload: any, account: string, device: string,
       : '[Message without text received. Ask the customer to describe it in text; attachments are not imported.]';
     const name = typeof e.senderName === 'string' && e.senderName.trim() ? e.senderName.trim().slice(0, 100) : 'WhatsApp customer';
     messages.push({ id: `termii:${id}`, accountId: account, phoneId: device, address: `+${digits}`, name, text: body, at,
-      ...(choice ? { choiceId: choice.id } : {}) });
+      ...(choice ? { choiceId: choice.id } : {}), ...termiiAudio(e) });
   }
   return { messages, statuses: [] };
+}
+
+/**
+ * A voice note's file link, if the event carries one (Svc-9). Termii documents no media shape, so the usual places are
+ * read; only an https link is kept, and wa-media.ts fetches it only from known media hosts. The webhook logs each
+ * event's shape (termiiShape), which shows where a real voice note puts it.
+ */
+export function termiiAudio(e: any): { audio?: { provider: 'termii'; url: string; mime?: string } } {
+  const kind = String(e?.messageType ?? e?.message_type ?? e?.message?.type ?? e?.type_of_message ?? '').toLowerCase();
+  const m = typeof e?.message === 'object' && e.message ? e.message : {};
+  const url = [m.audio?.url, m.audio?.link, m.voice?.url, m.media?.url, m.url, m.mediaUrl, e?.mediaUrl, e?.media_url, e?.media?.url]
+    .find(v => typeof v === 'string' && /^https:\/\/[^\s]{8,2000}$/.test(v));
+  if (!url || !(['audio', 'voice', 'ptt'].includes(kind) || m.audio || m.voice)) return {};
+  const mime = [m.audio?.mime_type, m.audio?.mimeType, m.voice?.mime_type, m.mime_type, m.mimeType, e?.mimeType]
+    .find(v => typeof v === 'string' && /^audio\/[a-z0-9.+-]{1,40}(?:;\s*codecs=[a-z0-9.-]{1,20})?$/i.test(v));
+  return { audio: { provider: 'termii', url, ...(mime ? { mime: String(mime).toLowerCase() } : {}) } };
 }
 
 /** Termii hands a tapped button or list row over as text: "Type: button_reply | Title: Yes | ID: wa_yes" (seen 2026-12-01). */

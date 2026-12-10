@@ -25,6 +25,10 @@ import { pinStatus } from '../shared/pin';
 import { sendCodeSms } from '../shared/otp-sms';
 import type { RiderChatDeps } from '../shared/wa-bot/rider-chat';
 import { holdRelease } from '../shared/dispute-holds';
+import { fetchWhatsAppAudio } from '../shared/wa-media';
+import { hearVoiceNote } from '../shared/speech';
+import { inviteTemplate, inviteToDeal } from '../shared/deal-invite';
+import { discoverableByPhone } from '../shared/contact-verification';
 import { publicWebBase } from '../shared/public-web-base';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -231,6 +235,21 @@ function assistantFor() {
       if (!sellerMayAcceptOrders(seller)) return null;
       return { title: String(l.title ?? ''), seller: String(publicSeller(seller)?.name ?? seller?.firstName ?? 'the seller'), url: `${webBase()}/p/${l.handle}/${l.slug}?c=code` };
     },
+    // Svc-9: deals from voice notes. The note is fetched from the provider, heard by Voxtral and read by Haiku.
+    voice: process.env.WHATSAPP_VOICE_DEALS_ENABLED === 'true' ? {
+      fetchAudio: audio => fetchWhatsAppAudio(audio),
+      hear: (bytes, mime, userId) => hearVoiceNote(bytes, mime, userId),
+    } : undefined,
+    // A deal made in chat is sent to the customer: in the app if they have Cleer, else a WhatsApp template or a text.
+    invite: async (userId, deal, phone, item) => inviteToDeal({
+      hasAccount: async p => !!(await client.models.User.userByPhone({ phoneNumber: p })).data?.some(discoverableByPhone),
+      // Only a real SMS route counts: without OTP_DELIVERY=aws the provider may be the log-only mock, and the seller
+      // must never be told a text went out when it didn't.
+      sendSms: (p, text) => process.env.OTP_DELIVERY === 'aws' ? sendCodeSms(p, text) : Promise.reject(new Error('SMS_NOT_READY')),
+      limit: withinRateLimit,
+      template: inviteTemplate(),
+    }, { senderId: userId, phone, item, link: `${webBase()}/a/${deal.shortCode}`,
+      seller: String((await client.models.User.get({ id: userId })).data?.firstName ?? '') }),
     // A problem reported in chat pauses automatic release, read fresh so a deal that moved on since isn't touched.
     hold: async (userId, deal) => {
       const a = (await client.models.Agreement.get({ id: deal.id })).data;

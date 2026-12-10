@@ -468,8 +468,9 @@ aiBudget.grantReadData(backend.dispatchActivityNotification.resources.lambda);
 // --- Schedules ---
 const stack = backend.createStack('CustomInfrastructureStack');
 // Speech to text for the mic (shared/speech.ts): Voxtral, in this Region only.
-for (const fn of [backend.growthAction, backend.storefrontAction, backend.publicLookup]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/mistral.voxtral-small-24b-2507'] }));
-for (const fn of [backend.growthAction, backend.storefrontAction]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0', `arn:aws:bedrock:*:${stack.account}:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0`] }));
+// Voxtral hears the app's mic and (whatsappAssistant, Svc-9) WhatsApp voice notes; Converse uses the same permission.
+for (const fn of [backend.growthAction, backend.storefrontAction, backend.publicLookup, backend.whatsappAssistant]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/mistral.voxtral-small-24b-2507'] }));
+for (const fn of [backend.growthAction, backend.storefrontAction, backend.whatsappAssistant]) fn.resources.lambda.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0', `arn:aws:bedrock:*:${stack.account}:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0`] }));
 new Rule(stack, 'ProcessPayoutsSweeperSchedule', { schedule: Schedule.rate(Duration.minutes(5)) }).addTarget(new LambdaFunction(backend.processPayouts.resources.lambda));
 new Rule(stack, 'EvaluateDeadlinesSchedule', { schedule: Schedule.expression('cron(0 8 * * ? *)') }).addTarget(new LambdaFunction(backend.evaluateDeadlines.resources.lambda));
 // v6: every 5 minutes — 2h perishable windows and the 15m reminder need fine-grained checks. evaluate-deadlines checks event.mode to skip the daily nudges.

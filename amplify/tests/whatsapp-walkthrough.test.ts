@@ -321,7 +321,7 @@ test('05 start a deal · a seller answers each step (taps and typed numbers), an
   assert.equal(made.invitedPhone, TUNDE_WA); assert.equal(made.status, 'AWAITING_FUNDING'); assert.equal(made.expectedReleaseDate, deliverBy);
   assert.equal(done[0].kind, 'image');
   assert.equal(done[0].image, `${WEB}/wa/wa-created.png`);
-  assert.match(done[0].text, new RegExp(`^\\*Deal ${made.shortCode} created\\*\\nWe’ve sent it to the buyer \\(\\+234803 ••• 0142\\)\\. They pay \\*${naira(amount + expectedFee)}\\*`));
+  assert.match(done[0].text, new RegExp(`^\\*Deal ${made.shortCode} created\\*\\nThe buyer \\(\\+234803 ••• 0142\\) pays \\*${naira(amount + expectedFee)}\\*`));
   assert.match(done[0].text, new RegExp(`${WEB}/a/${made.shortCode}`));
   linksAreCleer(done);
   // The conversation is back at the menu: "hi" shows it.
