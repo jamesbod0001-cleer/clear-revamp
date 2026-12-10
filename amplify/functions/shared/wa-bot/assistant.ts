@@ -176,6 +176,13 @@ export class WhatsAppAssistant {
     return !!currentJob(await this.d.rider!.jobs(number).catch(() => []));
   }
 
+  /** The invite line goes into the "Deal created" message itself, so that message keeps its branded card (only a reply's last message has one). */
+  private addLine(out: Outgoing[], lines: Outgoing[]) {
+    const last = out.at(-1);
+    if (!lines.length) return;
+    if (last && !last.interactive) last.text = `${last.text}\n\n${lines.map(l => l.text).join('\n')}`; else out.push(...lines);
+  }
+
   /** After a deal is made in chat: send it to the other person and say how (Svc-9 "✅ Sent to Ngozi"). */
   private async invited(userId: string, created: { id: string; shortCode: string; phone?: string; customerName?: string; role?: 'seller' | 'buyer' }, item: string): Promise<Outgoing[]> {
     if (!created.phone) return [];
@@ -240,7 +247,7 @@ export class WhatsAppAssistant {
     draft.payout = { accountNumber: payouts[0].accountNumber, bankCode: payouts[0].bankCode, bankName: payouts[0].bankName, accountName: payouts[0].accountName };
     const r = await createStep({ step: 'c_confirm', draft }, '', 'wa_c_create', userId, deps);
     const next = fromCreate(r);
-    if (r.created) out.push(...await this.invited(userId, r.created, draft.description ?? ''));
+    if (r.created) this.addLine(out, await this.invited(userId, r.created, draft.description ?? ''));
     return { out, session: r.created ? null : next, handoff: false };
   }
 
@@ -380,7 +387,7 @@ export class WhatsAppAssistant {
       out.push(...r.replies.map(x => x.interactive ? { text: menuText(x.interactive), interactive: x.interactive } : x));
       const last = r.replies.at(-1)?.interactive;
       next = r.next ? { step: r.next.step, draft: r.next.draft, options: last ? optionIds(last) : undefined } : null;
-      if (r.created) { next = null; out.push(...await this.invited(userId, r.created, session?.draft?.description ?? '')); }
+      if (r.created) { next = null; this.addLine(out, await this.invited(userId, r.created, session?.draft?.description ?? '')); }
       return { out, session: next as WaSession | null, handoff };
     }
 

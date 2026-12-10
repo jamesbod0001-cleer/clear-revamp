@@ -191,8 +191,8 @@ test('Svc-9: voice note → “I heard” → yes: the deal is made by the app�
     account: request.agreement.recipientAccountNumber, phone: request.options.invitedPhone, fee: request.options.feeBearer },
     { role: 'RECIPIENT', amount: 25000, description: 'dress', due: '2026-12-19', category: 'service_work', account: '0123456780', phone: '+2348061232210', fee: 'SENDER' });
   assert.deepEqual(b.invited, [['u1', 'NEWD-1234', '+2348061232210', 'dress']]);
-  assert.match(b.sent.at(-2).text, /^\*Deal NEWD-1234 created\*/);
-  assert.equal(b.sent.at(-1).text, '✅ *Sent to Ngozi on WhatsApp.* I’ll tell you here when they pay.');
+  // One message: the "Deal created" card keeps its picture, with how it was sent at the end.
+  assert.match(b.sent.at(-1).text, /^\*Deal NEWD-1234 created\*[\s\S]*\n\n✅ \*Sent to Ngozi on WhatsApp\.\* I’ll tell you here when they pay\.$/);
   assert.doesNotMatch(b.sent.map(s => s.text).join('\n'), /We’ve sent it/);
 });
 
