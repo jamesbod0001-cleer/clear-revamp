@@ -611,6 +611,69 @@ class AbroadDealLinks extends StatelessWidget {
   }
 }
 
+// ---------------- Abroad-8-Check ----------------
+
+/// On the buyer's deal page once a parcel shipped abroad is delivered: how long is left to check it (local and Lagos
+/// time), what to do before releasing, and that the money stays held. Releasing and reporting are the deal page's own
+/// buttons. [now] is for tests.
+class AbroadCheckCard extends StatelessWidget {
+  const AbroadCheckCard({super.key, required this.agreement, this.deliveredAt, this.now});
+  final Agreement agreement;
+  final DateTime? deliveredAt;
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context) {
+    final until = agreement.releaseEligibleAt;
+    final n = now ?? DateTime.now();
+    final id = agreement.id;
+    if (!agreement.shippedAbroad || agreement.status != AgreementStatus.readyForRelease || until == null || !until.isAfter(n) || id == null) {
+      return const SizedBox.shrink();
+    }
+    final left = until.difference(n);
+    final minutes = left.inMinutes < 1 ? 1 : left.inMinutes;
+    final f = DateFormat('EEE d MMM, h:mm a');
+    final steps = [
+      (tr.abroadCheck1Title, tr.abroadCheck1Body, null),
+      (tr.abroadCheck2Title, tr.abroadCheck2Body, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AbroadPackingProofScreen(agreementId: id)))),
+      (tr.abroadCheck3Title, tr.abroadCheck3Body, null),
+    ];
+    return KitCard(
+      key: const Key('abroad-check'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr.abroadCheckTitle, style: context.typo.titleSmall.copyWith(color: AppColors.grey1000)),
+        if (deliveredAt != null) ...[
+          const Gap(2),
+          Text(tr.abroadCheckDelivered(f.format(deliveredAt!.toLocal())), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+        ],
+        const Gap(12),
+        Row(children: [
+          Expanded(child: Text(tr.abroadCheckTimeLeft, style: context.typo.bodySmall.copyWith(color: AppColors.grey700))),
+          Text(minutes >= 60 ? tr.buySilentHoursMinutes(minutes ~/ 60, minutes % 60) : tr.buySilentMinutes(minutes),
+              key: const Key('abroad-check-left'), style: context.typo.titleSmall.copyWith(fontWeight: FontWeight.w700, color: AppColors.grey1000)),
+        ]),
+        Text(tr.abroadCheckUntil(f.format(until.toLocal()), DateFormat('h:mm a').format(lagosTime(until))), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+        const Gap(14),
+        FlowLabel(tr.abroadCheckBefore),
+        for (final (i, st) in steps.indexed)
+          InkWell(
+            key: Key('abroad-check-step-${i + 1}'),
+            onTap: st.$3,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                Expanded(child: _NumberedRow(n: i + 1, title: st.$1, body: st.$2)),
+                if (st.$3 != null) const PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.grey400),
+              ]),
+            ),
+          ),
+        const Gap(10),
+        AbroadHoldStrip(text: tr.abroadCheckHeld(naira(agreement.amount), CleerRules.internationalInspection.inHours)),
+      ]),
+    );
+  }
+}
+
 // ---------------- Abroad-4-Total ----------------
 
 /// The full price for a deal shipped abroad, before paying: the item, the carrier price the seller added, the payment

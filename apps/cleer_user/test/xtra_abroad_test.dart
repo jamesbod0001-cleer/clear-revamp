@@ -7,10 +7,14 @@ import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/payment_orchestrator/view_model/payment_orchestrator_view_model.dart' show foreignCardExtra;
 import 'package:cleer/domain/providers/guest/sample_xtra.dart';
+import 'package:cleer/domain/providers/guest/sample_buy.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/abroad/abroad_screens.dart';
 import 'package:cleer/ui/abroad/seller_check_screen.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
+import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart' show setBuyerDeliveryAddress, AbroadPaidSteps;
+import 'package:hooks_riverpod/hooks_riverpod.dart' show Consumer;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -285,4 +289,62 @@ void main() {
     expect(find.text(tr.abroadTotalPay(naira(total))), findsOneWidget);
     await snap(tester, 'abroad-total');
   });
+
+  testWidgets('Abroad-8-Check: the buyer sees the time left in both time zones, what to check, and that the money stays held', (tester) async {
+    final now = DateTime.utc(2026, 12, 16, 11, 40);
+    final until = DateTime.utc(2026, 12, 19, 11, 20); // 71h 40m left
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease, releaseEligibleAt: until, goodsDestination: 'shippedAbroad', amount: 540500);
+    await pumpScreen(tester, Scaffold(body: SingleChildScrollView(child: AbroadCheckCard(agreement: deal, deliveredAt: DateTime.utc(2026, 12, 16, 11, 20), now: now))), size: const Size(390, 1200));
+    expect(find.text(tr.abroadCheckTitle), findsOneWidget);
+    expect(find.text('71h 40m'), findsOneWidget);
+    expect(find.textContaining('· 12:20 PM Lagos'), findsOneWidget);
+    for (final t in [tr.abroadCheck1Title, tr.abroadCheck2Title, tr.abroadCheck3Title]) {
+      expect(find.text(t), findsOneWidget);
+    }
+    expect(find.text(tr.abroadCheckHeld(naira(540500), 72)), findsOneWidget);
+    // Comparing with the packing photos opens them; the other steps are just things to do.
+    expect(tester.widget<InkWell>(find.byKey(const Key('abroad-check-step-2'))).onTap, isNotNull);
+    expect(tester.widget<InkWell>(find.byKey(const Key('abroad-check-step-1'))).onTap, isNull);
+  });
+
+  testWidgets('Abroad-8-Check is not shown for a deal in Nigeria, before delivery, or once the time is up', (tester) async {
+    final now = DateTime.utc(2026, 12, 16, 11, 40), until = DateTime.utc(2026, 12, 19, 11, 20);
+    for (final deal in [
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease, releaseEligibleAt: until),
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.inProgress, releaseEligibleAt: until, goodsDestination: 'shippedAbroad'),
+      SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.readyForRelease, releaseEligibleAt: now.subtract(const Duration(minutes: 1)), goodsDestination: 'shippedAbroad'),
+    ]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpScreen(tester, Scaffold(body: AbroadCheckCard(agreement: deal, now: now)));
+      expect(find.byKey(const Key('abroad-check')), findsNothing);
+    }
+  });
+
+  testWidgets('Addr-*: the address sheet for abroad says the seller sees it only after payment, and asks for the shipping price', (tester) async {
+    for (final abroad in [true, false]) {
+      final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.awaitingFunding, goodsDestination: abroad ? 'shippedAbroad' : null);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpScreen(tester, Scaffold(body: Consumer(builder: (context, ref, _) => TextButton(onPressed: () => setBuyerDeliveryAddress(context, ref, deal), child: const Text('open')))),
+          size: const Size(390, 1400), overrides: [userProfileProvider.overrideWith(_Buyer.new)]);
+      await tester.tap(find.text('open'));
+      await settle(tester);
+      expect(find.text(tr.abroadAddrOnlyAfterPay), abroad ? findsOneWidget : findsNothing);
+      expect(find.text(tr.abroadAddrAskPrice), abroad ? findsOneWidget : findsNothing);
+      expect(find.text(tr.addressOnlyForPricing), abroad ? findsNothing : findsOneWidget);
+    }
+  });
+
+  testWidgets('Abroad-9-Seller: after pricing shipping, the seller sees when they are paid', (tester) async {
+    await pumpScreen(tester, const Scaffold(body: AbroadPaidSteps()));
+    expect(find.text(tr.sdcWhenPaid), findsOneWidget);
+    expect(find.text(tr.sdcPaid1Body), findsOneWidget);
+    expect(find.text('The buyer follows it on the carrier’s own tracking page.'), findsOneWidget, reason: 'Cleer only checks the number’s format, so it never claims to check it with the carrier');
+    expect(find.text(tr.sdcPaid4Title(72)), findsOneWidget);
+  });
+}
+
+/// A signed-in buyer for screens that read the profile.
+class _Buyer extends UserProfile {
+  @override
+  Future<User?> build() async => const User(id: 'guest', identityId: 'guest', phoneNumber: '+447700900123', firstName: 'Tunde', lastName: 'Adeyemi', flutterwaveCustomerId: '');
 }
