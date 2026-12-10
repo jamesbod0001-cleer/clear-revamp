@@ -22,6 +22,7 @@ import { sweepCancellations } from '../shared/cancel';
 import { runRestockAlerts } from '../shared/restock-watch';
 import { runRequestNudges } from '../shared/product-requests';
 import { runBookingReminders } from './booking-reminders';
+import { sweepDepositNoShows } from '../shared/deposit-no-show';
 import { runReleaseReminders } from './reminders';
 
 const logger = new Logger({ serviceName: "evaluate-deadlines-sweeper" });
@@ -85,6 +86,7 @@ export const handler = async (event: any) => {
     await step('overdueDecisions', flagOverdueDecisions);
     await step('overdueDisputes', escalateOverdueDisputes);
     await step('bookingReminders', () => runBookingReminders(client));
+    await step('depositNoShows', () => sweepDepositNoShows(client)); // Dep-7: message a customer who hasn't collected, close after the hold time
     await step('productRequests', () => runRequestNudges(client)); // Find a product: slow shops, unaccepted deals
     await step('cancellations', () => sweepCancellations(client)); // v7: accept 72h · pay 48h · cancel reply 24h → dispute · non-delivery notice
     return { success: !failed.length, failed };

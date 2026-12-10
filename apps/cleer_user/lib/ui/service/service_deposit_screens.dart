@@ -12,6 +12,7 @@ import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/service/service_common.dart';
 import 'package:cleer/ui/service/service_staged_screens.dart';
+import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_core/models/milestone/milestone_enums.dart';
 import 'package:cleer_ui/cleer_ui.dart';
@@ -632,6 +633,8 @@ class DepCancelScreen extends HookConsumerWidget {
 
 // ---------------- Dep-7 · The customer didn't come ----------------
 
+/// The seller's page for a customer who hasn't collected: what Cleer did to reach them, that the deposit is theirs, and
+/// the time the order stays open until. After that the seller closes it; the server closes it too if nobody answered.
 class DepNoShowScreen extends HookConsumerWidget {
   const DepNoShowScreen({super.key, required this.id});
   final String id;
@@ -640,7 +643,9 @@ class DepNoShowScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final guest = ref.watch(guestModeProvider);
     final deal = ref.watch(orderDealProvider(id));
+    final state = ref.watch(depositNoShowProvider(id));
     final handed = useState(false);
+    final closing = useState(false);
     final d = deal.value;
     final plan = d?.deposit;
     if (d == null || plan == null) {
@@ -649,10 +654,16 @@ class DepNoShowScreen extends HookConsumerWidget {
         if (deal.hasError) KitBanner(tone: KitTone.bad, text: failureText(deal.error!)),
       ]);
     }
+    final s = state.value ?? const <String, dynamic>{};
     final name = d.customer.isEmpty ? tr.svcTheCustomer : d.customer;
-    final first = d.milestones.isEmpty ? null : d.milestones.first;
-    final depositReleased = first?.status == MilestoneStatus.released || first?.status == MilestoneStatus.processingRelease;
-    final holdUntil = TimeOfDay(hour: CleerRules.collectionHoldUntilHour, minute: 0).format(context);
+    final closeAt = s['closeAt'] is num ? DateTime.fromMillisecondsSinceEpoch((s['closeAt'] as num).toInt()) : null;
+    // The server's time when it has answered; the rule's hour until then.
+    final holdUntil = closeAt != null ? TimeOfDay.fromDateTime(closeAt).format(context) : TimeOfDay(hour: CleerRules.collectionHoldUntilHour, minute: 0).format(context);
+    final nudges = [for (final n in (s['nudges'] as List? ?? const [])) '$n'].where((n) => n.isNotEmpty || guest).toList();
+    final firstNudge = nudges.isEmpty ? null : DateTime.tryParse(nudges.first)?.toLocal();
+    final replied = s['replied'] == true;
+    final paidOut = s['depositPaidOut'] == true;
+    final canClose = s['canClose'] == true;
 
     Future<void> sheCame() async {
       if (guest) {
@@ -665,68 +676,74 @@ class DepNoShowScreen extends HookConsumerWidget {
     }
 
     Future<void> close() async {
-      if (guest) {
-        svcSnack(context, tr.svcPreviewOnly);
-        return;
-      }
+      if (guest) return svcSnack(context, tr.svcPreviewOnly);
+      if (!canClose) return svcSnack(context, tr.svcCloseAfter(holdUntil));
+      closing.value = true;
       try {
-        final o = await ref.read(cancelOptionsProvider(id).future);
-        if (context.mounted) await RequestCancelSheet.show(context, agreementId: id, options: o);
+        await runGrowth(ref.read(growthRepositoryProvider), 'closeNoShow', {'agreementId': id});
+        ref.invalidate(orderDealProvider(id));
+        ref.invalidate(depositNoShowProvider(id));
+        if (context.mounted) svcSnack(context, tr.svcOrderClosed);
       } catch (e) {
         if (context.mounted) svcSnack(context, failureText(e));
+      } finally {
+        closing.value = false;
       }
     }
 
+    Widget row(IconData icon, String title, String sub, {Color bg = AppColors.grey100, Color fg = AppColors.grey1000, VoidCallback? onTap}) => KitCard(
+          onTap: onTap,
+          child: Row(children: [
+            KitIconBox(icon, size: 36, bg: bg, fg: fg),
+            const Gap(12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                Text(sub, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
+              ]),
+            ),
+          ]),
+        );
+
+    final lateAt = s['lateAt'] is num ? DateTime.fromMillisecondsSinceEpoch((s['lateAt'] as num).toInt()) : null;
+    final lateFrom = lateAt == null ? holdUntil : TimeOfDay.fromDateTime(lateAt).format(context);
     return FlowPage(
-      title: tr.svcDidntCome(name),
+      title: tr.svcDidntComeTitle(name),
       listenText: tr.svcNoShowListen(name, holdUntil),
       primaryLabel: handed.value ? null : tr.svcSheCame,
       primaryKey: const Key('svc-she-came'),
       onPrimary: sheCame,
       secondaryLabel: tr.svcCloseOrder,
-      onSecondary: close,
+      onSecondary: closing.value ? null : close,
       children: [
         FlowHeading(tr.svcNotCollected(name), sub: tr.svcNotCollectedSub(_hours(CleerRules.collectionLateAfter))),
         if (handed.value) ...[
           KitBanner(key: const Key('svc-handed'), tone: KitTone.good, icon: PhosphorIconsFill.checkCircle, text: tr.svcHandedSent(name)),
           const Gap(10),
         ],
-        KitOptionTile(
-          icon: PhosphorIconsFill.chatCircleDots,
-          title: tr.svcReachOut(name),
-          subtitle: tr.svcReachOutSub,
-          selected: false,
-          onTap: guest ? () => svcSnack(context, tr.svcPreviewOnly) : () => AgreementChatRoute(id: id).push(context),
+        // What Cleer did to reach the customer (the board's "We called and texted her"). An answer is shown first.
+        KeyedSubtree(
+          key: const Key('svc-no-show-contact'),
+          child: replied
+              ? row(PhosphorIconsFill.chatCircleDots, tr.svcNoShowReplied(name), tr.svcNoShowRepliedSub, bg: AppColors.successLight, fg: AppColors.success,
+                  onTap: guest ? null : () => AgreementChatRoute(id: id).push(context))
+              : nudges.isNotEmpty
+                  ? row(PhosphorIconsFill.phoneCall, tr.svcNoShowMessaged(name, nudges.length),
+                      firstNudge == null ? tr.svcReachOutSub : tr.svcNoShowNoAnswerSince(TimeOfDay.fromDateTime(firstNudge).format(context)),
+                      onTap: guest ? null : () => AgreementChatRoute(id: id).push(context))
+                  : row(PhosphorIconsFill.phoneCall, tr.svcNoShowWillMessage(name), tr.svcNoShowWillMessageSub(lateFrom, CleerRules.noShowNudges)),
         ),
         const Gap(8),
-        KitCard(
-          child: Row(children: [
-            const KitIconBox(PhosphorIconsFill.coins, size: 36, bg: AppColors.successLight, fg: AppColors.success),
-            const Gap(12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr.svcDepositIsYours, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
-                Text(depositReleased ? tr.svcDepositInBank(naira(plan.deposit)) : tr.svcDepositUnderTerms(naira(plan.deposit)),
-                    style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
-              ]),
-            ),
-          ]),
-        ),
+        row(PhosphorIconsFill.coins, tr.svcDepositIsYours, paidOut ? tr.svcDepositInBank(naira(plan.deposit)) : tr.svcDepositUnderTerms(naira(plan.deposit)),
+            bg: AppColors.successLight, fg: AppColors.success),
         const Gap(8),
-        KitCard(
-          child: Row(children: [
-            const KitIconBox(PhosphorIconsFill.clock, size: 36),
-            const Gap(12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr.svcHoldUntil(holdUntil), style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
-                Text(tr.svcHoldUntilSub(name, naira(plan.balance)), style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
-              ]),
-            ),
-          ]),
-        ),
+        row(PhosphorIconsFill.clock, tr.svcHoldUntil(holdUntil), tr.svcHoldUntilSub(name, naira(plan.balance))),
         const Gap(10),
-        KitNote(text: tr.svcCloseOrderNote(holdUntil, naira(plan.deposit), naira(plan.balance), name)),
+        KitNote(key: const Key('svc-close-note'), text: tr.svcCloseOrderNote(holdUntil, naira(plan.deposit), naira(plan.balance), name)),
+        if (state.hasError) ...[
+          const Gap(8),
+          KitBanner(tone: KitTone.bad, text: failureText(state.error!), action: tr.tryAgain, onAction: () => ref.invalidate(depositNoShowProvider(id))),
+        ],
       ],
     );
   }

@@ -184,6 +184,8 @@ abstract final class CleerRules {
   static const Duration collectionLateAfter = Duration(hours: 2);
   /// The order stays open for a late customer until this hour (Lagos time) on the collection day.
   static const int collectionHoldUntilHour = 18;
+  /// Dep-7: how many times Cleer messages a customer who hasn't collected (server: RULES.orders.noShowNudges).
+  static const int noShowNudges = 3;
   /// An event paid in three parts: the share of the total in each part, and its dates counted back from the event.
   static const List<int> eventPartPercents = [20, 50, 30];
   static const int eventDepositHoldDays = 7;

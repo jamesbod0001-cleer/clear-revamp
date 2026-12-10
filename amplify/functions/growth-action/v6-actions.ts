@@ -13,6 +13,7 @@ import { feeShares } from '../shared/level-perks';
 import { nigerianBanks } from '../shared/banks';
 import { buildStatement } from '../shared/statement';
 import { cancelAction, successfulCharge } from '../shared/cancel';
+import { closeNoShow, noShowState } from '../shared/deposit-no-show';
 import { answerPriceProposal, linkTarget, proposePrice } from '../shared/price-proposal';
 import { listAll } from '../shared/list-all';
 import { notificationPreferences, notificationAvailability, pushDetailsHidden, reminderPreferences, withPreference, type ReminderPreference } from '../shared/notification-preferences';
@@ -32,6 +33,15 @@ export async function v6Action(client: any, me: any, sub: string, action: string
   const now = new Date();
   // v7 · cancellation & refunds (shared/cancel.ts)
   if (['acceptBuyerInvitation', 'declineInvitation', 'acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
+  // Dep-7: the seller's view of a deposit order the customer hasn't collected, and closing it after the hold time.
+  if (action === 'depositNoShow' || action === 'closeNoShow') {
+    const { data: a } = await client.models.Agreement.get({ id: String(p.agreementId ?? '') });
+    if (!a || a.recipientId !== sub) fail('NOT_FOUND');
+    if (action === 'closeNoShow') return closeNoShow(client, a, sub);
+    const s = await noShowState(client, a);
+    if (!s) fail('NOT_A_DEPOSIT_ORDER', 'This isn’t a deposit order.');
+    return s;
+  }
   if (action === 'proposePrice') return proposePrice(client, sub, p);
   if (action === 'answerPriceProposal') return answerPriceProposal(client, sub, p);
   switch (action) {
