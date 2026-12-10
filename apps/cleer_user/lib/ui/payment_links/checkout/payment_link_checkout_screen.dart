@@ -7,6 +7,7 @@ import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/payment_links/guest/guest_checkout_screens.dart' show GuestCheckoutScreen, guestPayAllowed;
 import 'package:go_router/go_router.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show ensureWithinLimit;
 import 'package:cleer/domain/providers/user/user_provider.dart';
@@ -223,6 +224,18 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
             ),
             const Gap(8),
             Center(child: Text(tr.businessCheckoutMethods, style: context.typo.bodySmall.copyWith(color: context.color.grey500))),
+            // PayBtn-6: someone without a Cleer account can still pay a fixed-price link, once their number and BVN
+            // are confirmed (switched on with CleerRules.guestPayOn).
+            if (guestPayAllowed(link) && ref.watch(userProfileProvider).value == null) ...[
+              const Gap(8),
+              Center(
+                child: TextButton(
+                  key: const Key('guest-pay-entry'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GuestCheckoutScreen(link: link, channel: channel ?? LinkChannel.link))),
+                  child: Text(tr.guestPayWithout),
+                ),
+              ),
+            ],
             if (link.monthlyRetainer && ref.watch(userProfileProvider).value != null) ...[
               const Gap(16),
               _RetainerReminderToggle(linkId: link.id),

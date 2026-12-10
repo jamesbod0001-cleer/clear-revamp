@@ -1,0 +1,306 @@
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer/domain/providers/guest_pay/guest_pay_provider.dart';
+import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
+import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/common/flow_page.dart';
+import 'package:cleer/ui/core/format/naira.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/delivery/widgets/delivery_address_form.dart';
+import 'package:cleer_core/cleer_core.dart';
+import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer_ui/themes/theme_utils.dart';
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:gap/gap.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// Whether this link can be paid without an account: the switch is on and the price is fixed (no amount the buyer
+/// types, no monthly retainer). The server checks the same and more (shared/guest-deal.ts).
+/// Where Flutterwave's page sends the guest back to: Cleer's public pay page (its host is on the server's list).
+String guestReturnUrl() => '${AppConfig.publicBaseUrl}/pay';
+
+bool guestPayAllowed(PaymentLink l) => CleerRules.guestPayOn && l.amount != null && !l.monthlyRetainer && l.active;
+
+enum _Step { form, code, bvn }
+
+/// PayBtn-6-Checkout: one page to order and pay without an account. Number and address, collect it, the total with
+/// the Cleer fee, then the texted code and the BVN check (CBN Tier 1), then Flutterwave's page.
+class GuestCheckoutScreen extends HookConsumerWidget {
+  const GuestCheckoutScreen({super.key, required this.link, this.channel = LinkChannel.link});
+  final PaymentLink link;
+  final LinkChannel channel;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final form = useMemoized(GlobalKey<DeliveryAddressFormState>.new);
+    final step = useState(_Step.form);
+    final busy = useState(false);
+    final code = useTextEditingController();
+    final bvn = useTextEditingController();
+    useListenable(code);
+    useListenable(bvn);
+    final sentTo = useState('');
+    final phone = useState<String?>(null);
+    final place = useState<Map<String, dynamic>?>(null);
+    final session = useState<String?>(null);
+    final breakdown = PaymentBreakdown.of(item: link.amount ?? 0);
+    final api = ref.read(guestPayApiProvider);
+    void toast(String m) => ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
+
+    Future<void> run(Future<void> Function() f) async {
+      if (ref.read(guestModeProvider)) return toast(tr.sellBringGuestNoSend);
+      busy.value = true;
+      try {
+        await f();
+      } catch (e) {
+        if (context.mounted) toast(failureText(e));
+      } finally {
+        if (context.mounted) busy.value = false;
+      }
+    }
+
+    Future<void> start() => run(() async {
+          final p = form.currentState?.place;
+          final number = p == null ? null : guestPhone('${p['phone']}');
+          if (p == null || number == null) return toast(tr.guestWhereSub);
+          place.value = p;
+          phone.value = number;
+          sentTo.value = await api.sendCode(number);
+          step.value = _Step.code;
+        });
+
+    Future<void> confirmCode() => run(() async {
+          session.value = await api.checkCode(phone.value!, code.text.trim());
+          step.value = _Step.bvn;
+        });
+
+    Future<void> pay() => run(() async {
+          final ok = await api.confirmBvn(session.value!, bvn.text.trim());
+          final deal = await api.createDeal(ok.session, linkId: link.id, address: place.value!, channel: channel.name);
+          final started = await api.checkout(ok.session, agreementId: deal.id, redirectUrl: guestReturnUrl(), expectedTotal: deal.total);
+          await launchUrl(Uri.parse(started.page), mode: LaunchMode.externalApplication);
+          if (!context.mounted) return;
+          await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+            builder: (_) => GuestPaidScreen(amount: deal.total, sellerFirstName: (link.seller?.name ?? '').split(' ').first, number: ok.number, track: started.track),
+          ));
+        });
+
+    final (label, action) = switch (step.value) {
+      _Step.form => (tr.guestPay(naira(breakdown.buyerTotal)), start),
+      _Step.code => (tr.guestContinue, code.text.trim().length == 6 ? confirmCode : null),
+      _Step.bvn => (tr.guestPay(naira(breakdown.buyerTotal)), bvn.text.trim().length == 11 ? pay : null),
+    };
+    return FlowPage(
+      title: tr.guestPayWithout,
+      primaryKey: const Key('guest-primary'),
+      primaryLabel: label,
+      onPrimary: busy.value ? null : action,
+      children: [
+        KitCard(
+          key: const Key('guest-item'),
+          child: Row(children: [
+            Expanded(child: Text(link.title, style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000))),
+            Text(naira(link.amount ?? 0), style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w700, color: AppColors.grey1000)),
+          ]),
+        ),
+        const Gap(14),
+        if (step.value == _Step.form) ...[
+          FlowLabel(tr.guestWhereTitle),
+          Text(tr.guestWhereSub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+          const Gap(8),
+          DeliveryAddressForm(key: form),
+          const Gap(14),
+          FlowLabel(tr.guestDeliveryTitle),
+          KitCard(
+            key: const Key('guest-collect'),
+            borderColor: AppColors.brandDeep,
+            child: Row(children: [
+              const PhosphorIcon(PhosphorIconsFill.radioButton, size: 20, color: AppColors.brandDeep),
+              const Gap(10),
+              Expanded(child: Text(tr.guestCollect, style: context.typo.labelLarge.copyWith(color: AppColors.grey1000))),
+              Text(naira(0), style: context.typo.labelLarge.copyWith(color: AppColors.grey1000)),
+            ]),
+          ),
+          const Gap(6),
+          Text(tr.guestCourierLater, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+        ],
+        if (step.value == _Step.code) ...[
+          FlowLabel(tr.guestCodeTitle(sentTo.value)),
+          TextField(
+            key: const Key('guest-code'),
+            controller: code,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            autofillHints: const [AutofillHints.oneTimeCode],
+          ),
+          KitNote(text: tr.guestCodeNote, caution: true),
+        ],
+        if (step.value == _Step.bvn) ...[
+          FlowLabel(tr.guestBvnTitle),
+          Text(tr.guestBvnSub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+          TextField(
+            key: const Key('guest-bvn'),
+            controller: bvn,
+            keyboardType: TextInputType.number,
+            maxLength: 11,
+            obscureText: true,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          ),
+        ],
+        const Gap(14),
+        FlowRow(link.title, naira(breakdown.item)),
+        FlowRow(tr.buyForeignFee, naira(breakdown.buyerFee)),
+        FlowRow(tr.guestYouPay, naira(breakdown.buyerTotal), strong: true),
+        const Gap(10),
+        KitNote(text: tr.guestHeldNote),
+        const Gap(6),
+        Text(tr.guestLimitNote(naira(CleerRules.guestPayPerDay)), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+      ],
+    );
+  }
+}
+
+/// PayBtn-7-Rest: paid, Cleer does the rest. The tracking link and code are in the guest's text.
+class GuestPaidScreen extends StatelessWidget {
+  const GuestPaidScreen({super.key, required this.amount, required this.sellerFirstName, required this.number, this.track});
+  final double amount;
+  final String sellerFirstName, number;
+  /// The guest's own order page, the same link their texts carry.
+  final String? track;
+
+  @override
+  Widget build(BuildContext context) {
+    final seller = sellerFirstName.isEmpty ? tr.theSelleraebd8 : sellerFirstName;
+    final steps = [
+      (tr.guestNowPaid, tr.guestNowPaidSub, true),
+      (tr.guestNowPacks(seller), tr.guestNowPacksSub, false),
+      (tr.guestNowCheck, tr.guestNowCheckSub(seller), false),
+    ];
+    return FlowPage(
+      title: tr.guestPaidTitle,
+      primaryKey: const Key('guest-track'),
+      primaryLabel: tr.guestTrack,
+      onPrimary: track == null ? null : () => launchUrl(Uri.parse(track!)),
+      secondaryLabel: tr.guestCreateAccount,
+      onSecondary: () => CreateAccountRoute().go(context),
+      children: [
+        FlowHeading(tr.guestPaidTitle, sub: tr.guestPaidHeld(naira(amount), seller)),
+        FlowLabel(tr.guestNowTitle),
+        for (final (title, sub, done) in steps)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              PhosphorIcon(done ? PhosphorIconsFill.checkCircle : PhosphorIconsRegular.circle, size: 20, color: done ? AppColors.success : AppColors.grey600),
+              const Gap(10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                  Text(sub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+                ]),
+              ),
+            ]),
+          ),
+        KitCard(
+          key: const Key('guest-texted'),
+          color: AppColors.brandTint,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr.guestTexted(number), style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+            Text(tr.guestTextedSub, style: context.typo.bodySmall.copyWith(color: AppColors.grey800)),
+          ]),
+        ),
+        const Gap(10),
+        Text(tr.guestAccountOffer, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+      ],
+    );
+  }
+}
+
+/// The guest's own order page (/o/<code>?k=<key>, the link in their texts): where it is, and "This wasn't me".
+class GuestOrderScreen extends HookConsumerWidget {
+  const GuestOrderScreen({super.key, required this.shortCode, required this.trackKey});
+  final String shortCode, trackKey;
+
+  static String stepLabel(String step) => switch (step) {
+        'WAITING_PAYMENT' => tr.guestStepWaiting,
+        'SENT' => tr.guestStepSent,
+        'DELIVERED' => tr.guestStepDelivered,
+        'DONE' => tr.guestStepDone,
+        'CANCELLED' => tr.guestStepCancelled,
+        'PROBLEM' => tr.guestStepProblem,
+        _ => tr.guestStepPaid,
+      };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final api = ref.read(guestPayApiProvider);
+    final reload = useState(0);
+    final order = useFuture(useMemoized(() => api.track(shortCode, trackKey), [reload.value]));
+    final stopped = useState(false);
+    Future<void> notMe() async {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          content: Text(tr.guestNotMeConfirm),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(tr.cancel)),
+            FilledButton(key: const Key('guest-not-me-yes'), onPressed: () => Navigator.of(d).pop(true), child: Text(tr.guestNotMe)),
+          ],
+        ),
+      );
+      if (yes != true) return;
+      try {
+        await api.notMe(shortCode, trackKey);
+        stopped.value = true;
+        reload.value++;
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      }
+    }
+
+    final o = order.data;
+    return FlowPage(
+      title: tr.guestOrderTitle,
+      children: [
+        if (order.hasError)
+          KitNote(key: const Key('guest-order-bad'), text: tr.guestOrderLinkBad, caution: true)
+        else if (o == null)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.brandDeep)))
+        else ...[
+          KitCard(
+            key: const Key('guest-order'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${o['description'] ?? ''}', style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+              Text(naira((o['amount'] as num?) ?? 0), style: context.typo.bodyMedium.copyWith(color: AppColors.grey800)),
+              const Gap(8),
+              Text(stepLabel('${o['step']}'), key: const Key('guest-order-step'), style: context.typo.titleSmall.copyWith(color: AppColors.secondary)),
+              Text(tr.guestOrderNumber('${o['number'] ?? ''}'), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+            ]),
+          ),
+          const Gap(14),
+          if (stopped.value)
+            KitNote(key: const Key('guest-not-me-done'), text: tr.guestNotMeDone)
+          else if (o['step'] != 'CANCELLED') ...[
+            Text(tr.guestNotMeSub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('guest-not-me'),
+                onPressed: notMe,
+                icon: const PhosphorIcon(PhosphorIconsBold.warningOctagon, size: 16, color: AppColors.error),
+                label: Text(tr.guestNotMe, style: const TextStyle(color: AppColors.error)),
+              ),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+}

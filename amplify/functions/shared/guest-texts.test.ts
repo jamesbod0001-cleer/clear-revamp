@@ -27,7 +27,7 @@ test('the tracking key belongs to one deal and one number', () => {
 
 test('a text: the update, the link, the warning, never a code or an address; short', () => {
   const link = guestTrackLink('https://cleerpayments.com/', 'HEAD-45AB-CD12', key);
-  assert.equal(link, `https://cleerpayments.com/t/HEAD-45AB-CD12?k=${key}`);
+  assert.equal(link, `https://cleerpayments.com/o/HEAD-45AB-CD12?k=${key}`);
   const t = guestText('Rider on the way\nCode 4821', link);
   assert.ok(t.includes(link), 'the link is never cut');
   assert.match(t, /Cleer never asks for your code/);

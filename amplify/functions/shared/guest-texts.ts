@@ -27,7 +27,8 @@ export function guestTrackKeyOk(secret: string, agreementId: string, phone: stri
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-export const guestTrackLink = (base: string, shortCode: string, key: string) => `${base.replace(/\/$/, '')}/t/${shortCode}?k=${key}`;
+/** The guest's order page (/o/, the app's public order page; /t/ is a shared trusted link). */
+export const guestTrackLink = (base: string, shortCode: string, key: string) => `${base.replace(/\/$/, '')}/o/${shortCode}?k=${key}`;
 
 /** Plain text for the SMS: no newlines or symbols a phone can't show, trimmed to the limit. */
 const plain = (s: unknown) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7E₦]/g, '').replace(/\s+/g, ' ').trim();
