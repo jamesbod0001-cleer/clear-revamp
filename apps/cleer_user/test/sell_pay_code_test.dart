@@ -36,8 +36,14 @@ void main() {
     expect(find.text('Paid through this link'), findsOneWidget);
     expect(find.text('Being held now'), findsOneWidget);
     expect(find.text('Take new orders from this link'), findsOneWidget);
-    expect(find.text('Where your sales came from'), findsOneWidget);
+    expect(find.text('Where your sales came from · this month'), findsOneWidget);
     expect(find.textContaining('Video · code HEAD45'), findsOneWidget);
+    // PayBtn-8: the new order, paid and held, with the buyer's first name and area only.
+    expect(find.text('New order · paid and held'), findsOneWidget);
+    expect(find.text('Ngozi, Ikeja · came from your video'), findsOneWidget);
+    expect(find.text('₦45,000'), findsWidgets);
+    expect(find.text('Rider · ₦2,000, already paid'), findsOneWidget);
+    expect(find.byKey(const Key('detail-send-a8')), findsOneWidget);
     expect(find.text('Someone used your pictures with their own code'), findsOneWidget);
     await _tap(tester, find.byKey(const Key('detail-kit')));
     expect(find.text('Add Pay via Cleer'), findsOneWidget);

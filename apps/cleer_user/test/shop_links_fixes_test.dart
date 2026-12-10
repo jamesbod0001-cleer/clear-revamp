@@ -253,6 +253,16 @@ void main() {
       expect(find.text('This link isn’t available'), findsOneWidget);
       expect(find.text('Check a seller or link'), findsOneWidget);
     });
+
+    testWidgets('PayBtn-8: a product the seller paused reads Out of stock', (tester) async {
+      await pumpScreen(tester, const PaymentLinkCheckoutScreen(handle: 'ada', slug: 'logo-ab12'), overrides: [
+        growthRepositoryProvider.overrideWithValue(_Growth(lookups: [{...link, 'active': false}])),
+        userProfileProvider.overrideWith(_NoProfile.new),
+        authUseCaseProvider.overrideWith(_SignedOut.new),
+      ]);
+      expect(find.text('Out of stock'), findsOneWidget);
+      expect(find.text('This link is no longer active'), findsNothing);
+    });
   });
 
   group('new payment link', () {

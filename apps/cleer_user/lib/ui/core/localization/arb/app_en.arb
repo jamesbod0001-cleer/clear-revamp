@@ -15981,5 +15981,42 @@
   },
   "trustDlAbroad": "Buyer checks, shipped abroad",
   "trustDlReportAfterRelease": "Report a problem after release",
-  "trustWhoPaysFeeNote": "The person who pays the fee is chosen when the deal is made: the buyer, the seller, or split 50/50."
+  "trustWhoPaysFeeNote": "The person who pays the fee is chosen when the deal is made: the buyer, the seller, or split 50/50.",
+  "payGuideStyleMint": "Mint button",
+  "payGuideStyleNavy": "Navy button",
+  "payGuideStyleSmall": "Small",
+  "sellDetailWhereFromMonth": "Where your sales came from · this month",
+  "payLinkPausedOutOfStock": "Paused · buyers see “Out of stock”",
+  "sellOrderNewHeld": "New order · paid and held",
+  "sellOrderABuyer": "A buyer",
+  "sellOrderBuyerChose": "Buyer chose",
+  "sellOrderChosePaid": "{method} · {fee}, already paid",
+  "@sellOrderChosePaid": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "sellCameVideo": "came from your video",
+  "sellCamePicture": "came from your picture or flyer",
+  "sellCameWebsite": "came from your website button",
+  "sellCameStatus": "came from your WhatsApp status",
+  "sellCameCodeOnly": "typed your pay code",
+  "sellCameCode": "typed your code {code}",
+  "@sellCameCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sellCameQr": "scanned your QR code",
+  "sellCameLink": "came from your link",
+  "storeCheckedJustNow": "Checked just now",
+  "bizAutoIntro": "Cleer runs these steps for you. Money still only moves when the buyer confirms.",
+  "bizAutoNever": "Autopilot never releases money, changes your bank or answers a dispute."
 }

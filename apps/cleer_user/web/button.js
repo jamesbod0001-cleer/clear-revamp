@@ -2,7 +2,7 @@
  * Usage:
  *   <a href="https://cleerpayments.com/p/your-handle/your-link" class="cleer-pay">Pay safely with Cleer</a>
  *   <script src="https://cleerpayments.com/button.js" async></script>
- * Options on the link: data-size="small|large", data-theme="light", data-label="Pay ₦25,000 with Cleer".
+ * Options on the link: data-size="small|large", data-theme="mint|light", data-label="Pay ₦25,000 with Cleer".
  * The script only styles links that point at Cleer. It reads nothing from the page and sets no cookies.
  */
 (function () {
@@ -20,7 +20,9 @@
     + '.cleer-pay-btn[data-size=small]{font-size:14px;min-height:40px;padding:.6em 1em;border-radius:10px}'
     + '.cleer-pay-btn[data-size=large]{font-size:18px;min-height:56px;padding:.9em 1.5em;border-radius:14px}'
     + '.cleer-pay-btn[data-theme=light]{background:#fff;color:#030551;box-shadow:inset 0 0 0 1.5px #030551}'
-    + '.cleer-pay-btn[data-theme=light] .cleer-pay-mark{color:#005833}';
+    + '.cleer-pay-btn[data-theme=light] .cleer-pay-mark{color:#005833}'
+    + '.cleer-pay-btn[data-theme=mint]{background:#62E393;color:#030551;box-shadow:0 1px 2px rgba(0,88,51,.25)}'
+    + '.cleer-pay-btn[data-theme=mint] .cleer-pay-mark{color:#030551}';
 
   function style() {
     if (document.getElementById('cleer-pay-style')) return;

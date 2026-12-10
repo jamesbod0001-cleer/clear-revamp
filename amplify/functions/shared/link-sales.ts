@@ -1,6 +1,6 @@
 /**
  * What one payment link has brought in, from the seller's own deals: orders paid, money received, money held now, and
- * where the buyers came from. Pure: growth-action reads the deals and passes them in.
+ * where this month's buyers came from (PayBtn-8). Pure: pay-code-actions reads the deals and passes them in.
  */
 const HELD = new Set(['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'DISPUTED']);
 const kobo = (n: number) => Math.round(n * 100) / 100;
@@ -14,7 +14,19 @@ export const linkChannel = (raw: unknown): LinkChannel => {
   return (LINK_CHANNELS as readonly string[]).includes(c) ? c as LinkChannel : 'LINK';
 };
 
-export function linkSales(linkId: string, deals: { paymentLinkId?: string | null; status?: string | null; amount?: number | null; paymentLinkChannel?: string | null }[]) {
+type LinkDeal = {
+  id?: string | null; paymentLinkId?: string | null; status?: string | null; amount?: number | null; paymentLinkChannel?: string | null;
+  createdAt?: string | null; activeShipmentId?: string | null; deliveryDropoffArea?: string | null; deliveryChoice?: string | null;
+  deliveryMethod?: string | null; deliveryFee?: number | null; senderId?: string | null;
+};
+
+/** Nigeria has no daylight saving: Lagos is always UTC+1. "This month" is the seller's month, not the server's. */
+const LAGOS_MS = 60 * 60 * 1000;
+export const lagosMonth = (iso: string | number | Date) => new Date(new Date(iso).getTime() + LAGOS_MS).toISOString().slice(0, 7);
+
+/** `now` sets "this month" for the channel split; without it every paid order counts (older callers, tests). */
+export function linkSales(linkId: string, deals: LinkDeal[], now?: string) {
+  const month = now ? lagosMonth(now) : null;
   let orders = 0, received = 0, held = 0;
   const byChannel: Record<string, { orders: number; amount: number }> = {};
   for (const d of deals) {
@@ -24,8 +36,25 @@ export function linkSales(linkId: string, deals: { paymentLinkId?: string | null
     if (status !== 'RELEASED' && !HELD.has(status)) continue;
     orders++;
     if (status === 'RELEASED') received = kobo(received + amount); else held = kobo(held + amount);
+    if (month && (!d.createdAt || lagosMonth(d.createdAt) !== month)) continue;
     const ch = linkChannel(d.paymentLinkChannel);
     byChannel[ch] = { orders: (byChannel[ch]?.orders ?? 0) + 1, amount: kobo((byChannel[ch]?.amount ?? 0) + amount) };
   }
   return { orders, received, held, byChannel: Object.entries(byChannel).map(([channel, v]) => ({ channel, ...v })).sort((a, b) => b.amount - a.amount) };
+}
+
+/**
+ * PayBtn-8: orders from this link that are paid and held but not sent yet, newest first. The seller sees the buyer's
+ * area (never the full address: the server keeps that sealed for the rider) and how the buyer chose delivery.
+ */
+export function waitingOrders(linkId: string, deals: LinkDeal[], max = 3) {
+  return deals
+    .filter(d => d.paymentLinkId === linkId && d.status === 'FUNDED' && !d.activeShipmentId && d.id)
+    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
+    .slice(0, max)
+    .map(d => ({
+      id: String(d.id), amount: Number(d.amount ?? 0) || 0, channel: linkChannel(d.paymentLinkChannel), area: d.deliveryDropoffArea ?? null,
+      deliveryMethod: d.deliveryMethod ?? null, deliveryChoice: d.deliveryChoice ?? null, deliveryFee: Number(d.deliveryFee ?? 0) || 0,
+      paidAt: d.createdAt ?? null, buyerId: d.senderId ?? null,
+    }));
 }

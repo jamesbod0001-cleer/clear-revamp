@@ -96,6 +96,10 @@ class PaymentLinkDetailScreen extends HookConsumerWidget {
           ),
           const Gap(12),
         ],
+        for (final o in sales?.waiting ?? const <WaitingOrder>[]) ...[
+          _NewOrderCard(order: o, title: link.title, payCode: status?.payCode),
+          const Gap(12),
+        ],
         KitCard(
           key: const Key('detail-figures'),
           child: Column(children: [
@@ -109,7 +113,7 @@ class PaymentLinkDetailScreen extends HookConsumerWidget {
           key: const Key('detail-active'),
           value: active.value,
           title: link.monthlyRetainer ? tr.businessRetainerLinkActive : tr.payLinkActiveTitle,
-          subtitle: link.monthlyRetainer ? tr.businessRetainerSellerHelp : tr.payLinkActiveHelp,
+          subtitle: link.monthlyRetainer ? tr.businessRetainerSellerHelp : (active.value ? tr.payLinkActiveHelp : tr.payLinkPausedOutOfStock),
           onChanged: changing.value ? null : (value) async {
             if (changing.value) return;
             changing.value = true;
@@ -142,7 +146,7 @@ class PaymentLinkDetailScreen extends HookConsumerWidget {
           child: GuardCheckRow(title: tr.previewWhatBuyersSee, subtitle: tr.sellDetailPreviewSub, tone: KitTone.info, icon: PhosphorIconsBold.eye),
         ),
         if (sales != null && sales.byChannel.isNotEmpty) ...[
-          FlowLabel(tr.sellDetailWhereFrom),
+          FlowLabel(tr.sellDetailWhereFromMonth),
           KitCard(
             key: const Key('detail-channels'),
             child: Column(children: [
@@ -157,6 +161,61 @@ class PaymentLinkDetailScreen extends HookConsumerWidget {
     );
   }
 }
+
+/// PayBtn-8: a new order from this link, paid and held, waiting for the seller to send it.
+class _NewOrderCard extends StatelessWidget {
+  const _NewOrderCard({required this.order, required this.title, this.payCode});
+  final WaitingOrder order;
+  final String title;
+  final String? payCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final who = [order.buyerFirstName ?? tr.sellOrderABuyer, if ((order.area ?? '').isNotEmpty) order.area!].join(', ');
+    final method = switch (order.method) {
+      'RIDER' => tr.rider,
+      'COURIER' => tr.courier,
+      'BUS' => tr.bus,
+      'MEETUP' => tr.meetup,
+      'DIGITAL' => tr.digital,
+      _ => null,
+    };
+    final chose = method == null ? null : (order.deliveryFee > 0 ? tr.sellOrderChosePaid(method, naira(order.deliveryFee)) : method);
+    return KitCard(
+      key: Key('detail-new-order-${order.id}'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        KitBanner(tone: KitTone.good, text: tr.sellOrderNewHeld),
+        const Gap(10),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: context.typo.titleMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+              Text('$who · ${cameFrom(order.channel, payCode)}', style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
+            ]),
+          ),
+          // The item price: what the buyer paid less the delivery money, which goes to the rider or courier.
+          Text(naira(order.amount - order.deliveryFee), style: context.typo.titleMedium.copyWith(fontWeight: FontWeight.w700, color: AppColors.grey1000)),
+        ]),
+        const Gap(8),
+        if ((order.area ?? '').isNotEmpty) FlowRow(tr.shipDeliverTo, order.area!),
+        if (chose != null) FlowRow(tr.sellOrderBuyerChose, chose),
+        const Gap(10),
+        KitPrimaryButton(key: Key('detail-send-${order.id}'), label: tr.buyBtnSendItem, onPressed: () => AgreementDetailsRoute(id: order.id).push(context)),
+      ]),
+    );
+  }
+}
+
+/// How the buyer found this link, as a short phrase after their name ("came from your video").
+String cameFrom(LinkChannel c, String? payCode) => switch (c) {
+      LinkChannel.video => tr.sellCameVideo,
+      LinkChannel.picture => tr.sellCamePicture,
+      LinkChannel.website => tr.sellCameWebsite,
+      LinkChannel.status => tr.sellCameStatus,
+      LinkChannel.code => payCode == null ? tr.sellCameCodeOnly : tr.sellCameCode(payCode),
+      LinkChannel.qr => tr.sellCameQr,
+      LinkChannel.link => tr.sellCameLink,
+    };
 
 /// Where a sale came from, as the seller reads it.
 String channelName(LinkChannel c, String? payCode) => switch (c) {

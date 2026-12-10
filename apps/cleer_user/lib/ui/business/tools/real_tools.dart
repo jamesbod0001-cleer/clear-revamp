@@ -92,6 +92,8 @@ class RealAutopilotScreen extends HookConsumerWidget {
       tag: on > 0 ? 'On' : settingsKnown ? 'Off' : 'Checking',
       tagGreen: on > 0,
       children: [
+        // Biz-Autopilot: what autopilot is, in one line, before the figures.
+        Text(tr.bizAutoIntro, key: const Key('auto-intro'), style: pt(13, c: PC.slate, h: 1.45)),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           decoration: HeroCard.decoration(radius: 20),
@@ -184,7 +186,7 @@ class RealAutopilotScreen extends HookConsumerWidget {
             }),
         ]),
         const _ShopRules(),
-        Text(tr.cleerNeverMovesMoneyWithoutThe, style: pt(12, c: PC.mute, h: 1.45)),
+        Text(tr.bizAutoNever, key: const Key('auto-never'), style: pt(12, c: PC.mute, h: 1.45)),
       ],
     );
   }

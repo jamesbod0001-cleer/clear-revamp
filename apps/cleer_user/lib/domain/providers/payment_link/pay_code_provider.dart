@@ -42,12 +42,38 @@ class ChannelSales {
   final double amount;
 }
 
-/// What one link has brought in (server: shared/link-sales.ts).
+/// PayBtn-8: an order from this link that is paid and held but not sent yet (server: shared/link-sales.ts waitingOrders).
+/// The seller gets the buyer's first name and area only; the full address stays sealed for the rider.
+class WaitingOrder {
+  const WaitingOrder({required this.id, required this.amount, required this.channel, this.area, this.method, this.deliveryFee = 0, this.buyerFirstName, this.paidAt});
+  final String id;
+  final double amount, deliveryFee;
+  final LinkChannel channel;
+  final String? area, buyerFirstName;
+
+  /// RIDER, COURIER, BUS, MEETUP or DIGITAL, as the buyer chose it; null when they didn't choose.
+  final String? method;
+  final DateTime? paidAt;
+
+  factory WaitingOrder.fromJson(Map j) => WaitingOrder(
+        id: '${j['id']}',
+        amount: (j['amount'] as num?)?.toDouble() ?? 0,
+        channel: linkChannelFrom('${j['channel']}') ?? LinkChannel.link,
+        area: j['area'] as String?,
+        method: j['deliveryMethod'] as String?,
+        deliveryFee: (j['deliveryFee'] as num?)?.toDouble() ?? 0,
+        buyerFirstName: j['buyerFirstName'] as String?,
+        paidAt: DateTime.tryParse('${j['paidAt']}'),
+      );
+}
+
+/// What one link has brought in (server: shared/link-sales.ts). [byChannel] is this month's; the totals are all-time.
 class LinkSales {
-  const LinkSales({this.orders = 0, this.received = 0, this.held = 0, this.byChannel = const []});
+  const LinkSales({this.orders = 0, this.received = 0, this.held = 0, this.byChannel = const [], this.waiting = const []});
   final int orders;
   final double received, held;
   final List<ChannelSales> byChannel;
+  final List<WaitingOrder> waiting;
   factory LinkSales.fromJson(Map j) => LinkSales(
         orders: (j['orders'] as num?)?.toInt() ?? 0,
         received: (j['received'] as num?)?.toDouble() ?? 0,
@@ -56,6 +82,7 @@ class LinkSales {
           for (final c in (j['byChannel'] as List? ?? const []))
             ChannelSales(channel: linkChannelFrom('${c['channel']}') ?? LinkChannel.link, orders: (c['orders'] as num?)?.toInt() ?? 0, amount: (c['amount'] as num?)?.toDouble() ?? 0),
         ],
+        waiting: [for (final o in (j['waiting'] as List? ?? const [])) WaitingOrder.fromJson(Map.from(o as Map))],
       );
 }
 

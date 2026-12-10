@@ -63,7 +63,8 @@ class PaymentLinkCheckoutScreen extends HookConsumerWidget {
           if (link.guardState != null && link.guardState != PayCodeState.live && link.guardState != PayCodeState.rejected) {
             return NotOpenYetView(link: link);
           }
-          if (!link.active) return _LinkDeadEnd(message: tr.thisLinkIsNoLongerActive);
+          // PayBtn-8: a product the seller paused reads "Out of stock"; a monthly retainer that was switched off is just closed.
+          if (!link.active) return _LinkDeadEnd(message: link.monthlyRetainer ? tr.thisLinkIsNoLongerActive : tr.outOfStock);
           if (link.payCode != null && link.guardState == PayCodeState.live && !sellerChecked.value) {
             return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
               SellerCheckCard(
