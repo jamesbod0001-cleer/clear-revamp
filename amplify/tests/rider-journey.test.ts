@@ -134,3 +134,26 @@ test('rider chat: a wrong seller’s code on the way back is refused, never repo
   assert.equal(right.ok, true);
   assert.equal(db.table('Shipment').get('s')!.status, 'RETURNED');
 });
+
+test('RWA-Everyone: buyer and seller see each rider step in the timeline, and who recorded it', async () => {
+  const db = returning('BOOKED');
+  db.seed('Agreement', { id: 'a', status: 'FUNDED', activeShipmentId: 's' });
+  const client = db.client();
+  const s = () => db.table('Shipment').get('s')!;
+  const apply = (sh: any, op: string, arg: string, source: string) => applyRiderOp(client, sh, op, arg, source, KEY);
+  const act = (action: string, extra: any = {}) => quiet(() => riderWebAction(client, { riderToken: token, action, ...extra }, apply, undefined, KEY));
+  await act('accept');
+  await act('accept'); // a second tap records nothing more
+  await act('arrived');
+  await act('pickup', { code: '4829' });
+  const events = db.rows('DeliveryEvent').map((e: any) => [e.type, e.source, e.note ?? null]);
+  assert.deepEqual(events, [
+    ['RIDER_ACCEPTED', 'RIDER_WEB', null],
+    ['RIDER_AT_PICKUP', 'RIDER_WEB', null],
+    ['PICKED_UP', 'RIDER_WEB', 'Seller’s 4-digit code accepted'],
+  ]);
+  assert.equal(s().status, 'PICKED_UP');
+  // The proof chain still holds with the new steps in it.
+  const { verifyChain } = await import('../functions/shared/proof-chain');
+  assert.deepEqual(verifyChain(db.rows('DeliveryEvent')), { ok: true });
+});

@@ -209,18 +209,23 @@ class DeliveryEvent {
   factory DeliveryEvent.fromJson(Map<String, dynamic> j) => DeliveryEvent(id: j['id'], type: j['type'], source: j['source'], occurredAt: _dt(j['occurredAt'])!, note: j['note'], mediaKeys: _sl(j['mediaKeys']), lat: _dn(j['lat']), lng: _dn(j['lng']), hash: j['hash']);
 
   String get title => switch (type) {
-        'BOOKED' => 'Courier booked', 'RIDER_ASSIGNED' => 'Rider assigned', 'PICKED_UP' => 'Picked up', 'LOCATION' => 'Location update',
+        'BOOKED' => 'Courier booked', 'RIDER_ASSIGNED' => 'Rider assigned', 'PICKED_UP' => 'Parcel collected', 'LOCATION' => 'Location update',
         'LOADED' => 'Loaded on bus', 'DEPARTED' => 'Left the park', 'AT_PARK' => 'Arrived at park', 'OUT_FOR_DELIVERY' => 'On the way',
-        'DELIVERED' => 'Courier marked delivered', 'CODE_CONFIRMED' => 'Handover code confirmed', 'BUYER_CONFIRMED' => 'Buyer confirmed receipt',
+        'DELIVERED' => 'Courier marked delivered', 'CODE_CONFIRMED' => 'Delivered with the buyer’s code', 'BUYER_CONFIRMED' => 'Buyer confirmed receipt',
         'PACKING_PHOTO' => 'Packing photos', 'PACKING_VIDEO' => 'Packing video', 'WAYBILL' => 'Waybill uploaded', 'HANDOVER_PHOTO' => 'Handover photo',
         'MEETUP_SET' => 'Meetup arranged', 'MEETUP_CHECKIN' => 'Checked in at meetup', 'MEETUP_CHECKLIST' => 'Item checked', 'ISSUE' => 'Problem reported',
         'RIDER_PHOTO' => 'Rider photo', 'MEETUP_LATE' => 'Running late', 'NOT_ARRIVED' => 'Buyer says not arrived yet',
-        'FAILED' => 'Delivery failed', 'CANCELLED' => 'Delivery cancelled', 'ADMIN_NOTE' => 'Note from Cleer', _ => type };
+        'FAILED' => 'Delivery failed', 'CANCELLED' => 'Delivery cancelled', 'ADMIN_NOTE' => 'Note from Cleer',
+        // A rider's job (RWA-Everyone), and steps that used to show as their raw names.
+        'RIDER_ACCEPTED' => 'Rider accepted the job', 'RIDER_FEE_SECURED' => 'Rider’s fee secured', 'RIDER_AT_PICKUP' => 'Rider arrived at pickup',
+        'AT_DOOR' => 'At the buyer’s gate', 'NOT_DELIVERED' => 'Couldn’t deliver', 'RETURNED' => 'Back with the seller', 'NO_SHOW' => 'Didn’t come',
+        'MEETUP_PROPOSED' => 'New meetup suggested', 'MEETUP_LEFT' => 'Left the meetup',
+        _ => 'Delivery update' };
   /// Sent by the rider or the courier. Only these say where the parcel is; a buyer's or seller's own position does not.
   bool get fromCarrier => source == 'COURIER_API' || source.startsWith('RIDER_');
   String get sourceText => switch (source) {
         'COURIER_API' => 'Courier', 'RIDER_USSD' => 'Rider · USSD', 'RIDER_SMS' => 'Rider · SMS', 'RIDER_VOICE' => 'Rider · call', 'RIDER_WEB' => 'Rider · web', 'RIDER_WHATSAPP' => 'Rider · WhatsApp',
-        'SELLER_APP' => 'Seller', 'BUYER_APP' => 'Buyer', 'PARK_OFFICE' => 'Park office', 'ADMIN' => 'Cleer', _ => 'System' };
+        'SELLER_APP' => 'Seller', 'BUYER_APP' => 'Buyer', 'PARK_OFFICE' => 'Park office', 'ADMIN' => 'Cleer', 'TRUSTED_PERSON' => 'Trusted person', _ => 'Cleer' };
 }
 
 class CourierQuote {

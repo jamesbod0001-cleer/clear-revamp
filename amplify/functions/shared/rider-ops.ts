@@ -32,7 +32,7 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       if (s.pickupCodeHash && !(arg ?? '').trim()) return `Pickup needs the seller’s 4-digit code. Ask the seller for it${source === 'RIDER_SMS' ? `, then reply PICKUP ${s.riderRef} and the code` : ' and try again'}.`;
       if (s.pickupCodeHash && !handoverCodeMatches(arg ?? '', s.pickupCodeHash, codeKey)) return 'That pickup code doesn’t match. Ask the seller for the code.';
       await moveRiderShipment(client, s, 'PICKED_UP');
-      await appendDeliveryEvent(client, s, { type: 'PICKED_UP', source, actorId: actor });
+      await appendDeliveryEvent(client, s, { type: 'PICKED_UP', source, actorId: actor, ...(s.pickupCodeHash ? { note: 'Seller’s 4-digit code accepted' } : {}) });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Rider picked up your item', `${s.riderName ?? 'The rider'} is on the way.`, s.agreementId);
       // A rider without the page (basic phone, or working by SMS, USSD or a call) is texted where to deliver.
       if (source !== 'RIDER_WEB' || (s.riderPhoneType && s.riderPhoneType !== 'SMART')) {
@@ -57,7 +57,7 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       }
       const now = new Date().toISOString();
       await moveRiderShipment(client, s, 'DELIVERED', { deliveredAt: now });
-      await appendDeliveryEvent(client, s, { type: 'CODE_CONFIRMED', source, actorId: actor });
+      await appendDeliveryEvent(client, s, { type: 'CODE_CONFIRMED', source, actorId: actor, note: 'Buyer’s 6-digit code accepted' });
       const { data: ag } = await client.models.Agreement.get({ id: s.agreementId });
       if (ag) await startInspection(client, ag, actor, { deliveryMethod: s.method }); // v6 shared rules
       // A fee still waiting for a bank: the rider is told how much is theirs and where to add it (the link comes by SMS).

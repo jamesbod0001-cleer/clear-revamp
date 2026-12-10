@@ -100,6 +100,9 @@ test('once funded, the shipment is booked and the rider can deliver; fee release
   const state = await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, deps());
   assert.equal(state.status, 'BOOKED');
   assert.equal(state.canAct, true);
+  // RWA-Everyone: buyer and seller see "Rider's fee secured", recorded by Cleer, once however often the page is read.
+  await riderWebAction(db.client(), { riderToken: token, action: 'get' }, apply, deps());
+  assert.deepEqual(db.rows('DeliveryEvent').filter((e: any) => e.type === 'RIDER_FEE_SECURED').map((e: any) => e.source), ['SYSTEM']);
   const s = db.rows('Shipment')[0], feeId = riderFeeId(s.id);
   db.seed('Agreement', { ...db.table('Agreement').get('a')!, status: 'IN_PROGRESS', activeShipmentId: s.id });
   await advanceRiderFees(db.client());

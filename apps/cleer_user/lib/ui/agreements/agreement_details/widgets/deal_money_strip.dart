@@ -91,6 +91,13 @@ DealMoneyCopy dealMoneyCopy(Agreement agreement, {required bool isBuyer, Shipmen
           : DealMoneyCopy(at: MoneyAt.buyer, line: tr.buyLineAcceptedSeller, mirror: sees(tr.buySeesPayNow(seller, amount), tr.buyBtnPay));
     case AgreementStatus.funded:
     case AgreementStatus.inProgress:
+      // A rider on the way (RWA-Everyone): the money waits for the buyer's code, and both see the rider's steps.
+      if (moving && s.kind == DeliveryKind.rider) {
+        return DealMoneyCopy(
+            at: MoneyAt.cleer,
+            line: isBuyer ? tr.buyLineRiderBuyer(amount) : tr.buyLineRiderSeller(amount, buyer),
+            mirror: tr.buySeesSameTimeline(other));
+      }
       if (moving) {
         return isBuyer
             ? DealMoneyCopy(at: MoneyAt.cleer, line: tr.buyLineTravelBuyer(amount), mirror: sees(tr.buySeesOnWaySeller(buyer)))

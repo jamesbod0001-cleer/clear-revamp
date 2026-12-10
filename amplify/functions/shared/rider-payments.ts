@@ -1,3 +1,4 @@
+import { appendDeliveryEvent } from './proof-chain';
 import { getMessaging } from './providers/messaging-provider';
 import { riderText } from './rider-texts';
 import { issueRiderLink } from './rider-link';
@@ -188,6 +189,8 @@ export async function bookFundedRiderShipment(client: any, shipment: any) {
     if (!latest) fail('LOOKUP_FAILED');
     return latest;
   }
+  // Buyer and seller see it in the delivery's timeline (RWA-Everyone): once, because only one caller wins the move to BOOKED.
+  await appendDeliveryEvent(client, shipment, { type: 'RIDER_FEE_SECURED', source: 'SYSTEM', note: 'Held by Cleer until the parcel is delivered' }).catch(() => undefined);
   // The rider no longer waits in silence: they are told the fee is secured and they can go and collect.
   try { await getMessaging().sendSms(shipment.riderPhone, riderText(shipment.riderLang, 'secured', { ref: shipment.riderRef ?? '' })); } catch { /* the page shows it too */ }
   return { ...shipment, status: 'BOOKED' };
