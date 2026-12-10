@@ -484,25 +484,25 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
 | Svc-1-Work | Service · what do you do | In code | `service/service_setup_screens.dart` |
-| Svc-2-Prices | Service · prices by voice | Partly in code | `service/service_setup_screens.dart` |
-| Svc-3-Poster | Service · shop poster to scan | Partly in code | `service/service_setup_screens.dart` |
-| Svc-4-Book | Service · the customer books | Partly in code | `service/service_booking_screens.dart` |
+| Svc-2-Prices | Service · prices by voice | In code | `service/service_setup_screens.dart` |
+| Svc-3-Poster | Service · shop poster to scan | In code | `service/service_setup_screens.dart` |
+| Svc-4-Book | Service · the customer books | In code | `service/service_booking_screens.dart` |
 | Svc-5-Today | Service · today’s customers | In code | `service/service_booking_screens.dart` |
-| Biz-Bookings | Bookings | Partly in code | `service/service_booking_screens.dart` |
-| Svc-6-Collect | Service · finished, get paid | Partly in code | — |
-| Svc-8-Money | Service · my money | Partly in code | `service/service_booking_screens.dart` |
+| Biz-Bookings | Bookings | In code | `service/service_booking_screens.dart` |
+| Svc-6-Collect | Service · finished, get paid | In code | `service/service_booking_screens.dart` |
+| Svc-8-Money | Service · my money | In code | `service/service_booking_screens.dart` |
 | Dep-1-Kind | Deposit · what is the order | In code | `service/service_deposit_screens.dart` |
-| Dep-2-Setup | Deposit · set the deposit | Partly in code | — |
-| Dep-3-Customer | Deposit · what the customer sees | Partly in code | — |
-| Dep-4-Serious | Deposit · paid, customer is serious | Partly in code | — |
-| Dep-6-Cancel | Deposit · the customer cancels | Partly in code | `service/service_deposit_screens.dart` |
+| Dep-2-Setup | Deposit · set the deposit | In code | `service/service_deposit_screens.dart` (DepSetupScreen) |
+| Dep-3-Customer | Deposit · what the customer sees | In code | `service/service_deposit_screens.dart` (OrderTermsCard) |
+| Dep-4-Serious | Deposit · paid, customer is serious | In code | `service/service_deposit_screens.dart` (DepOrderScreen) |
+| Dep-6-Cancel | Deposit · the customer cancels | In code | `service/service_deposit_screens.dart` |
 | Dep-7-NoShow | Deposit · customer didn’t come | In code | `service/service_deposit_screens.dart`, `amplify/functions/shared/deposit-no-show.ts` |
 | Svc-7-Tailor | Service · tailor job in stages | In code | `service/service_staged_screens.dart`, `amplify/functions/shared/job-reminders.ts` |
-| Dep-5-Owambe | Deposit · owambe in three parts | Partly in code | `service/service_staged_screens.dart` |
-| Biz-Quote | Quote becomes a paid job | Partly in code | `service/service_staged_screens.dart` |
-| Stage-Edit | Quote · edit a stage | Partly in code | `service/service_staged_screens.dart` |
+| Dep-5-Owambe | Deposit · owambe in three parts | In code | `service/service_staged_screens.dart` |
+| Biz-Quote | Quote becomes a paid job | In code | `service/service_staged_screens.dart` |
+| Stage-Edit | Quote · edit a stage | In code | `service/service_staged_screens.dart` |
 | Svc-9-WhatsApp | Service · run it by voice note | Partly in code | — |
-| Svc-10-Help | Service · help from a person | Partly in code | `service/service_help_screens.dart` |
+| Svc-10-Help | Service · help from a person | In code | `service/service_help_screens.dart` |
 
 ### 6 · Rider journey
 
@@ -538,14 +538,14 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | WA-Hero | Cleer on WhatsApp (in app) | In code | `whatsapp/connect_whatsapp_screen.dart` |
 | WA-Chat-Welcome | Chat · first message | In code | `amplify/functions/shared/wa-bot/assistant.ts` |
 | WA-Connect | Connect WhatsApp (in app) | In code | `whatsapp/connect_whatsapp_screen.dart` |
-| WA-Chat-Menu | Chat · connected, main menu | Partly in code | — |
+| WA-Chat-Menu | Chat · connected, main menu | In code | `amplify/functions/shared/wa-bot/` |
 | WA-Chat-Deals | Chat · my deals and one deal | In code | `amplify/functions/shared/wa-bot/assistant.ts` |
-| WA-Chat-Start | Chat · start a deal | Partly in code | — |
-| WA-Chat-Pay | Chat · pay, then held | Partly in code | `amplify/functions/shared/wa-bot/seller-cards.ts` |
-| WA-Chat-Seller | Chat · what the seller gets | Partly in code | `amplify/functions/shared/wa-bot/seller-cards.ts` |
-| WA-Chat-Release | Chat · confirm and release | Partly in code | — |
+| WA-Chat-Start | Chat · start a deal | In code | `amplify/functions/shared/wa-bot/` |
+| WA-Chat-Pay | Chat · pay, then held | In code | `amplify/functions/shared/wa-bot/seller-cards.ts` |
+| WA-Chat-Seller | Chat · what the seller gets | In code | `amplify/functions/shared/wa-bot/seller-cards.ts` |
+| WA-Chat-Release | Chat · confirm and release | In code | `amplify/functions/shared/wa-bot/` |
 | WA-Pin | Secure PIN page (from WhatsApp) | In code | `whatsapp/whatsapp_pin_screen.dart` |
-| WA-Chat-Problem | Chat · report a problem | Partly in code | `amplify/functions/shared/whatsapp-support-store.ts` |
+| WA-Chat-Problem | Chat · report a problem | In code | `amplify/functions/shared/whatsapp-support-store.ts` |
 | WA-Chat-More | Chat · more options | In code | `amplify/functions/shared/wa-bot/assistant.ts` |
 
 ### 8 · Account, trust and records
@@ -641,3 +641,22 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - Abroad-8's "Battery, camera, SIM and network" is for a phone. The card says "Everything you agreed should work, like…".
 - *Not built*: Abroad-5's per-photo captions ("Item + code", "Serial number") and "Serial ends …4F7Q · matches the listing". The seller would have to label each photo and record a serial number, and nothing stores either yet.
 - *Samples*: the bus park names and dates on Path-Bus. Path-Failed's money line was already there ("still held safely. Nobody has been paid").
+
+## Deposit, service and WhatsApp boards, checked against the code (10 Dec 2026)
+
+- *Already built, with wording that says what really happens*. The audit counts these as gaps because the words differ from the board:
+  - **Deposits** (Dep-2 to Dep-6): the deposit is released when the seller taps "I have started" and the customer confirms, or on its own after the reply window. It isn't "sent to your bank in the morning". The early-start note names the trust score from the rules.
+  - **Services**:
+    - Svc-6: the money comes "when their time to check ends", not "2 hours after the booking time".
+    - Svc-8: payouts go "when each job is finished", not "every evening".
+    - Biz-Bookings: the no-show claim is a percentage of the price from the rules, after the rules' minutes.
+    - Svc-10: "Ask Cleer to call me" in place of "Call Cleer", because Cleer has no public phone line.
+  - **WhatsApp** (WA-Chat-*): every card and line is in the bot (`wa-bot/assistant.ts`, `seller-cards.ts`). The audit misses WhatsApp's `*bold*` and emoji.
+  - **Svc-3**: "No scan? Text SUNNY to [short code]" waits for an SMS short code.
+- *Fixed here*: **WA-Share**. A Cleer link pasted into WhatsApp used to preview as "cleer · A new Flutter project". The web page now names Cleer and says the money is held until delivery.
+- *Needs a decision*:
+  - **WA-Share's per-deal preview** ("Tunde Adeyemi wants to pay you ₦450,000 · Held safely by Cleer until delivery"). The `/a/{code}` link would have to be rendered by a function, because the web app is a static page. The preview must also never show the buyer's full name or the amount to anyone who merely sees the link.
+  - **Svc-9-WhatsApp, run a business by voice note**. The transcriber exists (shared/speech.ts), but three things are needed first:
+    - WhatsApp voice notes don't reach the bot yet: the webhook turns them into "[audio message received]".
+    - Fetching media from both WhatsApp providers.
+    - Messaging a customer who never wrote to Cleer, which WhatsApp allows only with an approved message template.
