@@ -79,6 +79,14 @@ class PublicStorefrontScreen extends HookConsumerWidget {
       appBar: AppBar(
         backgroundColor: AppColors.surfaceMuted,
         title: Text(async.value?.name ?? tr.storefront),
+        // Trust-Public: the figures below were read from Cleer when this page opened, not copied onto it.
+        actions: [
+          if (async.value?.isLive == true)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: KitPill(tr.storeCheckedJustNow, key: const Key('store-checked-now'), tone: KitTone.good, icon: PhosphorIconsBold.sealCheck),
+            ),
+        ],
       ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),

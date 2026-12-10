@@ -64,4 +64,30 @@ void main() {
     await snap(tester, 'pay_guide');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('PayBtn-2: the seller picks mint, navy or small and the code follows', (tester) async {
+    const link = PaymentLink(id: 'l', handle: 'tunde8k2', slug: 'phone-ab12', title: 'iPhone 13', amount: 380000);
+    await pumpScreen(tester, const PayViaCleerGuideScreen(link: link), size: const Size(390, 2400), overrides: guestOverrides);
+    for (final t in ['Mint button', 'Navy button', 'Small']) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+    expect(find.textContaining('data-theme="mint"'), findsOneWidget);
+    await tester.tap(find.text('Navy button'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('data-theme'), findsNothing);
+    await tester.tap(find.text('Small'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('data-size="small"'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('the button code only ever points at the link, with the style the script knows', () {
+    const url = 'https://cleerpayments.com/p/tunde/headphones';
+    expect(payButtonEmbed(url), contains('class="cleer-pay" data-theme="mint"'));
+    expect(payButtonEmbed(url, style: PayButtonStyle.navy), contains('class="cleer-pay">'));
+    expect(payButtonEmbed(url, style: PayButtonStyle.small), contains('data-size="small"'));
+    for (final st in PayButtonStyle.values) {
+      expect(payButtonEmbed(url, style: st), startsWith('<a href="$url"'));
+    }
+  });
 }

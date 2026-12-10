@@ -5,7 +5,7 @@ import { createActivityRecord } from './activity.utils';
 import { sellerPayoutDestination } from './seller-checkout';
 import { payoutNameVerdict, destinationName } from './payout-name';
 import { assertListingMedia } from './upload-ownership';
-import { linkSales } from './link-sales';
+import { linkSales, waitingOrders } from './link-sales';
 import {
   copiedFrom, newProofCode, payCodeFor, payCodeGuard, proofCodeFresh, stateAfterTurnOn, validPayCode, validPhotoMark,
   type PayCodeGuard, type PayCodeState,
@@ -91,7 +91,12 @@ export async function payCodeAction(client: any, me: any, sub: string, action: s
       if (!l.payCode) l = { ...l, ...(await client.models.PaymentLink.update({ id: l.id, payCode: await uniquePayCode(client, l.title) })).data };
       const { guard, payoutName, bankName } = await sellerGuard(client, me, sub, l);
       const deals = await listAll<any>(nextToken => client.models.Agreement.agreementsBySellerAndDate({ recipientId: sub }, { nextToken, limit: 200 }));
-      return { link: view(l), guard, payoutName, bankName, sales: linkSales(l.id, deals) };
+      // PayBtn-8: new orders waiting to be sent, with the buyer's first name only (never their surname or number).
+      const waiting = await Promise.all(waitingOrders(l.id, deals).map(async ({ buyerId, ...o }) => {
+        const buyer = buyerId ? (await client.models.User.get({ id: buyerId }).catch(() => ({ data: null }))).data : null;
+        return { ...o, buyerFirstName: buyer?.firstName ?? null };
+      }));
+      return { link: view(l), guard, payoutName, bankName, sales: { ...linkSales(l.id, deals, now), waiting } };
     }
     case 'turnOnPayCode': {
       const l = await ownLink(client, sub, p.linkId);

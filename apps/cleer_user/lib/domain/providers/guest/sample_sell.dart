@@ -47,11 +47,14 @@ abstract final class SampleSell {
       bankName: 'Zenith Bank',
       copyAlerts: l.id == 'pl1' ? [CopyAlert(linkId: 'copy1', photos: 3, at: _now.subtract(const Duration(hours: 5)))] : const [],
       sales: l.id == 'pl1'
-          ? const LinkSales(orders: 7, received: 270000, held: 45000, byChannel: [
+          ? LinkSales(orders: 7, received: 270000, held: 45000, byChannel: const [
               ChannelSales(channel: LinkChannel.video, orders: 3, amount: 135000),
               ChannelSales(channel: LinkChannel.picture, orders: 2, amount: 90000),
               ChannelSales(channel: LinkChannel.website, orders: 1, amount: 45000),
               ChannelSales(channel: LinkChannel.status, orders: 1, amount: 45000),
+            ], waiting: [
+              // PayBtn-8: a buyer who came from the video, paid for a rider today.
+              WaitingOrder(id: 'a8', amount: 47000, deliveryFee: 2000, channel: LinkChannel.video, area: 'Ikeja', method: 'RIDER', buyerFirstName: 'Ngozi', paidAt: _now.subtract(const Duration(minutes: 40))),
             ])
           : const LinkSales(),
     );

@@ -27,6 +27,8 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pump();
     expect(links.calls, [('l1', false)]);
+    await tester.pump();
+    expect(find.text('Paused · buyers see “Out of stock”'), findsOneWidget);
   });
 
   testWidgets('the links list says when there are none', (tester) async {

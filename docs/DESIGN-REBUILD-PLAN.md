@@ -311,10 +311,10 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Nearby-Service | Find a service | In code | `storefront/widgets/nearby_storefronts_screen.dart` |
 | Find-Edit-Service | Find · change the job | In code | `storefront/find/find_edit_screen.dart` |
 | Find-Quotes | Find · ask for quotes | In code | `storefront/find/find_ask_screen.dart` |
-| Store-Public | Shop, as a buyer sees it | Partly in code | `storefront/widgets/public_storefront_screen.dart` |
-| Store-Questions | Questions on a listing | Partly in code | `storefront/widgets/listing_questions.dart` |
+| Store-Public | Shop, as a buyer sees it | In code | `storefront/widgets/public_storefront_screen.dart` |
+| Store-Questions | Questions on a listing | In code | `storefront/widgets/listing_questions.dart` |
 | Trust-Verify | Trust · a buyer checks a badge | In code | `security/check_seller/check_seller_screen.dart` |
-| Trust-Public | Trust · public seller page (no login) | Partly in code | `storefront/widgets/storefront_shared.dart` |
+| Trust-Public | Trust · public seller page (no login) | In code | `storefront/widgets/storefront_shared.dart` |
 | Deal-1-Details | Create deal · details | In code | `agreements/create_agreement/widgets/steps/agreement_setup_step.dart` |
 | Deal-2-Terms | Create deal · release | In code | `agreements/create_agreement/widgets/steps/additional_details_step.dart` |
 | Deal-3-Review | Create deal · review | In code | `agreements/create_agreement/widgets/steps/agreement_review_step.dart` |
@@ -426,7 +426,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Business-Verify | Business verification | In code | `kyb/widgets/business_verification_screen.dart` |
 | Payout | Bank account | In code | `profile/payout_destination/widgets/payout_destination_screen.dart` |
 | Payout-Add | Add Bank Account | In code | `profile/payout_destination/widgets/add_bank_account_bottom_sheet.dart` |
-| Storefront | My storefront | Partly in code | `storefront/widgets/my_storefront_screen.dart` |
+| Storefront | My storefront | In code | `storefront/widgets/my_storefront_screen.dart` |
 | Store-Location | Storefront · where buyers find you | In code | `storefront/widgets/store_location_screen.dart` |
 | Listing-New | New listing | In code | `storefront/widgets/my_storefront_screen.dart` |
 | Seller-Badge | Seller badge | In code | `badge/widgets/seller_badge_screen.dart` |
@@ -441,15 +441,15 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Pay-Link-New | Create payment link | In code | `payment_links/widgets/create_payment_link_sheet.dart` |
 | Pay-Link-Detail | Payment link detail | In code | `payment_links/widgets/payment_link_detail_screen.dart` |
 | PayBtn-1-Kit | Pay via Cleer · kit for one product | In code | `payment_links/pay_code/pay_kit_screens.dart` |
-| PayBtn-2-Website | Pay via Cleer · on a website | Partly in code | `payment_links/widgets/pay_via_cleer_guide.dart` |
+| PayBtn-2-Website | Pay via Cleer · on a website | In code | `payment_links/widgets/pay_via_cleer_guide.dart` |
 | PayBtn-3-Image | Pay via Cleer · on a picture or flyer | In code | `payment_links/pay_code/pay_kit_screens.dart` |
 | PayBtn-4-Video | Pay via Cleer · in a video | In code | `payment_links/pay_code/pay_kit_screens.dart` |
-| PayBtn-5-Code | Pay via Cleer · buyer types the code | Partly in code | `payment_links/pay_code/pay_code_entry_screen.dart` |
+| PayBtn-5-Code | Pay via Cleer · buyer types the code | In code | `payment_links/pay_code/pay_code_entry_screen.dart` |
 | QR-Scan | Scan a pay code | In code | `payment_links/pay_code/pay_code_entry_screen.dart` |
 | Pay-Link-Checkout | Payment link checkout (buyer) | In code | `payment_links/checkout/payment_link_checkout_screen.dart` |
 | PayBtn-6-Checkout | Pay via Cleer · one-page checkout | In code (switched off) | `payment_links/guest/guest_checkout_screens.dart` |
 | PayBtn-7-Rest | Pay via Cleer · paid, Cleer does the rest | In code (switched off) | `payment_links/guest/guest_checkout_screens.dart` |
-| PayBtn-8-Seller | Pay via Cleer · the seller’s side | Partly in code | — |
+| PayBtn-8-Seller | Pay via Cleer · the seller’s side | In code | `payment_links/widgets/payment_link_detail_screen.dart`, `shared/link-sales.ts` |
 | Guard-1-Create | Guard · turning on a pay code | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
 | Guard-2-Proof | Guard · live proof photo | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
 | Guard-3-Review | Guard · being checked | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
@@ -468,11 +468,11 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Fees-Deadlines | Fees and deadlines | In code | `trust/trust_screens.dart` (FeesDeadlinesScreen) |
 | Fee-1-Plan | Fees · a simple plan (proposal) | In code (proposal, switched off) | `fees/fee_plan_screen.dart` |
 | Fee-3-Levels | Fees · levels, faster releases and cashback (proposal) | In code (proposal, switched off) | — |
-| Biz-Books | My books | Partly in code | `business/widgets/business_books_screen.dart` |
+| Biz-Books | My books | In code | `business/widgets/business_books_screen.dart` |
 | Biz-Expense | Record an expense | In code | `business/widgets/business_books_screen.dart` |
-| Biz-Stock | Stock | Partly in code | — |
+| Biz-Stock | Stock | In code | `storefront/widgets/storefront_grow_tab.dart` (stock), `shared/storefront-stock.ts` |
 | Biz-Customers | Customers | In code | `business/tools/real_tools.dart` |
-| Biz-Autopilot | Autopilot rules | Partly in code | `business/tools/real_tools.dart` |
+| Biz-Autopilot | Autopilot rules | In code | `business/tools/real_tools.dart` |
 | Biz-Staff | Shop team | In code | `business/tools/staff_tools.dart` (RealStaffScreen) |
 | Staff-Invite | Shop team · invite | In code | `business/tools/staff_tools.dart` (StaffInviteScreen) |
 | Deal-Stages | Deal in stages | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
@@ -702,3 +702,23 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - **Cash-4**: the board's title and note.
 - *Proposals, built and switched off*: Fee-1, Fee-2 and Fee-3 (`RULES.proposals`). Turning one on is the owner's pricing decision. Fee-1's numbers (free under ₦5,000, 1.5% capped at ₦5,000, free payouts) are the board's examples, not adopted. Fee-2's "who pays after your free deals" is chosen when the deal is made, not at checkout.
 - *Next*: Cash-3, early payout. Its rules and page exist; the payout itself is a separate change, switched off.
+
+## Pay via Cleer and the shop, checked against the code (10 Dec 2026)
+
+- *Built here*:
+  - **PayBtn-2**: the seller picks a mint, navy or small button. The code they copy carries the matching `data-theme` or `data-size`, and `web/button.js` draws mint.
+  - **PayBtn-8**: a link's page now shows:
+    - each new order that is paid and held, with the buyer's first name and area, where they came from, the item price and how they chose delivery, plus a "Send item" button;
+    - "Where your sales came from · this month", counted in Lagos time, while the totals above stay all-time;
+    - "Paused · buyers see “Out of stock”" when the switch is off. A buyer then sees "Out of stock"; a monthly retainer that is switched off still reads as closed.
+  - **Trust-Public**: the public shop shows "Checked just now", because its figures are read live when the page opens.
+  - **Biz-Autopilot**: the one-line intro and "Autopilot never releases money, changes your bank or answers a dispute."
+- *Honest differences*:
+  - **PayBtn-8**: the seller sees the buyer's area, not their street. The full address stays sealed on the server for the rider (`deliveryDropoff`). There is no "Send by" time, because Cleer sets no send deadline on link orders.
+  - **Button label**: "Pay safely with Cleer" stays; the board says "Pay securely via Cleer".
+  - **Trust-Public**: shows Rating where the board shows "98% on time". Cleer has no measured on-time figure, and buyer tags alone would overstate it.
+  - **Biz-Autopilot**:
+    - The pay reminder goes once, 2 hours after checkout opens, not at 6 and 24 hours.
+    - "Book a courier when it's paid" still says Not yet, because booking spends money and needs the seller's parcel details first.
+  - **Biz-Stock**: the stock list lives in the shop's Grow tab. Buyers waiting for an item are shown on tap.
+  - **Store-Public, Store-Questions, Storefront, Biz-Books and PayBtn-5**: the remaining differences are sample names and figures.

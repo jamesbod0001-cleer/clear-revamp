@@ -75,6 +75,8 @@ void main() {
           ),
         ],
       );
+      // Trust-Public: the page says its figures were just read from Cleer.
+      expect(find.text('Checked just now'), findsOneWidget);
       await tester.tap(find.text('Tell me when it’s back'));
       await tester.pumpAndSettle();
       expect(watch.watching, isTrue);
