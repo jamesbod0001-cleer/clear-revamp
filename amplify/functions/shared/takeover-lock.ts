@@ -9,6 +9,8 @@ import { hmac } from './limits';
 import { SELFIE_MATCH_THRESHOLD } from './providers/dojah';
 import type { IdentityProvider } from './providers/identity-provider';
 import { RULES } from './rules';
+import { createActivityRecord } from './activity.utils';
+import { sendCodeSms } from './otp-sms';
 
 /**
  * Edge-ID-Takeover, "We locked your account to protect it". Off unless TAKEOVER_LOCK_ENABLED is 'true'.
@@ -35,7 +37,31 @@ import { RULES } from './rules';
  */
 type Source = Record<string, string | undefined>;
 type Sender = { send: (command: any) => Promise<any> };
-type Deps = { cognito: Sender; store?: Sender; source?: Source; now?: number };
+/** `alert` tells the owner their account was locked (Alerts-Map). Tests pass their own. */
+type Deps = { cognito: Sender; store?: Sender; source?: Source; now?: number; alert?: (client: any, sub: string, user: any, lock: SecurityLock) => Promise<void> };
+
+/** The words the owner gets, by push and by text to the account's own number. */
+export function lockAlertText(lock: Pick<SecurityLock, 'deviceName'>) {
+  const device = lock.deviceName ? `a new phone (${lock.deviceName})` : 'a new phone';
+  return {
+    heading: 'We locked your account to keep it safe',
+    body: `Someone on ${device} tried to change your payout bank, so we stopped it and paused your payouts. If it was you, open Cleer and confirm. If it wasn't, open Cleer on your usual phone and secure your account. Cleer will never ask for your PIN or a code.`,
+  };
+}
+
+/**
+ * Alerts-Map: "We locked your account to keep it safe". In the app's activity (so every signed-in phone gets the push)
+ * and by text to the account's own verified number, which the phone that set the lock off may not have. A failed
+ * message never undoes the lock.
+ */
+async function alertOwner(client: any, sub: string, user: any, lock: SecurityLock) {
+  const { heading, body } = lockAlertText(lock);
+  await createActivityRecord(client, sub, 'PAYMENT', heading, body, LOCK_ALERT_TARGET).catch(() => undefined);
+  const phone = typeof user?.phoneNumber === 'string' && /^\+[1-9]\d{9,14}$/.test(user.phoneNumber) ? user.phoneNumber : null;
+  if (phone) await sendCodeSms(phone, `Cleer: ${body}`).catch(() => undefined);
+}
+/** The activity's target: the app opens the account lock screen from it. */
+export const LOCK_ALERT_TARGET = 'account-lock';
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const key = (sub: string) => ({ id: `LOCK#${sub}` });
@@ -131,6 +157,7 @@ export async function guardBankChange(client: any, sub: string, deviceKey: strin
   // Payouts wait until the lock lifts. A later hold already on the account is kept.
   const until = now + RULES.security.takeoverPayoutHoldMs;
   if (!(Date.parse(user?.firstPayoutHoldUntil ?? '') >= until)) await client.models.User.update({ id: sub, firstPayoutHoldUntil: new Date(until).toISOString() });
+  await (deps.alert ?? alertOwner)(client, sub, user, lock).catch(() => undefined);
   return { allowed: false, ...lockView(lock, deviceKey) };
 }
 

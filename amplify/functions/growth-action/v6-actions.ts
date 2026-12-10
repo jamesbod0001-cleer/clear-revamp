@@ -2,6 +2,7 @@ import { retainerAlertTarget } from '../shared/retainer-reminders';
 import { completionFollowupId } from '../shared/completed-deal-followup';
 import { restockStorefrontHandle } from '../shared/restock-watch';
 import { STAFF_INVITE_TARGET } from '../shared/store-staff';
+import { LOCK_ALERT_TARGET } from '../shared/takeover-lock';
 import { businessBooks, saveBusinessExpense } from '../shared/business-books';
 import { serviceDay, serviceMoney } from '../shared/service-desk';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
@@ -60,6 +61,8 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       if (storefrontHandle) return { activity: { ...activity, isRead: true }, storefrontHandle };
       // A shop team invite is answered in Business tools.
       if (activity.entityId === STAFF_INVITE_TARGET) return { activity: { ...activity, isRead: true }, agreementId: null, businessTools: true };
+      // Alerts-Map: "We locked your account to keep it safe" opens the lock pages.
+      if (activity.entityId === LOCK_ALERT_TARGET) return { activity: { ...activity, isRead: true }, agreementId: null, accountLock: true };
       // A seller not yet on a deal: the notice opens the link they were sent.
       const shortCode = linkTarget(activity.entityId);
       if (shortCode) return { activity: { ...activity, isRead: true }, agreementId: null, linkShortCode: shortCode };

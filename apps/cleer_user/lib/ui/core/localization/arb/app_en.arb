@@ -15767,5 +15767,7 @@
   },
   "abroadTotalAsk": "Ask about the shipping price",
   "abroadTotalOpen": "See the full price",
-  "abroadTotalEntry": "Shipping abroad, fees and dates in one place, before you pay."
+  "abroadTotalEntry": "Shipping abroad, fees and dates in one place, before you pay.",
+  "activityOpenAccountLock": "See what happened",
+  "activityLockLifted": "Your account isn’t locked any more."
 }
