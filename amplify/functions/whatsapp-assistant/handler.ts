@@ -25,17 +25,19 @@ import { pinStatus } from '../shared/pin';
 import { sendCodeSms } from '../shared/otp-sms';
 import type { RiderChatDeps } from '../shared/wa-bot/rider-chat';
 import { holdRelease } from '../shared/dispute-holds';
+import { publicWebBase } from '../shared/public-web-base';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>() as any;
 
-// Only the public Cleer site for this environment; links in chat never point anywhere else.
+// Only this environment's public Cleer site (PUBLIC_WEB_BASE); links in chat never point anywhere else. Without a valid
+// one, messages that need a link refuse, but a greeting and the menu still answer (the domain used to be fixed in code,
+// and any other value silenced every reply).
 const webBase = () => {
-  const allowed = process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' && process.env.PUBLIC_WEB_BASE === 'https://cleerpayments.com'
-    ? 'https://cleerpayments.com' : 'https://testing.cleerpayments.com';
-  if (process.env.PUBLIC_WEB_BASE !== allowed) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
-  return allowed;
+  const base = publicWebBase();
+  if (!base) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+  return base;
 };
 
 /** Exported for tests only (amplify/tests/whatsapp-decline.test.ts). */
@@ -173,7 +175,8 @@ export const handler: Handler<Incoming | Linked | PinEvent> = async event => {
   } catch (e: any) {
     // No text or numbers logged. The chat is queued for staff so the customer is not left without an answer.
     console.error('WhatsApp assistant failed', { reason: String(e?.message ?? e).split('|')[0].slice(0, 80) });
-    if (!('kind' in event)) {
+    // A message the provider didn't confirm may still arrive, so the customer isn't also told a person will reply.
+    if (!('kind' in event) && !/acceptance is unconfirmed/.test(String(e?.message ?? ''))) {
       try { await assistant.passToStaff(event as Incoming); }
       catch (again: any) { console.error('WhatsApp handover to staff failed', { reason: String(again?.message ?? again).split('|')[0].slice(0, 80) }); }
     }
@@ -212,12 +215,12 @@ function assistantFor() {
     store, threads: new WhatsAppSupportStore(),
     deals: userId => dealsFor(client, userId),
     deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
-    act, limit: withinRateLimit, webBase: webBase(), create,
+    act, limit: withinRateLimit, webBase: publicWebBase(), create,
     signup: process.env.WHATSAPP_SIGNUP_ENABLED === 'true' ? signup : undefined,
     pinPage: process.env.WHATSAPP_PIN_PAGE_ENABLED === 'true',
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
-    // Branded cards only from this environment's own site.
-    mediaBase: process.env.WHATSAPP_MEDIA_BASE === `${webBase()}/wa` ? process.env.WHATSAPP_MEDIA_BASE : '',
+    // Branded cards only from this environment's own site, at <site>/wa.
+    mediaBase: publicWebBase() && process.env.WHATSAPP_MEDIA_BASE?.replace(/\/+$/, '') === `${publicWebBase()}/wa` ? `${publicWebBase()}/wa` : '',
     rider: process.env.WHATSAPP_RIDER_CHAT_ENABLED === 'true' ? riderDeps : undefined,
     // PayBtn-5: a pay code sent here gets the seller's checkout page back (open codes only).
     payCode: async code => {

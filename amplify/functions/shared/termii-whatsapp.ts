@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { WhatsAppInbound } from './whatsapp-support';
+import { RULES } from './rules';
 
 /** WhatsApp through Termii's device API. The key travels in the body, so it only ever goes to a termii.com host. */
 export function termiiWhatsAppConfig(source: Record<string, string | undefined> = process.env) {
@@ -13,10 +14,10 @@ export function termiiWhatsAppConfig(source: Record<string, string | undefined> 
   return { base: base.origin, key, device, template: source.WHATSAPP_OTP_TEMPLATE ?? '' };
 }
 
-async function post(path: string, body: Record<string, unknown>, request: typeof fetch) {
+async function post(path: string, body: Record<string, unknown>, request: typeof fetch, timeoutMs: number = RULES.whatsapp.textTimeoutMs) {
   let response: Response;
   try {
-    response = await request(path, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+    response = await request(path, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   } catch { throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED'); }
   return response;
@@ -151,9 +152,15 @@ export async function sendTermiiWhatsAppImage(to: string, mediaUrl: string, capt
   if (source.WHATSAPP_SUPPORT_ENABLED !== 'true') throw new Error('WHATSAPP_SUPPORT_NOT_READY');
   const c = termiiWhatsAppConfig(source);
   if (!/^\+[1-9]\d{7,14}$/.test(to) || !/^https:\/\/[^\s]+\.(png|jpe?g)$/i.test(mediaUrl) || caption.length > 1024) throw new Error('WHATSAPP_REPLY_INVALID');
+  // Termii fetches the picture before sending, so it gets longer. A timeout is unconfirmed (the card may still arrive);
+  // only a clear refusal is WHATSAPP_MEDIA_REFUSED, which the caller may send again as plain text. Sending the words
+  // again after a timeout is what made the card turn up after its own message.
   const response = await post(`${c.base}/api/whatsapp/freeform`,
-    { api_key: c.key, device_id: c.device, phone_number: to.slice(1), type: 'image', media_url: mediaUrl, caption }, request);
-  if (!response.ok) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
+    { api_key: c.key, device_id: c.device, phone_number: to.slice(1), type: 'image', media_url: mediaUrl, caption }, request, RULES.whatsapp.mediaTimeoutMs);
+  if (!response.ok) throw new Error('WHATSAPP_MEDIA_REFUSED');
+  let result: any;
+  try { result = await response.clone().json(); } catch { throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED'); }
+  if (result?.code !== undefined && result.code !== 'ok') throw new Error('WHATSAPP_MEDIA_REFUSED');
   return accepted(response);
 }
 

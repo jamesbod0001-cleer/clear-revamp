@@ -3,7 +3,7 @@ import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env
 
 /** Answers customers on WhatsApp. Invoked by whatsapp-webhook after each stored message; off unless switched on. */
 export const whatsappAssistant = defineFunction({
-  name: 'whatsapp-assistant', entry: './handler.ts', runtime: 24, timeoutSeconds: 30, memoryMB: 512, resourceGroupName: 'data',
+  name: 'whatsapp-assistant', entry: './handler.ts', runtime: 24, timeoutSeconds: 60, memoryMB: 512, resourceGroupName: 'data',
   environment: {
     ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),

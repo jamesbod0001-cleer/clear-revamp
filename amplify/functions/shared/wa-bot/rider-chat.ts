@@ -1,6 +1,7 @@
 import type { WhatsAppInteractive, WhatsAppOption } from '../termii-whatsapp';
 import type { RiderJob } from '../rider-chat-ops';
 import type { WaSession } from './store';
+import { RULES } from '../rules';
 
 /**
  * A rider working a Cleer delivery in WhatsApp chat, with no app and no web page: choose a language, accept or pass on
@@ -90,7 +91,7 @@ const tr = (lang: string, k: string, v: Record<string, string | number> = {}) =>
   return (W[l][k] ?? W.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => String(v[n] ?? ''));
 };
 const cut = (s: string, n: number) => s.length > n ? `${s.slice(0, n - 1)}…` : s;
-const buttons = (body: string, options: WhatsAppOption[]): WhatsAppInteractive => ({ kind: 'buttons', header: 'Cleer', body, footer: FOOTER, options: options.map(o => ({ ...o, title: cut(o.title, 20) })) });
+const buttons = (body: string, options: WhatsAppOption[]): WhatsAppInteractive => ({ kind: 'buttons', header: RULES.whatsapp.brand, body, footer: FOOTER, options: options.map(o => ({ ...o, title: cut(o.title, 20) })) });
 /** "9:53 AM" in Lagos (UTC+1). */
 export const lagosClock = (ms: number) => { const d = new Date(ms + 3_600_000), h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const bankOf = (f: { bankName?: string | null; bankLast4: string | null } | null | undefined) => f?.bankLast4 ? `${f.bankName ?? 'Bank'} •••• ${f.bankLast4}` : null;

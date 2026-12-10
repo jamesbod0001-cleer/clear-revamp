@@ -1,6 +1,7 @@
 import { feeShares } from '../level-perks';
 import type { WhatsAppInteractive } from '../termii-whatsapp';
 import { naira } from './deals';
+import { RULES } from '../rules';
 
 /**
  * Starting a deal in WhatsApp, one question at a time. Nothing here decides what a valid deal is: the finished answers
@@ -247,7 +248,7 @@ export async function createStep(state: Step, text: string, choice: string | und
         return { replies: [{ text: `The deal wasn’t created: ${message && message.length < 200 ? message : 'something went wrong.'}\nYou can try again in Cleer: ${new URL('/agreements/create_agreement/send', deps.webBase).href}` }], next: null };
       }
       const link = new URL(`/a/${created.shortCode}`, deps.webBase).href;
-      return { created: { id: created.id, shortCode: created.shortCode }, next: null, replies: [{ image: 'wa-created.png', text: d.role === 'seller'
+      return { created: { id: created.id, shortCode: created.shortCode }, next: null, replies: [{ image: RULES.whatsapp.cards.created, text: d.role === 'seller'
         ? `*Deal ${created.shortCode} created*\nWe’ve sent it to the buyer (${masked(d.phone!)}). They pay *${naira((d.amount ?? 0) + feeShares(d.amount ?? 0, d.feeBearer).buyer)}* into Cleer, and we hold it until they confirm delivery.\n\n*Share the deal with the buyer:*\n${link}\n\nDon’t hand over the item until we confirm the buyer has paid.`
         : `*Deal ${created.shortCode} created*\nWe’ve sent it to the seller (${masked(d.phone!)}). They have 48 hours to accept it, using the account in the name *${d.payout!.accountName}*.\n\nWe’ll message you here when it’s time to pay.\n\n*Deal link:*\n${link}` }] };
     }

@@ -24,7 +24,9 @@ test('WhatsApp Send Funds only responds to an exact command and returns a testin
   assert.equal(link.pathname, '/login');
   assert.equal(link.searchParams.get('redirect-to'), '/agreements/create_agreement/send');
   assert.equal(whatsappSendFundsReply('How do I send funds?', settings), null);
-  assert.equal(whatsappSendFundsReply('send funds', { ...settings, PUBLIC_WEB_BASE: 'https://cleerpayments.com' }), null);
+  // The site comes from PUBLIC_WEB_BASE; a value that isn't a bare https origin gives no link at all.
+  assert.equal(whatsappSendFundsReply('send funds', { ...settings, PUBLIC_WEB_BASE: 'http://testing.cleerpayments.com' }), null);
+  assert.equal(whatsappSendFundsReply('send funds', { ...settings, PUBLIC_WEB_BASE: 'https://testing.cleerpayments.com/x' }), null);
   assert.equal(whatsappSendFundsReply('send funds', {}), null);
 });
 function fakeDb() {

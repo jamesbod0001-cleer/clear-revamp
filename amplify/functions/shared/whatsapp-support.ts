@@ -1,3 +1,4 @@
+import { publicWebBase } from './public-web-base';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const waHash = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -74,9 +75,8 @@ export const WHATSAPP_SEND_FUNDS_ACTOR = 'system:whatsapp-send-funds';
 
 export function whatsappSendFundsReply(text: string, source: Record<string, string | undefined> = process.env) {
   if (source.WHATSAPP_SEND_FUNDS_ENABLED !== 'true' || !/^send funds$/i.test(text.trim())) return null;
-  const allowed = source.AMPLIFY_DATA_BUSINESS_ENV === 'prod'
-    ? 'https://cleerpayments.com' : 'https://testing.cleerpayments.com';
-  if (source.PUBLIC_WEB_BASE !== allowed) return null;
+  const allowed = publicWebBase(source);
+  if (!allowed) return null;
   const url = new URL('/login', allowed);
   url.searchParams.set('redirect-to', '/agreements/create_agreement/send');
   return `Open Cleer to create and review your agreement. Sign in to continue. ${url.href}`;

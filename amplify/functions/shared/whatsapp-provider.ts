@@ -31,14 +31,16 @@ export const sendWhatsAppSupport = (to: string, text: string, callback: string, 
 
 /**
  * Buttons, a list or a branded picture on Termii. Meta's direct API has no sender for these here, so it gets the text.
- * A picture that Termii refuses falls back to the same words as plain text, so the customer still gets the message.
+ * A picture that Termii clearly refuses falls back to the same words as plain text, so the customer still gets the message.
+ * A picture that timed out is not repeated as text: it may still arrive, and would then land after its own words.
  */
 export const sendWhatsAppReply = async (to: string, text: string, callback: string, source: Env = process.env,
   rich?: WhatsAppInteractive | WhatsAppImage, request: typeof fetch = fetch) => {
   if (rich && whatsappProvider(source) === 'termii') {
     if (rich.kind !== 'image') return sendTermiiWhatsAppInteractive(to, rich, source, request);
     try { return await sendTermiiWhatsAppImage(to, rich.url, text, source, request); }
-    catch (e: any) { if (String(e?.message) === 'WHATSAPP_SUPPORT_NOT_READY') throw e; }
+    // Only a picture Termii clearly refused goes again as text. Anything unconfirmed may still arrive, so it isn't repeated.
+    catch (e: any) { if (String(e?.message) !== 'WHATSAPP_MEDIA_REFUSED') throw e; }
   }
   return sendWhatsAppSupport(to, text, callback, source, request);
 };
