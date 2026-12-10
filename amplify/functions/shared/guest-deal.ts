@@ -15,6 +15,7 @@ import { dropUnpaidWaiver } from './promo-use';
 import { collectTotal, feeShares } from './level-perks';
 import { createHostedLink, HOSTED_PREFIX } from './flutterwave-v3';
 import { hostedCardsEnabled } from './payment-capabilities';
+import { guestTrackKey, guestTrackLink } from './guest-texts';
 
 /**
  * Pay without an account, step 2 (PayBtn-6): a guest who passed the BVN check (guest-identity.ts) makes a deal from a
@@ -163,7 +164,10 @@ export async function startGuestCheckout(client: any, phone: string, p: any, dep
   try {
     const link = await createHostedLink({ reference, amount, currency: agreement.currency, redirectUrl: redirect.toString(), agreementId: agreement.id,
       customer: { email: `no-email+${guestId}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`, name: me?.firstName || 'Guest', phone } });
-    return { link, reference, amount, buyerFee: feeShares(agreement.amount, agreement.feeBearer, false).buyer };
+    // The guest's own order page, for "Track my order" on the paid page (the same link their texts carry).
+    const key = process.env.HANDOVER_CODE_KEY;
+    const track = key ? guestTrackLink(process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com', agreement.shortCode, guestTrackKey(key, agreement.id, phone)) : null;
+    return { link, reference, amount, buyerFee: feeShares(agreement.amount, agreement.feeBearer, false).buyer, track };
   } catch {
     if (started?.id) await client.models.Transaction.update({ id: started.id, status: 'FAILED', lastUpdatedBy: guestId } as any).catch(() => undefined);
     return fail('CARD_CHECKOUT_UNAVAILABLE', 'The payment page isn’t available right now. Try again later.');

@@ -285,6 +285,12 @@ abstract final class CleerRules {
   /// Nigeria's dialling code: a phone-book number with no country code is read as Nigerian unless the phone says otherwise.
   static const String homeDialCode = '+234';
 
+  /// Pay without an account (PayBtn-5/6/7): off until the server's GUEST_CHECKOUT_ENABLED is on and counsel has
+  /// confirmed the licence questions. Switch both together.
+  static const bool guestPayOn = false;
+  /// The day's limit without an account, as RULES.guestPay.perDay (CBN Tier 1).
+  static const int guestPayPerDay = 30000;
+
   // Pricing proposals, built but switched off (RULES.proposals in amplify/functions/shared/rules.ts).
   /// Fee-2-Checkout: a buyer's first deals carry no Cleer fee ("Free · deal 3 of your first 5").
   static const bool firstDealsFreeOn = false;

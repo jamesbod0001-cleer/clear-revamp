@@ -15,6 +15,7 @@ import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cleer/ui/payment_links/guest/guest_checkout_screens.dart' show GuestOrderScreen;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -33,7 +34,12 @@ GoRouter router(Ref ref) {
     initialLocation: const SplashRoute().location,
     refreshListenable: authNotifier,
     debugLogDiagnostics: kDebugMode,
-    routes: [...$appRoutes, GoRoute(path: NotFoundScreen.path, builder: (context, state) => const NotFoundScreen())],
+    routes: [
+      ...$appRoutes,
+      // A guest buyer's own order page, the link in their texts (pay without an account, shared/guest-texts.ts).
+      GoRoute(path: '/o/:code', builder: (context, state) => GuestOrderScreen(shortCode: state.pathParameters['code'] ?? '', trackKey: state.uri.queryParameters['k'] ?? '')),
+      GoRoute(path: NotFoundScreen.path, builder: (context, state) => const NotFoundScreen()),
+    ],
     onException: (context, state, router) {
       if (state.uri.path.contains('close_payment.html')) return;
       // Only an address the app doesn't have gets the not-found page; any other routing error goes Home as before.
@@ -76,6 +82,7 @@ GoRouter router(Ref ref) {
           p == NotFoundScreen.path ||
           p.startsWith('/policy/') ||
           p.startsWith('/t/') ||
+          p.startsWith('/o/') ||
           // The connect-WhatsApp page asks a signed-out visitor to sign in and comes back to itself.
           p.startsWith('/w/');
       // v6: abroad sign-up. /signup/abroad is public; its bank + secure steps run after sign-in (need a verified ID).

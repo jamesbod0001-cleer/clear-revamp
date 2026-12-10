@@ -15287,5 +15287,108 @@
         "type": "String"
       }
     }
-  }
+  },
+  "guestPayWithout": "Pay without an account",
+  "guestWhereTitle": "1 · Where should it go?",
+  "guestWhereSub": "We text you the tracking link. Your delivery code is on it.",
+  "guestDeliveryTitle": "2 · Delivery",
+  "guestCollect": "I’ll collect it myself",
+  "guestCourierLater": "Rider delivery for orders without an account is coming. Make an account to choose a rider now.",
+  "guestYouPay": "You pay",
+  "guestHeldNote": "Your money is held by Cleer, not sent to the seller, until you confirm you got it.",
+  "guestPay": "Pay {amount}",
+  "@guestPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guestCodeTitle": "Enter the code we texted to {number}",
+  "@guestCodeTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guestCodeNote": "Cleer never asks for this code. Don’t share it with anyone, not even the seller.",
+  "guestBvnTitle": "Your BVN",
+  "guestBvnSub": "By law we confirm who pays. Your BVN must be registered to this number. We keep only a coded copy, never the number itself.",
+  "guestContinue": "Continue",
+  "guestLimitNote": "Without an account you can pay up to {amount} a day.",
+  "@guestLimitNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "guestPaidTitle": "Paid. You don’t need to do anything else",
+  "guestPaidHeld": "{amount} is held safely. {seller} has your order and address.",
+  "@guestPaidHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "guestNowTitle": "What happens now",
+  "guestNowPaid": "You paid · held safely",
+  "guestNowPaidSub": "Just now",
+  "guestNowPacks": "{seller} gets it ready",
+  "@guestNowPacks": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "guestNowPacksSub": "You collect it from them",
+  "guestNowCheck": "You check it and give your code",
+  "guestNowCheckSub": "Only then is {seller} paid",
+  "@guestNowCheckSub": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "guestTexted": "We texted {number}",
+  "@guestTexted": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guestTextedSub": "Your tracking link is in the message, with your delivery code on it. No app or account needed.",
+  "guestAccountOffer": "Want to see all your orders in one place? Create a free account with this number in one tap.",
+  "guestTrack": "Track my order",
+  "guestCreateAccount": "Create my account",
+  "guestOnlyFixed": "This link needs a Cleer account to pay.",
+  "guestOrderTitle": "Your order",
+  "guestStepWaiting": "Waiting for payment",
+  "guestStepPaid": "Paid · held safely",
+  "guestStepSent": "On its way",
+  "guestStepDelivered": "Delivered · check it",
+  "guestStepDone": "Done · the seller is paid",
+  "guestStepCancelled": "Cancelled",
+  "guestStepProblem": "Being checked by Cleer",
+  "guestOrderNumber": "Texts go to {number}",
+  "@guestOrderNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "guestNotMe": "This wasn’t me",
+  "guestNotMeSub": "If you didn’t make this order, tell us. We stop it and keep the money safe.",
+  "guestNotMeConfirm": "Stop this order? Cleer holds the money and a person checks it. If it was paid, it goes back only to the card or account that paid.",
+  "guestNotMeDone": "Thank you. The order is stopped and a person at Cleer will check it.",
+  "guestOrderLinkBad": "This tracking link isn’t valid. Use the link in your latest text from Cleer."
 }
