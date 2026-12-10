@@ -681,7 +681,7 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - Anything missing is asked for. Nothing is made without a yes.
 - *Sending it to the customer* (`deal-invite.ts`). This applies to the typed chat flow as well, which used to say "We’ve sent it to the buyer" when it hadn't:
   - Someone with a Cleer account is told in the app, as before.
-  - Anyone else gets the approved WhatsApp template `WHATSAPP_DEAL_INVITE_TEMPLATE` (Utility): "{{1}} sent you a deal on Cleer for {{2}}. Cleer holds your payment safely until you have it. Open the deal: {{3}}". On Termii the variables are named seller, item and link.
+  - Anyone else gets the approved WhatsApp template `WHATSAPP_DEAL_INVITE_TEMPLATE` (Utility): "Hi, {{1}} sent you a deal on Cleer for {{2}}. Cleer holds your payment safely until you have it. Open the deal: {{3}} Reply here if you have any questions." (Meta refuses a variable at the start or end.) On Termii it is `cleer_deal_invite`, submitted 2026-12-10, with numbered variables 1 seller, 2 item, 3 link.
   - Without a template, the customer gets a text, but only when real SMS is set up (`OTP_DELIVERY=aws`). Failing that, the seller is told to share the link.
   - There is a limit of 30 invites per seller per day. Only deals where the customer pays get an invite; a buyer's typed deal is shared by the buyer.
 - *Switches*: `WHATSAPP_VOICE_DEALS_ENABLED=true` (off by default), and `WHATSAPP_DEAL_INVITE_TEMPLATE` (with `WHATSAPP_DEAL_INVITE_LANGUAGE` on Meta, default `en`) once the template is approved.

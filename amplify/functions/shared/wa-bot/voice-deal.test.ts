@@ -141,6 +141,20 @@ test('the deal goes to the customer: in the app if they have Cleer, else the app
   assert.equal(inviteTemplate({ WHATSAPP_DEAL_INVITE_TEMPLATE: 'Bad Name!' }), undefined);
 });
 
+test('the Termii invite template gets its values as numbered variables, as Termii\'s template form defines them', async () => {
+  const posted: any[] = [];
+  const env = { WHATSAPP_PROVIDER: 'termii', WHATSAPP_DEAL_INVITE_TEMPLATE: '01a26075-9ebd-7b67-8193-e243ad95cc58',
+    WHATSAPP_TERMII_BASE_URL: 'https://v4.api.termii.com', WHATSAPP_API_KEY: 'termii-key', WHATSAPP_PHONE_NUMBER_ID: 'device-1234' };
+  const send = inviteTemplate(env, (async (url: string, init: any) => {
+    posted.push({ url, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ code: 'ok', message_id: '42' }));
+  }) as unknown as typeof fetch)!;
+  await send('+2348061232210', 'Bisi', 'dress', 'https://testing.cleerpayments.com/a/NEWD-1234');
+  assert.equal(posted[0].url, 'https://v4.api.termii.com/api/send/template');
+  assert.equal(posted[0].body.template_id, '01a26075-9ebd-7b67-8193-e243ad95cc58');
+  assert.deepEqual(posted[0].body.data, { '1': 'Bisi', '2': 'dress', '3': 'https://testing.cleerpayments.com/a/NEWD-1234' });
+});
+
 /** Enough of the store's DynamoDB for links and sessions. */
 function db() {
   const rows = new Map<string, any>();
