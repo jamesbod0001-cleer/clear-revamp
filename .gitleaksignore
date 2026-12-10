@@ -2,3 +2,5 @@
 d6350309f8a9b1bc6bdedcee8d49da4ee0f00c1e:amplify/tests/whatsapp-walkthrough.test.ts:generic-api-key:25
 # The name of a secret (not its value) in the public-lookup function's settings; the line was reworded in the next commit.
 076404645337ee809da6a4eb8846442d408bb165:amplify/functions/public-lookup/resource.ts:generic-api-key:31
+# A made-up test key in the first commit of the deal invite variable fix (not a real secret; replaced in the next commit).
+e15971670f18bfad52f637a80282ae3f5cf4ece6:amplify/functions/shared/wa-bot/voice-deal.test.ts:generic-api-key:147

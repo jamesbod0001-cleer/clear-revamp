@@ -144,7 +144,7 @@ test('the deal goes to the customer: in the app if they have Cleer, else the app
 test('the Termii invite template gets its values as numbered variables, as Termii\'s template form defines them', async () => {
   const posted: any[] = [];
   const env = { WHATSAPP_PROVIDER: 'termii', WHATSAPP_DEAL_INVITE_TEMPLATE: '01a26075-9ebd-7b67-8193-e243ad95cc58',
-    WHATSAPP_TERMII_BASE_URL: 'https://v4.api.termii.com', WHATSAPP_API_KEY: 'key-12345678', WHATSAPP_PHONE_NUMBER_ID: 'device-1234' };
+    WHATSAPP_TERMII_BASE_URL: 'https://v4.api.termii.com', WHATSAPP_API_KEY: 'termii-key', WHATSAPP_PHONE_NUMBER_ID: 'device-1234' };
   const send = inviteTemplate(env, (async (url: string, init: any) => {
     posted.push({ url, body: JSON.parse(init.body) });
     return new Response(JSON.stringify({ code: 'ok', message_id: '42' }));
