@@ -469,7 +469,7 @@ class _Split extends StatelessWidget {
     if (sorted.isEmpty || total <= 0) return Text(tr.noAnalyticsData, style: const TextStyle(color: _muted));
     final rows = sorted.take(_series.length).toList();
     final rest = sorted.skip(_series.length).fold<double>(0, (s, r) => s + r.$2);
-    if (rest > 0) rows.add(('Other', rest, _short(rest), false));
+    if (rest > 0) rows.add((tr.overviewOther, rest, _short(rest), false));
     Color color(int i) => i < _series.length ? _series[i] : _other;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       ClipRRect(borderRadius: BorderRadius.circular(4), child: SizedBox(height: 22, child: Row(children: [
