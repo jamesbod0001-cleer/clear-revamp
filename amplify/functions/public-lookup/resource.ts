@@ -32,5 +32,7 @@ export const publicLookup = defineFunction({
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
     ...(hostedCardsEnabled() ? { FLW_V3_SECRET_KEY: secret(`FLW_V3${resolveBusinessEnv() === 'prod' ? '_LIVE' : ''}_SECRET_KEY`) } : {}),
     CHECKOUT_REDIRECT_HOSTS: process.env.CHECKOUT_REDIRECT_HOSTS ?? 'app.cleerpayments.com,cleerpayments.com',
-    CHECKOUT_NO_EMAIL_DOMAIN: process.env.CHECKOUT_NO_EMAIL_DOMAIN ?? 'cleerpayments.com' },
+    CHECKOUT_NO_EMAIL_DOMAIN: process.env.CHECKOUT_NO_EMAIL_DOMAIN ?? 'cleerpayments.com',
+    // Ava's voice (ava-voice.ts): Azure Speech. Set the secret to "none" to keep the phone's voice.
+    AZURE_SPEECH_KEY: secret('AZURE_SPEECH_KEY'), AZURE_SPEECH_REGION: process.env.AZURE_SPEECH_REGION ?? '', AVA_VOICE_NAME: process.env.AVA_VOICE_NAME ?? '' },
 });

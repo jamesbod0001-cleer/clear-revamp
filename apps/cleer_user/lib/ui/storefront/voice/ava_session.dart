@@ -52,8 +52,9 @@ class AvaDeps {
   /// The words so far, while the buyer is still speaking. Empty when unavailable.
   final Future<String> Function(String audio) preview;
 
-  /// Says a line out loud and finishes when it has been said (at once when Ava's voice is off).
-  final Future<void> Function(String text) speak;
+  /// Says a line out loud and finishes when it has been said (at once when Ava's voice is off). [audio] is the line
+  /// already spoken by the server (base64 MP3), when it sent one.
+  final Future<void> Function(String text, [String? audio]) speak;
   final Future<void> Function() stopSpeaking;
 
   /// True when Find a product already knows where to look.
@@ -156,7 +157,7 @@ class AvaSession extends ChangeNotifier {
     return greet ? _ask(AvaLines.hello) : _listen();
   }
 
-  Future<void> _ask(String q, {List<String> chips = const []}) async {
+  Future<void> _ask(String q, {List<String> chips = const [], String? audio}) async {
     final run = ++_run;
     _stopPreviews();
     if (deps.mic.isRecording) await deps.mic.stop();
@@ -166,7 +167,7 @@ class AvaSession extends ChangeNotifier {
     _set(AvaStage.asking);
     // Ava finishes speaking before the mic opens, so she never records her own voice.
     try {
-      await deps.speak(q);
+      await deps.speak(q, audio);
     } catch (_) {/* The question is on screen either way. */}
     if (_closed || run != _run) return;
     await _listen(run: run);
@@ -292,7 +293,8 @@ class AvaSession extends ChangeNotifier {
     if (reply.isNotEmpty && _questions < maxQuestions) {
       _questions++;
       offerPickArea = !areaKnown && _city == null;
-      return _ask(reply, chips: [for (final c in r['chips'] as List? ?? const []) '$c']);
+      final voice = r['voice'];
+      return _ask(reply, chips: [for (final c in r['chips'] as List? ?? const []) '$c'], audio: voice is String && voice.isNotEmpty ? voice : null);
     }
     // Speech the server wasn't sure of, that Ava never said back to the buyer, goes in the search box to check.
     _done(unsure: r['unsure'] == true && _questions == 0);

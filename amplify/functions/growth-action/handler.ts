@@ -7,6 +7,7 @@ import { avaTurn, parseSpokenSearch, spokenAnswer, VOICE_EXPECT } from '../share
 import { ensureReferralCode, usersWithReferralCode } from '../shared/referral-code';
 import { scamCheck, addScamReport } from '../shared/scam-shield';
 import { hearSpeech, previewSpeech } from '../shared/speech';
+import { AVA_VOICE, avaVoice, sayable } from '../shared/ava-voice';
 import { shopProducts } from '../shared/shop-product-lookup';
 import { nearbySearch } from '../shared/nearby-search';
 import { productRequestAction } from '../shared/product-requests';
@@ -113,7 +114,15 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
       const typed = typeof p.text === 'string' ? p.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
       const { text, unsure } = typed ? { text: typed, unsure: false } : await hearSpeech(p.audio, { sub });
       if (text.length < 2) return out({ text: '', unsure: false, product: '' });
-      return out({ text, unsure, ...(await avaTurn(sub, text, p)) });
+      const turn = await avaTurn(sub, text, p);
+      // Ava's follow-up comes back already spoken, so it plays without a second call.
+      return out({ text, unsure, ...turn, voice: turn.reply ? await avaVoice(turn.reply) : null });
+    }
+    // Ava's own lines ("Hi, I'm Ava", what she found) in her voice. Null tells the app to use the phone's voice.
+    case 'avaSay': {
+      const line = sayable(p.text);
+      if (!line || !(await withinRateLimit('avaSay', sub, AVA_VOICE.sayPerUserDay, 86_400))) return out({ voice: null });
+      return out({ voice: await avaVoice(line) });
     }
     // Older app versions asked for fixed questions here; they now go straight to the search.
     case 'avaQuestions': return out({ details: [] });

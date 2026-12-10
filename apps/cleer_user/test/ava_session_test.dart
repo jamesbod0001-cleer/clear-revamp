@@ -57,6 +57,9 @@ class _World {
   final mic = _Mic();
   final spoken = <String>[];
 
+  /// Lines that came already spoken by the server (Ava's own voice).
+  final voiced = <String>[];
+
   /// Every server turn: what was said or typed, and the conversation sent with it.
   final turns = <(String, Map<String, dynamic>)>[];
   final replies = <String, Map<String, dynamic>>{};
@@ -85,8 +88,9 @@ class _World {
           previews++;
           return slowPreview?.future ?? Future.value(previewText);
         },
-        speak: (text) async {
+        speak: (text, [audio]) async {
           spoken.add(text);
+          if (audio != null) voiced.add(audio);
           speaking = true;
           if (mic.recording) micStartsWhileSpeaking++;
           await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -162,6 +166,22 @@ void main() {
         expect(s.stage, AvaStage.done);
         expect(s.result!.product, 'Samsung A15');
         expect(s.result!.place!.name, 'Ikeja');
+      }));
+
+  test('a follow-up the server already spoke plays in Ava’s own voice; without one the phone speaks it', () => run((w, s, go) {
+        unawaited(s.start());
+        go();
+        w.replies['a1'] = {'text': 'iPhone 13', 'product': 'iPhone 13', 'unsure': false, 'reply': 'New or tokunbo?', 'voice': 'bXAz'};
+        w.mic.say('a1');
+        go();
+        expect(w.spoken.last, 'New or tokunbo?');
+        expect(w.voiced, ['bXAz']);
+        go();
+        w.replies['a2'] = {'text': 'Tokunbo', 'product': 'iPhone 13', 'unsure': false, 'reply': 'Which colour?', 'voice': null};
+        w.mic.say('a2');
+        go();
+        expect(w.spoken.last, 'Which colour?');
+        expect(w.voiced, ['bXAz'], reason: 'no voice from the server: the phone’s own speech says it');
       }));
 
   test('a tapped chip answers the question', () => run((w, s, go) {
