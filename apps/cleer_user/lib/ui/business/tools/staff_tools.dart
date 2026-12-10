@@ -390,13 +390,18 @@ class _StaffOrders extends HookConsumerWidget {
                 const SizedBox(height: 10),
                 Row(children: [
                   if (o['canAccept'] == true) ...[
-                    PBtn(tr.staffOrderAccept, key: ValueKey('staffAccept:${o['id']}'), expand: false, height: 36, size: 13, kind: PBtnKind.mint, onTap: () async {
-                      if (await _store(context, ref, 'staffAcceptOrder', {'asStoreId': shop.storefrontId, 'agreementId': o['id']}, tr.staffOrderAccepted) != null) version.value++;
-                    }),
+                    // Flexible: a button's label shrinks inside a row rather than asking for unlimited width.
+                    Flexible(
+                      child: PBtn(tr.staffOrderAccept, key: ValueKey('staffAccept:${o['id']}'), expand: false, height: 36, size: 13, kind: PBtnKind.mint, onTap: () async {
+                        if (await _store(context, ref, 'staffAcceptOrder', {'asStoreId': shop.storefrontId, 'agreementId': o['id']}, tr.staffOrderAccepted) != null) version.value++;
+                      }),
+                    ),
                     const SizedBox(width: 8),
                   ],
-                  PBtn(tr.staffOrderMessage, key: ValueKey('staffChat:${o['id']}'), icon: PhosphorIconsBold.chatText, expand: false, height: 36, size: 13, kind: PBtnKind.outline,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StaffChatScreen(shop: shop, agreementId: '${o['id']}', code: '${o['code']}')))),
+                  Flexible(
+                    child: PBtn(tr.staffOrderMessage, key: ValueKey('staffChat:${o['id']}'), icon: PhosphorIconsBold.chatText, expand: false, height: 36, size: 13, kind: PBtnKind.outline,
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StaffChatScreen(shop: shop, agreementId: '${o['id']}', code: '${o['code']}')))),
+                  ),
                 ]),
               ],
             ]),
@@ -435,13 +440,13 @@ class StaffChatScreen extends HookConsumerWidget {
             decoration: InputDecoration(hintText: tr.staffChatHint),
           ),
         ),
-        PBtn(tr.staffChatSend, key: const ValueKey('staffChatSend'), icon: PhosphorIconsBold.paperPlaneTilt, expand: false, kind: PBtnKind.mint, spin: busy.value,
+        SizedBox(width: 110, child: PBtn(tr.staffChatSend, key: const ValueKey('staffChatSend'), icon: PhosphorIconsBold.paperPlaneTilt, expand: false, kind: PBtnKind.mint, spin: busy.value,
             onTap: busy.value || text.text.trim().isEmpty ? null : () async {
               busy.value = true;
               final ok = await _store(context, ref, 'staffChatSend', {'asStoreId': shop.storefrontId, 'agreementId': agreementId, 'body': text.text.trim()});
               busy.value = false;
               if (ok != null) { text.clear(); version.value++; }
-            }),
+            })),
       ],
       children: [
         PNote(tone: PTone.grey, icon: PhosphorIconsBold.shieldCheck, body: tr.staffChatNote),
