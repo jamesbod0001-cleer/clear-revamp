@@ -5,6 +5,7 @@ import { DynamoDBClient, GetItemCommand, PutItemCommand, UpdateItemCommand } fro
 import { PinpointClient, SendMessagesCommand } from '@aws-sdk/client-pinpoint';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { dispatchNotifications } from '../shared/notification-dispatch';
+import { guestText, guestTrackKey, guestTrackLink } from '../shared/guest-texts';
 import { notificationAvailability, pushContent, pushDetailsHidden } from '../shared/notification-preferences';
 import { getMessaging } from '../shared/providers/messaging-provider';
 import { sendTermiiWhatsAppInteractive, sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
@@ -49,6 +50,12 @@ export const handler: DynamoDBStreamHandler = async (event) => {
             }
 
             const user = unmarshall(userResponse.Item);
+            // A buyer who paid without an account has no app: every update on their deal goes by text to the number
+            // on the deal, with their own tracking link (shared/guest-texts.ts). Claimed once, like any notice.
+            if (String(userId).startsWith('guest-')) {
+                await textGuest(activity, userId);
+                continue;
+            }
             const deviceToken = user.deviceToken;
 
             // 2. Determine Platform (Apple APNs tokens are always 64-character hex strings)
@@ -191,4 +198,24 @@ async function alertContext(activity: any, userId: string): Promise<AlertContext
         logger.warn('WhatsApp alert details unavailable', { activityId: activity.id, error: String(e) });
         return {};
     }
+}
+
+/** One text to a guest buyer for this update, to the number on the deal. Nothing is sent if the deal isn't theirs. */
+async function textGuest(activity: any, userId: string) {
+    const table = process.env.AGREEMENT_TABLE_NAME, secret = process.env.HANDOVER_CODE_KEY;
+    if (!table || !secret || typeof activity.entityId !== 'string' || !activity.entityId) return;
+    const got = await ddbClient.send(new GetItemCommand({ TableName: table, Key: { id: { S: activity.entityId } },
+        ProjectionExpression: '#a, #b, #c, #d', ExpressionAttributeNames: { '#a': 'id', '#b': 'shortCode', '#c': 'invitedPhone', '#d': 'senderId' } }));
+    const deal = got.Item ? unmarshall(got.Item) : null;
+    if (!deal || deal.senderId !== userId || !deal.invitedPhone || !deal.shortCode) return;
+    const deliveryId = `${activity.id}:sms`;
+    try {
+        await ddbClient.send(new PutItemCommand({ TableName: process.env.DELIVERY_TABLE_NAME,
+            Item: { id: { S: deliveryId }, activityId: { S: activity.id }, channel: { S: 'sms' }, status: { S: 'PENDING' }, createdAt: { S: new Date().toISOString() } },
+            ConditionExpression: 'attribute_not_exists(id)' }));
+    } catch (e: any) { if (e.name === 'ConditionalCheckFailedException') return; throw e; }
+    const link = guestTrackLink(process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com', deal.shortCode, guestTrackKey(secret, deal.id, deal.invitedPhone));
+    await getMessaging().sendSms(deal.invitedPhone, guestText(activity.heading, link));
+    await ddbClient.send(new UpdateItemCommand({ TableName: process.env.DELIVERY_TABLE_NAME, Key: { id: { S: deliveryId } },
+        UpdateExpression: 'SET #status = :sent', ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':sent': { S: 'SENT' } } }));
 }

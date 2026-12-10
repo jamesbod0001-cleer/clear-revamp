@@ -11,6 +11,7 @@ import { runEmailSignup, cleanupEmailSignup } from './email-signup-adapter';
 import { callerIp } from '../shared/email-signup';
 import { checkGuestCode, confirmGuestId, guestCheckoutOn, guestSession, startGuestCode } from '../shared/guest-session';
 import { createGuestDeal, startGuestCheckout } from '../shared/guest-deal';
+import { guestNotMe, guestTrack } from '../shared/guest-track';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { withinRateLimit } from '../shared/rate-limit';
 import { retainerPeriod } from '../shared/retainer-period';
@@ -162,6 +163,13 @@ export const handler = async (event: any): Promise<string | undefined> => {
         ? await createGuestDeal(client, s!.phone, s!.firstName, p, { secret: process.env.HANDOVER_CODE_KEY ?? '' })
         : await startGuestCheckout(client, s!.phone, p));
     }
+    // A guest's tracking page and "This wasn't me", opened with the key from their texts (guest-track.ts).
+    case 'guestTrack':
+      if (!(await withinRateLimit('guestTrackIp', callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown', 120, 3600))) fail('TOO_MANY', 'Too many tries. Try again in an hour.');
+      return JSON.stringify(await guestTrack(client, p.shortCode, p.key, process.env.HANDOVER_CODE_KEY ?? ''));
+    case 'guestNotMe':
+      if (!(await withinRateLimit('guestNotMeIp', callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown', 20, 3600))) fail('TOO_MANY', 'Too many tries. Try again in an hour.');
+      return JSON.stringify(await guestNotMe(client, p.shortCode, p.key, process.env.HANDOVER_CODE_KEY ?? ''));
     case 'guestIdCheck': return JSON.stringify(await confirmGuestId(p.session, p.bvn, { client, provider: await getIdentityProvider(), pepper: process.env.NIN_PEPPER ?? '' }));
     case 'linkOtpStart': return JSON.stringify(await startLinkOtp(client, p.shortCode, callerIp(event.request?.headers?.['x-forwarded-for']) ?? null));
     case 'listingQuestions': return JSON.stringify(await publicQuestions(client, p.listingId));
