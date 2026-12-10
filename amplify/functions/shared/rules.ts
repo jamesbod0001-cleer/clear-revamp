@@ -133,6 +133,10 @@ export const RULES = {
     cards: { welcome: 'wa-welcome.png', pay: 'wa-pay.png', release: 'wa-release.png', created: 'wa-created.png' },
     botMessages: 30, botWindowSec: 600, connectLinksPerHour: 3, payCodesPerHour: 20, staffNudgeEverySec: 600, staffWaitMs: 2 * H,
     textTimeoutMs: 8_000, mediaTimeoutMs: 20_000 },
+  // Shop team (Biz-Staff, Staff-Invite; shared/store-staff.ts). maxStaff: people on a shop's team besides the owner.
+  // ordersDays: how far back staff see the shop's orders. chatPerHour: buyer-chat messages one team member may send
+  // in an hour. Staff never see payouts or bank details, and never release or refund money (owner decision, 9 Dec 2026).
+  shopTeam: { maxStaff: 5, ordersDays: 60, chatPerHour: 60, chatMaxChars: 1000 },
   walletEnabled: false,
   // Pay without an account (shared/guest-session.ts, guest-risk.ts), owner 9 Dec 2026: Nigeria is treated as high risk,
   // so every check fails closed. Codes only to these countries' numbers; no code for a number whose SIM changed within

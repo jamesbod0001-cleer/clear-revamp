@@ -96,11 +96,11 @@ export const handler: Schema['deliveryAction']['functionHandler'] = async (event
   }
   const { data: agreement } = await client.models.Agreement.get({ id: agreementId });
   if (!agreement) fail('NOT_FOUND');
-  // Shop staff with the Shipping role act as the seller on the shop's orders, for delivery steps only.
+  // Shop staff (Managers and Packers) act as the seller on the shop's orders, for delivery steps only.
   let actor = sub;
   if (!isParticipant(agreement, sub)) {
     // Anyone else is told nothing about the order. Someone on (or once on) the shop's team is told plainly why not.
-    const { staff, store } = agreement!.storefrontListingId ? await shippingStaffFor(sub, agreement!) : { staff: null, store: null };
+    const { staff, store } = agreement!.storefrontListingId || agreement!.paymentLinkId ? await shippingStaffFor(sub, agreement!) : { staff: null, store: null };
     if (!staff) {
       if (!store || !await formerStaff(client, sub, store)) fail('NOT_FOUND');
       const { data: me } = await client.models.User.get({ id: sub });
@@ -139,11 +139,23 @@ export const handler: Schema['deliveryAction']['functionHandler'] = async (event
 };
 
 /** The caller's Shipping role on the shop this order came from, and that shop's id (null when it is not a shop order). */
+/** The team member sending a shop order: from a shop listing, or from a payment link of the shop's owner. */
 async function shippingStaffFor(staffUserId: string, agreement: any): Promise<{ staff: any; store: string | null }> {
-  const { data: listing } = await client.models.Listing.get({ id: agreement.storefrontListingId });
-  if (!listing || listing.ownerId !== agreement.recipientId) return { staff: null, store: null };
-  const staff = await activeStaff(client, staffUserId, listing.storefrontId);
-  return { staff: staff?.role === 'SHIPPING' ? staff : null, store: listing.storefrontId };
+  let store: string | null = null;
+  if (agreement.storefrontListingId) {
+    const { data: listing } = await client.models.Listing.get({ id: agreement.storefrontListingId });
+    if (!listing || listing.ownerId !== agreement.recipientId) return { staff: null, store: null };
+    store = listing.storefrontId;
+  } else {
+    const { data: link } = await client.models.PaymentLink.get({ id: agreement.paymentLinkId });
+    if (!link || link.ownerId !== agreement.recipientId) return { staff: null, store: null };
+    const { data: [shop] } = await client.models.Storefront.storefrontByOwner({ ownerId: agreement.recipientId });
+    store = shop?.id ?? null;
+    if (!store) return { staff: null, store: null };
+  }
+  // Both roles mark orders as sent (Biz-Staff: "Manager · Packer").
+  const staff = await activeStaff(client, staffUserId, store!);
+  return { staff: staff && ['LISTINGS', 'SHIPPING'].includes(staff.role) ? staff : null, store };
 }
 
 /** The courier's name for people ("Fez Delivery", "Practice courier"), never an internal id like "fez" or "mock". */

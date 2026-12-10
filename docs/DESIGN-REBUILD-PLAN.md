@@ -20,6 +20,16 @@ By that count: 175 screens are in code, 104 partly, 12 new.
 2. **Seller and business tools.**
 3. **New features**, one at a time, each with backend, sample data and tests: deposits, Pay via Cleer and its checks, rider flows, the abroad flow, service providers, agents, fee and level plans.
 
+## Shop team (Biz-Staff, Staff-Invite) · built 10 Dec 2026
+
+Owner decisions, 9 Dec 2026: payouts and bank details are owner only (the invite board's bank switch is left out); the board's two roles, Manager and Packer, replace Products and Shipping; a Manager may accept orders and reply to buyers.
+
+- *Roles* (shared/store-staff.ts): stored as before, so no data moves. LISTINGS is a Manager: products, questions, the shop's orders (accept, send) and the buyer chat. SHIPPING is a Packer: the shop's paid orders, to mark them as sent. Both send orders from the shop and from the owner's payment links. Nobody but the owner sees payouts or bank details, releases or refunds money, or changes the shop.
+- *Invite* (StaffInviteScreen): name, phone and the two switches. Orders on makes a Manager; marking items as sent alone makes a Packer. The name must be the first or last name on the Cleer account at that number, so a mistyped number never gives a stranger the shop (only yes or no; the account's name is not shown). Up to `RULES.shopTeam.maxStaff` (5).
+- *Accept*: a Manager accepts an order through the app's own acceptAsSeller, run as the owner. Never one that still needs the owner's bank (a pending payout account, or a deal paid to a named account). The owner gets an activity saying who accepted.
+- *Chat*: a Manager reads the deal chat (numbers and emails hidden) and replies as the shop. The message is the owner's, so it reads as the shop's on both sides, and starts with "Kemi (Tunde Gadgets team):". The usual chat scan checks it. `RULES.shopTeam.chatPerHour` messages an hour; closed once the order is finished.
+- *Remove*: access ends on the next request; what they did stays.
+
 ## Next: pay from a code or link without an account (PayBtn-5, 6, 7)
 
 Owner's choice, 9 Dec 2026: **phone-verified guest**. No account or password; the buyer confirms their number with a
@@ -414,8 +424,8 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | PayBtn-5-Code | Pay via Cleer · buyer types the code | Partly in code | `payment_links/pay_code/pay_code_entry_screen.dart` |
 | QR-Scan | Scan a pay code | In code | `payment_links/pay_code/pay_code_entry_screen.dart` |
 | Pay-Link-Checkout | Payment link checkout (buyer) | In code | `payment_links/checkout/payment_link_checkout_screen.dart` |
-| PayBtn-6-Checkout | Pay via Cleer · one-page checkout | New | — |
-| PayBtn-7-Rest | Pay via Cleer · paid, Cleer does the rest | New | — |
+| PayBtn-6-Checkout | Pay via Cleer · one-page checkout | In code (switched off) | `payment_links/guest/guest_checkout_screens.dart` |
+| PayBtn-7-Rest | Pay via Cleer · paid, Cleer does the rest | In code (switched off) | `payment_links/guest/guest_checkout_screens.dart` |
 | PayBtn-8-Seller | Pay via Cleer · the seller’s side | Partly in code | — |
 | Guard-1-Create | Guard · turning on a pay code | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
 | Guard-2-Proof | Guard · live proof photo | Partly in code | `payment_links/pay_code/pay_code_guard_screens.dart` |
@@ -440,8 +450,8 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Biz-Stock | Stock | Partly in code | — |
 | Biz-Customers | Customers | In code | `business/tools/real_tools.dart` |
 | Biz-Autopilot | Autopilot rules | Partly in code | `business/tools/real_tools.dart` |
-| Biz-Staff | Shop team | New | — |
-| Staff-Invite | Shop team · invite | New | — |
+| Biz-Staff | Shop team | In code | `business/tools/staff_tools.dart` (RealStaffScreen) |
+| Staff-Invite | Shop team · invite | In code | `business/tools/staff_tools.dart` (StaffInviteScreen) |
 | Deal-Stages | Deal in stages | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 
 ### 5 · Service providers
@@ -506,7 +516,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | WA-Chat-Welcome | Chat · first message | In code | `amplify/functions/shared/wa-bot/assistant.ts` |
 | WA-Connect | Connect WhatsApp (in app) | In code | `whatsapp/connect_whatsapp_screen.dart` |
 | WA-Chat-Menu | Chat · connected, main menu | Partly in code | — |
-| WA-Chat-Deals | Chat · my deals and one deal | New | — |
+| WA-Chat-Deals | Chat · my deals and one deal | In code | `amplify/functions/shared/wa-bot/assistant.ts` |
 | WA-Chat-Start | Chat · start a deal | Partly in code | — |
 | WA-Chat-Pay | Chat · pay, then held | Partly in code | `amplify/functions/shared/wa-bot/seller-cards.ts` |
 | WA-Chat-Seller | Chat · what the seller gets | Partly in code | `amplify/functions/shared/wa-bot/seller-cards.ts` |

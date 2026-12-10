@@ -408,12 +408,11 @@ void main() {
       expect(posts, isEmpty);
     });
 
-    testWidgets('Staff without a storefront explains how to open one; the Products role matches what staff can do', (tester) async {
+    testWidgets('Staff without a storefront explains how to open one, with no invite button', (tester) async {
       await pumpScreen(tester, const RealStaffScreen(), size: const Size(390, 1200), overrides: [...real()]);
       expect(find.text('Open your storefront first'), findsOneWidget);
       expect(find.textContaining('couldn'), findsNothing);
-      expect(find.text('Adds and edits products and their stock, and answers buyer questions.'), findsOneWidget);
-      expect(find.textContaining('bundles'), findsNothing);
+      expect(find.text('Invite a team member'), findsNothing);
     });
   });
 
