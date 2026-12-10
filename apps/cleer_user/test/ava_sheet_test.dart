@@ -50,14 +50,16 @@ class _Mic implements VoiceMic {
 }
 
 void main() {
-  Future<({_Mic mic, List<AvaResult?> results})> open(WidgetTester tester, {bool micOk = true, bool area = true, List<AvaQuestion> questions = const [], bool greet = false, bool still = false}) async {
+  Future<({_Mic mic, List<AvaResult?> results})> open(WidgetTester tester, {bool micOk = true, bool area = true, Map<String, Map<String, dynamic>> replies = const {}, bool greet = false, bool still = false}) async {
     final mic = _Mic(ok: micOk);
     final results = <AvaResult?>[];
     final deps = AvaDeps(
       mic: mic,
-      hear: (audio, {expect}) async => {'text': audio, 'product': expect == null ? audio : '', 'city': expect == 'place' ? audio : null, 'unsure': false},
+      turn: ({audio, text, required state}) async {
+        final said = audio ?? text!;
+        return replies[said] ?? {'text': said, 'product': '${state['product']}'.isEmpty ? said : state['product'], 'unsure': false, 'reply': null};
+      },
       preview: (_) async => '',
-      questions: (_, _) async => questions,
       speak: (_) async {},
       stopSpeaking: () async {},
       hasArea: () async => area,
@@ -101,27 +103,29 @@ void main() {
     expect(w.results.single!.product, 'wig');
   });
 
-  testWidgets('her question shows with chips to tap, the words she heard, and a box to type in', (tester) async {
-    final w = await open(tester, questions: const [AvaQuestion('condition', 'New or used?', ['New', 'Used', 'Either'])], area: false);
+  testWidgets('her one follow-up shows with chips to tap, the words she heard, and a box to type in', (tester) async {
+    const ask = 'Nice, an iPhone 13. New or tokunbo, and which area?';
+    final w = await open(tester, area: false, replies: {
+      'iPhone 13': {'text': 'iPhone 13', 'product': 'iPhone 13', 'unsure': false, 'reply': ask, 'chips': ['New', 'Tokunbo']},
+      'Tokunbo, Lekki': {'text': 'Tokunbo, Lekki', 'product': 'iPhone 13', 'city': 'Lekki', 'details': {'condition': 'Tokunbo'}, 'unsure': false, 'reply': null},
+    });
     w.mic.say('iPhone 13');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('New or used?'), findsOneWidget);
-    expect(find.byKey(const ValueKey('ava-chip-Skip')), findsOneWidget);
+    expect(find.text(ask), findsOneWidget);
+    expect(find.byKey(const ValueKey('ava-chip-Tokunbo')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ava-chip-Skip')), findsNothing);
+    expect(find.byKey(const ValueKey('ava-pick-area')), findsOneWidget);
     await snap(tester, 'ava_question');
-    await tester.tap(find.byKey(const ValueKey('ava-chip-Used')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text(AvaLines.where), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('ava-type')), 'Lekki');
+    await tester.enterText(find.byKey(const ValueKey('ava-type')), 'Tokunbo, Lekki');
     await tester.tap(find.byKey(const ValueKey('ava-send')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     final r = w.results.single!;
-    expect(r.details, {'condition': 'Used'});
+    expect(r.details, {'condition': 'Tokunbo'});
     expect(r.place!.name, 'Lekki');
-    expect(r.searchText, 'iPhone 13 Used');
+    expect(r.searchText, 'iPhone 13 Tokunbo');
   });
 
   testWidgets('with no microphone she says so, and typing still works', (tester) async {

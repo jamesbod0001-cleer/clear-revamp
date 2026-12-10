@@ -12,7 +12,7 @@ class AvaResult {
   /// What the buyer wants, in their words.
   final String product;
 
-  /// Answers to Ava's questions, by detail key (size, colour, budget, …), in the order asked.
+  /// What the buyer said about the item, by detail key (model, size, colour, condition, budget, …).
   final Map<String, String> details;
 
   /// A known place the buyer named.
@@ -39,25 +39,18 @@ class AvaResult {
   }
 }
 
-/// One of Ava's questions about the product, worded by the server.
-class AvaQuestion {
-  const AvaQuestion(this.key, this.question, [this.chips = const []]);
-  final String key;
-  final String question;
-  final List<String> chips;
-}
-
 /// Everything Ava needs from outside, so the conversation can be tested without a mic, a server or a speaker.
 class AvaDeps {
-  const AvaDeps({required this.mic, required this.hear, required this.preview, required this.questions, required this.speak, required this.stopSpeaking, required this.hasArea, required this.errorText, this.place = placeNamed});
+  const AvaDeps({required this.mic, required this.turn, required this.preview, required this.speak, required this.stopSpeaking, required this.hasArea, required this.errorText, this.place = placeNamed});
   final VoiceMic mic;
 
-  /// The finished recording as words: `{text, unsure, product, city}`. [expect] is null for a product request.
-  final Future<Map<dynamic, dynamic>> Function(String audio, {String? expect}) hear;
+  /// One turn on the server: what the buyer just said ([audio]) or typed ([text]), plus the conversation so far.
+  /// Returns `{text, unsure, product, city, details, reply, chips, said, asked}`: [reply] is Ava's one follow-up, or null
+  /// when she has what she needs.
+  final Future<Map<dynamic, dynamic>> Function({String? audio, String? text, required Map<String, dynamic> state}) turn;
 
   /// The words so far, while the buyer is still speaking. Empty when unavailable.
   final Future<String> Function(String audio) preview;
-  final Future<List<AvaQuestion>> Function(String product, String said) questions;
 
   /// Says a line out loud and finishes when it has been said (at once when Ava's voice is off).
   final Future<void> Function(String text) speak;
@@ -71,14 +64,10 @@ class AvaDeps {
 
 enum AvaStage { starting, listening, thinking, asking, done, failed }
 
-/// The words Ava shows and says. Kept in one place so the name and wording can change together.
+/// The words Ava shows and says on her own. Her follow-up questions come from the server, in the buyer's own way of speaking.
 class AvaLines {
-  static const hello = 'Hi, I’m Ava. What do you need?';
-  static const whatNeed = 'What do you need?';
-  static const where = 'Where should I look?';
-  static String didYouSay(String what) => 'Did you say “$what”?';
-  static String whereHeard(String heard) => 'I heard “$heard” for the area. Where should I look?';
-  static String whereAgain(String heard) => 'I don’t know “$heard”. Say the area again, or pick it.';
+  static const hello = 'Hi, I’m Ava. What are you looking for?';
+
   /// What Ava says when the results are in.
   static String found(String what, int onCleer, int nearby, String area) {
     final where = area.isEmpty ? '' : ' near $area';
@@ -100,22 +89,8 @@ class AvaLines {
   static String checkPlace(String heard) => 'Ava heard the place as “$heard”. Tap the area to change it if that’s wrong, then search.';
 }
 
-const _yes = {'yes', 'yeah', 'yep', 'yup', 'correct', 'right', 'sure', 'ok', 'okay', 'na so', 'na im', 'na him', 'ehen', 'beeni', 'bẹẹni', 'eh', 'ee', 'eeh', 'i', 'ehe', 'ee e'};
-const _no = {'no', 'nope', 'nah', 'wrong', 'no be', 'no be so', 'no be that', 'rara', 'rárá', 'a a', 'aa', 'mba', 'mbanu', 'not that'};
-const _skip = {'skip', 'any', 'anything', 'anyone', 'no', 'none', 'nothing', 'either', 'i don t know', 'don t know', 'not sure', 'no idea', 'any one', 'anyhow', 'e no matter', 'no matter', 'doesn t matter', 'kosi', 'ko si', 'babu', 'ọ dịghị', 'next'};
-String _plain(String v) => v.toLowerCase().replaceAll(RegExp(r"[^\p{L}\p{N}]+", unicode: true), ' ').trim();
-
-/// True, false, or null when the answer is neither yes nor no (then it is taken as what they meant to say).
-bool? avaYesNo(String said) {
-  final t = _plain(said);
-  if (_yes.contains(t) || t.startsWith('yes ') || t.startsWith('yeah ')) return true;
-  if (_no.contains(t) || t.startsWith('no ')) return false;
-  return null;
-}
-
-bool avaSkips(String said) => _skip.contains(_plain(said));
-
-/// Ava's side of a spoken search: listen, show the words as they come, ask what is missing, hand back the result.
+/// Ava's side of a spoken search: listen, show the words as they come, and either search straight away or ask one
+/// natural follow-up first. Every turn is one server call that hears the words and decides; the app keeps no script.
 class AvaSession extends ChangeNotifier {
   AvaSession(this.deps, {this.greet = false, this.previewEvery = const Duration(milliseconds: 1500)});
   final AvaDeps deps;
@@ -125,7 +100,9 @@ class AvaSession extends ChangeNotifier {
   final Duration previewEvery;
 
   static const maxPreviews = 6;
-  static const maxProductTries = 2;
+
+  /// A backstop only: the server decides how many follow-ups Ava asks (one at most today).
+  static const maxQuestions = 3;
 
   AvaStage stage = AvaStage.starting;
 
@@ -136,30 +113,28 @@ class AvaSession extends ChangeNotifier {
   String? question;
   List<String> chips = const [];
 
-  /// Offered when the area could not be understood by voice.
+  /// Offered while Ava asks where to look, so the buyer can pick the area from the list instead.
   bool offerPickArea = false;
   String? note;
   AvaResult? result;
 
-  String _expect = 'product';
   int _run = 0;
   bool _closed = false;
   Timer? _previewTimer;
   int _previews = 0;
   bool _previewing = false;
+  int _questions = 0;
+  late final Future<bool> _areaKnown = _knowsArea();
 
+  /// The conversation so far, as the server last returned it.
   String _product = '';
-  String _said = '';
-  final _details = <String, String>{};
-  NgPlace? _place;
-  String? _heardPlace;
-  int _productTries = 0;
-  int _placeTries = 0;
-  List<AvaQuestion> _questions = const [];
-  int _asked = 0;
+  String? _city;
+  Map<String, String> _details = const {};
+  List<String> _said = const [];
+  List<String> _asked = const [];
 
   bool get listening => stage == AvaStage.listening;
-  String get expecting => _expect;
+  String get expecting => question == null ? 'product' : (offerPickArea ? 'place' : 'answer');
 
   void _set(AvaStage s) {
     if (_closed) return;
@@ -167,13 +142,24 @@ class AvaSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> start() => greet ? _ask(AvaLines.hello, 'product') : _listen('product');
+  Future<bool> _knowsArea() async {
+    try {
+      return await deps.hasArea();
+    } catch (_) {
+      return false;
+    }
+  }
 
-  Future<void> _ask(String q, String expect, {List<String> chips = const []}) async {
+  Future<void> start() {
+    // Checked alongside the first words, not after them, so it never adds to the wait.
+    unawaited(_areaKnown);
+    return greet ? _ask(AvaLines.hello) : _listen();
+  }
+
+  Future<void> _ask(String q, {List<String> chips = const []}) async {
     final run = ++_run;
     _stopPreviews();
     if (deps.mic.isRecording) await deps.mic.stop();
-    _expect = expect;
     question = q;
     this.chips = chips;
     words = '';
@@ -183,12 +169,11 @@ class AvaSession extends ChangeNotifier {
       await deps.speak(q);
     } catch (_) {/* The question is on screen either way. */}
     if (_closed || run != _run) return;
-    await _listen(expect, run: run);
+    await _listen(run: run);
   }
 
-  Future<void> _listen(String expect, {int? run}) async {
+  Future<void> _listen({int? run}) async {
     final mine = run ?? ++_run;
-    _expect = expect;
     words = '';
     note = null;
     final ok = await deps.mic.start(onLimit: () => unawaited(_finish(mine)));
@@ -236,44 +221,24 @@ class AvaSession extends ChangeNotifier {
   Future<void> _finish(int run) async {
     if (_closed || run != _run || stage != AvaStage.listening) return;
     _stopPreviews();
-    final expect = _expect;
     _set(AvaStage.thinking);
     final audio = await deps.mic.stop();
     if (_closed || run != _run) return;
-    if (audio == null) return _silence(expect);
-    try {
-      final r = await deps.hear(audio, expect: expect == 'product' ? null : expect);
-      if (_closed || run != _run) return;
-      final text = '${r['text'] ?? ''}'.trim();
-      if (text.isNotEmpty) words = text;
-      await _answer(expect, text, r);
-    } catch (e) {
-      if (_closed || run != _run) return;
-      note = deps.errorText(e);
-      _set(AvaStage.failed);
-    }
+    if (audio == null) return _silence();
+    await _turn(run, audio: audio);
   }
 
-  /// Nothing was said. On a follow-up Ava moves on instead of stopping the whole search.
-  Future<void> _silence(String expect) async {
-    switch (expect) {
-      case 'detail':
-        return _nextDetail();
-      case 'place':
-        return _noPlace();
-      case 'confirm':
-        return _finishWith(needsEdit: true, note: AvaLines.checkHeard);
-      default:
-        note = AvaLines.heardNothing;
-        _set(AvaStage.failed);
-    }
+  /// Nothing was said. After a follow-up Ava searches with what she has instead of stopping.
+  void _silence() {
+    if (_product.isNotEmpty) return _done();
+    note = AvaLines.heardNothing;
+    _set(AvaStage.failed);
   }
 
   /// An answer typed, or picked from the chips, in place of speaking.
   Future<void> answer(String text) async {
     final t = text.trim();
     if (t.isEmpty || _closed || stage == AvaStage.thinking || stage == AvaStage.done) return;
-    final expect = _expect;
     final run = ++_run;
     _stopPreviews();
     unawaited(deps.stopSpeaking());
@@ -281,102 +246,69 @@ class AvaSession extends ChangeNotifier {
     if (_closed || run != _run) return;
     words = t;
     _set(AvaStage.thinking);
-    await _answer(expect, t, expect == 'product' ? {'text': t, 'product': t, 'city': null, 'unsure': false} : {'text': t, 'city': null, 'unsure': false});
+    await _turn(run, text: t);
   }
 
-  Future<void> _answer(String expect, String text, Map<dynamic, dynamic> r) async {
-    switch (expect) {
-      case 'product':
-        final what = '${r['product'] ?? ''}'.trim(), where = (r['city'] as String?)?.trim() ?? '';
-        if (what.isEmpty) {
-          note = AvaLines.notClear;
-          return _set(AvaStage.failed);
-        }
-        _product = what;
-        _said = text;
-        if (where.isNotEmpty) {
-          _place = deps.place(where);
-          // Speech-to-text mishears place names ("Lekki" came back as "lucky"), so an unlisted one is asked about.
-          _heardPlace = _place == null ? where : null;
-        }
-        if (r['unsure'] == true) return _ask(AvaLines.didYouSay(what), 'confirm', chips: const ['Yes', 'No']);
-        return _afterProduct();
-      case 'confirm':
-        final yes = avaYesNo(text);
-        if (yes == true) return _afterProduct();
-        if (yes == false) {
-          if (++_productTries >= maxProductTries) return _finishWith(needsEdit: true, note: AvaLines.checkHeard);
-          _product = '';
-          _place = null;
-          _heardPlace = null;
-          return _ask(AvaLines.whatNeed, 'product');
-        }
-        // Neither yes nor no: they said it again, so that is the request.
-        if (text.isEmpty) return _finishWith(needsEdit: true, note: AvaLines.checkHeard);
+  Future<void> _turn(int run, {String? audio, String? text}) async {
+    final areaKnown = await _areaKnown;
+    if (_closed || run != _run) return;
+    Map<dynamic, dynamic> r;
+    try {
+      r = await deps.turn(audio: audio, text: text, state: {
+        'product': _product,
+        'city': _city,
+        'details': _details,
+        'said': _said,
+        'asked': _asked,
+        'areaKnown': areaKnown,
+      });
+    } catch (e) {
+      if (_closed || run != _run) return;
+      // A typed request doesn't need the server to be understood: search for the words as they are.
+      if (text != null && _product.isEmpty) {
         _product = text;
-        _said = text;
-        return _afterProduct();
-      case 'detail':
-        if (_asked > 0 && _asked <= _questions.length && text.isNotEmpty && !avaSkips(text)) _details[_questions[_asked - 1].key] = text;
-        return _nextDetail();
-      case 'place':
-        final where = ((r['city'] as String?) ?? text).trim();
-        if (where.isEmpty) return _noPlace();
-        final known = deps.place(where);
-        if (known != null) {
-          _place = known;
-          _heardPlace = null;
-          return _finishWith();
-        }
-        _heardPlace = where;
-        return _noPlace();
-    }
-  }
-
-  Future<void> _afterProduct() async {
-    final run = _run;
-    try {
-      _questions = (await deps.questions(_product, _said)).take(3).toList();
-    } catch (_) {
-      _questions = const [];
+        return _done();
+      }
+      if (_product.isNotEmpty) return _done();
+      note = deps.errorText(e);
+      return _set(AvaStage.failed);
     }
     if (_closed || run != _run) return;
-    _asked = 0;
-    await _nextDetail();
+    final heard = '${r['text'] ?? ''}'.trim();
+    if (heard.isEmpty) return _silence();
+    words = heard;
+    final product = '${r['product'] ?? ''}'.trim();
+    if (product.isEmpty && _product.isEmpty) {
+      note = AvaLines.notClear;
+      return _set(AvaStage.failed);
+    }
+    if (product.isNotEmpty) _product = product;
+    final city = (r['city'] as String?)?.trim();
+    if (city != null && city.isNotEmpty) _city = city;
+    if (r['details'] is Map) _details = {for (final d in (r['details'] as Map).entries) if (d.value is String && '${d.value}'.trim().isNotEmpty) '${d.key}': '${d.value}'.trim()};
+    if (r['said'] is List) _said = [for (final s in r['said'] as List) '$s'];
+    if (r['asked'] is List) _asked = [for (final s in r['asked'] as List) '$s'];
+    final reply = (r['reply'] as String?)?.trim() ?? '';
+    if (reply.isNotEmpty && _questions < maxQuestions) {
+      _questions++;
+      offerPickArea = !areaKnown && _city == null;
+      return _ask(reply, chips: [for (final c in r['chips'] as List? ?? const []) '$c']);
+    }
+    // Speech the server wasn't sure of, that Ava never said back to the buyer, goes in the search box to check.
+    _done(unsure: r['unsure'] == true && _questions == 0);
   }
 
-  Future<void> _nextDetail() async {
-    if (_asked < _questions.length) {
-      final q = _questions[_asked++];
-      return _ask(q.question, 'detail', chips: [...q.chips, 'Skip']);
-    }
-    if (_place != null) return _finishWith();
-    if (_heardPlace != null) {
-      _placeTries++;
-      return _ask(AvaLines.whereHeard(_heardPlace!), 'place');
-    }
-    final run = _run;
-    bool known;
-    try {
-      known = await deps.hasArea();
-    } catch (_) {
-      known = false;
-    }
-    if (_closed || run != _run) return;
-    if (known) return _finishWith();
-    _placeTries++;
-    return _ask(AvaLines.where, 'place');
-  }
-
-  /// The area was not understood. One more try by voice, then the buyer picks it by hand.
-  Future<void> _noPlace() async {
-    if (_placeTries < 2) {
-      _placeTries++;
-      offerPickArea = true;
-      return _ask(_heardPlace == null ? AvaLines.where : AvaLines.whereAgain(_heardPlace!), 'place');
-    }
-    if (_heardPlace != null) return _finishWith(typedArea: _heardPlace, needsEdit: true, note: AvaLines.checkPlace(_heardPlace!));
-    return _finishWith(pickArea: true);
+  /// Ava has what she needs: hand it to Find a product.
+  void _done({bool unsure = false}) {
+    final city = _city;
+    final place = city == null ? null : deps.place(city);
+    // Speech-to-text mishears place names ("Lekki" came back as "lucky"), so an unlisted one is shown to check.
+    if (city != null && place == null) return _finishWith(typedArea: city, needsEdit: true, note: AvaLines.checkPlace(city));
+    if (unsure) return _finishWith(place: place, needsEdit: true, note: AvaLines.checkHeard);
+    if (place != null) return _finishWith(place: place);
+    unawaited(_areaKnown.then((known) {
+      if (!_closed) _finishWith(pickArea: !known);
+    }));
   }
 
   /// The buyer would rather choose the area from the list.
@@ -389,14 +321,15 @@ class AvaSession extends ChangeNotifier {
     _finishWith(pickArea: true);
   }
 
-  void _finishWith({String? typedArea, bool needsEdit = false, bool pickArea = false, String? note}) {
+  void _finishWith({NgPlace? place, String? typedArea, bool needsEdit = false, bool pickArea = false, String? note}) {
+    if (stage == AvaStage.done) return;
     _stopPreviews();
-    result = AvaResult(product: _product, details: Map.unmodifiable(_details), place: _place, typedArea: typedArea, needsEdit: needsEdit, pickArea: pickArea, note: note);
+    result = AvaResult(product: _product, details: Map.unmodifiable(_details), place: place, typedArea: typedArea, needsEdit: needsEdit, pickArea: pickArea, note: note);
     _set(AvaStage.done);
   }
 
   /// Try again after a failure (no mic, nothing heard).
-  Future<void> retry() => _listen(_product.isEmpty ? 'product' : _expect);
+  Future<void> retry() => _listen();
 
   /// Closes the conversation: stops the mic and Ava's voice, and drops any reply still on its way.
   Future<void> close() async {
