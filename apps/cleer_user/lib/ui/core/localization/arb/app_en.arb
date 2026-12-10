@@ -5924,7 +5924,7 @@
   "deliveredInNigeria": "Delivered in Nigeria",
   "buyerReceivesInPerson": "The buyer receives it in person",
   "familyOrFriendNigeria": "To family or a friend in Nigeria",
-  "familyReceivesAndChecks": "They receive it and check it for the buyer",
+  "familyReceivesAndChecks": "They receive it and check it for the buyer. Their photos count as evidence.",
   "whereWorkDone": "Where is the work done?",
   "doneRemotely": "Done remotely",
   "designsFilesOnline": "Designs, files, online work",
@@ -5950,7 +5950,7 @@
   },
   "ok": "OK",
   "shippedAbroad": "Shipped abroad",
-  "shippedAbroadSub": "Tracked courier to the UK, US, Canada and more",
+  "shippedAbroadSub": "DHL, UPS or FedEx, with tracking · {hours} hours to check it",
   "notOpenYet": "Not open yet",
   "shippingAbroadNotOpenYet": "Shipping abroad is for one payment",
   "shippingAbroadNotOpenBody": "A parcel sent abroad is paid for in one payment, released once it arrives. Choose one payment instead of stages to ship it abroad.",
@@ -11725,7 +11725,7 @@
       }
     }
   },
-  "xtraProtectSeller2": "Use a made-up tracking number: Cleer checks it is a real DHL, UPS or FedEx number and links it to the carrier’s own page",
+  "xtraProtectSeller2": "Hide where the parcel is: the tracking number opens the carrier’s own DHL, UPS or FedEx page for the buyer",
   "xtraProtectSeller3": "Have the money sent to a bank account that isn’t in their verified name",
   "xtraProtectSeller4": "Swap the item after the packing photos: they are kept in the deal as evidence",
   "xtraProtectBuyerCant": "A buyer can’t",
@@ -15905,6 +15905,70 @@
     "placeholders": {
       "name": {
         "type": "String"
+      }
+    }
+  },
+  "abroadCheckTitle": "Check your item",
+  "abroadCheckDelivered": "Delivered {when}",
+  "@abroadCheckDelivered": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "abroadCheckTimeLeft": "Time left to check",
+  "abroadCheckUntil": "Until {local} · {lagos} Lagos",
+  "@abroadCheckUntil": {
+    "placeholders": {
+      "local": {
+        "type": "String"
+      },
+      "lagos": {
+        "type": "String"
+      }
+    }
+  },
+  "abroadCheckBefore": "Before you release",
+  "abroadCheck1Title": "Film yourself opening the box",
+  "abroadCheck1Body": "One take, showing the label. It is your strongest evidence.",
+  "abroadCheck2Title": "Compare it with the packing photos",
+  "abroadCheck2Body": "Same serial number, same condition.",
+  "abroadCheck3Title": "Switch it on and test it",
+  "abroadCheck3Body": "Everything you agreed should work, like the battery, camera, SIM and network.",
+  "abroadCheckHeld": "{amount} is still held. It moves only when you release it, or when your {hours} hours end with no problem reported.",
+  "@abroadCheckHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "abroadAddrOnlyAfterPay": "The seller sees your address only after you pay.",
+  "abroadAddrAskPrice": "Ask the seller for the shipping price",
+  "sdcWhenPaid": "When you’re paid",
+  "sdcPaid1Title": "The buyer pays the item, shipping and fee",
+  "sdcPaid1Body": "You see “Paid · held safely” and the full address.",
+  "sdcPaid2Title": "You pack it inside Cleer",
+  "sdcPaid2Body": "Photos and a video with the order code protect you.",
+  "sdcPaid3Title": "You ship and add the tracking number",
+  "sdcPaid3Body": "The buyer follows it on the carrier’s own tracking page.",
+  "sdcPaid4Title": "Delivered, then {hours} hours",
+  "@sdcPaid4Title": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "sdcPaid4Body": "You’re paid for the item and the shipping you paid for.",
+  "@shippedAbroadSub": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
       }
     }
   }

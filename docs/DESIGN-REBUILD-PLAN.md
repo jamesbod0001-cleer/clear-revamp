@@ -352,11 +352,11 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Out-Courier | Courier’s own tracking page | In code | `delivery/widgets/delivery_edge_screens.dart` |
 | RWA-Everyone | What buyer and seller see meanwhile | In code | `amplify/functions/shared/rider-web.ts` (timeline steps), `delivery/widgets/delivery_screen.dart` (ProofTimeline), `deal_money_strip.dart` |
 | Path-Rider | Delivery · rider | In code | `delivery/widgets/delivery_screen.dart` |
-| Path-Bus | Delivery · bus park | Partly in code | `delivery/widgets/delivery_screen.dart` |
+| Path-Bus | Delivery · bus park | In code | `delivery/widgets/delivery_screen.dart` |
 | Path-Meetup | Delivery · meetup | In code | `delivery/widgets/delivery_screen.dart` |
 | Path-Abroad | Delivery · shipped abroad | In code | `delivery/widgets/delivery_screen.dart` |
 | Edge-Del-See-First | Want to see it before paying | In code | `payment_problems/pay_help_screens.dart` |
-| Path-Failed | Delivery · failed, going back | Partly in code | `delivery/widgets/delivery_screen.dart` |
+| Path-Failed | Delivery · failed, going back | In code | `delivery/widgets/delivery_screen.dart` |
 | Edge-Del-Lost | Courier lost the parcel | In code | `delivery/widgets/delivery_edge_screens.dart` |
 | Both-4-Buyer | 4 · Check and release (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Both-4-Seller | 4 · Waiting for the check (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
@@ -395,23 +395,23 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Design screen | Title | Status | Closest code file |
 |---|---|---|---|
 | Abroad-Buying | Buying from abroad | In code | `abroad/abroad_screens.dart` |
-| Abroad-1-Where | Abroad · where should it go | Partly in code | — |
-| Abroad-2-Seller | Abroad · check the seller | Partly in code | `abroad/seller_check_screen.dart` |
+| Abroad-1-Where | Abroad · where should it go | In code | `create_agreement/widgets/steps/additional_details_step.dart` (where it goes) |
+| Abroad-2-Seller | Abroad · check the seller | In code | `abroad/seller_check_screen.dart` |
 | Abroad-3-Address | Abroad · your address | In code | `delivery/widgets/delivery_address_form.dart` |
 | Addr-Country | Address · choose the country | In code | `delivery/widgets/delivery_address_form.dart` |
-| Addr-US | Address · United States | Partly in code | `delivery/widgets/delivery_address_form.dart` |
-| Addr-CA | Address · Canada | Partly in code | `delivery/widgets/delivery_address_form.dart` |
-| Addr-AE | Address · United Arab Emirates | Partly in code | `delivery/widgets/delivery_address_form.dart` |
-| Addr-GH | Address · Ghana | Partly in code | `delivery/widgets/delivery_address_form.dart` |
-| Addr-DE | Address · Germany | Partly in code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-US | Address · United States | In code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-CA | Address · Canada | In code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-AE | Address · United Arab Emirates | In code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-GH | Address · Ghana | In code | `delivery/widgets/delivery_address_form.dart` |
+| Addr-DE | Address · Germany | In code | `delivery/widgets/delivery_address_form.dart` |
 | Abroad-4-Total | Abroad · the full price before you pay | In code | `abroad/abroad_screens.dart` (AbroadTotalScreen) |
 | Abroad-5-Proof | Abroad · packing proof | Partly in code | `abroad/abroad_screens.dart` |
-| Abroad-6-Track | Abroad · tracking, both time zones | Partly in code | `abroad/abroad_screens.dart` |
+| Abroad-6-Track | Abroad · tracking, both time zones | In code | `abroad/abroad_screens.dart` |
 | Out-DHL | DHL’s own tracking page (abroad) | In code | `abroad/abroad_screens.dart` |
-| Abroad-7-Customs | Abroad · held at customs | Partly in code | `abroad/abroad_screens.dart` |
-| Abroad-8-Check | Abroad · arrived, check and release | Partly in code | — |
-| Abroad-9-Seller | Abroad · the seller’s side | Partly in code | — |
-| Abroad-10-Protect | Abroad · how it stays honest | Partly in code | `abroad/abroad_screens.dart` |
+| Abroad-7-Customs | Abroad · held at customs | In code | `abroad/abroad_screens.dart` |
+| Abroad-8-Check | Abroad · arrived, check and release | In code | `abroad/abroad_screens.dart` (AbroadCheckCard) |
+| Abroad-9-Seller | Abroad · the seller’s side | In code | `delivery/widgets/seller_delivery_choice.dart` (AbroadPaidSteps, manual carrier price) |
+| Abroad-10-Protect | Abroad · how it stays honest | In code | `abroad/abroad_screens.dart` |
 | Trusted-Setup | Trusted person · set up | In code | `trusted/trusted_person_screens.dart` |
 | Trusted-Link | Trusted person · their link | In code | `trusted/trusted_person_screens.dart` |
 | Trusted-Report | Trusted person · report a problem | In code | `trusted/trusted_person_screens.dart` |
@@ -627,3 +627,17 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - Cleer calling the rider with the board's script;
   - texts in Pidgin when the seller picks it.
 - *Samples, not product text*: the addresses, items and distances on Rider-Job, Rider-Pickup, Rider-Deliver and the RWA boards; the map apps' "Opening…" labels.
+
+## Abroad, address and delivery-path boards, checked against the code (10 Dec 2026)
+
+- *Built here*:
+  - **Abroad-8-Check**: once a parcel shipped abroad arrives, the buyer's deal page shows the time left to check it (local and Lagos time), "Before you release" (film the opening, compare with the packing photos, switch it on), and that the money stays held. Release and report are the page's own buttons.
+  - **Abroad-9-Seller**: "When you’re paid", four steps under the seller's DHL, UPS or FedEx price.
+  - **Addr-***: the abroad address sheet says "The seller sees your address only after you pay" (the server shows it only once paid) and its button is "Ask the seller for the shipping price" (saving sends it to the seller to price).
+  - **Abroad-1-Where**: the destination choice says "DHL, UPS or FedEx, with tracking · 72 hours to check it" and "Their photos count as evidence".
+- *Kept different, on purpose*:
+  - The board says Cleer "checks the tracking number with the carrier". It only checks the number's format and links to the carrier's own page; there is no carrier feed. So the seller's step says "The buyer follows it on the carrier’s own tracking page". "How it stays honest" no longer says a seller can't use a made-up number: they could.
+  - Abroad-6 and 7 (cleared Nigerian customs, UK customs, a DHL scan and signature, "your parcel is at UK customs") need carrier scans Cleer doesn't get. The customs page asks "Is your parcel at customs?" instead.
+  - Abroad-8's "Battery, camera, SIM and network" is for a phone. The card says "Everything you agreed should work, like…".
+- *Not built*: Abroad-5's per-photo captions ("Item + code", "Serial number") and "Serial ends …4F7Q · matches the listing". The seller would have to label each photo and record a serial number, and nothing stores either yet.
+- *Samples*: the bus park names and dates on Path-Bus. Path-Failed's money line was already there ("still held safely. Nobody has been paid").

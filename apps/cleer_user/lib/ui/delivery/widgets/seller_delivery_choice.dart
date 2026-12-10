@@ -13,7 +13,7 @@ import 'package:cleer/ui/delivery/widgets/mark_as_shipped_view.dart' show Courie
 import 'package:cleer/ui/delivery/widgets/parcel_sizes.dart';
 import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show savedPickupProvider;
 import 'package:cleer_api/cleer_api.dart';
-import 'package:cleer_core/cleer_core.dart' show Agreement;
+import 'package:cleer_core/cleer_core.dart' show Agreement, CleerRules;
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
@@ -314,6 +314,9 @@ class _ManualCarrierPrice extends HookConsumerWidget {
       ),
       const Gap(8),
       if (p != null && p > 0) totals(p),
+      // Abroad-9-Seller: what happens after this price, so the seller knows when the money reaches them.
+      const AbroadPaidSteps(),
+      const Gap(12),
       KitPrimaryButton(
         label: tr.sdcSaveManual,
         busy: busy,
@@ -356,7 +359,7 @@ class _BuyerAddressSheet extends HookConsumerWidget {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(abroad ? tr.whereAbroadTitle : tr.whereDeliverTitle, style: context.typo.titleLarge),
         const Gap(6),
-        Text(tr.addressOnlyForPricing, style: context.typo.bodySmall.copyWith(color: AppColors.grey700, height: 1.4)),
+        Text(abroad ? tr.abroadAddrOnlyAfterPay : tr.addressOnlyForPricing, key: const ValueKey('address-privacy-note'), style: context.typo.bodySmall.copyWith(color: AppColors.grey700, height: 1.4)),
         const Gap(12),
         if (abroad)
           AbroadAddressForm(key: overseas, onChanged: () => ready.value = form()?.place != null)
@@ -370,7 +373,8 @@ class _BuyerAddressSheet extends HookConsumerWidget {
           ),
         const Gap(12),
         KitPrimaryButton(
-          label: tr.bdaSave,
+          // Abroad (Addr-*): saving sends it to the seller to price the DHL, UPS or FedEx shipping.
+          label: abroad ? tr.abroadAddrAskPrice : tr.bdaSave,
           busy: busy.value,
           onPressed: ready.value && !busy.value
               ? () async {
@@ -387,5 +391,43 @@ class _BuyerAddressSheet extends HookConsumerWidget {
         const Gap(16),
       ]),
     );
+  }
+}
+
+/// Abroad-9-Seller "When you're paid": the four steps after a seller prices shipping abroad.
+class AbroadPaidSteps extends StatelessWidget {
+  const AbroadPaidSteps();
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = [
+      (tr.sdcPaid1Title, tr.sdcPaid1Body),
+      (tr.sdcPaid2Title, tr.sdcPaid2Body),
+      (tr.sdcPaid3Title, tr.sdcPaid3Body),
+      (tr.sdcPaid4Title(CleerRules.internationalInspection.inHours), tr.sdcPaid4Body),
+    ];
+    return Column(key: const ValueKey('abroad-paid-steps'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(tr.sdcWhenPaid, style: context.typo.labelMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+      for (final (i, st) in steps.indexed)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
+              child: Text('${i + 1}', style: context.typo.labelSmall.copyWith(fontWeight: FontWeight.w700, color: AppColors.blue800)),
+            ),
+            const Gap(10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(st.$1, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                Text(st.$2, style: context.typo.bodySmall.copyWith(height: 1.4, color: AppColors.grey700)),
+              ]),
+            ),
+          ]),
+        ),
+    ]);
   }
 }

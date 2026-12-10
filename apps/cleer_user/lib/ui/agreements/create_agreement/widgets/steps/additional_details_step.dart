@@ -611,7 +611,7 @@ class _DestinationSection extends StatelessWidget {
           // buyer reviews that price before paying. Not for staged payments.
           _DestinationChoice(
             title: l10n.shippedAbroad,
-            subtitle: l10n.shippedAbroadSub,
+            subtitle: l10n.shippedAbroadSub(CleerRules.internationalInspection.inHours),
             selected: goodsDestination == GoodsDestination.shippedAbroad,
             badge: abroadAllowed ? null : l10n.oneOffOnly,
             onTap: abroadAllowed ? () => onGoodsChanged(GoodsDestination.shippedAbroad) : () => _showShippingAbroadNotOpen(context),

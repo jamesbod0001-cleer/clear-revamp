@@ -29,6 +29,7 @@ import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/routing/routes.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart' as v5icons;
 import 'package:cleer/domain/providers/dispute/dispute_provider.dart';
+import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadCheckCard;
 import 'package:cleer/ui/cancel/cancel_widgets.dart';
 import 'package:cleer/ui/get_paid/get_paid_screens.dart' show PayoutFailedBanner;
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
@@ -169,6 +170,9 @@ class AgreementDetailsScreen extends ConsumerWidget {
                             _GapAbove(child: DebitedLink(agreement: agreement)),
                           if (agreement.id != null && (agreement.senderId ?? agreement.sender?.id) == user?.id)
                             _GapAbove(child: LateReportBanner(agreement: agreement)),
+                          // The buyer of a parcel shipped abroad, once it arrives: what to check before releasing (Abroad-8-Check).
+                          if (agreement.id != null && agreement.shippedAbroad && agreement.status == AgreementStatus.readyForRelease && (agreement.senderId ?? agreement.sender?.id) == user?.id)
+                            _GapAbove(child: AbroadCheckCard(agreement: agreement, deliveredAt: ref.watch(agreementDeliveryProvider(agreement.id!)).value?.shipment?.deliveredAt)),
                           // The seller, after delivery: no need to chase a buyer who hasn't confirmed.
                           if (agreement.id != null && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
                             _GapAbove(child: SilentBuyerCard(agreement: agreement, shipment: agreement.status == AgreementStatus.readyForRelease && agreement.category == AgreementCategory.physicalGoods ? ref.watch(agreementDeliveryProvider(agreement.id!)).value?.shipment : null)),
