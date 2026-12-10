@@ -20,6 +20,10 @@ By that count: 175 screens are in code, 104 partly, 12 new.
 2. **Seller and business tools.**
 3. **New features**, one at a time, each with backend, sample data and tests: deposits, Pay via Cleer and its checks, rider flows, the abroad flow, service providers, agents, fee and level plans.
 
+## Tailor job in stages (Svc-7) · finished 10 Dec 2026
+
+The screen (StagedJobScreen: style, measurements, three stages split by `tailorStagePercents`, asking for each stage) was already built. What was missing was the promise under the ready date: "We remind you 3 days before, and tell Ngozi if you're late". The `jobReminders` sweep (shared/job-reminders.ts) now reminds the seller once, `jobReminderDaysBefore` (3) days before the ready date. Once the ready date has passed in Lagos and the last stage hasn't been asked for, it tells the customer (the rest of the money stays held) and the seller once. Not built: the board's photos of the style and her fabric. A deal doesn't store pictures for the terms yet, so the style is a line of text.
+
 ## Released at the door (Cash-2-Door) · built 10 Dec 2026
 
 Not cash: the board is the seller's view after the buyer checks the item at a rider or meetup handover and gives the code. Owner decision, 10 Dec 2026: built with Cleer's existing release rule, not the board's "payout started at once". Every release waits `RULES.release.coolOffMs` (2 hours) before the payout is sent, and the buyer can report a problem until `reportCutoffMs` (10 minutes) before then, so a report never comes after the money has left. The card (DoorReleaseCard, on the seller's deal page) says: code accepted at 9:53; the amount is held for the 2-hour check, then sent at 11:53; until 11:43 the buyer can still report a problem; what the buyer sees; View receipt. Once paid: "on its way to your bank". The board's bank name and last four digits are left out: the deal page doesn't hold the payout account.
@@ -487,7 +491,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Dep-4-Serious | Deposit · paid, customer is serious | Partly in code | — |
 | Dep-6-Cancel | Deposit · the customer cancels | Partly in code | `service/service_deposit_screens.dart` |
 | Dep-7-NoShow | Deposit · customer didn’t come | In code | `service/service_deposit_screens.dart`, `amplify/functions/shared/deposit-no-show.ts` |
-| Svc-7-Tailor | Service · tailor job in stages | New | — |
+| Svc-7-Tailor | Service · tailor job in stages | In code | `service/service_staged_screens.dart`, `amplify/functions/shared/job-reminders.ts` |
 | Dep-5-Owambe | Deposit · owambe in three parts | Partly in code | `service/service_staged_screens.dart` |
 | Biz-Quote | Quote becomes a paid job | Partly in code | `service/service_staged_screens.dart` |
 | Stage-Edit | Quote · edit a stage | Partly in code | `service/service_staged_screens.dart` |
