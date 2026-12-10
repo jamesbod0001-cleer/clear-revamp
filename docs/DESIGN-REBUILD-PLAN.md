@@ -39,7 +39,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 1. **Done (off)**: *Server, guest session* (shared/guest-session.ts; public `guestCodeStart` / `guestCodeCheck`; switched on with GUEST_CHECKOUT_ENABLED): "send code" and "check code" for a phone number (the same limits as the deal-link code: 10
    minutes, 5 tries, 3 sends an hour); a short-lived signed guest session for that number. A guest is a buyer record
    keyed by the number, with the phone-level (₦50,000) limit, so fraud and limit checks stay as they are.
-2. *Server, guest deal and payment*: make the deal from the link with the address and delivery choice (PayBtn-6), and
+2. **Done (off)**: *Server, guest deal and payment* (shared/guest-deal.ts; public `guestCreateDeal` / `guestCheckout`, which need a session past the BVN check). Fixed-price links only; the limits are counted atomically when a payment starts (a deal once, however many retries); the seller's own number can't pay their link; guest deals get no fee-free offer and never count toward rewards; the guest record carries a marker, not the number, so nothing that looks people up by number finds it. Still to add with the screens: a courier price for a guest (today a guest collects, or uses a price token minted for them). Was: make the deal from the link with the address and delivery choice (PayBtn-6), and
    start the hosted payment through the same payment guard as a signed-in buyer.
 3. *Text messages*: the tracking link and the delivery code by text after payment, and every update after.
 4. *App*: PayBtn-6 checkout (number, address and landmark, rider or collect, Cleer fee, "Pay ₦47,900"), PayBtn-7 "Paid"

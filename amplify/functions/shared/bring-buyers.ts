@@ -44,7 +44,8 @@ const sellerDeals = (client: any, sub: string) =>
 export function newBuyers(deals: Row[], accounts: Map<string, Row>, sellerId: string) {
   const first = new Map<string, Row>();
   for (const a of deals) {
-    if (a.status !== 'RELEASED' || !a.senderId || a.senderId === sellerId || (!a.paymentLinkId && !a.storefrontListingId)) continue;
+    // A buyer who paid without an account (guest-deal.ts) never counts toward a seller's rewards.
+    if (a.status !== 'RELEASED' || !a.senderId || a.senderId === sellerId || String(a.senderId).startsWith('guest-') || (!a.paymentLinkId && !a.storefrontListingId)) continue;
     const prior = first.get(a.senderId);
     if (!prior || String(a.createdAt) < String(prior.createdAt)) first.set(a.senderId, a);
   }

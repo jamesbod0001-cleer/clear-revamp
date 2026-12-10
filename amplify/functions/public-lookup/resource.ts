@@ -25,5 +25,10 @@ export const publicLookup = defineFunction({
     ...(process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID
       ? { DOJAH_SECRET_ID: process.env.DOJAH_SECRET_ID }
       : { IDENTITY_API_KEY: secret('IDENTITY_API_KEY'), IDENTITY_APP_ID: secret('IDENTITY_APP_ID') }),
-    NIN_PEPPER: secret('NIN_PEPPER') },
+    NIN_PEPPER: secret('NIN_PEPPER'),
+    // A guest's deal and payment page (guest-deal.ts): addresses are sealed with HANDOVER_CODE_KEY; Flutterwave's page.
+    HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
+    ...(hostedCardsEnabled() ? { FLW_V3_SECRET_KEY: secret(resolveBusinessEnv() === 'prod' ? 'FLW_V3_LIVE_SECRET_KEY' : 'FLW_V3_SECRET_KEY') } : {}),
+    CHECKOUT_REDIRECT_HOSTS: process.env.CHECKOUT_REDIRECT_HOSTS ?? 'app.cleerpayments.com,cleerpayments.com',
+    CHECKOUT_NO_EMAIL_DOMAIN: process.env.CHECKOUT_NO_EMAIL_DOMAIN ?? 'cleerpayments.com' },
 });
