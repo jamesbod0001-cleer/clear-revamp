@@ -15276,5 +15276,16 @@
       }
     }
   },
-  "propTopLevel": "You’re at the top level"
+  "propTopLevel": "You’re at the top level",
+  "sellBringTrustBandLine": "Trust {score} · {band} · Pay safely with Cleer",
+  "@sellBringTrustBandLine": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      },
+      "band": {
+        "type": "String"
+      }
+    }
+  }
 }
