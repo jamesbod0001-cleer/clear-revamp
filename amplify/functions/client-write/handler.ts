@@ -26,6 +26,7 @@ import { assertPayable } from '../shared/payment-eligibility';
 import { createHostedLink, HOSTED_PREFIX } from '../shared/flutterwave-v3';
 import { feeShares, foreignCardExtra, waiverStands } from '../shared/level-perks';
 import { settleFeeOffer } from '../shared/proposals';
+import { claimGuestDeals } from '../shared/guest-deal';
 import { gatewayFeeFor, inspectionWindowMs, RULES } from '../shared/rules';
 import { payoutNameVerdict, destinationName, bankNameToCheck } from '../shared/payout-name';
 import { failedPayoutCount, openDealsOnAccount, payoutAccountMissing } from '../shared/payout-hold';
@@ -99,6 +100,8 @@ export const handler = async (event: any): Promise<string> => {
           : 'This email address is already on another Cleer account. Sign in to that account instead.');
         const created = await client.models.User.create({ ...inputProfile, ...(contacts.returning ? { returningContact: true } : {}) });
         profile = created.data;
+        // "Create my account" after paying without one: that confirmed number's guest deals move to this account.
+        if (profile) await claimGuestDeals(client, sub, inputProfile.phoneNumber, inputProfile.isPhoneVerified === true).catch(e => console.warn('GUEST_CLAIM_FAILED', String(e?.message ?? e).slice(0, 80)));
         if (created.errors?.length || !profile) {
           const retry = await client.models.User.get({ id: sub });
           if (!retry.data) fail('PROFILE_CREATE_FAILED');

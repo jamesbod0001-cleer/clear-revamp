@@ -115,3 +115,24 @@ test('only the guest whose number is on the deal can pay it', async () => {
     await assert.rejects(startGuestCheckout(db.client(), NG, { agreementId: r.id, redirectUrl: 'https://evil.example/paid' }, { store: fakeStore(), table: 't' }), /INVALID_REDIRECT|PAYMENT/);
   } finally { process.env = before; }
 });
+
+test('“Create my account”: a confirmed number takes its guest deals; nothing moves for an unconfirmed number or a frozen guest', async () => {
+  const db = seed();
+  const r = await createGuestDeal(db.client(), NG, 'Ngozi', { linkId: 'l1', delivery: 'COLLECT', address: ADDRESS }, { secret: 's' });
+  db.seed('Transaction', { id: 't1', agreementId: r.id, owner: guestUserId(NG), status: 'SUCCESSFUL' });
+  const { claimGuestDeals } = await import('./guest-deal');
+  assert.equal(await claimGuestDeals(db.client(), 'ngozi-account', NG, false), 0, 'unconfirmed number');
+  assert.equal(await claimGuestDeals(db.client(), 'someone', '+2348099998888', true), 0, 'another number');
+  assert.equal(await claimGuestDeals(db.client(), 'ngozi-account', NG, true), 1);
+  const a: any = db.table('Agreement').get(r.id);
+  assert.equal(a.senderId, 'ngozi-account');
+  assert.deepEqual(a.participants.sort(), ['ngozi-account', 'tunde']);
+  assert.equal((db.table('Transaction').get('t1') as any).owner, 'ngozi-account');
+  assert.equal((db.table('User').get(guestUserId(NG)) as any).accountStatus, 'CLOSED', 'the number pays through the account from now on');
+  await assert.rejects(createGuestDeal(db.client(), NG, 'N', { linkId: 'l1', delivery: 'COLLECT', address: ADDRESS }, { secret: 's' }), /GUEST_REFUSED/);
+
+  const db2 = seed();
+  await createGuestDeal(db2.client(), NG, 'Ngozi', { linkId: 'l1', delivery: 'COLLECT', address: ADDRESS }, { secret: 's' });
+  (db2.table('User').get(guestUserId(NG)) as any).accountStatus = 'FROZEN';
+  assert.equal(await claimGuestDeals(db2.client(), 'ngozi-account', NG, true), 0, 'a frozen guest is for staff to decide');
+});

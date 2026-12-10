@@ -173,3 +173,35 @@ export async function startGuestCheckout(client: any, phone: string, p: any, dep
     return fail('CARD_CHECKOUT_UNAVAILABLE', 'The payment page isn’t available right now. Try again later.');
   }
 }
+
+/**
+ * "Create my account" (PayBtn-7): when someone makes a Cleer account with a number they confirmed, the deals they made
+ * as a guest with that same number move to the account. Only a confirmed number claims, only that number's guest
+ * deals move, and a guest record staff froze (for example after "This wasn't me") moves nothing: staff decide.
+ * The guest record is then closed, so the number pays through the account from now on. Returns how many moved.
+ */
+export async function claimGuestDeals(client: any, accountId: string, phone: string | null | undefined, phoneConfirmed: boolean): Promise<number> {
+  if (!phoneConfirmed || !phone || isGuestId(accountId)) return 0;
+  const guestId = guestUserId(phone);
+  const { data: guest } = await client.models.User.get({ id: guestId });
+  if (!guest || guest.accountStatus !== 'ACTIVE') return 0;
+  const deals: any[] = [];
+  let nextToken: string | null | undefined;
+  do {
+    const page = await client.models.Agreement.list({ filter: { senderId: { eq: guestId } }, limit: 200, nextToken });
+    deals.push(...(page.data ?? []));
+    nextToken = page.nextToken;
+  } while (nextToken);
+  let moved = 0;
+  for (const a of deals) {
+    if (a.senderId !== guestId || a.invitedPhone !== phone) continue;
+    const participants = [...new Set((a.participants ?? []).map((p: string) => (p === guestId ? accountId : p)))];
+    const { errors } = await client.models.Agreement.update({ id: a.id, senderId: accountId, initiatorId: a.initiatorId === guestId ? accountId : a.initiatorId, participants, lastUpdatedBy: accountId } as any);
+    if (errors?.length) continue;
+    const txs = await client.models.Transaction.list({ filter: { agreementId: { eq: a.id } }, limit: 50 });
+    for (const t of txs.data ?? []) if (t.owner === guestId) await client.models.Transaction.update({ id: t.id, owner: accountId } as any).catch(() => undefined);
+    moved++;
+  }
+  await client.models.User.update({ id: guestId, accountStatus: 'CLOSED' });
+  return moved;
+}

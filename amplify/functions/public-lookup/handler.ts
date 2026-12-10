@@ -12,6 +12,7 @@ import { callerIp } from '../shared/email-signup';
 import { checkGuestCode, confirmGuestId, guestCheckoutOn, guestSession, startGuestCode } from '../shared/guest-session';
 import { createGuestDeal, startGuestCheckout } from '../shared/guest-deal';
 import { guestNotMe, guestTrack } from '../shared/guest-track';
+import { guestQuote } from '../shared/guest-quote';
 import { getIdentityProvider } from '../shared/providers/identity-provider';
 import { withinRateLimit } from '../shared/rate-limit';
 import { retainerPeriod } from '../shared/retainer-period';
@@ -148,13 +149,16 @@ export const handler = async (event: any): Promise<string | undefined> => {
     case 'guestCodeCheck': return JSON.stringify(await checkGuestCode(p.phone, p.code));
     // Paying needs a session whose BVN check passed (guest-session.ts guestSessionPhone).
     case 'guestCreateDeal':
+    case 'guestQuote':
     case 'guestCheckout': {
       if (!guestCheckoutOn()) fail('NOT_AVAILABLE', 'Paying without an account isn’t open yet.');
       const s = guestSession(p.session);
       if (!s || s.tier !== 'BVN') fail('SESSION_ENDED', 'Your session has ended. Confirm your number again.');
       return JSON.stringify(kind === 'guestCreateDeal'
         ? await createGuestDeal(client, s!.phone, s!.firstName, p, { secret: process.env.HANDOVER_CODE_KEY ?? '' })
-        : await startGuestCheckout(client, s!.phone, p));
+        : kind === 'guestQuote'
+          ? await guestQuote(s!.phone, p.linkId, p.dropoff)
+          : await startGuestCheckout(client, s!.phone, p));
     }
     // A guest's tracking page and "This wasn't me", opened with the key from their texts (guest-track.ts).
     case 'guestTrack':
