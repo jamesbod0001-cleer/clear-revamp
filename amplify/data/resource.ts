@@ -57,6 +57,7 @@ import { trackAccountVolume } from "../functions/track-account-volume/resource";
 import { deliveryAction } from "../functions/delivery-action/resource";
 import { courierWebhook } from "../functions/courier-webhook/resource";
 import { riderGateway } from "../functions/rider-gateway/resource";
+import { linkPreview } from "../functions/link-preview/resource";
 import { disputeAction } from "../functions/dispute-action/resource";
 import { scanChatMessage } from "../functions/scan-chat-message/resource";
 import { storefrontAction } from "../functions/storefront-action/resource";
@@ -221,7 +222,7 @@ const schema = a.schema({
   allow.resource(processRefund), allow.resource(evaluateDeadlines), allow.resource(supportAiAgent),
   allow.resource(walletAction), allow.resource(clientWrite), allow.resource(reconcileLedger), allow.resource(trustedLink), allow.resource(bankCheckWebhook),
   allow.resource(verifyIdentity), allow.resource(verifyBusiness), allow.resource(getAccountLimit), allow.resource(trackAccountVolume),
-  allow.resource(deliveryAction), allow.resource(courierWebhook), allow.resource(riderGateway), allow.resource(disputeAction),
+  allow.resource(deliveryAction), allow.resource(courierWebhook), allow.resource(riderGateway), allow.resource(linkPreview), allow.resource(disputeAction),
   allow.resource(scanChatMessage), allow.resource(storefrontAction), allow.resource(adminAction), allow.resource(adminQuery), allow.resource(accountAction), allow.resource(growthAction), allow.resource(whatsappAssistant), allow.resource(publicLookup),
 ]);
 

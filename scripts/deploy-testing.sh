@@ -180,12 +180,20 @@ hosting() {
   # Applies customHttp.yml and the rewrites to the whole hosting app (testing, testing-admin, old feature branch).
   # App paths (no file extension) are served index.html directly with 200. The old 404-200 fallback made every
   # deep link (/a/CODE, /home) take a 301 to a trailing slash and then a 404 before the app loaded.
+  # WA-Share: shared deal links (/a/<code>) go through the link-preview function, which serves the same app page with a
+  # preview naming the deal's creator by first name. Without the backend's output, they stay on the plain page.
+  local preview
+  preview=$(python3 -c 'import json,sys
+try: print(json.load(open(sys.argv[1]))["custom"]["linkPreviewUrl"].rstrip("/"))
+except Exception: print("")' apps/cleer_admin/amplify_outputs.json)
+  [[ -n "$preview" ]] || echo "No linkPreviewUrl in apps/cleer_admin/amplify_outputs.json: run backend first. Deal links keep the plain preview." >&2
   local rules
-  rules=$(python3 -c '
-import json
+  rules=$(PREVIEW="$preview" python3 -c '
+import json, os
 aasa="/.well-known/apple-app-site-association"
 spa="</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|mjs|png|txt|svg|woff|woff2|ttf|otf|map|json|webp|wasm|bin|frag|xml|html|yml|pdf)$)([^.]+$)/>"
-print(json.dumps([
+preview=[{"source":"/a/<code>","target":os.environ["PREVIEW"]+"/a/<code>","status":"200"}] if os.environ.get("PREVIEW","").startswith("https://") else []
+print(json.dumps(preview+[
   {"source":aasa,"target":aasa+".json","status":"200"},
   {"source":"/assets/NOTICES","target":"/assets/NOTICES.txt","status":"200"},
   {"source":spa,"target":"/index.html","status":"200"},

@@ -319,7 +319,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Deal-2-Terms | Create deal · release | In code | `agreements/create_agreement/widgets/steps/additional_details_step.dart` |
 | Deal-3-Review | Create deal · review | In code | `agreements/create_agreement/widgets/steps/agreement_review_step.dart` |
 | Deal-4-Share | Link ready | In code | `agreements/create_agreement/widgets/steps/agreement_created_step.dart` |
-| WA-Share | Shared deal link, as the seller sees it | Partly in code | — |
+| WA-Share | Shared deal link, as the seller sees it | In code | `amplify/functions/link-preview/`, `shared/link-preview.ts`, `web/index.html` |
 | Sec-Locked-Link | Locked link (code to open) | In code | `agreements/accept_agreement/widgets/steps/agreement_details_step.dart` |
 | Deal-5-Accept | Accept deal (seller) | In code | `agreements/accept_agreement/widgets/steps/agreement_details_step.dart` |
 | Both-1-Buyer | 1 · Offer sent (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
@@ -655,8 +655,17 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - **Svc-3**: "No scan? Text SUNNY to [short code]" waits for an SMS short code.
 - *Fixed here*: **WA-Share**. A Cleer link pasted into WhatsApp used to preview as "cleer · A new Flutter project". The web page now names Cleer and says the money is held until delivery.
 - *Needs a decision*:
-  - **WA-Share's per-deal preview** ("Tunde Adeyemi wants to pay you ₦450,000 · Held safely by Cleer until delivery"). The `/a/{code}` link would have to be rendered by a function, because the web app is a static page. The preview must also never show the buyer's full name or the amount to anyone who merely sees the link.
+  - **WA-Share's per-deal preview**: built (owner decision, 10 Dec 2026). See "Deal link previews" below.
   - **Svc-9-WhatsApp, run a business by voice note**. The transcriber exists (shared/speech.ts), but three things are needed first:
     - WhatsApp voice notes don't reach the bot yet: the webhook turns them into "[audio message received]".
     - Fetching media from both WhatsApp providers.
     - Messaging a customer who never wrote to Cleer, which WhatsApp allows only with an approved message template.
+
+## Deal link previews (WA-Share, owner decision 10 Dec 2026)
+
+- *What a shared link shows*: "Tunde wants to pay you through Cleer · Held safely by Cleer until delivery. Open the link to see the deal and accept." A seller's request reads "Adaeze asked you to pay through Cleer". The owner decided on the first name only, with no amount, no item and no surname. That is no more than the link check (public-lookup verifyLink) already tells anyone with the link. A closed, revoked, expired or unknown link, or a pay-code order, gets Cleer's general preview.
+- *How*:
+  - The `link-preview` function (public URL, GET only) looks the deal up by its code.
+  - It takes the site's own index.html (kept for 5 minutes, with a built-in copy if the site can't be reached) and swaps in the description and og tags. So the same address still opens the app.
+  - Web hosting sends `/a/<code>` to it with a 200 rewrite (`scripts/deploy-testing.sh hosting`, reading `linkPreviewUrl` from the backend outputs). Without that output the links keep the general preview.
+- *Deploy order*: backend, then web, then hosting.
