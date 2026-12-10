@@ -8,9 +8,14 @@ import { whatsappProvider } from './whatsapp-provider';
  * WhatsApp template (WHATSAPP_DEAL_INVITE_TEMPLATE: the only message WhatsApp allows to someone who hasn't written to
  * Cleer) or, without one, a text message. If neither goes, the seller is told to share the link.
  *
- * The template to submit for approval (Utility), with these variables in this order:
- *   "{{1}} sent you a deal on Cleer for {{2}}. Cleer holds your payment safely until you have it. Open the deal: {{3}}"
- * On Termii the variables are named seller, item and link.
+ * The template (Utility), with these variables in this order. Meta refuses a variable at the start or end of the body:
+ *   "Hi, {{1}} sent you a deal on Cleer for {{2}}. Cleer holds your payment safely until you have it.
+ *
+ *    Open the deal: {{3}}
+ *
+ *    Reply here if you have any questions."
+ * Submitted on Termii as cleer_deal_invite on 2026-12-10. Termii's template form only has numbered variables, so the
+ * values go as "1" (seller), "2" (item) and "3" (link), the same as WA_TPL_UPDATE.
  */
 export type InviteChannel = 'whatsapp' | 'sms' | 'app' | 'none';
 export const DEAL_INVITE = { perSenderDay: 30 } as const;
@@ -44,12 +49,12 @@ export async function inviteToDeal(deps: InviteDeps, input: { senderId: string; 
 }
 
 /** The template sender for the provider in use, when WHATSAPP_DEAL_INVITE_TEMPLATE names one. */
-export function inviteTemplate(source: Record<string, string | undefined> = process.env): InviteDeps['template'] {
+export function inviteTemplate(source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch): InviteDeps['template'] {
   const id = (source.WHATSAPP_DEAL_INVITE_TEMPLATE ?? '').trim();
   if (!id) return undefined;
   if (whatsappProvider(source) === 'termii') {
     if (!/^[A-Za-z0-9-]{4,64}$/.test(id)) return undefined;
-    return (phone, seller, item, link) => sendTermiiWhatsAppTemplate(phone, id, { seller, item, link }, source);
+    return (phone, seller, item, link) => sendTermiiWhatsAppTemplate(phone, id, { '1': seller, '2': item, '3': link }, source, request);
   }
   if (!/^[a-z0-9_]{1,512}$/.test(id)) return undefined;
   const language = source.WHATSAPP_DEAL_INVITE_LANGUAGE ?? 'en';

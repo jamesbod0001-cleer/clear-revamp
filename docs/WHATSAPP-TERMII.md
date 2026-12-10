@@ -82,6 +82,17 @@ Samples:
 
 When it is approved, put its Termii template ID in `WA_TPL_UPDATE` and deploy testing.
 
+## The deal invite template (Svc-9, shared/deal-invite.ts)
+Submitted 2026-12-10 on the CleerPayments device as `cleer_deal_invite` (Utility, English), template ID `01a26075-9ebd-7b67-8193-e243ad95cc58`:
+
+> Hi, {{1}} sent you a deal on Cleer for {{2}}. Cleer holds your payment safely until you have it.
+>
+> Open the deal: {{3}}
+>
+> Reply here if you have any questions.
+
+{{1}} seller, {{2}} item, {{3}} deal link. Once Meta approves it, deploy testing with `WHATSAPP_DEAL_INVITE_TEMPLATE=<that ID>` and `WHATSAPP_VOICE_DEALS_ENABLED=true`. Until then invites go by text (testing sets `OTP_DELIVERY=aws`).
+
 ## Test script (testing, sandbox payments)
 1. Send "hi" → open the link → sign in → Connect → "✅ Connected" and the menu.
 2. My deals → pick a deal → the buttons fit its status.
