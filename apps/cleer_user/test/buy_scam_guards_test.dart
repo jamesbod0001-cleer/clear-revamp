@@ -57,6 +57,18 @@ void main() {
     await pumpScreen(tester, const Scaffold(body: FakeAlertWarning()));
     expect(find.text(tr.buyFakeAlertTitle), findsOneWidget);
     expect(find.textContaining(tr.buyFakeAlertNotProofBody, findRichText: true), findsOneWidget);
+    expect(find.byKey(const Key('fake-alert-report')), findsNothing, reason: 'no deal, nothing to report');
+  });
+
+  testWidgets('Scam-Fake-Alert: the seller can report a fake alert once, and is told to keep the item', (tester) async {
+    final kyc = _Kyc();
+    await pumpScreen(tester, const Scaffold(body: FakeAlertWarning(agreementId: 'a1')),
+        overrides: [kycRepositoryProvider.overrideWithValue(kyc), guestModeProvider.overrideWith(_GuestOff.new)]);
+    await tester.tap(find.byKey(const Key('fake-alert-report')));
+    await settle(tester);
+    expect(kyc.asked.single, 'reportChat {agreementId: a1, reason: FAKE_ALERT}');
+    expect(find.byKey(const Key('fake-alert-reported')), findsOneWidget);
+    expect(find.byKey(const Key('fake-alert-report')), findsNothing);
   });
 
   test('phone and account numbers in the other person’s message are hidden', () {

@@ -73,6 +73,13 @@ void main() {
     expect(find.text('21h 30m'), findsOneWidget);
     expect(find.text(paymentProblemTime(at)), findsOneWidget);
     expect(find.textContaining('Check your item. If you do nothing, the money is released to Adaeze on ${paymentProblemTime(at)}.'), findsOneWidget);
+    // With the delivery known, the line names what proves it arrived (Edge-Del-Silent).
+    const door = Shipment(id: 's', agreementId: 'b1', method: DeliveryMethod.rider, status: ShipmentStatus.delivered, kind: DeliveryKind.rider);
+    await pumpScreen(tester, Scaffold(body: SilentBuyerCard(agreement: deal, now: now, shipment: door)));
+    expect(find.text('${paymentProblemTime(at)} · Proof: the buyer’s code was accepted at the door'), findsOneWidget);
+    expect(SilentBuyerCard.proofText(const Shipment(id: 's', agreementId: 'b1', method: DeliveryMethod.courier, status: ShipmentStatus.delivered, kind: DeliveryKind.courierBooked)),
+        'Proof: the courier’s delivery record');
+    expect(SilentBuyerCard.proofText(const Shipment(id: 's', agreementId: 'b1', method: DeliveryMethod.bus, status: ShipmentStatus.delivered, kind: DeliveryKind.bus)), isNull);
     expect(SilentBuyerCard.leftText(const Duration(minutes: 45)), '45m');
     expect(SilentBuyerCard.leftText(const Duration(seconds: 20)), '1m');
   });

@@ -6,6 +6,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:intl/intl.dart';
 
 /// Who has the money right now, on the "Where the money is" strip.
 enum MoneyAt { buyer, cleer, seller }
@@ -23,9 +24,14 @@ class DealMoneyCopy {
 /// A first name, or "the buyer" / "the seller" when the deal has no name.
 String _first(String? name, String fallback) => name == null || name.trim().isEmpty ? fallback : name.trim().split(' ').first;
 
+/// A cancel request open on a paid deal, as the strip needs it (Edge-Cancel-Asked, Edge-Cancel-Check).
+typedef DealCancel = ({String status, bool byMe, DateTime? respondBy});
+
 /// The strip and the mirror for [agreement] as [isBuyer] sees it. [shipment] says whether a paid goods deal is still
 /// waiting to go, on its way or delivered. [paid] is what the cancel options report as paid, for a deal that ended.
-DealMoneyCopy dealMoneyCopy(Agreement agreement, {required bool isBuyer, Shipment? shipment, double paid = 0}) {
+/// [cancel] is an open cancel request: while it waits for a reply or for Cleer's check, the strip says the money
+/// stays held and what happens next. [now] is for tests.
+DealMoneyCopy dealMoneyCopy(Agreement agreement, {required bool isBuyer, Shipment? shipment, double paid = 0, DealCancel? cancel, DateTime? now}) {
   final amount = naira(agreement.amount);
   final buyerFull = (agreement.senderName ?? agreement.sender?.fullName)?.trim();
   final buyer = _first(agreement.senderName ?? agreement.sender?.firstName, tr.theBuyer);
@@ -33,6 +39,24 @@ DealMoneyCopy dealMoneyCopy(Agreement agreement, {required bool isBuyer, Shipmen
   final other = isBuyer ? seller : buyer;
   String sees(String quote, [String? button]) =>
       button == null ? tr.buyMirror(other, quote) : tr.buyMirrorWithButton(other, quote, button);
+
+  // A paid deal someone asked to cancel: the money stays with Cleer until the other side replies or Cleer checks it.
+  const held = {AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease, AgreementStatus.disputed};
+  if (cancel != null && held.contains(agreement.status)) {
+    if (cancel.status == 'PENDING') {
+      final when = cancel.respondBy;
+      final hours = when == null ? 0 : (when.difference(now ?? DateTime.now()).inMinutes / 60).ceil().clamp(0, 9999);
+      return cancel.byMe
+          ? DealMoneyCopy(at: MoneyAt.cleer, line: tr.buyLineCancelAskedByMe(amount, other),
+              mirror: sees(tr.buySeesCancelAskedOfThem(when == null ? '–' : DateFormat('EEE d MMM, h:mm a').format(when))))
+          : DealMoneyCopy(at: MoneyAt.cleer, line: tr.buyLineCancelAskedOfMe(amount), mirror: sees(tr.buySeesCancelAskedByThem(hours)));
+    }
+    if (cancel.status == 'REVIEW') {
+      return DealMoneyCopy(at: MoneyAt.cleer,
+          line: isBuyer ? tr.buyLineCancelCheckBuyer(amount) : tr.buyLineCancelCheckSeller(amount, buyer),
+          mirror: tr.buySeesSameNothingToDo(other));
+    }
+  }
 
   final s = shipment != null && (shipment.isActive || shipment.status == ShipmentStatus.delivered) ? shipment : null;
   final moving = s != null &&

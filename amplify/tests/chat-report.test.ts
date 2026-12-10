@@ -55,3 +55,17 @@ test('Trust-Public "Report this page": a seller page report reaches staff once a
   assert.equal(db.table('Storefront').get('shop1')!.status, 'LIVE');
   await assert.rejects(reportShopPage(client, 'visitor1', { handle: 'nobodyhere' }), /NOT_FOUND/);
 });
+
+test('Scam-Fake-Alert "Report a fake alert": only the seller of an unpaid deal, once, naming the buyer', async () => {
+  db.seed('Agreement', { id: 'u', senderId: 'tunde', recipientId: 'adaeze', participants: ['tunde', 'adaeze'], amount: 450000, status: 'AWAITING_FUNDING' });
+  await assert.rejects(reportChatPerson(client, 'tunde', { agreementId: 'u', reason: 'FAKE_ALERT' }), /INVALID_REPORT/, 'the buyer cannot');
+  await assert.rejects(reportChatPerson(client, 'adaeze', { agreementId: 'a', reason: 'FAKE_ALERT' }), /INVALID_REPORT/, 'not once the money is held');
+  assert.deepEqual(await reportChatPerson(client, 'adaeze', { agreementId: 'u', reason: 'FAKE_ALERT' }), { ok: true, reported: true });
+  await reportChatPerson(client, 'adaeze', { agreementId: 'u', reason: 'FAKE_ALERT' });
+  const cases = db.rows('ExceptionCase');
+  assert.equal(cases.length, 1);
+  assert.equal(cases[0].userId, 'tunde');
+  assert.equal(cases[0].severity, 'HIGH');
+  assert.match(cases[0].summary, /showed a bank alert or screenshot as payment/);
+  assert.equal(db.table('Agreement').get('u')!.status, 'AWAITING_FUNDING');
+});

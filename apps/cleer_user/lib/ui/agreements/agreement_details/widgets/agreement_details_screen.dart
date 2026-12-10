@@ -171,13 +171,13 @@ class AgreementDetailsScreen extends ConsumerWidget {
                             _GapAbove(child: LateReportBanner(agreement: agreement)),
                           // The seller, after delivery: no need to chase a buyer who hasn't confirmed.
                           if (agreement.id != null && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
-                            _GapAbove(child: SilentBuyerCard(agreement: agreement)),
+                            _GapAbove(child: SilentBuyerCard(agreement: agreement, shipment: agreement.status == AgreementStatus.readyForRelease && agreement.category == AgreementCategory.physicalGoods ? ref.watch(agreementDeliveryProvider(agreement.id!)).value?.shipment : null)),
                           // The seller, after a handover with the buyer's code (Cash-2-Door): when the payout goes.
                           if (agreement.id != null && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
                             _GapAbove(child: DoorReleaseCard(agreement: agreement)),
                           // The seller, before the money is in: a bank alert or a screenshot is not payment.
                           if (agreement.status == AgreementStatus.awaitingFunding && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
-                            const _GapAbove(child: FakeAlertWarning()),
+                            _GapAbove(child: FakeAlertWarning(agreementId: agreement.id)),
                           if (agreement.id != null) _GapAbove(child: DecidedDisputeLink(agreement: agreement)),
                           if (agreement.id != null) _GapAbove(child: DealCourierQuiet(agreement: agreement, isBuyer: (agreement.senderId ?? agreement.sender?.id) == user?.id)),
                         ],
@@ -600,7 +600,11 @@ DealMoneyCopy _moneyCopy(WidgetRef ref, Agreement agreement, bool isBuyer) {
   return dealMoneyCopy(agreement,
       isBuyer: isBuyer,
       shipment: id != null && physical && !ended ? ref.watch(agreementDeliveryProvider(id)).value?.shipment : null,
-      paid: id != null && ended ? (ref.watch(cancelOptionsProvider(id)).value?.paid ?? 0).toDouble() : 0);
+      paid: id != null && ended ? (ref.watch(cancelOptionsProvider(id)).value?.paid ?? 0).toDouble() : 0,
+      cancel: switch (id != null && !ended ? ref.watch(cancelOptionsProvider(id)).value?.request : null) {
+        final r? => (status: r.status, byMe: r.byMe, respondBy: r.respondBy),
+        null => null,
+      });
 }
 
 class _V5AgreementActions extends ConsumerWidget {

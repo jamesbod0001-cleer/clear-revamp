@@ -227,6 +227,11 @@ class PayoutFailedScreen extends HookConsumerWidget {
       ? tr.sellPayoutRetryAt(DateFormat('EEE h:mm a').format(f.nextTryAt!.toLocal()))
       : tr.sellPayoutWaitingForYou;
 
+  /// The board's "We'll try again · Automatically, in 2 hours" row.
+  static String nextTryText(PayoutFailure f) => f.nextTryAt != null
+      ? tr.sellPayoutAutoAt(DateFormat('EEE h:mm a').format(f.nextTryAt!.toLocal()))
+      : tr.sellPayoutWaitingForYou;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(payoutFailureProvider(agreementId));
@@ -258,7 +263,7 @@ class PayoutFailedScreen extends HookConsumerWidget {
     return FlowPage(
       title: tr.sellPayoutTitle,
       primaryKey: const Key('payout-another'),
-      primaryLabel: f?.failed == true ? tr.useAnotherAccount : null,
+      primaryLabel: f?.failed == true ? tr.sellPayoutUseAnotherBank : null,
       onPrimary: busy.value ? null : another,
       secondaryLabel: f?.failed == true ? (busy.value ? tr.sellPayoutTrying : tr.sellPayoutTryAgain) : null,
       onSecondary: f?.mayRetry == true && !busy.value ? () => run(() => retryPayout(ref, agreementId), tr.sellPayoutRetrying) : null,
@@ -281,7 +286,7 @@ class PayoutFailedScreen extends HookConsumerWidget {
                   child: Column(children: [
                     FlowRow(tr.sellPayoutAmount, naira(f.amount ?? 0), strong: true),
                     FlowRow(tr.sellPayoutReason, f.reason ?? '–'),
-                    FlowRow(tr.sellPayoutNextTry, retryText(f)),
+                    FlowRow(tr.sellPayoutNextTry, nextTryText(f)),
                   ]),
                 ),
                 const Gap(12),
