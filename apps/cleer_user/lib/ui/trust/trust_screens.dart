@@ -79,11 +79,14 @@ class FeesDeadlinesScreen extends HookWidget {
     final deadlines = <(String, String)>[
       (tr.trustDlCheck, hours(CleerRules.inspectionStandard)),
       (tr.trustDlPerishable, hours(CleerRules.inspectionPerishable)),
+      (tr.trustDlAbroad, hours(CleerRules.internationalInspection)),
       (tr.trustDlAccept, hours(CleerRules.sellerAcceptWindow)),
       (tr.trustDlPay, hours(CleerRules.payAfterAcceptWindow)),
       (tr.trustDlCancelReply, hours(CleerRules.cancelRequestReply)),
       (tr.trustDlDisputeReply, hours(CleerRules.disputeResponse)),
       (tr.trustDlDecision, hours(CleerRules.disputeDecision)),
+      // After a release the money waits this long before it leaves; a problem can be reported in that pause.
+      (tr.trustDlReportAfterRelease, hours(CleerRules.releaseCoolOff)),
       (tr.trustDlNewBank, hours(CleerRules.newPayoutBankHold)),
     ];
     Widget table(List<Widget> children) => KitCard(padding: EdgeInsets.zero, child: Column(children: children));
@@ -121,6 +124,8 @@ class FeesDeadlinesScreen extends HookWidget {
       const Gap(14),
       KitLabel(tr.trustWhoPaysFee),
       KitSegments<String>(items: [('buyer', tr.trustBuyer, null), ('split', tr.trustSplit, null), ('seller', tr.trustSeller, null)], value: payer.value, onChanged: (v) => payer.value = v),
+      const Gap(6),
+      Text(tr.trustWhoPaysFeeNote, key: const Key('fees-who-pays'), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
       const Gap(12),
       table([
         for (final (i, r) in rows.indexed) ...[
