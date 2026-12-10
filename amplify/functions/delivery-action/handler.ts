@@ -1,6 +1,7 @@
 import { courierQuietSince } from '../shared/delivery-watch';
 import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
 import { domesticTracking, internationalTracking } from '../shared/international-tracking';
+import { abroadShippedAlert } from '../shared/abroad-alerts';
 import { reserveDeliverySlot, bookingReview, releaseDeliverySlot, courierWalletLow, walletLowToday } from '../shared/delivery-booking';
 import { cleanPlace, courierPlace, dropoffPlace, nigerianPhone, cleanPickup, cleanParcel, signQuote, verifyQuote, signPrequote, verifyPrequote, pickupHash, dropoffHash, dropoffArea, sealDropoff, sealAddress, openAddress, type PreQuote, type BoundQuote } from '../shared/courier-quote';
 import { itemAmountOf, deliveryFeeOf } from '../shared/rules';
@@ -997,9 +998,15 @@ async function addSellerTracking(c: Ctx, domestic: boolean) {
     mediaKeys: c.p.waybillPhotoKey ? [c.p.waybillPhotoKey] : [],
   });
   await recordPacking(c, s);
-  await notifyBuyer(c, domestic ? 'Courier waybill added' : 'Overseas tracking added',
-    'The seller added a courier tracking number. Open the delivery screen for details. Confirm only after you receive and check your parcel.');
-  if (!domestic) await inviteAbroadRecipient(c, s);
+  if (domestic) {
+    await notifyBuyer(c, 'Courier waybill added', 'The seller added a courier tracking number. Open the delivery screen for details. Confirm only after you receive and check your parcel.');
+  } else {
+    const photos = Array.isArray(c.p.packingPhotoKeys) ? c.p.packingPhotoKeys.length : 0;
+    const me = photos > 0 ? (await client.models.User.get({ id: c.sub })).data : null;
+    const say = abroadShippedAlert({ sellerFirstName: me?.firstName, carrier: tracking.provider, photos });
+    await notifyBuyer(c, say.heading, say.body);
+    await inviteAbroadRecipient(c, s);
+  }
   return { shipment: s };
 }
 

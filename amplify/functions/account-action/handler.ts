@@ -12,7 +12,7 @@ import { resumeAccount } from '../shared/account-resume';
 import { recoverAccount } from '../shared/number-recovery';
 import { recordPasswordReset } from '../shared/password-reset-guard';
 import { confirmIdentity } from '../shared/release-auth';
-import { callerDeviceKey, confirmItWasMe, guardBankChange, lockStatus, secureAccount } from '../shared/takeover-lock';
+import { callerDeviceKey, confirmItWasMe, guardBankChange, lockStatus, secureAccount, signInAlert } from '../shared/takeover-lock';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -53,8 +53,11 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       await survey('PAUSED');
       return JSON.stringify({ ok: true, message: 'Account paused. Log in any time to resume.' });
     }
-    case 'resume':
+    case 'resume': {
+      // Called by the app after every sign-in: a sign-in on a new phone tells the owner (Alerts-Map). Never fails it.
+      if (p.onSignIn === true) await signInAlert(client, sub, callerDeviceKey(event), { cognito });
       return JSON.stringify(await resumeAccount(client, sub, p.onSignIn === true));
+    }
     case 'contactSupport':
       await survey('CONTACTED_SUPPORT');
       return JSON.stringify({ ok: true });

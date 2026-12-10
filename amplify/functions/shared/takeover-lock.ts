@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   AdminForgetDeviceCommand, AdminListDevicesCommand, AdminSetUserPasswordCommand, AdminUserGlobalSignOutCommand, ListUsersCommand,
 } from '@aws-sdk/client-cognito-identity-provider';
@@ -159,6 +160,47 @@ export async function guardBankChange(client: any, sub: string, deviceKey: strin
   if (!(Date.parse(user?.firstPayoutHoldUntil ?? '') >= until)) await client.models.User.update({ id: sub, firstPayoutHoldUntil: new Date(until).toISOString() });
   await (deps.alert ?? alertOwner)(client, sub, user, lock).catch(() => undefined);
   return { allowed: false, ...lockView(lock, deviceKey) };
+}
+
+/** The activity's target for a new sign-in: the app opens the signed-in devices page from it. */
+export const SIGN_IN_ALERT_TARGET = 'account-devices';
+
+/** Alerts-Map "New sign-in on another phone · Was this you?": the words, by push and by text to the account's number. */
+export function signInAlertText(deviceName: string | null) {
+  const device = deviceName ? `a new phone (${deviceName})` : 'a new phone';
+  return {
+    heading: 'New sign-in on another phone',
+    body: `Someone signed in to your Cleer account on ${device}. If it was you, you don't need to do anything. If it wasn't, open Cleer on your usual phone, check your devices and change your password. Cleer will never ask for your PIN or a code.`,
+  };
+}
+
+/**
+ * Called by the app right after a sign-in. When the phone it was made on is new to an account that already has an
+ * older phone (the same test as the lock, deviceStanding), the owner is told once per phone: the activity's fixed id
+ * makes a repeat a no-op, and the text goes only with the first. Under the lock's switch, because it trusts the same
+ * device record. Never throws: a sign-in never fails because an alert couldn't be sent.
+ */
+export async function signInAlert(client: any, sub: string, deviceKey: string | null, deps: Pick<Deps, 'cognito' | 'source' | 'now'> & { sms?: (phone: string, text: string) => Promise<unknown> }) {
+  const source = deps.source ?? process.env, now = deps.now ?? Date.now();
+  try {
+    if (!takeoverLockEnabled(source) || !deviceKey || !sub) return { alerted: false };
+    const username = await usernameOf(sub, deps.cognito, source);
+    if (!username) return { alerted: false };
+    const standing = deviceStanding(await devicesOf(username, deps.cognito, source), deviceKey, now);
+    if (!standing.newcomer) return { alerted: false };
+    const id = `signin-${createHash('sha256').update(`${sub}:${deviceKey}`).digest('hex').slice(0, 32)}`;
+    if ((await client.models.Activity.get({ id })).data) return { alerted: false };
+    const { heading, body } = signInAlertText(standing.name);
+    const made = await createActivityRecord(client, sub, 'PAYMENT', heading, body, SIGN_IN_ALERT_TARGET, undefined, undefined, id);
+    if (!made) return { alerted: false };
+    const user = (await client.models.User.get({ id: sub })).data;
+    const phone = typeof user?.phoneNumber === 'string' && /^\+[1-9]\d{9,14}$/.test(user.phoneNumber) ? user.phoneNumber : null;
+    if (phone) await (deps.sms ?? sendCodeSms)(phone, `Cleer: ${body}`).catch(() => undefined);
+    return { alerted: true };
+  } catch (e) {
+    console.error(JSON.stringify({ level: 'ERROR', message: 'SIGN_IN_ALERT_FAILED', error: String((e as Error)?.message ?? e).slice(0, 200) }));
+    return { alerted: false };
+  }
 }
 
 /** What the app asks on opening: is this account locked, and is this the phone that set it off. */

@@ -15787,7 +15787,7 @@
   "legalTermsShort1": "Money a buyer pays is held until they confirm, or their check time ends.",
   "legalTermsShort2": "Fees are shown before you pay.",
   "legalTermsShort3": "A person decides disputes, using evidence from both sides.",
-  "legalTermsShort4": "You can close your account once your deals are finished.",
+  "legalTermsShort4": "You can pause your account at any time, or close it once your deals are finished.",
   "legalTerms1": "1. Your account",
   "legalTerms2": "2. Deals and holding money",
   "legalTerms3": "3. Fees",
@@ -15803,5 +15803,6 @@
   "legalPrivacy3": "3. Who we share it with",
   "legalPrivacy4": "4. How long we keep it",
   "legalPrivacy5": "5. Your choices",
-  "legalPrivacy6": "6. How to contact us"
+  "legalPrivacy6": "6. How to contact us",
+  "activityOpenDevices": "See your devices"
 }
