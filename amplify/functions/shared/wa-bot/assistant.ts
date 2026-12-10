@@ -4,6 +4,7 @@ import { ACTION_TITLES, dealLine, dealSummary, naira, nextActions, RECEIPT_STATU
 import type { WaSession, WaStore } from './store';
 import { createStep, startCreate, type CreateDeps, type Step } from './create-flow';
 import { signupStep, signupWelcome, type SignupDeps } from './signup-flow';
+import { normalizePayCode, validPayCode } from '../pay-code-guard';
 import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-chat';
 import { collectTotal, feeShares } from '../level-perks';
 
@@ -42,6 +43,11 @@ export interface AssistantDeps {
    * so the payment isn't released while staff look into it. Staff lift the hold as with any other.
    */
   hold?(userId: string, deal: Row): Promise<void>;
+  /**
+   * PayBtn-5 "Or send the code to Cleer on WhatsApp · We reply with the same page": a pay code typed here is looked up
+   * and the seller's checkout page sent back. Only an open code answers; anything else gets the same "not found".
+   */
+  payCode?(code: string): Promise<{ title: string; seller: string; url: string } | null>;
   now?: () => number;
 }
 
@@ -111,7 +117,10 @@ export class WhatsAppAssistant {
     let handoff = false;
     let linkedNow: string | undefined;
 
-    if (STOP_WORDS.test(text) || m.choiceId === 'wa_unlink_yes') {
+    const payCode = !m.choiceId && this.d.payCode && !session ? normalizePayCode(text) : '';
+    if (payCode && validPayCode(payCode) && text.trim().length <= 12) {
+      out.push({ text: await this.payCodeReply(m.number, payCode) });
+    } else if (STOP_WORDS.test(text) || m.choiceId === 'wa_unlink_yes') {
       if (link) await this.d.store.unlinkNumber(m.number);
       out.push({ text: link ? DISCONNECTED : 'This WhatsApp number isn’t connected to a Cleer account. Send *hi* to connect it.' });
     } else if (AGENT_WORDS.test(text) || m.choiceId === 'wa_agent') {
@@ -190,6 +199,15 @@ export class WhatsAppAssistant {
   }
 
   /** A number with no Cleer account: create one in chat, or connect an existing account. */
+  /** The same page the code opens in the app, from Cleer's own site, with the usual warning. 20 lookups an hour. */
+  private async payCodeReply(number: string, code: string): Promise<string> {
+    if (!(await this.d.limit('waPayCode', number, 20, 3600))) return 'Too many codes for now. Try again in an hour, or open the Cleer app and tap *Pay a code*.';
+    let found: { title: string; seller: string; url: string } | null = null;
+    try { found = await this.d.payCode!(code); } catch { found = null; }
+    if (!found || !found.url.startsWith(`${this.d.webBase}/`)) return `We couldn’t find an open pay code *${code}*. Check it against the video or picture, and only ever pay on ${this.d.webBase.replace(/^https:\/\//, '')}.`;
+    return `*${found.title}* from *${found.seller}*\nPay safely here: ${found.url}\n\nYour money is held by Cleer until you confirm you got it. Cleer never asks for your PIN or a code in chat.`;
+  }
+
   private async signup(m: Incoming, text: string, session: WaSession | null): Promise<{ out: Outgoing[]; session: WaSession | null; userId?: string }> {
     const choice = m.choiceId;
     const inFlow = session?.step?.startsWith('s_') && (!choice || choice.startsWith('wa_s_')) && !(MENU_WORDS.test(text) && !choice);

@@ -26,6 +26,8 @@ export const publicLookup = defineFunction({
       ? { DOJAH_SECRET_ID: process.env.DOJAH_SECRET_ID }
       : { IDENTITY_API_KEY: secret('IDENTITY_API_KEY'), IDENTITY_APP_ID: secret('IDENTITY_APP_ID') }),
     NIN_PEPPER: secret('NIN_PEPPER'),
+    // PayBtn-5: Cleer's WhatsApp chat number for "send the code to Cleer", only while the assistant is on.
+    WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? (process.env.WHATSAPP_CHAT_NUMBER ?? '') : '',
     // A guest's deal and payment page (guest-deal.ts): addresses are sealed with HANDOVER_CODE_KEY; Flutterwave's page.
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
     ...(hostedCardsEnabled() ? { FLW_V3_SECRET_KEY: secret(`FLW_V3${resolveBusinessEnv() === 'prod' ? '_LIVE' : ''}_SECRET_KEY`) } : {}),

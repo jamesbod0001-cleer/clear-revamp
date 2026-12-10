@@ -91,7 +91,9 @@ export const handler = async (event: any): Promise<string | undefined> => {
       // The new holder of a recycled number confirms the code texted to it; the sign-in moves to their new account.
       return JSON.stringify(await confirmFreshStart(p, new CognitoIdentityProviderClient({})));
     case 'appConfig':
-      return JSON.stringify({ minAppBuild: Number(process.env.MIN_APP_BUILD ?? 0), paymentEnvironment: process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' ? 'live' : 'sandbox', ...paymentCapabilities(), ...signupOtpCapabilities(), paymentsReady: process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod' || process.env.FLW_PAYMENTS_READY === 'true' });
+      return JSON.stringify({ minAppBuild: Number(process.env.MIN_APP_BUILD ?? 0), paymentEnvironment: process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' ? 'live' : 'sandbox', ...paymentCapabilities(), ...signupOtpCapabilities(), paymentsReady: process.env.AMPLIFY_DATA_BUSINESS_ENV !== 'prod' || process.env.FLW_PAYMENTS_READY === 'true',
+        // PayBtn-5 "send the code to Cleer on WhatsApp": Cleer's chat number, only while the assistant answers there.
+        whatsAppChat: /^[1-9]\d{9,14}$/.test(process.env.WHATSAPP_CHAT_NUMBER ?? '') ? process.env.WHATSAPP_CHAT_NUMBER : null });
     case 'cleerNumbers': {
       // Same totals the admin dashboard uses. Cached briefly because every signed-out visitor can ask.
       if (!numbersCache || numbersCache.at < Date.now() - 5 * 60_000) numbersCache = { at: Date.now(), value: await readPublicNumbers() };

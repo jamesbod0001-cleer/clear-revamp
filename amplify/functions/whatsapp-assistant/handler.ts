@@ -4,6 +4,8 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/whatsapp-assistant';
 import type { Schema } from '../../data/resource';
+import { payCodeOpen } from '../shared/pay-code-guard';
+import { publicSeller, sellerMayAcceptOrders } from '../shared/public-seller';
 import { WhatsAppAssistant, type Incoming } from '../shared/wa-bot/assistant';
 import { WaStore } from '../shared/wa-bot/store';
 import { dealsFor, roleOf } from '../shared/wa-bot/deals';
@@ -217,6 +219,15 @@ function assistantFor() {
     // Branded cards only from this environment's own site.
     mediaBase: process.env.WHATSAPP_MEDIA_BASE === `${webBase()}/wa` ? process.env.WHATSAPP_MEDIA_BASE : '',
     rider: process.env.WHATSAPP_RIDER_CHAT_ENABLED === 'true' ? riderDeps : undefined,
+    // PayBtn-5: a pay code sent here gets the seller's checkout page back (open codes only).
+    payCode: async code => {
+      const { data } = await client.models.PaymentLink.paymentLinkByPayCode({ payCode: code });
+      const l: any = data?.[0];
+      if (!l || !l.active || !payCodeOpen(l.guardState) || !l.handle || !l.slug) return null;
+      const seller = (await client.models.User.get({ id: l.ownerId })).data;
+      if (!sellerMayAcceptOrders(seller)) return null;
+      return { title: String(l.title ?? ''), seller: String(publicSeller(seller)?.name ?? seller?.firstName ?? 'the seller'), url: `${webBase()}/p/${l.handle}/${l.slug}?c=code` };
+    },
     // A problem reported in chat pauses automatic release, read fresh so a deal that moved on since isn't touched.
     hold: async (userId, deal) => {
       const a = (await client.models.Agreement.get({ id: deal.id })).data;

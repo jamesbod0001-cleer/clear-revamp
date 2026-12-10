@@ -15401,5 +15401,7 @@
       }
     }
   },
-  "guestNoRiders": "No rider price to this address right now. You can collect it yourself."
+  "guestNoRiders": "No rider price to this address right now. You can collect it yourself.",
+  "sellCodeWhatsAppTitle": "Or send the code to Cleer on WhatsApp",
+  "sellCodeWhatsAppSub": "We reply with the same page"
 }
