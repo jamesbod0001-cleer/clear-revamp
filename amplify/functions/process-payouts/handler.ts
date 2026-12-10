@@ -67,7 +67,7 @@ async function hold(agreementId: string, reason: string, summary: string, userId
   await client.models.Agreement.update({ id: agreementId, payoutHold: true, payoutHoldReason: reason, lastUpdatedBy: 'PAYOUT_SWEEPER' });
   await client.models.ExceptionCase.create({ kind: reason === 'NAME_MISMATCH' ? 'NAME_MISMATCH' : 'PAYOUT_FAILED', severity: 'HIGH', status: 'OPEN', agreementId, userId, summary,
     suggestedAction: reason === 'NAME_MISMATCH' ? 'Compare the bank’s name with the seller’s verified name on the transaction. Same person: use “Accept this bank name”. Different person: ask the seller for an account in their own name, then “Change payout account”.' : 'Check the bank/account, then press “Retry payout” on the transaction', createdAt: new Date().toISOString() });
-  if (userId) await createActivityRecord(client, userId, 'PAYMENT', reason === 'NAME_MISMATCH' ? 'Payout on hold' : 'Payout delayed',
+  if (userId) await createActivityRecord(client, userId, 'PAYMENT', 'Your payout didn’t reach your bank',
     sellerText ?? (reason === 'NAME_MISMATCH' ? 'Your payout account name doesn’t match your verified name. Open the deal and tap “Use another account” to choose an account in your own name (add one in Profile → Payout account first if needed).' : 'We couldn’t complete your payout. Our team is on it — your money is safe.'), agreementId);
 }
 

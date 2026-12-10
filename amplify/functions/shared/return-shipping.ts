@@ -150,7 +150,7 @@ export async function bookReturn(client: any, key: string, a: any, d: any, actor
   await client.models.Dispute.update({ id: d.id, returnState: 'WAITING_FOR_SELLER', returnInfo: withInfo(d, { price: quote.price, provider: quote.provider, paymentId: id, payDueAt: due }), returnBookRequestedAt: new Date(now).toISOString(), lastUpdatedBy: actor } as any);
   if (a.recipientId) await createActivityRecord(client, a.recipientId, 'DISPUTE', 'Pay for the return courier',
     `The item is coming back to you. For a wrong or faulty item you pay the courier: ₦${charge.toLocaleString('en-NG')}, and anything it doesn’t need comes back to you. If it isn’t paid within ${sellerPaysHours()} hours, the buyer keeps the item and is refunded.`, a.id).catch(() => undefined);
-  if (a.senderId) await createActivityRecord(client, a.senderId, 'DISPUTE', 'Return requested',
+  if (a.senderId) await createActivityRecord(client, a.senderId, 'DISPUTE', 'Send the item back to get your refund',
     `We’ve asked the seller to pay for the return courier. Once they do, Cleer books it and tells you when it will collect. If they don’t within ${sellerPaysHours()} hours, you keep the item and are refunded.`, a.id).catch(() => undefined);
   return { state: 'WAITING_FOR_SELLER' as const, price: quote.price, payDueAt: due, paymentId: id };
 }

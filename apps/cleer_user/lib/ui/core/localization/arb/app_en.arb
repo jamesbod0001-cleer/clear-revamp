@@ -2530,7 +2530,7 @@
   "request": "Request",
   "requestedWeLlEmailYouWithin": "Requested · we’ll email you within 72h",
   "transactionsChatsAndIdRecordsNdpa": "Transactions, chats and ID records (NDPA)",
-  "downloadMyData": "Download my data",
+  "downloadMyData": "Get a copy of my data",
   "yourData": "Your data",
   "hidden": "Hidden",
   "neverShownCallsAndChatsGo": "Never shown · calls and chats go through Cleer",
@@ -2578,8 +2578,8 @@
   "popular": "Popular:",
   "noMoneyMovedThisMonth": "No money moved this month.",
   "feesPaid": "Fees paid",
-  "moneyOut": "Money out",
-  "moneyIn": "Money in",
+  "moneyOut": "You paid",
+  "moneyIn": "Paid to you",
   "emailMeThisStatement": "Email me this statement",
   "sentToArrivesInAMinute": "Sent to {p0} · arrives in a minute or two",
   "@sentToArrivesInAMinute": {
@@ -2728,7 +2728,7 @@
   "payoutsOrReleasesAreSlow": "Payouts or releases are slow",
   "feesAreTooHigh": "Fees are too high",
   "takeABreakOrLeaveCleer": "Take a break or leave Cleer",
-  "pauseOrCloseAccount": "Pause or close account",
+  "pauseOrCloseAccount": "Pause or close my account",
   "checkALinkIsGenuineBefore": "Check a link is genuine before you pay",
   "verifyACleerLink": "Verify a Cleer link",
   "keepReleasedFundsInCleerFor": "Keep released money in Cleer for instant payments",
@@ -16018,5 +16018,10 @@
   "sellCameLink": "came from your link",
   "storeCheckedJustNow": "Checked just now",
   "bizAutoIntro": "Cleer runs these steps for you. Money still only moves when the buyer confirms.",
-  "bizAutoNever": "Autopilot never releases money, changes your bank or answers a dispute."
+  "bizAutoNever": "Autopilot never releases money, changes your bank or answers a dispute.",
+  "activityRowDeal": "Deal",
+  "activityRowAmount": "Amount",
+  "activityRowChecksBy": "Buyer checks by",
+  "stmtBought": "Bought",
+  "stmtSold": "Sold"
 }

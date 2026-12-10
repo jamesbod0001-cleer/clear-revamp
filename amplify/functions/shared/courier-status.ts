@@ -127,7 +127,7 @@ async function followReturn(client: any, s: any, update: CourierUpdate) {
   const name = courierName(s) ?? 'The courier';
   if (agreement.recipientId) await createActivityRecord(client, agreement.recipientId, 'DELIVERY', 'Parcel back with you',
     `${name} says the parcel is back with you. Check it, then send it again or agree a cancellation with the buyer. Cleer is handling the courier cost.`, agreement.id).catch(() => undefined);
-  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Parcel went back to the seller',
+  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Delivery failed. It went back to the seller',
     `${name} returned the parcel to the seller. Your money stays held. The seller can send it again, or you can agree to cancel.`, agreement.id).catch(() => undefined);
   const caseId = `courier-exception-${s.id}`;
   const old = (await client.models.ExceptionCase.get({ id: caseId })).data;
