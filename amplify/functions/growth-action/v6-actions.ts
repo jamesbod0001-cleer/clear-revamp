@@ -7,6 +7,7 @@ import { businessBooks, saveBusinessExpense } from '../shared/business-books';
 import { serviceDay, serviceMoney } from '../shared/service-desk';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { createActivityRecord } from '../shared/activity.utils';
+import { publicName } from '../shared/public-name';
 import { fail, isParticipant } from '../shared/auth.utils';
 import { withinRateLimit } from '../shared/rate-limit';
 import { RULES, gatewayFeeFor, itemAmountOf, deliveryFeeOf } from '../shared/rules';
@@ -74,22 +75,30 @@ export async function v6Action(client: any, me: any, sub: string, action: string
       // "Your trust score went down": open the score history, where the user can ask for a review.
       if (activity.entityId === 'trust:score') return { activity: { ...activity, isRead: true }, agreementId: null, trustScore: true };
       let agreementId: string | null = null;
+      let deal: Record<string, unknown> | null = null;
       if (activity.entityId) {
         const a = await client.models.Agreement.get({ id: activity.entityId });
         if (a.errors?.length) fail('LOOKUP_FAILED');
         if (a.data && isParticipant(a.data, sub)) {
           agreementId = a.data.id;
+          // Activity-Detail: the deal behind the alert. The other side is shown as first name and last initial only.
+          const otherId = a.data.senderId === sub ? a.data.recipientId : a.data.senderId;
+          const other = otherId ? (await client.models.User.get({ id: otherId }).catch(() => ({ data: null }))).data : null;
+          deal = {
+            shortCode: a.data.shortCode, title: a.data.description, amount: a.data.amount, status: a.data.status,
+            counterparty: publicName(other), checksUntil: a.data.status === 'READY_FOR_RELEASE' ? a.data.releaseEligibleAt ?? null : null,
+          };
           if (a.data.senderId === sub && activity.id === completionFollowupId(a.data.id, sub)) {
             const seller = await client.models.User.get({ id: a.data.recipientId });
             if (seller.errors?.length) fail('LOOKUP_FAILED');
             const name = [seller.data?.legalFirstName ?? seller.data?.firstName,
               seller.data?.legalLastName ?? seller.data?.lastName].filter(Boolean).join(' ');
-            return { activity: { ...activity, isRead: true }, agreementId, completionFollowup: true,
+            return { activity: { ...activity, isRead: true }, agreementId, deal, completionFollowup: true,
               counterpartyName: name === 'Pending Verification' ? null : name || null };
           }
         }
       }
-      return { activity: { ...activity, isRead: true }, agreementId };
+      return { activity: { ...activity, isRead: true }, agreementId, deal };
     }
     case 'registerDevice': {
       if (!/^[a-f0-9]{64}$/.test(p.installationId ?? '')) fail('INVALID_DEVICE');
@@ -338,3 +347,4 @@ async function savePreferences(client: any, me: any, sub: string, all: Record<st
   const result = await client.graphql({ query: `mutation SetNotifications($input: UpdateUserInput!, $condition: ModelUserConditionInput) { updateUser(input: $input, condition: $condition) { id } }`, variables: { input: { id: sub, notificationPreferences: JSON.stringify(all), notificationPreferencesVersion: (version ?? 0) + 1 }, condition } });
   if (result.errors?.length) fail('CHANGED', 'Your settings changed. Refresh and try again.');
 }
+

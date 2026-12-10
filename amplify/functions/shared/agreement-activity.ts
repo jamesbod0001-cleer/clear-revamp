@@ -113,7 +113,8 @@ export const ACCOUNT_ALERT_SCREENS: Record<string, string> = {
   'That account isn’t in your name': '/profile/payout_destination',
   'That account is already in use': '/profile/payout_destination',
   'Two-step sign-in turned off': '/profile/account_security',
-  'NIN check not approved': '/profile/verify_id',
+  'NIN check not approved': '/profile/verify_id', // older alerts
+  'We couldn’t verify your ID': '/profile/verify_id',
   'ID verification removed': '/profile/verify_id',
   'Business verification not approved': '/profile/verify_business',
   'Business verification removed': '/profile/verify_business',

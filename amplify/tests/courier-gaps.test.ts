@@ -81,7 +81,7 @@ test('a failed parcel is followed until the courier says it is back with the sel
   await applyCourierStatus(client, db.table('Shipment').get('s1'), 'fez', { providerRef: 'FZ1', status: 'FAILED', returned: true, occurredAt: new Date().toISOString() });
   assert.equal(db.rows('DeliveryEvent').filter((e: any) => e.type === 'RETURNED').length, 1);
   assert.equal(db.rows('Activity').filter((x: any) => x.heading === 'Parcel back with you').length, 1);
-  assert.equal(db.rows('Activity').filter((x: any) => x.heading === 'Parcel went back to the seller').length, 1);
+  assert.equal(db.rows('Activity').filter((x: any) => x.heading === 'Delivery failed. It went back to the seller').length, 1);
   assert.equal(deal().status, 'IN_PROGRESS', 'no release and no refund from this');
   await syncTrackedShipments(client, 'fez', { track: async () => { asked++; return null; } });
   assert.equal(asked, 1, 'once back, it is no longer asked about');

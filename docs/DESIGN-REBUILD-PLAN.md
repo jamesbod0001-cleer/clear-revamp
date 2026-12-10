@@ -405,7 +405,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Addr-GH | Address · Ghana | In code | `delivery/widgets/delivery_address_form.dart` |
 | Addr-DE | Address · Germany | In code | `delivery/widgets/delivery_address_form.dart` |
 | Abroad-4-Total | Abroad · the full price before you pay | In code | `abroad/abroad_screens.dart` (AbroadTotalScreen) |
-| Abroad-5-Proof | Abroad · packing proof | Partly in code | `abroad/abroad_screens.dart` |
+| Abroad-5-Proof | Abroad · packing proof | In code | `abroad/abroad_screens.dart` |
 | Abroad-6-Track | Abroad · tracking, both time zones | In code | `abroad/abroad_screens.dart` |
 | Out-DHL | DHL’s own tracking page (abroad) | In code | `abroad/abroad_screens.dart` |
 | Abroad-7-Customs | Abroad · held at customs | In code | `abroad/abroad_screens.dart` |
@@ -415,7 +415,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Trusted-Setup | Trusted person · set up | In code | `trusted/trusted_person_screens.dart` |
 | Trusted-Link | Trusted person · their link | In code | `trusted/trusted_person_screens.dart` |
 | Trusted-Report | Trusted person · report a problem | In code | `trusted/trusted_person_screens.dart` |
-| Trusted-Done | Trusted person · what the buyer sees | Partly in code | `trusted/trusted_person_screens.dart` |
+| Trusted-Done | Trusted person · what the buyer sees | In code | `trusted/trusted_person_screens.dart` |
 
 ### 4 · Seller journey
 
@@ -458,7 +458,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Guard-6-Paused | Guard · this code is paused | In code | `payment_links/pay_code/buyer_guard_screens.dart` |
 | Guard-7-Copied | Guard · someone copied your advert | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
 | Guard-8-Limits | Guard · limits by trust score | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
-| Del-Choice | Seller · how will you send it | Partly in code | `delivery/widgets/seller_delivery_choice.dart` |
+| Del-Choice | Seller · how will you send it | In code | `delivery/widgets/seller_delivery_choice.dart` |
 | Del-Shipped | Seller · send the item | In code | `delivery/widgets/mark_as_shipped_view.dart` |
 | Del-1-Share | How will you send it? (seller) | In code | `delivery/widgets/seller_delivery_choice.dart` |
 | Cash-1-Options | Cash flow · when do you get paid | In code | `get_paid/get_paid_screens.dart` (PaidWhenScreen) |
@@ -557,11 +557,11 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Deals-List | Deals | In code | `agreements/extensions/agreement_ui_extensions.dart` |
 | Deals-Completed | Deals · completed | In code | `agreements/agreements/widgets/agreements_screen.dart` |
 | Edge-Empty | No deals yet | In code | `agreements/create_agreement/widgets/create_agreement_screen.dart` |
-| Activity | Activity | Partly in code | — |
-| Alerts-Map | All alerts · what each one opens | Partly in code | `docs/ALERTS-MAP.md`, `amplify/functions/shared/takeover-lock.ts` |
-| Activity-Detail | Activity detail | Partly in code | — |
-| Deal-Chat | Deal chat | Partly in code | `chat/widgets/agreement_chat_screen.dart` |
-| Statements-List | Statements and receipts | Partly in code | `statements/statement_screens.dart` |
+| Activity | Activity | In code | `home/activity_timeline/widgets/activity_timeline_screen.dart` |
+| Alerts-Map | All alerts · what each one opens | In code, two alerts wait on a carrier feed | `docs/ALERTS-MAP.md`, `amplify/functions/shared/takeover-lock.ts` |
+| Activity-Detail | Activity detail | In code | `home/activity_timeline/widgets/activity_details_screen.dart`, `growth-action/v6-actions.ts` (activityDetails) |
+| Deal-Chat | Deal chat | In code | `chat/widgets/agreement_chat_screen.dart` |
+| Statements-List | Statements and receipts | In code | `statements/statement_screens.dart` |
 | Profile | Profile | In code | `profile/profile/widgets/profile_screen.dart` |
 | Guarantee | Cleer guarantee | In code | `trust/trust_more_screens.dart` |
 | Big-Deal | Big deal protection | In code | `trust/trust_more_screens.dart` |
@@ -572,8 +572,8 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Referrals | Refer & earn | In code | `referrals/widgets/referrals_screen.dart` |
 | Wallet | Wallet (coming soon) | In code | `wallet/widgets/wallet_screen.dart` |
 | Notifications | Notifications | In code | `profile/manage_notifications/widgets/manage_notifications_screen.dart` |
-| Edge-Language | Language and read aloud | Partly in code | `profile/language_settings_screen.dart` |
-| Data-Privacy | Data and privacy | Partly in code | — |
+| Edge-Language | Language and read aloud | In code | `profile/language_settings_screen.dart` |
+| Data-Privacy | Data and privacy | In code | `policies/policy_screens.dart` (PrivacyScreen) |
 | Legal-Terms | Terms of Service | In code (wording from counsel to come) | `ui/policies/policy_screens.dart` (LegalDocScreen), `cleer_core/data/policies.dart` (legalTexts) |
 | Legal-Privacy | Privacy Policy | In code (wording from counsel to come) | `ui/policies/policy_screens.dart` (LegalDocScreen), `cleer_core/data/policies.dart` (legalTexts) |
 | Support | Support chat (Ava) | In code | `support/widgets/support_chat_screen.dart` |
@@ -738,3 +738,19 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - **Back-2**: the buyer confirms the address and phone at checkout rather than "Same address and phone as last time". Cleer doesn't store a buyer's address for reuse; it is sealed per deal.
   - **Bring-2**: customer rows say how often they ordered. "Asked for a price in Nov" would need price questions kept per contact, which Cleer doesn't do.
   - The rest are sample names, dates and amounts.
+
+## Activity, records and the last edge pages, checked against the code (10 Dec 2026)
+
+- *Built here*:
+  - **Activity-Detail**: an alert about a deal now shows when it happened and which deal, then rows for the deal (#code · the other side as first name and last initial), the amount and "Buyer checks by" while the check is running. The button reads "Open the deal".
+  - **Statements-List**: Bought / Sold / All filter, and the totals read "You paid" and "Paid to you".
+  - **Data-Privacy**: "Get a copy of my data" and "Pause or close my account".
+  - **Alerts-Map**: seven alerts now carry the board's words (`docs/ALERTS-MAP.md`).
+- *Already built, now marked done*:
+  - Activity, Deal-Chat and Del-Choice (the buyer's delivery cap, "you cover the difference").
+  - Trusted-Done, Edge-Language and Abroad-5-Proof.
+- *Honest differences*:
+  - **Activity-Detail**: there is no "Proof" row. The deal page shows the proof itself.
+  - **Edge-Language**: the note says to tap Listen. "Hold the mic and ask Ava" is not on every screen.
+  - **Alerts-Map**: "Your parcel has left Nigeria" and "held at customs" still need a carrier tracking feed.
+  - **Abroad-5-Proof**: says "held safely" where the board says "held by Cleer".

@@ -29,7 +29,7 @@ export async function startInspection(client: any, agreement: any, actor: string
 
   const eligible = new Date(now.getTime() + windowMs).toISOString();
   if (!(await moveAgreement(client, agreement, 'READY_FOR_RELEASE', { releaseEligibleAt: eligible, inspectionWindowSec: Math.round(windowMs / 1000), remindersSent: [] }, actor))) return { windowMs, releaseEligibleAt: null }; // a dispute beats proof of delivery
-  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Item delivered · check it now',
+  if (agreement.senderId) await createActivityRecord(client, agreement.senderId, 'DELIVERY', 'Your parcel has arrived · check it, then release the money',
     `You have ${humanWindow(windowMs)} to report a problem. After that the money is released to the seller and can’t be reversed.`, agreement.id);
   return { windowMs, releaseEligibleAt: eligible };
 }
