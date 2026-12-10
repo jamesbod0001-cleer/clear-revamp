@@ -15562,5 +15562,92 @@
         "type": "String"
       }
     }
-  }
+  },
+  "doorTitle": "Released at the door",
+  "doorCodeLine": "{buyer} checked it and gave their code at {time}.",
+  "@doorCodeLine": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "doorHeld": "{amount} is held for the {hours}-hour check, then sent to your bank at {time}.",
+  "@doorHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "doorSent": "{amount} is on its way to your bank.",
+  "@doorSent": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "doorStepCode": "{time} · code accepted",
+  "@doorStepCode": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "doorStepCodeSub": "{buyer} opened and checked it at the handover.",
+  "@doorStepCodeSub": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "doorStepPayout": "{time} · payout sent",
+  "@doorStepPayout": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "doorStepPayoutSub": "Banks usually pay it in within minutes.",
+  "doorStepUntil": "Until {time}",
+  "@doorStepUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "doorStepUntilSub": "{buyer} can still report a problem. Hidden faults are covered by this window, so the money waits until it ends.",
+  "@doorStepUntilSub": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "doorBuyerLine": "You checked it and released {amount}. You can still report a problem until {time}.",
+  "@doorBuyerLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "doorViewReceipt": "View receipt"
 }

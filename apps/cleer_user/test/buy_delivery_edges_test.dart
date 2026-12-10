@@ -2,6 +2,7 @@ import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_buy.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show AgreementDelivery, DeliveryState, agreementDeliveryProvider;
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart';
@@ -24,6 +25,13 @@ class _GuestOn extends GuestMode {
 class _Me extends UserProfile {
   @override
   User build() => SampleData.guestUser;
+}
+
+class _Delivery extends AgreementDelivery {
+  _Delivery(this.value);
+  final DeliveryState value;
+  @override
+  Future<DeliveryState> build(String agreementId) async => value;
 }
 
 StatusHistory _step(String to, String by, DateTime at) =>
@@ -245,4 +253,46 @@ void main() {
 class _GuestOff extends GuestMode {
   @override
   bool build() => false;
+
+  group('Cash-2-Door: released at the door, as the seller sees it', () {
+    final codeAt = DateTime(2026, 12, 12, 9, 53);
+    final due = codeAt.add(CleerRules.releaseCoolOff);
+    final deal = SampleBuy.underpaidDeal.copyWith(status: AgreementStatus.processingRelease, releaseEligibleAt: due);
+    Shipment shipment(DeliveryMethod m) => Shipment(id: 's1', agreementId: deal.id!, method: m, status: ShipmentStatus.delivered, deliveredAt: codeAt);
+    Future<void> open(WidgetTester tester, Agreement a, Shipment s, DateTime now) => pumpScreen(tester, Scaffold(body: SingleChildScrollView(child: DoorReleaseCard(agreement: a, now: now))),
+        size: const Size(390, 1000), overrides: [agreementDeliveryProvider(deal.id!).overrideWith(() => _Delivery(DeliveryState(shipment: s)))]);
+
+    testWidgets('the money is held for the check, then paid; the buyer can report until shortly before', (tester) async {
+      await open(tester, deal, shipment(DeliveryMethod.meetup), codeAt.add(const Duration(minutes: 1)));
+      await settle(tester);
+      final (buyer, _) = dealFirstNames(deal);
+      String t(DateTime d) => TimeOfDay.fromDateTime(d).format(tester.element(find.byType(DoorReleaseCard)));
+      final amount = naira(deal.breakdown.sellerReceives);
+      expect(find.text(tr.doorTitle), findsOneWidget);
+      expect(find.text(tr.doorCodeLine(buyer, t(codeAt))), findsOneWidget);
+      expect(find.text(tr.doorHeld(amount, CleerRules.releaseCoolOff.inHours, t(due))), findsOneWidget);
+      expect(find.text(tr.doorStepUntil(t(due.subtract(CleerRules.releaseReportCutoff)))), findsOneWidget, reason: 'the report window ends before the payout');
+      expect(find.textContaining(tr.doorBuyerLine(amount, t(due.subtract(CleerRules.releaseReportCutoff)))), findsOneWidget);
+      await snap(tester, 'door-release');
+    });
+
+    testWidgets('once paid it says the money is on its way, with no report window', (tester) async {
+      await open(tester, deal.copyWith(status: AgreementStatus.released), shipment(DeliveryMethod.rider), due.add(const Duration(minutes: 5)));
+      await settle(tester);
+      expect(find.text(tr.doorSent(naira(deal.breakdown.sellerReceives))), findsOneWidget);
+      expect(find.textContaining('can still report'), findsNothing);
+    });
+
+    testWidgets('not shown for a courier delivery, which has no handover code', (tester) async {
+      await open(tester, deal, shipment(DeliveryMethod.courier), codeAt);
+      await settle(tester);
+      expect(find.byKey(const Key('door-release')), findsNothing);
+    });
+
+    testWidgets('not shown before the money is released', (tester) async {
+      await open(tester, deal.copyWith(status: AgreementStatus.readyForRelease), shipment(DeliveryMethod.meetup), codeAt);
+      await settle(tester);
+      expect(find.byKey(const Key('door-release')), findsNothing);
+    });
+  });
 }
