@@ -190,7 +190,7 @@ export class WhatsAppAssistant {
     // The invite says "Cleer holds your payment", so it only goes to a customer who pays: a buyer's deal is shared by them.
     if (!this.d.invite || created.role === 'buyer') return this.d.invite ? [{ text: inviteLine('none', who, false).replace(' We couldn’t send it to them.', '') }] : [];
     const channel = await this.d.invite(userId, created, created.phone, item).catch(() => 'none' as const);
-    return [{ text: inviteLine(channel, who, created.role !== 'buyer') }];
+    return [{ text: inviteLine(channel, who, true) }];
   }
 
   /**
