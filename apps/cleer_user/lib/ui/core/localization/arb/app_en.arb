@@ -11229,7 +11229,7 @@
   "sellPaidTitle": "Getting paid",
   "sellPayoutAmount": "Amount",
   "sellPayoutAskedRecently": "You asked us to try again recently. You can try again in a few hours.",
-  "sellPayoutBody": "We tried to send {amount} to {bank} ••{last4}. The money is still held safely for you.",
+  "sellPayoutBody": "{bank} ••••{last4} rejected the transfer of {amount}. Your money is held safely by Cleer. It has not gone back to the buyer.",
   "@sellPayoutBody": {
     "placeholders": {
       "bank": {
@@ -11251,10 +11251,10 @@
       }
     }
   },
-  "sellPayoutHeading": "Your bank didn’t accept the payout",
-  "sellPayoutNextTry": "Next try",
+  "sellPayoutHeading": "We couldn’t pay your bank",
+  "sellPayoutNextTry": "We’ll try again",
   "sellPayoutNotFailed": "This payout is on its way. Nothing needs you.",
-  "sellPayoutOwnName": "Payouts only go to accounts in your name, {name}",
+  "sellPayoutOwnName": "Payouts only go to an account in your verified name: {name}.",
   "@sellPayoutOwnName": {
     "placeholders": {
       "name": {
@@ -11262,7 +11262,7 @@
       }
     }
   },
-  "sellPayoutReason": "Reason",
+  "sellPayoutReason": "Reason from the bank",
   "sellPayoutRetryAt": "We’ll try again {when}",
   "@sellPayoutRetryAt": {
     "placeholders": {
@@ -11273,8 +11273,8 @@
   },
   "sellPayoutRetrying": "Trying the payout again",
   "sellPayoutTitle": "Payout failed",
-  "sellPayoutTryAgain": "Try again",
-  "sellPayoutTrying": "We’ll keep trying automatically. You can also move it to another account.",
+  "sellPayoutTryAgain": "Try this account again",
+  "sellPayoutTrying": "Trying again…",
   "sellPayoutWaitingForYou": "Waiting for you",
   "sellPayoutYourBank": "your bank",
   "sellPaidHubSub": "When and how money reaches you",
@@ -15804,5 +15804,81 @@
   "legalPrivacy4": "4. How long we keep it",
   "legalPrivacy5": "5. Your choices",
   "legalPrivacy6": "6. How to contact us",
-  "activityOpenDevices": "See your devices"
+  "activityOpenDevices": "See your devices",
+  "sellPayoutAutoAt": "Automatically, {when}",
+  "@sellPayoutAutoAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "sellPayoutUseAnotherBank": "Use another bank account",
+  "buyLineCancelAskedOfMe": "{amount} stays held by Cleer until you reply or Cleer decides.",
+  "@buyLineCancelAskedOfMe": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineCancelAskedByMe": "{amount} stays held by Cleer until {name} replies or Cleer decides.",
+  "@buyLineCancelAskedByMe": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesCancelAskedByThem": "You asked to cancel. Waiting for a reply ({hours}h left). If they don’t answer, Cleer will decide.",
+  "@buySeesCancelAskedByThem": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "buySeesCancelAskedOfThem": "They want to cancel. Reply by {when} or it goes to Cleer to decide.",
+  "@buySeesCancelAskedOfThem": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineCancelCheckBuyer": "{amount} is still held by Cleer. It returns to you once the check passes.",
+  "@buyLineCancelCheckBuyer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyLineCancelCheckSeller": "{amount} is still held by Cleer. It goes back to {name} once the check passes.",
+  "@buyLineCancelCheckSeller": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "buySeesSameNothingToDo": "{name} sees the same message. Neither of you needs to do anything.",
+  "@buySeesSameNothingToDo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "buyFakeAlertReport": "Report a fake alert",
+  "buyFakeAlertReported": "Reported. A person at Cleer will look at it. Keep the item until this deal shows “Paid · held safely”.",
+  "buySilentProofDoor": "Proof: the buyer’s code was accepted at the door",
+  "buySilentProofMeetup": "Proof: the buyer’s code was accepted at the handover",
+  "buySilentProofCourier": "Proof: the courier’s delivery record"
 }

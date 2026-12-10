@@ -357,7 +357,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Path-Abroad | Delivery · shipped abroad | In code | `delivery/widgets/delivery_screen.dart` |
 | Edge-Del-See-First | Want to see it before paying | In code | `payment_problems/pay_help_screens.dart` |
 | Path-Failed | Delivery · failed, going back | Partly in code | `delivery/widgets/delivery_screen.dart` |
-| Edge-Del-Lost | Courier lost the parcel | Partly in code | `delivery/widgets/delivery_edge_screens.dart` |
+| Edge-Del-Lost | Courier lost the parcel | In code | `delivery/widgets/delivery_edge_screens.dart` |
 | Both-4-Buyer | 4 · Check and release (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Both-4-Seller | 4 · Waiting for the check (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Del-3-Release | Release money | In code | `agreements/agreement_details/widgets/release_funds_bottom_sheet.dart` |
@@ -366,23 +366,23 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Both-5-Buyer | 5 · Released (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Both-5-Seller | 5 · Paid out (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Statements | Receipt | In code | `statements/statement_screens.dart` |
-| Edge-Del-Silent | Buyer hasn’t confirmed | Partly in code | `delivery/widgets/delivery_edge_screens.dart` |
+| Edge-Del-Silent | Buyer hasn’t confirmed | In code | `delivery/widgets/delivery_edge_screens.dart` (SilentBuyerCard) |
 | Edge-Del-Late | Problem reported late | In code | `delivery/widgets/delivery_edge_screens.dart` |
 | Deal-Cancel | Ask to cancel | In code | `cancel/cancel_widgets.dart` |
-| Edge-Cancel-Asked | They want to cancel (seller) | Partly in code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
-| Edge-Cancel-Check | Cancellation being checked | Partly in code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
+| Edge-Cancel-Asked | They want to cancel (seller) | In code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
+| Edge-Cancel-Check | Cancellation being checked | In code | `agreements/agreement_details/widgets/deal_money_strip.dart` |
 | Edge-Refund | Refund on its way | In code | `statements/statement_screens.dart` |
 | Edge-Del-Return | Refund needs the item back | In code | `disputes/widgets/dispute_money_card.dart` |
 | Dispute-1-Raise | Raise Dispute | In code | `disputes/widgets/dispute_screen.dart` |
-| Dispute-2-Review | Dispute in review | Partly in code | `disputes/widgets/dispute_screen.dart` |
+| Dispute-2-Review | Dispute in review | In code | `disputes/widgets/dispute_screen.dart` |
 | Edge-Dispute-Decided | Dispute decided (split) | In code | `disputes/widgets/dispute_money_card.dart` |
 | Complaint | Make a complaint | In code | `trust/complaint_screen.dart` |
 | Verify-Link | Scam Shield | In code | `security/verify_link/verify_link_screen.dart` |
 | Scam-Check | Scam Shield results | In code | `security/verify_link/verify_link_screen.dart` |
-| Scam-Fake-Staff | Scam · fake Cleer staff | Partly in code | `chat/widgets/agreement_chat_screen.dart` |
+| Scam-Fake-Staff | Scam · fake Cleer staff | In code | `chat/widgets/agreement_chat_screen.dart` |
 | Scam-Link | Scam · suspicious link in chat | In code | `chat/widgets/chat_link_guard.dart` |
-| Scam-Off-Platform | Scam · asked to pay outside Cleer | Partly in code | `chat/widgets/agreement_chat_screen.dart` |
-| Scam-Fake-Alert | Scam · fake payment alert | Partly in code | `payment_problems/payment_problem_screens.dart` |
+| Scam-Off-Platform | Scam · asked to pay outside Cleer | In code | `chat/widgets/agreement_chat_screen.dart` |
+| Scam-Fake-Alert | Scam · fake payment alert | In code | `payment_problems/payment_problem_screens.dart` (FakeAlertWarning) |
 | Back-2-Reorder | Come back · order again in one tap | Partly in code | `storefront/reorder/reorder_screen.dart` |
 | Back-3-Reminders | Come back · reminders that are useful | Partly in code | `home/reminders/reminders_screen.dart` |
 | Back-4-Notifications | Come back · notification wording | Partly in code | `amplify/functions/shared/notification-copy.ts` |
@@ -451,20 +451,20 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | PayBtn-7-Rest | Pay via Cleer · paid, Cleer does the rest | In code (switched off) | `payment_links/guest/guest_checkout_screens.dart` |
 | PayBtn-8-Seller | Pay via Cleer · the seller’s side | Partly in code | — |
 | Guard-1-Create | Guard · turning on a pay code | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
-| Guard-2-Proof | Guard · live proof photo | Partly in code | `payment_links/pay_code/pay_code_guard_screens.dart` |
+| Guard-2-Proof | Guard · live proof photo | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
 | Guard-3-Review | Guard · being checked | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
-| Guard-4-Buyer | Guard · who you are paying | Partly in code | `payment_links/pay_code/buyer_guard_screens.dart` |
-| Guard-5-Stop | Guard · names don’t match | Partly in code | `payment_links/pay_code/buyer_guard_screens.dart` |
-| Guard-6-Paused | Guard · this code is paused | Partly in code | `payment_links/pay_code/buyer_guard_screens.dart` |
+| Guard-4-Buyer | Guard · who you are paying | In code | `payment_links/pay_code/buyer_guard_screens.dart` |
+| Guard-5-Stop | Guard · names don’t match | In code | `payment_links/pay_code/buyer_guard_screens.dart` |
+| Guard-6-Paused | Guard · this code is paused | In code | `payment_links/pay_code/buyer_guard_screens.dart` |
 | Guard-7-Copied | Guard · someone copied your advert | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
-| Guard-8-Limits | Guard · limits by trust score | Partly in code | `payment_links/pay_code/pay_code_guard_screens.dart` |
+| Guard-8-Limits | Guard · limits by trust score | In code | `payment_links/pay_code/pay_code_guard_screens.dart` |
 | Del-Choice | Seller · how will you send it | Partly in code | `delivery/widgets/seller_delivery_choice.dart` |
 | Del-Shipped | Seller · send the item | In code | `delivery/widgets/mark_as_shipped_view.dart` |
 | Del-1-Share | How will you send it? (seller) | In code | `delivery/widgets/seller_delivery_choice.dart` |
 | Cash-1-Options | Cash flow · when do you get paid | Partly in code | `get_paid/get_paid_screens.dart` |
 | Cash-3-Early | Cash flow · early payout for trusted sellers | Partly in code | `get_paid/get_paid_screens.dart` |
 | Cash-4-Coming | Cash flow · money coming to you | Partly in code | `get_paid/get_paid_screens.dart` |
-| Edge-Payout-Failed | Payout failed | Partly in code | `amplify/functions/shared/seller-cash.ts` |
+| Edge-Payout-Failed | Payout failed | In code | `get_paid/get_paid_screens.dart` (PayoutFailedScreen) |
 | Fees-Deadlines | Fees and deadlines | Partly in code | — |
 | Fee-1-Plan | Fees · a simple plan (proposal) | Partly in code | `fees/fee_plan_screen.dart` |
 | Fee-3-Levels | Fees · levels, faster releases and cashback (proposal) | Partly in code | — |
@@ -597,3 +597,18 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Admin-Overview | Staff console · Overview | Partly in code | — |
 | Guard-9-Staff | Guard · staff review of pay codes | Partly in code | `apps/cleer_admin/lib/ui/pages/pay_codes_page.dart` |
 
+## Money and safety boards, checked against the code (10 Dec 2026)
+
+Each board's sentences were compared with the app (scripts/design-audit.py), and the gaps fixed or explained.
+
+- *Fixed*:
+  - **Edge-Payout-Failed** now uses the board's words: "We couldn’t pay your bank", "{bank} ••••7730 rejected the transfer… It has not gone back to the buyer", "Reason from the bank", "We’ll try again · Automatically, {time}", "Payouts only go to an account in your verified name", "Use another bank account", "Try this account again".
+  - **Edge-Cancel-Asked / Edge-Cancel-Check**: the money strip says the money stays held while a cancel waits ("until you reply or Cleer decides"; "it returns to you once the check passes"), and what the other person sees (`dealMoneyCopy(cancel:)`).
+  - **Scam-Fake-Alert**: "Report a fake alert" sends the buyer to staff once (`FAKE_ALERT`, seller of an unpaid deal only).
+  - **Edge-Del-Silent**: the deadline line names the proof ("the buyer’s code was accepted at the door", "the courier’s delivery record").
+- *Kept different, on purpose*:
+  - **Scam-Fake-Alert** "Remind the buyer to pay" is the waiting card's "Send reminder" on the same page, so it isn't repeated.
+  - **Edge-Del-Lost** says the buyer is refunded minus the payment fee, not "in full": the 2% gateway fee isn't refunded on any cancelled paid deal (Fees policy).
+  - **Guard-6-Paused** says "We’ll let you know" where the board says "We’ll text you": the result comes as an alert in Cleer.
+  - **Guard-2-Proof** has no "Code in frame ✓": Cleer doesn't read the code in the photo, so it can't claim it.
+- *Left out because they are samples, not product text*: the sample chat messages on Scam-Fake-Staff and Scam-Off-Platform, the sample dispute on Dispute-2-Review, "[your domain]" links and "Lagos phone hub" on Guard-4 and Guard-5, and Guard-8's note to the risk team.

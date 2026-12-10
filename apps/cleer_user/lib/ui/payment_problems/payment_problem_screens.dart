@@ -1,4 +1,6 @@
 import 'package:cleer/domain/policies/payment_issue.dart';
+import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer_api/cleer_api.dart' show kycRepositoryProvider;
 import 'package:cleer/domain/providers/payment/payment_issue_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
@@ -451,12 +453,24 @@ class DebitedLink extends StatelessWidget {
 }
 
 /// Scam-Fake-Alert: for the seller while the deal isn't paid. A bank alert or screenshot proves nothing; only the deal
-/// showing the money held does.
-class FakeAlertWarning extends StatelessWidget {
-  const FakeAlertWarning({super.key});
+/// showing the money held does. With [agreementId], "Report a fake alert" puts the buyer in front of staff (once).
+/// The board's "Remind the buyer to pay" is the waiting card's reminder on the same page, so it isn't repeated here.
+class FakeAlertWarning extends HookConsumerWidget {
+  const FakeAlertWarning({super.key, this.agreementId});
+  final String? agreementId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reported = useState(false), busy = useState(false);
+    Future<void> report() async {
+      if (busy.value || agreementId == null) return;
+      busy.value = true;
+      final r = await ref.read(kycRepositoryProvider).accountAction('reportChat', {'agreementId': agreementId, 'reason': 'FAKE_ALERT'});
+      if (!context.mounted) return;
+      busy.value = false;
+      r.fold((_) => reported.value = true, (e) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e)))));
+    }
+
     Widget row(IconData icon, Color color, String label, String text) => Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -478,6 +492,19 @@ class FakeAlertWarning extends StatelessWidget {
         Text(tr.buyFakeAlertBody, style: context.typo.bodySmall.copyWith(height: 1.4, color: AppColors.grey800)),
         row(PhosphorIconsFill.xCircle, AppColors.error, tr.buyFakeAlertNotProof, tr.buyFakeAlertNotProofBody),
         row(PhosphorIconsFill.checkCircle, AppColors.green700, tr.buyFakeAlertProof, tr.buyFakeAlertProofBody),
+        if (agreementId != null) ...[
+          const Gap(8),
+          if (reported.value)
+            Text(tr.buyFakeAlertReported, key: const Key('fake-alert-reported'), style: context.typo.bodySmall.copyWith(height: 1.4, color: AppColors.green700))
+          else
+            TextButton.icon(
+              key: const Key('fake-alert-report'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.error, padding: EdgeInsets.zero),
+              onPressed: busy.value || ref.watch(guestModeProvider) ? null : report,
+              icon: const PhosphorIcon(PhosphorIconsBold.flag, size: 16),
+              label: Text(tr.buyFakeAlertReport),
+            ),
+        ],
       ]),
     );
   }

@@ -5,13 +5,15 @@ import { fail } from './auth.utils';
  * case in front of staff with the deal and the reason; it moves no money and changes nothing on the deal. One case
  * per deal, person reporting and reason: reporting twice does not add a second.
  */
-export const REPORT_REASONS = ['FAKE_STAFF', 'PAY_DIRECT', 'ACCOUNT_NUMBER'] as const;
+export const REPORT_REASONS = ['FAKE_STAFF', 'PAY_DIRECT', 'ACCOUNT_NUMBER', 'FAKE_ALERT'] as const;
 export type ReportReason = typeof REPORT_REASONS[number];
 
 const SUMMARY: Record<ReportReason, string> = {
   FAKE_STAFF: 'Reported in a deal chat: said they were Cleer staff',
   PAY_DIRECT: 'Reported in a deal chat: asked to be paid outside Cleer',
   ACCOUNT_NUMBER: 'Reported in a deal chat: shared bank details to be paid outside Cleer',
+  // Scam-Fake-Alert "Report a fake alert": the seller of a deal that isn't paid was shown a bank alert or screenshot.
+  FAKE_ALERT: 'Reported by the seller: showed a bank alert or screenshot as payment, but the deal is not paid',
 };
 
 export async function reportChatPerson(client: any, sub: string, p: { agreementId?: unknown; reason?: unknown }) {
@@ -21,6 +23,8 @@ export async function reportChatPerson(client: any, sub: string, p: { agreementI
   if (errors?.length) fail('LOOKUP_FAILED');
   const people: string[] = a?.participants ?? [];
   if (!a || !people.includes(sub)) fail('NOT_FOUND');
+  // Only the seller can say they were shown a fake alert, and only while Cleer holds nothing for the deal.
+  if (reason === 'FAKE_ALERT' && (a.recipientId !== sub || !['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(a.status))) fail('INVALID_REPORT');
   const reported = [a.senderId, a.recipientId].find((id: string | null) => id && id !== sub);
   if (!reported) fail('NOT_FOUND');
   const id = `REPORT-${a.id}-${sub}-${reason}`;

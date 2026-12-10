@@ -64,6 +64,30 @@ void main() {
       expect(dealMoneyCopy(_deal(AgreementStatus.cancelled), isBuyer: true).line, tr.buyLineEndedUnpaid);
     });
 
+    testWidgets('Edge-Cancel-Asked and Edge-Cancel-Check: the money stays held while a cancel waits', (tester) async {
+      await pumpScreen(tester, const SizedBox());
+      final now = DateTime(2026, 12, 8, 20, 15), by = DateTime(2026, 12, 9, 14, 15); // 18 hours to reply
+      // The seller was asked: the money stays held until they reply or Cleer decides; the buyer sees the hours left.
+      final asked = dealMoneyCopy(_deal(AgreementStatus.funded), isBuyer: false, now: now, cancel: (status: 'PENDING', byMe: false, respondBy: by));
+      expect(asked.at, MoneyAt.cleer);
+      expect(asked.line, tr.buyLineCancelAskedOfMe(naira(450000)));
+      expect(asked.mirror, tr.buyMirror('Guest', tr.buySeesCancelAskedByThem(18)));
+      // The buyer who asked: held until the seller replies; the seller sees when to reply by.
+      final mine = dealMoneyCopy(_deal(AgreementStatus.funded), isBuyer: true, now: now, cancel: (status: 'PENDING', byMe: true, respondBy: by));
+      expect(mine.line, tr.buyLineCancelAskedByMe(naira(450000), 'Adaeze'));
+      expect(mine.mirror, contains('Wed 9 Dec, 2:15 PM'));
+      // Both agreed and Cleer is checking: it goes back to the buyer once the check passes; nobody has to act.
+      final check = dealMoneyCopy(_deal(AgreementStatus.inProgress), isBuyer: true, cancel: (status: 'REVIEW', byMe: true, respondBy: null));
+      expect(check.line, tr.buyLineCancelCheckBuyer(naira(450000)));
+      expect(check.mirror, tr.buySeesSameNothingToDo('Adaeze'));
+      expect(dealMoneyCopy(_deal(AgreementStatus.inProgress), isBuyer: false, cancel: (status: 'REVIEW', byMe: false, respondBy: null)).line,
+          tr.buyLineCancelCheckSeller(naira(450000), 'Guest'));
+      // A declined or withdrawn request, or one on an unpaid deal, leaves the usual line.
+      expect(dealMoneyCopy(_deal(AgreementStatus.funded), isBuyer: false, cancel: (status: 'DECLINED', byMe: false, respondBy: null)).line,
+          tr.buyLineHeldSeller(naira(450000), 'Guest'));
+      expect(dealMoneyCopy(_deal(AgreementStatus.awaitingFunding), isBuyer: true, cancel: (status: 'PENDING', byMe: true, respondBy: by)).at, MoneyAt.buyer);
+    });
+
     testWidgets('the strip names the viewer as "you"', (tester) async {
       await pumpScreen(tester, MoneyStrip(at: MoneyAt.cleer, line: 'held line', buyerName: 'Tunde', sellerName: 'Adaeze', isBuyer: true));
       expect(find.text(tr.buyMoneyTitle), findsOneWidget);

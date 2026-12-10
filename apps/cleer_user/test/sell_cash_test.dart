@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
 import 'package:cleer/ui/get_paid/get_paid_screens.dart';
@@ -56,10 +57,16 @@ void main() {
     await pumpScreen(tester, const PayoutFailedScreen(agreementId: 'guest-deal'), size: _tall, overrides: _guest);
     expect(find.byKey(const Key('payout-failed')), findsOneWidget);
     expect(find.text('Account restricted'), findsOneWidget);
-    expect(find.textContaining('Zenith Bank ••7730'), findsOneWidget);
-    expect(find.textContaining('TUNDE ADEYEMI'), findsOneWidget);
-    expect(find.text('Use another account'), findsOneWidget);
-    expect(find.textContaining('We’ll try again'), findsOneWidget);
+    // The board's words: who refused it, that the money is still held and hasn't gone back to the buyer.
+    expect(find.text('We couldn’t pay your bank'), findsOneWidget);
+    expect(find.textContaining('Zenith Bank ••••7730 rejected the transfer of'), findsOneWidget);
+    expect(find.textContaining('It has not gone back to the buyer.'), findsOneWidget);
+    expect(find.text('Reason from the bank'), findsOneWidget);
+    expect(find.text('Payouts only go to an account in your verified name: TUNDE ADEYEMI.'), findsOneWidget);
+    expect(find.text('Use another bank account'), findsOneWidget);
+    expect(find.text('Try this account again'), findsOneWidget);
+    expect(find.text('We’ll try again'), findsOneWidget);
+    expect(find.textContaining('Automatically, ').evaluate().isNotEmpty || find.text(tr.sellPayoutWaitingForYou).evaluate().isNotEmpty, isTrue);
   });
 
   testWidgets('the payout banner shows on a deal page and opens the full screen', (tester) async {

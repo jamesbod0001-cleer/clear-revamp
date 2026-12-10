@@ -91,8 +91,20 @@ DateTime? recentAutoRelease(List<StatusHistory> history, DateTime now) {
 /// seller need not chase them, counts down to when the money is paid on its own, and shows what the buyer is told.
 /// The board's proof line and "we remind them twice" are left out: this card does not know either.
 class SilentBuyerCard extends StatelessWidget {
-  const SilentBuyerCard({super.key, required this.agreement, this.now});
+  const SilentBuyerCard({super.key, required this.agreement, this.now, this.shipment});
   final Agreement agreement;
+
+  /// The delivery, when known: the line under the deadline names what proves it arrived (the board's "proof: buyer's
+  /// code accepted at the door"). Without it, or for a kind with no proof of its own, only the time shows.
+  final Shipment? shipment;
+
+  /// What proves the delivery for [s], or null.
+  static String? proofText(Shipment? s) => switch (s?.kind) {
+        DeliveryKind.rider => tr.buySilentProofDoor,
+        DeliveryKind.meetup => tr.buySilentProofMeetup,
+        DeliveryKind.courierBooked => tr.buySilentProofCourier,
+        _ => null,
+      };
 
   /// The time now. Tests pass their own.
   final DateTime? now;
@@ -124,7 +136,7 @@ class SilentBuyerCard extends StatelessWidget {
           Text(leftText(at.difference(n)), key: const Key('silent-buyer-left'), style: context.typo.titleSmall.copyWith(fontWeight: FontWeight.w700, color: AppColors.grey1000)),
         ]),
         const Gap(2),
-        Text(when, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+        Text([when, ?proofText(shipment)].join(' · '), key: const Key('silent-buyer-when'), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
         const Gap(10),
         MirrorBox(tr.buyMirror(buyer, tr.buySilentMirror(seller, when))),
       ]),
