@@ -2,6 +2,7 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
 import 'package:cleer/ui/get_paid/get_paid_screens.dart';
+import 'package:cleer/ui/service/service_deposit_screens.dart' show DepKindScreen;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'screenshots/harness.dart';
@@ -21,17 +22,20 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 }
 
 void main() {
-  testWidgets('Cash-1 lets a seller pick how they are paid and says which ways are not open yet', (tester) async {
+  testWidgets('Cash-1: every way of being paid is open, says how it works, and starts where that deal starts', (tester) async {
     await pumpScreen(tester, const PaidWhenScreen(), size: _tall, overrides: _guest);
-    expect(find.text('When do you want to be paid?'), findsOneWidget);
-    expect(find.text('After the buyer checks it'), findsOneWidget);
-    expect(find.text('Not yet'), findsNWidgets(2));
-    expect(find.byKey(const Key('paid-not-yet')), findsNothing);
-    await _tap(tester, find.byKey(const Key('paid-atDoor')));
-    expect(find.byKey(const Key('paid-not-yet')), findsOneWidget);
-    await _tap(tester, find.byKey(const Key('paid-stages')));
-    expect(find.byKey(const Key('paid-not-yet')), findsNothing);
-    expect(find.text('Start a deal this way'), findsOneWidget);
+    expect(find.text('When do you get paid?'), findsOneWidget);
+    expect(find.text('Not yet'), findsNothing);
+    // At the door is not cash: the buyer pays first; their code at the handover releases it after Cleer's cool-off.
+    expect(find.textContaining('The buyer pays first, checks it in front of the rider and gives their code. You’re paid 2 hours after the handover.'), findsOneWidget);
+    for (final w in PaidWhen.values) {
+      await _tap(tester, find.byKey(Key('paid-${w.name}')));
+      expect(find.byKey(const Key('paid-not-yet')), findsNothing);
+      expect(find.text('Start a deal this way'), findsOneWidget);
+    }
+    await _tap(tester, find.byKey(const Key('paid-deposit')));
+    await _tap(tester, find.byKey(const Key('paid-primary')));
+    expect(find.byType(DepKindScreen), findsOneWidget, reason: 'Deposit first opens the order set-up');
   });
 
   testWidgets('Cash-3 shows the seller’s standing and the split of a deal', (tester) async {
@@ -81,6 +85,6 @@ void main() {
     final tile = find.text('Getting paid');
     expect(tile, findsOneWidget);
     await _tap(tester, tile);
-    expect(find.text('When do you want to be paid?'), findsOneWidget);
+    expect(find.text('When do you get paid?'), findsOneWidget);
   });
 }

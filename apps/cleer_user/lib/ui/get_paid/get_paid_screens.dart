@@ -16,6 +16,8 @@ import 'package:cleer_ui/themes/theme_utils.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/service/service_deposit_screens.dart' show DepKindScreen;
+import 'package:cleer/ui/service/service_staged_screens.dart' show SvcQuoteScreen;
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -28,18 +30,29 @@ String _pct(double share) => '${(share * 100).round()}%';
 
 enum PaidWhen { atDoor, afterCheck, deposit, stages }
 
-/// Cash-1-Options: the ways a seller can be paid. "After the buyer checks" and "In stages" are what deals do today;
-/// "At the door" and "Deposit first" need new deal terms on the server, so they are shown as not available yet.
+/// Cash-1-Options: the ways a seller can be paid, each opening where that kind of deal starts:
+/// - At the door: a deal delivered by a Cleer rider or in person; the buyer's code at the handover releases the money
+///   after Cleer's cool-off (DoorReleaseCard).
+/// - After the buyer checks: the standard deal.
+/// - Deposit first: the order set-up (Dep-1), where part is paid when the seller starts.
+/// - In stages: the staged quote (Svc-5), each part paid when it's approved.
 class PaidWhenScreen extends HookWidget {
   const PaidWhenScreen({super.key});
 
-  static bool available(PaidWhen w) => w == PaidWhen.afterCheck || w == PaidWhen.stages;
+  static bool available(PaidWhen w) => true;
+
+  /// Where each way starts.
+  static void start(BuildContext context, PaidWhen w) => switch (w) {
+        PaidWhen.atDoor || PaidWhen.afterCheck => CreateAgreementRoute(type: AgreementType.request).push(context),
+        PaidWhen.deposit => _push(context, const DepKindScreen()),
+        PaidWhen.stages => _push(context, const SvcQuoteScreen()),
+      };
 
   @override
   Widget build(BuildContext context) {
     final picked = useState(PaidWhen.afterCheck);
     final options = <(PaidWhen, IconData, String, String, String)>[
-      (PaidWhen.atDoor, PhosphorIconsDuotone.doorOpen, tr.sellPaidAtDoor, tr.sellPaidAtDoorSub, tr.sellPaidAtDoorTag),
+      (PaidWhen.atDoor, PhosphorIconsDuotone.doorOpen, tr.sellPaidAtDoor, tr.sellPaidAtDoorSub(CleerRules.releaseCoolOff.inHours), tr.sellPaidAtDoorTag),
       (PaidWhen.afterCheck, PhosphorIconsDuotone.package, tr.sellPaidAfterCheck, tr.sellPaidAfterCheckSub('${CleerRules.inspectionStandard.inHours}'), tr.sellPaidAfterCheckTag),
       (PaidWhen.deposit, PhosphorIconsDuotone.basket, tr.sellPaidDeposit, tr.sellPaidDepositSub, tr.sellPaidDepositTag),
       (PaidWhen.stages, PhosphorIconsDuotone.stairs, tr.sellPaidStages, tr.sellPaidStagesSub, tr.sellPaidStagesTag),
@@ -50,7 +63,7 @@ class PaidWhenScreen extends HookWidget {
       listenText: tr.sellPaidSub,
       primaryKey: const Key('paid-primary'),
       primaryLabel: ok ? tr.sellPaidStart : null,
-      onPrimary: ok ? () => CreateAgreementRoute(type: AgreementType.request).push(context) : null,
+      onPrimary: ok ? () => start(context, picked.value) : null,
       children: [
         FlowHeading(tr.sellPaidHeading, sub: tr.sellPaidSub),
         for (final (w, icon, title, sub, tag) in options) ...[

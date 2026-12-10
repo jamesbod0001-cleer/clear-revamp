@@ -11111,7 +11111,7 @@
   },
   "sellComingNext7": "Coming in the next 7 days",
   "sellComingNoDate": "When the buyer confirms",
-  "sellComingNote": "Amounts are what reaches you after fees. Dates move if a buyer raises a problem.",
+  "sellComingNote": "Amounts are what reaches you after fees. Dates can move if a buyer reports a problem. We message you the moment each one lands.",
   "sellComingStage": "{title} · {stage}",
   "@sellComingStage": {
     "placeholders": {
@@ -11123,7 +11123,7 @@
       }
     }
   },
-  "sellComingTitle": "Money coming",
+  "sellComingTitle": "Money coming to you",
   "sellComingToday": "Today · {date}",
   "@sellComingToday": {
     "placeholders": {
@@ -11212,20 +11212,20 @@
   },
   "sellPaidAfterCheckTag": "Most common",
   "sellPaidAtDoor": "At the door",
-  "sellPaidAtDoorSub": "The buyer pays the rider when the item arrives. Cleer holds it safely and pays you once it’s handed over.",
-  "sellPaidAtDoorTag": "For buyers who won’t pay first",
+  "sellPaidAtDoorSub": "The buyer pays first, checks it in front of the rider and gives their code. You’re paid {hours} hours after the handover.",
+  "sellPaidAtDoorTag": "Fastest · paid the same day",
   "sellPaidComingSub": "What will reach your bank, and when",
   "sellPaidDeposit": "Deposit first",
-  "sellPaidDepositSub": "Take part of the price now to secure the order. The rest is held safely until delivery.",
-  "sellPaidDepositTag": "For made-to-order items",
+  "sellPaidDepositSub": "Part is paid to you when you start, so you can buy what you need. The rest is held safely until you deliver.",
+  "sellPaidDepositTag": "For cakes, sewing, events",
   "sellPaidEarlySub": "Part of your money at pickup, if you qualify",
-  "sellPaidHeading": "When do you want to be paid?",
+  "sellPaidHeading": "When do you get paid?",
   "sellPaidNotYetNote": "This way of getting paid isn’t open yet. Use “After the buyer checks it” for now.",
   "sellPaidStages": "In stages",
-  "sellPaidStagesSub": "Split a big job into parts. Each part is paid when it’s done.",
-  "sellPaidStagesTag": "For services and big jobs",
+  "sellPaidStagesSub": "A job split into parts. Each part is paid when it’s approved.",
+  "sellPaidStagesTag": "For building, design, repairs",
   "sellPaidStart": "Start a deal this way",
-  "sellPaidSub": "Pick how a buyer’s money reaches you. Cleer holds it safely until the condition is met.",
+  "sellPaidSub": "Pick what suits this deal. The buyer sees it and agrees before paying.",
   "sellPaidTitle": "Getting paid",
   "sellPayoutAmount": "Amount",
   "sellPayoutAskedRecently": "You asked us to try again recently. You can try again in a few hours.",
@@ -15971,5 +15971,15 @@
         "type": "int"
       }
     }
-  }
+  },
+  "@sellPaidAtDoorSub": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "trustDlAbroad": "Buyer checks, shipped abroad",
+  "trustDlReportAfterRelease": "Report a problem after release",
+  "trustWhoPaysFeeNote": "The person who pays the fee is chosen when the deal is made: the buyer, the seller, or split 50/50."
 }

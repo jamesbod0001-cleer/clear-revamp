@@ -327,7 +327,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Edge-Limit-Mid | Deal goes over your limit | In code | `kyc/widgets/limit_mid_screen.dart` |
 | Pay-1-Confirm | Choose how to pay | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
 | Del-Address | Buyer · delivery address | In code | `delivery/widgets/delivery_address_form.dart` |
-| Fee-2-Checkout | Fees · shown at checkout (proposal) | Partly in code | `agreements/create_agreement/widgets/fee_breakdown_card.dart` |
+| Fee-2-Checkout | Fees · shown at checkout (proposal) | In code (proposal, switched off) | `agreements/create_agreement/widgets/fee_breakdown_card.dart` |
 | Pay-2-Transfer | Pay with bank transfer | In code | `payment_orchestrator/widgets/steps/pay_with_bank_transfer_step.dart` |
 | PayPath-Card | Payment · card | In code | `payment_orchestrator/widgets/payment_orchestrator_view.dart` |
 | Pay-Card-Page | Payment · secure card page | In code | `payment_orchestrator/widgets/steps/authorizing_web_view.dart` |
@@ -461,13 +461,13 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Del-Choice | Seller · how will you send it | Partly in code | `delivery/widgets/seller_delivery_choice.dart` |
 | Del-Shipped | Seller · send the item | In code | `delivery/widgets/mark_as_shipped_view.dart` |
 | Del-1-Share | How will you send it? (seller) | In code | `delivery/widgets/seller_delivery_choice.dart` |
-| Cash-1-Options | Cash flow · when do you get paid | Partly in code | `get_paid/get_paid_screens.dart` |
+| Cash-1-Options | Cash flow · when do you get paid | In code | `get_paid/get_paid_screens.dart` (PaidWhenScreen) |
 | Cash-3-Early | Cash flow · early payout for trusted sellers | Partly in code | `get_paid/get_paid_screens.dart` |
-| Cash-4-Coming | Cash flow · money coming to you | Partly in code | `get_paid/get_paid_screens.dart` |
+| Cash-4-Coming | Cash flow · money coming to you | In code | `get_paid/get_paid_screens.dart` (MoneyComingScreen) |
 | Edge-Payout-Failed | Payout failed | In code | `get_paid/get_paid_screens.dart` (PayoutFailedScreen) |
-| Fees-Deadlines | Fees and deadlines | Partly in code | — |
-| Fee-1-Plan | Fees · a simple plan (proposal) | Partly in code | `fees/fee_plan_screen.dart` |
-| Fee-3-Levels | Fees · levels, faster releases and cashback (proposal) | Partly in code | — |
+| Fees-Deadlines | Fees and deadlines | In code | `trust/trust_screens.dart` (FeesDeadlinesScreen) |
+| Fee-1-Plan | Fees · a simple plan (proposal) | In code (proposal, switched off) | `fees/fee_plan_screen.dart` |
+| Fee-3-Levels | Fees · levels, faster releases and cashback (proposal) | In code (proposal, switched off) | — |
 | Biz-Books | My books | Partly in code | `business/widgets/business_books_screen.dart` |
 | Biz-Expense | Record an expense | In code | `business/widgets/business_books_screen.dart` |
 | Biz-Stock | Stock | Partly in code | — |
@@ -689,3 +689,16 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - Termii documents no media shape. The parser reads the usual fields, and the webhook now logs `messageKeys`, which shows where Termii puts the file.
   - Media is fetched only from Meta's hosts, Termii's and S3. Any other host is refused and logged.
 - *Not built*: "🔊 Tap to hear this in Yorùbá" (spoken replies), and the board's "₦10,000 for materials is on its way" (a staged job's first payment, which the existing alerts already cover).
+
+## Fees and getting paid, checked against the code (10 Dec 2026)
+
+- *Built here*:
+  - **Cash-1**: all four ways of being paid are open and start where that deal starts.
+    - At the door and after the buyer checks: a new deal.
+    - Deposit first: the order set-up.
+    - In stages: the staged quote.
+    - "At the door" said "The buyer pays the rider when the item arrives", which is cash on delivery. Cleer doesn't do that. It now says the buyer pays first and their code at the handover releases the money 2 hours later, Cleer's cool-off.
+  - **Fees-Deadlines**: the abroad check time, the window to report a problem after a release, and who pays the fee.
+  - **Cash-4**: the board's title and note.
+- *Proposals, built and switched off*: Fee-1, Fee-2 and Fee-3 (`RULES.proposals`). Turning one on is the owner's pricing decision. Fee-1's numbers (free under ₦5,000, 1.5% capped at ₦5,000, free payouts) are the board's examples, not adopted. Fee-2's "who pays after your free deals" is chosen when the deal is made, not at checkout.
+- *Next*: Cash-3, early payout. Its rules and page exist; the payout itself is a separate change, switched off.
