@@ -16,6 +16,8 @@ export const dispatchActivityNotification = defineFunction({
         MESSAGING_SENDER_ID: process.env.MESSAGING_SENDER_ID || 'Cleer',
         MESSAGING_SMS_URL: process.env.MESSAGING_SMS_URL || '',
         MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
+        // The key on a guest buyer's tracking link (shared/guest-texts.ts).
+        HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
         WHATSAPP_NOTIFICATIONS_ENABLED: process.env.WHATSAPP_NOTIFICATIONS_ENABLED ?? 'false',
         WA_TPL_UPDATE: process.env.WA_TPL_UPDATE ?? '',
         // In-chat buttons on seller alerts (WA-Chat-Seller) only when the WhatsApp assistant itself is on.
