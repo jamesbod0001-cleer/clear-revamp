@@ -3,6 +3,8 @@ import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
 import 'package:cleer_core/cleer_core.dart' show DataFailure;
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/domain/providers/security_lock_provider.dart' show securityLockProvider;
+import 'package:cleer/ui/security/takeover/takeover_screens.dart' show TakeoverScreen;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart';
@@ -105,6 +107,29 @@ class ActivityDetailsScreen extends ConsumerWidget {
                         slug: slug,
                       ).push(context),
                       child: Text(tr.businessOpenMonth),
+                    ),
+                  ),
+                // Alerts-Map: the account was locked to keep it safe. Opens the lock pages while it is still locked.
+                if (data['accountLock'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: FilledButton(
+                      key: const ValueKey('activity-account-lock'),
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          final lock = await ref.refresh(securityLockProvider.future);
+                          if (!context.mounted) return;
+                          if (lock.locked) {
+                            await TakeoverScreen.open(context, lock);
+                          } else {
+                            messenger.showSnackBar(SnackBar(content: Text(tr.activityLockLifted)));
+                          }
+                        } catch (e) {
+                          messenger.showSnackBar(SnackBar(content: Text(failureText(e))));
+                        }
+                      },
+                      child: Text(tr.activityOpenAccountLock),
                     ),
                   ),
                 // A shop team invite: it is accepted or declined in Business tools.

@@ -4,7 +4,7 @@ import { hmac } from '../functions/shared/limits';
 import { RULES } from '../functions/shared/rules';
 import { SELFIE_MATCH_THRESHOLD } from '../functions/shared/providers/dojah';
 import {
-  callerDeviceKey, confirmItWasMe, deviceStanding, guardBankChange, lockStatus, proveByFace, readLock, refuseWhileLocked, secureAccount, takeoverLockEnabled,
+  callerDeviceKey, confirmItWasMe, lockAlertText, deviceStanding, guardBankChange, lockStatus, proveByFace, readLock, refuseWhileLocked, secureAccount, takeoverLockEnabled,
 } from '../functions/shared/takeover-lock';
 
 /**
@@ -70,10 +70,22 @@ const checkPassword = async (_sub: string, input: { password?: unknown }) => {
 
 /** Locks Ngozi's account the way the intruder's bank change does. */
 async function locked(source = ON) {
-  const store = new Table(), cognito = new SignIn(bothPhones()), client = account();
-  const r: any = await guardBankChange(client, 'ngozi', NEW_PHONE, { cognito, store, source, now: NOW });
-  return { store, cognito, client, r };
+  const store = new Table(), cognito = new SignIn(bothPhones()), client = account(), alerts: any[] = [];
+  const r: any = await guardBankChange(client, 'ngozi', NEW_PHONE, { cognito, store, source, now: NOW, alert: async (_c, sub, _u, lock) => { alerts.push([sub, lock.deviceName]); } });
+  return { store, cognito, client, r, alerts };
 }
+
+test('Alerts-Map: the owner is told once, by name of the phone, when the account is locked', async () => {
+  const { alerts, store, cognito, client } = await locked();
+  assert.deepEqual(alerts, [['ngozi', 'Tecno Spark']]);
+  // Asking again while locked doesn't alert again.
+  await guardBankChange(client, 'ngozi', NEW_PHONE, { cognito, store, source: ON, now: NOW + 60_000, alert: async () => { alerts.push('again'); } });
+  assert.equal(alerts.length, 1);
+  const { heading, body } = lockAlertText({ deviceName: 'Tecno Spark' });
+  assert.equal(heading, 'We locked your account to keep it safe');
+  assert.match(body, /a new phone \(Tecno Spark\) tried to change your payout bank/);
+  assert.match(body, /never ask for your PIN or a code/);
+});
 
 test('the switch is off unless it is turned on, and off means nothing is ever locked', async () => {
   assert.equal(takeoverLockEnabled({}), false);

@@ -159,7 +159,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
   - *Edge-ID-Takeover* (`lib/ui/security/takeover/takeover_screens.dart`): opens over Home when the account is locked, and when a bank change is refused (`add_bank_account_bottom_sheet.dart`). By decision no place is shown, and the board was changed.
   - *It was me*: on a device the account has used for longer than the window, the password lifts the lock. On the device that set it off the password is not enough: the person enters the NIN or BVN the account is verified with and takes a selfie (`verifyIdentity` with `purpose: 'UNLOCK'`), three tries a day.
   - *It wasn't me: secure my account*: only on a device the account has long used. A new password is set (same rules as everywhere else), the new device is forgotten, every device is signed out, and the lock lifts.
-  - Not built here, and needed before it is switched on: the alert that tells the owner (Alerts-Map: "We locked your account to keep it safe"). Today the owner sees the lock when they next open the app. The three follow-on pages (password, new password, selfie proof) have no boards of their own.
+  - *The alert* (Alerts-Map, 10 Dec 2026): when the lock is set, the owner gets "We locked your account to keep it safe" in the app (a push to every signed-in phone) and by text to the account's own number. It names the phone and opens the lock pages from activity. A failed message never undoes the lock. The three follow-on pages (password, new password, selfie proof) have no boards of their own.
   - Limit: the bank itself is saved by the app straight to the database, so an altered app could skip the question; that bank then only meets the existing 24-hour wait. The abroad bank check is unchanged: it only accepts a bank in the person's own verified name.
   - Not yet run against a live sign-in pool. Rehearse on the testing deploy before switching on: it depends on the sign-in token carrying `device_key`.
   - Tests: `amplify/tests/takeover-lock.test.ts`, `apps/cleer_user/test/page1_lock_test.dart`.
@@ -558,7 +558,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Deals-Completed | Deals · completed | In code | `agreements/agreements/widgets/agreements_screen.dart` |
 | Edge-Empty | No deals yet | In code | `agreements/create_agreement/widgets/create_agreement_screen.dart` |
 | Activity | Activity | Partly in code | — |
-| Alerts-Map | All alerts · what each one opens | New | — |
+| Alerts-Map | All alerts · what each one opens | Partly in code | `docs/ALERTS-MAP.md`, `amplify/functions/shared/takeover-lock.ts` |
 | Activity-Detail | Activity detail | Partly in code | — |
 | Deal-Chat | Deal chat | Partly in code | `chat/widgets/agreement_chat_screen.dart` |
 | Statements-List | Statements and receipts | Partly in code | `statements/statement_screens.dart` |
