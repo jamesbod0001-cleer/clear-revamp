@@ -383,10 +383,10 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Scam-Link | Scam · suspicious link in chat | In code | `chat/widgets/chat_link_guard.dart` |
 | Scam-Off-Platform | Scam · asked to pay outside Cleer | In code | `chat/widgets/agreement_chat_screen.dart` |
 | Scam-Fake-Alert | Scam · fake payment alert | In code | `payment_problems/payment_problem_screens.dart` (FakeAlertWarning) |
-| Back-2-Reorder | Come back · order again in one tap | Partly in code | `storefront/reorder/reorder_screen.dart` |
-| Back-3-Reminders | Come back · reminders that are useful | Partly in code | `home/reminders/reminders_screen.dart` |
-| Back-4-Notifications | Come back · notification wording | Partly in code | `amplify/functions/shared/notification-copy.ts` |
-| Back-5-Level | Come back · level progress | Partly in code | — |
+| Back-2-Reorder | Come back · order again in one tap | In code | `storefront/reorder/reorder_screen.dart` |
+| Back-3-Reminders | Come back · reminders that are useful | In code | `home/reminders/reminders_screen.dart` |
+| Back-4-Notifications | Come back · notification wording | In code | `amplify/functions/shared/notification-copy.ts` |
+| Back-5-Level | Come back · level progress | In code | — |
 
 ### 3 · Abroad and family
 
@@ -434,8 +434,8 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Trust-Share | Trust · take your badge anywhere | In code | `badge/widgets/trust_share_screen.dart` |
 | Store-Wanted | Wanted near you (seller) | In code | `storefront/widgets/wanted_near_you_screen.dart` |
 | Bring-1-Rewards | Bring buyers · seller rewards | In code | `bring/bring_screens.dart` |
-| Bring-2-Tell | Bring buyers · tell my customers | Partly in code | `bring/bring_screens.dart` |
-| Bring-3-Message | Bring buyers · what the customer gets | Partly in code | — |
+| Bring-2-Tell | Bring buyers · tell my customers | In code | `bring/bring_screens.dart` |
+| Bring-3-Message | Bring buyers · what the customer gets | In code | — |
 | Bring-4-Results | Bring buyers · results | In code | `bring/bring_screens.dart` |
 | Pay-Links | Payment links | In code | `payment_links/widgets/payment_links_screen.dart` |
 | Pay-Link-New | Create payment link | In code | `payment_links/widgets/create_payment_link_sheet.dart` |
@@ -566,8 +566,8 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Guarantee | Cleer guarantee | In code | `trust/trust_more_screens.dart` |
 | Big-Deal | Big deal protection | In code | `trust/trust_more_screens.dart` |
 | Trust-Score | Cleer Levels | In code | `levels/widgets/levels_screen.dart` |
-| Trust-Colours | Trust score · colour by band | Partly in code | `trust/score_history_screen.dart` |
-| Trust-Everywhere | Trust score · where the colour shows | Partly in code | `home/home/widgets/escrow_summary_card.dart` |
+| Trust-Colours | Trust score · colour by band | In code | `trust/score_history_screen.dart` |
+| Trust-Everywhere | Trust score · where the colour shows | In code | `home/home/widgets/escrow_summary_card.dart` |
 | Trust-Change | Trust score · it went down | In code | `apps/cleer_user/lib/routing/routes.dart` |
 | Referrals | Refer & earn | In code | `referrals/widgets/referrals_screen.dart` |
 | Wallet | Wallet (coming soon) | In code | `wallet/widgets/wallet_screen.dart` |
@@ -722,3 +722,19 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
     - "Book a courier when it's paid" still says Not yet, because booking spends money and needs the seller's parcel details first.
   - **Biz-Stock**: the stock list lives in the shop's Grow tab. Buyers waiting for an item are shown on tap.
   - **Store-Public, Store-Questions, Storefront, Biz-Books and PayBtn-5**: the remaining differences are sample names and figures.
+
+## Come back, bring buyers and trust colours, checked against the code (10 Dec 2026)
+
+- *Built here*: **Trust-Colours** now uses the board's wording for each band, kept to what the rules do:
+  - **Excellent**: "Top of search. Higher limits. Buyers see a green seal." Search sorts by trust, pay codes have no per-buyer cap at 80+, and the pill shows a green seal.
+  - **Good**: "Can open a shop, with higher limits on your pay codes." The shop needs trust 60 (`STORE_RULES.minTrust`). Payment links are open to everyone, so the board's "take payment links" is not used.
+  - **Building**: "Smaller deals while you build history." Pay codes are capped lower at 40–59.
+  - **At risk**: "Cleer checks your pay codes first, and buyers see a warning before they pay you." Cleer does not check every deal first, so the board's "Deals are checked by Cleer first" is narrowed.
+- *Already built, now marked done*:
+  - Back-2 to Back-5 (reorder, reminders with quiet hours and the daily cap, notification wording, levels).
+  - Bring-2 and Bring-3 (tell my customers, in their language, and what they receive).
+  - Trust-Everywhere (pill, seller card, profile ring, Home card, "New account" in grey).
+- *Honest differences*:
+  - **Back-2**: the buyer confirms the address and phone at checkout rather than "Same address and phone as last time". Cleer doesn't store a buyer's address for reuse; it is sealed per deal.
+  - **Bring-2**: customer rows say how often they ordered. "Asked for a price in Nov" would need price questions kept per contact, which Cleer doesn't do.
+  - The rest are sample names, dates and amounts.
