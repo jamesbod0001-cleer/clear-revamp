@@ -8,7 +8,7 @@ Status as of 10 Dec 2026, worked out by reading the server's alert headings agai
 - **In-app only**: a banner or page in the app, not a pushed alert.
 - **Missing**: nothing sends it yet.
 
-Built in this change: **We locked your account to keep it safe** (push, and a text to the account's own number; it opens the lock pages).
+Built: **We locked your account to keep it safe**, **New sign-in on another phone** (both by push and by text to the account's own number), **A card payment was reversed** (the seller is told not to send the item; before, it only said "Payout on hold"), and **Adaeze sent a packing photo** (abroad orders).
 
 | Group | Board alert | What it opens | Status | Today's alert or screen |
 | --- | --- | --- | --- | --- |
@@ -20,9 +20,9 @@ Built in this change: **We locked your account to keep it safe** (push, and a te
 | Payments | This deal goes over your limit | Raise your limit | In-app only | Edge-Limit-Mid |
 | Delivery | Your rider is 5 minutes away | Delivery page | Same | Back-4 notice (`riderNearMinutes`) |
 | Delivery | Your parcel is at the bus park | Delivery page | Words differ | "Parcel at the park" |
-| Delivery | Your parcel has left Nigeria | Abroad tracking | Missing | Tracking shows it; no push |
-| Delivery | Adaeze sent a packing photo | Packing proof | Missing | Abroad-5-Proof shows it; no push |
-| Delivery | Your parcel is held at customs | Abroad-7-Customs | Missing | Screen exists; no push |
+| Delivery | Your parcel has left Nigeria | Abroad tracking | Missing | Needs a carrier feed (see below) |
+| Delivery | Adaeze sent a packing photo | Packing proof | Same | `shared/abroad-alerts.ts`: sent when the seller adds overseas tracking with a packing photo (one alert, not two) |
+| Delivery | Your parcel is held at customs | Abroad-7-Customs | Missing | Needs a carrier feed (see below) |
 | Delivery | Your parcel has arrived · check it, then release | Deal page | Words differ | "Item delivered · check it now" |
 | Delivery | Delivery failed. It is going back | Delivery page | Words differ | "The rider couldn't deliver", "Parcel went back to the seller" |
 | Delivery | The courier can't find your parcel · money stays held | Edge-Del-Lost | Same | "The courier couldn't find your parcel" |
@@ -38,14 +38,14 @@ Built in this change: **We locked your account to keep it safe** (push, and a te
 | Selling | Tunde wants to cancel · agree or decline | Cancel answer | Words differ | Cancel request alert |
 | Selling | The buyer hasn't confirmed yet | Deal page | In-app only | SilentBuyerCard |
 | Selling | Your payout didn't reach your bank | Payout account | Words differ | "Payout delayed", "Payout on hold" |
-| Selling | A card payment was reversed · don't send the item | Deal page | Missing | Reversal is held for staff; no seller push |
+| Selling | A card payment was reversed · don't send the item | Deal page | Same | `shared/chargeback.ts` `reversalAlertText`; the buyer gets "Your bank reversed this payment" |
 | Selling | Chidi paid with your pay code · send the item | Deal page | Words differ | Paid alert for link deals |
 | Selling | Someone copied your listing · we paused their code | Pay codes | Same | "Someone copied your advert" |
 | Selling | New order from the UK · send a packing photo first | Deal page | Words differ | New paid order alert |
 | Selling | Amaka paid her deposit · you can start | Dep-4 order | Words differ | Paid alert |
 | Selling | Kemi didn't come · what happens to her deposit | Dep-7 page | Same | "Your customer hasn't come" (Dep-7, PR #41) |
 | Selling | 3 buyers near you want what you sell | Wanted near you | Same | Wanted-near-you alert |
-| Account | New sign-in on another phone · was this you? | Devices | Missing | No sign-in alert |
+| Account | New sign-in on another phone · was this you? | Devices | Same | `signInAlert` in `shared/takeover-lock.ts`: push and text, once per phone, under the lock's switch |
 | Account | We locked your account to keep it safe | Lock pages | Same | **Built here** |
 | Account | Your ID check needs a person | ID status | In-app only | ID check pages |
 | Account | We couldn't verify your ID · try the selfie again | ID check | Words differ | "NIN check not approved" |
@@ -57,11 +57,8 @@ Built in this change: **We locked your account to keep it safe** (push, and a te
 | Nothing to show | We couldn't load your deals | Retry | In-app only | Load failed views |
 | Nothing to show | No deals yet | Deals | In-app only | Empty Deals |
 
-## Still to build (each is a pushed alert the board lists and nothing sends)
+## Still to build
 
-1. **Your parcel has left Nigeria** and **held at customs**: from the abroad tracking events.
-2. **Packing photo sent**: when the seller records a packing photo on an abroad order.
-3. **A card payment was reversed**: tell the seller not to send the item.
-4. **New sign-in on another phone**: needs the sign-in pool's device events.
+**Your parcel has left Nigeria** and **Your parcel is held at customs** need data Cleer doesn't get yet. A parcel sent abroad is tracked with the seller's own DHL, UPS or FedEx number, which only links to the carrier's page. Cleer receives no scans from those carriers, and no courier feed we use reports customs. Sending these alerts needs a tracking feed from the international carriers (or a tracking aggregator). Until then, guessing from the time since shipping would tell people things that may not be true, so nothing is sent.
 
 "Words differ" rows send today with the app's own wording. Renaming them to the board's words is a copy change across server and app strings, best done in one pass with the Back-4 wording rules.

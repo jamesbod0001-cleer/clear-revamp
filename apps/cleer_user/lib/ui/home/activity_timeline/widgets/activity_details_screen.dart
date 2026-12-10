@@ -132,6 +132,16 @@ class ActivityDetailsScreen extends ConsumerWidget {
                       child: Text(tr.activityOpenAccountLock),
                     ),
                   ),
+                // Alerts-Map: "New sign-in on another phone" opens the signed-in devices page.
+                if (data['accountDevices'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: FilledButton(
+                      key: const ValueKey('activity-account-devices'),
+                      onPressed: () => const SignedInDevicesRoute().push(context),
+                      child: Text(tr.activityOpenDevices),
+                    ),
+                  ),
                 // A shop team invite: it is accepted or declined in Business tools.
                 if (data['businessTools'] == true)
                   Padding(

@@ -51,8 +51,12 @@ test('a chargeback on a deal still holding the money: payout held, one staff cas
   const seller = db.rows('Activity').filter(r => r.userId === 'seller'), buyer = db.rows('Activity').filter(r => r.userId === 'buyer');
   assert.equal(seller.length, 1); assert.equal(buyer.length, 1);
   assert.equal(seller[0].id, 'CHARGEBACK-chg_1-SELLER'); assert.equal(buyer[0].id, 'CHARGEBACK-chg_1-BUYER');
-  assert.equal(seller[0].supportingText, 'The buyer’s bank is reviewing this payment. Your payout is on hold until the bank decides. Keep your delivery proof.');
-  assert.equal(buyer[0].supportingText, 'Your bank opened a chargeback on this payment. Cleer has paused the deal while the bank decides.');
+  // Alerts-Map: the seller is told not to send the item; the buyer is asked to pay again. Both open the deal.
+  assert.equal(seller[0].heading, 'A card payment was reversed');
+  assert.equal(seller[0].supportingText, 'The buyer’s bank reversed the ₦102,000 card payment, so it is no longer held. Don’t send the item, or stop the delivery if you can. If you already sent it, tell us now.');
+  assert.equal(buyer[0].heading, 'Your bank reversed this payment');
+  assert.equal(buyer[0].supportingText, 'Pay again within 24 hours to continue, or tell us if you didn’t ask for this.');
+  assert.equal(seller[0].entityId, id); assert.equal(buyer[0].entityId, id);
 });
 
 test('the same chargeback twice changes nothing, even after staff lifted the hold', async () => {

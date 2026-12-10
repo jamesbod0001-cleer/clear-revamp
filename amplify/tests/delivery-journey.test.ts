@@ -65,6 +65,25 @@ test('overseas tracking links to the carrier and cannot release funds without th
   assert.equal(db.rows('Shipment').find(r => r.id === payload.shipment.id)?.status, 'CONFIRMED');
 });
 
+test('Alerts-Map: a packing photo sent with overseas tracking tells the buyer once, by the seller\'s name', async () => {
+  db.seed('User', { id: 'seller', identityId: 'seller-storage', firstName: 'Adaeze' });
+  db.seed('Agreement', { ...db.rows('Agreement')[0], activeShipmentId: null, autoReleaseBlocked: false, autoReleaseBlockReason: null,
+    status: 'FUNDED', disbursementType: 'ONE_TIME', category: 'physical_goods' });
+  await call('attachInternationalTracking', { carrier: 'DHL', destinationCountry: 'GB', trackingNumber: '1234567890', packingPhotoKeys: ['deliveries/seller-storage/a/p.jpg'] }, 'seller');
+  const told = db.rows('Activity').filter(r => r.userId === 'buyer');
+  assert.equal(told.length, 1, 'one alert, not one for the photo and another for the tracking');
+  assert.equal(told[0].heading, 'Adaeze sent a packing photo');
+  assert.match(told[0].supportingText, /^Check it matches what you agreed\. Adaeze also added DHL tracking/);
+  assert.equal(told[0].entityId, 'a');
+  assert.ok(db.rows('DeliveryEvent').some(e => e.type === 'PACKING_PHOTO'));
+});
+
+test('abroad alert wording: no photo keeps the tracking notice; no name falls back to "The seller"', async () => {
+  const { abroadShippedAlert } = await import('../functions/shared/abroad-alerts');
+  assert.equal(abroadShippedAlert({ carrier: 'UPS', photos: 0 }).heading, 'Overseas tracking added');
+  assert.equal(abroadShippedAlert({ sellerFirstName: '  ', carrier: 'UPS', photos: 2 }).heading, 'The seller sent a packing photo');
+});
+
 test('overseas tracking rejects unknown couriers, URLs as tracking numbers and Nigerian destinations', async () => {
   const { internationalTracking } = await import('../functions/shared/international-tracking');
   const details = { carrier: 'DHL', destinationCountry: 'CA', trackingNumber: '1234567890' };

@@ -4,7 +4,7 @@ import { hmac } from '../functions/shared/limits';
 import { RULES } from '../functions/shared/rules';
 import { SELFIE_MATCH_THRESHOLD } from '../functions/shared/providers/dojah';
 import {
-  callerDeviceKey, confirmItWasMe, lockAlertText, deviceStanding, guardBankChange, lockStatus, proveByFace, readLock, refuseWhileLocked, secureAccount, takeoverLockEnabled,
+  callerDeviceKey, confirmItWasMe, lockAlertText, signInAlert, signInAlertText, SIGN_IN_ALERT_TARGET, deviceStanding, guardBankChange, lockStatus, proveByFace, readLock, refuseWhileLocked, secureAccount, takeoverLockEnabled,
 } from '../functions/shared/takeover-lock';
 
 /**
@@ -264,4 +264,58 @@ test('a selfie must be the caller’s own upload, the number 11 digits, and the 
   const open = new Table();
   assert.deepEqual(await proveByFace(client, 'ngozi', { nin: NIN, ...selfie }, face(open, p)), { status: 'VERIFIED', reason: 'NOT_LOCKED', attemptsLeft: 0 });
   assert.deepEqual(p.calls, []);
+});
+
+/** Ngozi's account with an activity list, for the new sign-in alert. */
+function withActivity(over: any = {}) {
+  const c: any = account({ phoneNumber: '+2348031234567', ...over });
+  const rows = new Map<string, any>();
+  c.models.Activity = {
+    get: async ({ id }: any) => ({ data: rows.get(id) ?? null }),
+    create: async (row: any) => {
+      if (rows.has(row.id)) return { errors: [{ errorType: 'DynamoDB:ConditionalCheckFailedException' }] };
+      rows.set(row.id, row); return { data: row };
+    },
+  };
+  return { c, rows };
+}
+
+test('Alerts-Map: a sign-in on a new phone tells the owner once, by push and by text', async () => {
+  const { c, rows } = withActivity(), texts: string[] = [];
+  const deps = { cognito: new SignIn(bothPhones()), source: ON, now: NOW, sms: async (_p: string, t: string) => { texts.push(t); } };
+  assert.deepEqual(await signInAlert(c, 'ngozi', NEW_PHONE, deps), { alerted: true });
+  const [row] = [...rows.values()];
+  assert.equal(row.heading, 'New sign-in on another phone');
+  assert.match(row.supportingText, /on a new phone \(Tecno Spark\)/);
+  assert.match(row.supportingText, /never ask for your PIN or a code/);
+  assert.equal(row.entityId, SIGN_IN_ALERT_TARGET);
+  assert.equal(texts.length, 1);
+  assert.ok(texts[0].startsWith('Cleer: Someone signed in'));
+  assert.doesNotMatch(row.id, new RegExp(NEW_PHONE), 'the device key is never stored in the alert');
+  // Signing in again on the same phone: no second alert and no second text.
+  assert.deepEqual(await signInAlert(c, 'ngozi', NEW_PHONE, deps), { alerted: false });
+  assert.equal(rows.size, 1); assert.equal(texts.length, 1);
+});
+
+test('no sign-in alert for the usual phone, a first phone, an unknown device, or with the switch off', async () => {
+  const quiet = async (devices: any[], key: string | null, source: any = ON) => {
+    const { c, rows } = withActivity();
+    const r = await signInAlert(c, 'ngozi', key, { cognito: new SignIn(devices), source, now: NOW, sms: async () => { throw new Error('no text expected'); } });
+    assert.deepEqual(r, { alerted: false }); assert.equal(rows.size, 0);
+  };
+  await quiet(bothPhones(), OLD_PHONE);                                        // the phone she has used for months
+  await quiet([device(NEW_PHONE, 'Tecno Spark', 5 * 60_000)], NEW_PHONE);      // a brand-new account's only phone
+  await quiet(bothPhones(), null);                                             // the token names no device
+  await quiet(bothPhones(), NEW_PHONE, OFF);                                   // the switch is off
+});
+
+test('a sign-in alert that fails never fails the sign-in', async () => {
+  const { c } = withActivity();
+  const broken = { send: async () => { throw new Error('cognito down'); } };
+  const logged: string[] = [], err = console.error;
+  console.error = (m: any) => { logged.push(String(m)); };
+  try { assert.deepEqual(await signInAlert(c, 'ngozi', NEW_PHONE, { cognito: broken, source: ON, now: NOW }), { alerted: false }); }
+  finally { console.error = err; }
+  assert.ok(logged.some(l => l.includes('SIGN_IN_ALERT_FAILED')));
+  assert.equal(signInAlertText(null).body.includes('a new phone.') || signInAlertText(null).body.includes('on a new phone'), true);
 });
