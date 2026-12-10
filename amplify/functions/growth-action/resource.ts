@@ -31,5 +31,9 @@ export const growthAction = defineFunction({
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     // Cleer's WhatsApp number (digits only) for the app's "Open WhatsApp" button; empty hides the button.
     WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_CHAT_NUMBER ?? '',
+    // Ava's voice (ava-voice.ts): Azure Speech. Set the secret to "none" to keep the phone's voice.
+    AZURE_SPEECH_KEY: secret('AZURE_SPEECH_KEY'),
+    AZURE_SPEECH_REGION: process.env.AZURE_SPEECH_REGION ?? '',
+    AVA_VOICE_NAME: process.env.AVA_VOICE_NAME ?? '',
   },
 });

@@ -10,10 +10,12 @@ Do these in order. Nothing here has been run yet: the code has only been tested 
 - `SENTRY_DSN`: a build setting (`--dart-define=SENTRY_DSN=...`). Empty turns reporting off.
 - `CHECKOUT_REDIRECT_HOSTS`: hosts allowed as the hosted-card return page. Defaults to `app.cleerpayments.com,cleerpayments.com`.
 - `SUPPORT_LLM_MODEL_ID` (default `anthropic.claude-opus-5-5`) and `SUPPORT_LLM_REGION` (default: the stack's region). AVA has no API key: it uses the function's AWS role, so enable the model in Bedrock model access in that account first.
+- `AZURE_SPEECH_REGION` (for example `westeurope`) and optionally `AVA_VOICE_NAME` (default `en-NG-EzinneNeural`): Ava's own voice. Empty keeps the phone's voice.
 - Leave `LOCK_CLIENT_ACCESS` unset and `MIN_APP_BUILD` at `0` until step 4.
 
 **Secrets**
-`FLW_PROD_CLIENT_ID`, `FLW_PROD_CLIENT_SECRET`, `FLW_SANDBOX_CLIENT_ID`, `FLW_SANDBOX_CLIENT_SECRET`, `FLW_SECRET_HASH`, `FLW_V3_SECRET_KEY`, `FLW_V3_WEBHOOK_HASH`, `HANDOVER_CODE_KEY`, `IDENTITY_API_KEY`, `IDENTITY_APP_ID`, `NIN_PEPPER`, `MESSAGING_API_KEY`, `MESSAGING_INBOUND_SECRET`, `WHATSAPP_API_KEY`, `SHIPBUBBLE_API_KEY`, `COURIER_MOCK_SECRET`, `BANK_CHECK_WEBHOOK_SECRET`.
+`FLW_PROD_CLIENT_ID`, `FLW_PROD_CLIENT_SECRET`, `FLW_SANDBOX_CLIENT_ID`, `FLW_SANDBOX_CLIENT_SECRET`, `FLW_SECRET_HASH`, `FLW_V3_SECRET_KEY`, `FLW_V3_WEBHOOK_HASH`, `HANDOVER_CODE_KEY`, `IDENTITY_API_KEY`, `IDENTITY_APP_ID`, `NIN_PEPPER`, `MESSAGING_API_KEY`, `MESSAGING_INBOUND_SECRET`, `WHATSAPP_API_KEY`, `SHIPBUBBLE_API_KEY`, `COURIER_MOCK_SECRET`, `BANK_CHECK_WEBHOOK_SECRET`, `AZURE_SPEECH_KEY`.
+`AZURE_SPEECH_KEY` is the Azure Speech resource's key (free F0 tier). Set it to `none` to keep the phone's voice; the deploy fails if the secret is missing.
 `FLW_V3_SECRET_KEY` and `FLW_V3_WEBHOOK_HASH` are for hosted card checkout. Point the v3 webhook at the same `flutterwave-webhook` URL. `HANDOVER_CODE_KEY` is new: use 32 or more random bytes. Keep it stable, because changing it invalidates live handover codes.
 
 **Before you deploy:** back up production tables. Removing staff's direct model reads and adding field rules changes the API schema, so confirm the deploy plan on staging first.

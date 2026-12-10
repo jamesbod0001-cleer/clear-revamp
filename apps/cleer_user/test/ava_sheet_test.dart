@@ -60,7 +60,7 @@ void main() {
         return replies[said] ?? {'text': said, 'product': '${state['product']}'.isEmpty ? said : state['product'], 'unsure': false, 'reply': null};
       },
       preview: (_) async => '',
-      speak: (_) async {},
+      speak: (_, [_]) async {},
       stopSpeaking: () async {},
       hasArea: () async => area,
       errorText: (_) => 'Something went wrong.',

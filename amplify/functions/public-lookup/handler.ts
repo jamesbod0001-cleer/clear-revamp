@@ -6,6 +6,7 @@ import { startLinkOtp } from '../shared/link-otp';
 import { sellerCardFigures } from '../shared/seller-card';
 import { scamCheck } from '../shared/scam-shield';
 import { hearSpeech, previewSpeech } from '../shared/speech';
+import { AVA_VOICE, avaVoice, sayable } from '../shared/ava-voice';
 import { avaTurn, splitSpokenSearch, spokenAnswer, VOICE_EXPECT } from '../shared/voice-search';
 import { runEmailSignup, cleanupEmailSignup } from './email-signup-adapter';
 import { callerIp } from '../shared/email-signup';
@@ -141,7 +142,13 @@ export const handler = async (event: any): Promise<string | undefined> => {
       const typed = typeof p.text === 'string' ? p.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
       const { text, unsure } = typed ? { text: typed, unsure: false } : await hearSpeech(p.audio, { ip: callerIp(event.request?.headers?.['x-forwarded-for']) ?? null });
       if (text.length < 2) return JSON.stringify({ text: '', unsure: false, product: '' });
-      return JSON.stringify({ text, unsure, ...(await avaTurn(null, text, p)) });
+      const turn = await avaTurn(null, text, p);
+      return JSON.stringify({ text, unsure, ...turn, voice: turn.reply ? await avaVoice(turn.reply) : null });
+    }
+    case 'avaSay': {
+      const line = sayable(p.text), who = callerIp(event.request?.headers?.['x-forwarded-for']) ?? 'unknown';
+      if (!line || !(await withinRateLimit('avaSay', String(who), AVA_VOICE.sayPerIpHour, 3600))) return JSON.stringify({ voice: null });
+      return JSON.stringify({ voice: await avaVoice(line) });
     }
     case 'avaQuestions': return JSON.stringify({ details: [] });
     // The free checker at /check, no sign-up.
