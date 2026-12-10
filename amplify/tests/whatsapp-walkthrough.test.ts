@@ -345,10 +345,11 @@ test('06 pay, then held · the buyer’s pay link and total come from the deal; 
   const card = last(await tap(TUNDE_WA, `wa_deal:${a.id}`));
   assert.deepEqual(ids(card), [`wa_act:pay:${a.id}`, `wa_act:decline:${a.id}`, 'wa_menu']);
   const pay = await tap(TUNDE_WA, `wa_act:pay:${a.id}`, 'Pay now');
-  const total = collectTotal(a as any), fee = feeShares(a.amount, a.feeBearer).buyer;
+  const total = collectTotal(a as any);
   assert.equal(pay[0].kind, 'image'); assert.equal(pay[0].image, `${WEB}/wa/wa-pay.png`);
-  assert.match(pay[0].text, new RegExp(`^\\*Pay safely into Cleer\\*\\nPay for deal \\*${a.shortCode}\\*: \\*${naira(total)}\\* \\(${naira(a.amount)} \\+ ${naira(fee)} Cleer fee\\)\\.`));
-  assert.ok(pay[0].text.includes(`*Pay ${naira(total)} on Cleer:*\n${WEB}/agreements/details/${a.id}?action=pay`));
+  // WA-Chat-Pay: one message, the card on top; "Pay securely:" then the total the checkout collects and its link.
+  assert.ok(pay[0].text.startsWith(`*Pay safely into Cleer*\nPay for deal *${a.shortCode}*\nYour payment is held by Cleer, not sent to the seller`));
+  assert.ok(pay[0].text.includes(`*Pay securely:*\nPay ${naira(total)} on Cleer: ${WEB}/agreements/details/${a.id}?action=pay`));
   linksAreCleer(pay);
   assert.equal(deal(a.id).status, 'AWAITING_FUNDING', 'paying in chat moves nothing: it is a link');
   // More → Pay for a deal lists only deals waiting for this buyer's payment.
