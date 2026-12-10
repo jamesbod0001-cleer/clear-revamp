@@ -706,7 +706,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     assertMedia(c.p.photoKeys);
     await moveShipment(client, s, 'AT_PARK');
     await appendDeliveryEvent(client, s, { type: 'AT_PARK', source: 'BUYER_APP', actorId: c.sub, lat: c.p.lat, lng: c.p.lng, mediaKeys: c.p.photoKeys });
-    await tell(c.agreement.recipientId, 'Parcel at the park', 'The buyer says the parcel has reached the bus park. They will check it and confirm.', c.agreement);
+    await tell(c.agreement.recipientId, 'Your parcel is at the bus park', 'The buyer says the parcel has reached the bus park. They will check it and confirm.', c.agreement);
     return { ok: true };
   },
 

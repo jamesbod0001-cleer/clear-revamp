@@ -307,7 +307,7 @@ const ACTIONS: Record<string, Def> = {
     const v = await get(client.models.IdentityVerification, c.p.id);
     if (v.status !== 'MANUAL_REVIEW') fail('NOT_IN_REVIEW', 'This ID check is no longer waiting for review. Reload the queue.');
     await client.models.IdentityVerification.update({ id: v.id, status: 'FAILED', failureReason: c.p.code ?? 'REJECTED_BY_REVIEW', reviewedById: c.sub, reviewNote: c.reason });
-    await createActivityRecord(client, v.userId, 'AGREEMENT', 'NIN check not approved', c.p.userMessage ?? 'We couldn’t confirm your identity. Please try again with a clear selfie in good light.', v.userId);
+    await createActivityRecord(client, v.userId, 'AGREEMENT', 'We couldn’t verify your ID', c.p.userMessage ?? 'Try the selfie again, in good light, with your face clear. Nothing on your deals changes meanwhile.', v.userId);
     return { message: 'Rejected', target: ['User', v.userId] };
   } },
   'kyb.approve': { perm: 'kyc.review', sensitive: true, run: async (c) => {

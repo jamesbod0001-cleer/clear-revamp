@@ -95,6 +95,7 @@ test('a push only opens an agreement when the activity points at one', () => {
   assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: 'trust:score' }), '/profile/trust_score');
   assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', heading: 'That account isn’t in your name' }), '/profile/payout_destination');
   assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', heading: 'NIN check not approved' }), '/profile/verify_id');
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', heading: 'We couldn’t verify your ID' }), '/profile/verify_id');
 });
 
 test('an automatic release tells the buyer they can still report a problem, and the seller when they are paid', () => {

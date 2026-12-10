@@ -11,6 +11,9 @@ import 'package:cleer_api/cleer_api.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:cleer/ui/common/cleer_kit.dart' show KitCard;
+import 'package:cleer/ui/common/flow_page.dart' show FlowRow;
+import 'package:cleer/ui/core/format/naira.dart';
 
 final activityDetailsProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, id) async {
@@ -28,6 +31,7 @@ final activityDetailsProvider = FutureProvider.autoDispose
             'createdAt': activity.createdAt?.toIso8601String(),
           },
           'agreementId': activity.entityId,
+          'deal': _sampleDeal(activity.entityId),
         };
       }
       return Map<String, dynamic>.from(
@@ -38,6 +42,31 @@ final activityDetailsProvider = FutureProvider.autoDispose
         ),
       );
     });
+
+/// Activity-Detail in preview: the sample deal behind a sample alert, shaped like the server's `deal`.
+Map<String, dynamic>? _sampleDeal(String? id) {
+  final a = [...SampleData.ongoingAgreements, ...SampleData.completedAgreements].where((x) => x.id == id).firstOrNull;
+  if (a == null) return null;
+  final other = a.sender?.id == SampleData.guestUser.id ? a.recipient : a.sender;
+  final last = other?.lastName ?? '';
+  return {
+    'shortCode': a.shortCode,
+    'title': a.description,
+    'amount': a.amount,
+    'counterparty': other == null ? null : (last.isEmpty ? other.firstName : '${other.firstName} ${last[0]}.'),
+  };
+}
+
+/// "Today, 10:53 AM · Sofa set": when it happened, and which deal.
+String activityWhen(DateTime at, String? title, {DateTime? now}) {
+  final local = at.toLocal();
+  final today = now ?? DateTime.now();
+  final day = DateTime(local.year, local.month, local.day);
+  final diff = DateTime(today.year, today.month, today.day).difference(day).inDays;
+  final time = DateFormat('h:mm a').format(local);
+  final when = diff == 0 ? '${tr.today}, $time' : diff == 1 ? '${tr.yesterday}, $time' : DateFormat.yMMMd().add_jm().format(local);
+  return (title ?? '').isEmpty ? when : '$when · $title';
+}
 
 class ActivityDetailsScreen extends ConsumerWidget {
   const ActivityDetailsScreen({super.key, required this.id});
@@ -66,6 +95,7 @@ class ActivityDetailsScreen extends ConsumerWidget {
           ),
           data: (data) {
             final a = data['activity'] as Map;
+            final deal = data['deal'] is Map ? Map<String, dynamic>.from(data['deal'] as Map) : null;
             final at = DateTime.tryParse(a['createdAt'] as String? ?? '');
             return ListView(
               padding: const EdgeInsets.all(24),
@@ -78,23 +108,41 @@ class ActivityDetailsScreen extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
-                      DateFormat.yMMMd().add_jm().format(at.toLocal()),
+                      activityWhen(at, (deal?['title'] ?? a['description']) as String?),
+                      key: const Key('activity-when'),
                     ),
                   ),
                 Text(a['supportingText'] as String? ?? ''),
-                if (a['formattedAmount'] != null)
+                if (deal != null)
+                  // Activity-Detail: the deal behind the alert, in rows.
                   Padding(
                     padding: const EdgeInsets.only(top: 16),
-                    child: Text(
-                      '${a['formattedAmount']}',
-                      style: Theme.of(context).textTheme.titleLarge,
+                    child: KitCard(
+                      key: const Key('activity-deal'),
+                      child: Column(children: [
+                        FlowRow(tr.activityRowDeal, ['#${deal['shortCode']}', if (deal['counterparty'] is String) deal['counterparty'] as String].join(' · ')),
+                        if (deal['amount'] is num) FlowRow(tr.activityRowAmount, naira(deal['amount'] as num), strong: true)
+                        else if (a['formattedAmount'] != null) FlowRow(tr.activityRowAmount, '${a['formattedAmount']}', strong: true),
+                        if (DateTime.tryParse('${deal['checksUntil']}') case final DateTime until)
+                          FlowRow(tr.activityRowChecksBy, DateFormat('EEE d MMM, h:mm a').format(until.toLocal())),
+                      ]),
                     ),
-                  ),
-                if (a['description'] != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: Text('${a['description']}'),
-                  ),
+                  )
+                else ...[
+                  if (a['formattedAmount'] != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Text(
+                        '${a['formattedAmount']}',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                  if (a['description'] != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Text('${a['description']}'),
+                    ),
+                ],
                 if (data['retainer'] case {
                   'handle': final String handle,
                   'slug': final String slug,
@@ -216,7 +264,7 @@ class ActivityDetailsScreen extends ConsumerWidget {
                       onPressed: () => AgreementDetailsRoute(
                         id: data['agreementId'],
                       ).push(context),
-                      child: Text(tr.openRelatedAgreement),
+                      child: Text(tr.openTheDeal),
                     ),
                   ),
               ],
