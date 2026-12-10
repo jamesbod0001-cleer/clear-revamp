@@ -254,6 +254,18 @@ final orderDealProvider = FutureProvider.autoDispose.family<OrderDeal, String>((
   return OrderDeal(agreement, milestones);
 });
 
+/// Dep-7: where a deposit order the customer hasn't collected stands (messages sent, an answer, when it may close).
+/// Times are epoch milliseconds from the server; in preview, a sample afternoon.
+final depositNoShowProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async {
+  if (ref.watch(guestModeProvider)) {
+    final today = DateTime.now();
+    final at = (int h, int m) => DateTime(today.year, today.month, today.day, h, m).millisecondsSinceEpoch;
+    return {'late': true, 'nudges': [DateTime.fromMillisecondsSinceEpoch(at(12, 5)).toUtc().toIso8601String(), '', ''], 'replied': false,
+      'closeAt': at(18, 0), 'canClose': false, 'depositPaidOut': true};
+  }
+  return Map<String, dynamic>.from(await runGrowth(ref.watch(growthRepositoryProvider), 'depositNoShow', {'agreementId': id}) as Map);
+});
+
 /// The sample deal shown in preview for a kind of order.
 String sampleDealFor(OrderKind? kind) => switch (kind) {
       OrderKind.owambeFood => SvcSamples.eventId,

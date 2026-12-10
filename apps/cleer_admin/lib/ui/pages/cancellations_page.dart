@@ -11,7 +11,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 const _reasonLabel = {
   'UNPAID': 'Cancelled before anyone paid', 'PAY_EXPIRED': 'Buyer did not pay within 48 hours', 'NOT_ACCEPTED': 'Seller did not accept in time',
   'BUYER_BEFORE_ACCEPT': 'Buyer cancelled before the seller accepted', 'SELLER_DECLINED': 'Seller declined the deal', 'MUTUAL': 'Both agreed (buyer asked)', 'SELLER_CANCEL': 'Both agreed (seller asked)',
-  'SELLER_NO_DELIVERY': 'Seller did not deliver', 'DISPUTE_BUYER': 'Dispute decided for the buyer', 'PROHIBITED': 'Item is not allowed on Cleer', 'PARCEL_LOST': 'Parcel lost by the courier', 'ADMIN': 'Refunded by staff',
+  'SELLER_NO_DELIVERY': 'Seller did not deliver', 'DISPUTE_BUYER': 'Dispute decided for the buyer', 'PROHIBITED': 'Item is not allowed on Cleer', 'PARCEL_LOST': 'Parcel lost by the courier', 'CUSTOMER_NO_SHOW': 'Deposit order not collected', 'ADMIN': 'Refunded by staff',
 };
 const _kept = 'Cleer kept the fee', _fromSeller = 'Buyer got the fee back; the seller owes it', _absorbed = 'Buyer got the fee back; Cleer covered it';
 const _feeRule = {

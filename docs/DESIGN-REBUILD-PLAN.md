@@ -20,6 +20,15 @@ By that count: 175 screens are in code, 104 partly, 12 new.
 2. **Seller and business tools.**
 3. **New features**, one at a time, each with backend, sample data and tests: deposits, Pay via Cleer and its checks, rider flows, the abroad flow, service providers, agents, fee and level plans.
 
+## Deposit · customer didn't come (Dep-7) · built 10 Dec 2026
+
+- *When*: a paid deposit order whose collection time (Lagos) is `collectionLateAfterMs` (2 hours) past, and the balance not yet asked for. Without a collection time nobody is chased.
+- *Cleer messages the customer* (shared/deposit-no-show.ts, the `depositNoShows` sweep): up to `noShowNudges` (3) times, `noShowNudgeEveryMs` (1 hour) apart, through their usual notifications. The seller is told once. The board says "We called and texted her"; Cleer has no voice calls for this, so the page says "We messaged {name} 3 times · No answer since 12:05 PM".
+- *Open until* `collectionHoldUntilHour` (6 PM) that day, or the next day when the customer was only late after 6 PM.
+- *Closing*: after that time the seller can close the order, and the sweep closes it itself if the customer never answered in the chat. It is a cancellation with the new reason `CUSTOMER_NO_SHOW`: process-refund only returns what is still held on a milestone deal, so the seller keeps the deposit already paid to them and the customer gets the balance back, less the payment fee. Both are told.
+- *Fails closed*: nothing closes while the deposit hasn't reached the seller (staff get one case), the balance was asked for, or there is a dispute, a hold or a cancel request. A customer who answered keeps the order open until the seller decides.
+- *Board differences*: "pays the balance" on the board; on Cleer the customer paid in full up front, so the page says the balance is released when they confirm.
+
 ## Shop team (Biz-Staff, Staff-Invite) · built 10 Dec 2026
 
 Owner decisions, 9 Dec 2026: payouts and bank details are owner only (the invite board's bank switch is left out); the board's two roles, Manager and Packer, replace Products and Shipping; a Manager may accept orders and reply to buyers.
@@ -473,7 +482,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Dep-3-Customer | Deposit · what the customer sees | Partly in code | — |
 | Dep-4-Serious | Deposit · paid, customer is serious | Partly in code | — |
 | Dep-6-Cancel | Deposit · the customer cancels | Partly in code | `service/service_deposit_screens.dart` |
-| Dep-7-NoShow | Deposit · customer didn’t come | New | — |
+| Dep-7-NoShow | Deposit · customer didn’t come | In code | `service/service_deposit_screens.dart`, `amplify/functions/shared/deposit-no-show.ts` |
 | Svc-7-Tailor | Service · tailor job in stages | New | — |
 | Dep-5-Owambe | Deposit · owambe in three parts | Partly in code | `service/service_staged_screens.dart` |
 | Biz-Quote | Quote becomes a paid job | Partly in code | `service/service_staged_screens.dart` |

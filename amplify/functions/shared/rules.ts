@@ -78,6 +78,9 @@ export const RULES = {
     depositDefaultPercent: { cake: 50, photoVideo: 50, rentals: 50, other: 50, makeup: 30, entertainment: 30, hair: 20 } as Record<string, number>,
     depositStartDaysMax: 3, depositStartDaysMaxExcellent: 7, depositEarlyStartTrustMin: 85, depositReminderDaysBefore: 1,
     collectionLateAfterMs: 2 * H, collectionHoldUntilHour: 18,
+    // Dep-7 (shared/deposit-no-show.ts): a customer who hasn't collected is messaged up to noShowNudges times,
+    // noShowNudgeEveryMs apart, from collectionLateAfterMs past the collection time.
+    noShowNudges: 3, noShowNudgeEveryMs: H,
     eventPartPercents: [20, 50, 30], eventDepositHoldDays: 7, eventShoppingDueDaysBefore: 4, eventShoppingReleaseDaysBefore: 3,
     eventBalanceDueDaysBefore: 2, eventEarlyCancelKeepPercent: 10,
     tailorStagePercents: [40, 32, 28], jobReminderDaysBefore: 3,
@@ -210,6 +213,7 @@ export type CancelReason =
   | 'DISPUTE_BUYER'        // dispute decided for the buyer
   | 'PROHIBITED'           // banned item listed by the seller
   | 'PARCEL_LOST'          // the courier lost the parcel (Edge-Del-Lost); the seller is paid from the courier's cover
+  | 'CUSTOMER_NO_SHOW'     // a deposit order the customer never collected (Dep-7): the seller keeps the deposit, the rest goes back
   | 'ADMIN';               // manual admin refund (admin chooses fee handling)
 
 /**
@@ -234,6 +238,7 @@ export const FEE_POLICY: Record<CancelReason, { feeToBuyer: boolean; recoverFrom
   DISPUTE_BUYER:       { feeToBuyer: false, recoverFromSeller: false, label: 'Dispute decided for the buyer' },
   PROHIBITED:          { feeToBuyer: false, recoverFromSeller: false, label: 'Prohibited item' },
   PARCEL_LOST:         { feeToBuyer: false, recoverFromSeller: false, label: 'Parcel lost by the courier' },
+  CUSTOMER_NO_SHOW:    { feeToBuyer: false, recoverFromSeller: false, label: 'Not collected' },
   ADMIN:               { feeToBuyer: false, recoverFromSeller: false, label: 'Refund by Cleer' },
 };
 

@@ -32,7 +32,7 @@ Map<String, String> get _cancelLabel => {
   'BOOKING_EXPIRED': tr.businessBookingClosed,
   'STOCK_UNAVAILABLE': tr.businessItemSoldOut,
   'SELLER_DECLINED': tr.sellerDeclined, 'MUTUAL': tr.byAgreement, 'SELLER_CANCEL': tr.sellerCancelled, 'SELLER_NO_DELIVERY': tr.sellerDidnTDeliver, 'DISPUTE_BUYER': tr.disputeDecidedForTheBuyer,
-  'PROHIBITED': tr.prohibitedItem, 'PARCEL_LOST': tr.parcelLostByCourier, 'ADMIN': tr.byCleer,
+  'PROHIBITED': tr.prohibitedItem, 'PARCEL_LOST': tr.parcelLostByCourier, 'CUSTOMER_NO_SHOW': tr.notCollectedByCustomer, 'ADMIN': tr.byCleer,
 };
 Map<String, String> get _refundState => {'PENDING': tr.onItsWay, 'SUCCESSFUL': 'sent', 'FAILED': tr.delayedCleerIsOnItf7508};
 

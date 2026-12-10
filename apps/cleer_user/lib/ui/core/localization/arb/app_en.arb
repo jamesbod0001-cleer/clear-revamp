@@ -10191,7 +10191,7 @@
       }
     }
   },
-  "svcSheCame": "They came · get the balance",
+  "svcSheCame": "They came · collect balance",
   "svcCloseOrder": "Close the order",
   "svcNotCollected": "{name} hasn’t collected",
   "@svcNotCollected": {
@@ -10227,7 +10227,7 @@
   },
   "svcReachOutSub": "From the order’s chat.",
   "svcDepositIsYours": "The deposit is yours",
-  "svcDepositInBank": "{amount} has already been released to you.",
+  "svcDepositInBank": "{amount} is already in your bank.",
   "@svcDepositInBank": {
     "placeholders": {
       "amount": {
@@ -10243,7 +10243,7 @@
       }
     }
   },
-  "svcHoldUntil": "Keep the order open until {time}",
+  "svcHoldUntil": "We hold the order open until {time}",
   "@svcHoldUntil": {
     "placeholders": {
       "time": {
@@ -10262,7 +10262,7 @@
       }
     }
   },
-  "svcCloseOrderNote": "After {time}, close the order: you keep the {deposit} deposit and {name} gets the {balance} balance back. You can sell or share what you made.",
+  "svcCloseOrderNote": "After {time} the order closes. You keep the {deposit} deposit and can sell or share what you made. {name} gets the {balance} balance back.",
   "@svcCloseOrderNote": {
     "placeholders": {
       "time": {
@@ -15497,5 +15497,70 @@
   "staffChatNote": "Your replies show your first name and the shop’s name. Never ask a buyer to pay outside Cleer.",
   "staffChatEmpty": "No messages yet.",
   "staffChatSend": "Send",
-  "teamWhoPacker": "Packer"
+  "teamWhoPacker": "Packer",
+  "notCollectedByCustomer": "Not collected by the customer",
+  "svcNoShowMessaged": "We messaged {name} {count} times",
+  "@svcNoShowMessaged": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcNoShowNoAnswerSince": "No answer since {time}.",
+  "@svcNoShowNoAnswerSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoShowReplied": "{name} answered in the chat",
+  "@svcNoShowReplied": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoShowRepliedSub": "Read what they said before you close the order.",
+  "svcNoShowWillMessage": "We’ll message {name} for you",
+  "@svcNoShowWillMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "svcNoShowWillMessageSub": "From {time}, up to {count} times, an hour apart.",
+  "@svcNoShowWillMessageSub": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "svcCloseAfter": "You can close the order after {time}.",
+  "@svcCloseAfter": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "svcOrderClosed": "Order closed. You keep the deposit.",
+  "svcDidntComeTitle": "{name} didn’t come",
+  "@svcDidntComeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -1,4 +1,6 @@
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
+import 'package:cleer_api/cleer_api.dart' show GrowthRepository, growthRepositoryProvider;
+import 'package:result_dart/result_dart.dart';
 import 'package:cleer/domain/providers/guest/sample_svc.dart';
 import 'package:cleer/domain/providers/service/service_provider.dart';
 import 'package:cleer/ui/core/format/naira.dart';
@@ -22,6 +24,16 @@ class _GuestOff extends GuestMode {
 }
 
 final _guest = [guestModeProvider.overrideWith(_GuestOn.new)];
+
+/// Answers the growth actions the no-show page uses, and records them.
+class _Growth extends Fake implements GrowthRepository {
+  final calls = <String, Map<String, dynamic>>{};
+  @override
+  Future<ResultDart<Object, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]) async {
+    calls[action] = payload;
+    return Success(<String, dynamic>{'ok': true});
+  }
+}
 const _tall = Size(390, 1600);
 
 void main() {
@@ -89,6 +101,54 @@ void main() {
     await tester.tap(find.byKey(const Key('svc-she-came')));
     await settle(tester);
     expect(find.byKey(const Key('svc-handed')), findsOneWidget);
+  });
+
+  testWidgets('Dep-7 in preview: as on the board, Cleer messaged the customer, the deposit is theirs, open until a time', (tester) async {
+    await pumpScreen(tester, const DepNoShowScreen(id: SvcSamples.cakeId), overrides: _guest, size: _tall);
+    expect(find.text(tr.svcDidntComeTitle('Amaka')), findsOneWidget);
+    expect(find.text(tr.svcNoShowMessaged('Amaka', 3)), findsOneWidget);
+    expect(find.textContaining('No answer since'), findsOneWidget);
+    expect(find.text(tr.svcSheCame), findsOneWidget);
+    await snap(tester, 'dep7-no-show');
+  });
+
+  group('Dep-7 for a signed-in seller', () {
+    final sample = SvcSamples.deals().firstWhere((d) => d.agreement.id == SvcSamples.cakeId);
+    final deal = OrderDeal(sample.agreement.copyWith(id: 'real-7'), sample.milestones);
+    Future<_Growth> open(WidgetTester tester, Map<String, dynamic> state) async {
+      final growth = _Growth();
+      await pumpScreen(tester, const DepNoShowScreen(id: 'real-7'), overrides: [
+        guestModeProvider.overrideWith(_GuestOff.new),
+        orderDealProvider('real-7').overrideWith((ref) async => deal),
+        depositNoShowProvider('real-7').overrideWith((ref) async => state),
+        growthRepositoryProvider.overrideWithValue(growth),
+      ], size: _tall);
+      await settle(tester);
+      return growth;
+    }
+
+    testWidgets('an answer from the customer is shown first', (tester) async {
+      await open(tester, {'nudges': ['2026-12-16T11:05:00.000Z'], 'replied': true, 'closeAt': 0, 'canClose': false, 'depositPaidOut': true});
+      expect(find.text(tr.svcNoShowReplied('Amaka')), findsOneWidget);
+    });
+
+    testWidgets('closing before the time says when it can close, and sends nothing', (tester) async {
+      final growth = await open(tester, {'nudges': [], 'replied': false, 'closeAt': DateTime.now().add(const Duration(hours: 3)).millisecondsSinceEpoch, 'canClose': false, 'depositPaidOut': true});
+      await tester.tap(find.text(tr.svcCloseOrder));
+      await settle(tester);
+      expect(find.textContaining('You can close the order after'), findsOneWidget);
+      expect(growth.calls.containsKey('closeNoShow'), isFalse);
+    });
+
+    testWidgets('after the time the seller closes the order on the server', (tester) async {
+      final growth = await open(tester, {'nudges': ['2026-12-16T11:05:00.000Z', '2026-12-16T12:05:00.000Z', '2026-12-16T13:05:00.000Z'], 'replied': false,
+        'closeAt': DateTime.now().subtract(const Duration(minutes: 5)).millisecondsSinceEpoch, 'canClose': true, 'depositPaidOut': true});
+      expect(find.text(tr.svcNoShowMessaged('Amaka', 3)), findsOneWidget);
+      await tester.tap(find.text(tr.svcCloseOrder));
+      await settle(tester);
+      expect(growth.calls['closeNoShow'], {'agreementId': 'real-7'});
+      expect(find.text(tr.svcOrderClosed), findsOneWidget);
+    });
   });
 
   testWidgets('Dep-4 for a signed-in seller whose customer has not paid offers the payment link', (tester) async {
