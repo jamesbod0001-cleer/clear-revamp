@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RULES } from './rules';
 import {
-  copiedFrom, earlyPayoutCap, earlyPayoutPlan, needsSecondCheck, newProofCode, normalizePayCode, payCodeAmountAllowed, payCodeBand,
+  copiedFrom, needsSecondCheck, newProofCode, normalizePayCode, payCodeAmountAllowed, payCodeBand,
   payCodeFor, payCodeGuard, payCodeOpen, proofCodeFresh, stateAfterDecision, stateAfterReport, stateAfterTurnOn, validPayCode, validPhotoMark,
 } from './pay-code-guard';
 
@@ -120,14 +120,3 @@ test('a photo already marked by another seller is a copy', () => {
   assert.equal(validPhotoMark('XYZ'), false);
 });
 
-test('early payout: trusted sellers, booked couriers, a cap by level', () => {
-  const now = Date.parse('2026-12-08T12:00:00Z');
-  const plan = earlyPayoutPlan({ trust: 91, level: 'SILVER', now, bookedInCleer: true, amount: 450_000, outstanding: 0 });
-  assert.equal(plan.eligible, true);
-  assert.equal(plan.early, 225_000);
-  assert.equal(plan.rest, 225_000);
-  assert.deepEqual(earlyPayoutPlan({ trust: 79, now, bookedInCleer: false, amount: 1000, outstanding: 0, lastLostDisputeAt: '2026-11-01T00:00:00Z' }).blockers,
-    ['SCORE', 'RECENT_LOST_DISPUTE', 'NOT_BOOKED_IN_CLEER']);
-  assert.equal(earlyPayoutPlan({ trust: 90, now, bookedInCleer: true, amount: 450_000, outstanding: 300_000, lastLostDisputeAt: '2026-01-01T00:00:00Z' }).blockers[0], 'OVER_CAP');
-  assert.equal(earlyPayoutCap('GOLD') > earlyPayoutCap(null), true);
-});

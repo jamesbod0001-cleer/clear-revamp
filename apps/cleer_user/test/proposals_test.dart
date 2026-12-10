@@ -52,7 +52,8 @@ void main() {
     expect(find.text('10 deals completed'), findsOneWidget);
     expect(find.text('Fee back on 1 deal a month'), findsOneWidget);
     expect(find.text('40 deals · trust 80+'), findsOneWidget);
-    expect(find.text('Early payout · lower fee'), findsOneWidget);
+    expect(find.text('Lower fee'), findsOneWidget);
+    expect(find.textContaining('Early payout'), findsNothing, reason: 'Cleer never pays a seller before the buyer confirms');
     expect(find.text('150 deals · trust 90+'), findsOneWidget);
     expect(find.text('Same-day payout'), findsOneWidget);
     expect(find.text('What counts'), findsOneWidget);

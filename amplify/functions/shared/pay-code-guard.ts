@@ -116,26 +116,3 @@ export function copiedFrom(ownerId: string, found: { ownerId: string; linkId: st
 
 /** A photo mark is a 64-bit difference hash, sent as 16 hex characters. */
 export const validPhotoMark = (mark: unknown) => typeof mark === 'string' && /^[0-9a-f]{16}$/.test(mark) && !/^(0{16}|f{16})$/.test(mark);
-
-// ---------------- Early payout ----------------
-export type EarlyPayoutBlocker = 'SCORE' | 'RECENT_LOST_DISPUTE' | 'NOT_BOOKED_IN_CLEER' | 'OVER_CAP';
-
-/** The most a seller can have paid early and not yet confirmed by buyers, by level. */
-export const earlyPayoutCap = (level: string | null | undefined) =>
-  (RULES.earlyPayout.maxOutstanding as Record<string, number>)[String(level ?? '')] ?? RULES.earlyPayout.maxOutstanding.DEFAULT;
-
-/** Whether a deal can pay part early at courier pickup, and the split. */
-export function earlyPayoutPlan(p: {
-  trust?: number | null; level?: string | null; lastLostDisputeAt?: string | null; now: number;
-  bookedInCleer: boolean; amount: number; outstanding: number;
-}) {
-  const blockers: EarlyPayoutBlocker[] = [];
-  if ((Number(p.trust ?? 0) || 0) < RULES.earlyPayout.minTrust) blockers.push('SCORE');
-  const lost = Date.parse(String(p.lastLostDisputeAt ?? ''));
-  if (Number.isFinite(lost) && p.now - lost < RULES.earlyPayout.cleanDisputeDays * 24 * 3_600_000) blockers.push('RECENT_LOST_DISPUTE');
-  if (!p.bookedInCleer) blockers.push('NOT_BOOKED_IN_CLEER');
-  const early = Math.round(p.amount * RULES.earlyPayout.share * 100) / 100;
-  const cap = earlyPayoutCap(p.level);
-  if (p.outstanding + early > cap) blockers.push('OVER_CAP');
-  return { eligible: blockers.length === 0, blockers, early, rest: Math.round((p.amount - early) * 100) / 100, cap };
-}

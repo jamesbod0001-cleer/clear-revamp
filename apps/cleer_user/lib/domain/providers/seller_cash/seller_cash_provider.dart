@@ -2,7 +2,6 @@ import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_sell.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
-import 'package:cleer_core/cleer_core.dart' show EarlyPayoutBlocker;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 /// The seller's side of getting paid: money coming (Cash-4), early payout (Cash-3) and a failed payout
@@ -62,42 +61,6 @@ final moneyComingProvider = FutureProvider.autoDispose<MoneyComing>((ref) async 
   return MoneyComing.fromJson(await runGrowth(ref.watch(growthRepositoryProvider), 'moneyComing') as Map);
 });
 
-class EarlyPayoutStatus {
-  const EarlyPayoutStatus({required this.eligible, required this.blockers, required this.cap, this.trust, this.level, this.dealTitle, this.dealAmount, this.early = 0, this.rest = 0});
-  final bool eligible;
-  final List<EarlyPayoutBlocker> blockers;
-  final int? trust;
-  final String? level, dealTitle;
-  final double? dealAmount;
-  final double early, rest, cap;
-  factory EarlyPayoutStatus.fromJson(Map j) {
-    final deal = j['deal'] as Map?;
-    return EarlyPayoutStatus(
-      eligible: j['eligible'] == true,
-      blockers: [for (final b in (j['blockers'] as List? ?? const [])) ?_blocker('$b')],
-      trust: (j['trust'] as num?)?.toInt(),
-      level: j['level'] as String?,
-      cap: (j['cap'] as num?)?.toDouble() ?? 0,
-      dealTitle: deal?['title'] as String?,
-      dealAmount: (deal?['amount'] as num?)?.toDouble(),
-      early: (j['early'] as num?)?.toDouble() ?? 0,
-      rest: (j['rest'] as num?)?.toDouble() ?? 0,
-    );
-  }
-}
-
-EarlyPayoutBlocker? _blocker(String raw) => switch (raw) {
-      'SCORE' => EarlyPayoutBlocker.score,
-      'RECENT_LOST_DISPUTE' => EarlyPayoutBlocker.recentLostDispute,
-      'NOT_BOOKED_IN_CLEER' => EarlyPayoutBlocker.notBookedInCleer,
-      'OVER_CAP' => EarlyPayoutBlocker.overCap,
-      _ => null,
-    };
-
-final earlyPayoutStatusProvider = FutureProvider.autoDispose<EarlyPayoutStatus>((ref) async {
-  if (ref.watch(guestModeProvider)) return SampleSell.earlyPayout;
-  return EarlyPayoutStatus.fromJson(await runGrowth(ref.watch(growthRepositoryProvider), 'earlyPayoutStatus') as Map);
-});
 
 class PayoutFailure {
   const PayoutFailure({required this.failed, this.amount, this.reason, this.failedAt, this.nextTryAt, this.waitingForYou = false, this.mayRetry = false, this.code, this.bankName, this.last4, this.payoutName});

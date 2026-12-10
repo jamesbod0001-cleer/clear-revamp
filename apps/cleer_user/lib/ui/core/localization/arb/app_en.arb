@@ -11132,74 +11132,6 @@
       }
     }
   },
-  "sellEarlyAtPickup": "Paid at pickup ({pct})",
-  "@sellEarlyAtPickup": {
-    "placeholders": {
-      "pct": {
-        "type": "String"
-      }
-    }
-  },
-  "sellEarlyLostDispute": "You lost a dispute in the last {days} days",
-  "@sellEarlyLostDispute": {
-    "placeholders": {
-      "days": {
-        "type": "String"
-      }
-    }
-  },
-  "sellEarlyNotYet": "Early payout isn’t switched on yet. This shows where you stand.",
-  "sellEarlyOff": "Early payout opens at a trust score of {min}, with no lost disputes in the last {days} days.",
-  "@sellEarlyOff": {
-    "placeholders": {
-      "min": {
-        "type": "String"
-      },
-      "days": {
-        "type": "String"
-      }
-    }
-  },
-  "sellEarlyOnDeal": "On your {amount} deal",
-  "@sellEarlyOnDeal": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "sellEarlyQualify": "You qualify for early payout",
-  "sellEarlyRest": "Paid when the buyer confirms",
-  "sellEarlyRule1": "Only for deals sent with a Cleer courier, so the pickup is recorded.",
-  "sellEarlyRule2": "Up to {cap} per deal.",
-  "@sellEarlyRule2": {
-    "placeholders": {
-      "cap": {
-        "type": "String"
-      }
-    }
-  },
-  "sellEarlyRule3": "If the buyer wins a dispute, the early part comes out of your next payouts.",
-  "sellEarlyRules": "How it works",
-  "sellEarlyScoreLow": "You need a trust score of {min} or more",
-  "@sellEarlyScoreLow": {
-    "placeholders": {
-      "min": {
-        "type": "String"
-      }
-    }
-  },
-  "sellEarlySub": "Sellers with a strong record can get part of a delivery deal paid when the courier picks it up.",
-  "sellEarlyTitle": "Early payout",
-  "sellEarlyTotal": "Total",
-  "sellEarlyTrust": "Your trust score is {score}",
-  "@sellEarlyTrust": {
-    "placeholders": {
-      "score": {
-        "type": "String"
-      }
-    }
-  },
   "sellNotYet": "Not yet",
   "sellPaidAfterCheck": "After the buyer checks it",
   "sellPaidAfterCheckSub": "The buyer pays now. You get paid when they confirm, or automatically {hours} hours after delivery.",
@@ -11218,7 +11150,6 @@
   "sellPaidDeposit": "Deposit first",
   "sellPaidDepositSub": "Part is paid to you when you start, so you can buy what you need. The rest is held safely until you deliver.",
   "sellPaidDepositTag": "For cakes, sewing, events",
-  "sellPaidEarlySub": "Part of your money at pickup, if you qualify",
   "sellPaidHeading": "When do you get paid?",
   "sellPaidNotYetNote": "This way of getting paid isn’t open yet. Use “After the buyer checks it” for now.",
   "sellPaidStages": "In stages",
@@ -15255,7 +15186,6 @@
     }
   },
   "propPerkFeeBack": "Fee back on 1 deal a month",
-  "propPerkEarly": "Early payout · lower fee",
   "propPerkSameDay": "Same-day payout",
   "propWhatCounts": "What counts",
   "propCountsNoDispute": "Deals finished with no dispute lost",
@@ -16018,5 +15948,6 @@
   "sellCameLink": "came from your link",
   "storeCheckedJustNow": "Checked just now",
   "bizAutoIntro": "Cleer runs these steps for you. Money still only moves when the buyer confirms.",
-  "bizAutoNever": "Autopilot never releases money, changes your bank or answers a dispute."
+  "bizAutoNever": "Autopilot never releases money, changes your bank or answers a dispute.",
+  "propPerkLowerFee": "Lower fee"
 }

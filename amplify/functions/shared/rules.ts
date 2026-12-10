@@ -108,8 +108,6 @@ export const RULES = {
     // Items scammers copy most get a person's check whatever the seller's score.
     secondCheckWords: ['iphone', 'samsung', 'phone', 'laptop', 'macbook', 'playstation', 'ps5', 'xbox', 'car', 'toyota', 'lexus', 'honda', 'generator', 'inverter', 'television', 'tv', 'camera', 'ipad', 'tablet'],
   },
-  // Early payout: part of a delivered deal paid when the courier Cleer booked scans pickup. Example figures.
-  earlyPayout: { minTrust: 80, share: 0.5, cleanDisputeDays: 90, maxOutstanding: { DEFAULT: 500_000, GOLD: 1_000_000, PLATINUM: 2_000_000 } },
   // Seller rewards for bringing buyers (Bring-1..4). Example figures; the fee-free reward is not granted yet.
   bringBuyers: { firstSaleFreeSales: 1, milestoneBuyers: 10, milestoneFreeSales: 10, newBuyerWindowDays: 30, tellPerDay: 30, tellAgainDays: 30, resultsDays: 30 },
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
@@ -161,9 +159,9 @@ export const RULES = {
     levelPerks: {
       on: false, minDeal: 2_000, samePersonPerYear: 3,
       levels: [
-        { level: 'SILVER', deals: 10, trust: 0, feeBackPerMonth: 1, earlyPayout: false, lowerFeeRate: null, sameDayPayout: false },
-        { level: 'GOLD', deals: 40, trust: 80, feeBackPerMonth: 1, earlyPayout: true, lowerFeeRate: 0.015, sameDayPayout: false },
-        { level: 'PLATINUM', deals: 150, trust: 90, feeBackPerMonth: 1, earlyPayout: true, lowerFeeRate: 0.015, sameDayPayout: true },
+        { level: 'SILVER', deals: 10, trust: 0, feeBackPerMonth: 1, lowerFeeRate: null, sameDayPayout: false },
+        { level: 'GOLD', deals: 40, trust: 80, feeBackPerMonth: 1, lowerFeeRate: 0.015, sameDayPayout: false },
+        { level: 'PLATINUM', deals: 150, trust: 90, feeBackPerMonth: 1, lowerFeeRate: 0.015, sameDayPayout: true },
       ],
     },
   },
