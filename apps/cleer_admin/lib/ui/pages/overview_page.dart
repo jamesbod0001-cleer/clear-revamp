@@ -32,6 +32,7 @@ class OverviewPage extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final days = useState(0);
+    final loadedAt = useState(DateTime.now());
     final periods = {0: tr.allTime, 1: tr.todayPeriod, 7: tr.sevenDays, 30: tr.thirtyDays, 90: tr.ninetyDays};
     return ColoredBox(
       color: AppColors.grayComponent,
@@ -40,9 +41,17 @@ class OverviewPage extends HookWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           // Header: title on the left, the period filter on the right (wraps under the title on a phone).
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 10, spacing: 16, children: [
-            Text(tr.overview, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: _ink)),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(tr.overview, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: _ink)),
+              // Admin-Overview: when these figures were read, so a stale tab is obvious.
+              Text(tr.overviewUpdated(DateFormat('d MMM, h:mm a').format(loadedAt.value)), key: const Key('overview-updated'),
+                style: const TextStyle(fontSize: 12, color: _muted)),
+            ]),
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Flexible(child: _Slicer(options: periods, value: days.value, onChanged: (v) => days.value = v)),
+              Flexible(child: _Slicer(options: periods, value: days.value, onChanged: (v) {
+                days.value = v;
+                loadedAt.value = DateTime.now();
+              })),
               const SizedBox(width: 4),
               Tooltip(message: tr.analyticsPeriodDefinition, triggerMode: TooltipTriggerMode.tap,
                 child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.info_outline, size: 18, color: _muted))),
@@ -53,7 +62,10 @@ class OverviewPage extends HookWidget {
             view: 'overview',
             params: {'days': days.value},
             builder: (context, d, refresh) => RefreshIndicator(
-              onRefresh: () async => refresh(),
+              onRefresh: () async {
+                refresh();
+                loadedAt.value = DateTime.now();
+              },
               child: _Dashboard(data: Map<String, dynamic>.from(d), days: days.value, period: periods[days.value]!),
             ),
           )),
@@ -61,6 +73,15 @@ class OverviewPage extends HookWidget {
       ),
     );
   }
+}
+
+/// "2% of paid volume": Cleer's revenue as a share of what was paid, or null when nothing was paid.
+String? revenueShare(Object? revenue, Object? paid) {
+  final r = (revenue as num?) ?? 0, p = (paid as num?) ?? 0;
+  if (p <= 0) return null;
+  final pct = r / p * 100;
+  final shown = pct >= 10 ? pct.round().toString() : pct.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+  return tr.overviewRevenueShare(shown);
 }
 
 class _Dashboard extends StatelessWidget {
@@ -72,7 +93,7 @@ class _Dashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = Map<String, dynamic>.from(data['analytics']);
     final daily = [for (final r in (m['daily'] as List? ?? [])) Map<String, dynamic>.from(r)];
-    final trendNote = days == 0 ? 'Last 90 days' : period;
+    final trendNote = days == 0 ? tr.overviewLast90 : period;
     List<double>? spark(String key) =>
         daily.length > 1 && daily.first[key] != null ? [for (final r in daily) (r[key] as num? ?? 0).toDouble()] : null;
 
@@ -82,18 +103,18 @@ class _Dashboard extends StatelessWidget {
       _Kpi(label: tr.successfulPaymentVolume, value: _short(m['paidVolume'] ?? 0), full: naira(m['paidVolume']),
         hint: '${_count(m['paymentCount'])} ${tr.payments.toLowerCase()}', spark: spark('paid')),
       _Kpi(label: tr.cleerRevenue, value: _short(m['cleerRevenue'] ?? 0), full: naira(m['cleerRevenue']),
-        hint: tr.excludesProcessorFees, spark: spark('revenue')),
+        hint: revenueShare(m['cleerRevenue'], m['paidVolume']) ?? tr.excludesProcessorFees, spark: spark('revenue')),
       _Kpi(label: tr.newAccounts, value: _count(m['newUsers']), hint: period, spark: spark('users')),
     ];
     final trend = _Tile(
-      title: 'Agreements created by day', note: trendNote,
+      title: tr.overviewTrendTitle, note: trendNote,
       child: _Trend(rows: daily),
     );
     final queue = _Tile(
-      title: 'Waiting on the team', note: 'Right now',
+      title: tr.overviewWaitingTitle, note: tr.overviewRightNow,
       child: Column(children: [
         _QueueRow(icon: Icons.gavel_outlined, label: tr.openDisputes, count: data['openDisputes'] ?? 0, tone: PillTone.bad, onTap: () => context.go('/disputes')),
-        _QueueRow(icon: Icons.badge_outlined, label: tr.idReviewsWaiting, count: data['kycQueue'] ?? 0, tone: PillTone.warn, onTap: () => context.go('/verification')),
+        _QueueRow(icon: Icons.badge_outlined, label: tr.idReviewsWaiting, count: data['kycQueue'] ?? 0, tone: PillTone.warn, detail: tr.overviewIdDetail, onTap: () => context.go('/verification')),
         _QueueRow(icon: Icons.report_problem_outlined, label: tr.exceptions, count: data['openExceptions'] ?? 0, tone: PillTone.warn,
           detail: (data['highExceptions'] ?? 0) > 0 ? '${data['highExceptions']} ${tr.high}' : null, onTap: () => context.go('/exceptions')),
       ]),
@@ -103,11 +124,11 @@ class _Dashboard extends StatelessWidget {
         (switch (r['stage']) { 'created' => tr.createdStage, 'accepted' => tr.acceptedStage, 'funded' => tr.fundedStage, 'ready' => tr.readyStage, _ => tr.released },
           (r['count'] as num).toDouble()),
     ]));
-    const stages = {'FUNDED': 'Paid, not started', 'IN_PROGRESS': 'In progress', 'READY_FOR_RELEASE': 'Ready to release',
-      'PROCESSING_RELEASE': 'Paying out', 'DISPUTED': 'In dispute'};
+    final stages = {'FUNDED': tr.overviewStageFunded, 'IN_PROGRESS': tr.overviewStageInProgress, 'READY_FOR_RELEASE': tr.overviewStageReady,
+      'PROCESSING_RELEASE': tr.overviewStagePaying, 'DISPUTED': tr.overviewStageDisputed};
     final counts = Map<String, dynamic>.from(data['counts'] ?? {});
     final held = _Tile(
-      title: tr.fundedAgreementValue, note: 'Right now',
+      title: tr.fundedAgreementValue, note: tr.overviewRightNow,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(_short(data['inEscrow'] ?? 0), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: _ink, height: 1.1)),
         Text(tr.operationalValueNotBankBalance, style: const TextStyle(fontSize: 12, color: _muted)),
@@ -259,7 +280,7 @@ class _Trend extends HookWidget {
     String fmt(double v) => byCount.value ? _compact.format(v) : _short(v);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        _Toggle(labels: const ['Value (₦)', 'Number'], index: byCount.value ? 1 : 0, onChanged: (i) => byCount.value = i == 1),
+        _Toggle(labels: [tr.overviewValueToggle, tr.overviewNumberToggle], index: byCount.value ? 1 : 0, onChanged: (i) => byCount.value = i == 1),
         const Spacer(),
         if (hover.value != null && hover.value! < rows.length)
           Flexible(child: Text('${_dayLabel('${rows[hover.value!]['day']}')} · ${naira(rows[hover.value!]['value'])} · ${rows[hover.value!]['count']} ${tr.transactions}',
@@ -448,7 +469,7 @@ class _Split extends StatelessWidget {
     if (sorted.isEmpty || total <= 0) return Text(tr.noAnalyticsData, style: const TextStyle(color: _muted));
     final rows = sorted.take(_series.length).toList();
     final rest = sorted.skip(_series.length).fold<double>(0, (s, r) => s + r.$2);
-    if (rest > 0) rows.add(('Other', rest, _short(rest), false));
+    if (rest > 0) rows.add((tr.overviewOther, rest, _short(rest), false));
     Color color(int i) => i < _series.length ? _series[i] : _other;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       ClipRRect(borderRadius: BorderRadius.circular(4), child: SizedBox(height: 22, child: Row(children: [
@@ -492,7 +513,7 @@ class _QueueRow extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: _ink)),
-          Text(clear ? 'Nothing waiting' : detail ?? 'Open the list', style: const TextStyle(fontSize: 12, color: _muted)),
+          Text(clear ? tr.overviewNothingWaiting : detail ?? tr.overviewOpenList, style: const TextStyle(fontSize: 12, color: _muted)),
         ])),
         Text('$count', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: clear ? _muted : fg)),
         const Icon(Icons.chevron_right, size: 18, color: _muted),
