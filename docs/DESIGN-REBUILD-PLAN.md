@@ -20,6 +20,10 @@ By that count: 175 screens are in code, 104 partly, 12 new.
 2. **Seller and business tools.**
 3. **New features**, one at a time, each with backend, sample data and tests: deposits, Pay via Cleer and its checks, rider flows, the abroad flow, service providers, agents, fee and level plans.
 
+## Released at the door (Cash-2-Door) · built 10 Dec 2026
+
+Not cash: the board is the seller's view after the buyer checks the item at a rider or meetup handover and gives the code. Owner decision, 10 Dec 2026: built with Cleer's existing release rule, not the board's "payout started at once". Every release waits `RULES.release.coolOffMs` (2 hours) before the payout is sent, and the buyer can report a problem until `reportCutoffMs` (10 minutes) before then, so a report never comes after the money has left. The card (DoorReleaseCard, on the seller's deal page) says: code accepted at 9:53; the amount is held for the 2-hour check, then sent at 11:53; until 11:43 the buyer can still report a problem; what the buyer sees; View receipt. Once paid: "on its way to your bank". The board's bank name and last four digits are left out: the deal page doesn't hold the payout account.
+
 ## Deposit · customer didn't come (Dep-7) · built 10 Dec 2026
 
 - *When*: a paid deposit order whose collection time (Lagos) is `collectionLateAfterMs` (2 hours) past, and the balance not yet asked for. Without a collection time nobody is chased.
@@ -347,7 +351,7 @@ one-time code, then pays. It touches sign-in and payments, so it is built in ste
 | Both-4-Buyer | 4 · Check and release (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Both-4-Seller | 4 · Waiting for the check (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Del-3-Release | Release money | In code | `agreements/agreement_details/widgets/release_funds_bottom_sheet.dart` |
-| Cash-2-Door | Cash flow · paid at the door | New | — |
+| Cash-2-Door | Cash flow · paid at the door | In code | `delivery/widgets/delivery_edge_screens.dart` (DoorReleaseCard) |
 | Del-4-Done | Money released | In code | `agreements/agreement_details/widgets/rate_counterparty_sheet.dart` |
 | Both-5-Buyer | 5 · Released (buyer) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |
 | Both-5-Seller | 5 · Paid out (seller) | In code | `agreements/agreement_details/widgets/agreement_details_screen.dart` |

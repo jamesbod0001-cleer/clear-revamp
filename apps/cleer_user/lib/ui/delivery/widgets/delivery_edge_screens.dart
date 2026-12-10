@@ -281,3 +281,81 @@ class LostParcelScreen extends ConsumerWidget {
     );
   }
 }
+
+/// Cash-2-Door, on the seller's deal page: the buyer took the item from a rider or at a meetup and gave the handover
+/// code. The board says the payout starts at once; on Cleer every release waits [CleerRules.releaseCoolOff] before the
+/// payout is sent, and the buyer can report a problem until [CleerRules.releaseReportCutoff] before then, so a report
+/// can never come after the money has left (owner decision, 10 Dec 2026). The card says exactly that.
+class DoorReleaseCard extends ConsumerWidget {
+  const DoorReleaseCard({super.key, required this.agreement, this.now});
+  final Agreement agreement;
+
+  /// The time now. Tests pass their own.
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = agreement.id;
+    final due = agreement.releaseEligibleAt?.toLocal();
+    final paying = agreement.status == AgreementStatus.processingRelease;
+    if (id == null || due == null || !(paying || agreement.status == AgreementStatus.released)) return const SizedBox.shrink();
+    final shipment = ref.watch(agreementDeliveryProvider(id)).value?.shipment;
+    final codeAt = shipment?.deliveredAt?.toLocal();
+    // Only a handover with a code (a rider or a meetup), and only around the day it happened.
+    if (shipment == null || !shipment.kind.usesHandoverCode || codeAt == null) return const SizedBox.shrink();
+    final n = now ?? DateTime.now();
+    if (n.difference(due) > const Duration(days: 1)) return const SizedBox.shrink();
+    final until = due.subtract(CleerRules.releaseReportCutoff);
+    final (buyer, seller) = dealFirstNames(agreement);
+    final amount = naira(agreement.breakdown.sellerReceives);
+    String t(DateTime d) => TimeOfDay.fromDateTime(d).format(context);
+    Widget step(String title, String sub, {bool done = false}) => Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: PhosphorIcon(done ? PhosphorIconsFill.checkCircle : PhosphorIconsBold.circle, size: 16, color: done ? AppColors.success : AppColors.grey500),
+            ),
+            const Gap(10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                Text(sub, style: context.typo.bodySmall.copyWith(height: 1.4, color: AppColors.grey700)),
+              ]),
+            ),
+          ]),
+        );
+    return KitCard(
+      key: const Key('door-release'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr.doorTitle, style: context.typo.titleSmall.copyWith(fontWeight: FontWeight.w700, color: AppColors.grey1000)),
+        const Gap(4),
+        Text(tr.doorCodeLine(buyer, t(codeAt)), style: context.typo.bodySmall.copyWith(height: 1.4, color: AppColors.grey800)),
+        const Gap(12),
+        MoneyStrip(
+          at: paying ? MoneyAt.cleer : MoneyAt.seller,
+          line: paying ? tr.doorHeld(amount, CleerRules.releaseCoolOff.inHours, t(due)) : tr.doorSent(amount),
+          buyerName: buyer,
+          sellerName: seller,
+          isBuyer: false,
+        ),
+        step(tr.doorStepCode(t(codeAt)), tr.doorStepCodeSub(buyer), done: true),
+        if (paying && until.isAfter(n)) step(tr.doorStepUntil(t(until)), tr.doorStepUntilSub(buyer)),
+        step(tr.doorStepPayout(t(due)), tr.doorStepPayoutSub, done: !paying),
+        const Gap(12),
+        if (paying && until.isAfter(n)) ...[
+          MirrorBox(tr.buyMirror(buyer, tr.doorBuyerLine(amount, t(until)))),
+          const Gap(10),
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const Key('door-receipt'),
+            onPressed: () => ReceiptRoute(id: id, counterparty: buyer).push(context),
+            child: Text(tr.doorViewReceipt),
+          ),
+        ),
+      ]),
+    );
+  }
+}

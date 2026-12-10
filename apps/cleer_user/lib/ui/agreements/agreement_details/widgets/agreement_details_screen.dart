@@ -1,7 +1,7 @@
 import 'package:cleer/ui/service/service_deposit_screens.dart' show OrderDealEntry;
 import 'package:cleer/ui/storefront/reorder/reorder_screen.dart';
 import 'package:cleer/ui/trust/trust_band_ui.dart';
-import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealCourierQuiet, LateReportBanner, SilentBuyerCard, reportDeadline;
+import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show DealCourierQuiet, DoorReleaseCard, LateReportBanner, SilentBuyerCard, reportDeadline;
 import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart' show DecidedDisputeLink;
 import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/deal_money_strip.dart';
@@ -172,6 +172,9 @@ class AgreementDetailsScreen extends ConsumerWidget {
                           // The seller, after delivery: no need to chase a buyer who hasn't confirmed.
                           if (agreement.id != null && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
                             _GapAbove(child: SilentBuyerCard(agreement: agreement)),
+                          // The seller, after a handover with the buyer's code (Cash-2-Door): when the payout goes.
+                          if (agreement.id != null && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
+                            _GapAbove(child: DoorReleaseCard(agreement: agreement)),
                           // The seller, before the money is in: a bank alert or a screenshot is not payment.
                           if (agreement.status == AgreementStatus.awaitingFunding && (agreement.recipientId ?? agreement.recipient?.id) == user?.id)
                             const _GapAbove(child: FakeAlertWarning()),
