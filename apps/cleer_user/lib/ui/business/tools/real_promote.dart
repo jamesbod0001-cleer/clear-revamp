@@ -28,23 +28,23 @@ List<PromoPost> promoPosts(Storefront s, SellerProfile p, DateTime now) {
   return [
     if (p.completed > 0)
       (
-        label: 'Just delivered',
-        headline: p.completed == 1 ? '1 finished sale on Cleer' : '${p.completed} finished sales on Cleer',
-        body: 'Every payment is held safely until the buyer gets their order. Shop with ${s.name} safely.',
+        label: tr.rtPostJustDelivered,
+        headline: tr.rtPostFinishedSales(p.completed),
+        body: tr.rtPostHeldSafely(s.name),
         facts: {'shop': s.name, 'finished_sales': p.completed, 'shop_link': s.url},
       ),
     if (best != null)
       (
-        label: 'Best seller',
+        label: tr.rtPostBestSeller,
         headline: best.title,
-        body: '${best.soldCount} sold on Cleer. ${naira(best.priceAt(now))}. Pay safely: you get it or your money back.',
+        body: tr.rtPostBestBody(best.soldCount, naira(best.priceAt(now))),
         facts: {'title': best.title, 'sold': best.soldCount, 'price_naira': best.priceAt(now), 'shop_link': '${s.url}?listing=${best.id}'},
       ),
     if (fresh != null)
       (
-        label: 'New in',
+        label: tr.rtPostNewIn,
         headline: fresh.title,
-        body: '${naira(fresh.priceAt(now))}. Pay safely on Cleer: you get it or your money back.',
+        body: tr.rtPostNewBody(naira(fresh.priceAt(now))),
         facts: {'title': fresh.title, 'description': fresh.description, 'price_naira': fresh.priceAt(now), 'shop_link': '${s.url}?listing=${fresh.id}'},
       ),
     if (review != null)
@@ -90,7 +90,7 @@ class RealPromoteScreen extends HookConsumerWidget {
         else if (profileA?.isLoading == true && profileA?.hasValue != true)
           const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: AppColors.brandDeep)))
         else if (post == null)
-          const PNote(tone: PTone.grey, title: 'Nothing to post yet', body: 'Posts appear here after your first sale or when you add a product to your storefront.')
+          PNote(tone: PTone.grey, title: tr.rtNothingToPost, body: tr.rtNothingToPostBody)
         else ...[
           if (posts.length > 1) PPills(labels: [for (final p in posts) p.label], index: tab.value.clamp(0, posts.length - 1), onPick: (i) => tab.value = i),
           Container(
@@ -141,7 +141,7 @@ class RealPromoteScreen extends HookConsumerWidget {
       ],
       footer: post == null
           ? null
-          : [PBtn('Post now', icon: PhosphorIconsBold.shareNetwork, onTap: () => shareText(context, text(post)))],
+          : [PBtn(tr.rtPostNow, icon: PhosphorIconsBold.shareNetwork, onTap: () => shareText(context, text(post)))],
     );
   }
 }

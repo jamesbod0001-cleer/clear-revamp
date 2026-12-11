@@ -49,14 +49,14 @@ List<(IconData, String, String, bool)> realSteps(BizMode mode) => switch (mode) 
           (PhosphorIconsBold.package, tr.bizStepP2, tr.bizStepP2n, false),
           (PhosphorIconsBold.handArrowUp, tr.bizStepP3, tr.bizStepP3n, true),
           (PhosphorIconsBold.mapPin, tr.bizStepP4, tr.bizStepP4n, false),
-          (PhosphorIconsBold.sealCheck, tr.bizStepP5, 'After confirmed delivery and the inspection deadline. If proof is missing or there’s a dispute, Cleer checks first.', false),
+          (PhosphorIconsBold.sealCheck, tr.bizStepP5, tr.rtStepPaidAfter, false),
           (PhosphorIconsBold.receipt, tr.bizStepP6, tr.bizStepP6n, false),
         ],
       BizMode.services => [
           (PhosphorIconsBold.lockKey, tr.bizStepS1, tr.bizStepS1n, false),
           (PhosphorIconsBold.bell, tr.bizStepS2, tr.bizStepS2n, false),
           (PhosphorIconsBold.sparkle, tr.bizStepS3, tr.bizStepS3n, true),
-          (PhosphorIconsBold.sealCheck, tr.bizStepS4, 'Cleer reviews a no-show claim before any money moves.', false),
+          (PhosphorIconsBold.sealCheck, tr.bizStepS4, tr.rtStepNoShow, false),
           (PhosphorIconsBold.chatCircleText, tr.bizStepS5, tr.bizStepS5n, false),
         ],
       BizMode.contractors => [
@@ -88,8 +88,8 @@ class RealAutopilotScreen extends HookConsumerWidget {
     final settingsKnown = settings.every((setting) => setting.hasValue && !setting.hasError);
     final yours = steps.where((s) => s.$4).length;
     return PScreen(
-      title: 'Autopilot',
-      tag: on > 0 ? 'On' : settingsKnown ? 'Off' : 'Checking',
+      title: tr.rtAutopilot,
+      tag: on > 0 ? tr.rtOn : settingsKnown ? tr.rtOff : tr.rtChecking,
       tagGreen: on > 0,
       children: [
         // Biz-Autopilot: what autopilot is, in one line, before the figures.
@@ -282,7 +282,7 @@ class RealTodayScreen extends ConsumerWidget {
             child: Text(tr.businessRetry),
           ),
         ] else if (needs.isEmpty && !ongoing.isLoading && !user.isLoading)
-          const PNote(icon: PhosphorIconsFill.checkCircle, body: 'Nothing needs you right now.'),
+          PNote(icon: PhosphorIconsFill.checkCircle, body: tr.rtNothingNeedsYou),
         for (final a in needs)
           PBox(
             border: PC.amberLine,
@@ -351,9 +351,9 @@ final warmLeadsProvider = FutureProvider.autoDispose<List<WarmLead>>((ref) async
 });
 
 String _leadReason(String r) => switch (r) {
-      'CHECKOUT' => 'Started checkout, didn’t pay',
-      'QUESTION' => 'Asked a question',
-      _ => 'Wants it back in stock',
+      'CHECKOUT' => tr.rtLeadCheckout,
+      'QUESTION' => tr.rtLeadQuestion,
+      _ => tr.rtLeadRestock,
     };
 
 String _leadAgo(DateTime? t) {
@@ -437,17 +437,17 @@ class RealCustomersScreen extends ConsumerWidget {
             Text(k, style: pt(12, c: PC.slate)),
           ]),
         );
-    return PScreen(title: 'Customers', children: [
+    return PScreen(title: tr.rtCustomers, children: [
       if (data.isLoading && !data.hasValue) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: AppColors.brandDeep))),
       if (data.hasError && !data.isLoading) LoadFailedNote(error: data.error!, onRetry: () => ref.invalidate(_customersProvider)),
-      if (data.hasValue && !data.hasError && c == null) const PNote(tone: PTone.grey, body: 'Customers appear here once you have a storefront and completed shop orders.'),
+      if (data.hasValue && !data.hasError && c == null) PNote(tone: PTone.grey, body: tr.rtCustomersEmpty),
       if (c != null) ...[
         PBox(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tr.shopBuyersLast12Months, style: pt(13, w: w6, c: PC.navy)),
             const SizedBox(height: 12),
-            Row(children: [stat(n(c['buyers']), 'Buyers'), stat(n(c['repeatBuyers']), 'Came back'), stat(n(c['quietBuyers']), 'Quiet 90+ days')]),
+            Row(children: [stat(n(c['buyers']), tr.rtStatBuyers), stat(n(c['repeatBuyers']), tr.rtStatCameBack), stat(n(c['quietBuyers']), tr.rtStatQuiet)]),
           ]),
         ),
         if (f != null)
@@ -456,7 +456,7 @@ class RealCustomersScreen extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr.shopCheckoutsLast30Days, style: pt(13, w: w6, c: PC.navy)),
               const SizedBox(height: 12),
-              Row(children: [stat(n(f['checkouts']), 'Started'), stat(n(f['funded']), 'Paid'), stat(n(f['awaitingPayment']), 'Not paid yet')]),
+              Row(children: [stat(n(f['checkouts']), tr.rtStatStarted), stat(n(f['funded']), tr.rtStatPaid), stat(n(f['awaitingPayment']), tr.rtStatNotPaid)]),
             ]),
           ),
         for (final (key, title, rows) in [('customers-repeat', tr.sellCustRepeat, c['repeat']), ('customers-quiet', tr.sellCustQuiet, c['quiet'])])
@@ -539,14 +539,14 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
     final lost = (r?['lostDisputes'] as num?)?.toInt() ?? 0;
     final deals = (r?['completedCount'] as num?)?.toInt() ?? 0;
     return PScreen(
-      title: 'Check a buyer',
+      title: tr.rtCheckBuyer,
       children: [
         Text(tr.beforeYouShipSeeThisPhone, style: pt(14, c: PC.slate, h: 1.5)),
         TextField(
           controller: phone,
           keyboardType: TextInputType.phone,
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(18)],
-          decoration: InputDecoration(labelText: 'Buyer’s phone number', hintText: '0803 000 0000', errorText: !validPhone && digits.length >= 11 ? tr.phoneNumberNotValid : null),
+          decoration: InputDecoration(labelText: tr.rtBuyerPhone, hintText: tr.rtBuyerPhoneHint, errorText: !validPhone && digits.length >= 11 ? tr.phoneNumberNotValid : null),
           onChanged: (_) {
             result.value = null;
             error.value = null;
@@ -555,7 +555,7 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
         ),
         if (error.value != null) PNote(tone: PTone.red, body: error.value),
         if (r != null && !found)
-          const PNote(tone: PTone.grey, icon: PhosphorIconsFill.userCircleDashed, title: 'No public Cleer profile found', body: 'Wait until the agreement shows Funds held before you ship. Screenshots and bank alerts can be faked.'),
+          PNote(tone: PTone.grey, icon: PhosphorIconsFill.userCircleDashed, title: tr.rtNoProfileTitle, body: tr.rtNoProfileBody),
         if (found) ...[
           PBox(
             child: Row(children: [
@@ -570,16 +570,16 @@ class RealCheckBuyerScreen extends HookConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: r['verified'] == true ? PC.greenBg : PC.chip, borderRadius: BorderRadius.circular(20)),
-                child: Text(r['verified'] == true ? 'ID verified' : 'ID not verified', style: pt(12, w: w6, c: r['verified'] == true ? PC.green : PC.slate)),
+                child: Text(r['verified'] == true ? tr.rtIdVerified : tr.rtIdNotVerified, style: pt(12, w: w6, c: r['verified'] == true ? PC.green : PC.slate)),
               ),
             ]),
           ),
           if (lost > 0)
-            PNote(tone: PTone.red, border: true, icon: PhosphorIconsFill.warning, title: 'Disputes lost: $lost', body: 'Ship with a packing photo and tracking, and only after the deal shows Funds held.')
+            PNote(tone: PTone.red, border: true, icon: PhosphorIconsFill.warning, title: tr.rtDisputesLost(lost), body: tr.rtDisputesLostBody)
           else if (deals == 0)
-            const PNote(tone: PTone.blue, icon: PhosphorIconsFill.info, title: 'New to Cleer', body: 'No completed deals yet. That is normal for a first-time buyer. Wait for Funds held before you ship.')
+            PNote(tone: PTone.blue, icon: PhosphorIconsFill.info, title: tr.rtNewToCleer, body: tr.rtNewToCleerBody)
           else
-            PNote(icon: PhosphorIconsFill.checkCircle, title: 'No disputes lost', body: '$deals completed Cleer ${deals == 1 ? 'deal' : 'deals'}. Still wait for Funds held before you hand anything over.'),
+            PNote(icon: PhosphorIconsFill.checkCircle, title: tr.rtNoDisputesLost, body: tr.rtCompletedDeals(deals)),
         ],
         Text(tr.lookupsAreLimitedEachHourTo, style: pt(12, c: PC.mute, h: 1.45)),
       ],

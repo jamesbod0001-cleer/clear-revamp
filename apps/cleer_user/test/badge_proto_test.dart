@@ -22,7 +22,7 @@ void main() {
       expect(find.text('Share post'), findsOneWidget);
       await tester.tap(find.text('Sticker'));
       await tester.pump();
-      expect(find.text('ESCROW PROTECTED'), findsOneWidget);
+      expect(find.text('MONEY HELD SAFELY'), findsOneWidget);
       await tester.tap(find.text('Bio'));
       await tester.pump();
       expect(find.text('Copy bio text'), findsOneWidget);

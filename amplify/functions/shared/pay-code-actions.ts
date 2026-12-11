@@ -5,6 +5,7 @@ import { createActivityRecord } from './activity.utils';
 import { sellerPayoutDestination } from './seller-checkout';
 import { payoutNameVerdict, destinationName } from './payout-name';
 import { assertListingMedia } from './upload-ownership';
+import { publicFirstName } from './public-name';
 import { linkSales, waitingOrders } from './link-sales';
 import {
   copiedFrom, newProofCode, payCodeFor, payCodeGuard, proofCodeFresh, stateAfterTurnOn, validPayCode, validPhotoMark,
@@ -94,7 +95,7 @@ export async function payCodeAction(client: any, me: any, sub: string, action: s
       // PayBtn-8: new orders waiting to be sent, with the buyer's first name only (never their surname or number).
       const waiting = await Promise.all(waitingOrders(l.id, deals).map(async ({ buyerId, ...o }) => {
         const buyer = buyerId ? (await client.models.User.get({ id: buyerId }).catch(() => ({ data: null }))).data : null;
-        return { ...o, buyerFirstName: buyer?.firstName ?? null };
+        return { ...o, buyerFirstName: publicFirstName(buyer) };
       }));
       return { link: view(l), guard, payoutName, bankName, sales: { ...linkSales(l.id, deals, now), waiting } };
     }

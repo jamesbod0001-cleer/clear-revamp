@@ -1501,7 +1501,6 @@
   "bookACourier": "Yi odar mai kai kaya",
   "noCourierCoversThisRouteRight": "Babu mai kai kaya da ke zuwa wannan hanyar a yanzu. Ku gwada mahayi ko bas.",
   "saveChecklist": "Ajiye jerin abubuwan dubawa",
-  "photoSAdded": "An ƙara hoto {p0}",
   "photoOfTheItem": "Hoton kayan",
   "checkBeforeYouPayOut": "Ku duba kafin ku saki kuɗin",
   "accessoriesIncluded": "Kayan haɗi sun cika",
@@ -4475,13 +4474,6 @@
     }
   },
   "@aboutH": {
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      }
-    }
-  },
-  "@photoSAdded": {
     "placeholders": {
       "p0": {
         "type": "String"

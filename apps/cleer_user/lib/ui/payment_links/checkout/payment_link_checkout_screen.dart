@@ -308,7 +308,7 @@ class _LinkDeadEnd extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(message, textAlign: TextAlign.center, style: context.typo.titleMedium),
         const SizedBox(height: 18),
-        DeadEndAction(label: 'Check a seller or link', filled: true, onPressed: () => const ScamCheckRoute().push(context)),
+        DeadEndAction(label: tr.rtCheckSellerOrLink, filled: true, onPressed: () => const ScamCheckRoute().push(context)),
         const SizedBox(height: 6),
         const GoToCleerButton(),
       ]),
