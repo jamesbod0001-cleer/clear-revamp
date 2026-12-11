@@ -1,5 +1,6 @@
 import 'package:cleer/ui/abroad/seller_check_screen.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/utils/fee_calculator.dart';
 import 'package:cleer/ui/agreements/bank_account/bank_account_deal_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
@@ -179,7 +180,7 @@ class AgreementSetupStep extends HookConsumerWidget {
       return switch (type) {
         AgreementType.send =>
           ((formData?.amount.isNotEmpty ?? false) &&
-                  double.parse(formData?.amount ?? '0') >= 1500) &&
+                  (double.tryParse(formData?.amount ?? '') ?? 0) >= CleerRules.minDealAmount) &&
               ((formData?.payToBank ?? false)
                   ? (formData?.recipientAccountNumber.length == 10) &&
                       (formData?.recipientBank != null) &&
@@ -192,7 +193,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                   : true),
         AgreementType.request =>
           ((formData?.amount.isNotEmpty ?? false) &&
-                  double.parse(formData?.amount ?? '0') >= 1500) &&
+                  (double.tryParse(formData?.amount ?? '') ?? 0) >= CleerRules.minDealAmount) &&
               (formData?.payoutDestination != null) &&
               (formData?.disbursementType != null) &&
               (formData?.category != null) &&

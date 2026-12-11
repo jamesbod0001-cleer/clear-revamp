@@ -12,7 +12,7 @@ export const mirror = () => ({
   note: 'Generated from amplify/functions/shared/rules.ts by amplify/tests/rules-mirror.test.ts. Do not edit by hand.',
   naira: {
     limitPhone: R.limits.PHONE, limitId: R.limits.NIN, limitBusiness: R.limits.BUSINESS,
-    mutualCancelReviewAbove: R.mutualCancelReviewAbove,
+    mutualCancelReviewAbove: R.mutualCancelReviewAbove, minDealAmount: R.minDealAmount,
     payoutSendCostSmallUpTo: R.payouts.sendCost.tiers[0].upTo, payoutSendCostSmall: R.payouts.sendCost.tiers[0].cost,
     payoutSendCostMediumUpTo: R.payouts.sendCost.tiers[1].upTo, payoutSendCostMedium: R.payouts.sendCost.tiers[1].cost,
     payoutSendCostLarge: R.payouts.sendCost.above,

@@ -5,6 +5,7 @@
     "limitId": 1000000,
     "limitBusiness": 20000000,
     "mutualCancelReviewAbove": 50000,
+    "minDealAmount": 1500,
     "payoutSendCostSmallUpTo": 5000,
     "payoutSendCostSmall": 10,
     "payoutSendCostMediumUpTo": 50000,

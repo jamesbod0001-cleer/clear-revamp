@@ -22,6 +22,9 @@ export const RULES = {
     // Taken from the money being sent: the seller's payout, or unused delivery money going back to a buyer.
     sendCost: { tiers: [{ upTo: 5_000, cost: 10 }, { upTo: 50_000, cost: 25 }], above: 50 } },
   mutualCancelReviewAbove: 50_000,
+  // The smallest deal one person can start with another, and the smallest price a seller can propose. Shop
+  // listings (storefront.listingMinPrice) and payment links have their own, lower, floor.
+  minDealAmount: 1_500,
   // v7 · cancellation & refunds
   cancellation: {
     acceptMs: 72 * H,            // seller must accept a buyer-created agreement within 72h

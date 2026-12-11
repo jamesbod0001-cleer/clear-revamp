@@ -916,7 +916,7 @@ class _ProposeSheet extends HookConsumerWidget {
     final busy = useState(false);
     final error = useState<String?>(null);
     final value = int.tryParse(amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
-    final ready = value != null && value >= 1500 && value != offered.round() && !busy.value;
+    final ready = value != null && value >= CleerRules.minDealAmount && value != offered.round() && !busy.value;
     Future<void> send() async {
       if (!ready) return;
       busy.value = true;

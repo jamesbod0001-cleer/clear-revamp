@@ -104,6 +104,10 @@ abstract final class CleerRules {
   static const Duration newPayoutBankHold = Duration(hours: 24);
   static const int mutualCancelReviewAbove = 50000;
 
+  /// The smallest deal one person can start with another, and the smallest price a seller can propose
+  /// (rules.ts RULES.minDealAmount).
+  static const int minDealAmount = 1500;
+
   // Bank transfer charge on a payout (rules.ts RULES.payouts.sendCost). The seller pays it: it is taken from the
   // money sent to their bank account. By the amount actually sent: up to ₦5,000, up to ₦50,000, above that.
   static const int payoutSendCostSmallUpTo = 5000;

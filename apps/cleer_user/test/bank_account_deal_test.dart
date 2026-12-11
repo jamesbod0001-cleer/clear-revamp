@@ -37,6 +37,17 @@ void main() {
     expect(find.text('ADA OBI'), findsOneWidget);
     expect(canContinue(), isTrue);
 
+    // Below the smallest deal allowed (the shared rule), Continue is off and the minimum is shown.
+    await tester.enterText(fields.at(0), '500');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bankDealMinimum')), findsOneWidget);
+    expect(find.text('Minimum ₦1,500'), findsOneWidget);
+    expect(canContinue(), isFalse);
+    await tester.enterText(fields.at(0), '1500');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bankDealMinimum')), findsNothing);
+    expect(canContinue(), isTrue);
+
     await tester.enterText(fields.at(1), '0123456780');
     await tester.pumpAndSettle();
     expect(find.text('ADA OBI'), findsNothing);

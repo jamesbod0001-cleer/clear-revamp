@@ -15,6 +15,7 @@ void main() {
       'limitId': CleerRules.limitId,
       'limitBusiness': CleerRules.limitBusiness,
       'mutualCancelReviewAbove': CleerRules.mutualCancelReviewAbove,
+      'minDealAmount': CleerRules.minDealAmount,
       'payoutSendCostSmallUpTo': CleerRules.payoutSendCostSmallUpTo,
       'payoutSendCostSmall': CleerRules.payoutSendCostSmall,
       'payoutSendCostMediumUpTo': CleerRules.payoutSendCostMediumUpTo,
