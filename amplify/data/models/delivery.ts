@@ -157,6 +157,23 @@ export const CourierQuote = a.customType({
   expiresAt: a.datetime(),
 });
 
+/**
+ * A notice the team posts for every customer while something outside Cleer is slow (bank transfers, payouts, SMS
+ * codes, couriers). Shown in the app until it ends; it always ends by itself (functions/shared/service-notice.ts).
+ * Only staff actions write it; customers read it through the app's own call, never directly.
+ */
+export const ServiceNotice = a.model({
+  kind: a.string().required(),        // PAYMENTS | PAYOUTS | CODES | DELIVERY | GENERAL
+  title: a.string().required(),
+  body: a.string().required(),
+  startsAt: a.datetime().required(),
+  endsAt: a.datetime().required(),
+  endedAt: a.datetime(),              // set when staff end it early
+  createdById: a.id(),
+  endedById: a.id(),
+  createdAt: a.datetime(),
+}).authorization(allow => [allow.authenticated().to(['read'])]).disableOperations(['subscriptions']);
+
 /** A day couriers are not moving (holiday, sit-at-home, election, curfew, strike). Delivery deadlines pause on it. */
 export const NonDeliveryDay = a.model({
   date: a.date().required(),          // the Lagos calendar day

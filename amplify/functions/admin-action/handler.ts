@@ -35,7 +35,9 @@ import { samePayload, useApproval } from '../shared/approvals';
 import { refreshTrust, recordLostDispute } from '../shared/trust';
 import { requireReleaseAuthentication } from '../shared/release-auth';
 import { staffSecurity, enforceLinkedAccount, sourceIp, offShift, ipAllowed, JIT_PERMISSIONS, staffSessionKey, parseJson, validTimeZone } from '../shared/staff-security';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { RULES } from '../shared/rules';
+import { cleanNotice, noticeIsLive } from '../shared/service-notice';
 import { cleanCustomerName, nameIsVerified } from '../shared/customer-name';
 
 const logger = new Logger({ serviceName: 'admin-action' });
@@ -590,6 +592,23 @@ const ACTIONS: Record<string, Def> = {
     const made = await client.models.NonDeliveryDay.create({ id, date, state, reason: String(c.p.note ?? c.reason ?? '').slice(0, 200), createdById: c.sub, createdAt: new Date().toISOString() } as any);
     if (made.errors?.length) fail('ALREADY_LISTED', 'That day is already listed.');
     return { message: `${date} is a non-delivery day ${state === '*' ? 'everywhere' : `in ${state}`}. Delivery deadlines pause on it.`, target: ['NonDeliveryDay', id], after: { date, state } };
+  } },
+  // A notice for every customer while banks, payouts, codes or couriers are slow. It always ends by itself.
+  'notice.post': { perm: 'team.manage', sensitive: true, run: async (c) => {
+    const cleaned = cleanNotice(c.p);
+    if (!cleaned.ok) { fail(cleaned.code, cleaned.message); throw new Error(cleaned.code); }
+    const live = (await listAll<any>(nextToken => client.models.ServiceNotice.list({ limit: 200, nextToken }))).filter(n => noticeIsLive(n));
+    if (live.length >= RULES.serviceNotices.shownAtOnce) fail('TOO_MANY_NOTICES', `There are already ${live.length} notices showing. End one first, so customers are not shown a wall of notices.`);
+    const id = randomUUID();
+    const made = await client.models.ServiceNotice.create({ id, ...cleaned.notice, createdById: c.sub, createdAt: cleaned.notice.startsAt } as any);
+    if (made.errors?.length) fail('NOTICE_FAILED', 'The notice could not be saved. Try again.');
+    return { message: `The notice is showing to every customer until ${new Date(cleaned.notice.endsAt).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.`, target: ['ServiceNotice', id], after: { kind: cleaned.notice.kind, title: cleaned.notice.title, body: cleaned.notice.body, endsAt: cleaned.notice.endsAt } };
+  } },
+  'notice.end': { perm: 'team.manage', sensitive: true, run: async (c) => {
+    const row = await get(client.models.ServiceNotice, c.p.id);
+    if (!noticeIsLive(row)) fail('NOTICE_NOT_LIVE', 'That notice is no longer showing.');
+    await client.models.ServiceNotice.update({ id: row.id, endedAt: new Date().toISOString(), endedById: c.sub } as any);
+    return { message: 'The notice has been taken down.', target: ['ServiceNotice', row.id], before: { title: row.title, endsAt: row.endsAt } };
   } },
   'nonDeliveryDay.remove': { perm: 'delivery.manage', sensitive: true, run: async (c) => {
     const row = await get(client.models.NonDeliveryDay, c.p.id);

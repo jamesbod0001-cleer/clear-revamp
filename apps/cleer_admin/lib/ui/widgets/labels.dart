@@ -41,6 +41,8 @@ const _actions = <String, String>{
   'delivery.note': 'Add a delivery note',
   'nonDeliveryDay.add': 'Add a day couriers are not moving',
   'nonDeliveryDay.remove': 'Remove a day couriers are not moving',
+  'notice.post': 'Post a service notice to customers',
+  'notice.end': 'End a service notice',
   'delivery.parkConfirm': 'Confirm a park handover',
   'delivery.close': 'Close a courier booking',
   'dispute.assign': 'Assign a dispute',

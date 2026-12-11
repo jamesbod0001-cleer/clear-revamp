@@ -1352,5 +1352,88 @@
         "type": "String"
       }
     }
-  }
+  },
+  "snTitle": "Service notices",
+  "snSubtitle": "Tell every customer when banks, payouts, codes or couriers are slow. The notice shows in the app until it ends, so people know their money is safe and do not all write to support.",
+  "snShowing": "Showing now ({count})",
+  "@snShowing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "snShowingHelp": "What customers see at the top of Home. A notice ends by itself at the time shown; end it sooner when the problem is over.",
+  "snNoneShowing": "No notice is showing. Post one when something outside Cleer is slowing customers down.",
+  "snPost": "Post a notice",
+  "snEnd": "End now",
+  "snEndConfirm": "Take “{title}” down for every customer?",
+  "@snEndConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "snPostConfirm": "Show “{title}” to every customer for {hours} hours?",
+  "@snPostConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "snEarlier": "Earlier notices",
+  "snEarlierHelp": "Notices from the last two weeks, so the team can see what customers were told and when.",
+  "snNoEarlier": "No earlier notices in the last two weeks.",
+  "snColNotice": "Notice",
+  "snColAbout": "About",
+  "snColUntil": "Showing until",
+  "snColBy": "Posted by",
+  "snColShown": "Shown",
+  "snColEnded": "Ended",
+  "snEndedEarlyBy": "{when} · ended early by {name}",
+  "@snEndedEarlyBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "snKindPayments": "Paying in",
+  "snKindPayouts": "Payouts",
+  "snKindCodes": "Codes by SMS",
+  "snKindDelivery": "Deliveries",
+  "snKindGeneral": "General",
+  "snAbout": "What is it about?",
+  "snHeading": "Heading",
+  "snMessage": "Message",
+  "snHours": "How long it stays up",
+  "snHoursOption": "{hours} hours",
+  "@snHoursOption": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "snOneHour": "1 hour",
+  "snStartFrom": "Start from a ready-made notice",
+  "snWriteOwn": "Write my own",
+  "snRules": "Say what is slow, that their money is safe, and what to expect. No links, phone numbers or account numbers: Cleer never asks customers to pay or call through a notice.",
+  "snOnlySupervisors": "Supervisors and super admins can post or end a notice.",
+  "snPresetBanksTitle": "Bank transfers are slow today",
+  "snPresetBanksBody": "Transfers from some banks are arriving late. Your money is safe. It will show in Cleer as soon as your bank sends it. Please do not pay twice.",
+  "snPresetPayoutsTitle": "Payouts are delayed",
+  "snPresetPayoutsBody": "The banks’ transfer network is slow, so payouts are taking longer than usual. Your money is safe and will reach your bank as soon as the network is back.",
+  "snPresetCodesTitle": "Codes by SMS are arriving late",
+  "snPresetCodesBody": "The phone networks are delivering text messages slowly. Wait a few minutes before asking for a new code. Cleer never asks for your code by phone or chat.",
+  "snPresetDeliveryTitle": "Couriers are not moving today",
+  "snPresetDeliveryBody": "Deliveries are paused in some areas today. Delivery deadlines are paused too, so no buyer or seller loses out. Your money stays held safely."
 }

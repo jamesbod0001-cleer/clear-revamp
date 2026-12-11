@@ -814,3 +814,22 @@ From a ₦4,500 test deal on testing.cleerpayments.com. The deal itself could no
   - The shared sheet is never taller than three quarters of the screen. Sixteen sheets had content that did not scroll, so on a short phone their last button could fall off: release money, rate, report a shop, remove a bank, decline, the limit notice, close account, sign in and others.
   - They now scroll inside the sheet (`CustomBottomSheet.scrollable`).
 
+## Service notices (added 11 Dec 2026, not in the design)
+
+The design has no board for this. It was added because in Nigeria the things customers worry about most are often
+outside Cleer: a bank's transfers arriving late, the banks' payout network being down, SMS codes arriving late, or
+couriers not moving. Without a notice, every affected customer writes to support, and some pay twice.
+
+- Staff console: **Service notices** in the Today group (`apps/cleer_admin/lib/ui/pages/notices_page.dart`). All staff
+  can see what customers are being told; Supervisors and Super admins post and end notices (`team.manage`, needs a
+  reason and is written to the audit log).
+- Customer app: an amber card at the top of Home (`service_notice_banner.dart`). Read when Home opens and every
+  15 minutes after (`CleerRules.noticeRecheck`); the person can close it.
+- Rules (`RULES.serviceNotices`, `shared/service-notice.ts`): at most 2 showing at once, a notice always ends by
+  itself (6 hours by default, 72 at most), and it can never carry a link, a phone number or an account number.
+- Design work still to do: a board for the Home card and one for the staff page.
+
+Also noted: the staff console shows **Pay codes** and **Risk & links** only to roles with `risk.manage`
+(Super admin and Risk analyst). A Supervisor does not see them unless given temporary access in
+*My access & security*. This is by design in `shared/admin-permissions.ts`, not a missing screen.
+

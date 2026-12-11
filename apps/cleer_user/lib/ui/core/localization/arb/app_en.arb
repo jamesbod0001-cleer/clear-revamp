@@ -16240,5 +16240,6 @@
   "lvPlatinumBadge": "Platinum badge on your shop",
   "pdfOpening": "Opening your PDF…",
   "pdfDownloadedInstead": "Your browser didn’t open a new tab, so the PDF was downloaded instead.",
-  "pushAllowInPhoneSettings": "Your phone is blocking Cleer’s alerts. Open your phone’s Settings, find Cleer under Notifications and allow them, then turn this on again."
+  "pushAllowInPhoneSettings": "Your phone is blocking Cleer’s alerts. Open your phone’s Settings, find Cleer under Notifications and allow them, then turn this on again.",
+  "noticeClose": "Close this notice"
 }

@@ -20,6 +20,7 @@ import 'package:cleer/domain/services/home_privacy.dart';
 import 'package:cleer/ui/home/home/widgets/needs_action_copy.dart';
 import 'package:cleer/ui/home/home/widgets/notification_permission_bottom_sheet.dart';
 import 'package:cleer/ui/home/home/widgets/quick_actions_section.dart';
+import 'package:cleer/ui/home/home/widgets/service_notice_banner.dart';
 import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart';
 import 'package:cleer/ui/home/home/widgets/trust_score_explainer_sheet.dart';
 import 'package:cleer/ui/kyc/widgets/legacy_nin_banner.dart';
@@ -207,6 +208,8 @@ class HomeScreen extends HookConsumerWidget {
                         ]),
                         const Gap(20),
                       ],
+                      // What the Cleer team is telling everyone right now (slow banks, late codes, paused couriers).
+                      const ServiceNoticeBanner(),
                       const QuickActionsSection(),
                       const Gap(20),
                       if (isNewUser) ...[
