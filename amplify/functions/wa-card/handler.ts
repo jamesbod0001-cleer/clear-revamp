@@ -1,4 +1,4 @@
-import type { LambdaFunctionURLHandler } from 'aws-lambda';
+import type { LambdaFunctionURLHandler, LambdaFunctionURLResult } from 'aws-lambda';
 import { cardKey, parseCardPath, renderCard, type CardStage } from '../shared/wa-card';
 
 // Each stage's blank card, fetched from the site once per instance (a web release ships new ones with a new version).
@@ -23,7 +23,7 @@ const site = () => (process.env.PUBLIC_WEB_BASE ?? '').replace(/\/+$/, '');
  * gets a 404. If the card can't be drawn, WhatsApp is sent to the same card without the amount, so the message still
  * goes out with its picture.
  */
-export const handler: LambdaFunctionURLHandler = async (event) => {
+export const handler: LambdaFunctionURLHandler = async (event): Promise<LambdaFunctionURLResult> => {
   if ((event.requestContext?.http?.method ?? 'GET') !== 'GET') return { statusCode: 405, body: '' };
   const card = parseCardPath(event.rawPath ?? '', cardKey());
   if (!card) return { statusCode: 404, headers: { 'cache-control': 'no-store' }, body: '' };
