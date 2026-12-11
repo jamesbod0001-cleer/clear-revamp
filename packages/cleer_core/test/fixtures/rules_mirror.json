@@ -1,0 +1,63 @@
+{
+  "note": "Generated from amplify/functions/shared/rules.ts by amplify/tests/rules-mirror.test.ts. Do not edit by hand.",
+  "naira": {
+    "limitPhone": 50000,
+    "limitId": 1000000,
+    "limitBusiness": 20000000,
+    "mutualCancelReviewAbove": 50000,
+    "payoutSendCostSmallUpTo": 5000,
+    "payoutSendCostSmall": 10,
+    "payoutSendCostMediumUpTo": 50000,
+    "payoutSendCostMedium": 25,
+    "payoutSendCostLarge": 50
+  },
+  "rates": {
+    "gatewayFeeRate": 0.02,
+    "internationalCardRate": 0.048,
+    "cleerServiceFeeRate": 0,
+    "silverCashbackRate": 0.1,
+    "goldCashbackRate": 0.25,
+    "payoutNameMatchMin": 0.85
+  },
+  "minutes": {
+    "inspectionStandard": 1440,
+    "inspectionPerishable": 120,
+    "inspectionGold": 720,
+    "milestoneSilence": 4320,
+    "internationalInspection": 4320,
+    "disputeResponse": 2880,
+    "disputeDecision": 4320,
+    "newPayoutBankHold": 1440,
+    "sellerAcceptWindow": 4320,
+    "payAfterAcceptWindow": 2880,
+    "cancelRequestReply": 1440,
+    "deliveryGrace": 2880,
+    "openLinkAcceptWindow": 1440,
+    "bankDealAcceptWindow": 2880,
+    "priceProposalAnswer": 4320,
+    "releaseCoolOff": 120,
+    "releaseReportCutoff": 10,
+    "extraCheckTime": 1440,
+    "passwordResetReleaseWait": 1440,
+    "underpaidTopUp": 2880,
+    "debitWatch": 1440,
+    "reversalRepay": 1440,
+    "courierQuoteHold": 30
+  },
+  "counts": {
+    "defaultDeliveryDays": 5,
+    "internationalDeliveryDays": 21,
+    "overpaidRefundWorkingDays": 1,
+    "ussdSessionSeconds": 30,
+    "riderLinkDays": 7,
+    "riderNearMinutes": 5,
+    "riderCitySpeedKmh": 20,
+    "courierFindHours": 72,
+    "quietFromHour": 21,
+    "quietToHour": 7,
+    "suggestionsPerDay": 1,
+    "lowStockAt": 3,
+    "buyAgainCandidates": 12,
+    "buyAgainShown": 3
+  }
+}
