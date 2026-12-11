@@ -159,9 +159,10 @@ GoRouter router(Ref ref) {
             redirectTo: intentPath,
           ).location;
         }
+        // The welcome page's "Finish setting up" rows open these pages; without this they bounced straight back.
         if (authState is SignedIn &&
             !authState.requiresPasswordSetup &&
-            path == successPath)
+            (path == successPath || isSetupStepPath(path)))
           return null;
         // Abroad sign-up continues with the ₦50 bank check and device lock after the ID step.
         final passwordDone =

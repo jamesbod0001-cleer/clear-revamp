@@ -185,6 +185,8 @@ class PayoutDestinationViewModel extends _$PayoutDestinationViewModel {
     return result.fold(
       (payoutDestination) {
         _log.info("Payout destination created: $payoutDestination");
+        // Saved on the server; show it now rather than wait for the live update.
+        ref.read(userPayoutDestinationsProvider.notifier).addLocal(payoutDestination);
         return payoutDestination;
       },
       (failure) {
