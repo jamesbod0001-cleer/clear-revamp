@@ -1,5 +1,6 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/models/v5/v5_models.dart' show KycTier, StorefrontEligibility;
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';

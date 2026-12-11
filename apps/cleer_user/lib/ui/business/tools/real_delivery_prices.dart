@@ -181,7 +181,7 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
         Row(children: [PBtn(tr.rtSeePrices, key: const ValueKey('price-check'), icon: PhosphorIconsBold.truck, kind: PBtnKind.mint, spin: busy.value, onTap: check)]),
         if (error.value != null) PNote(tone: PTone.red, body: error.value),
         if (result.value != null && quotes.isEmpty)
-          const PNote(
+          PNote(
             tone: PTone.grey,
             icon: PhosphorIconsFill.info,
             title: tr.rtNoPricesTitle,
