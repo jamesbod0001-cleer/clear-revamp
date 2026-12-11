@@ -28,7 +28,7 @@ export interface CreateDeps {
 }
 export type Step = { step: string; draft: Draft; options?: string[] };
 export type Reply = { text: string; interactive?: WhatsAppInteractive; image?: string | CardSpec };
-type Result = { replies: Reply[]; next: Step | null; created?: { id: string; shortCode: string; phone?: string; customerName?: string; role?: 'seller' | 'buyer' } };
+type Result = { replies: Reply[]; next: Step | null; created?: { id: string; shortCode: string; amount?: number; phone?: string; customerName?: string; role?: 'seller' | 'buyer' } };
 
 const CANCEL = { id: 'wa_c_cancel', title: 'Cancel' };
 const BACK_HINT = '_Reply BACK to change your last answer, or CANCEL to stop._';
@@ -252,7 +252,7 @@ export async function createStep(state: Step, text: string, choice: string | und
       }
       const link = new URL(`/a/${created.shortCode}`, deps.webBase).href;
       // The card says "Share the deal link" until the assistant has sent the deal to the other person (then "We’ve sent it").
-      return { created: { id: created.id, shortCode: created.shortCode, phone: d.phone, customerName: d.customerName, role: d.role }, next: null, replies: [{ image: { stage: 'shared', amount: d.amount }, text: d.role === 'seller'
+      return { created: { id: created.id, shortCode: created.shortCode, amount: d.amount, phone: d.phone, customerName: d.customerName, role: d.role }, next: null, replies: [{ image: { stage: 'shared', amount: d.amount }, text: d.role === 'seller'
         ? `*Deal ${created.shortCode} created*\nThe buyer (${masked(d.phone!)}) pays *${naira((d.amount ?? 0) + feeShares(d.amount ?? 0, d.feeBearer).buyer)}* into Cleer, and we hold it until they confirm delivery.\n\n*Deal link:*\n${link}\n\nDon’t hand over the item until we confirm the buyer has paid.`
         : `*Deal ${created.shortCode} created*\nThe seller (${masked(d.phone!)}) has 48 hours to accept it, using the account in the name *${d.payout!.accountName}*.\n\nWe’ll message you here when it’s time to pay.\n\n*Deal link:*\n${link}` }] };
     }

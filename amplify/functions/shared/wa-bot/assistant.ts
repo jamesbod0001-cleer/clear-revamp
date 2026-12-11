@@ -64,7 +64,7 @@ export interface AssistantDeps {
   /** Svc-9: starting a deal from a voice note (WHATSAPP_VOICE_DEALS_ENABLED). Needs [create] too. */
   voice?: VoiceDeps;
   /** Sends a deal made in chat to the other person (shared/deal-invite.ts). Without it, the seller shares the link. */
-  invite?(userId: string, deal: { id: string; shortCode: string }, phone: string, item: string): Promise<InviteChannel>;
+  invite?(userId: string, deal: { id: string; shortCode: string; amount?: unknown }, phone: string, item: string): Promise<InviteChannel>;
   now?: () => number;
 }
 
@@ -197,7 +197,7 @@ export class WhatsAppAssistant {
   }
 
   /** After a deal is made in chat: send it to the other person and say how (Svc-9 "✅ Sent to Ngozi"). */
-  private async invited(userId: string, created: { id: string; shortCode: string; phone?: string; customerName?: string; role?: 'seller' | 'buyer' }, item: string): Promise<{ lines: Outgoing[]; sent: boolean }> {
+  private async invited(userId: string, created: { id: string; shortCode: string; amount?: unknown; phone?: string; customerName?: string; role?: 'seller' | 'buyer' }, item: string): Promise<{ lines: Outgoing[]; sent: boolean }> {
     if (!created.phone) return { lines: [], sent: false };
     const who = created.customerName ?? maskedPhone(created.phone);
     // The invite says "Cleer holds your payment", so it only goes to a customer who pays: a buyer's deal is shared by them.
