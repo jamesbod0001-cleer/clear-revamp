@@ -173,6 +173,12 @@ class AmplifyAgreementRepositoryImpl
   getUserCompletedAgreements({dynamic nextRequest}) async {
     return await performDataOperation<PaginatedList<Agreement>>(
       operation: () async {
+        // This person's finished deals, straight from the indexes that hold them. If that can't be done (an older
+        // backend), the full read below still finds them all.
+        final mine = await _amplifyAgreementServiceClient.queryMine(closed: true);
+        if (mine != null) {
+          return PaginatedList(items: await _withContext(mine.map((e) => e.toDomain()).toList()), hasNextPage: false);
+        }
         // The closed list is a filtered scan, so a page can be empty while later pages hold this customer's rows.
         var response = await _amplifyAgreementServiceClient
             .queryUserAgreementsByStatus(
@@ -209,11 +215,7 @@ class AmplifyAgreementRepositoryImpl
     /// TODO: Come and update here when needed to add the other states that fall under on going
     return await performDataOperation<List<Agreement>>(
       operation: () async {
-        var response = await _amplifyAgreementServiceClient
-            .queryUserAgreements(
-              PaginatedRequest(
-                limit: 1000,
-                where: amplify_model.Agreement.STATUS
+        final open = amplify_model.Agreement.STATUS
                     .eq(amplify_model.AgreementStatus.AWAITING_RECIPIENT)
                     .or(
                       amplify_model.Agreement.STATUS.eq(
@@ -243,7 +245,16 @@ class AmplifyAgreementRepositoryImpl
                       amplify_model.Agreement.STATUS.eq(
                         amplify_model.AgreementStatus.DISPUTED,
                       ),
-                    ),
+                    );
+        // This person's open deals, straight from the indexes that hold them. If that can't be done (an older
+        // backend), the full read below still finds them all.
+        final mine = await _amplifyAgreementServiceClient.queryMine(where: open);
+        if (mine != null) return _withContext(mine.map((e) => e.toDomain()).toList());
+        var response = await _amplifyAgreementServiceClient
+            .queryUserAgreements(
+              PaginatedRequest(
+                limit: 1000,
+                where: open,
               ),
             );
         final rows = <amplify_model.Agreement>[];

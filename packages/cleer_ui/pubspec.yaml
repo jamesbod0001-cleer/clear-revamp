@@ -64,6 +64,14 @@ flutter:
           weight: 700
         - asset: assets/fonts/Rethink_Sans/RethinkSans-ExtraBold.ttf
           weight: 800
+    # Six characters Rethink Sans lacks (₦ ✓ ★ ▲ ▼ ✕), about 3 KB in all. Bundled so the web app does not fetch
+    # extra fonts from another server to draw the naira sign (see assets/fonts/CleerSymbols/README.md).
+    - family: CleerSymbols
+      fonts:
+        - asset: assets/fonts/CleerSymbols/CleerSymbols-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/CleerSymbols/CleerSymbols-Bold.ttf
+          weight: 700
   assets:
     - assets/images/
 #    - assets/icons/

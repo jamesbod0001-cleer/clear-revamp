@@ -11,6 +11,7 @@ TextStyle _getBaseTextStyle(
   package: 'cleer_ui',
   color: _Palette.grey1000,
   fontFamily: _AppFontConstants.rethinkSans,
+  fontFamilyFallback: _AppFontConstants.symbols,
   fontWeight: fontWeight,
   fontSize: fontSize,
   height: inPercentages ? lineHeight / 100 : lineHeight,

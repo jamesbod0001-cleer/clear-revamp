@@ -252,6 +252,8 @@ abstract class AppTheme {
 
   static final ThemeData lightTheme = ThemeData(
     fontFamily: _AppFontConstants.rethinkSans,
+    fontFamilyFallback: _AppFontConstants.symbols,
+    package: 'cleer_ui',
     brightness: Brightness.light,
     colorScheme: _lightColorScheme,
     scaffoldBackgroundColor: _Palette.background,

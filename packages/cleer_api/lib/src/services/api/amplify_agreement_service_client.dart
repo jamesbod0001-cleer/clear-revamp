@@ -16,6 +16,21 @@ part 'amplify_agreement_service_client.g.dart';
 AmplifyAgreementServiceClient amplifyAgreementServiceClient(Ref ref) =>
     AmplifyAgreementServiceClient(amplifyAPI: ref.watch(amplifyAPIProvider));
 
+/// The server's two indexes of a person's deals, and how many are read per request.
+const sellerIndex = 'agreementsBySellerAndDate', buyerIndex = 'agreementsByBuyerAndDate';
+const minePageSize = 200;
+
+/// Turns a "read every deal, keep mine" query into "read my deals from the index", keeping the fields it asks for.
+/// Returns null if the query is not in the expected shape, so the caller keeps the old query.
+String? participantDocument(String listDocument, {required bool asSeller}) {
+  const head = r'($filter: ModelAgreementFilterInput', call = r'listAgreements(filter: $filter';
+  if (!listDocument.contains(head) || !listDocument.contains(call)) return null;
+  final field = asSeller ? sellerIndex : buyerIndex, key = asSeller ? 'recipientId' : 'senderId';
+  return listDocument
+      .replaceFirst(head, r'($who: ID!, $filter: ModelAgreementFilterInput')
+      .replaceFirst(call, '$field($key: \$who, sortDirection: DESC, filter: \$filter');
+}
+
 class AmplifyAgreementServiceClient with ApiErrorChecker {
   final APICategory _amplifyAPI;
 
@@ -188,18 +203,9 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     return queryAgreement(await sendClientWrite(_amplifyAPI, 'updateAgreement', input));
   }
 
-  Future<PaginatedResult<Agreement>> queryUserAgreementsByStatus({
-    required AgreementStatus status,
-    bool closed = false,
-    int limit = 20,
-    GraphQLRequest<PaginatedResult<Agreement>>? nextRequest,
-  }) async {
-    if (nextRequest != null) {
-      final response = await _amplifyAPI.query(request: nextRequest).response;
-      return validateRequiredResponse(response);
-    }
+  bool _mineRefused = false;
 
-    const graphQLDocument = '''
+  static const _byStatusDocument = '''
     query AgreementsByStatus(\$status: AgreementStatus!, \$limit: Int, \$nextToken: String) {
       agreementsByStatus(status: \$status, sortDirection: DESC, limit: \$limit, nextToken: \$nextToken) {
         items {
@@ -277,11 +283,71 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
     }
   ''';
 
+  /// The closed list as a filtered read of the whole table: the old way, kept as the fallback.
+  static final _closedDocument = _byStatusDocument
+      .replaceFirst(r'query AgreementsByStatus($status: AgreementStatus!', r'query ClosedAgreements($filter: ModelAgreementFilterInput')
+      .replaceFirst(r'agreementsByStatus(status: $status, sortDirection: DESC,', r'listAgreements(filter: $filter,');
+  static final Map<String, dynamic> _closedFilter = {'or': [for (final value in ['RELEASED', 'CANCELLED', 'REJECTED']) {'status': {'eq': value}}]};
+
+  /// This person's deals, read from the two indexes that hold them (as the seller, as the buyer) instead of reading
+  /// through every deal on Cleer and keeping theirs. The number of requests then depends on how many deals the person
+  /// has, not on how many Cleer has: faster, and far less data, as Cleer grows.
+  ///
+  /// [where] is the same filter the full read used (open statuses); [closed] reads the finished ones with the fuller
+  /// record that list shows. Returns null when it can't be done (an older backend without the buyer index, no
+  /// sign-in, any error), and the caller then reads the old way, so nothing is ever missing.
+  Future<List<Agreement>?> queryMine({QueryPredicate<Agreement>? where, bool closed = false}) async {
+    // Once the backend has refused it (it has no buyer index yet), don't ask again on every refresh.
+    if (_mineRefused) return null;
+    try {
+      final me = (await Amplify.Auth.getCurrentUser()).userId;
+      final base = closed ? null : ModelQueries.list(Agreement.classType, where: where);
+      final listDocument = closed ? _closedDocument : base!.document;
+      final variables = <String, dynamic>{...(closed ? {'filter': _closedFilter} : base!.variables)};
+      final rows = <String, Agreement>{};
+      for (final asSeller in [true, false]) {
+        final document = participantDocument(listDocument, asSeller: asSeller);
+        if (document == null) return null;
+        GraphQLRequest<PaginatedResult<Agreement>>? request = GraphQLRequest<PaginatedResult<Agreement>>(
+          document: document,
+          variables: {...variables, 'who': me, 'limit': minePageSize, 'nextToken': null},
+          authorizationMode: APIAuthorizationType.userPools,
+          modelType: const PaginatedModelType(Agreement.classType),
+          decodePath: asSeller ? sellerIndex : buyerIndex,
+        );
+        while (request != null) {
+          final PaginatedResult<Agreement> page = validateRequiredResponse(await _amplifyAPI.query(request: request).response);
+          for (final a in page.items.whereType<Agreement>()) {
+            rows[a.id] = a;
+          }
+          request = page.hasNextResult ? page.requestForNextResult : null;
+        }
+      }
+      return rows.values.toList();
+    } on BackendException {
+      _mineRefused = true;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<PaginatedResult<Agreement>> queryUserAgreementsByStatus({
+    required AgreementStatus status,
+    bool closed = false,
+    int limit = 20,
+    GraphQLRequest<PaginatedResult<Agreement>>? nextRequest,
+  }) async {
+    if (nextRequest != null) {
+      final response = await _amplifyAPI.query(request: nextRequest).response;
+      return validateRequiredResponse(response);
+    }
+
+    const graphQLDocument = _byStatusDocument;
+
     final request = GraphQLRequest<PaginatedResult<Agreement>>(
-      document: closed ? graphQLDocument
-          .replaceFirst(r'query AgreementsByStatus($status: AgreementStatus!', r'query ClosedAgreements($filter: ModelAgreementFilterInput')
-          .replaceFirst(r'agreementsByStatus(status: $status, sortDirection: DESC,', r'listAgreements(filter: $filter,') : graphQLDocument,
-      variables: {if (closed) 'filter': {'or': [for (final value in ['RELEASED', 'CANCELLED', 'REJECTED']) {'status': {'eq': value}}]} else 'status': status.name, 'limit': limit},
+      document: closed ? _closedDocument : graphQLDocument,
+      variables: {if (closed) 'filter': _closedFilter else 'status': status.name, 'limit': limit},
       authorizationMode: APIAuthorizationType.userPools,
       modelType: const PaginatedModelType(Agreement.classType),
       decodePath: closed ? 'listAgreements' : 'agreementsByStatus',

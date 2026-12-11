@@ -2750,7 +2750,7 @@
   "cleerSupport": "Cleer support",
   "connectingYouToACleerSupport": "Connecting you to a Cleer support agent… We usually reply within a few minutes (8am–8pm).",
   "ava": "Ava",
-  "hiIMAvaCleerS": "Hi 👋 I’m Ava, Cleer’s AI assistant. I can help with payments, releases, disputes and fees. What do you need?",
+  "hiIMAvaCleerS": "Hi, I’m Ava, Cleer’s AI assistant. I can help with payments, releases, disputes and fees. What do you need?",
   "askAvaAnything": "Ask Ava anything…",
   "message6a8b6": "Message {p0}…",
   "@message6a8b6": {
@@ -3498,7 +3498,7 @@
   "closeAccount": "Close account",
   "logOut": "Log out",
   "exitPreview": "Exit preview",
-  "madeInLagos": "Cleer 2.0 · Made in Lagos 🇳🇬",
+  "madeInLagos": "Cleer 2.0 · Made in Lagos",
   "newLabel": "New",
   "trustLabel": "TRUST",
   "youPayName": "You pay {p0}",

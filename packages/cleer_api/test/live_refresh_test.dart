@@ -3,6 +3,35 @@ import 'package:cleer_api/src/sync/live_refresh.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('while live updates are connected the timer stays quiet; when they drop it polls again', (tester) async {
+    var calls = 0, live = true;
+    var now = DateTime(2026, 12, 11, 10);
+    final sync = LiveRefreshController(refresh: () async { calls++; }, interval: const Duration(seconds: 60), isLive: () => live,
+        liveInterval: const Duration(minutes: 5), now: () => now);
+    await sync.request(); // the first read, when the screen opens
+    expect(calls, 1);
+    sync.start();
+    // Four minutes connected: four timer ticks, no downloads.
+    for (var i = 0; i < 4; i++) { now = now.add(const Duration(seconds: 60)); await tester.pump(const Duration(seconds: 60)); }
+    expect(calls, 1, reason: 'no polling while changes are being pushed');
+    // The fifth minute: the last safety net.
+    now = now.add(const Duration(seconds: 60)); await tester.pump(const Duration(seconds: 60));
+    expect(calls, 2);
+    // A pushed change still re-reads at once, connected or not.
+    sync.notify(); await tester.pump(const Duration(milliseconds: 1100));
+    expect(calls, 3);
+    // The connection drops: back to once a minute until it returns.
+    live = false;
+    now = now.add(const Duration(seconds: 60)); await tester.pump(const Duration(seconds: 60));
+    now = now.add(const Duration(seconds: 60)); await tester.pump(const Duration(seconds: 60));
+    expect(calls, 5);
+    sync.dispose();
+  });
+  test('a screen with no live signal polls on every tick, as before', () {
+    final sync = LiveRefreshController(refresh: () async {});
+    expect(sync.tickDue, isTrue);
+    sync.dispose();
+  });
   test('events during a read schedule one fresh follow-up without overlapping reads', () async {
     var calls = 0, active = 0, maxActive = 0;
     final first = Completer<void>();
