@@ -1,6 +1,6 @@
 import { hostedCardsEnabled } from '../shared/payment-capabilities';
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv, identitySandbox, idRequiredFromDayOne } from '../shared/business-env';
+import { resolveBusinessEnv, identitySandbox, identityLiveOnTesting, idRequiredFromDayOne } from '../shared/business-env';
 
 /**
  * Lambda allows 4 KB of settings per function and this one is at the limit, so a setting that is empty is left out:
@@ -26,7 +26,7 @@ export const publicLookup = defineFunction({
     // (secret('SIM_SWAP_KEY')) once the account exists, so it isn't kept in the build settings.
     ...only('SIM_SWAP_URL', process.env.SIM_SWAP_URL), ...only('SIM_SWAP_KEY', process.env.SIM_SWAP_KEY),
     // A guest's BVN check (guest-identity.ts, CBN Tier 1): the same identity provider and ID fingerprint key as ID checks.
-    IDENTITY_PROVIDER: process.env.IDENTITY_PROVIDER || 'mock', IDENTITY_SANDBOX: identitySandbox(),
+    IDENTITY_PROVIDER: process.env.IDENTITY_PROVIDER || 'mock', IDENTITY_SANDBOX: identitySandbox(), ...(identityLiveOnTesting() ? { IDENTITY_LIVE_ON_TESTING: 'true' } : {}),
     ...only('IDENTITY_BASE_URL', process.env.IDENTITY_BASE_URL), DOJAH_BASE_URL: process.env.DOJAH_BASE_URL || '', DOJAH_APP_ID: process.env.DOJAH_APP_ID || '',
     ...(process.env.IDENTITY_PROVIDER === 'dojah' && process.env.DOJAH_SECRET_ID
       ? { DOJAH_SECRET_ID: process.env.DOJAH_SECRET_ID }
