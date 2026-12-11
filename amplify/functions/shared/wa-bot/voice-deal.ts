@@ -1,3 +1,4 @@
+import { RULES } from '../rules';
 import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk';
 import { chooseAiModel, meteredInference } from '../ai-cost-controls';
 import { extractJson } from '../ava-agents';
@@ -96,7 +97,7 @@ const fromSaid = (value: unknown, said: Set<string>, max: number) => {
 export function checkFields(raw: any, text: string, today: string): VoiceFields {
   const said = new Set(words(text));
   const amounts = new Set([...amountsSaid(text), ...spokenAmounts(text)]);
-  const amount = Number.isFinite(raw?.amount) && raw.amount >= 100 && raw.amount <= 100_000_000 && amounts.has(Math.round(raw.amount)) ? Math.round(raw.amount) : null;
+  const amount = Number.isFinite(raw?.amount) && raw.amount >= RULES.minDealAmount && raw.amount <= 100_000_000 && amounts.has(Math.round(raw.amount)) ? Math.round(raw.amount) : null;
   // A date the seller can check: today or later, within four months.
   const date = typeof raw?.readyDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.readyDate) ? raw.readyDate : null;
   const days = date ? (Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000 : NaN;

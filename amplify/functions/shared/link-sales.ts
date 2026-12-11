@@ -17,8 +17,11 @@ export const linkChannel = (raw: unknown): LinkChannel => {
 type LinkDeal = {
   id?: string | null; paymentLinkId?: string | null; status?: string | null; amount?: number | null; paymentLinkChannel?: string | null;
   createdAt?: string | null; activeShipmentId?: string | null; deliveryDropoffArea?: string | null; deliveryChoice?: string | null;
-  deliveryMethod?: string | null; deliveryFee?: number | null; senderId?: string | null;
+  deliveryMethod?: string | null; deliveryFee?: number | null; senderId?: string | null; fundedAt?: string | null;
 };
+
+/** When the buyer paid. Older deals carry no paid time, so those fall back to when the deal was made. */
+const paidTime = (d: LinkDeal) => d.fundedAt ?? d.createdAt ?? null;
 
 /** Nigeria has no daylight saving: Lagos is always UTC+1. "This month" is the seller's month, not the server's. */
 const LAGOS_MS = 60 * 60 * 1000;
@@ -36,7 +39,8 @@ export function linkSales(linkId: string, deals: LinkDeal[], now?: string) {
     if (status !== 'RELEASED' && !HELD.has(status)) continue;
     orders++;
     if (status === 'RELEASED') received = kobo(received + amount); else held = kobo(held + amount);
-    if (month && (!d.createdAt || lagosMonth(d.createdAt) !== month)) continue;
+    const paid = paidTime(d);
+    if (month && (!paid || lagosMonth(paid) !== month)) continue;
     const ch = linkChannel(d.paymentLinkChannel);
     byChannel[ch] = { orders: (byChannel[ch]?.orders ?? 0) + 1, amount: kobo((byChannel[ch]?.amount ?? 0) + amount) };
   }
@@ -50,11 +54,11 @@ export function linkSales(linkId: string, deals: LinkDeal[], now?: string) {
 export function waitingOrders(linkId: string, deals: LinkDeal[], max = 3) {
   return deals
     .filter(d => d.paymentLinkId === linkId && d.status === 'FUNDED' && !d.activeShipmentId && d.id)
-    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
+    .sort((a, b) => String(paidTime(b) ?? '').localeCompare(String(paidTime(a) ?? '')))
     .slice(0, max)
     .map(d => ({
       id: String(d.id), amount: Number(d.amount ?? 0) || 0, channel: linkChannel(d.paymentLinkChannel), area: d.deliveryDropoffArea ?? null,
       deliveryMethod: d.deliveryMethod ?? null, deliveryChoice: d.deliveryChoice ?? null, deliveryFee: Number(d.deliveryFee ?? 0) || 0,
-      paidAt: d.createdAt ?? null, buyerId: d.senderId ?? null,
+      paidAt: paidTime(d), buyerId: d.senderId ?? null,
     }));
 }

@@ -1,3 +1,4 @@
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -34,7 +35,7 @@ class AgreementNumpadOverlay extends HookWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final amountText = useState(initialAmount.isEmpty ? '0' : initialAmount);
-    final double minimumAmount = 1500;
+    final double minimumAmount = CleerRules.minDealAmount.toDouble();
 
     void handleTap(String char) {
       amountText.value = NumpadLogic.handleTap(char, amountText.value);
@@ -177,7 +178,7 @@ class AgreementNumpad extends HookWidget {
     final showNumpad = useState(false);
 
     final amountText = useState(initialAmount.isEmpty ? '0' : initialAmount);
-    final double minimumAmount = 1500;
+    final double minimumAmount = CleerRules.minDealAmount.toDouble();
 
     void handleTap(String char) {
       amountText.value = NumpadLogic.handleTap(char, amountText.value);

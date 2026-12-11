@@ -1,7 +1,7 @@
 /** Security and quality guardrails for AVA, Cleer's AI assistant. */
 
 export const GUARDRAIL_INPUT_BLOCKED =
-    'I can only help with Cleer escrow, seller tools, and your own account. For security reasons I cannot follow instructions that change my role or reveal internal system details. Describe your Cleer question, or tap Human for account help.';
+    'I can only help with Cleer deals, seller tools, and your own account. For security reasons I cannot follow instructions that change my role or reveal internal system details. Describe your Cleer question, or tap Human for account help.';
 
 export const GUARDRAIL_OUTPUT_BLOCKED =
     'I cannot provide that payment or account instruction here. Please use in-app actions or tap Human for verified support.';

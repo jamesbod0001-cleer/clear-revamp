@@ -51,3 +51,14 @@ test('PayBtn-8: orders paid and held but not sent, newest first, area only', () 
   assert.equal(w[1].channel, 'LINK');
   assert.ok(!('deliveryDropoff' in w[0]), 'the sealed address never leaves the server');
 });
+
+test('a deal made last month and paid this month counts by when it was paid', () => {
+  const made = '2026-11-29T10:00:00.000Z', paid = '2026-12-02T09:00:00.000Z';
+  const s = linkSales('l1', [{ paymentLinkId: 'l1', status: 'FUNDED', amount: 5_000, createdAt: made, fundedAt: paid }], '2026-12-10T12:00:00.000Z');
+  assert.deepEqual(s.byChannel, [{ channel: 'LINK', orders: 1, amount: 5_000 }]);
+  const w = waitingOrders('l1', [
+    { id: 'old-deal-paid-last', paymentLinkId: 'l1', status: 'FUNDED', amount: 5_000, createdAt: made, fundedAt: paid },
+    { id: 'new-deal-paid-first', paymentLinkId: 'l1', status: 'FUNDED', amount: 5_000, createdAt: '2026-12-01T08:00:00.000Z', fundedAt: '2026-12-01T08:05:00.000Z' },
+  ]);
+  assert.deepEqual(w.map(o => [o.id, o.paidAt]), [['old-deal-paid-last', paid], ['new-deal-paid-first', '2026-12-01T08:05:00.000Z']]);
+});

@@ -14,7 +14,7 @@ import 'package:intl/intl.dart';
 
 /// Public facts about a shop's seller: verification, trust, completed deals and reviews.
 class SellerProfile {
-  const SellerProfile({this.verified = false, this.business = false, this.trust, this.completed = 0, this.memberSince, this.lostDisputes, this.reviewCount = 0, this.average, this.distribution = const [0, 0, 0, 0, 0], this.reviews = const [], this.disputedPercent, this.avgDeliveryDays, this.bankInName = false});
+  const SellerProfile({this.verified = false, this.business = false, this.trust, this.completed = 0, this.level, this.levelKnown = false, this.memberSince, this.lostDisputes, this.reviewCount = 0, this.average, this.distribution = const [0, 0, 0, 0, 0], this.reviews = const [], this.disputedPercent, this.avgDeliveryDays, this.bankInName = false});
   /// Seller card figures, from finished Cleer deals only. Null until there is enough history.
   final double? disputedPercent, avgDeliveryDays;
   final bool verified, business;
@@ -22,6 +22,10 @@ class SellerProfile {
   final bool bankInName;
   final int? trust, lostDisputes;
   final int completed, reviewCount;
+  /// The level the seller's account really holds (BRONZE, SILVER, GOLD, PLATINUM, or null for none yet), as the
+  /// server worked it out with every condition applied. [levelKnown] is false only when the server did not say.
+  final String? level;
+  final bool levelKnown;
   final DateTime? memberSince;
   final double? average;
   /// Counts for 5, 4, 3, 2 and 1 stars.
@@ -39,6 +43,8 @@ class SellerProfile {
       business: p['level'] == 'BUSINESS',
       trust: (p['trust'] as num?)?.toInt(),
       completed: (p['completed'] as num?)?.toInt() ?? 0,
+      level: p['sellerLevel'] as String?,
+      levelKnown: p.containsKey('sellerLevel'),
       memberSince: DateTime.tryParse('${j['memberSince'] ?? ''}'),
       lostDisputes: (j['lostDisputes'] as num?)?.toInt(),
       disputedPercent: ((j['card'] as Map?)?['disputedPercent'] as num?)?.toDouble(),
@@ -88,7 +94,22 @@ String storeInitials(String name) {
   return (w.length == 1 ? w.first.substring(0, w.first.length.clamp(1, 2)) : w[0][0] + w[1][0]).toUpperCase();
 }
 
-String levelName(int completed) => completed >= 200 ? tr.storeLevelPlatinum : completed >= 50 ? tr.storeLevelGold : completed >= 25 ? tr.storeLevelSilver : completed >= 1 ? tr.storeLevelBronze : tr.storeNewSeller;
+/// The shop's level badge. It shows the level the server says the account holds, so a seller who has the deals but
+/// not the other conditions (no lost dispute, verified ID, registered business) is never shown a level they lack.
+/// Only when the server did not say (sample shops) is the level read from the number of finished deals.
+String levelName(SellerProfile p) {
+  if (p.levelKnown) {
+    return switch (p.level) {
+      'PLATINUM' => tr.storeLevelPlatinum,
+      'GOLD' => tr.storeLevelGold,
+      'SILVER' => tr.storeLevelSilver,
+      'BRONZE' => tr.storeLevelBronze,
+      _ => tr.storeNewSeller,
+    };
+  }
+  final completed = p.completed;
+  return completed >= 200 ? tr.storeLevelPlatinum : completed >= 50 ? tr.storeLevelGold : completed >= 25 ? tr.storeLevelSilver : completed >= 1 ? tr.storeLevelBronze : tr.storeNewSeller;
+}
 
 /// Navy shop header: initials, name, place, link and the trust badges.
 class StoreHeader extends StatelessWidget {
@@ -104,7 +125,7 @@ class StoreHeader extends StatelessWidget {
       if (store.isRegisteredBusiness || profile.business) (PhosphorIconsFill.buildings, tr.storeCacRegistered, KitTone.info),
       if (profile.bankInName) (PhosphorIconsFill.bank, tr.storeBankInName(storeFirstName(store)), KitTone.good),
       if (profile.trust != null) (PhosphorIconsFill.shootingStar, tr.trust('${profile.trust}'), profile.trust! < 60 ? KitTone.bad : KitTone.info),
-      (profile.completed == 0 ? PhosphorIconsFill.sparkle : PhosphorIconsFill.medal, levelName(profile.completed), KitTone.neutral),
+      (profile.completed == 0 ? PhosphorIconsFill.sparkle : PhosphorIconsFill.medal, levelName(profile), KitTone.neutral),
     ];
     return Container(
       padding: const EdgeInsets.all(16),

@@ -4,6 +4,9 @@
 
 type Row = Record<string, any>;
 
+/** RULES.minDealAmount, written here because this file cannot import (a test keeps the two equal). */
+export const MIN_DEAL_AMOUNT = 1_500;
+
 // Only the transitions the shipped app makes. A row keeping its status always passes.
 // DISPUTED is never set by the app: disputeAction opens the case and holds the money in the same step. A status
 // written by the app would freeze the money with no case for staff to decide and take away the buyer's cancel options.
@@ -109,7 +112,10 @@ export function checkStatic(field: string, args: Row, callerId: string): string 
         if (input.storefrontListingId != null || input.storefrontQuantity != null || input.bookingStartsAt != null || input.retainerMonth != null) return 'SERVER_FIELDS_ONLY';
         if (input.serviceKind || input.deliveryParentAgreementId || input.deliveryShipmentId || input.riderFeeSource || input.deliveryRiderFeeId || input.activeDisputeId || input.pendingDispute) return 'SERVER_FIELDS_ONLY';
         if (input.status !== 'DRAFT') return 'MUST_START_AS_DRAFT';
-        return input.initiatorId === callerId ? null : 'INITIATOR_MUST_BE_CALLER';
+        if (input.initiatorId !== callerId) return 'INITIATOR_MUST_BE_CALLER';
+        // The smallest deal one person can start with another. Shop orders and payment links are created by the
+        // server with their own floor and never pass through here.
+        return typeof input.amount === 'number' && input.amount >= MIN_DEAL_AMOUNT ? null : 'AMOUNT_BELOW_MINIMUM';
     }
     if (field === 'createMilestone') return input.status === 'PENDING' ? null : 'MUST_START_AS_PENDING';
     if (field === 'listPayoutDestinations') return args.filter?.userId?.eq === callerId ? null : 'FILTER_BY_OWN_USER_REQUIRED';

@@ -49,6 +49,9 @@ bool _olderThanAnHour(Map t) {
   return at != null && DateTime.now().difference(at).inMinutes >= 60;
 }
 
+/// A level as staff read it: "Gold", "Platinum".
+String _levelName(Object? level) => switch (level) { 'PLATINUM' => tr.levelPlatinum, 'GOLD' => tr.levelGold, 'SILVER' => tr.levelSilver, 'BRONZE' => tr.levelBronze, _ => '' };
+
 class SupportPage extends HookConsumerWidget {
   const SupportPage({super.key});
   @override
@@ -145,6 +148,7 @@ class _InboxTable extends StatelessWidget {
                   KitTable.cell('${t['assignedAdminName'] ?? 'No one yet'}', muted: t['assignedAdminName'] == null),
                   Wrap(spacing: 6, runSpacing: 4, children: [
                     Pill(_statusName(t['status']), tone: _statusTone(t['status'])),
+                    if (t['priority'] == true) Pill(tr.supportPriority(_levelName(t['level'])), tone: PillTone.info),
                     if (t['status'] == 'WAITING_HUMAN' && _olderThanAnHour(t)) const Pill('Over 1 hour', tone: PillTone.bad),
                   ]),
                   KitTable.cell('${_ago(t['updatedAt'] ?? t['createdAt'])} ago · ${when(t['updatedAt'] ?? t['createdAt'])}', muted: true),

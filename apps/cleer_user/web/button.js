@@ -43,7 +43,7 @@
     a.classList.add('cleer-pay-btn');
     a.setAttribute('target', '_blank');
     a.setAttribute('rel', 'noopener');
-    a.setAttribute('aria-label', label + ' (opens Cleer, money held in escrow)');
+    a.setAttribute('aria-label', label + ' (opens Cleer, money held safely)');
     a.textContent = '';
     var mark = document.createElement('span');
     mark.className = 'cleer-pay-mark';

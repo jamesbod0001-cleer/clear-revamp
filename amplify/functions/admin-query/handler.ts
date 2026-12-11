@@ -21,6 +21,7 @@ import { canViewAdmin } from '../shared/admin-view-permissions';
 import { verifyChain } from '../shared/proof-chain';
 import { redactAdmin } from '../shared/admin-redaction';
 import { listAll } from '../shared/list-all';
+import { supportQueue } from '../shared/support-priority';
 import { payoutWaiting, sellerPayoutAccounts } from '../shared/payout-hold';
 import { disputeCopilot } from '../shared/dispute-copilot';
 import { staffSecurity, sourceIp, offShift, JIT_PERMISSIONS } from '../shared/staff-security';
@@ -252,8 +253,13 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
     },
     async support() {
       const rows = await listAll(nextToken => client.models.SupportThread.supportThreadsByStatus({ status: p.status ?? 'WAITING_HUMAN' }, { limit: 200, nextToken }));
-      return rows.filter(t => p.channel === 'WHATSAPP' ? t.channel === 'WHATSAPP' : t.channel !== 'WHATSAPP')
-        .sort((a, b) => (b.updatedAt ?? b.createdAt ?? '').localeCompare(a.updatedAt ?? a.createdAt ?? ''));
+      const shown = rows.filter(t => p.channel === 'WHATSAPP' ? t.channel === 'WHATSAPP' : t.channel !== 'WHATSAPP');
+      // Level perk: Gold and Platinum customers are answered first. A person who can't be read is simply not priority.
+      const users = new Map<string, any>();
+      for (const id of new Set(shown.map(t => t.userId).filter(Boolean))) {
+        users.set(id, (await client.models.User.get({ id }).catch(() => ({ data: null }))).data);
+      }
+      return supportQueue(shown, users);
     },
     async supportThread() {
       const { data: t } = await client.models.SupportThread.get({ id: p.id });

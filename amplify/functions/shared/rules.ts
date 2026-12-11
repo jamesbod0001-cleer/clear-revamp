@@ -22,6 +22,9 @@ export const RULES = {
     // Taken from the money being sent: the seller's payout, or unused delivery money going back to a buyer.
     sendCost: { tiers: [{ upTo: 5_000, cost: 10 }, { upTo: 50_000, cost: 25 }], above: 50 } },
   mutualCancelReviewAbove: 50_000,
+  // The smallest deal one person can start with another, and the smallest price a seller can propose. Shop
+  // listings (storefront.listingMinPrice) and payment links have their own, lower, floor.
+  minDealAmount: 1_500,
   // v7 · cancellation & refunds
   cancellation: {
     acceptMs: 72 * H,            // seller must accept a buyer-created agreement within 72h
@@ -113,7 +116,9 @@ export const RULES = {
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
   guarantee: { capPerDeal: 2_000_000 },
   diaspora: { bankCheckAmount: 50 },
-  support: { maxMessagesPerDay: 50 },
+  // priorityLevels (a level perk): people at these levels are answered first in the staff support queue. Everyone
+  // else keeps the same reply targets as before; nobody waits longer than the complaint timelines allow.
+  support: { maxMessagesPerDay: 50, priorityLevels: ['GOLD', 'PLATINUM'] as readonly string[] },
   // Complaint board, set by Nigerian practice (CBN: a tracking number at once, resolved within two weeks; fintechs reply
   // within a working day): the number by text and email straight away, a person replies within 1 working day, and it is
   // resolved within 14 days. Past that, or if they disagree, we tell them how to take it to the FCCPC.

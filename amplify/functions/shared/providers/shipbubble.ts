@@ -81,7 +81,7 @@ export class ShipbubbleCourier implements CourierProvider {
     const d = await this.call('POST', `/v1/shipping/fetch_rates${codes}`, {
       sender_address_code: from, reciever_address_code: to, pickup_date: lagos.toISOString().slice(0, 10),
       category_id: await this.categoryId(),
-      package_items: [{ name: 'Cleer order', description: 'Escrow-protected order', unit_weight: String(Math.max(0.1, weightKg)), unit_amount: String(Math.round(valueNgn)), quantity: '1' }],
+      package_items: [{ name: 'Cleer order', description: 'Cleer order', unit_weight: String(Math.max(0.1, weightKg)), unit_amount: String(Math.round(valueNgn)), quantity: '1' }],
       package_dimension: dimensions,
     });
     const expiresAt = new Date(Date.now() + 6 * 86_400_000).toISOString();

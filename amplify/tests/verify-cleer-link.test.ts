@@ -109,7 +109,7 @@ test('public seller profiles expose a limited projection and remove a suspended 
   assert.equal(active.available, true);
   assert.equal(active.profile.level, 'BUSINESS');
   assert.equal(active.profile.name, 'Ada O.');
-  assert.deepEqual(Object.keys(active.profile).sort(), ['active', 'business', 'completed', 'level', 'name', 'rating', 'ratings', 'trust', 'verified']);
+  assert.deepEqual(Object.keys(active.profile).sort(), ['active', 'business', 'completed', 'level', 'name', 'rating', 'ratings', 'sellerLevel', 'trust', 'verified']);
   assert.equal(active.card, null, 'a shop page view does not work out the seller card figures');
   const withCard = JSON.parse((await handler({ arguments: { kind: 'sellerProfile', params: { handle: 'verified-seller', card: true } } }))!);
   assert.deepEqual(withCard.card, { disputedPercent: null, avgDeliveryDays: null });

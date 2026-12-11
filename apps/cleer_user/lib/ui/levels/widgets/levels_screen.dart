@@ -26,15 +26,17 @@ class LevelSpec {
 /// Bronze needs 1+ completed transaction, as in the prototype and on the server (shared/trust.ts computeLevel):
 /// with no completed transaction a customer has no level yet.
 List<LevelSpec> get levelSpecs {
-  // Only what Cleer really does for each level (shared/rules.ts: inspection.goldMs, fees.cashback). Perks that are
-  // not built yet (lower fees, an account manager, a featured shop, faster decisions) are not promised here.
+  // Only what Cleer really does for each level: the buyer check time and the fee back (shared/rules.ts
+  // inspection.goldMs, fees.cashback), the level badge on the seller's shop, and for Gold and Platinum a place at
+  // the front of the staff support queue (RULES.support.priorityLevels). Perks that are not built (lower fees, an
+  // account manager, a featured shop, faster dispute decisions) are not promised here.
   final std = tr.lvAutoRelease(CleerRules.inspectionStandard.inHours), fast = tr.lvAutoRelease(CleerRules.inspectionGold.inHours);
   final silverBack = tr.lvFeeBack((CleerRules.silverCashbackRate * 100).round()), goldBack = tr.lvFeeBack((CleerRules.goldCashbackRate * 100).round());
   return [
     LevelSpec(CleerLevel.bronze, tr.bronze, tr.t1CompletedTransaction, 1, [tr.buyerProtection, tr.standardSupport], AppColors.successLight, AppColors.green800),
     LevelSpec(CleerLevel.silver, tr.silver, tr.t25Completed0LostDisputes, 25, [std, silverBack, tr.silverBadge], AppColors.blue100, AppColors.secondary),
-    LevelSpec(CleerLevel.gold, tr.gold, tr.t50CompletedIdVerified, 50, [fast, goldBack], AppColors.primary, AppColors.secondary),
-    LevelSpec(CleerLevel.platinum, tr.platinum, tr.t200CompletedBusinessVerified, 200, [fast, goldBack], AppColors.brandDeep, AppColors.white),
+    LevelSpec(CleerLevel.gold, tr.gold, tr.t50CompletedIdVerified, 50, [fast, goldBack, tr.lvPrioritySupport, tr.lvGoldBadge], AppColors.primary, AppColors.secondary),
+    LevelSpec(CleerLevel.platinum, tr.platinum, tr.t200CompletedBusinessVerified, 200, [fast, goldBack, tr.lvPrioritySupport, tr.lvPlatinumBadge], AppColors.brandDeep, AppColors.white),
   ];
 }
 

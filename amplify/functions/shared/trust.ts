@@ -15,14 +15,8 @@ export function computeTrust(u: any) {
   return Math.max(0, Math.min(100, t));
 }
 /** Cleer Level, as the prototype's levels table: Bronze needs 1+ completed transaction, so a new account has no level (null) yet. */
-export function computeLevel(u: any): 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' | null {
-  const c = u.completedCount ?? 0, lost = u.lostDisputes ?? 0, tier = u.kycTier ?? 'PHONE';
-  if (c < 1) return null;
-  if (c >= 200 && tier === 'BUSINESS') return 'PLATINUM';
-  if (c >= 50 && tier !== 'PHONE') return 'GOLD';
-  if (c >= 25 && lost === 0) return 'SILVER';
-  return 'BRONZE';
-}
+export { computeLevel } from './seller-level';
+import { computeLevel } from './seller-level';
 
 /** Points taken off the Trust Score when someone cancels an agreement the other side has already accepted, before it is funded. */
 export const CANCEL_AFTER_ACCEPT_PENALTY = 5;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from './write-guard-rules';
+import { MIN_DEAL_AMOUNT, checkAgreementUpdate, checkMilestoneUpdate, checkStatic } from './write-guard-rules';
+import { RULES } from './rules';
 
 const funded = {
     status: 'READY_FOR_RELEASE', senderId: 'buyer', recipientId: 'seller', amount: 1000, currency: 'NGN',
@@ -62,7 +63,10 @@ test('static rules', () => {
     assert.equal(checkStatic('listPayoutDestinations', { filter: { userId: { eq: 'me' } } }, 'me'), null);
     assert.equal(checkStatic('listPayoutDestinations', {}, 'me'), 'FILTER_BY_OWN_USER_REQUIRED');
     assert.equal(checkStatic('listPayoutDestinations', { filter: { userId: { eq: 'you' } } }, 'me'), 'FILTER_BY_OWN_USER_REQUIRED');
-    assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me' } }, 'me'), null);
+    assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me', amount: 1_500 } }, 'me'), null);
+    // The smallest deal: refused below it, when missing, and when it is not a number.
+    assert.equal(MIN_DEAL_AMOUNT, RULES.minDealAmount);
+    for (const amount of [1_499.99, 1, 0, -5, undefined, '5000', NaN]) assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'me', amount } }, 'me'), 'AMOUNT_BELOW_MINIMUM');
     assert.equal(checkStatic('createAgreement', { input: { status: 'FUNDED', initiatorId: 'me' } }, 'me'), 'MUST_START_AS_DRAFT');
     assert.equal(checkStatic('createAgreement', { input: { status: 'DRAFT', initiatorId: 'you' } }, 'me'), 'INITIATOR_MUST_BE_CALLER');
     assert.equal(checkStatic('createMilestone', { input: { status: 'RELEASED' } }, 'me'), 'MUST_START_AS_PENDING');

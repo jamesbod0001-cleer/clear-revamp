@@ -42,7 +42,7 @@ export function parseAmount(text: string): number | null {
   if (!m) return null;
   const unit: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6 };
   const value = Number(m[1].replace(/[, ]/g, '')) * (m[2] ? unit[m[2].toLowerCase()] : 1);
-  return Number.isFinite(value) && value >= 100 && value <= 1e9 ? Math.round(value * 100) / 100 : null;
+  return Number.isFinite(value) && value >= RULES.minDealAmount && value <= 1e9 ? Math.round(value * 100) / 100 : null;
 }
 
 /** Nigerian numbers as typed (0803…, 234803…, +234 803…) or any +country number → E.164. */
@@ -158,7 +158,7 @@ export async function createStep(state: Step, text: string, choice: string | und
       return prompt('c_amount', d, deps);
     case 'c_amount': {
       const amount = parseAmount(t);
-      if (amount == null) return again('Please send the price as a number, at least ₦100 (e.g. 450000 or 450k).');
+      if (amount == null) return again(`Please send the price as a number, at least ₦${RULES.minDealAmount.toLocaleString('en-NG')} (e.g. 450000 or 450k).`);
       d.amount = amount;
       return prompt('c_fee', d, deps);
     }

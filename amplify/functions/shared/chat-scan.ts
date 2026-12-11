@@ -28,7 +28,7 @@ const BANK_CONTEXT = new RegExp(String.raw`\b(account|acct|a\/c|bank|transfer|pa
 
 export const CHAT_WARNINGS: Record<ChatFlag, string> = {
   FAKE_STAFF: 'This is not Cleer. Real Cleer staff only reply in Help & support, never in a deal chat, and never ask for a release, PIN or code.',
-  ACCOUNT_NUMBER: 'This message contains what looks like a bank account number. Never pay outside Cleer — your money is only protected in escrow.',
+  ACCOUNT_NUMBER: 'This message contains what looks like a bank account number. Never pay outside Cleer — your money is only protected when it is held safely by Cleer.',
   PAY_DIRECT: 'Someone suggested paying outside Cleer. Payments made outside Cleer are not protected and can’t be refunded.',
   PHONE_NUMBER: 'Keep the conversation here so it can be used as evidence if something goes wrong.',
   EXTERNAL_LINK: 'Be careful with links. Cleer will never ask you to pay or log in on another website.',

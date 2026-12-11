@@ -16234,5 +16234,8 @@
         "type": "int"
       }
     }
-  }
+  },
+  "lvPrioritySupport": "Priority support",
+  "lvGoldBadge": "Gold badge on your shop",
+  "lvPlatinumBadge": "Platinum badge on your shop"
 }
