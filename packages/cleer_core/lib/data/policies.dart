@@ -79,7 +79,7 @@ const policies = <String, PolicyDoc>{
     PolicySection('Link safety', body: 'Real Cleer links start with cleerpayments.com. Buyers can paste any link into “Verify a link” to check it.'),
   ]),
   'levels': PolicyDoc('levels', 'Seller badge & Cleer Levels', 'How levels and badges are earned and lost', '30 Oct 2026', 2, [
-    PolicySection('Levels', bullets: ['Bronze · 1+ completed transaction: buyer protection and standard support.', 'Silver · 25+ completed, 0 lost disputes: standard 24h auto-release, 10% fee cashback, Silver badge.', 'Gold · 50+ completed, ID verified: 12h auto-release, 25% fee cashback, priority support, featured storefront.', 'Platinum · 200+ completed, business verified: lowest fees, a dedicated account manager, same-day dispute decisions.']),
+    PolicySection('Levels', bullets: ['Bronze · 1+ completed transaction: buyer protection and standard support.', 'Silver · 25+ completed, 0 lost disputes: standard 24h auto-release, 10% of your fee back, Silver badge.', 'Gold · 50+ completed, ID verified: 12h auto-release, 25% of your fee back.', 'Platinum · 200+ completed, business verified: the same as Gold for now.']),
     PolicySection('Badges', body: 'Your Verified or Registered business badge, level and trust score show on your profile, payment links and storefront.'),
     PolicySection('Losing a badge', body: 'Lost disputes, prohibited items or signs of fraud can lower your level or remove your badge. Your trust score is tied to your NIN or BVN, so it can’t be reset with a new account.'),
   ]),

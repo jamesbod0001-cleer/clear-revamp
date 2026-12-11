@@ -6,6 +6,7 @@ import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/split_payout_sheet.dart' show showSplitPayouts;
 import 'package:cleer/ui/agreements/extensions/agreement_ui_extensions.dart';
 import 'package:cleer/ui/business/tools/proto_kit.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_core/cleer_core.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:flutter/material.dart';
@@ -24,36 +25,37 @@ class DealTool {
   final IconData icon;
 }
 
-final dealTools = <String, DealTool>{
+/// Built on each read, so the words follow the app's language.
+Map<String, DealTool> get dealTools => <String, DealTool>{
   'track': DealTool(
-    'Tracking link',
-    'Your paid orders. Open one to see where it is and share the tracking with your buyer.',
+    tr.rtTrackTitle,
+    tr.rtTrackIntro,
     (a, me) => _isSeller(a, me) && a.category == AgreementCategory.physicalGoods && _live.contains(a.status),
-    'No paid orders being delivered right now. Once a buyer pays for goods, the order shows here.',
+    tr.rtTrackEmpty,
     (context, id) => DeliveryRoute(id: id).push(context),
     PhosphorIconsBold.path,
   ),
   'split': DealTool(
-    'Split payouts',
-    'Paid deals where you are being paid. Choose one to send part of the money to someone else, like a supplier.',
+    tr.rtSplitTitle,
+    tr.rtSplitIntro,
     (a, me) => _isSeller(a, me) && a.disbursementType == DisbursementType.oneTime && a.currency == 'NGN' && _live.contains(a.status),
-    'No paid deals to split yet. Once a buyer pays you, the deal shows here.',
+    tr.rtSplitEmpty,
     (context, id) => showSplitPayouts(context, id),
     PhosphorIconsBold.arrowsSplit,
   ),
   'job': DealTool(
-    'Staged jobs',
-    'Your jobs paid in stages. Open one to mark a stage done, so the client can check it and release that stage.',
+    tr.rtJobTitle,
+    tr.rtJobIntro,
     (a, me) => _isSeller(a, me) && a.disbursementType == DisbursementType.milestones && _live.contains(a.status),
-    'No staged jobs in progress. Jobs you agree in stages show here once the client pays.',
+    tr.rtJobEmpty,
     (context, id) => AgreementDetailsRoute(id: id).push(context),
     PhosphorIconsBold.listChecks,
   ),
   'deliver': DealTool(
-    'Deliver work',
-    'Paid work you are doing for clients. Open one to mark it done, so the client can check it and release your money.',
+    tr.rtDeliverTitle,
+    tr.rtDeliverIntro,
     (a, me) => _isSeller(a, me) && a.category != AgreementCategory.physicalGoods && _live.contains(a.status),
-    'No paid work in progress. Once a client pays you for a service, it shows here.',
+    tr.rtDeliverEmpty,
     (context, id) => AgreementDetailsRoute(id: id).push(context),
     PhosphorIconsBold.paperPlaneTilt,
   ),
@@ -74,9 +76,9 @@ class RealDealPickerScreen extends ConsumerWidget {
       children: [
         Text(tool.intro, style: pt(14, c: PC.slate, h: 1.5)),
         if (all.isLoading && !all.hasValue)
-          const PNote(tone: PTone.grey, spin: true, body: 'Loading your deals…')
+          PNote(tone: PTone.grey, spin: true, body: tr.rtDealsLoading)
         else if (all.hasError && !all.hasValue)
-          PNote(tone: PTone.red, body: 'Your deals could not load. Check your connection and try again.')
+          PNote(tone: PTone.red, body: tr.rtDealsFailed)
         else if (deals.isEmpty)
           PNote(tone: PTone.grey, icon: PhosphorIconsFill.info, body: tool.empty)
         else

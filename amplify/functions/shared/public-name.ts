@@ -5,3 +5,9 @@ export function publicName(u: { firstName?: string | null; lastName?: string | n
   const last = (u?.lastName ?? '').trim();
   return last && last !== 'Verification' ? `${first} ${last[0].toUpperCase()}.` : first;
 }
+
+/** A person's first name for someone else to read, or null while it is still the sign-up placeholder ("Pending"). */
+export function publicFirstName(u: { firstName?: string | null } | null | undefined): string | null {
+  const first = (u?.firstName ?? '').trim();
+  return first && first !== 'Pending' ? first : null;
+}

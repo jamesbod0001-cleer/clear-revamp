@@ -2868,14 +2868,6 @@
   "bookACourier": "Ṣètò aláfijíṣẹ́",
   "noCourierCoversThisRouteRight": "Kò sí aláfijíṣẹ́ tó ń gba ọ̀nà yìí báyìí. Gbìyànjú ẹni tó ń gbé ẹrù tàbí bọ́ọ̀sì.",
   "saveChecklist": "Fi àtòkọ àyẹ̀wò pamọ́",
-  "photoSAdded": "A ti fi fọ́tò {p0} kún un",
-  "@photoSAdded": {
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      }
-    }
-  },
   "photoOfTheItem": "Fọ́tò ọjà náà",
   "checkBeforeYouPayOut": "Yẹ̀ ẹ́ wò kí o tó san owó jáde",
   "accessoriesIncluded": "Àwọn ohun èlò àfikún rẹ̀ pé",
