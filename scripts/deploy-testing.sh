@@ -52,7 +52,20 @@ check_provider_config() {
       failed=1
     fi
   fi
-  if [[ "$PAYMENT_MODE" == sandbox && "${IDENTITY_PROVIDER:-}" == dojah ]]; then
+  if [[ "$PAYMENT_MODE" == sandbox && "${IDENTITY_PROVIDER:-}" == dojah && "${IDENTITY_LIVE_ON_TESTING:-}" == true ]]; then
+    # Real ID checks on testing while payments stay in the sandbox (IDENTITY_LIVE_ON_TESTING=true). Dojah bills each check.
+    # It needs Dojah's live key in its own secret, never the sandbox one.
+    export DOJAH_BASE_URL="${DOJAH_BASE_URL:-https://api.dojah.io}"
+    if [[ "${DOJAH_BASE_URL%/}" != https://api.dojah.io ]]; then
+      echo "Live ID checks on testing need DOJAH_BASE_URL=https://api.dojah.io." >&2
+      failed=1
+    fi
+    if [[ -z "${DOJAH_APP_ID:-}" || -z "${DOJAH_SECRET_ID:-}" || "${DOJAH_SECRET_ID:-}" == cleer/testing/dojah ]] ||
+      ! aws secretsmanager describe-secret "${AWS_ARGS[@]}" --secret-id "$DOJAH_SECRET_ID" >/dev/null 2>&1; then
+      echo "Live ID checks on testing need DOJAH_APP_ID and a DOJAH_SECRET_ID holding Dojah's live key (e.g. cleer/testing/dojah-live), not the sandbox secret." >&2
+      failed=1
+    fi
+  elif [[ "$PAYMENT_MODE" == sandbox && "${IDENTITY_PROVIDER:-}" == dojah ]]; then
     export DOJAH_BASE_URL="${DOJAH_BASE_URL:-https://sandbox.dojah.io}"
     export IDENTITY_LIVENESS_PATH="${IDENTITY_LIVENESS_PATH:-/api/v1/ml/liveness}"
     if [[ "${DOJAH_BASE_URL%/}" != https://sandbox.dojah.io ]]; then

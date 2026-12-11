@@ -20,6 +20,15 @@ export function identitySandbox(source: NodeJS.ProcessEnv = process.env): 'true'
 }
 
 /**
+ * The opposite case: real identity checks (Dojah's live key) on testing while payments stay in the sandbox, to rehearse
+ * ID verification before production. Build-time only, and only for a deploy to the `testing` branch that asks for it.
+ * Each check is billed by Dojah and stores a real person's verification on testing.
+ */
+export function identityLiveOnTesting(source: NodeJS.ProcessEnv = process.env): boolean {
+    return source.AWS_BRANCH === 'testing' && source.IDENTITY_LIVE_ON_TESTING === 'true' && source.IDENTITY_SANDBOX !== 'true';
+}
+
+/**
  * Whether an account must pass the ID check before its first transaction. The phone-only allowance exists so the
  * `testing` branch and local sandboxes can be exercised without a real NIN; production has none, and no setting
  * can give it one. A testing or sandbox deploy can rehearse the production rule with ID_REQUIRED_FROM_DAY_ONE=true.

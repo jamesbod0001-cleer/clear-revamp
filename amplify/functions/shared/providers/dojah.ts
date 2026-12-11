@@ -37,9 +37,12 @@ function jpegBase64(image: Buffer) {
 export function dojahConfiguration(source: NodeJS.ProcessEnv = process.env) {
   // IDENTITY_SANDBOX is set only by testing-branch deploys (see identitySandbox); it never reaches production.
   const prod = source.AMPLIFY_DATA_BUSINESS_ENV === 'prod' && source.IDENTITY_SANDBOX !== 'true';
-  const base = (source.DOJAH_BASE_URL || source.IDENTITY_BASE_URL ||
-    (prod ? 'https://api.dojah.io' : 'https://sandbox.dojah.io')).replace(/\/$/, '');
-  if (base !== (prod ? 'https://api.dojah.io' : 'https://sandbox.dojah.io')) throw new DojahError(401);
+  // IDENTITY_LIVE_ON_TESTING is likewise set only by a testing-branch deploy (see identityLiveOnTesting): real ID checks
+  // while payments stay in the sandbox. Never together with the sandbox switch.
+  const live = prod || (source.IDENTITY_LIVE_ON_TESTING === 'true' && source.IDENTITY_SANDBOX !== 'true');
+  const expected = live ? 'https://api.dojah.io' : 'https://sandbox.dojah.io';
+  const base = (source.DOJAH_BASE_URL || source.IDENTITY_BASE_URL || expected).replace(/\/$/, '');
+  if (base !== expected) throw new DojahError(401);
   return { base, key: source.DOJAH_SECRET_KEY || source.IDENTITY_API_KEY || '',
     appId: source.DOJAH_APP_ID || source.IDENTITY_APP_ID || '' };
 }

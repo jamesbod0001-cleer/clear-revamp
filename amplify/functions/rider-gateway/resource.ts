@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv, identitySandbox, idRequiredFromDayOne } from '../shared/business-env';
+import { resolveBusinessEnv, identitySandbox, identityLiveOnTesting, idRequiredFromDayOne } from '../shared/business-env';
 
 export const riderGateway = defineFunction({
   name: 'rider-gateway',
@@ -24,7 +24,7 @@ export const riderGateway = defineFunction({
     MESSAGING_INBOUND_SECRET: secret('MESSAGING_INBOUND_SECRET'),
     // Rider payee verification (identity + bank account name) on the rider link page.
     IDENTITY_PROVIDER: process.env.IDENTITY_PROVIDER || 'mock',
-    IDENTITY_SANDBOX: identitySandbox(),
+    IDENTITY_SANDBOX: identitySandbox(), ...(identityLiveOnTesting() ? { IDENTITY_LIVE_ON_TESTING: 'true' } : {}),
     IDENTITY_BASE_URL: process.env.IDENTITY_BASE_URL || '',
     DOJAH_BASE_URL: process.env.DOJAH_BASE_URL || '',
     DOJAH_APP_ID: process.env.DOJAH_APP_ID || '',
