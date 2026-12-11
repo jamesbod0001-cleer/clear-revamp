@@ -112,6 +112,10 @@ abstract final class CleerRules {
   /// Keeping screens up to date without wasting data. Changes are pushed to the app over one live connection, and a
   /// screen re-reads when one arrives. A timer is only a safety net for a missed push: every [liveSafetyNet] while the
   /// live connection is down, and every [liveSafetyNetConnected] while it is up. App-only timings.
+  /// How often an open Home asks whether the team has posted a notice for everyone (slow banks, late codes). One
+  /// small request; a notice is also read whenever Home opens.
+  static const Duration noticeRecheck = Duration(minutes: 15);
+
   static const Duration liveSafetyNet = Duration(seconds: 60);
   static const Duration liveSafetyNetConnected = Duration(minutes: 5);
 

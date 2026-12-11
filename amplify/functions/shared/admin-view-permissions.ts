@@ -2,7 +2,7 @@ import { can, type Permission, type Role } from './admin-permissions';
 
 // Empty lists are views shared by all active staff. Unknown views are denied.
 const VIEW_PERMISSIONS: Record<string, Permission[]> = {
-  me: [], overview: [], transactions: [], transaction: [], exceptions: [], myApprovals: [], myAccess: [], fileUrl: [],
+  me: [], overview: [], transactions: [], transaction: [], exceptions: [], myApprovals: [], myAccess: [], fileUrl: [], serviceNotices: [],
   disputes: ['support.reply', 'dispute.decide', 'refund.issue', 'risk.manage'],
   dispute: ['support.reply', 'dispute.decide', 'refund.issue', 'risk.manage'],
   disputeCopilot: ['support.reply', 'dispute.decide', 'refund.issue', 'risk.manage'],
