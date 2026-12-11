@@ -4136,7 +4136,6 @@
     }
   },
   "testCourier": "Aláfijíṣẹ́ ìdánwò",
-  "testCourierNoTracking": "Aláfijíṣẹ́ ìdánwò: kò sí ìtọpinpin ojú ẹsẹ̀. Olùrà ló máa jẹ́rìí sí i nígbà tí ọjà bá dé.",
   "riderNeedsName": "Tẹ orúkọ ẹni tó ń gbé ẹrù.",
   "riderNeedsPhone": "Tẹ nọ́mbà fóònù ẹni tó ń gbé ẹrù (ó kéré tán, nọ́mbà 10).",
   "riderNeedsFee": "Tẹ owó iṣẹ́ ẹni tó ń gbé ẹrù tí kò dín ní ₦100, tàbí pa sísanwó nípasẹ̀ Cleer.",
@@ -6072,7 +6071,6 @@
   "riderWhatsAppMessage": "Ìfijíṣẹ́ Cleer {ref}. Ṣí líǹkì yìí láti sọ bí ìfijíṣẹ́ ṣe ń lọ kí o sì fi ibi tí o wà hàn: {link}",
   "riderLinkSentAlso": "A ti fi líǹkì yìí ránṣẹ́ sí ẹni tó ń gbé ẹrù nípasẹ̀ SMS. Fi ránṣẹ́ lórí WhatsApp pẹ̀lú. Ó ń ṣiṣẹ́ fún ọjọ́ 7.",
   "riderWhatsAppSent": "A ti fi líǹkì yìí ránṣẹ́ sí ẹni tó ń gbé ẹrù lórí WhatsApp àti nípasẹ̀ SMS. Ó ń ṣiṣẹ́ fún ọjọ́ 7.",
-  "practiceCourierBuyer": "Aláfijíṣẹ́ ìdánrawò: kò sí ìtọpinpin ojú ẹsẹ̀.",
   "trackWaybillCarrier": "Waybill {waybill} · {name}",
   "trackCourierDeliveredTitle": "Aláfijíṣẹ́ ti gbé e dé",
   "trackCourierDeliveredBuyer": "Yẹ ọjà náà wò báyìí. Jẹ́rìí sí i nínú Cleer, tàbí jábọ̀ ìṣòro kí àkókò àyẹ̀wò tó parí.",

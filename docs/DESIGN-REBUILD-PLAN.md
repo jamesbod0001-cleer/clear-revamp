@@ -774,3 +774,18 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
 
 - **Admin-Overview**: the disputes row now says "2 with a reply overdue". These are open disputes still waiting for the other side after their reply time (`respondBy`, 48 hours). Lateness comes with time, not with a change to the dispute, so the count is made when the overview is read (`repliesOverdue`, `shared/overview-rollup.ts`). If the count fails, the row shows nothing rather than a wrong number.
 - **Guard-9-Staff**: every word on the pay-code review page now comes from the console's strings.
+
+## Send item: what happens after a courier is booked (from testing, 11 Dec 2026)
+
+Found on testing.cleerpayments.com with the test courier: "Report a problem" had no visible send button on a phone, the page said "no live tracking" and stopped at "Pickup booked", and nothing showed what comes next.
+
+- **Report a problem**:
+  - The sheet's content was taller than the sheet and did not scroll, so the button was cut off. The choices now scroll and "Send report" stays in view, with a line saying a reason is needed while none is picked.
+  - The reasons fit who is reporting. A seller whose parcel is not collected yet gets "Courier didn’t come", "Courier refused the parcel" and "Wrong pickup details". After pickup they get "Parcel is stuck or lost", "Damaged on the way" and "Buyer can’t be reached". A buyer keeps the reasons about what arrived.
+- **What happens next** (`delivery/widgets/courier_steps.dart`): for a courier Cleer booked, both sides see six steps with the one happening now marked: courier booked, collected, on the way, delivered, the buyer checks, the seller is paid. Each step is worded for the reader and shows its time once done.
+- **Your booking** (seller): the courier, the courier's booking number, where it is collected, where it is going, and the delivery money already paid.
+- **Test courier**:
+  - It was already moving on by itself every 10 minutes, but the page said "no live tracking". It now says what it is.
+  - Either side can move it one step now (`practiceStep`). The step goes through the same path as a real courier's update, so the alerts and the buyer's check time behave as they will live.
+  - The server offers the step only for the test courier, and the test courier cannot be booked in production.
+

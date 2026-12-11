@@ -115,7 +115,7 @@ class EnterHandoverCodeSheet extends HookWidget {
     final c = useTextEditingController();
     final busy = useState(false);
     useListenable(c);
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(tr.buyerSHandoverCode, style: context.typo.titleLarge),
       const Gap(6),
       Text(tr.askTheBuyerForThe6, style: context.typo.bodySmall),
@@ -127,7 +127,7 @@ class EnterHandoverCodeSheet extends HookWidget {
         child: Text(tr.confirmDelivery),
       )),
       const Gap(12),
-    ]);
+    ]));
   }
 }
 
@@ -142,7 +142,7 @@ class BuyerConfirmSheet extends HookConsumerWidget {
     final checked = useState(false);
     final keys = useState<List<String>>([]);
     final busy = useState(false);
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(tr.releaseFundsToTheSeller, style: context.typo.titleLarge),
       const Gap(6),
       if (warning != null) KitBanner(key: const ValueKey('earlyReleaseWarning'), text: warning!, tone: KitTone.warn) else Text(tr.thisCanTBeUndoneOnly, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
@@ -155,33 +155,59 @@ class BuyerConfirmSheet extends HookConsumerWidget {
       const Gap(8),
       KitPrimaryButton(key: const ValueKey('releaseMoney'), label: tr.yesReleaseFunds, busy: busy.value, onPressed: checked.value && !busy.value ? () async { busy.value = true; await onConfirm(keys.value); if (context.mounted) Navigator.pop(context); } : null),
       const Gap(12),
-    ]);
+    ]));
   }
 }
 
+/// The reasons offered in "Report a problem", for the person reporting and the stage the delivery is at. A seller whose
+/// parcel has not been collected yet reports the courier, not the item; a buyer reports what arrived (or didn't).
+List<String> deliveryIssueReasons({required bool isSeller, required Shipment? s}) {
+  if (!isSeller) return [tr.notDelivered, tr.wrongItem, tr.notAsDescribed, tr.damaged, tr.missingParts, tr.packageTampered, tr.issueReasonOther];
+  final waiting = s == null || s.status == ShipmentStatus.created || s.status == ShipmentStatus.booked;
+  return waiting
+      ? [tr.issueCourierDidntCome, tr.issueCourierRefused, tr.issueWrongPickupDetails, tr.issueReasonOther]
+      : [tr.issueParcelStuck, tr.issueDamagedOnWay, tr.issueBuyerUnreachable, tr.issueReasonOther];
+}
+
 class ReportDeliveryIssueSheet extends HookConsumerWidget {
-  ReportDeliveryIssueSheet({super.key, required this.onSubmit});
+  const ReportDeliveryIssueSheet({super.key, required this.onSubmit, required this.reasons});
   final Future<void> Function(String note, List<String> keys) onSubmit;
+  final List<String> reasons;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reason = useState<String?>(null);
     final note = useTextEditingController();
     final keys = useState<List<String>>([]);
     final busy = useState(false);
-    final reasons = [tr.notDelivered, tr.wrongItem, tr.notAsDescribed, tr.damaged, tr.missingParts, tr.packageTampered, tr.issueReasonOther];
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(tr.reportAProblem, style: context.typo.titleLarge),
-      const Gap(6),
-      Text(tr.fundsStayInEscrowAndAuto, style: context.typo.bodySmall),
+    // The send button stays in view: the choices scroll above it on a short screen or with the keyboard open.
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Flexible(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr.reportAProblem, style: context.typo.titleLarge),
+            const Gap(6),
+            Text(tr.fundsStayInEscrowAndAuto, style: context.typo.bodySmall),
+            const Gap(12),
+            Wrap(spacing: 8, runSpacing: 8, children: [for (final r in reasons) ChoiceChip(label: Text(r), selected: reason.value == r, onSelected: (_) => reason.value = r)]),
+            const Gap(12),
+            TextField(controller: note, maxLines: 3, decoration: InputDecoration(hintText: tr.whatHappened)),
+            const Gap(8),
+            OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'issue'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(keys.value.isEmpty ? tr.addPhotos : tr.photoSAdded('${keys.value.length}'))),
+          ]),
+        ),
+      ),
       const Gap(12),
-      Wrap(spacing: 8, runSpacing: 8, children: [for (final r in reasons) ChoiceChip(label: Text(r), selected: reason.value == r, onSelected: (_) => reason.value = r)]),
+      if (reason.value == null) ...[
+        Text(tr.issuePickReason, key: const ValueKey('issuePickReason'), style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
+        const Gap(6),
+      ],
+      KitPrimaryButton(
+        key: const ValueKey('sendReport'),
+        label: tr.issueSendReport,
+        busy: busy.value,
+        onPressed: reason.value != null && !busy.value ? () async { busy.value = true; await onSubmit('${reason.value}${note.text.isNotEmpty ? ': ${note.text}' : ''}', keys.value); if (context.mounted) Navigator.pop(context); } : null,
+      ),
       const Gap(12),
-      TextField(controller: note, maxLines: 3, decoration: InputDecoration(hintText: tr.whatHappened)),
-      const Gap(8),
-      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'issue'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(keys.value.isEmpty ? tr.addPhotos : tr.photoSAdded('${keys.value.length}'))),
-      Gap(12),
-      SizedBox(width: double.infinity, child: FilledButton(onPressed: reason.value != null && !busy.value ? () async { busy.value = true; await onSubmit('${reason.value}${note.text.isNotEmpty ? ': ${note.text}' : ''}', keys.value); if (context.mounted) Navigator.pop(context); } : null, child: Text(tr.report))),
-      Gap(12),
     ]);
   }
 }
