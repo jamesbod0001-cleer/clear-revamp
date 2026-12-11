@@ -76,3 +76,14 @@ test('when a deal completes, both people are asked once to rate each other', asy
   assert.deepEqual(asks.map((r: any) => r.userId).sort(), ['buyer', 'seller']);
   assert.match(asks.find((r: any) => r.userId === 'buyer')!.heading, /seller/);
 });
+
+test('the public shop level applies every condition, not just the number of deals', () => {
+  const base = { accountStatus: 'ACTIVE', isPhoneVerified: true, firstName: 'Ada' };
+  assert.equal(publicSeller({ ...base, kycTier: 'NIN', completedCount: 30, lostDisputes: 1 })!.sellerLevel, 'BRONZE');
+  assert.equal(publicSeller({ ...base, kycTier: 'NIN', completedCount: 30, lostDisputes: 0 })!.sellerLevel, 'SILVER');
+  assert.equal(publicSeller({ ...base, kycTier: 'PHONE', completedCount: 60, lostDisputes: 0 })!.sellerLevel, 'SILVER');
+  assert.equal(publicSeller({ ...base, kycTier: 'NIN', completedCount: 250, lostDisputes: 0 })!.sellerLevel, 'GOLD');
+  assert.equal(publicSeller({ ...base, kycTier: 'BUSINESS', completedCount: 250 })!.sellerLevel, 'PLATINUM');
+  assert.equal(publicSeller({ ...base, kycTier: 'NIN', completedCount: 0 })!.sellerLevel, null);
+  assert.equal(publicSeller({ ...base, kycTier: 'BUSINESS', completedCount: 250, accountStatus: 'FROZEN' })!.sellerLevel, null);
+});

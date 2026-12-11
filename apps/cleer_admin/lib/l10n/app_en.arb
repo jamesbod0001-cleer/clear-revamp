@@ -1340,5 +1340,17 @@
         "type": "String"
       }
     }
+  },
+  "levelPlatinum": "Platinum",
+  "levelGold": "Gold",
+  "levelSilver": "Silver",
+  "levelBronze": "Bronze",
+  "supportPriority": "Priority · {level}",
+  "@supportPriority": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
   }
 }

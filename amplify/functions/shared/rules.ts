@@ -116,7 +116,9 @@ export const RULES = {
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
   guarantee: { capPerDeal: 2_000_000 },
   diaspora: { bankCheckAmount: 50 },
-  support: { maxMessagesPerDay: 50 },
+  // priorityLevels (a level perk): people at these levels are answered first in the staff support queue. Everyone
+  // else keeps the same reply targets as before; nobody waits longer than the complaint timelines allow.
+  support: { maxMessagesPerDay: 50, priorityLevels: ['GOLD', 'PLATINUM'] as readonly string[] },
   // Complaint board, set by Nigerian practice (CBN: a tracking number at once, resolved within two weeks; fintechs reply
   // within a working day): the number by text and email straight away, a person replies within 1 working day, and it is
   // resolved within 14 days. Past that, or if they disagree, we tell them how to take it to the FCCPC.

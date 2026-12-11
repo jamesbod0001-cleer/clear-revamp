@@ -109,7 +109,7 @@ extension _RealStore on StoreProtoState {
         if (s.isRegisteredBusiness) (PhosphorIconsFill.buildings, 'CAC registered', SC.blueBg, SC.navy),
         if (profile.trust != null)
           (PhosphorIconsFill.shootingStar, 'Trust ${profile.trust}', profile.trust! < 60 ? SC.redBg : AppColors.blueWash, profile.trust! < 60 ? SC.red : AppColors.blue800),
-        (PhosphorIconsFill.medal, levelName(profile.completed), SC.soft, AppColors.grey900),
+        (PhosphorIconsFill.medal, levelName(profile), SC.soft, AppColors.grey900),
       ],
       [('${profile.completed}', 'Sales'), (rating, 'Rating'), ('${profile.lostDisputes ?? 0}', 'Disputes lost')],
     );

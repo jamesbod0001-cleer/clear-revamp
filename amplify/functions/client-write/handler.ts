@@ -60,6 +60,7 @@ const token = () => getAccessToken({
 });
 
 const REFUSAL_TEXT: Record<string, string> = {
+  AMOUNT_BELOW_MINIMUM: `Enter an amount of at least ₦${RULES.minDealAmount.toLocaleString('en-NG')}.`,
   DATE_IN_PAST: 'That date has already passed in Nigeria. Choose today or a later date.',
   INVALID_DATE: 'Choose a valid date.',
   INVALID_ORDER_TERMS: 'The stages changed while you were setting them. Check each stage and try again.',
