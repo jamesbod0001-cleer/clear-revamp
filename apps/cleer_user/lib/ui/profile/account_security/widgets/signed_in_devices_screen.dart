@@ -17,7 +17,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 bool looksLikeBrowser(String? name) => RegExp(r'chrome|safari|firefox|edge|opera|windows|mac|linux|browser', caseSensitive: false).hasMatch(name ?? '');
 
 /// Sec-Devices: the devices signed in to this account. Each other device can be signed out, or all of them at once.
-/// Signing a device out stops its sign-in being renewed, so it stops working within the hour; the page says so. No
+/// Signing a device out stops its sign-in being renewed; that device signs itself out the next time Cleer is opened
+/// on it, or within minutes if it is open (domain/services/session_guard.dart); the page says so. No
 /// place is shown: the app does not know one.
 class SignedInDevicesScreen extends HookConsumerWidget {
   const SignedInDevicesScreen({super.key});

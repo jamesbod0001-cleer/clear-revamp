@@ -4,6 +4,7 @@ import 'package:cleer/domain/services/device_management_service.dart';
 import 'package:cleer/domain/providers/notification_settings_provider.dart';
 import 'package:cleer/ui/delivery/widgets/live_delivery_map.dart';
 import 'package:cleer/ui/profile/account_security/widgets/signed_in_devices_screen.dart';
+import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart' show pushPermissionAskerProvider;
 import 'package:cleer/ui/profile/manage_notifications/widgets/manage_notifications_screen.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,10 @@ class FakeDevices extends DeviceManagementService {
     return DeviceInventory([const CognitoDevice(id: 'device', name: 'My phone'), if (forgotten == 0) const CognitoDevice(id: 'old', name: 'Old phone')], 'device');
   }
   @override Future<void> forget(AuthDevice device) async { forgotten++; }
+}
+/// What the service gives when the sign-in service holds no key for this device: the list, and no "current" id.
+class _NoCurrentDevice extends DeviceManagementService {
+  @override Future<DeviceInventory> load() async => const DeviceInventory([CognitoDevice(id: 'tecno', name: 'Tecno Camon 20')], null);
 }
 void main() {
   test('map rejects missing, nonfinite and out-of-range coordinates', () {
@@ -46,6 +51,24 @@ void main() {
     expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('notification-push'))).onChanged, isNotNull);
     expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('notification-email'))).onChanged, isNull);
     expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('notification-sms'))).value, isFalse);
+  });
+  testWidgets('turning push on asks the phone first; if the phone blocks alerts the switch stays off and says why', (tester) async {
+    var asked = 0;
+    await pumpScreen(tester, const ManageNotificationsScreen(), overrides: [
+      notificationSettingsProvider.overrideWith((ref) async => const NotificationSettings({'push': false, 'email': false, 'sms': false}, {'push': true, 'email': false, 'sms': false})),
+      pushPermissionAskerProvider.overrideWithValue(() async { asked++; return false; }),
+    ]);
+    await tester.tap(find.byKey(const ValueKey('notification-push')));
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    expect(find.textContaining('Your phone is blocking Cleer’s alerts'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('notification-push'))).value, isFalse);
+  });
+  testWidgets('the devices list still shows when this device has no key of its own', (tester) async {
+    final service = _NoCurrentDevice();
+    await pumpScreen(tester, const SignedInDevicesScreen(), overrides: [deviceManagementServiceProvider.overrideWithValue(service)]);
+    expect(find.text('Tecno Camon 20'), findsOneWidget);
+    expect(find.text('This phone'), findsNothing);
   });
   testWidgets('signing out a listed device refreshes its inventory and leaves it marked', (tester) async {
     final service = FakeDevices();
