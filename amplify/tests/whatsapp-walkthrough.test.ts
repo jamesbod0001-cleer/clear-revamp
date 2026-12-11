@@ -463,9 +463,14 @@ test('10 report a problem · PROBLEM after the release message pauses that deal;
   assert.equal(words(out), `*We’re on it*\nA Cleer team member will reply here about *${a.shortCode}*. Please tell us what happened.\n\nWe’ve paused the payment while we look into it. Until it’s sorted, don’t release the payment.`);
   assert.equal(deal(a.id).autoReleaseBlocked, true);
   assert.equal(threadOf(TUNDE_WA).status, 'WAITING_HUMAN');
-  // The customer's own words go to staff, unanswered by the bot (even a greeting).
+  // The customer's own words go to staff, unanswered by the bot. A greeting is never met with silence: it gets the
+  // "you're in the queue" note with the menu button, and the chat stays with the team.
   assert.equal((await say(TUNDE_WA, 'The phone is locked to another network.')).length, 0);
-  assert.equal((await say(TUNDE_WA, 'hello?')).length, 0);
+  const queued = await say(TUNDE_WA, 'hello?');
+  assert.equal(queued.length, 1);
+  assert.match(queued[0].text, /team member will reply here soon/);
+  assert.deepEqual(ids(queued[0]), ['wa_menu']);
+  assert.equal(threadOf(TUNDE_WA).status, 'WAITING_HUMAN');
   // Ngozi from the Cleer team replies from the inbox.
   const before = outbox.length;
   await new WhatsAppSupportStore().reply({ threadId: waThreadId('termii', DEVICE, TUNDE_WA), requestId: 'a'.repeat(32), text: `Hi Tunde, I’ve paused ${naira(a.amount)} on ${a.shortCode}.`,
@@ -524,7 +529,9 @@ test('11 more options · every row leads to its screen; Disconnect asks first, K
 test('garbled text, out-of-range numbers, someone else’s deal and stale buttons all get a clear answer and the menu', async () => {
   connect(TUNDE_WA, TUNDE);
   await say(TUNDE_WA, 'hi');
-  for (const garbled of ['asdf qwerty', '9', '😀', 'x'.repeat(2000)]) {
+  // A lone emoji asks for nothing, so it is greeted with the menu like "hi".
+  assert.deepEqual(ids(last(await say(TUNDE_WA, '😀'))), MAIN);
+  for (const garbled of ['asdf qwerty', '9', 'qq', 'x'.repeat(2000)]) {
     const out = await say(TUNDE_WA, garbled);
     assert.equal(out[0].text, 'Sorry, we didn’t understand that. Choose an option below, or reply *AGENT* to chat with the Cleer team.', garbled.slice(0, 10));
     assert.deepEqual(ids(out[1]), MAIN);

@@ -67,14 +67,12 @@ class MediaServiceClient {
     Uint8List compressedBytesForWorker;
 
     if (kIsWeb) {
-      // 1. Web Compression (Compress First!)
+      // 1. Web: shrink the picture in Dart. The compression plugin's browser side needs a script from another site
+      // (pica) that this app does not load and its security rules would refuse, so it cannot be used here.
       final originalBytes = await request.originalFile.readAsBytes();
-      compressedBytesForWorker = await FlutterImageCompress.compressWithList(
-        originalBytes,
-        minWidth: request.width,
-        minHeight: request.height,
-        quality: request.quality,
-        format: CompressFormat.jpeg,
+      compressedBytesForWorker = await compute(
+        shrinkToJpeg,
+        (bytes: originalBytes, width: request.width, height: request.height, quality: request.quality),
       );
 
       resultFile = XFile.fromData(
@@ -134,4 +132,19 @@ Future<({String hash, int width, int height})> _blurHashAndMetadataWorker(
   final hash = blurhash.BlurHash.encode(tinyImage, numCompX: 4, numCompY: 3).hash;
 
   return (hash: hash, width: image.width, height: image.height);
+}
+
+/// Fits a picture inside [width] x [height] (never enlarging it) and saves it as a JPEG. A picture this code cannot
+/// read (an unusual format) is returned as it came, so the upload still goes ahead.
+Future<Uint8List> shrinkToJpeg(({Uint8List bytes, int width, int height, int quality}) job) async {
+  await img.loadLibrary();
+  try {
+    final image = img.decodeImage(job.bytes);
+    if (image == null) return job.bytes;
+    final scale = [job.width / image.width, job.height / image.height, 1.0].reduce((a, b) => a < b ? a : b);
+    final fitted = scale < 1 ? img.copyResize(image, width: (image.width * scale).round().clamp(1, image.width)) : image;
+    return Uint8List.fromList(img.encodeJpg(fitted, quality: job.quality.clamp(1, 100)));
+  } catch (_) {
+    return job.bytes;
+  }
 }

@@ -33,8 +33,15 @@ DeviceFacts deviceFacts(AuthDevice device) {
 class DeviceManagementService {
   Future<DeviceInventory> load() async {
     final devices = await Amplify.Auth.fetchDevices();
-    final current = await Amplify.Auth.fetchCurrentDevice();
-    return DeviceInventory(devices, current.id);
+    // This device may not be known to the sign-in service by a key of its own (an older sign-in, or a browser that
+    // cleared its storage). The list must still show: only "This phone" can't be marked.
+    String? currentId;
+    try {
+      currentId = (await Amplify.Auth.fetchCurrentDevice()).id;
+    } catch (_) {
+      currentId = null;
+    }
+    return DeviceInventory(devices, currentId);
   }
 
   /// Signs that device out: its sign-in can no longer be renewed, so it stops working when its current hour runs out.

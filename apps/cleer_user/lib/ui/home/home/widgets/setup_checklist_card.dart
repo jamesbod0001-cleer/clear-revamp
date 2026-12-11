@@ -17,6 +17,15 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 /// Push alerts need the phone app; a browser has no device to send them to.
 final pushSupportedProvider = Provider<bool>((ref) => !kIsWeb);
 
+/// Asks the phone to allow Cleer's push alerts and says whether it did. A switch that turns push on calls this first:
+/// the preference alone sends nothing if the phone itself has not allowed alerts.
+final pushPermissionAskerProvider = Provider<Future<bool> Function()>((ref) => () async {
+      final push = ref.read(pushNotificationUseCaseProvider.notifier);
+      if (await push.getPermissionStatus() == PushNotificationPermissionStatus.granted) return true;
+      await push.requestPermissions();
+      return await push.getPermissionStatus() == PushNotificationPermissionStatus.granted;
+    });
+
 /// Whether this phone has allowed push alerts.
 final pushPermissionGrantedProvider = FutureProvider.autoDispose<bool>((ref) async =>
     await ref.read(pushNotificationUseCaseProvider.notifier).getPermissionStatus() == PushNotificationPermissionStatus.granted);

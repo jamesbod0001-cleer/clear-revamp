@@ -3637,7 +3637,7 @@
   "releaseAuthenticationExplanation": "Enter your Cleer password to release the money.",
   "authenticatorCodeOptional": "Authenticator code (if enabled)",
   "notificationPreferencesExplanation": "Choose how Cleer sends activity updates. Sign-in codes and essential security notices are handled separately.",
-  "notificationChannelUnavailable": "This channel is not available yet.",
+  "notificationChannelUnavailable": "Not available here yet. You still get every update inside the app.",
   "deviceTrackingExplanation": "Devices tracked by Cleer sign-in are listed here. Forgetting a device removes its remembered sign-in status. To end sessions, sign out everywhere.",
   "noTrackedDevices": "No tracked devices yet.",
   "unnamedDevice": "Unnamed device",
@@ -14279,7 +14279,7 @@
   "devThisPhone": "This phone",
   "devSignOut": "Sign out",
   "devSignedOut": "Signed out",
-  "devNote": "Don’t recognise a device? Sign it out, then change your password. A signed-out device can stay open for up to an hour. Releases always need your password.",
+  "devNote": "Don’t recognise a device? Sign it out, then change your password. A signed-out device is signed out when Cleer is next opened on it, or within a few minutes if it is already open. Releases always need your password.",
   "devSignOutOthers": "Sign out of all other devices",
   "devSignedOutOthers": "Signed out of all other devices",
   "newDevTitle": "Is this your phone?",
@@ -16237,5 +16237,8 @@
   },
   "lvPrioritySupport": "Priority support",
   "lvGoldBadge": "Gold badge on your shop",
-  "lvPlatinumBadge": "Platinum badge on your shop"
+  "lvPlatinumBadge": "Platinum badge on your shop",
+  "pdfOpening": "Opening your PDF…",
+  "pdfDownloadedInstead": "Your browser didn’t open a new tab, so the PDF was downloaded instead.",
+  "pushAllowInPhoneSettings": "Your phone is blocking Cleer’s alerts. Open your phone’s Settings, find Cleer under Notifications and allow them, then turn this on again."
 }

@@ -1,3 +1,4 @@
+import { isGreeting, isMenuWord } from './greeting';
 import { createHash } from 'node:crypto';
 import type { WhatsAppImage, WhatsAppInteractive, WhatsAppOption } from '../termii-whatsapp';
 import { ACTION_TITLES, dealLine, dealSummary, naira, nextActions, RECEIPT_STATUSES, roleOf, STATUS_WORDS, type DealAction } from './deals';
@@ -62,7 +63,6 @@ export interface AssistantDeps {
 }
 
 export const ASSISTANT_ACTOR = 'system:whatsapp-assistant';
-const MENU_WORDS = /^(menu|hi|hello|hey|start|home|send funds|good (morning|afternoon|evening))[.! ]*$/i;
 const LEAVE_STAFF_WORDS = /^menu[.! ]*$/i;
 /** In-chat sign-up, for numbers with no Cleer account when WHATSAPP_SIGNUP_ENABLED is on. */
 const JOIN_WORDS = /^(join|sign ?up|register|create (an |my )?account)[.! ]*$/i;
@@ -116,14 +116,17 @@ export class WhatsAppAssistant {
     const waiting = thread?.status === 'WAITING_HUMAN' && !!thread.assistantHandoffAt && !(since(thread.assistantHandoffAt) >= WA.staffWaitMs);
     const withStaff = staffActive || waiting;
     // STOP always works, even mid-conversation with staff: a customer must always be able to switch updates off.
-    const explicit = !!m.choiceId || STOP_WORDS.test(text) || (withStaff ? LEAVE_STAFF_WORDS : MENU_WORDS).test(text);
+    const explicit = !!m.choiceId || STOP_WORDS.test(text) || (withStaff ? LEAVE_STAFF_WORDS.test(text) : isGreeting(text));
     if (withStaff && !explicit) {
-      // A greeting while nobody from the team has answered yet still gets a reply (at most once per staffNudgeEverySec),
-      // so "Hi" is never met with silence. The chat stays in the team's queue; MENU leaves it.
-      if (waiting && !staffActive && MENU_WORDS.test(text) && await this.d.limit('waStaffNudge', m.number, 1, WA.staffNudgeEverySec)) {
+      // A greeting while nobody from the team has answered yet is answered every time, so "Hi" is never met with
+      // silence: the person is told they are in the queue and given the menu button. The chat stays in the team's
+      // queue until they tap it or type MENU. (The per-number message limit above still applies.)
+      if (waiting && !staffActive && isGreeting(text)) {
+        const queued: WhatsAppInteractive = { kind: 'buttons', header: HEADER, footer: FOOTER,
+          body: `*A ${WA.brand} team member will reply here soon*\nYou’re in the queue. Tap *Main menu* or reply *MENU* to use the ${WA.brand} menu instead.`,
+          options: [{ id: 'wa_menu', title: 'Main menu' }] };
         await this.d.threads.reply({ threadId: m.threadId, requestId: createHash('sha256').update(`bot:${m.messageId}:nudge`).digest('hex').slice(0, 32),
-          text: `*A ${WA.brand} team member will reply here soon*\nYou’re in the queue. Reply *MENU* to use the ${WA.brand} menu instead.`,
-          actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
+          text: menuText(queued), interactive: queued, actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
       }
       return 'staff';
     }
@@ -146,7 +149,7 @@ export class WhatsAppAssistant {
     } else if (this.d.rider && await this.riderTurn(m.number, text, m.choiceId, session, !!link)) {
       const r = await riderChat(m.number, text, m.choiceId, session, this.d.rider);
       out.push(...r.out); session = r.session; handoff = r.handoff;
-    } else if (!link && this.d.signup && (JOIN_WORDS.test(text) || m.choiceId?.startsWith('wa_s_') || (session?.step?.startsWith('s_') && !MENU_WORDS.test(text)))) {
+    } else if (!link && this.d.signup && (JOIN_WORDS.test(text) || m.choiceId?.startsWith('wa_s_') || (session?.step?.startsWith('s_') && !isMenuWord(text)))) {
       const r = await this.signup(m, text, session);
       out.push(...r.out); session = r.session; linkedNow = r.userId;
     } else if (!link) {
@@ -303,7 +306,7 @@ export class WhatsAppAssistant {
 
   private async signup(m: Incoming, text: string, session: WaSession | null): Promise<{ out: Outgoing[]; session: WaSession | null; userId?: string }> {
     const choice = m.choiceId;
-    const inFlow = session?.step?.startsWith('s_') && (!choice || choice.startsWith('wa_s_')) && !(MENU_WORDS.test(text) && !choice) && !JOIN_WORDS.test(text);
+    const inFlow = session?.step?.startsWith('s_') && (!choice || choice.startsWith('wa_s_')) && !(isMenuWord(text) && !choice) && !JOIN_WORDS.test(text);
     const deps: SignupDeps = { ...this.d.signup!, webBase: this.d.webBase, phone: m.number };
     let r;
     try {
@@ -371,7 +374,9 @@ export class WhatsAppAssistant {
       const deal = (await this.d.deals(userId)).find(a => a.shortCode === typedCode);
       if (deal) choice = `wa_deal:${deal.id}`;
     }
-    const greeting = !choice && MENU_WORDS.test(text);
+    // In the middle of "Start a deal" the person is typing answers, so only the short exact words leave it.
+    const answering = !!session?.step?.startsWith('c_');
+    const greeting = !choice && (answering ? isMenuWord(text) : isGreeting(text));
     if (greeting) choice = 'wa_menu';
 
     // Svc-9: a voice note starts a deal; its "Is that right?" buttons answer it.
