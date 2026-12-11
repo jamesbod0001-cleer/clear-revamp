@@ -31,6 +31,7 @@ import { hearVoiceNote } from '../shared/speech';
 import { inviteTemplate, inviteToDeal } from '../shared/deal-invite';
 import { discoverableByPhone } from '../shared/contact-verification';
 import { cardBase, publicWebBase } from '../shared/public-web-base';
+import { cardKey } from '../shared/wa-card';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -228,6 +229,7 @@ function assistantFor() {
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
     // Branded cards only from this environment's own site, at <site>/wa.
     mediaBase: cardBase(),
+    cardKey: cardKey(),
     rider: process.env.WHATSAPP_RIDER_CHAT_ENABLED === 'true' ? riderDeps : undefined,
     // PayBtn-5: a pay code sent here gets the seller's checkout page back (open codes only).
     payCode: async code => {

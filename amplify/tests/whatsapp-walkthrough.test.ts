@@ -444,11 +444,12 @@ test('08 → 09 confirm and release · the one-time link opens the secure PIN pa
   assert.deepEqual(await page('release', { pin: PIN, haveItem: true }), { action: 'release', shortCode: a.shortCode, item: a.description, amount: naira(a.amount),
     chatLink: 'https://wa.me/2348140779765', step: 'done' });
   assert.equal(deal(a.id).status, 'PROCESSING_RELEASE');
-  // Back in the chat: Payment released, and the menu.
+  // Back in the chat: Payment released, on the "Payment released" card, with the menu to reply to by number.
   const told = outbox.slice(before);
   assert.equal(told.length, 1);
-  assert.equal(told[0].text, `✅ *Payment released · ${a.shortCode}*\nYou confirmed delivery, so Cleer is now paying the seller ${naira(a.amount)}. Thanks for using Cleer.\n\nWhat would you like to do next?`);
-  assert.deepEqual(ids(told[0]), MAIN);
+  assert.equal(told[0].kind, 'image');
+  assert.equal(told[0].image, `${WEB}/wa/wa-released.png`);
+  assert.equal(told[0].text, `✅ *Payment released · ${a.shortCode}*\nYou confirmed delivery, so Cleer is now paying the seller ${naira(a.amount)}. Thanks for using Cleer.\n\nWhat next? Reply *1* for My deals, *2* for Start a deal or *3* for More.`);
   // The link worked once.
   await assert.rejects(page('view'), /EXPIRED/);
   // Typed 1 after "Payment released" = My deals.

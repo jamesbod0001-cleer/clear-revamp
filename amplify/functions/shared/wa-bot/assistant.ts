@@ -11,12 +11,16 @@ import { normalizePayCode, validPayCode } from '../pay-code-guard';
 import { currentJob, isRiderTurn, riderChat, type RiderChatDeps } from './rider-chat';
 import { collectTotal } from '../level-perks';
 import { RULES } from '../rules';
+import { cardFile, type CardSpec } from '../wa-card';
 
 const WA = RULES.whatsapp;
 
 type Row = Record<string, any>;
-/** `image` is a branded card from WHATSAPP_MEDIA_BASE, sent with the text as its caption. */
-export type Outgoing = { text: string; interactive?: WhatsAppInteractive; image?: string };
+/**
+ * `image` is a branded card from WHATSAPP_MEDIA_BASE, sent with the text as its caption: a file there, or a deal stage's
+ * card with the deal's amount drawn in (shared/wa-card.ts).
+ */
+export type Outgoing = { text: string; interactive?: WhatsAppInteractive; image?: string | CardSpec };
 export type Incoming = { messageId: string; threadId: string; number: string; name: string; text: string; choiceId?: string; audio?: VoiceAudio };
 
 export interface AssistantDeps {
@@ -43,6 +47,8 @@ export interface AssistantDeps {
   pinPage?: boolean;
   /** Where the branded cards are served (https://…/wa). Empty: plain text only. */
   mediaBase?: string;
+  /** Signs the deal cards' addresses (WA_CARD_KEY). Empty: the deal cards go without the deal's amount. */
+  cardKey?: string;
   /** Riders working a delivery in chat (WHATSAPP_RIDER_CHAT_ENABLED). Without it, riders use their web link or USSD. */
   rider?: RiderChatDeps;
   /**
@@ -99,7 +105,9 @@ export class WhatsAppAssistant {
     if (o.interactive) return o.interactive;
     const base = this.d.mediaBase?.replace(/\/+$/, '');
     if (!last || !o.image || !base || !/^https:\/\//.test(base) || o.text.length > 1024) return undefined;
-    return { kind: 'image' as const, url: `${base}/${o.image}` };
+    let file: string;
+    try { file = typeof o.image === 'string' ? o.image : cardFile(o.image, this.d.cardKey ?? ''); } catch { return undefined; }
+    return { kind: 'image' as const, url: `${base}/${file}` };
   }
 
   async handle(m: Incoming): Promise<'duplicate' | 'limited' | 'staff' | 'handled'> {
@@ -180,20 +188,22 @@ export class WhatsAppAssistant {
   }
 
   /** The invite line goes into the "Deal created" message itself, so that message keeps its branded card (only a reply's last message has one). */
-  private addLine(out: Outgoing[], lines: Outgoing[]) {
+  private addLine(out: Outgoing[], { lines, sent }: { lines: Outgoing[]; sent: boolean }) {
     const last = out.at(-1);
+    // The card says "We’ve sent it to the other person" only once Cleer has; otherwise "Share the deal link".
+    if (sent && last?.image && typeof last.image !== 'string' && last.image.stage === 'shared') last.image = { ...last.image, stage: 'created' };
     if (!lines.length) return;
     if (last && !last.interactive) last.text = `${last.text}\n\n${lines.map(l => l.text).join('\n')}`; else out.push(...lines);
   }
 
   /** After a deal is made in chat: send it to the other person and say how (Svc-9 "✅ Sent to Ngozi"). */
-  private async invited(userId: string, created: { id: string; shortCode: string; phone?: string; customerName?: string; role?: 'seller' | 'buyer' }, item: string): Promise<Outgoing[]> {
-    if (!created.phone) return [];
+  private async invited(userId: string, created: { id: string; shortCode: string; phone?: string; customerName?: string; role?: 'seller' | 'buyer' }, item: string): Promise<{ lines: Outgoing[]; sent: boolean }> {
+    if (!created.phone) return { lines: [], sent: false };
     const who = created.customerName ?? maskedPhone(created.phone);
     // The invite says "Cleer holds your payment", so it only goes to a customer who pays: a buyer's deal is shared by them.
-    if (!this.d.invite || created.role === 'buyer') return this.d.invite ? [{ text: inviteLine('none', who, false).replace(' We couldn’t send it to them.', '') }] : [];
+    if (!this.d.invite || created.role === 'buyer') return { lines: this.d.invite ? [{ text: inviteLine('none', who, false).replace(' We couldn’t send it to them.', '') }] : [], sent: false };
     const channel = await this.d.invite(userId, created, created.phone, item).catch(() => 'none' as const);
-    return [{ text: inviteLine(channel, who, true) }];
+    return { lines: [{ text: inviteLine(channel, who, true) }], sent: channel !== 'none' };
   }
 
   /**
@@ -205,7 +215,7 @@ export class WhatsAppAssistant {
     const out: Outgoing[] = [];
     const now = (this.d.now ?? Date.now)();
     const deps: CreateDeps = { ...this.d.create!, webBase: this.d.webBase, ownNumber: m.number, now: this.d.now ?? Date.now };
-    const asReply = (r: { text: string; interactive?: WhatsAppInteractive }) => r.interactive ? { text: menuText(r.interactive), interactive: r.interactive } : { text: r.text };
+    const asReply = (r: Outgoing): Outgoing => r.interactive ? { text: menuText(r.interactive), interactive: r.interactive } : { text: r.text, image: r.image };
     const fromCreate = (r: Awaited<ReturnType<typeof createStep>>) => {
       out.push(...r.replies.map(asReply));
       const last = r.replies.at(-1)?.interactive;
@@ -281,15 +291,31 @@ export class WhatsAppAssistant {
     return 'welcomed';
   }
 
-  /** After the PIN page released a payment: say so in the chat and show the menu again. */
+  /**
+   * After the PIN page released a payment: say so in the chat, under the "Payment released" card with the tracker at its
+   * last step. A WhatsApp message can't carry both a picture and buttons, so the card's words list the menu to reply to
+   * by number; without cards (no media base), the words come with the menu's buttons as before.
+   */
   async released(threadId: string, number: string, deal: Row) {
     const thread = await this.d.threads.thread(threadId);
     if (!thread || thread.channelAddress !== number) return 'no-thread';
-    const menu: WhatsAppInteractive = { ...this.menu(''), body: [`✅ *Payment released · ${deal.shortCode}*`,
-      `You confirmed delivery, so Cleer is now paying the seller ${naira(deal.amount)}. Thanks for using Cleer.`, '', 'What would you like to do next?'].join('\n') };
+    const said = [`✅ *Payment released · ${deal.shortCode}*`,
+      `You confirmed delivery, so Cleer is now paying the seller ${naira(deal.amount)}. Thanks for using Cleer.`];
+    const requestId = createHash('sha256').update(`released:${deal.id}`).digest('hex').slice(0, 32);
+    const main = this.menu('');
+    const choices = main.kind === 'buttons' ? main.options : [];
+    const card: Outgoing = { image: { stage: 'released', amount: deal.amount },
+      text: [...said, '', `What next? Reply ${choices.map((o, i) => `*${i + 1}* for ${o.title}`).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`].join('\n') };
+    const picture = this.rich(card, true);
+    if (picture) {
+      // The typed numbers answer as the menu's buttons would.
+      await this.d.store.saveSession(number, { step: 'menu', options: optionIds(main) });
+      await this.d.threads.reply({ threadId, requestId, text: card.text, interactive: picture, actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
+      return 'sent';
+    }
+    const menu: WhatsAppInteractive = { ...this.menu(''), body: [...said, '', 'What would you like to do next?'].join('\n') };
     await this.d.store.saveSession(number, { step: 'menu', options: optionIds(menu) });
-    await this.d.threads.reply({ threadId, requestId: createHash('sha256').update(`released:${deal.id}`).digest('hex').slice(0, 32),
-      text: menuText(menu), interactive: menu, actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
+    await this.d.threads.reply({ threadId, requestId, text: menuText(menu), interactive: menu, actor: ASSISTANT_ACTOR, name: 'Cleer assistant', resolve: false });
     return 'sent';
   }
 
@@ -447,19 +473,19 @@ export class WhatsAppAssistant {
           // The total the checkout will collect (amount plus the buyer's share of the fee), so the chat and the payment page agree.
           // WA-Chat-Pay: the card, then "Pay securely:" and the link for the total the checkout collects.
           const total = collectTotal({ amount: Number(deal.amount), feeBearer: deal.feeBearer });
-          out.push({ image: WA.cards.pay, text: [`*Pay safely into ${WA.brand}*`,
+          out.push({ image: { stage: 'pay', amount: deal.amount }, text: [`*Pay safely into ${WA.brand}*`,
             `Pay for deal *${deal.shortCode}*`,
             `Your payment is held by ${WA.brand}, not sent to the seller, until you confirm delivery. Pay by card, bank transfer or USSD.`, '',
             '*Pay securely:*', `Pay ${naira(total)} on ${WA.brand}: ${this.link(`${page}?action=pay`)}`].join('\n') });
         }
         else if (action === 'release' && this.d.pinPage && this.d.store.newPinToken) {
           const token = await this.d.store.newPinToken(m.number, userId, 'release', deal.id);
-          out.push({ image: WA.cards.release, text: [`*Confirm delivery · ${deal.shortCode}*`,
+          out.push({ image: { stage: 'release', amount: deal.amount }, text: [`*Confirm delivery · ${deal.shortCode}*`,
             `If everything arrived as agreed, release *${naira(deal.amount)}* to the seller. You’ll confirm with your Cleer PIN on a secure Cleer page.`, '',
             '*Confirm and release:*', this.link(`/w/pin/${token}`), '',
             '_Link works once, for 10 minutes. Never share it._', 'Something wrong? Don’t release. Reply *PROBLEM* instead.'].join('\n') });
         }
-        else if (action === 'release') out.push({ image: WA.cards.release, text: `*Confirm delivery · ${deal.shortCode}*\nIf everything arrived as agreed, release the payment to the seller. You’ll confirm with your Cleer PIN.\n\n*Confirm and release:*\n${this.link(`${page}?action=release`)}\n\nSomething wrong? Don’t release. Reply *PROBLEM* instead.` });
+        else if (action === 'release') out.push({ image: { stage: 'release', amount: deal.amount }, text: `*Confirm delivery · ${deal.shortCode}*\nIf everything arrived as agreed, release the payment to the seller. You’ll confirm with your Cleer PIN.\n\n*Confirm and release:*\n${this.link(`${page}?action=release`)}\n\nSomething wrong? Don’t release. Reply *PROBLEM* instead.` });
         else if (action === 'track') out.push({ text: `*Delivery · ${deal.shortCode}*\nStatus: ${STATUS_WORDS[deal.status] ?? deal.status}\n\n*Live tracking:*\n${this.link(`${page}?tab=delivery`)}` });
         else if (action === 'receipt') out.push({ text: `*Receipt · ${deal.shortCode}*\n${this.link(`${page}?action=receipt`)}` });
         else if (action === 'problem' || action === 'agent') { handoff = true; out.push(await this.problem(userId, deal)); } else if (action === 'decline') {
