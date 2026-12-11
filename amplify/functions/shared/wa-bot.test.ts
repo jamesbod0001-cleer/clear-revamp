@@ -7,6 +7,7 @@ import { nextActions } from './wa-bot/deals';
 import { whatsAppLinkAction } from './wa-bot/link-actions';
 import { waPinAction, type PinPageDeps } from './wa-bot/pin-page';
 import { publicWebBase } from './public-web-base';
+import { parseCardPath } from './wa-card';
 import { termiiChoice, termiiInteractiveBody, parseTermiiEvents } from './termii-whatsapp';
 
 /** Enough of DynamoDB for the store: get, put/update/delete with the conditions the store uses. */
@@ -415,6 +416,52 @@ test('branded cards go with the connect, pay and created messages only when a ca
   assert.match(pay.sent.at(-1).text, /^Hi Ada, what would you like to do\?/);
 });
 
+const CARD_KEY = 'k'.repeat(40);
+const CARDS = 'https://testing.cleerpayments.com/wa';
+const cardOf = (url: string) => parseCardPath(new URL(url).pathname, CARD_KEY);
+
+test('deal cards carry the deal’s amount and step, signed so only Cleer’s own cards are drawn', async () => {
+  const pay = harness({ mediaBase: CARDS, cardKey: CARD_KEY });
+  await pay.say('', 'wa_act:pay:deal-0001-aaaa');
+  assert.match(pay.sent[0].interactive.url, /^https:\/\/testing\.cleerpayments\.com\/wa\/card\/c1-pay-450000-[A-Za-z0-9_-]{22}\.png$/);
+  assert.deepEqual(cardOf(pay.sent[0].interactive.url), { stage: 'pay', amount: 450000 });
+  const ready = deal({ status: 'READY_FOR_RELEASE', amount: 1250000 });
+  const release = harness({ mediaBase: CARDS, cardKey: CARD_KEY, deal: async () => ready, deals: async () => [ready] });
+  await release.say('', `wa_act:release:${ready.id}`);
+  assert.deepEqual(cardOf(release.sent.at(-1).interactive.url), { stage: 'release', amount: 1250000 });
+  // Without the key, the same steps use their cards without an amount (never the old example amount).
+  const plain = harness({ mediaBase: CARDS, deal: async () => ready, deals: async () => [ready] });
+  await plain.say('', `wa_act:release:${ready.id}`);
+  assert.equal(plain.sent.at(-1).interactive.url, `${CARDS}/wa-release.png`);
+});
+
+async function sellerDeal(invite?: AssistantDeps['invite']) {
+  const h = createHarness();
+  Object.assign(h.deps, { mediaBase: CARDS, cardKey: CARD_KEY, invite });
+  await h.say('', 'wa_start');
+  await h.say('', 'wa_c_role:seller');
+  await h.say('iPhone 13, 128GB, black');
+  await h.say('', 'wa_c_cat:physical_goods');
+  await h.say('450k');
+  await h.say('', 'wa_c_fee:SPLIT');
+  await h.say('0803 123 4567');
+  await h.say('', 'wa_c_days:7');
+  await h.say('1');
+  await h.say('', 'wa_c_create');
+  return h.sent.at(-1);
+}
+
+test('the "Deal created" card says it was sent to the other person only when Cleer sent it', async () => {
+  const sent = await sellerDeal(async () => 'whatsapp');
+  assert.deepEqual(cardOf(sent.interactive.url), { stage: 'created', amount: 450000 });
+  assert.match(sent.text, /^\*Deal NEWD-1234-ABCD created\*[\s\S]*✅ \*Sent to [^*]+ on WhatsApp\.\*/);
+  const notSent = await sellerDeal(async () => 'none');
+  assert.deepEqual(cardOf(notSent.interactive.url), { stage: 'shared', amount: 450000 });
+  assert.match(notSent.text, /Share the deal link above/);
+  const noInvite = await sellerDeal();
+  assert.deepEqual(cardOf(noInvite.interactive.url), { stage: 'shared', amount: 450000 });
+});
+
 test('"Hi" from a new number is one message with the Cleer card at the top (WA-Chat-Welcome), never a picture after it', async () => {
   for (const hello of ['Hi', 'hi', 'Hello!', 'Hi Cleer', 'good morning']) {
     const h = signupHarness({ mediaBase: 'https://testing.cleerpayments.com/wa' });
@@ -751,4 +798,14 @@ test('after the PIN page releases, the chat says so once and shows the menu', as
   assert.match(h.sent.at(-1).text, /Payment released · ABCD-1234/);
   assert.match(h.sent.at(-1).text, /paying the seller ₦450,000/);
   assert.equal(await a.released('wa_t', '+2348000000000', deal()), 'no-thread', 'never to another number');
+});
+
+test('with cards, "Payment released" comes on its card, with the menu to reply to by number', async () => {
+  const h = harness({ mediaBase: CARDS, cardKey: CARD_KEY });
+  h.thread.channelAddress = NUMBER;
+  assert.equal(await new WhatsAppAssistant(h.deps).released('wa_t', NUMBER, deal({ status: 'PROCESSING_RELEASE' })), 'sent');
+  assert.deepEqual(cardOf(h.sent.at(-1).interactive.url), { stage: 'released', amount: 450000 });
+  assert.match(h.sent.at(-1).text, /^✅ \*Payment released · ABCD-1234\*\n[\s\S]*What next\? Reply \*1\* for My deals, \*2\* for Start a deal or \*3\* for More\.$/);
+  await h.say('1');
+  assert.match(h.sent.at(-1).text, /^\*Your deals\*/);
 });

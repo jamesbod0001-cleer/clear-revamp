@@ -14,6 +14,8 @@ export const whatsappAssistant = defineFunction({
     WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '',
     ...(process.env.WHATSAPP_OTP_URL ? { WHATSAPP_OTP_URL: process.env.WHATSAPP_OTP_URL } : {}),
     WHATSAPP_MEDIA_BASE: process.env.WHATSAPP_MEDIA_BASE ?? '',
+    // Signs the deal cards' addresses (shared/wa-card.ts). Empty: the cards go without the deal's amount.
+    WA_CARD_KEY: process.env.WHATSAPP_DEAL_CARDS === 'true' ? secret('WA_CARD_KEY') : '',
     // Creating a Cleer account in chat (shared/wa-bot/signup-flow.ts). Off unless set to true.
     WHATSAPP_SIGNUP_ENABLED: process.env.WHATSAPP_SIGNUP_ENABLED ?? 'false',
     // Money steps on the secure PIN page /w/pin/:token (shared/wa-bot/pin-page.ts). Off unless set to true.

@@ -46,6 +46,7 @@ import { deliveryAction } from './functions/delivery-action/resource';
 import { courierWebhook } from './functions/courier-webhook/resource';
 import { riderGateway } from './functions/rider-gateway/resource';
 import { linkPreview } from './functions/link-preview/resource';
+import { waCard } from './functions/wa-card/resource';
 import { disputeAction } from './functions/dispute-action/resource';
 import { scanChatMessage } from './functions/scan-chat-message/resource';
 import { storefrontAction } from './functions/storefront-action/resource';
@@ -74,7 +75,7 @@ const backend = defineBackend({
   logAgreementStatus, logMilestoneStatus, logDisputeStatus, logMoneyStatus, backfillMoneyStatus, flutterwaveWebhook, previewAgreement,
   generateAgreementActivity, dispatchActivityNotification, syncMilestoneToAgreement, processPayouts, processRefund,
   evaluateDeadlines, supportAiAgent,
-  verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway, linkPreview,
+  verifyIdentity, verifyBusiness, getAccountLimit, trackAccountVolume, deliveryAction, courierWebhook, riderGateway, linkPreview, waCard,
   disputeAction, scanChatMessage, storefrontAction, adminAction, adminQuery, accountAction, growthAction, publicLookup,
   monthlyStatements, flutterwaveProxy, trustedLink, bankCheckWebhook, reconcileLedger, clientWrite, walletAction, cognitoCustomSms, cognitoPostConfirmation,
 });
@@ -220,6 +221,9 @@ const bankCheckUrl = publicUrl(backend.bankCheckWebhook);
 // WA-Share: the web hosting rewrites /a/<code> here (scripts/deploy-testing.sh hosting) so link previews name the deal.
 const linkPreviewUrl = publicUrl(backend.linkPreview, [HttpMethod.GET]);
 backend.addOutput({ custom: { linkPreviewUrl: linkPreviewUrl.url } });
+// WhatsApp deal cards: the web hosting rewrites /wa/card/<name>.png here (scripts/deploy-testing.sh hosting).
+const waCardUrl = publicUrl(backend.waCard, [HttpMethod.GET]);
+backend.addOutput({ custom: { waCardUrl: waCardUrl.url } });
 const whatsappUrl = publicUrl(backend.whatsappWebhook, [HttpMethod.GET, HttpMethod.POST]);
 backend.addOutput({ custom: { whatsappWebhookUrl: whatsappUrl.url } });
 // The webhook hands each stored message to the assistant; growthAction asks it to greet a newly linked number.
