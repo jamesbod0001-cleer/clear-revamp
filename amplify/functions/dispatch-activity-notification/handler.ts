@@ -8,8 +8,11 @@ import { dispatchNotifications } from '../shared/notification-dispatch';
 import { guestText, guestTrackKey, guestTrackLink } from '../shared/guest-texts';
 import { notificationAvailability, pushContent, pushDetailsHidden } from '../shared/notification-preferences';
 import { getMessaging } from '../shared/providers/messaging-provider';
-import { sendTermiiWhatsAppInteractive, sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
-import { dealAlertCard, isDealAlertHeading, type AlertContext } from '../shared/wa-bot/seller-cards';
+import { sendTermiiWhatsAppImage, sendTermiiWhatsAppInteractive, sendTermiiWhatsAppTemplate, sendTermiiWhatsAppTemplateMedia } from '../shared/termii-whatsapp';
+import type { AlertContext } from '../shared/wa-bot/seller-cards';
+import { sendWhatsAppAlert } from '../shared/wa-bot/alert-send';
+import { cardBase } from '../shared/public-web-base';
+import { cardKey } from '../shared/wa-card';
 import { WaStore } from '../shared/wa-bot/store';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { Logger } from "@aws-lambda-powertools/logger";
@@ -86,19 +89,20 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                     }
                     if (channel === 'sms') { await getMessaging().sendSms(user.phoneNumber, `Cleer: ${heading}. Open the app for details.`); return; }
                     if (channel === 'whatsapp') {
-                        // A seller's new-deal, paid and paid-out alerts come with buttons while the chat is open (an
-                        // assistant session means they wrote in the last 30 minutes, well inside WhatsApp's 24 hours).
+                        // Deal updates come on their card (shared/wa-bot/alert-send.ts): in the open chat with numbered
+                        // replies, else through the approved update template.
                         const to = (await whatsappNumber())!;
-                        const card = isDealAlertHeading(heading) && await new WaStore().session(to)
-                            ? dealAlertCard(activity, await alertContext(activity, userId)) : null;
-                        if (card) {
-                            try { await sendTermiiWhatsAppInteractive(to, card); return; }
-                            catch (e: any) { if (e?.message !== 'WHATSAPP_SUPPORT_NOT_READY') throw e; }
-                        }
-                        // One approved UTILITY template: "Hi {{1}}, Cleer update: {{2}}. {{3}} Reply MENU to see your deals."
-                        await sendTermiiWhatsAppTemplate(to, process.env.WA_TPL_UPDATE!, {
-                            '1': String(user.firstName ?? 'there').slice(0, 40), '2': String(heading ?? 'Deal update').slice(0, 120),
-                            '3': String(supportingText ?? '').slice(0, 250) || 'Open Cleer for details.' });
+                        const store = new WaStore();
+                        await sendWhatsAppAlert(to, String(user.firstName ?? ''), { ...activity, userId, heading, supportingText }, {
+                            session: n => store.session(n), saveSession: (n, s) => store.saveSession(n, s),
+                            context: () => alertContext(activity, userId),
+                            image: (n, url, caption) => sendTermiiWhatsAppImage(n, url, caption),
+                            interactive: (n, m) => sendTermiiWhatsAppInteractive(n, m),
+                            template: (n, tpl, data) => sendTermiiWhatsAppTemplate(n, tpl, data),
+                            templateMedia: (n, tpl, data, url) => sendTermiiWhatsAppTemplateMedia(n, tpl, data, url),
+                            cardBase: cardBase(), cardKey: cardKey(),
+                            updateTemplate: process.env.WA_TPL_UPDATE!, updateCardTemplate: process.env.WA_TPL_UPDATE_CARD || '',
+                        });
                         return;
                     }
             // Someone who hides notification details gets a push that only says there is an update.
