@@ -202,6 +202,8 @@ class AgreementDelivery extends _$AgreementDelivery {
   }
   Future<Map<String, dynamic>> run(String action, [Map<String, dynamic> payload = const {}]) async {
     final out = (await ref.read(deliveryRepositoryProvider).action(agreementId, action, payload)).getOrThrow();
+    // The deal itself changes with most delivery steps (its stage, its timeline, the home lists): they re-read too.
+    dealTouched(agreementId);
     if (ref.mounted) await _refresh?.request();
     return out;
   }
@@ -241,6 +243,7 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
   Future<Map<String, dynamic>> run(String action, Map<String, dynamic> payload) async {
     final id = action == 'open' ? 'new' : state.value!.dispute!.id;
     final result = (await ref.read(disputeCaseRepositoryProvider).action(id, action, action == 'open' ? {...payload, 'agreementId': agreementId} : payload)).getOrThrow();
+    dealTouched(agreementId);
     if (ref.mounted) await _refresh?.request();
     return result;
   }

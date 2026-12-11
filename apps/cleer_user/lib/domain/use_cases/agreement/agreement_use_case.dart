@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart' show dealTouched;
 import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show createCourierProvider;
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show runGrowth;
@@ -524,6 +525,7 @@ class AgreementUseCase extends _$AgreementUseCase {
     result.fold(
       (agreement) {
         _log.info('Successfully released funds for agreement');
+        dealTouched(id);
       },
       (failure) {
         _log.error('Error releasing funds for agreement', failure);

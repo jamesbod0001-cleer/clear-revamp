@@ -422,7 +422,7 @@ extension _RealStore on StoreProtoState {
             height: 116,
             child: Stack(fit: StackFit.expand, children: [
               if (l.photoKeys.isNotEmpty)
-                ClipRect(child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: ProofThumbs(keys: [l.photoKeys.first])))
+                ClipRect(child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: ProofThumbs(keys: [l.photoKeys.first], opens: false)))
               else
                 Container(color: SC.blueBg, child: Center(child: PhosphorIcon(goods ? PhosphorIconsDuotone.package : PhosphorIconsDuotone.briefcase, size: 44, color: SC.navy))),
               if (tag.isNotEmpty)

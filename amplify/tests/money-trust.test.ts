@@ -130,6 +130,19 @@ test('a payout held because its account is gone is moved by the seller, which li
   assert.equal(db.table('Agreement').get('a')!.payoutHold, false);
 });
 
+test('“Paid to”: both sides of a deal see the seller’s bank, account name and last four digits, never the number', async () => {
+  deal({ status: 'IN_PROGRESS', recipientAccountNumber: '0123456789', recipientBankCode: '044' });
+  db.seed('PayoutDestination', { accountNumber: '0123456789', bankCode: '044', userId: 'seller', accountName: 'Ada Okafor', bankName: 'Access Bank' });
+  for (const who of ['seller', 'buyer']) {
+    const ctx = await write('agreementContext', { ids: ['a'] }, who);
+    assert.deepEqual(ctx.a.payee, { bankName: 'Access Bank', accountName: 'Ada Okafor', last4: '6789' }, who);
+    assert.ok(!JSON.stringify(ctx).includes('0123456789'), 'the full account number never leaves the server');
+  }
+  // A seller who has not added a bank yet: nothing to show, and no error.
+  deal({ status: 'AWAITING_FUNDING', recipientAccountNumber: 'PENDING', recipientBankCode: 'PENDING' });
+  assert.equal((await write('agreementContext', { ids: ['a'] }, 'buyer')).a.payee, null);
+});
+
 test('a transfer that failed for another reason keeps its hold for staff when the account still exists', async () => {
   deal({ status: 'PROCESSING_RELEASE', recipientAccountNumber: '0123456789', recipientBankCode: '044', payoutHold: true, payoutHoldReason: 'PAYOUT_FAILED' });
   assert.equal((await write('agreementContext', { ids: ['a'] })).a.payoutAccountMissing, false);

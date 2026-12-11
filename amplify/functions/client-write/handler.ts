@@ -154,6 +154,20 @@ export const handler = async (event: any): Promise<string> => {
         if (first === 'Pending' && last === 'Verification') return null;
         return `${first || ''} ${last || ''}`.trim() || null;
       };
+      // Where the money will be paid, for both sides of the deal: the bank, the name on the account and its last four
+      // digits. Only the seller can read their payout account itself, so without this the buyer saw "Paid to" blank.
+      // The full number never leaves here. Null while the seller has not added a bank yet.
+      const payees = new Map<string, { bankName: string; accountName: string; last4: string } | null>();
+      const payee = async (a: any) => {
+        const number = a.recipientAccountNumber, code = a.recipientBankCode;
+        if (!number || !code || number === 'PENDING') return null;
+        const key = `${number}|${code}`;
+        if (!payees.has(key)) {
+          const p = (await client.models.PayoutDestination.get({ accountNumber: number, bankCode: code }).catch(() => ({ data: null }))).data;
+          payees.set(key, p ? { bankName: p.bankName, accountName: p.accountName, last4: String(p.accountNumber).slice(-4) } : null);
+        }
+        return payees.get(key) ?? null;
+      };
       const result: Record<string, any> = {};
       for (const id of ids as string[]) {
         const r = await client.models.Agreement.get({ id });
@@ -161,6 +175,7 @@ export const handler = async (event: any): Promise<string> => {
         const a = r.data;
         if (!a || !isParticipant(a, sub)) fail('NOT_FOUND');
         result[id] = { senderId: a.senderId, recipientId: a.recipientId, initiatorId: a.initiatorId,
+          payee: await payee(a),
           senderName: await name(a.senderId), recipientName: await name(a.recipientId), initiatorName: await name(a.initiatorId),
           chatAccepted: chatAccepted(a), canSendChat: canSendChat(a),
           // What the app needs to show the same fee figures the server charges.

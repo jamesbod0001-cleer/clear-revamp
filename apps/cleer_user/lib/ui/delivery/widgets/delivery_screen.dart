@@ -1250,6 +1250,7 @@ class _SomethingWrongLink extends StatelessWidget {
         key: const ValueKey('somethingWrong'),
         onPressed: () => CustomBottomSheet.show<void>(
           context: context,
+          scrollable: true,
           child: Builder(
             builder: (sheet) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(tr.dlvSomethingWrong, style: sheet.typo.titleLarge),
@@ -1327,7 +1328,7 @@ class _InspectCard extends HookConsumerWidget {
         const Gap(4),
         KitProofTile(
           icon: PhosphorIconsBold.camera,
-          title: keys.value.isEmpty ? tr.photoOfTheItem : tr.photoSAdded('${keys.value.length}'),
+          title: keys.value.isEmpty ? tr.photoOfTheItem : tr.proofPhotosAdded(keys.value.length),
           subtitle: tr.trackInspectionPhotoHelp,
           done: keys.value.isNotEmpty,
           onTap: () async {

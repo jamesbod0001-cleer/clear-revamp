@@ -27,7 +27,7 @@ Future<bool> ensureWithinLimit(BuildContext context, WidgetRef ref, double amoun
   }
   if (limit.allows(amount)) return true;
   if (!context.mounted) return false;
-  await CustomBottomSheet.show(context: context, child: LimitReachedSheet(limit: limit, amount: amount));
+  await CustomBottomSheet.show(context: context, scrollable: true, child: LimitReachedSheet(limit: limit, amount: amount));
   return false;
 }
 

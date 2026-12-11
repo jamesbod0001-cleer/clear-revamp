@@ -128,4 +128,49 @@ void main() {
       expect(find.text('Courier didn’t come'), findsNothing);
     });
   });
+
+  group('sheets and photos', () {
+    testWidgets('a sheet whose content is taller than the sheet scrolls, so its last button can be reached', (tester) async {
+      var tapped = false;
+      await pumpScreen(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => CustomBottomSheet.show(
+                  context: context,
+                  scrollable: true,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    for (var i = 0; i < 12; i++) SizedBox(height: 80, child: Text('Line $i')),
+                    FilledButton(key: const ValueKey('last'), onPressed: () => tapped = true, child: const Text('Done')),
+                  ]),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+        size: const Size(390, 560),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'no overflow');
+      await tester.ensureVisible(find.byKey(const ValueKey('last')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('last')));
+      expect(tapped, isTrue);
+    });
+
+    testWidgets('photos just added can be taken out again before sending', (tester) async {
+      // Video files draw a play mark without loading anything, so the test needs no network.
+      final removed = <String>[];
+      await pumpScreen(tester, Scaffold(body: ProofThumbs(keys: const ['deliveries/x/a.mp4', 'deliveries/x/b.mp4'], onRemove: removed.add)), overrides: guestOverrides);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('proof-remove:deliveries/x/a.mp4')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('proof-remove:deliveries/x/b.mp4')));
+      expect(removed, ['deliveries/x/b.mp4']);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

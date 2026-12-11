@@ -32,6 +32,7 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
     PayoutDestination payoutDestination,
   ) => CustomBottomSheet.show<void>(
     context: context,
+    scrollable: true,
     isDismissible: true,
     child: RemoveBankAccountBottomSheet(payoutDestination: payoutDestination),
   );

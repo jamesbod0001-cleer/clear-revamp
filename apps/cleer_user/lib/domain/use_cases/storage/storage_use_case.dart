@@ -29,6 +29,8 @@ class StorageUseCase extends _$StorageUseCase {
     _mediaRepository = ref.watch(mediaRepositoryProvider);
   }
 
+  static const _proofLinkKept = Duration(minutes: 4);
+
   /// Fetches a temporary signed URL for an S3 Key with memory caching
   Future<ResultDart<Uri, StorageFailure>> getUrl(String key) async {
     if (_urlCache.containsKey(key)) {
@@ -45,7 +47,11 @@ class StorageUseCase extends _$StorageUseCase {
     if (RegExp(r'^(agreements|deliveries|disputes)/').hasMatch(key)) {
       try {
         final proof = await sendClientWriteForResult(Amplify.API, 'proofUrl', {'key': key});
-        return Success(Uri.parse(proof['url'] as String));
+        final url = Uri.parse(proof['url'] as String);
+        // The server's link lasts five minutes. It is kept for four (the check above takes five minutes off the time
+        // stored here), so a screen that redraws shows the same photo instead of asking again and flashing empty.
+        _urlCache[key] = (url, DateTime.now().add(_proofLinkKept + const Duration(minutes: 5)));
+        return Success(url);
       } catch (e) {
         _log.error('Could not open proof file', e);
       }
