@@ -1,6 +1,7 @@
 import 'package:cleer_core/utils/validators/validators.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_core/models/code_delivery_details/code_delivery_details.dart';
 import 'package:cleer_core/models/update_user_attribute_result/update_user_attribute_result.dart';
@@ -9,6 +10,11 @@ import 'package:cleer_ui/utils/snack_bar_helper.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'verify_email_address_view_model.g.dart';
+
+/// The code was right, but the server kept the email off the profile because another live account holds it.
+class EmailOnAnotherAccount implements Exception {
+  const EmailOnAnotherAccount();
+}
 
 @riverpod
 class VerifyEmailAddressViewModel extends _$VerifyEmailAddressViewModel {
@@ -62,7 +68,14 @@ class VerifyEmailAddressViewModel extends _$VerifyEmailAddressViewModel {
           .read(authUseCaseProvider.notifier)
           .confirmEmailVerificationCode(code.trim());
       return result.fold(
-        (result) {
+        (result) async {
+          // One email per live account: the server refuses a confirmed email that another account holds, and the
+          // profile then stays unverified. Say so, or the person retypes a code that has already been used.
+          final profile = await ref.read(userProfileProvider.future);
+          if (profile != null && profile.isEmailVerified != true) {
+            _log.warn('Email confirmed but held by another account');
+            throw const EmailOnAnotherAccount();
+          }
           _log.info('Successfully verified email address');
           return previous.copyWith(confirmUserAttributeDomainResult: result);
         },

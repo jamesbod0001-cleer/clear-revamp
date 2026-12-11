@@ -118,7 +118,9 @@ class VerifyEmailAddressScreen extends HookConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Text(
-                        state.error is AuthFailure
+                        state.error is EmailOnAnotherAccount
+                            ? l10n.emailVerifyOnAnotherAccount
+                            : state.error is AuthFailure
                             ? getAuthErrorMessage(
                                 state.error as AuthFailure,
                                 context,
