@@ -12,7 +12,7 @@ export const NOTICE_KINDS = ['PAYMENTS', 'PAYOUTS', 'CODES', 'DELIVERY', 'GENERA
 export type NoticeKind = typeof NOTICE_KINDS[number];
 export type Notice = { id?: string; kind: NoticeKind; title: string; body: string; startsAt: string; endsAt: string; endedAt?: string | null };
 
-type Cleaned = { ok: true; notice: Omit<Notice, 'id'> } | { ok: false; code: string; message: string };
+export type Cleaned = { ok: true; notice: Omit<Notice, 'id'> } | { ok: false; code: string; message: string };
 
 const tidy = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
 /** A link, or a long run of digits (a phone or account number). A notice never asks anyone to go anywhere or pay anyone. */

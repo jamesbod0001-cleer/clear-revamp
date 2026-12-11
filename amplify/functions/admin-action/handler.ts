@@ -596,7 +596,7 @@ const ACTIONS: Record<string, Def> = {
   // A notice for every customer while banks, payouts, codes or couriers are slow. It always ends by itself.
   'notice.post': { perm: 'team.manage', sensitive: true, run: async (c) => {
     const cleaned = cleanNotice(c.p);
-    if (!cleaned.ok) { fail(cleaned.code, cleaned.message); throw new Error(cleaned.code); }
+    if (cleaned.ok === false) return fail(cleaned.code, cleaned.message);
     const live = (await listAll<any>(nextToken => client.models.ServiceNotice.list({ limit: 200, nextToken }))).filter(n => noticeIsLive(n));
     if (live.length >= RULES.serviceNotices.shownAtOnce) fail('TOO_MANY_NOTICES', `There are already ${live.length} notices showing. End one first, so customers are not shown a wall of notices.`);
     const id = randomUUID();
