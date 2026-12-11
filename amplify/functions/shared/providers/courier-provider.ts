@@ -5,7 +5,20 @@
 export type ShipStatus = 'BOOKED' | 'PICKED_UP' | 'IN_TRANSIT' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'FAILED' | 'CANCELLED';
 /** country is ISO-2 and set only for an address outside Nigeria; city and postcode are used abroad. */
 export interface Addr { name: string; address?: string; state?: string; lat?: number; lng?: number; phone?: string; contactName?: string; country?: string; city?: string; postcode?: string; email?: string; altPhone?: string }
-export interface Quote { provider: string; serviceName: string; price: number; etaHours?: number; quoteId: string; expiresAt?: string }
+/**
+ * One price. `carrier` is set only by a marketplace adapter (Shipbubble): the courier who actually carries the parcel,
+ * which is what people should see. `provider` and `serviceName` stay the internal identity used to re-price and book.
+ */
+export interface Quote { provider: string; serviceName: string; price: number; etaHours?: number; quoteId: string; expiresAt?: string; carrier?: string }
+
+/**
+ * What the buyer or seller reads on a price: the courier who carries it, and a line under it. A marketplace price is
+ * named by its own courier and marked "Via <marketplace>", so the same courier priced directly and through Shipbubble
+ * shows as two clear choices rather than one name twice.
+ */
+export function quoteLabel(q: Pick<Quote, 'serviceName' | 'carrier'>, providerName: string): { providerName: string; serviceName: string } {
+  return q.carrier ? { providerName: q.carrier, serviceName: `Via ${providerName}` } : { providerName, serviceName: q.serviceName };
+}
 export interface ParcelDimensions { length: number; width: number; height: number }
 export interface Booking { providerRef: string; trackingUrl?: string; eta?: string }
 export interface CourierUpdate { providerRef: string; status: ShipStatus; lat?: number; lng?: number; note?: string; occurredAt: string; podPhotoUrl?: string;
@@ -124,20 +137,26 @@ export abstract class HttpCourier implements CourierProvider {
   abstract parseWebhook(h: Record<string, string | undefined>, raw: string): CourierUpdate[];
 }
 
-import { ShipbubbleCourier } from './shipbubble';
+import { ShipbubbleCourier, shipbubbleKey } from './shipbubble';
 import { FezCourier } from './fez';
 
 const registry: Record<string, () => CourierProvider> = {
   mock: () => new MockCourier(),
-  shipbubble: () => new ShipbubbleCourier(process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com', process.env.SHIPBUBBLE_API_KEY!),
+  shipbubble: () => new ShipbubbleCourier(process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com', shipbubbleKey()),
   fez: () => new FezCourier(process.env.FEZ_BASE_URL || 'https://apisandbox.fezdelivery.co/v1', process.env.FEZ_USER_ID ?? '', process.env.FEZ_PASSWORD ?? '', process.env.FEZ_SECRET_KEY ?? ''),
   // gig: () => new GigCourier(process.env.GIG_BASE_URL!, process.env.GIG_API_KEY!, process.env.GIG_WEBHOOK_SECRET!),
   // kwik: () => new KwikCourier(...), sendbox: () => new SendboxCourier(...), shipbubble: () => new ShipbubbleCourier(...),
 };
 
+/**
+ * Couriers to ask for prices. One that can't start safely (a Shipbubble key for the wrong environment) is left out and
+ * logged, so the other couriers still price the deal.
+ */
 export function enabledCouriers(): CourierProvider[] {
   const names = (process.env.COURIER_PROVIDERS ?? 'mock').split(',').map(s => s.trim()).filter(Boolean);
-  return names.filter(n => Object.hasOwn(registry, n) && !(n === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod')).map(n => registry[n]());
+  return names.filter(n => Object.hasOwn(registry, n) && !(n === 'mock' && process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod')).flatMap(n => {
+    try { return [registry[n]()]; } catch (e) { console.error(JSON.stringify({ level: 'ERROR', message: 'courier left out', courier: n, reason: (e as Error).message })); return []; }
+  });
 }
 export const courierByName = (n: string) => {
   if (!Object.hasOwn(registry, n)) throw new Error(`Unknown courier ${n}`);

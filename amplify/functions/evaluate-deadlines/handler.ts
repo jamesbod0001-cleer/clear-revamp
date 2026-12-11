@@ -5,7 +5,7 @@ import { syncShipbubbleTracking, syncTrackedShipments } from '../shared/courier-
 import { bookPaidReturns } from '../shared/return-shipping';
 import { practiceTrack } from '../shared/providers/courier-provider';
 import { FezCourier } from '../shared/providers/fez';
-import { ShipbubbleCourier } from '../shared/providers/shipbubble';
+import { ShipbubbleCourier, shipbubbleKey } from '../shared/providers/shipbubble';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
@@ -45,9 +45,9 @@ export const handler = async (event: any) => {
     return { success: true };
   }
   if (event?.mode === 'courierTracking') {
-    const key = process.env.SHIPBUBBLE_API_KEY;
     const failures: unknown[] = [];
-    if (key) await syncShipbubbleTracking(client, new ShipbubbleCourier(process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com', key)).catch(e => failures.push(e));
+    // shipbubbleKey() refuses a key meant for the other environment; that shows here as a failure, not a silent skip.
+    if (process.env.SHIPBUBBLE_API_KEY) await (async () => syncShipbubbleTracking(client, new ShipbubbleCourier(process.env.SHIPBUBBLE_BASE_URL || 'https://api.shipbubble.com', shipbubbleKey())))().catch(e => failures.push(e));
     // Fez sends no webhooks (sandbox, 26 Nov 2026), so its statuses come from polling.
     if (process.env.FEZ_USER_ID && process.env.FEZ_PASSWORD) {
       const fez = new FezCourier(process.env.FEZ_BASE_URL || 'https://apisandbox.fezdelivery.co/v1', process.env.FEZ_USER_ID, process.env.FEZ_PASSWORD);

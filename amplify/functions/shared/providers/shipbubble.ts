@@ -12,12 +12,49 @@ import { countryName } from '../courier-quote';
  *  3. POST /v1/shipping/labels {request_token, service_code, courier_id} → data.order_id, data.tracking_url
  *  4. POST /v1/shipping/labels/cancel/:order_id (only scheduled shipments)
  *  Webhook: header x-ship-signature = HMAC-SHA512(raw body, API key). Events shipment.status.changed / .cancelled / .label.created.
- * Env: COURIER_PROVIDERS=shipbubble, SHIPBUBBLE_BASE_URL (default https://api.shipbubble.com), secret SHIPBUBBLE_API_KEY,
+ * Env: COURIER_PROVIDERS=shipbubble, SHIPBUBBLE_BASE_URL (default https://api.shipbubble.com), secret SHIPBUBBLE_API_KEY
+ *      (checked against SHIPBUBBLE_KEY_MODE, see shipbubbleKey),
  *      SHIPBUBBLE_CATEGORY_ID (package category id from GET categories in your dashboard/API), SHIPBUBBLE_SERVICE_CODES (optional "gigl,kwik").
  */
 const STATUS: Record<string, ShipStatus> = {
   pending: 'BOOKED', confirmed: 'BOOKED', scheduled: 'BOOKED', picked_up: 'PICKED_UP', in_transit: 'IN_TRANSIT',
   out_for_delivery: 'OUT_FOR_DELIVERY', completed: 'DELIVERED', delivered: 'DELIVERED', cancelled: 'CANCELLED', failed: 'FAILED', returned: 'FAILED',
+};
+
+/**
+ * The API key, checked against the environment it runs in. Shipbubble's test and live accounts share one address and
+ * only the key tells them apart, so a test key on production would book pretend deliveries for real deals (no rider
+ * comes), and a live key on testing would spend real wallet money. SHIPBUBBLE_KEY_MODE is written at build time
+ * (business-env.ts courierKeyMode): 'live' only for production, 'sandbox' everywhere else.
+ */
+export function shipbubbleKey(source: NodeJS.ProcessEnv = process.env): string {
+  const key = (source.SHIPBUBBLE_API_KEY ?? '').trim();
+  const mode = source.SHIPBUBBLE_KEY_MODE;
+  if (mode === 'live' && /^sb_sandbox/i.test(key)) throw new Error('Shipbubble test key on production: put the live key in SHIPBUBBLE_API_KEY');
+  if (mode !== 'live' && /^sb_prod/i.test(key)) throw new Error('Shipbubble live key outside production: put the test key in SHIPBUBBLE_API_KEY');
+  return key;
+}
+
+/** Hours until delivery from Shipbubble's estimate: its delivery time (Lagos, no zone) first, else "Within 23 hrs" or "2 - 3 days" wording. */
+export function etaHoursFrom(c: { delivery_eta?: unknown; delivery_eta_time?: unknown }, now = Date.now()): number | undefined {
+  const at = typeof c.delivery_eta_time === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(c.delivery_eta_time.trim())
+    ? Date.parse(`${c.delivery_eta_time.trim().replace(' ', 'T')}+01:00`) : NaN;
+  if (Number.isFinite(at) && at > now) return Math.max(1, Math.ceil((at - now) / 3_600_000));
+  const text = typeof c.delivery_eta === 'string' ? c.delivery_eta.toLowerCase() : '';
+  if (/same day/.test(text)) return 8;
+  if (/next day/.test(text)) return 24;
+  const n = /(\d+(?:\.\d+)?)\s*(?:-|to)?\s*(\d+(?:\.\d+)?)?\s*(hrs?|hours?|days?|working days?|business days?)/.exec(text);
+  if (n) {
+    const most = Number(n[2] ?? n[1]);
+    if (Number.isFinite(most) && most > 0) return Math.ceil(/^h/.test(n[3]) ? most : most * 24);
+  }
+  return undefined;
+}
+
+/** The courier's own name, as people should read it. Shipbubble's names are short; anything odd falls back. */
+const carrierName = (c: any) => {
+  const n = typeof c.courier_name === 'string' ? c.courier_name.replace(/\s+/g, ' ').trim() : '';
+  return n && n.length <= 60 ? n : 'Courier';
 };
 
 export class ShipbubbleCourier implements CourierProvider {
@@ -88,11 +125,13 @@ export class ShipbubbleCourier implements CourierProvider {
     if (typeof d?.request_token !== 'string' || !d.request_token || !Array.isArray(d.couriers)) {
       throw new Error('Shipbubble quote response was invalid');
     }
-    return d.couriers.filter((c: any) => c.currency === 'NGN' && Number(c.total) > 0 &&
+    // Only couriers that collect from the seller: a "dropoff" service would send the seller to a courier office,
+    // which Cleer's booking and the seller's instructions don't cover.
+    return d.couriers.filter((c: any) => c.currency === 'NGN' && Number(c.total) > 0 && c.service_type !== 'dropoff' &&
       typeof c.service_code === 'string' && c.service_code && (typeof c.courier_id === 'string' || Number.isInteger(c.courier_id)))
       .map((c: any) => ({
-        provider: this.name, serviceName: c.courier_name, price: Number(c.total), quoteId: `${d.request_token}|${c.service_code}|${c.courier_id}`,
-        etaHours: /same day/i.test(c.delivery_eta ?? '') ? 8 : /next day|24/i.test(c.delivery_eta ?? '') ? 24 : undefined, expiresAt,
+        provider: this.name, serviceName: c.courier_name, carrier: carrierName(c), price: Number(c.total), quoteId: `${d.request_token}|${c.service_code}|${c.courier_id}`,
+        etaHours: etaHoursFrom(c), expiresAt,
       }));
   }
 

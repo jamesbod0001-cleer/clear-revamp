@@ -29,3 +29,12 @@ export function idRequiredFromDayOne(source: NodeJS.ProcessEnv = process.env): '
     const production = resolveBusinessEnv(source) === 'prod' && source.AWS_BRANCH !== 'testing';
     return production || source.ID_REQUIRED_FROM_DAY_ONE === 'true' ? 'true' : 'false';
 }
+
+/**
+ * Which kind of courier key this deploy must hold: 'live' only on production (business env prod, not the testing
+ * branch, which can run live payment rails). Build-time only: written into the courier functions' environment as
+ * SHIPBUBBLE_KEY_MODE, and checked against the key's prefix when the courier starts.
+ */
+export function courierKeyMode(source: NodeJS.ProcessEnv = process.env): 'live' | 'sandbox' {
+    return resolveBusinessEnv(source) === 'prod' && source.AWS_BRANCH !== 'testing' ? 'live' : 'sandbox';
+}
