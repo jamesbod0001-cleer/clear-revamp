@@ -13,6 +13,11 @@ class AmplifyAuthExceptionHandler {
       return const AuthFailure.unknown(code: 'OTP_LIMIT_REACHED');
     if (e.message.contains('WHATSAPP_NOT_READY'))
       return const AuthFailure.unknown(code: 'WHATSAPP_NOT_READY');
+    // The sign-in service answers "not authorized" for a disabled account and for too many wrong passwords as well
+    // as for a wrong password. Telling those people "incorrect password" sends them to reset one that will not work.
+    final said = e.message.toLowerCase();
+    if (said.contains('disabled')) return const AuthFailure.unknown(code: 'ACCOUNT_DISABLED');
+    if (said.contains('attempts exceeded')) return const AuthFailure.unknown(code: 'AUTH_RATE_LIMITED');
     switch (e.runtimeTypeName) {
       case "LimitExceededException":
       case "TooManyRequestsException":

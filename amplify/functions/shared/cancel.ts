@@ -313,8 +313,9 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
     }
 
     case 'cancelWithdraw': {
-      if (a.cancelRequestStatus !== 'PENDING' || a.cancelRequestedById !== sub) fail('NOT_ALLOWED');
-      await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'WITHDRAWN', lastUpdatedBy: sub });
+      if (a.cancelRequestStatus !== 'PENDING' || a.cancelRequestedById !== sub) fail('CANCEL_REQUEST_CLOSED', 'This cancel request has already been answered, so it can’t be withdrawn. Pull to refresh.');
+      const withdrawn = await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'WITHDRAWN', lastUpdatedBy: sub });
+      if (withdrawn.errors?.length) fail('WITHDRAW_FAILED', 'We couldn’t withdraw your cancel request. Try again.');
       await notify(client, otherParty(a, sub), a, 'Cancel request withdrawn', 'The agreement continues as normal.');
       return { ok: true };
     }
@@ -396,7 +397,7 @@ export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
   }
   const a = found.data?.[0];
   if (!a || a.initiatorRole !== 'SENDER' || a.serviceKind) fail('LINK_UNAVAILABLE');
-  if (a.initiatorId === sub || buyerOf(a) === sub) fail('CANNOT_JOIN_OWN_AGREEMENT');
+  if (a.initiatorId === sub || buyerOf(a) === sub) fail('CANNOT_JOIN_OWN_AGREEMENT', 'You created this deal. Send the link to the seller to accept it.');
   if (a.linkRevokedAt || (a.linkExpiresAt && Date.parse(a.linkExpiresAt) <= Date.now())) fail('LINK_EXPIRED');
   if (a.paymentLinkId && a.recipientId !== sub) fail('LINK_UNAVAILABLE');
   const resume = !!a.acceptedAt && a.recipientId === sub;

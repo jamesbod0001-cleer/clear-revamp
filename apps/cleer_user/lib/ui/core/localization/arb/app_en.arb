@@ -16242,5 +16242,14 @@
   "pdfDownloadedInstead": "Your browser didn’t open a new tab, so the PDF was downloaded instead.",
   "pushAllowInPhoneSettings": "Your phone is blocking Cleer’s alerts. Open your phone’s Settings, find Cleer under Notifications and allow them, then turn this on again.",
   "emailVerifyOnAnotherAccount": "This email address is already on another Cleer account. Use a different email, or sign in to that account instead.",
-  "pasteAction": "Paste"
+  "pasteAction": "Paste",
+  "authAccountDisabled": "This account is closed or restricted. Chat with Cleer support to get back in.",
+  "bankChkCouldNotCheck": "We couldn’t check your transfer. Check your connection and tap “I’ve sent {amount}” again. Don’t send the money twice.",
+  "@bankChkCouldNotCheck": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }

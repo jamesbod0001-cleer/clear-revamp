@@ -94,7 +94,13 @@ class BankCheckScreen extends HookConsumerWidget {
             error.value = tr.bankChkNotSeen(amount);
           }
         } catch (_) {
-          // A failed ask is tried again on the next tick.
+          // A failed ask is tried again on the next tick, but not for ever: with no connection or an ended
+          // session every ask fails, and the screen must say so instead of checking endlessly.
+          if (tries >= pollTries && context.mounted) {
+            t.cancel();
+            status.value = 'IDLE';
+            error.value = tr.bankChkCouldNotCheck(amount);
+          }
         }
       });
     }

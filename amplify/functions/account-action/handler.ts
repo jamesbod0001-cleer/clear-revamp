@@ -49,7 +49,8 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
     case 'pause': {
       const { data: current } = await client.models.User.get({ id: sub });
       if (current?.accountStatus === 'FROZEN' || current?.accountStatus === 'CLOSED') fail('NOT_ALLOWED', 'Contact support about your account.');
-      await client.models.User.update({ id: sub, accountStatus: 'PAUSED' });
+      const paused = await client.models.User.update({ id: sub, accountStatus: 'PAUSED' });
+      if (paused.errors?.length) fail('PAUSE_FAILED', 'We couldn’t pause your account. Try again.');
       await survey('PAUSED');
       return JSON.stringify({ ok: true, message: 'Account paused. Log in any time to resume.' });
     }
@@ -100,7 +101,8 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
       if ((closing.data?.referralBalance ?? 0) > 0) fail('BALANCE_REMAINING', 'Withdraw your referral balance first.');
       const open = [...sent, ...received].filter(a => OPEN.includes(a.status!));
       if (open.length) fail('OPEN_AGREEMENTS', `Finish or cancel your ${open.length} open agreement${open.length === 1 ? '' : 's'} first.`);
-      await client.models.User.update({ id: sub, accountStatus: 'CLOSED' });
+      const closed = await client.models.User.update({ id: sub, accountStatus: 'CLOSED' });
+      if (closed.errors?.length) fail('CLOSE_FAILED', 'We couldn’t close your account. Try again.');
       await survey('CLOSED');
       const r = await cognito.send(new ListUsersCommand({ UserPoolId: process.env.USER_POOL_ID!, Filter: `sub = "${sub}"`, Limit: 1 }));
       const username = r.Users?.[0]?.Username;

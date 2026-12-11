@@ -67,6 +67,13 @@ const REFUSAL_TEXT: Record<string, string> = {
   INVALID_DEPOSIT: 'Check the deposit: it must be part of the price, due on the day you start.',
   INVALID_DEPOSIT_DATES: 'Choose a start day after today and close enough to the collection day.',
   USE_DELIVERY_FLOW: 'Mark it delivered from the delivery screen, so the buyer gets proof of delivery.',
+  MILESTONES_MUST_EQUAL_AMOUNT: 'The stages must add up to the deal amount.',
+  INVALID_MILESTONES: 'Give each stage a name, an amount and a date (up to 20 stages).',
+  INVALID_DESCRIPTION: 'Describe the deal in up to 500 characters.',
+  PAYOUT_REQUIRED: 'Add a bank account to be paid into first.',
+  SELF_AGREEMENT: 'You can’t make a deal with yourself.',
+  INVALID_AMOUNT: 'Enter a valid amount.',
+  INVALID_BANK_DEAL: 'Look up the seller’s bank account again.',
 };
 const refuse = (reason: string | null) => { if (reason) fail(reason, REFUSAL_TEXT[reason] ?? 'This action isn’t allowed right now. Pull to refresh.'); };
 
@@ -518,8 +525,10 @@ async function moveDealPayout(a: any, d: any, sub: string): Promise<boolean> {
   // Also when the bank kept refusing the old account and the automatic tries are used up (shared/seller-cash.ts).
   const triesUsedUp = a.payoutHoldReason === 'PAYOUT_FAILED' && payoutFailure(payouts.filter(p => p.agreementId === a.id), a, Date.now()).waitingForYou;
   const liftHold = !!a.payoutHold && (a.payoutHoldReason === 'NAME_MISMATCH' || triesUsedUp || await payoutAccountMissing(client, a));
-  await client.models.Agreement.update({ id: a.id, recipientAccountNumber: d.accountNumber, recipientBankCode: d.bankCode,
+  const moved = await client.models.Agreement.update({ id: a.id, recipientAccountNumber: d.accountNumber, recipientBankCode: d.bankCode,
     ...(liftHold ? { payoutHold: false, payoutHoldReason: null, payoutAttemptsBase: await failedPayoutCount(client, a.id) } : {}), lastUpdatedBy: sub } as any);
+  // The data client reports a refused save in `errors` instead of throwing: without this the seller is told it moved.
+  if (moved.errors?.length || !moved.data) fail('PAYOUT_MOVE_FAILED', 'We couldn’t move this payout to the new account. Try again.');
   return liftHold;
 }
 
