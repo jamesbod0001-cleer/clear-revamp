@@ -105,7 +105,7 @@ test('Ava lists the user\'s open agreements on both sides, and is told when they
   script(); await ask('what deals do I have');
   assert.match(results[0], /MINE1/); assert.match(results[0], /SELL1/); assert.doesNotMatch(results[0], /THEIRS/);
   const client = (globalThis as any).__fakeClient, models = client.models;
-  client.models = new Proxy({}, { get: (_t, name: string) => name === 'Agreement' ? new Proxy(models.Agreement, { get: (t, p: string) => p === 'list' ? async () => ({ data: null, errors: [{ message: 'down' }] }) : t[p] }) : models[name] });
+  client.models = new Proxy({}, { get: (_t, name: string) => name === 'Agreement' ? new Proxy(models.Agreement, { get: (t, p: string) => p === 'list' || p === 'agreementsByBuyerAndDate' ? async () => ({ data: null, errors: [{ message: 'down' }] }) : t[p] }) : models[name] });
   script(); try { await ask('what deals do I have'); } finally { client.models = models; }
   assert.match(results[1], /could not be loaded/);
   assert.doesNotMatch(results[1], /"agreements":\[\]/);

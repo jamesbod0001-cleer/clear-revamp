@@ -296,7 +296,7 @@ class AmplifyAgreementServiceClient with ApiErrorChecker {
   /// [where] is the same filter the full read used (open statuses); [closed] reads the finished ones with the fuller
   /// record that list shows. Returns null when it can't be done (an older backend without the buyer index, no
   /// sign-in, any error), and the caller then reads the old way, so nothing is ever missing.
-  Future<List<Agreement>?> queryMine({QueryPredicate<Agreement>? where, bool closed = false}) async {
+  Future<List<Agreement>?> queryMine({QueryPredicate? where, bool closed = false}) async {
     // Once the backend has refused it (it has no buyer index yet), don't ask again on every refresh.
     if (_mineRefused) return null;
     try {
