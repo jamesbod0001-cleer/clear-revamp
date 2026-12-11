@@ -2,6 +2,10 @@ part of '../theme.dart';
 
 abstract class _AppFontConstants {
   static const rethinkSans = "RethinkSans";
+
+  /// Drawn when Rethink Sans has no glyph for a character: the naira sign and a few marks. Without it the web app
+  /// downloads extra fonts from another server, which costs data and shows an empty box until they arrive.
+  static const symbols = <String>["CleerSymbols"];
 }
 
 abstract class AppFontWeights {

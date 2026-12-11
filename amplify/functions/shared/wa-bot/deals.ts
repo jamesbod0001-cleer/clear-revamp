@@ -20,11 +20,11 @@ const OPEN = new Set(['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PR
 export const naira = (n: unknown) => `₦${Math.round(Number(n) || 0).toLocaleString('en-NG')}`;
 export const roleOf = (a: Row, userId: string): Role | null => a.senderId === userId ? 'buyer' : a.recipientId === userId ? 'seller' : null;
 
-/** The customer's deals, open ones first, newest first. Seller side comes from its index; buyer side is filtered. */
+/** The customer's deals, open ones first, newest first. Each side comes from its own index. */
 export async function dealsFor(client: any, userId: string, limit = 10): Promise<Row[]> {
   const [asSeller, asBuyer] = await Promise.all([
     listAll<Row>(nextToken => client.models.Agreement.agreementsBySellerAndDate({ recipientId: userId }, { sortDirection: 'DESC', limit: 100, nextToken })),
-    listAll<Row>(nextToken => client.models.Agreement.list({ filter: { senderId: { eq: userId } }, limit: 500, nextToken })),
+    listAll<Row>(nextToken => client.models.Agreement.agreementsByBuyerAndDate({ senderId: userId }, { sortDirection: 'DESC', limit: 100, nextToken })),
   ]);
   const seen = new Map<string, Row>();
   for (const a of [...asSeller, ...asBuyer]) if (a?.id && a.status !== 'DRAFT' && roleOf(a, userId)) seen.set(a.id, a);

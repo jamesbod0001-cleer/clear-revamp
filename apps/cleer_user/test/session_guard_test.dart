@@ -24,7 +24,7 @@ void main() {
   test('a check is due when none was made, or the last one is old enough', () {
     final t = DateTime(2026, 12, 11, 10);
     expect(sessionCheckDue(null, t, CleerRules.sessionRecheck), isTrue);
-    expect(sessionCheckDue(t, t.add(const Duration(seconds: 119)), CleerRules.sessionRecheck), isFalse);
+    expect(sessionCheckDue(t, t.add(CleerRules.sessionRecheck - const Duration(seconds: 1)), CleerRules.sessionRecheck), isFalse);
     expect(sessionCheckDue(t, t.add(CleerRules.sessionRecheck), CleerRules.sessionRecheck), isTrue);
     expect(CleerRules.sessionRecheck, lessThanOrEqualTo(const Duration(minutes: 5)), reason: 'a signed-out device must not stay open for long');
   });

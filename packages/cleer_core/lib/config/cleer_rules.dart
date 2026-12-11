@@ -107,7 +107,13 @@ abstract final class CleerRules {
   /// How often an open app re-checks that this device is still signed in (it also checks each time the app is
   /// reopened). "Sign out" on Signed-in devices takes effect on the other device at its next check, not up to an
   /// hour later. App-only: the server has no part in this timing.
-  static const Duration sessionRecheck = Duration(minutes: 2);
+  static const Duration sessionRecheck = Duration(minutes: 5);
+
+  /// Keeping screens up to date without wasting data. Changes are pushed to the app over one live connection, and a
+  /// screen re-reads when one arrives. A timer is only a safety net for a missed push: every [liveSafetyNet] while the
+  /// live connection is down, and every [liveSafetyNetConnected] while it is up. App-only timings.
+  static const Duration liveSafetyNet = Duration(seconds: 60);
+  static const Duration liveSafetyNetConnected = Duration(minutes: 5);
 
   /// The smallest deal one person can start with another, and the smallest price a seller can propose
   /// (rules.ts RULES.minDealAmount).
