@@ -2,13 +2,14 @@ import 'package:cleer/ui/support/widgets/ava_button.dart' show PopupCountObserve
 import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart';
 import 'package:cleer/ui/whatsapp/whatsapp_pin_screen.dart';
 import 'dart:async';
+import 'package:cleer/ui/core/widgets/deferred_screen.dart';
 import 'package:cleer/ui/badge/widgets/seller_badge_screen.dart';
 import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 import 'package:cleer/ui/trust/trust_screens.dart';
 import 'package:cleer/ui/trust/score_history_screen.dart';
 import 'package:cleer/ui/trust/complaint_screen.dart';
 import 'package:cleer/ui/business/widgets/business_books_screen.dart';
-import 'package:cleer/ui/business/widgets/business_tools_screen.dart';
+import 'package:cleer/ui/business/widgets/business_tools_screen.dart' deferred as business_tools;
 import 'package:cleer/ui/home/activity_timeline/widgets/activity_details_screen.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/domain/providers/v6/v6_providers.dart';
@@ -45,9 +46,9 @@ import 'package:cleer/ui/security/verify_link/verify_link_screen.dart';
 import 'package:cleer/ui/storefront/widgets/my_storefront_screen.dart';
 import 'package:cleer/routing/safe_path.dart';
 import 'package:cleer/ui/storefront/voice/ava_session.dart';
-import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart';
+import 'package:cleer/ui/storefront/widgets/nearby_storefronts_screen.dart' deferred as nearby_shops;
 import 'package:cleer/ui/security/scam_shield/scam_shield_screen.dart';
-import 'package:cleer/ui/storefront/widgets/public_storefront_screen.dart';
+import 'package:cleer/ui/storefront/widgets/public_storefront_screen.dart' deferred as public_shop;
 import 'package:cleer/ui/support/widgets/support_chat_screen.dart';
 import 'package:cleer/ui/wallet/widgets/wallet_screen.dart';
 import 'package:cleer_core/models/agreement/agreement.dart';
@@ -306,11 +307,14 @@ class PublicStorefrontRoute extends GoRouteData with $PublicStorefrontRoute {
   final String handle;
   const PublicStorefrontRoute({required this.handle});
   @override
-  Widget build(BuildContext context, GoRouterState state) => PublicStorefrontScreen(
-        handle: handle,
-        fromBadge: state.uri.queryParameters['from'] == 'badge',
-        listingId: state.uri.queryParameters['listing'],
-        bringToken: state.uri.queryParameters['b'],
+  Widget build(BuildContext context, GoRouterState state) => DeferredScreen(
+        load: public_shop.loadLibrary,
+        builder: () => public_shop.PublicStorefrontScreen(
+          handle: handle,
+          fromBadge: state.uri.queryParameters['from'] == 'badge',
+          listingId: state.uri.queryParameters['listing'],
+          bringToken: state.uri.queryParameters['b'],
+        ),
       );
 }
 
@@ -319,10 +323,13 @@ class NearbyStorefrontsRoute extends GoRouteData with $NearbyStorefrontsRoute {
   const NearbyStorefrontsRoute();
 
   @override
-  Widget build(BuildContext context, GoRouterState state) => NearbyStorefrontsScreen(
-        initialQuery: state.uri.queryParameters['q'],
-        // From the home mic: what Ava worked out. Not in the address, so a reload or a shared link never replays it.
-        ava: state.extra is AvaResult ? state.extra as AvaResult : null,
+  Widget build(BuildContext context, GoRouterState state) => DeferredScreen(
+        load: nearby_shops.loadLibrary,
+        builder: () => nearby_shops.NearbyStorefrontsScreen(
+          initialQuery: state.uri.queryParameters['q'],
+          // From the home mic: what Ava worked out. Not in the address, so a reload or a shared link never replays it.
+          ava: state.extra is AvaResult ? state.extra as AvaResult : null,
+        ),
       );
 }
 
@@ -727,7 +734,7 @@ class BusinessToolsRoute extends GoRouteData with $BusinessToolsRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const BusinessToolsScreen();
+      DeferredScreen(load: business_tools.loadLibrary, builder: () => business_tools.BusinessToolsScreen());
 }
 
 /// For a seller: what buyers near their shop posted on Find a product, to answer with a price.

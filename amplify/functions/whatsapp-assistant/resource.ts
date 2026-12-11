@@ -12,7 +12,7 @@ export const whatsappAssistant = defineFunction({
     WHATSAPP_TERMII_BASE_URL: process.env.WHATSAPP_TERMII_BASE_URL ?? '',
     WHATSAPP_BUSINESS_ACCOUNT_ID: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ?? '',
     WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID ?? '',
-    WHATSAPP_OTP_URL: process.env.WHATSAPP_OTP_URL ?? '',
+    ...(process.env.WHATSAPP_OTP_URL ? { WHATSAPP_OTP_URL: process.env.WHATSAPP_OTP_URL } : {}),
     WHATSAPP_MEDIA_BASE: process.env.WHATSAPP_MEDIA_BASE ?? '',
     // Creating a Cleer account in chat (shared/wa-bot/signup-flow.ts). Off unless set to true.
     WHATSAPP_SIGNUP_ENABLED: process.env.WHATSAPP_SIGNUP_ENABLED ?? 'false',
@@ -25,7 +25,7 @@ export const whatsappAssistant = defineFunction({
     // Svc-9: deals from voice notes (shared/wa-bot/voice-deal.ts). Off unless set to true.
     WHATSAPP_VOICE_DEALS_ENABLED: process.env.WHATSAPP_VOICE_DEALS_ENABLED ?? 'false',
     // The approved template that sends a chat-made deal to its customer (shared/deal-invite.ts). Empty: a text instead.
-    WHATSAPP_DEAL_INVITE_TEMPLATE: process.env.WHATSAPP_DEAL_INVITE_TEMPLATE ?? '',
+    ...(process.env.WHATSAPP_DEAL_INVITE_TEMPLATE ? { WHATSAPP_DEAL_INVITE_TEMPLATE: process.env.WHATSAPP_DEAL_INVITE_TEMPLATE } : {}),
     ...(process.env.WHATSAPP_DEAL_INVITE_LANGUAGE ? { WHATSAPP_DEAL_INVITE_LANGUAGE: process.env.WHATSAPP_DEAL_INVITE_LANGUAGE } : {}),
     // SMS, for the code that must come with a first PIN set on the PIN page (texted, so the chat alone can't set it).
     // Sent like the sign-up codes (shared/otp-sms.ts): Termii, then AWS (sns:Publish is granted in backend.ts).
