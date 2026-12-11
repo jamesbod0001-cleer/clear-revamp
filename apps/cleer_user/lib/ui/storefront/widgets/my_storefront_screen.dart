@@ -304,7 +304,7 @@ class _OwnerListingCard extends ConsumerWidget {
             height: 64,
             child: l.photoKeys.isEmpty
                 ? ColoredBox(color: AppColors.infoLight, child: Center(child: PhosphorIcon(l.category == 'physical_goods' ? PhosphorIconsDuotone.package : PhosphorIconsDuotone.briefcase, size: 28, color: AppColors.secondary)))
-                : ProofThumbs(keys: [l.photoKeys.first]),
+                : ProofThumbs(keys: [l.photoKeys.first], opens: false),
           ),
         ),
         const Gap(12),

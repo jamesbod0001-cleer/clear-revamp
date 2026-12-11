@@ -11,17 +11,23 @@ class CustomBottomSheet extends StatelessWidget {
     required this.child,
     this.isDismissible = true,
     this.showCancelIcon = true,
+    this.scrollable = false,
   });
 
   final Widget child;
   final bool isDismissible;
   final bool showCancelIcon;
 
+  /// The sheet is never taller than three quarters of the screen. Content that doesn't scroll by itself would be cut
+  /// off there (its last button with it), so such content sets this and scrolls inside the sheet instead.
+  final bool scrollable;
+
   static Future<T?> show<T>({
     required BuildContext context,
     required Widget child,
     bool isDismissible = true,
     bool showCancelIcon = true,
+    bool scrollable = false,
   }) {
     return showModalBottomSheet<T>(
       context: context,
@@ -39,6 +45,7 @@ class CustomBottomSheet extends StatelessWidget {
         return CustomBottomSheet(
           isDismissible: isDismissible,
           showCancelIcon: showCancelIcon,
+          scrollable: scrollable,
           child: child,
         );
       },
@@ -83,7 +90,7 @@ class CustomBottomSheet extends StatelessWidget {
             ),
             Gap(Dimens.spacing.sp24),
           ],
-          Flexible(child: child),
+          Flexible(child: scrollable ? SingleChildScrollView(child: child) : child),
         ],
       ),
     );

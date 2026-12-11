@@ -534,6 +534,7 @@ class AgreementSetupStep extends HookConsumerWidget {
   ) =>
       CustomBottomSheet.show(
         context: context,
+        scrollable: true,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

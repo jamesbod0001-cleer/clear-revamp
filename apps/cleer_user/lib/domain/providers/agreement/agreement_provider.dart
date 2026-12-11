@@ -190,6 +190,14 @@ class AgreementStatusHistory extends _$AgreementStatusHistory {
     final result = await ref
         .read(agreementRepositoryProvider)
         .getAgreementStatusHistory(agreementId);
+    // The timeline was only ever added to by live events. A missed event left it on an old stage until the deal was
+    // reopened, so it now re-reads like the deal itself: on a change to this deal, and once a minute as a safety net.
+    if (ref.mounted) {
+      attachLiveRefresh(ref, () async {
+        final fresh = await ref.read(agreementRepositoryProvider).getAgreementStatusHistory(agreementId);
+        if (ref.mounted) fresh.fold((list) => state = AsyncData(_sort(list)), (_) {});
+      }, agreementId: agreementId);
+    }
     return _sort(result.getOrThrow());
   }
 
@@ -201,6 +209,8 @@ class AgreementStatusHistory extends _$AgreementStatusHistory {
         .listen(
           (newItem) {
             final current = state.value ?? [];
+            // A re-read may already hold this step: never show it twice.
+            if (current.contains(newItem)) return;
             state = AsyncData(_sort([...current, newItem]));
           },
           onError: (e) =>

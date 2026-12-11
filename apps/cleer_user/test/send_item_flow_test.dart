@@ -128,4 +128,50 @@ void main() {
       expect(find.text('Courier didn’t come'), findsNothing);
     });
   });
+
+  group('sheets and photos', () {
+    testWidgets('a sheet whose content is taller than the sheet scrolls, so its last button can be reached', (tester) async {
+      var tapped = false;
+      await pumpScreen(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => CustomBottomSheet.show(
+                  context: context,
+                  scrollable: true,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    for (var i = 0; i < 12; i++) SizedBox(height: 80, child: Text('Line $i')),
+                    FilledButton(key: const ValueKey('last'), onPressed: () => tapped = true, child: const Text('Done')),
+                  ]),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+        size: const Size(390, 560),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'no overflow');
+      await tester.ensureVisible(find.byKey(const ValueKey('last')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('last')));
+      expect(tapped, isTrue);
+    });
+
+    testWidgets('photos just added can be taken out again before sending', (tester) async {
+      final removed = <String>[];
+      await pumpScreen(tester, Scaffold(body: ProofThumbs(keys: const ['https://example.com/a.jpg', 'https://example.com/b.jpg'], onRemove: removed.add)), overrides: guestOverrides);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('proof-remove:https://example.com/a.jpg')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('proof-remove:https://example.com/b.jpg')));
+      expect(removed, ['https://example.com/b.jpg']);
+      // The picture failing to load (no network in tests) shows a "broken picture" mark, never an error.
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

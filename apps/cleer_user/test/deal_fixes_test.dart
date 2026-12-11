@@ -335,6 +335,30 @@ void main() {
       expect(find.text('Meet and hand it over'), findsOneWidget);
     });
 
+    testWidgets('the timeline only says what is true now: who sends it, and who it waits on', (tester) async {
+      // Paid, nothing sent yet: the step names the seller, not "On its way", and nobody is "waited on" to confirm.
+      await openPaid(tester, deal(status: AgreementStatus.inProgress), null);
+      expect(find.text('Tolu sends the item'), findsOneWidget);
+      expect(find.text('On its way'), findsNothing);
+      expect(find.text('Waiting on you'), findsNothing, reason: 'the item has not arrived: there is nothing to confirm yet');
+    });
+
+    testWidgets('once the item is with the buyer, the confirm step waits on them', (tester) async {
+      await openPaid(tester, deal(status: AgreementStatus.readyForRelease), Shipment(id: 's', agreementId: 'd1', method: DeliveryMethod.courier, status: ShipmentStatus.delivered, provider: 'fez'));
+      expect(find.text('Waiting on you'), findsOneWidget);
+    });
+
+    testWidgets('“Paid to” shows the seller’s bank to the buyer, with only the last four digits', (tester) async {
+      await openPaid(tester, deal(status: AgreementStatus.inProgress).copyWith(payeeBankName: 'Access Bank', payeeAccountName: 'Ada Okafor', payeeLast4: '6789'), null);
+      expect(find.text('Access Bank · Ada Okafor'), findsOneWidget);
+      expect(find.text('••••6789'), findsOneWidget);
+    });
+
+    testWidgets('“Paid to” says so when the seller has not added a bank, instead of staying blank', (tester) async {
+      await openPaid(tester, deal(status: AgreementStatus.inProgress), null);
+      expect(find.text('The seller hasn’t added their bank yet'), findsOneWidget);
+    });
+
     test('a seller’s “send it” words follow how the buyer paid for delivery', () {
       String body(Agreement a) => nextSellerSendBody(a, 'Ada');
       expect(body(deal(iAmBuyer: false, deliveryFee: 3000, deliveryChoice: 'SELF', summary: {'kind': 'SELF', 'fee': 3000})), contains('your own rider'));

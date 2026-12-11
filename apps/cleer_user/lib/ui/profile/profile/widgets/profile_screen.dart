@@ -1220,6 +1220,7 @@ class _MenuRow extends StatelessWidget {
 /// Close account: the exit survey with its offers. Opened from Profile and from Data & privacy.
 Future<void> showCloseAccountSheet(BuildContext context, WidgetRef ref) => CustomBottomSheet.show(
   context: context,
+  scrollable: true,
   child: ExitSurveySheet(
     onPause: () => _account(context, ref, 'pause', null, signOut: true),
     onCloseAnyway: (reason) => _account(context, ref, 'close', reason, signOut: true),

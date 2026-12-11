@@ -38,6 +38,7 @@ class TrustScoreExplainerSheet extends StatelessWidget {
   static Future<void> show(BuildContext context, {required TrustScoreFactors factors, VoidCallback? onVerifyEmail}) =>
       CustomBottomSheet.show(
         context: context,
+        scrollable: true,
         child: TrustScoreExplainerSheet(factors: factors, onVerifyEmail: onVerifyEmail),
       );
 

@@ -16057,5 +16057,25 @@
   "issueDamagedOnWay": "Damaged on the way",
   "issueBuyerUnreachable": "Buyer can’t be reached",
   "issuePickReason": "Choose what went wrong to send your report.",
-  "issueSendReport": "Send report"
+  "issueSendReport": "Send report",
+  "detailsPaidToNotYet": "The seller hasn’t added their bank yet",
+  "detailsPaidToAddBank": "Add your payout bank to be paid",
+  "proofPhotosAdded": "{count, plural, =1{1 photo added · add another} other{{count} photos added · add another}}",
+  "@proofPhotosAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proofRemovePhoto": "Remove this photo",
+  "tlSellerSends": "{name} sends the item",
+  "@tlSellerSends": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tlYouSend": "You send the item"
 }

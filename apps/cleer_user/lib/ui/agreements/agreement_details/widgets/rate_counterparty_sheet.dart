@@ -28,7 +28,7 @@ class RateCounterpartySheet extends HookConsumerWidget {
   final List<String> initialTags;
 
   static Future<void> show(BuildContext context, {required Agreement agreement, int initialStars = 0, List<String> initialTags = const []}) =>
-      CustomBottomSheet.show(context: context, child: RateCounterpartySheet(agreement: agreement, initialStars: initialStars, initialTags: initialTags));
+      CustomBottomSheet.show(context: context, scrollable: true, child: RateCounterpartySheet(agreement: agreement, initialStars: initialStars, initialTags: initialTags));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

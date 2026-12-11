@@ -38,6 +38,7 @@ class AmplifyAgreementRepositoryImpl
           deliveryChoice: c['deliveryChoice'] as String?, deliveryArea: c['deliveryArea'] as String?, hasDeliveryAddress: c['hasDeliveryAddress'] == true,
           needsDeliveryAddress: c['needsDeliveryAddress'] == true, sellerMustChooseDelivery: c['sellerMustChooseDelivery'] == true, payoutNameHold: c['payoutNameHold'] == true, payoutAccountMissing: c['payoutAccountMissing'] == true,
           deliveryChoiceSummary: c['deliveryChoiceSummary'] is Map ? Map<String, dynamic>.from(c['deliveryChoiceSummary'] as Map) : null,
+          payeeBankName: (c['payee'] as Map?)?['bankName'] as String?, payeeAccountName: (c['payee'] as Map?)?['accountName'] as String?, payeeLast4: (c['payee'] as Map?)?['last4'] as String?,
           orderTerms: _orderTerms(c['orderTerms'])));
       }
     }
