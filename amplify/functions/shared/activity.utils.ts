@@ -1,4 +1,5 @@
 import { Logger } from "@aws-lambda-powertools/logger";
+import { namedActivityText } from "./activity-names";
 
 export const logger = new Logger({
     logLevel: "INFO",
@@ -17,6 +18,9 @@ export async function createActivityRecord(
     activityId?: string,
 ) {
     logger.info(`Creating ${type} Activity for user ${userId}`, { heading, entityId });
+
+    // "The buyer" / "The seller" / "The other side" become the other person's first name.
+    supportingText = await namedActivityText(client, userId, entityId, supportingText);
 
     const now = new Date().toISOString();
     const { data, errors } = await client.models.Activity.create({

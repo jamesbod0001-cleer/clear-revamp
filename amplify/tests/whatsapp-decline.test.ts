@@ -22,7 +22,7 @@ test('a seller declines a buyer’s unaccepted offer on WhatsApp: declined witho
   db.seed('Agreement', { id: 'o', shortCode: code, initiatorId: 'buyer', senderId: 'buyer', recipientId: 'seller', initiatorRole: 'SENDER', status: 'AWAITING_RECIPIENT',
     amount: 20_000, currency: 'NGN', description: 'Shoes', participants: ['buyer', 'seller'] });
   const reply = await act('seller', 'decline', db.table('Agreement').get('o'));
-  assert.match(reply, /was declined\. We’ve told the other person\. No money moved\./);
+  assert.match(reply, /was declined\. We’ve told Ada\. No money moved\./, 'the buyer is named, not "the other person"');
   const a = db.table('Agreement').get('o')!;
   assert.equal(a.status, 'REJECTED');
   assert.equal(a.statusReason, 'DECLINED');

@@ -1,3 +1,4 @@
+import { firstNameOf } from '../shared/activity-names';
 import type { Handler } from 'aws-lambda';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
@@ -58,7 +59,9 @@ export async function act(userId: string, action: 'accept' | 'decline' | 'remind
     // An invitation this person hasn't accepted yet is declined without joining it (same as the app); anything else is cancelled.
     if (deal.status === 'AWAITING_RECIPIENT' && deal.initiatorId !== userId) {
       await cancelAction(client, userId, 'declineInvitation', { shortCode: deal.shortCode, reason: 'Declined on WhatsApp' });
-      return `Deal ${deal.shortCode} was declined. We’ve told the other person. No money moved.`;
+      // Name the person who sent the deal; "the other person" only when they have no name yet.
+      const { data: maker } = await client.models.User.get({ id: deal.initiatorId }).catch(() => ({ data: null }));
+      return `Deal ${deal.shortCode} was declined. We’ve told ${firstNameOf(maker) ?? 'the other person'}. No money moved.`;
     }
     await cancelAction(client, userId, 'cancelNow', { agreementId: deal.id, decline: role === 'seller', reason: 'Declined on WhatsApp' });
     return `Deal ${deal.shortCode} was ${role === 'seller' ? 'declined' : 'cancelled'}. If any money was paid, it’s coming back.`;
