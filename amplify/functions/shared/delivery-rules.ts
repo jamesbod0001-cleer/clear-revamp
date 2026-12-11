@@ -140,6 +140,9 @@ export const SHIPMENT_ACTIONS: Record<string, Rule> = {
   meetupLeave: { roles: ['SELLER', 'BUYER'], kinds: { MEETUP: ['BOOKED'] } },
   // A courier booked through Cleer can't be cancelled from the app: the seller asks Cleer to do it.
   askCancelCourier: { roles: ['SELLER'], kinds: { COURIER_BOOKED: ['BOOKED'] } },
+  // Testing only: the practice courier moves on by itself every few minutes; either side can also move it one step now,
+  // so a whole delivery can be walked through without waiting. No real courier has this.
+  practiceStep: { roles: ['SELLER', 'BUYER'], kinds: { COURIER_PRACTICE: MOVING } },
   // Only once the parcel is on its way: "not arrived" minutes after booking just worries the seller.
   notArrived: { roles: ['BUYER'], kinds: { RIDER: ON_THE_WAY, COURIER_BOOKED: ON_THE_WAY, COURIER_PRACTICE: ON_THE_WAY, BUS: ['IN_TRANSIT'], OWN_WAYBILL: ['IN_TRANSIT'] } },
   buyerConfirm: { roles: ['BUYER'], kinds: {

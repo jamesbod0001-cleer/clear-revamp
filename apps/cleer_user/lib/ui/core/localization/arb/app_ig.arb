@@ -4172,7 +4172,6 @@
     }
   },
   "testCourier": "Onye na-ebuga nnwale",
-  "testCourierNoTracking": "Onye na-ebuga nnwale: enweghị nsochi ndụ. Onye na-azụ na-akwado mgbe ihe ahụ rutere.",
   "riderNeedsName": "Tinye aha onye ọkada.",
   "riderNeedsPhone": "Tinye nọmba ekwentị onye ọkada (opekata mpe ọnụọgụ 10).",
   "riderNeedsFee": "Tinye ụgwọ ọrụ onye ọkada nke dị opekata mpe ₦100, ma ọ bụ gbanyụọ ịkwụ ụgwọ site na Cleer.",
@@ -6072,7 +6071,6 @@
   "riderWhatsAppMessage": "Nnyefe Cleer {ref}. Meghee njikọ a ka i kwuo otu nnyefe si aga ma gosi ebe ị nọ: {link}",
   "riderLinkSentAlso": "Anyị zigaara onye ọkada njikọ a n’ozi ederede. Zigakwa ya na WhatsApp. Ọ na-arụ ọrụ ruo ụbọchị 7.",
   "riderWhatsAppSent": "Anyị zigaara onye ọkada njikọ a na WhatsApp nakwa site na SMS. Ọ na-arụ ọrụ ruo ụbọchị 7.",
-  "practiceCourierBuyer": "Onye na-ebuga mmụta: enweghị nsochi ndụ.",
   "trackWaybillCarrier": "Waybill {waybill} · {name}",
   "trackCourierDeliveredTitle": "Onye na-ebuga ebutela ya",
   "trackCourierDeliveredBuyer": "Lelee ihe ahụ ugbu a. Kwado ya na Cleer, ma ọ bụ kọọ nsogbu tupu oge nleleta agwụ.",

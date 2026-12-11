@@ -13,7 +13,12 @@ export interface CourierUpdate { providerRef: string; status: ShipStatus; lat?: 
   returned?: boolean }
 /** Minutes between the practice courier's steps on testing: booked → collected → on the way → out for delivery → delivered. */
 export const PRACTICE_STEP_MIN = 10;
-const PRACTICE_STEPS: ShipStatus[] = ['BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+export const PRACTICE_STEPS: ShipStatus[] = ['BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+/** The practice courier's step after `status`, or null once it is delivered (or was never on this path). */
+export const nextPracticeStep = (status: string): ShipStatus | null => {
+  const i = PRACTICE_STEPS.indexOf(status as ShipStatus);
+  return i < 0 || i >= PRACTICE_STEPS.length - 1 ? null : PRACTICE_STEPS[i + 1];
+};
 /** Where a practice parcel booked at `bookedAt` is now. A ref ending in "R" is one that fails and comes back. */
 export function practiceTrack(ref: string, now = Date.now()): CourierUpdate | null {
   const m = /^MOCK(\d{10,})(R?)$/.exec(ref);
