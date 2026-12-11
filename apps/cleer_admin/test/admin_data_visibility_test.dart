@@ -54,7 +54,7 @@ class DataApi extends AdminApi {
         },
         'inEscrow': 0,
         'openDisputes': 0,
-        'kycQueue': 0,
+        'kycQueue': 14,
         'openExceptions': 0,
         'highExceptions': 0,
       };
@@ -99,9 +99,25 @@ void main() {
       expect(api.calls.firstWhere((c) => c['view'] == 'overview')['days'], 0);
       expect(find.text('All time'), findsWidgets);
       expect(find.textContaining(RegExp('6 transactions', caseSensitive: false)), findsOneWidget);
+      // Admin-Overview: the board's words, and when the figures were read.
+      for (final t in ['Paid volume', 'New users']) {
+        expect(find.text(t), findsWidgets, reason: t);
+      }
+      // The queue sits further down on a phone: make the phone tall enough to build it.
+      tester.view.physicalSize = const Size(390, 4000);
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting on the team'), findsOneWidget);
+      expect(find.text('Names or selfies that need a person'), findsOneWidget);
+      expect(find.byKey(const Key('overview-updated')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
+
+  test('revenue as a share of paid volume, or nothing when nothing was paid', () {
+    expect(revenueShare(2860000, 142900000), '2% of paid volume');
+    expect(revenueShare(150, 10000), '1.5% of paid volume');
+    expect(revenueShare(0, 0), isNull);
+  });
   testWidgets(
     'transactions show total and clear an empty search without overflowing on a phone',
     (tester) async {

@@ -7,6 +7,8 @@ import 'package:cleer/ui/statements/cleer_pdf.dart' deferred as pdf;
 import 'package:cleer/ui/statements/pdf_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:cleer/ui/common/cleer_kit.dart' show KitSegments;
 import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 
@@ -181,12 +183,23 @@ class StatementsScreen extends ConsumerWidget {
 }
 
 /// Route: StatementRoute (/profile/statements/:month)
-class StatementScreen extends ConsumerWidget {
+/// Statements-List: which rows to show. Money that came in is a sale; money that went out is a purchase.
+enum StatementFilter { bought, sold, all }
+
+/// The rows a filter keeps, by the sign of each row's amount.
+List<Map<String, dynamic>> filterStatementRows(List<Map<String, dynamic>> rows, StatementFilter f) => switch (f) {
+      StatementFilter.all => rows,
+      StatementFilter.sold => [for (final r in rows) if ((r['amount'] as num? ?? 0) > 0) r],
+      StatementFilter.bought => [for (final r in rows) if ((r['amount'] as num? ?? 0) < 0) r],
+    };
+
+class StatementScreen extends HookConsumerWidget {
   const StatementScreen({super.key, required this.month});
   final String month; // YYYY-MM
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final filter = useState(StatementFilter.all);
     final s = ref.watch(statementProvider(month));
     final u = ref.watch(userProfileProvider).value;
     final holder = '${u?.firstName ?? ''} ${u?.lastName ?? ''}'.trim();
@@ -201,7 +214,8 @@ class StatementScreen extends ConsumerWidget {
           TextButton(onPressed: () => ref.invalidate(statementProvider(month)), child: Text(tr.tryAgain)),
         ]))),
         data: (m) {
-          final rows = ((m['rows'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          final all = ((m['rows'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          final rows = filterStatementRows(all, filter.value);
           return RefreshIndicator(onRefresh: () => ref.refresh(statementProvider(month).future), child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
             PdfActions(title: '$title statement', filename: 'cleer-statement-$month.pdf', buildPdf: () => pdf.loadLibrary().then((_) => pdf.CleerPdf.statement(m, holderName: holder.isEmpty ? tr.cleerAccount : holder, monthLabel: title))),
             Align(alignment: Alignment.center, child: TextButton.icon(
@@ -224,6 +238,15 @@ class StatementScreen extends ConsumerWidget {
                 )),
             ]),
             const SizedBox(height: 12),
+            if (all.isNotEmpty) ...[
+              KitSegments<StatementFilter>(
+                key: const Key('statement-filter'),
+                items: [(StatementFilter.bought, tr.stmtBought, null), (StatementFilter.sold, tr.stmtSold, null), (StatementFilter.all, tr.all, null)],
+                value: filter.value,
+                onChanged: (v) => filter.value = v,
+              ),
+              const SizedBox(height: 12),
+            ],
             if (rows.isEmpty)
               Padding(padding: EdgeInsets.all(24), child: Center(child: Text(tr.noMoneyMovedThisMonth, style: TextStyle(color: _muted))))
             else

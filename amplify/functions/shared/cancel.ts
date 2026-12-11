@@ -632,7 +632,7 @@ export async function sweepCancellations(client: any) {
     // 3. Cancel request not answered in 24h → dispute (never an automatic refund)
     if (a.cancelRequestStatus === 'PENDING' && a.cancelRespondBy && now >= Date.parse(a.cancelRespondBy)) {
       try { if (!await escalateUnansweredCancel(client, a, now)) continue; } catch (error) { console.warn('CANCEL_SWEEP_SKIPPED', a.id, (error as Error)?.message); continue; }
-      for (const u of [buyerOf(a), sellerOf(a)]) await notify(client, u, a, 'Cancel request sent to Cleer', 'There was no reply in 24 hours, so Cleer will decide. Add any evidence in the dispute.', 'DISPUTE');
+      for (const u of [buyerOf(a), sellerOf(a)]) await notify(client, u, a, 'Your cancellation is being checked', 'There was no reply in 24 hours, so Cleer will decide. Nothing is released meanwhile. Add any evidence in the dispute.', 'DISPUTE');
       continue;
     }
     // 4. Delivery date + 48h passed and nothing shipped → tell the buyer once
