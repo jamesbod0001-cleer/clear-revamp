@@ -36,7 +36,7 @@ import { checkHandoverCode, currentHandoverCode, handoverExpiry, setHandoverCode
 import { moveAgreement } from '../shared/agreement-state';
 import { updateAgreementIf } from '../shared/conditional-update';
 import { startInspection } from '../shared/inspection';
-import { enabledCouriers, courierByName, nextPracticeStep } from '../shared/providers/courier-provider';
+import { enabledCouriers, courierByName, nextPracticeStep, quoteLabel } from '../shared/providers/courier-provider';
 import { applyCourierStatus } from '../shared/courier-status';
 import { routeQuotes, deliveryClassOf, parseSort, unknownCapFrom, deliveryMarkupFrom } from '../shared/courier-router';
 import { toKobo, fromKobo } from '../shared/money';
@@ -162,6 +162,8 @@ async function shippingStaffFor(staffUserId: string, agreement: any): Promise<{ 
 
 /** The courier's name for people ("Fez Delivery", "Practice courier"), never an internal id like "fez" or "mock". */
 const providerName = (provider: string) => courierName({ method: 'COURIER', provider, providerRef: 'quote' }) ?? 'Courier';
+/** A price's name and line for people: a Shipbubble price is named by its own courier and marked "Via Shipbubble". */
+const label = (q: { provider: string; serviceName: string; carrier?: string }) => quoteLabel(q, providerName(q.provider));
 
 const seller = (c: Ctx) => { if (!isSeller(c.agreement, c.sub)) fail('FORBIDDEN', 'Only the seller can do this.'); };
 const buyer = (c: Ctx) => { if (!isBuyer(c.agreement, c.sub)) fail('FORBIDDEN', 'Only the buyer can do this.'); };
@@ -399,7 +401,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       optionalCover: c.p.withCover === true, markupNgn: deliveryMarkupFrom(),
     });
     // Each quote is bound to this agreement, seller, price and these addresses; booking uses only the signed values.
-    const quotes = routed.quotes.map(q => ({ ...q, providerName: providerName(q.provider), quoteToken: signQuote(env.HANDOVER_CODE_KEY, { a: c.agreement.id, s: c.sub, provider: q.provider, quoteId: q.quoteId, price: q.price, cover: q.coverNgn, markup: q.markupNgn, pickup, ...bound, svc: q.serviceName, w: weightKg, v: itemValue, ...(parcel ? { dm: parcel } : {}) }, q.expiresAt) }));
+    const quotes = routed.quotes.map(q => ({ ...q, ...label(q), quoteToken: signQuote(env.HANDOVER_CODE_KEY, { a: c.agreement.id, s: c.sub, provider: q.provider, quoteId: q.quoteId, price: q.price, cover: q.coverNgn, markup: q.markupNgn, pickup, ...bound, svc: q.serviceName, w: weightKg, v: itemValue, ...(parcel ? { dm: parcel } : {}) }, q.expiresAt) }));
     return { quotes, hidden: routed.hidden, deliveryClass: deliveryClassOf(c.agreement), unavailable: results.filter(r => r.status === 'rejected').length };
   },
   /** The buyer already paid for delivery: today's prices for the same route, marked by whether the held fee covers them. */
@@ -427,7 +429,7 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
       valueNgn: item, deliveryClass: deliveryClassOf(c.agreement), sort: parseSort(c.p.sort), unknownCapNgn: unknownCapFrom(),
       optionalCover: (chosen!.cover ?? 0) > 0, markupNgn: deliveryMarkupFrom(),
     });
-    const quotes = routed.quotes.map(q => ({ ...q, providerName: providerName(q.provider),
+    const quotes = routed.quotes.map(q => ({ ...q, ...label(q),
       withinPaid: toKobo(q.totalNgn) <= toKobo(paid), paidService: q.provider === chosen!.provider && q.serviceName === chosen!.service,
       quoteToken: signQuote(env.HANDOVER_CODE_KEY, { a: c.agreement.id, s: c.sub, provider: q.provider, quoteId: q.quoteId, price: q.price, cover: q.coverNgn, markup: q.markupNgn, pickup: pickup!, ...sealDropoff(env.HANDOVER_CODE_KEY, chosen!.dropoff), svc: q.serviceName, w: chosen!.weightKg, v: item, ...(chosen!.dims ? { dm: chosen!.dims } : {}) }, q.expiresAt) }));
     return { paid, service: chosen.service, provider: chosen.provider, quotes, unavailable: results.filter(r => r.status === 'rejected').length };
@@ -1270,7 +1272,7 @@ async function prequote(sub: string, agreementId: string, p: any) {
   const ph = pickupHash(env.HANDOVER_CODE_KEY, ctx.pickup);
   // Only what the buyer needs: the courier, how long, and the full price they will pay. Never the seller's address.
   const quotes = routed.quotes.map(q => ({
-    provider: q.provider, providerName: providerName(q.provider), serviceName: q.serviceName, etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn, coverRequired: (q as any).coverRequired ?? false, tags: (q as any).tags ?? [],
+    provider: q.provider, ...label(q), etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn, coverRequired: (q as any).coverRequired ?? false, tags: (q as any).tags ?? [],
     quoteToken: signPrequote(env.HANDOVER_CODE_KEY, { k: ctx.kind, id: ctx.id, n: ctx.quantity, b: sub, s: ctx.sellerId, provider: q.provider, service: q.serviceName,
       price: q.price, cover: q.coverNgn ?? 0, markup: q.markupNgn ?? 0, eta: q.etaHours, weightKg: ctx.weightKg, dims: ctx.dims, dropoff, ph, ...(ctx.valueBound ? { val: ctx.valueNgn } : {}) }, q.expiresAt),
   }));
@@ -1307,7 +1309,7 @@ async function priceCheck(sub: string, p: any) {
   if (routed.quotes.length) await recordDeliveryPrice(pickup!.state, dropoff.state, Math.min(...routed.quotes.map(q => q.totalNgn)));
   return {
     from: { address: pickup!.address, state: pickup!.state }, to: { state: dropoff.state },
-    quotes: routed.quotes.map(q => ({ provider: q.provider, providerName: providerName(q.provider), serviceName: q.serviceName, etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn ?? 0, tags: (q as any).tags ?? [] })),
+    quotes: routed.quotes.map(q => ({ provider: q.provider, ...label(q), etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn ?? 0, tags: (q as any).tags ?? [] })),
     unavailable: results.filter(r => r.status === 'rejected').length, hidden: routed.hidden,
   };
 }
@@ -1462,7 +1464,7 @@ async function sellerQuotes(sub: string, agreementId: string, p: any) {
   // The most the buyer said they'd pay for delivery: dearer prices are shown but can't be chosen.
   const maxFee = Number(a.maxDeliveryFee) > 0 ? Number(a.maxDeliveryFee) : null;
   const quotes = routed.quotes.map(q => ({
-    provider: q.provider, providerName: providerName(q.provider), serviceName: q.serviceName, etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn, tags: (q as any).tags ?? [],
+    provider: q.provider, ...label(q), etaHours: q.etaHours ?? null, price: q.totalNgn, coverNgn: q.coverNgn, tags: (q as any).tags ?? [],
     overBuyerMax: maxFee != null && q.totalNgn > maxFee,
     quoteToken: signPrequote(env.HANDOVER_CODE_KEY, { k: 'agreement', id: a.id, n: 1, b: a.senderId, s: sub, by: 'S', dh: sealed.dh, dropoff: sealed.dropoff, provider: q.provider, service: q.serviceName,
       price: q.price, cover: q.coverNgn ?? 0, markup: q.markupNgn ?? 0, eta: q.etaHours, weightKg: parcel.weightKg, dims: parcel.dims, ph, val: item }, q.expiresAt),

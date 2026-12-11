@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode } from '../shared/business-env';
 
 /**
  * A function's settings may total 4 KB at most, and this one sits close to that: a deploy over the limit fails.
@@ -21,6 +21,8 @@ export const deliveryAction = defineFunction({
     ...only('SHIPBUBBLE_CONTACT_DOMAIN', process.env.SHIPBUBBLE_CONTACT_DOMAIN, 'cleerpayments.com'),
     ...only('SHIPBUBBLE_BASE_URL', process.env.SHIPBUBBLE_BASE_URL, 'https://api.shipbubble.com'),
     SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),
+    // Stored only on production ('live'); without it the code treats the key as a test key.
+    ...only('SHIPBUBBLE_KEY_MODE', courierKeyMode(), 'sandbox'),
     ...only('SHIPBUBBLE_CATEGORY_ID', process.env.SHIPBUBBLE_CATEGORY_ID, '0'),
     ...only('SHIPBUBBLE_SERVICE_CODES', process.env.SHIPBUBBLE_SERVICE_CODES),
     ...only('CLEER_SUPPORT_PHONE', process.env.CLEER_SUPPORT_PHONE),
