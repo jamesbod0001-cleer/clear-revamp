@@ -15,7 +15,7 @@ export function limitsAnswer(source: Record<string, string | undefined> = proces
 }
 
 export const SECTIONS: KnowledgeSection[] = [
-  { id: 'escrow', title: 'How escrow works', tags: ['escrow', 'safe', 'protect', 'hold'],
+  { id: 'escrow', title: 'How Cleer protects you', tags: ['escrow', 'safe', 'protect', 'hold'],
     body: 'The buyer pays through Cleer. The seller can see the money is secured but can’t access it until the buyer releases it or the release window ends with no problem reported.' },
   { id: 'paying', title: 'Paying', tags: ['pay', 'fund', 'card', 'transfer', 'ussd', 'opay', 'checkout', 'deposit'],
     body: 'Pay from the agreement by card, bank transfer, USSD or OPay. Card details are entered on Flutterwave’s secure page, never in the Cleer app. On buyer-created agreements the seller accepts first (72 hours), then the buyer has 48 hours to pay.' },
@@ -37,7 +37,7 @@ export const SECTIONS: KnowledgeSection[] = [
   { id: 'referrals', title: 'Referrals', tags: ['referral', 'refer', 'invite', 'friend', 'reward'],
     body: 'You earn ₦1,000 when a friend completes a transaction of ₦10,000 or more with someone else, and the friend gets ₦500. Both of you, and the person they trade with, need a verified ID. Withdraw earnings to your own payout bank from Referrals.' },
   { id: 'selling', title: 'Payment links and storefronts', tags: ['link', 'storefront', 'store', 'sell', 'seller', 'listing'],
-    body: 'Sellers can share payment links and run a storefront. Each purchase creates a protected escrow agreement. Never ask buyers to pay outside Cleer.' },
+    body: 'Sellers can share payment links and run a storefront. Each purchase creates a Cleer deal, with the money held safely. Never ask buyers to pay outside Cleer.' },
   { id: 'fraud', title: 'Fraud and scams', tags: ['fraud', 'scam', 'stolen', 'police', 'fake', 'hacked', 'suspicious'],
     body: 'Stop sending money and speak to the team straight away. Only pay through the Cleer app, and check any link with Verify a link. Cleer staff will never ask for your password or code.' },
   { id: 'privacy', title: 'Your data', tags: ['privacy', 'data', 'export', 'delete', 'close'],

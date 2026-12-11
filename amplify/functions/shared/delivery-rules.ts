@@ -207,7 +207,7 @@ export function refusalFor(i: GateInput): Refusal | null {
   if (role === 'STAFF' && !i.staffActions?.has(action)) return { code: 'FORBIDDEN', message: ROLE_SENTENCE.STAFF };
   // A return (Edge-Del-Return) belongs to the dispute, not to the deal's own delivery: the action checks the rest.
   if (action === 'bookReturn') return a.status === 'DISPUTED' ? null : { code: 'NOT_AVAILABLE', message: 'There is no return to book on this case.' };
-  if (!PAYABLE.includes(a.status)) return { code: 'NOT_FUNDED', message: 'Delivery starts after the buyer funds escrow.' };
+  if (!PAYABLE.includes(a.status)) return { code: 'NOT_FUNDED', message: 'Delivery starts after the buyer pays.' };
   const shipmentRule = SHIPMENT_ACTIONS[action];
   if (a.status === 'DISPUTED' && !shipmentRule?.allowedInDispute) return { code: 'DISPUTED', message: 'This agreement is in dispute.' };
   if (!shipment && a.activeShipmentId) return { code: 'BOOKING_PENDING', message: 'A delivery booking is pending review. Contact support before booking again.' };

@@ -31,7 +31,7 @@ test('AVA answers, using facts and the user\'s screen', async () => {
   assert.match(seen.system, /You are Ava/);
   const text = seen.messages.at(-1).content;
   assert.match(text, /MINE1/);
-  assert.match(text, /How escrow works/);
+  assert.match(text, /How Cleer protects you/);
   assert.equal(db.rows('SupportMessage').at(-1)!.senderName, 'Ava');
   assert.equal(r.messageId, db.rows('SupportMessage').at(-1)!.id);
 });
