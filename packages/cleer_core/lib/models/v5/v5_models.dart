@@ -151,7 +151,9 @@ class Place {
 
 class Shipment {
   const Shipment({required this.id, required this.agreementId, required this.method, required this.status, this.provider, this.trackingUrl, this.externalTracking = false, this.destinationCountry, this.riderName, this.riderPhone, this.riderRef,
-      this.busCompany, this.originPark, this.destinationPark, this.waybillNumber, this.hasPackingVideo = false, this.meetupPlace, this.meetupAt, this.riderPhoneType, this.busPlate, this.busDriverPhone, this.busAgentPhone, this.meetupWaitMinutes, this.meetupFlexible = true, this.eta, this.lastLat, this.lastLng, this.lastLocationAt, this.deliveredAt, this.confirmedAt, DeliveryKind? kind, this.issueOpenAt, this.pickupAddress}) : _kind = kind;
+      this.busCompany, this.originPark, this.destinationPark, this.waybillNumber, this.hasPackingVideo = false, this.meetupPlace, this.meetupAt, this.riderPhoneType, this.busPlate, this.busDriverPhone, this.busAgentPhone, this.meetupWaitMinutes, this.meetupFlexible = true, this.eta, this.lastLat, this.lastLng, this.lastLocationAt, this.deliveredAt, this.confirmedAt, DeliveryKind? kind, this.issueOpenAt, this.pickupAddress, this.bookingRef}) : _kind = kind;
+  /// The courier's own number for a booking Cleer made (their waybill), shown to the seller as the booking number.
+  final String? bookingRef;
   final String id, agreementId;
   final DeliveryKind? _kind;
   /// What this delivery supports. Sent by the server; worked out from the stored facts only when it is missing.
@@ -193,6 +195,7 @@ class Shipment {
         hasPackingVideo: j['packingVideoKey'] != null || j['hasPackingVideo'] == true,
         meetupPlace: j['meetupPlace'] == null ? null : Place.fromJson(Map<String, dynamic>.from(j['meetupPlace'])), meetupAt: _dt(j['meetupAt']),
         pickupAddress: j['pickup'] is Map ? (j['pickup']['address'] ?? j['pickup']['name']) as String? : null,
+        bookingRef: j['providerRef'] as String?,
         riderPhoneType: j['riderPhoneType'], busPlate: j['busPlate'], busDriverPhone: j['busDriverPhone'], busAgentPhone: j['busAgentPhone'],
         meetupWaitMinutes: (j['meetupWaitMinutes'] as num?)?.toInt(), meetupFlexible: j['meetupFlexible'] != false,
         eta: _dt(j['eta']), lastLat: _dn(j['lastLat']), lastLng: _dn(j['lastLng']), lastLocationAt: _dt(j['lastLocationAt']),

@@ -4123,7 +4123,7 @@
     }
   },
   "testCourier": "Test courier",
-  "testCourierNoTracking": "Test courier: no live tracking. The buyer confirms when the item arrives.",
+  "testCourierNoTracking": "Test courier. It moves on by itself every few minutes.",
   "riderNeedsName": "Enter the rider's name.",
   "riderNeedsPhone": "Enter the rider's phone number (at least 10 digits).",
   "riderNeedsFee": "Enter a rider fee of at least ₦100, or turn off paying through Cleer.",
@@ -6741,7 +6741,7 @@
   "paymentLinkNotFoundTitle": "We can’t find this payment link",
   "paymentLinkNotFoundBody": "It may have been removed, or it may belong to a different account.",
   "backToPaymentLinks": "Back to payment links",
-  "practiceCourierBuyer": "Practice courier: no live tracking.",
+  "practiceCourierBuyer": "Test courier. It moves on by itself every few minutes.",
   "trackWaybillCarrier": "Waybill {waybill} · {name}",
   "@trackWaybillCarrier": {
     "placeholders": {
@@ -15954,5 +15954,128 @@
   "activityRowAmount": "Amount",
   "activityRowChecksBy": "Buyer checks by",
   "stmtBought": "Bought",
-  "stmtSold": "Sold"
+  "stmtSold": "Sold",
+  "dlvStepsTitle": "What happens next",
+  "dlvStepNow": "Now",
+  "dlvStepBooked": "Courier booked",
+  "dlvStepCollectSeller": "The courier collects it from you",
+  "dlvStepCollectSellerSub": "Have it packed and sealed. Hand it only to the courier, and keep any receipt they give you.",
+  "dlvStepCollectBuyer": "The courier collects it from {seller}",
+  "@dlvStepCollectBuyer": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvStepOnWaySeller": "On the way to {buyer}",
+  "@dlvStepOnWaySeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvStepOnWayBuyer": "On the way to you",
+  "dlvStepDeliveredSeller": "Delivered to {buyer}",
+  "@dlvStepDeliveredSeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvStepDeliveredBuyer": "Delivered to you",
+  "dlvStepCheckSeller": "{buyer} checks the item",
+  "@dlvStepCheckSeller": {
+    "placeholders": {
+      "buyer": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvStepCheckSellerSub": "You’re paid when they confirm, or when their check time ends with no problem reported.",
+  "dlvStepCheckSellerBy": "You’re paid when they confirm, or on {when} if no problem is reported.",
+  "@dlvStepCheckSellerBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvStepCheckBuyer": "You check the item",
+  "dlvStepCheckBuyerSub": "Confirm it’s fine, or report a problem before your check time ends.",
+  "dlvStepCheckBuyerBy": "Confirm it’s fine, or report a problem by {when}.",
+  "@dlvStepCheckBuyerBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvStepPaidSeller": "You’re paid",
+  "dlvStepPaidBuyer": "{seller} is paid",
+  "@dlvStepPaidBuyer": {
+    "placeholders": {
+      "seller": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvBookingTitle": "Your booking",
+  "dlvBookingCourier": "Courier",
+  "dlvBookingNumber": "Booking number",
+  "dlvBookingPickup": "Collected from",
+  "dlvBookingGoingTo": "Going to",
+  "dlvBookingFee": "Delivery",
+  "dlvBookingFeePaid": "{amount}, already paid",
+  "@dlvBookingFeePaid": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvPracticeTitle": "Test courier",
+  "dlvPracticeBody": "This is not a real courier. It moves on by itself every few minutes, or you can move it one step now to test the whole delivery.",
+  "dlvPracticeNext": "Next test step: {step}",
+  "@dlvPracticeNext": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvPracticeNextCollected": "courier collects it",
+  "dlvPracticeNextOnWay": "on the way",
+  "dlvPracticeNextOut": "out for delivery",
+  "dlvPracticeNextDelivered": "delivered",
+  "issueCourierDidntCome": "Courier didn’t come",
+  "issueCourierRefused": "Courier refused the parcel",
+  "issueWrongPickupDetails": "Wrong pickup details",
+  "issueParcelStuck": "Parcel is stuck or lost",
+  "issueDamagedOnWay": "Damaged on the way",
+  "issueBuyerUnreachable": "Buyer can’t be reached",
+  "issuePickReason": "Choose what went wrong to send your report.",
+  "issueSendReport": "Send report",
+  "detailsPaidToNotYet": "The seller hasn’t added their bank yet",
+  "detailsPaidToAddBank": "Add your payout bank to be paid",
+  "proofPhotosAdded": "{count, plural, =1{1 photo added · add another} other{{count} photos added · add another}}",
+  "@proofPhotosAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proofRemovePhoto": "Remove this photo",
+  "tlSellerSends": "{name} sends the item",
+  "@tlSellerSends": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tlYouSend": "You send the item"
 }

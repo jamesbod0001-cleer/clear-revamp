@@ -774,3 +774,41 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
 
 - **Admin-Overview**: the disputes row now says "2 with a reply overdue". These are open disputes still waiting for the other side after their reply time (`respondBy`, 48 hours). Lateness comes with time, not with a change to the dispute, so the count is made when the overview is read (`repliesOverdue`, `shared/overview-rollup.ts`). If the count fails, the row shows nothing rather than a wrong number.
 - **Guard-9-Staff**: every word on the pay-code review page now comes from the console's strings.
+
+## Send item: what happens after a courier is booked (from testing, 11 Dec 2026)
+
+Found on testing.cleerpayments.com with the test courier: "Report a problem" had no visible send button on a phone, the page said "no live tracking" and stopped at "Pickup booked", and nothing showed what comes next.
+
+- **Report a problem**:
+  - The sheet's content was taller than the sheet and did not scroll, so the button was cut off. The choices now scroll and "Send report" stays in view, with a line saying a reason is needed while none is picked.
+  - The reasons fit who is reporting. A seller whose parcel is not collected yet gets "Courier didn’t come", "Courier refused the parcel" and "Wrong pickup details". After pickup they get "Parcel is stuck or lost", "Damaged on the way" and "Buyer can’t be reached". A buyer keeps the reasons about what arrived.
+- **What happens next** (`delivery/widgets/courier_steps.dart`): for a courier Cleer booked, both sides see six steps with the one happening now marked: courier booked, collected, on the way, delivered, the buyer checks, the seller is paid. Each step is worded for the reader and shows its time once done.
+- **Your booking** (seller): the courier, the courier's booking number, where it is collected, where it is going, and the delivery money already paid.
+- **Test courier**:
+  - It was already moving on by itself every 10 minutes, but the page said "no live tracking". It now says what it is.
+  - Either side can move it one step now (`practiceStep`). The step goes through the same path as a real courier's update, so the alerts and the buyer's check time behave as they will live.
+  - The server offers the step only for the test courier, and the test courier cannot be booked in production.
+
+## Deal page after a paid test deal: stale stages, "Paid to", photos, cut-off sheets (11 Dec 2026)
+
+From a ₦4,500 test deal on testing.cleerpayments.com. The deal itself could not be opened from here (no access to the testing data), so each point was traced in the code.
+
+- **Lag after an action**:
+  - A delivery step re-read only the delivery page. The deal page, its timeline and the home lists waited for the server's change event, or up to a minute.
+  - This device's own change now makes every open screen about that deal re-read at once (`dealTouched`, `live_sync_provider.dart`). It is called after delivery steps, dispute steps and a release.
+  - The deal's timeline was only ever added to by live events, so a missed event left it on an old stage. It now re-reads like the deal does.
+- **Stages that had passed still showing** (deal page timeline):
+  - "Confirm item received" said "Waiting on you" at every stage, including before anything was sent and after release. It now says so only while it is the current step.
+  - The third step said "On its way" as soon as the deal was paid. Until a delivery is booked it now says who sends it.
+- **"Paid to" was blank for the buyer**:
+  - Only the seller can read their payout account, so the buyer's row had nothing to show.
+  - The server now gives both sides the bank, the name on the account and the last four digits (`agreementContext.payee`). The full number never leaves the server.
+  - When the seller has not added a bank, the row says so. The release sheet shows the same account to the buyer before they release.
+- **Photos**:
+  - Every redraw asked the server for each photo's link again, so photos flashed empty. The link is now kept for four of its five minutes, and each thumbnail asks once.
+  - A photo that fails to load shows a broken-picture mark. Tapping a photo opens it large.
+  - "Report a problem" shows the photos added, each removable, and says "2 photos added" instead of "2 photo(s) added".
+- **Sheets with a cut-off button**:
+  - The shared sheet is never taller than three quarters of the screen. Sixteen sheets had content that did not scroll, so on a short phone their last button could fall off: release money, rate, report a shop, remove a bank, decline, the limit notice, close account, sign in and others.
+  - They now scroll inside the sheet (`CustomBottomSheet.scrollable`).
+

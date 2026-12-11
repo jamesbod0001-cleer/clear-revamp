@@ -68,8 +68,8 @@ Future<Set<String>> _visibleSteps(WidgetTester tester) async {
 
 /// Steps that must have a button wherever the server allows them, so a step can't silently disappear from the app.
 const _mustShow = {
-  'SELLER': {'confirmCode', 'markPickedUp', 'callRider', 'cancel', 'reportIssue'},
-  'BUYER': {'notArrived', 'busArrived', 'reportIssue', 'meetupCheckin', 'meetupLate', 'cancel'},
+  'SELLER': {'confirmCode', 'markPickedUp', 'callRider', 'cancel', 'reportIssue', 'practiceStep'},
+  'BUYER': {'notArrived', 'busArrived', 'reportIssue', 'meetupCheckin', 'meetupLate', 'cancel', 'practiceStep'},
 };
 
 void main() {

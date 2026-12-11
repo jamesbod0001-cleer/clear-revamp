@@ -386,7 +386,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 Gap(Dimens.spacing.sp28),
                                 Expanded(
                                   child: Text(
-                                    agreement.payoutDestination == null ? '—' : '${agreement.payoutDestination?.bankName} - ${agreement.payoutDestination?.accountName}',
+                                    paidToLine(agreement, isSeller: (agreement.recipientId ?? agreement.recipient?.id) == user?.id),
                                     style: context.typo.bodyMedium.copyWith(
                                       fontWeight: AppFontWeights.regular,
                                     ),
@@ -397,7 +397,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 ),
                               ],
                             ),
-                            if (agreement.payoutDestination != null)
+                            if (agreement.payoutDestination != null || agreement.payeeLast4 != null)
                             Row(
                               mainAxisAlignment: .spaceBetween,
                               children: [
@@ -411,16 +411,7 @@ class AgreementDetailsScreen extends ConsumerWidget {
                                 Gap(Dimens.spacing.sp28),
                                 Expanded(
                                   child: Text(
-                                    (agreement.senderId ?? agreement.sender?.id) == user?.id
-                                        ? agreement
-                                                  .payoutDestination
-                                                  ?.accountNumber
-                                                  .maskAccountNumber ??
-                                              ''
-                                        : agreement
-                                                  .payoutDestination
-                                                  ?.accountNumber ??
-                                              '',
+                                    paidToNumber(agreement, isSeller: (agreement.recipientId ?? agreement.recipient?.id) == user?.id),
                                     style: context.typo.bodyMedium.copyWith(
                                       fontWeight: AppFontWeights.regular,
                                     ),
@@ -1111,14 +1102,34 @@ class _ProtoTimeline extends StatelessWidget {
     final steps = <(String, String, int)>[
       (reached >= 2 ? tr.tlAccepted : tr.tlAcceptWaiting(other), at(['AWAITING_FUNDING', 'FUNDED']) ?? '', 2),
       (reached >= 3 ? tr.tlFunded : tr.tlFundWaiting, reached >= 3 ? [amount, at(['FUNDED'])].whereType<String>().join(' · ') : '', 3),
-      (goods ? (meetup ? tr.tlMeetHandOver : tr.tlOnTheWay) : tr.tlWorkInProgress, at(['IN_PROGRESS', 'READY_FOR_RELEASE']) ?? '', 5),
-      (goods ? tr.tlConfirmItem : tr.tlApproveWork, isBuyer ? tr.tlWaitingOnYou : tr.tlWaitingOn(other), 6),
+      // "On its way" only once something has been sent: until a delivery is booked the step says who sends it.
+      (
+        !goods
+            ? tr.tlWorkInProgress
+            : meetup
+                ? tr.tlMeetHandOver
+                : reached < 5 && !agreement.shipmentBooked
+                    ? (isBuyer ? tr.tlSellerSends(other) : tr.tlYouSend)
+                    : tr.tlOnTheWay,
+        at(['IN_PROGRESS', 'READY_FOR_RELEASE']) ?? '',
+        5,
+      ),
+      // "Waiting on …" is filled in below, only while this is the step happening now.
+      (goods ? tr.tlConfirmItem : tr.tlApproveWork, '', 6),
       (seller == null ? tr.tlReleasedToYou : tr.tlReleasedTo(seller), at(['RELEASED']) ?? tr.tlToVerifiedBank, 7),
     ];
     final current = steps.indexWhere((s) => reached < s.$3);
+    // The confirm step said "Waiting on you" at every stage: before the item had even been sent, and still after the
+    // money was released. It now says who it waits on only while it is the current step, and when it was done after.
+    String confirmMeta(int state) => switch (state) {
+          1 => isBuyer ? tr.tlWaitingOnYou : tr.tlWaitingOn(other),
+          0 => at(['PROCESSING_RELEASE', 'RELEASED']) ?? '',
+          _ => '',
+        };
+    // state: 0 done, 1 current, 2 later, 3 bad
+    int stateOf(int i) => current == -1 || i < current ? 0 : (i == current && !closed && st != AgreementStatus.disputed ? 1 : 2);
     final rows = <(String, String, int)>[
-      // state: 0 done, 1 current, 2 later, 3 bad
-      for (final (i, s) in steps.indexed) (s.$1, s.$2, current == -1 || i < current ? 0 : (i == current && !closed && st != AgreementStatus.disputed ? 1 : 2)),
+      for (final (i, s) in steps.indexed) (s.$1, i == 3 ? confirmMeta(stateOf(i)) : s.$2, stateOf(i)),
     ];
     if (st == AgreementStatus.disputed) rows.insert(current < 0 ? rows.length : current, (tr.tlIssue, tr.tlIssueSub, 3));
     if (closed) rows.insert(current < 0 ? rows.length : current, (tr.tlCancelled, at(['CANCELLED', 'REJECTED']) ?? '', 3));
@@ -1237,4 +1248,21 @@ class _LinkActionRunnerState extends ConsumerState<_LinkActionRunner> {
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// "Paid to" on the deal: the bank and the name on the account, for both sides. The seller reads their own payout
+/// account; the buyer gets the same two facts from the server. When the seller has not added a bank yet, the line
+/// says so instead of staying blank.
+String paidToLine(Agreement a, {required bool isSeller}) {
+  final bank = a.payoutDestination?.bankName ?? a.payeeBankName, name = a.payoutDestination?.accountName ?? a.payeeAccountName;
+  if ((bank ?? '').isEmpty && (name ?? '').isEmpty) return isSeller ? tr.detailsPaidToAddBank : tr.detailsPaidToNotYet;
+  return [if ((bank ?? '').isNotEmpty) bank!, if ((name ?? '').isNotEmpty) name!].join(' · ');
+}
+
+/// The account number as each side may see it: the seller their own number, the buyer only its last four digits.
+String paidToNumber(Agreement a, {required bool isSeller}) {
+  final full = a.payoutDestination?.accountNumber;
+  if (isSeller && full != null) return full;
+  final last4 = a.payeeLast4 ?? (full != null && full.length >= 4 ? full.substring(full.length - 4) : null);
+  return last4 == null ? '' : '••••$last4';
 }

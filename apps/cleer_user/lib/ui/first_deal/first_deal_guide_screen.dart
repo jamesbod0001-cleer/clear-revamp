@@ -294,6 +294,7 @@ Future<void> _showChecks(BuildContext context, Agreement a, {required bool physi
   final (checks, _) = inspectionChecks(inspectionKind(category: a.category, itemName: a.description.split(',').first, perishable: false));
   return CustomBottomSheet.show<void>(
     context: context,
+    scrollable: true,
     child: Builder(
       builder: (context) => Column(
         key: const Key('guide-checks'),

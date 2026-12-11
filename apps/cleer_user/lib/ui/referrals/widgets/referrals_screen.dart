@@ -252,6 +252,7 @@ class ReferralsScreen extends HookConsumerWidget {
 
   void _howItWorks(BuildContext context) => CustomBottomSheet.show(
     context: context,
+    scrollable: true,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

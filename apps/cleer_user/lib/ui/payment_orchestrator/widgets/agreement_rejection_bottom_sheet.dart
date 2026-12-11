@@ -26,6 +26,7 @@ class AgreementRejectionBottomSheet extends ConsumerWidget {
     required VoidCallback onConfirm,
   }) => CustomBottomSheet.show<void>(
     context: context,
+    scrollable: true,
     isDismissible: true,
     child: AgreementRejectionBottomSheet(
       onConfirm: onConfirm,

@@ -255,7 +255,7 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                     child: TextButton.icon(
                       key: const Key('store-report-page'),
                       style: TextButton.styleFrom(foregroundColor: AppColors.grey600),
-                      onPressed: () => CustomBottomSheet.show(context: context, child: ReportShopSheet(handle: handle)),
+                      onPressed: () => CustomBottomSheet.show(context: context, scrollable: true, child: ReportShopSheet(handle: handle)),
                       icon: const PhosphorIcon(PhosphorIconsBold.flag, size: 16),
                       label: Text(tr.storeReportPage),
                     ),

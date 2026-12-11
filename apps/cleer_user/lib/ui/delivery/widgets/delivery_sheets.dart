@@ -85,27 +85,102 @@ Future<List<String>?> pickAndUploadPhotos(BuildContext context, WidgetRef ref, {
   return keys;
 }
 
-class ProofThumbs extends ConsumerWidget {
-  const ProofThumbs({super.key, required this.keys});
+/// Proof photos as a row of thumbnails. Tap one to see it full size. [onRemove] adds a small "remove" corner, for
+/// photos just added and not sent yet.
+class ProofThumbs extends StatelessWidget {
+  const ProofThumbs({super.key, required this.keys, this.onRemove, this.opens = true});
   final List<String> keys;
+  final void Function(String key)? onRemove;
+
+  /// Whether a tap opens the photo large. Off where the picture sits inside something that is itself a button.
+  final bool opens;
   @override
-  Widget build(BuildContext context, WidgetRef ref) => SizedBox(
+  Widget build(BuildContext context) => SizedBox(
         height: 64,
-        child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: keys.length, separatorBuilder: (_, __) => const Gap(6), itemBuilder: (_, i) {
-          final k = keys[i];
-          final isVideo = RegExp(r'\.(mp4|mov|m4v)$').hasMatch(k);
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(width: 64, height: 64, child: isVideo
-                ? ColoredBox(color: context.color.grayComponent, child: const Icon(Icons.play_circle_outline))
-                : FutureBuilder<Uri?>(
-                    future: k.startsWith('http') ? Future.value(Uri.parse(k)) : ref.read(storageUseCaseProvider.notifier).getUrl(k).then((r) => r.getOrNull()),
-                    builder: (_, s) => s.data == null ? ColoredBox(color: context.color.grayComponent) : Image.network(s.data.toString(), fit: BoxFit.cover),
-                  )),
-          );
-        }),
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: keys.length,
+          separatorBuilder: (_, __) => const Gap(6),
+          // Keyed by the file, so a redraw of the screen keeps each photo instead of loading it again.
+          itemBuilder: (_, i) => _ProofThumb(key: ValueKey('proof:${keys[i]}'), fileKey: keys[i], opens: opens, onRemove: onRemove == null ? null : () => onRemove!(keys[i])),
+        ),
       );
 }
+
+class _ProofThumb extends HookConsumerWidget {
+  const _ProofThumb({super.key, required this.fileKey, this.onRemove, this.opens = true});
+  final bool opens;
+  final String fileKey;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isVideo = RegExp(r'\.(mp4|mov|m4v)$').hasMatch(fileKey);
+    // Asked for once per photo, not on every redraw of the screen.
+    final url = useFuture(useMemoized(
+      () => isVideo
+          ? Future<Uri?>.value(null)
+          : fileKey.startsWith('http')
+              ? Future<Uri?>.value(Uri.parse(fileKey))
+              : ref.read(storageUseCaseProvider.notifier).getUrl(fileKey).then<Uri?>((r) => r.getOrNull()).catchError((_) => null),
+      [fileKey],
+    ));
+    final failed = !isVideo && url.connectionState == ConnectionState.done && url.data == null;
+    Widget broken() => ColoredBox(color: context.color.grayComponent, child: const Center(child: PhosphorIcon(PhosphorIconsRegular.imageBroken, size: 20, color: AppColors.grey600)));
+    final picture = isVideo
+        ? ColoredBox(color: context.color.grayComponent, child: const Icon(Icons.play_circle_outline))
+        : failed
+            ? broken()
+            : url.data == null
+                ? ColoredBox(color: context.color.grayComponent)
+                : Image.network(url.data.toString(), fit: BoxFit.cover, errorBuilder: (_, __, ___) => broken());
+    return SizedBox(
+      width: 64,
+      height: 64,
+      child: Stack(fit: StackFit.expand, children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: opens && url.data != null
+              ? GestureDetector(onTap: () => showProofPhoto(context, url.data!), child: picture)
+              : picture,
+        ),
+        if (onRemove != null)
+          Positioned(
+            top: 2,
+            right: 2,
+            child: Semantics(
+              button: true,
+              label: tr.proofRemovePhoto,
+              child: GestureDetector(
+                key: ValueKey('proof-remove:$fileKey'),
+                onTap: onRemove,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                  child: const Center(child: PhosphorIcon(PhosphorIconsBold.x, size: 12, color: Colors.white)),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// One proof photo, large, over the screen. Tap anywhere or the cross to close.
+Future<void> showProofPhoto(BuildContext context, Uri url) => showDialog<void>(
+      context: context,
+      builder: (c) => Dialog(
+        key: const ValueKey('proofPhotoLarge'),
+        insetPadding: const EdgeInsets.all(16),
+        backgroundColor: Colors.black,
+        child: Stack(children: [
+          InteractiveViewer(child: Center(child: Image.network(url.toString(), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Padding(padding: EdgeInsets.all(40), child: PhosphorIcon(PhosphorIconsRegular.imageBroken, size: 32, color: Colors.white70))))),
+          Positioned(top: 4, right: 4, child: IconButton(onPressed: () => Navigator.pop(c), icon: const PhosphorIcon(PhosphorIconsBold.x, color: Colors.white), tooltip: tr.close)),
+        ]),
+      ),
+    );
 
 class EnterHandoverCodeSheet extends HookWidget {
   const EnterHandoverCodeSheet({super.key, required this.onSubmit});
@@ -115,7 +190,7 @@ class EnterHandoverCodeSheet extends HookWidget {
     final c = useTextEditingController();
     final busy = useState(false);
     useListenable(c);
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(tr.buyerSHandoverCode, style: context.typo.titleLarge),
       const Gap(6),
       Text(tr.askTheBuyerForThe6, style: context.typo.bodySmall),
@@ -127,7 +202,7 @@ class EnterHandoverCodeSheet extends HookWidget {
         child: Text(tr.confirmDelivery),
       )),
       const Gap(12),
-    ]);
+    ]));
   }
 }
 
@@ -142,7 +217,7 @@ class BuyerConfirmSheet extends HookConsumerWidget {
     final checked = useState(false);
     final keys = useState<List<String>>([]);
     final busy = useState(false);
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(tr.releaseFundsToTheSeller, style: context.typo.titleLarge),
       const Gap(6),
       if (warning != null) KitBanner(key: const ValueKey('earlyReleaseWarning'), text: warning!, tone: KitTone.warn) else Text(tr.thisCanTBeUndoneOnly, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
@@ -150,38 +225,69 @@ class BuyerConfirmSheet extends HookConsumerWidget {
       CheckboxListTile(contentPadding: EdgeInsets.zero, value: checked.value, onChanged: (v) => checked.value = v ?? false, controlAffinity: ListTileControlAffinity.leading, title: Text(tr.iVeCheckedTheItemAnd)),
       Align(
         alignment: Alignment.centerLeft,
-        child: TextButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'received'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined, size: 18), label: Text(keys.value.isEmpty ? tr.addAPhotoOptional : tr.photoSAdded('${keys.value.length}'))),
+        child: TextButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'received'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined, size: 18), label: Text(keys.value.isEmpty ? tr.addAPhotoOptional : tr.proofPhotosAdded(keys.value.length))),
       ),
       const Gap(8),
       KitPrimaryButton(key: const ValueKey('releaseMoney'), label: tr.yesReleaseFunds, busy: busy.value, onPressed: checked.value && !busy.value ? () async { busy.value = true; await onConfirm(keys.value); if (context.mounted) Navigator.pop(context); } : null),
       const Gap(12),
-    ]);
+    ]));
   }
 }
 
+/// The reasons offered in "Report a problem", for the person reporting and the stage the delivery is at. A seller whose
+/// parcel has not been collected yet reports the courier, not the item; a buyer reports what arrived (or didn't).
+List<String> deliveryIssueReasons({required bool isSeller, required Shipment? s}) {
+  if (!isSeller) return [tr.notDelivered, tr.wrongItem, tr.notAsDescribed, tr.damaged, tr.missingParts, tr.packageTampered, tr.issueReasonOther];
+  final waiting = s == null || s.status == ShipmentStatus.created || s.status == ShipmentStatus.booked;
+  return waiting
+      ? [tr.issueCourierDidntCome, tr.issueCourierRefused, tr.issueWrongPickupDetails, tr.issueReasonOther]
+      : [tr.issueParcelStuck, tr.issueDamagedOnWay, tr.issueBuyerUnreachable, tr.issueReasonOther];
+}
+
 class ReportDeliveryIssueSheet extends HookConsumerWidget {
-  ReportDeliveryIssueSheet({super.key, required this.onSubmit});
+  const ReportDeliveryIssueSheet({super.key, required this.onSubmit, required this.reasons});
   final Future<void> Function(String note, List<String> keys) onSubmit;
+  final List<String> reasons;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reason = useState<String?>(null);
     final note = useTextEditingController();
     final keys = useState<List<String>>([]);
     final busy = useState(false);
-    final reasons = [tr.notDelivered, tr.wrongItem, tr.notAsDescribed, tr.damaged, tr.missingParts, tr.packageTampered, tr.issueReasonOther];
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(tr.reportAProblem, style: context.typo.titleLarge),
-      const Gap(6),
-      Text(tr.fundsStayInEscrowAndAuto, style: context.typo.bodySmall),
+    // The send button stays in view: the choices scroll above it on a short screen or with the keyboard open.
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Flexible(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr.reportAProblem, style: context.typo.titleLarge),
+            const Gap(6),
+            Text(tr.fundsStayInEscrowAndAuto, style: context.typo.bodySmall),
+            const Gap(12),
+            Wrap(spacing: 8, runSpacing: 8, children: [for (final r in reasons) ChoiceChip(label: Text(r), selected: reason.value == r, onSelected: (_) => reason.value = r)]),
+            const Gap(12),
+            TextField(controller: note, maxLines: 3, decoration: InputDecoration(hintText: tr.whatHappened)),
+            const Gap(8),
+            // The photos already added, so the person can see what they are sending and take one out.
+            if (keys.value.isNotEmpty) ...[
+              ProofThumbs(key: const ValueKey('issuePhotos'), keys: keys.value, onRemove: (k) => keys.value = [for (final x in keys.value) if (x != k) x]),
+              const Gap(8),
+            ],
+            OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'issue'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(keys.value.isEmpty ? tr.addPhotos : tr.proofPhotosAdded(keys.value.length))),
+          ]),
+        ),
+      ),
       const Gap(12),
-      Wrap(spacing: 8, runSpacing: 8, children: [for (final r in reasons) ChoiceChip(label: Text(r), selected: reason.value == r, onSelected: (_) => reason.value = r)]),
+      if (reason.value == null) ...[
+        Text(tr.issuePickReason, key: const ValueKey('issuePickReason'), style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
+        const Gap(6),
+      ],
+      KitPrimaryButton(
+        key: const ValueKey('sendReport'),
+        label: tr.issueSendReport,
+        busy: busy.value,
+        onPressed: reason.value != null && !busy.value ? () async { busy.value = true; await onSubmit('${reason.value}${note.text.isNotEmpty ? ': ${note.text}' : ''}', keys.value); if (context.mounted) Navigator.pop(context); } : null,
+      ),
       const Gap(12),
-      TextField(controller: note, maxLines: 3, decoration: InputDecoration(hintText: tr.whatHappened)),
-      const Gap(8),
-      OutlinedButton.icon(onPressed: () async { final k = await pickAndUploadPhotos(context, ref, scope: 'issue'); if (k != null) keys.value = [...keys.value, ...k]; }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(keys.value.isEmpty ? tr.addPhotos : tr.photoSAdded('${keys.value.length}'))),
-      Gap(12),
-      SizedBox(width: double.infinity, child: FilledButton(onPressed: reason.value != null && !busy.value ? () async { busy.value = true; await onSubmit('${reason.value}${note.text.isNotEmpty ? ': ${note.text}' : ''}', keys.value); if (context.mounted) Navigator.pop(context); } : null, child: Text(tr.report))),
-      Gap(12),
     ]);
   }
 }

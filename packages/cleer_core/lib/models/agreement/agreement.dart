@@ -74,6 +74,12 @@ abstract class Agreement with _$Agreement {
     @Default(false) bool payoutNameHold,
     /// The seller's payout is held because the deal's payout account was removed. They can pick another account.
     @Default(false) bool payoutAccountMissing,
+    /// Where the money will be paid, as both sides may see it: the bank, the name on the account and its last four
+    /// digits (server: agreementContext). Null while the seller has not added a bank. Only the seller can read
+    /// [payoutDestination] itself, so the buyer's screens use these.
+    String? payeeBankName,
+    String? payeeAccountName,
+    String? payeeLast4,
     /// What was chosen, for the buyer's review: kind, courier, service, etaHours, enteredBySeller, fee. No addresses.
     Map<String, dynamic>? deliveryChoiceSummary,
     /// A seller's deposit order or job in stages: the dated terms both sides agreed (config/order_terms.dart).

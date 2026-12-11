@@ -290,7 +290,6 @@
   "riderWhatsAppMessage": "Cleer delivery {ref}. Open this link to update the delivery and share your location: {link}",
   "riderLinkSentAlso": "We don text the rider this link. Send am for WhatsApp too. E go work for 7 days.",
   "riderWhatsAppSent": "We don send the rider this link for WhatsApp and by SMS. E go work for 7 days.",
-  "practiceCourierBuyer": "Practice courier: no live tracking.",
   "trackWaybillCarrier": "Waybill {waybill} · {name}",
   "trackCourierDeliveredTitle": "The courier don deliver am",
   "trackCourierDeliveredBuyer": "Check the item now. Confirm am for Cleer, or report problem before the check time finish.",

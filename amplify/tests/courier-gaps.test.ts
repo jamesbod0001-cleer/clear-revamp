@@ -109,3 +109,25 @@ test('a seller who sends it with their own courier gets the courier fee the buye
   assert.ok(db.rows('Activity').some((x: any) => x.userId === 'seller' && x.heading === 'Delivery fee is yours'));
   assert.deepEqual(db.rows('DeliveryEvent').find((e: any) => e.type === 'BOOKED')!.mediaKeys, ['deliveries/seller-storage/slip.jpg']);
 });
+
+test('testing: either side moves the practice courier one step at a time to delivered; no real courier has the step', async () => {
+  db.seed('Shipment', { id: 's3', agreementId: 'a', method: 'COURIER', provider: 'mock', providerRef: `MOCK${Date.now()}`, status: 'BOOKED', createdAt: new Date().toISOString(), participants: ['buyer', 'seller'] });
+  db.seed('Agreement', { ...deal(), status: 'IN_PROGRESS', activeShipmentId: 's3' });
+  assert.ok((await call('get')).actions.includes('practiceStep'));
+  assert.equal((await call('practiceStep')).status, 'PICKED_UP');
+  assert.equal((await call('practiceStep', {}, 'buyer')).status, 'IN_TRANSIT');
+  assert.equal((await call('practiceStep')).status, 'OUT_FOR_DELIVERY');
+  assert.equal((await call('practiceStep')).status, 'DELIVERED');
+  assert.equal(db.table('Shipment').get('s3')!.status, 'DELIVERED');
+  // Delivered starts the buyer's check time, exactly as the timed steps do; there is no step after it.
+  assert.equal(deal().status, 'READY_FOR_RELEASE');
+  assert.ok(!(await call('get')).actions.includes('practiceStep'));
+  await assert.rejects(call('practiceStep'), /NOT_ALLOWED|WRONG_STATUS|INVALID/);
+  assert.deepEqual(db.rows('DeliveryEvent').filter((e: any) => e.shipmentId === 's3').map((e: any) => e.type), ['PICKED_UP', 'LOCATION', 'OUT_FOR_DELIVERY', 'DELIVERED']);
+
+  // A courier booked for real never offers it.
+  db.seed('Shipment', { id: 's4', agreementId: 'a', method: 'COURIER', provider: 'fez', providerRef: 'FZ1', status: 'BOOKED', createdAt: new Date().toISOString(), participants: ['buyer', 'seller'] });
+  db.seed('Agreement', { ...deal(), status: 'IN_PROGRESS', activeShipmentId: 's4' });
+  assert.ok(!(await call('get')).actions.includes('practiceStep'));
+  await assert.rejects(call('practiceStep'));
+});

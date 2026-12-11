@@ -36,7 +36,8 @@ import { checkHandoverCode, currentHandoverCode, handoverExpiry, setHandoverCode
 import { moveAgreement } from '../shared/agreement-state';
 import { updateAgreementIf } from '../shared/conditional-update';
 import { startInspection } from '../shared/inspection';
-import { enabledCouriers, courierByName } from '../shared/providers/courier-provider';
+import { enabledCouriers, courierByName, nextPracticeStep } from '../shared/providers/courier-provider';
+import { applyCourierStatus } from '../shared/courier-status';
 import { routeQuotes, deliveryClassOf, parseSort, unknownCapFrom, deliveryMarkupFrom } from '../shared/courier-router';
 import { toKobo, fromKobo } from '../shared/money';
 import { getMessaging } from '../shared/providers/messaging-provider';
@@ -765,6 +766,20 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
     await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'MEDIUM', status: 'OPEN', agreementId: c.agreement.id, userId: c.sub, summary: `Meetup called off by the ${fromSeller ? 'seller' : 'buyer'} (felt unsafe)`,
       suggestedAction: 'Call the person who left to check they are safe, then help both agree another way to deliver.', createdAt: new Date().toISOString() } as any).catch(() => undefined);
     return { ok: true };
+  },
+  /**
+   * Testing only: move the practice courier one step now (collected, on the way, out for delivery, delivered), through
+   * the same path a real courier's update takes, so the alerts and the buyer's check time behave as they will live.
+   */
+  async practiceStep(c) {
+    const s = needShipment(c);
+    if (process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod') fail('NOT_ALLOWED', 'The test courier is not available here.');
+    const next = nextPracticeStep(s.status);
+    if (!next || !s.providerRef) fail('NOT_ALLOWED', 'This test delivery has no next step.');
+    await applyCourierStatus(client, s, 'mock', { providerRef: s.providerRef, status: next!, note: 'Test step', occurredAt: new Date().toISOString() });
+    const now = (await client.models.Shipment.get({ id: s.id })).data;
+    if (now?.status !== next) fail('TRY_AGAIN', 'The test courier could not move on just now. Nothing has changed. Please try again.');
+    return { ok: true, status: next };
   },
   async askCancelCourier(c) {
     const s = needShipment(c);
