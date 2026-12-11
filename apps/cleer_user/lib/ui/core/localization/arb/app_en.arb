@@ -16241,5 +16241,6 @@
   "pdfOpening": "Opening your PDF…",
   "pdfDownloadedInstead": "Your browser didn’t open a new tab, so the PDF was downloaded instead.",
   "pushAllowInPhoneSettings": "Your phone is blocking Cleer’s alerts. Open your phone’s Settings, find Cleer under Notifications and allow them, then turn this on again.",
+  "emailVerifyOnAnotherAccount": "This email address is already on another Cleer account. Use a different email, or sign in to that account instead.",
   "noticeClose": "Close this notice"
 }

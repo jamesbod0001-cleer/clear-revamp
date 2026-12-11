@@ -43,6 +43,13 @@ export function cardFile(spec: CardSpec, key: string): string {
   return `card/${CARD_VERSION}-${spec.stage}-${amount}-${sign(key, spec.stage, amount)}.png`;
 }
 
+/** The card's full address under the media base (https://<site>/wa), or '' when there is no usable base. */
+export function cardUrl(spec: CardSpec, base: string, key: string): string {
+  const b = base.replace(/\/+$/, '');
+  if (!/^https:\/\/[^\s/]+(\/[^\s]*)?$/.test(b)) return '';
+  try { return `${b}/${cardFile(spec, key)}`; } catch { return ''; }
+}
+
 /** The stage and amount from a card's address (/wa/card/…), or null when it isn't one Cleer signed. */
 export function parseCardPath(path: string, key: string): { stage: CardStage; amount: number } | null {
   if (!key) return null;

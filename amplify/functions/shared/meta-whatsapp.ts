@@ -73,10 +73,14 @@ export async function sendMetaWhatsAppOtp(to: string, code: string,
  * Cleer in the last 24 hours (Svc-9's deal invite). Returns Meta's message id; that is acceptance, not delivery.
  */
 export async function sendMetaWhatsAppTemplate(to: string, name: string, language: string, params: string[],
-  source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch) {
+  source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch, headerImage?: string) {
   const c = metaWhatsAppConfig(source);
-  if (!/^\+[1-9]\d{7,14}$/.test(to) || !/^[a-z0-9_]{1,512}$/.test(name) || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(language) || params.length > 10) throw new Error('WHATSAPP_REPLY_INVALID');
+  if (!/^\+[1-9]\d{7,14}$/.test(to) || !/^[a-z0-9_]{1,512}$/.test(name) || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(language) || params.length > 10 ||
+    (headerImage !== undefined && !/^https:\/\/[^\s]+\.(png|jpe?g)$/i.test(headerImage))) throw new Error('WHATSAPP_REPLY_INVALID');
   const clean = params.map(p => String(p).replace(/[\n\t]+/g, ' ').replace(/ {4,}/g, '   ').slice(0, 300));
   return sendMetaMessage(c, { messaging_product: 'whatsapp', recipient_type: 'individual', to: to.slice(1), type: 'template',
-    template: { name, language: { code: language }, components: [{ type: 'body', parameters: clean.map(text => ({ type: 'text', text })) }] } }, request);
+    template: { name, language: { code: language }, components: [
+      // A template approved with a picture header (the deal card) takes the picture with each message.
+      ...(headerImage ? [{ type: 'header', parameters: [{ type: 'image', image: { link: headerImage } }] }] : []),
+      { type: 'body', parameters: clean.map(text => ({ type: 'text', text })) }] } }, request);
 }

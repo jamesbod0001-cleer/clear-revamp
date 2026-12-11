@@ -54,6 +54,19 @@ STAGES = {
     'released': dict(label='PAYMENT RELEASED', lines=['Deal complete'],
                      sub='The payment is on its way to the seller. Thanks for using Cleer.',
                      pill='Released to the seller', step=3, badge='Protected by Cleer'),
+    # The other side's cards (deal alerts and the invite): a deal someone sent you, paid for you, on its way, paid out.
+    'received': dict(label='NEW DEAL', lines=['You have a new deal'],
+                     sub='Open it to check the details. Cleer keeps the money safe until delivery.',
+                     pill='Waiting for you', step=0, badge='Protected by Cleer'),
+    'funded': dict(label='PAYMENT SECURED', lines=['The buyer has paid'],
+                   sub='It’s held safely. Send the item now, and you’re paid when they confirm.',
+                   pill='Held safely', step=1, badge='Protected by Cleer'),
+    'onway': dict(label='ON ITS WAY', lines=['Your item is', 'on its way'],
+                  sub='Check it when it arrives, then confirm delivery.',
+                  pill='On its way', step=1, badge='Protected by Cleer'),
+    'earned': dict(label='PAYMENT RELEASED', lines=['You’ve been paid'],
+                   sub='The buyer confirmed delivery. Your payment is on its way to your bank.',
+                   pill='Released to you', step=3, badge='Protected by Cleer'),
 }
 STEPS = ['Created', 'Paid', 'Delivered', 'Released']
 

@@ -449,6 +449,10 @@ overviewAggregate.grantReadData(backend.publicLookup.resources.lambda);
 // Buyers checking courier prices before paying are rate limited through the same table.
 aiBudget.grantReadWriteData(backend.deliveryAction.resources.lambda);
 (backend.deliveryAction.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
+// Bank name checks when a seller adds a payout account are rate limited through the same table. Without it the
+// check fails outright (RATE_LIMIT_UNAVAILABLE) and nobody can add a bank account.
+aiBudget.grantReadWriteData(backend.clientWrite.resources.lambda);
+(backend.clientWrite.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);
 // Perk limits (same-person deals toward levels, monthly cashback allowance) are counted in the shared rate table.
 aiBudget.grantReadWriteData(backend.logAgreementStatus.resources.lambda);
 (backend.logAgreementStatus.resources.lambda as LambdaFn).addEnvironment('AI_BUDGET_TABLE', aiBudget.tableName);

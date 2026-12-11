@@ -2,6 +2,7 @@ import type { WhatsAppInteractive } from '../termii-whatsapp';
 import { knownBankName } from '../banks';
 import { RULES } from '../rules';
 import { ACTION_TITLES, naira, type DealAction } from './deals';
+import type { CardSpec, CardStage } from '../wa-card';
 
 /**
  * WA-Chat-Seller and WA-Chat-Pay: the deal alerts a buyer or seller gets in WhatsApp while the chat is open, with the
@@ -40,6 +41,17 @@ const ACTIONS: Record<DealAlertKind, DealAction[]> = {
   buyerPaid: ['track', 'problem'],
   onItsWay: ['track'],
   delivered: ['release', 'problem'],
+};
+
+/** Each alert's card (shared/wa-card.ts): its step on the tracker, in the "Deal created" design. */
+export const ALERT_CARDS: Record<DealAlertKind, CardStage> = {
+  newDeal: 'received',
+  paid: 'funded',
+  released: 'earned',
+  payoutSent: 'earned',
+  buyerPaid: 'paid',
+  onItsWay: 'onway',
+  delivered: 'release',
 };
 
 const FOOTER = RULES.whatsapp.footer;
@@ -108,3 +120,22 @@ export function dealAlertCard(activity: Activity, ctx: AlertContext = {}): Whats
   return { kind: 'buttons', ...(kind === 'newDeal' && code ? { header: `Deal ${code}` } : {}), body, footer: FOOTER, options };
 }
 export const sellerAlertCard = (activity: Activity, ctx: AlertContext = {}) => dealAlertCard(activity, ctx);
+
+const REPLY_WORDS: Record<string, string> = { accept: 'to accept the deal', decline: 'to decline it', track: 'to track delivery',
+  problem: 'to report a problem', release: 'to confirm and release', receipt: 'for the receipt' };
+
+/**
+ * The same alert on its card: the picture with the alert's words as its caption. A WhatsApp message can't carry a
+ * picture and buttons together, so the buttons become numbered replies (`options`, for the chat's session, so a typed
+ * 1 or 2 does what the button would).
+ */
+export function dealAlertPicture(activity: Activity, ctx: AlertContext = {}): { card: CardSpec; caption: string; options: string[] } | null {
+  const message = dealAlertCard(activity, ctx);
+  const kind = dealAlertKind(activity, ctx);
+  if (!message || message.kind !== 'buttons' || !kind) return null;
+  const choices = message.options.map((o, i) => `*${i + 1}* ${REPLY_WORDS[o.id.split(':')[1] ?? ''] ?? 'for the menu'}`);
+  const reply = choices.length === 1 ? `Reply ${choices[0]}.` : `Reply ${choices.slice(0, -1).join(', ')} or ${choices.at(-1)}.`;
+  const body = message.body.replace(' Tap *Report a problem*.', '');
+  const amount = ctx.deal && Number(ctx.deal.amount) > 0 ? Number(ctx.deal.amount) : undefined;
+  return { card: { stage: ALERT_CARDS[kind], amount }, caption: `${body}\n\n${reply}`, options: message.options.map(o => o.id) };
+}
