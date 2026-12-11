@@ -207,7 +207,8 @@ test('a greeting while a team member is chatting stays with them; while waiting 
   h.thread.status = 'WAITING_HUMAN'; h.thread.assistantHandoffAt = new Date(now - 60_000).toISOString();
   assert.equal(await h.say('hey'), 'staff');
   assert.equal(h.sent.length, 1, '"Hi" is never met with silence');
-  assert.match(h.sent[0].text, /team member will reply here soon/); assert.match(h.sent[0].text, /Reply \*MENU\*/);
+  assert.match(h.sent[0].text, /team member will reply here soon/); assert.match(h.sent[0].text, /reply \*MENU\*/);
+  assert.deepEqual(h.sent[0].interactive.options, [{ id: 'wa_menu', title: 'Main menu' }], 'the menu is one tap away');
   assert.equal(h.states.length, 0, 'still in the team’s queue');
   assert.equal(await h.say('my parcel is late'), 'staff');
   assert.equal(h.sent.length, 1, 'other words go to the team as before');
@@ -215,12 +216,36 @@ test('a greeting while a team member is chatting stays with them; while waiting 
   assert.deepEqual(h.states.at(-1), ['wa_t', 'AI', USER, true]);
 });
 
-test('the "team will reply" note goes at most once per window', async () => {
-  let allowed = true;
-  const h = harness({ limit: async name => name === 'waStaffNudge' ? (allowed ? (allowed = false, true) : false) : true });
+test('every greeting while waiting for the team is answered, however it is worded', async () => {
+  const h = harness();
   h.thread.status = 'WAITING_HUMAN'; h.thread.assistantHandoffAt = new Date(Date.now() - 60_000).toISOString();
-  await h.say('hi'); await h.say('hello');
-  assert.equal(h.sent.length, 1);
+  const hellos = ['hi', 'hello', 'Hi Cleer', 'Hello Cleer 👋', 'Good day o', 'hiii'];
+  for (const hello of hellos) assert.equal(await h.say(hello), 'staff', hello);
+  assert.equal(h.sent.length, hellos.length, 'no greeting is met with silence');
+  assert.equal(h.states.length, 0, 'the chat stays in the team’s queue');
+  // The button on that note opens the menu and leaves the queue.
+  assert.equal(await h.say('', 'wa_menu'), 'handled');
+  assert.deepEqual(h.sent.at(-1).interactive.options.map((o: any) => o.id), ['wa_deals', 'wa_start', 'wa_more']);
+});
+
+test('"Hi Cleer" and other ways of saying hello get the menu, or the welcome for a new number', async () => {
+  for (const hello of ['Hi Cleer', 'hello cleer', 'Hi 👋', 'Heyyy', 'Good day', 'How far', 'Hi there!', 'Cleer']) {
+    const h = harness(); h.thread.status = 'AI';
+    assert.equal(await h.say(hello), 'handled', hello);
+    assert.equal(h.sent.length, 1, hello);
+    assert.match(h.sent[0].text, /^Hi Ada, what would you like to do\?/, hello);
+    assert.deepEqual(h.sent[0].interactive.options.map((o: any) => o.id), ['wa_deals', 'wa_start', 'wa_more']);
+    const fresh = harness({}, false); fresh.thread.status = 'AI';
+    assert.equal(await fresh.say(hello), 'handled', hello);
+    assert.match(fresh.sent[0].text, /^\*Welcome to Cleer\*/, hello);
+  }
+});
+
+test('words the assistant does not know are still answered, with the menu', async () => {
+  const h = harness(); h.thread.status = 'AI';
+  assert.equal(await h.say('abeg wetin be this'), 'handled');
+  assert.match(h.sent[0].text, /didn’t understand/);
+  assert.deepEqual(h.sent.at(-1).interactive.options.map((o: any) => o.id), ['wa_deals', 'wa_start', 'wa_more']);
 });
 
 test('a team member who stopped replying no longer keeps the chat quiet', async () => {

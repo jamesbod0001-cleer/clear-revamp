@@ -104,6 +104,11 @@ abstract final class CleerRules {
   static const Duration newPayoutBankHold = Duration(hours: 24);
   static const int mutualCancelReviewAbove = 50000;
 
+  /// How often an open app re-checks that this device is still signed in (it also checks each time the app is
+  /// reopened). "Sign out" on Signed-in devices takes effect on the other device at its next check, not up to an
+  /// hour later. App-only: the server has no part in this timing.
+  static const Duration sessionRecheck = Duration(minutes: 2);
+
   /// The smallest deal one person can start with another, and the smallest price a seller can propose
   /// (rules.ts RULES.minDealAmount).
   static const int minDealAmount = 1500;

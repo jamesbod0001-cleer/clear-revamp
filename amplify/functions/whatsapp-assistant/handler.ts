@@ -30,7 +30,7 @@ import { fetchWhatsAppAudio } from '../shared/wa-media';
 import { hearVoiceNote } from '../shared/speech';
 import { inviteTemplate, inviteToDeal } from '../shared/deal-invite';
 import { discoverableByPhone } from '../shared/contact-verification';
-import { publicWebBase } from '../shared/public-web-base';
+import { cardBase, publicWebBase } from '../shared/public-web-base';
 import { cardKey } from '../shared/wa-card';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -228,7 +228,7 @@ function assistantFor() {
     pinPage: process.env.WHATSAPP_PIN_PAGE_ENABLED === 'true',
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
     // Branded cards only from this environment's own site, at <site>/wa.
-    mediaBase: publicWebBase() && process.env.WHATSAPP_MEDIA_BASE?.replace(/\/+$/, '') === `${publicWebBase()}/wa` ? `${publicWebBase()}/wa` : '',
+    mediaBase: cardBase(),
     cardKey: cardKey(),
     rider: process.env.WHATSAPP_RIDER_CHAT_ENABLED === 'true' ? riderDeps : undefined,
     // PayBtn-5: a pay code sent here gets the seller's checkout page back (open codes only).

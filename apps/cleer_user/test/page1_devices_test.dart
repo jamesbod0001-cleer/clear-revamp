@@ -132,7 +132,7 @@ void main() {
         expect(find.descendant(of: chrome, matching: find.text(part)), findsOneWidget, reason: part);
       }
       expect(
-        find.text('Don’t recognise a device? Sign it out, then change your password. A signed-out device can stay open for up to an hour. Releases always need your password.'),
+        find.text('Don’t recognise a device? Sign it out, then change your password. A signed-out device is signed out when Cleer is next opened on it, or within a few minutes if it is already open. Releases always need your password.'),
         findsOneWidget,
       );
       expect(find.text('Sign out of all other devices'), findsOneWidget);

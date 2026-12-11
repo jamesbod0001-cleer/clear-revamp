@@ -132,13 +132,13 @@ export const RULES = {
   // footer: under every button message. cards: the branded pictures under WHATSAPP_MEDIA_BASE; a card is the picture at
   // the top of its message, with the words as its caption, so it can never arrive after them. The deal steps' cards
   // (created, shared, pay, paid, release, released) carry the deal's amount and come from shared/wa-card.ts. Limits per number:
-  // botMessages per botWindowSec, connectLinksPerHour, payCodesPerHour, staffNudgeEverySec (the "a team member will reply"
-  // note when someone writes while waiting for staff). staffWaitMs: a hand-off nobody picked up, or a team member who
+  // botMessages per botWindowSec, connectLinksPerHour, payCodesPerHour. A greeting while waiting for staff is always
+  // answered ("a team member will reply", with the menu button), within botMessages. staffWaitMs: a hand-off nobody picked up, or a team member who
   // stopped replying, stops keeping the chat quiet after this long. Provider calls wait textTimeoutMs, or mediaTimeoutMs
   // for a picture (the provider fetches it first).
   whatsapp: { brand: 'Cleer', footer: 'Cleer · Payment held safely until delivery',
     cards: { welcome: 'wa-welcome.png' },
-    botMessages: 30, botWindowSec: 600, connectLinksPerHour: 3, payCodesPerHour: 20, staffNudgeEverySec: 600, staffWaitMs: 2 * H,
+    botMessages: 30, botWindowSec: 600, connectLinksPerHour: 3, payCodesPerHour: 20, staffWaitMs: 2 * H,
     textTimeoutMs: 8_000, mediaTimeoutMs: 20_000 },
   // Shop team (Biz-Staff, Staff-Invite; shared/store-staff.ts). maxStaff: people on a shop's team besides the owner.
   // ordersDays: how far back staff see the shop's orders. chatPerHour: buyer-chat messages one team member may send

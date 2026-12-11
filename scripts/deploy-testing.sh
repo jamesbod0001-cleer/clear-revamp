@@ -40,6 +40,8 @@ export OTP_DELIVERY=aws # codes go through SNS and SES only
 export PINPOINT_APP_ID=disabled # testing sends no push and shares no project
 export CHECKOUT_REDIRECT_HOSTS="testing.cleerpayments.com"
 export PUBLIC_WEB_BASE="https://testing.cleerpayments.com"
+# The Cleer pictures at the top of WhatsApp messages are served by the testing site itself (web/wa).
+export WHATSAPP_MEDIA_BASE="$PUBLIC_WEB_BASE/wa"
 unset LOCK_CLIENT_ACCESS
 # Testing has only the web app, which already opens proof files through server links, so other customers' files stay closed.
 export LOCK_PROOF_FILES=true

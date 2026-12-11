@@ -1,7 +1,7 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/notification_settings_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show runGrowth, failureText;
-import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart' show pushSupportedProvider;
+import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart' show pushPermissionAskerProvider, pushSupportedProvider;
 import 'package:cleer/ui/preview/guest_gate.dart';
 import 'package:cleer/ui/home/reminders/reminders_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
@@ -24,6 +24,11 @@ class ManageNotificationsScreen extends HookConsumerWidget {
       if (busy.value) return;
       busy.value = true;
       try {
+        // Turning push on in the phone app: the phone must allow Cleer's alerts first, or nothing would ever arrive.
+        if (channel == 'push' && enabled && pushHere && !await ref.read(pushPermissionAskerProvider)()) {
+          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.pushAllowInPhoneSettings)));
+          return;
+        }
         await runGrowth(ref.read(growthRepositoryProvider), channel == 'shops' ? 'shopRemindersSet' : 'notificationSet', {if (channel != 'shops') 'channel': channel, 'enabled': enabled});
         ref.invalidate(notificationSettingsProvider);
         await ref.read(notificationSettingsProvider.future);

@@ -1,4 +1,5 @@
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/domain/services/session_guard.dart';
 import 'package:cleer/domain/use_cases/push/push_notification_use_case.dart';
 import 'package:cleer/routing/router.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -23,6 +24,8 @@ class MainApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Initialise the push notification use case
     ref.watch(pushNotificationUseCaseProvider);
+    // Signs this device out promptly when its sign-in was ended from another device.
+    ref.watch(sessionGuardProvider);
 
     final locale = ref.watch(appLanguageProvider);
     final reading = ref.watch(readingSettingsProvider);
