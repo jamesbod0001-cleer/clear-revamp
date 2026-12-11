@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cleer_admin/l10n/tr.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:amplify_api/amplify_api.dart';
@@ -19,7 +21,37 @@ Future<void> main() async {
   final outputs = await rootBundle.loadString('amplify_outputs.json');
   await Amplify.addPlugins([AmplifyAuthCognito(), AmplifyAPI(), AmplifyStorageS3()]);
   await Amplify.configure(outputs);
-  runApp(const ProviderScope(child: CleerAdminApp()));
+  runApp(const StaffSessionScope(child: CleerAdminApp()));
+}
+
+/// Everything the console remembers (who is signed in, their role, loaded pages) belongs to one staff sign-in.
+/// When that sign-in ends, all of it is thrown away, so the next person on this browser never sees the last person's name, role or data.
+class StaffSessionScope extends StatefulWidget {
+  const StaffSessionScope({super.key, required this.child, this.authEvents});
+  final Widget child;
+  /// Sign-in events; tests pass their own.
+  final Stream<AuthHubEvent>? authEvents;
+  @override
+  State<StaffSessionScope> createState() => _StaffSessionScopeState();
+}
+
+class _StaffSessionScopeState extends State<StaffSessionScope> {
+  static const _ended = {AuthHubEventType.signedOut, AuthHubEventType.sessionExpired, AuthHubEventType.userDeleted};
+  StreamSubscription<AuthHubEvent>? _sub;
+  int _signIn = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    void onEvent(AuthHubEvent e) { if (_ended.contains(e.type) && mounted) setState(() => _signIn++); }
+    _sub = widget.authEvents?.listen(onEvent) ?? Amplify.Hub.listen(HubChannel.Auth, onEvent);
+  }
+
+  @override
+  void dispose() { _sub?.cancel(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => ProviderScope(key: ValueKey(_signIn), child: widget.child);
 }
 
 class CleerAdminApp extends ConsumerWidget {
