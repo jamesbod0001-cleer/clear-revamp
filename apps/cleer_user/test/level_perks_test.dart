@@ -12,13 +12,15 @@ void main() {
     expect(CleerRules.inspectionStandard.inHours, 24);
     expect(CleerRules.inspectionGold.inHours, 12);
     expect(of(CleerLevel.silver).perks, containsAll(['24h auto-release', '10% of your fee back']));
-    expect(of(CleerLevel.gold).perks, ['12h auto-release', '25% of your fee back']);
-    expect(of(CleerLevel.platinum).perks, of(CleerLevel.gold).perks);
+    expect(of(CleerLevel.gold).perks, ['12h auto-release', '25% of your fee back', 'Priority support', 'Gold badge on your shop']);
+    expect(of(CleerLevel.platinum).perks, ['12h auto-release', '25% of your fee back', 'Priority support', 'Platinum badge on your shop']);
+    // Silver has no priority support: the staff queue only puts Gold and Platinum first.
+    expect(of(CleerLevel.silver).perks, isNot(contains('Priority support')));
   });
 
   test('no level promises a perk that is not built', () {
     final all = levelSpecs.expand((s) => s.perks).join(' | ').toLowerCase();
-    for (final notBuilt in ['lowest fees', 'account manager', 'same-day', 'featured', 'priority support']) {
+    for (final notBuilt in ['lowest fees', 'account manager', 'same-day', 'featured']) {
       expect(all.contains(notBuilt), isFalse, reason: notBuilt);
     }
   });
