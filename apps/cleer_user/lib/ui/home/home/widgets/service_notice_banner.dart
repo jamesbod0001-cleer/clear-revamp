@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
