@@ -155,6 +155,32 @@ test('the Termii invite template gets its values as numbered variables, as Termi
   assert.deepEqual(posted[0].body.data, { '1': 'Bisi', '2': 'dress', '3': 'https://testing.cleerpayments.com/a/NEWD-1234' });
 });
 
+test('with the card template set, the invite goes with the "New deal" card as its picture; without a card, the text one', async () => {
+  const posted: any[] = [];
+  const env = { WHATSAPP_PROVIDER: 'termii', WHATSAPP_DEAL_INVITE_TEMPLATE: 'text-template-1', WHATSAPP_DEAL_INVITE_CARD_TEMPLATE: 'card-template-1',
+    WHATSAPP_TERMII_BASE_URL: 'https://v4.api.termii.com', WHATSAPP_API_KEY: 'termii-key', WHATSAPP_PHONE_NUMBER_ID: 'device-1234' };
+  const send = inviteTemplate(env, (async (url: string, init: any) => {
+    posted.push({ url, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ code: 'ok', message_id: '42' }));
+  }) as unknown as typeof fetch)!;
+  const card = 'https://testing.cleerpayments.com/wa/wa-received.png';
+  await send('+2348061232210', 'Bisi', 'dress', 'https://testing.cleerpayments.com/a/NEWD-1234', card);
+  assert.equal(posted[0].url, 'https://v4.api.termii.com/api/send/template/media');
+  assert.equal(posted[0].body.template_id, 'card-template-1');
+  assert.deepEqual(posted[0].body.media, { url: card, caption: 'Cleer' });
+  assert.deepEqual(posted[0].body.data, { '1': 'Bisi', '2': 'dress', '3': 'https://testing.cleerpayments.com/a/NEWD-1234' });
+  await send('+2348061232210', 'Bisi', 'dress', 'https://testing.cleerpayments.com/a/NEWD-1234');
+  assert.equal(posted[1].url, 'https://v4.api.termii.com/api/send/template');
+  assert.equal(posted[1].body.template_id, 'text-template-1');
+  // Only an https picture goes to Termii.
+  await assert.rejects(send('+2348061232210', 'Bisi', 'dress', 'x', 'http://example.com/a.png'), /WHATSAPP_REPLY_INVALID/);
+  // The inviter's input carries the card through to the template.
+  const seen: any[] = [];
+  assert.equal(await inviteToDeal({ hasAccount: async () => false, sendSms: async () => undefined, limit: async () => true,
+    template: async (...a) => { seen.push(a); } }, { senderId: 'u1', phone: '+2348061232210', seller: 'Bisi', item: 'dress', link: 'https://x.test/a/1', card }), 'whatsapp');
+  assert.equal(seen[0][4], card);
+});
+
 /** Enough of the store's DynamoDB for links and sessions. */
 function db() {
   const rows = new Map<string, any>();
