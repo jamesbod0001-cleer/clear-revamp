@@ -1179,5 +1179,166 @@
       }
     }
   },
-  "overviewOther": "Other"
+  "overviewOther": "Other",
+  "overviewRepliesOverdue": "{count, plural, =1{1 with a reply overdue} other{{count} with a reply overdue}}",
+  "@overviewRepliesOverdue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pcReasonNewSeller": "New seller",
+  "pcReasonOverPhotoPrice": "Over the live-photo price",
+  "pcReasonHighRisk": "High-risk item",
+  "pcReasonBuildingScore": "Seller’s score is still building",
+  "pcReasonLivePhoto": "Live photo sent",
+  "pcReasonCopied": "Copy of another listing",
+  "pcReasonBuyerReports": "Buyers reported it",
+  "pcBandAtRisk": "At risk",
+  "pcBandNew": "New account",
+  "pcBandBuilding": "Building",
+  "pcBandGood": "Good",
+  "pcBandExcellent": "Excellent",
+  "pcPriceWithin": "Within range",
+  "pcPriceLow": "Much lower than similar listings",
+  "pcPriceHigh": "Much higher than similar listings",
+  "pcPriceUnknown": "Not enough similar listings to compare",
+  "pcTitle": "Pay codes",
+  "pcSubtitle": "Pay codes that need a person before buyers can pay. Check the live photo shows the item and Cleer’s code, then decide.",
+  "pcToCheck": "Pay codes to check",
+  "pcNothingWaiting": "Nothing waiting",
+  "pcPaused": "Paused by buyer reports",
+  "pcPausedHint": "Buyers can’t pay until you decide",
+  "pcCopied": "Copied pictures",
+  "pcCopiedHint": "Same photos as another seller",
+  "pcWaitingTitle": "Waiting for a check",
+  "pcWaitingHelp": "Oldest first, with copies and reported codes at the top. Tap one to see its photos.",
+  "pcColItem": "Item",
+  "pcColSeller": "Seller",
+  "pcColPrice": "Price",
+  "pcColWhy": "Why it’s here",
+  "pcColWaiting": "Waiting",
+  "pcEmpty": "No pay codes are waiting.",
+  "pcBuyerSetsIt": "Buyer sets it",
+  "pcNoLivePhoto": "No live photo yet. Ask for one before approving.",
+  "pcChecked": "What was checked",
+  "pcCheckCode": "Code in live photo matches",
+  "pcNoPhoto": "No photo",
+  "pcCheckCopies": "Same pictures on another seller",
+  "pcNoneFound": "None found",
+  "pcCopiedPaused": "Yes · the code was paused",
+  "pcCheckPrice": "Price vs. similar listings",
+  "pcCheckScamReports": "Open scam reports on seller",
+  "pcCheckCodeReports": "Buyer reports on this code",
+  "pcNoteTitle": "Note for the seller",
+  "pcNoteHint": "Optional. The seller sees this with your decision.",
+  "pcWhatYouCanDo": "What you can do",
+  "pcApprove": "Approve",
+  "pcApproveText": "The pay code goes live and buyers can pay. You will be asked for a reason.",
+  "pcApproveButton": "Approve · goes live",
+  "pcApproveConfirm": "Approve this pay code",
+  "pcNewPhoto": "Ask for a new photo",
+  "pcNewPhotoText": "The seller takes a new live photo with a fresh code. The pay code stays closed until then.",
+  "pcNewPhotoButton": "Ask for new photo",
+  "pcNewPhotoConfirm": "Ask the seller for a new photo",
+  "pcReject": "Reject",
+  "pcRejectText": "The link is switched off and a problem to fix is opened for the risk team.",
+  "pcRejectButton": "Reject and flag",
+  "pcRejectConfirm": "Reject this pay code and flag the seller",
+  "pcSellerFirst": "Look at the seller first",
+  "pcSellerFirstText": "Their other links, reports and history.",
+  "pcOpenSeller": "Open seller",
+  "pcOldest": "Oldest {time}",
+  "@pcOldest": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pcMinutes": "{m} min",
+  "@pcMinutes": {
+    "placeholders": {
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "pcHoursMinutes": "{h} h {m} min",
+  "@pcHoursMinutes": {
+    "placeholders": {
+      "h": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "pcSellerNew": "{who} · New account · {n} sales",
+  "@pcSellerNew": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcSellerTrust": "{who} · Trust {trust}",
+  "@pcSellerTrust": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "trust": {
+        "type": "String"
+      }
+    }
+  },
+  "pcPayCode": "Pay code {code}",
+  "@pcPayCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pcLivePhoto": "Live photo · {code}",
+  "@pcLivePhoto": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pcListingPhoto": "Listing photo {n}",
+  "@pcListingPhoto": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcLookAtPhoto": "Look at the photo: the code should read {code}",
+  "@pcLookAtPhoto": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pcBuyerSaw": "A buyer saw “{name}” on the advert · {when}",
+  "@pcBuyerSaw": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  }
 }

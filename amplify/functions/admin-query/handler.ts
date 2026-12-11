@@ -1,5 +1,5 @@
 import { kindOf, courierName } from '../shared/delivery-rules';
-import { readOverview } from '../shared/overview-rollup';
+import { readOverview, repliesOverdue } from '../shared/overview-rollup';
 import { customerIdentities } from '../shared/customer-identities';
 import { loadCustomerSupport } from '../shared/customer-support';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
@@ -131,7 +131,14 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         feeRecoveries: { open: openRec.length, openAmount: openRec.reduce((s, r) => s + r.amount, 0), items: openRec.slice(0, 50).map(r => ({ id: r.id, sellerId: r.sellerId, agreementId: r.agreementId, amount: r.amount, reason: r.reason, createdAt: r.createdAt })) } };
     },
     async overview() {
-      return readOverview(p.days ?? 0, (client as any).overviewStore, (client as any).overviewTables);
+      const base = await readOverview(p.days ?? 0, (client as any).overviewStore, (client as any).overviewTables);
+      // Open disputes are few; count the late replies now (they go late with time, not with a change). A failed count
+      // shows nothing rather than a wrong number.
+      const disputesReplyOverdue = await Promise.all((['OPEN', 'UNDER_REVIEW'] as const).map(status =>
+        listAll<any>(nextToken => client.models.Dispute.listDisputeByStatus({ status }, { limit: 500, nextToken }))))
+        .then(lists => repliesOverdue(lists.flat()))
+        .catch(() => null);
+      return { ...base, disputesReplyOverdue };
     },
     async transactions() {
       const data = await listAll<any>(nextToken => p.status

@@ -113,7 +113,10 @@ class _Dashboard extends StatelessWidget {
     final queue = _Tile(
       title: tr.overviewWaitingTitle, note: tr.overviewRightNow,
       child: Column(children: [
-        _QueueRow(icon: Icons.gavel_outlined, label: tr.openDisputes, count: data['openDisputes'] ?? 0, tone: PillTone.bad, onTap: () => context.go('/disputes')),
+        _QueueRow(icon: Icons.gavel_outlined, label: tr.openDisputes, count: data['openDisputes'] ?? 0, tone: PillTone.bad,
+          // Admin-Overview: how many are past the other side's reply time, so Cleer decides on what it has.
+          detail: (data['disputesReplyOverdue'] as num? ?? 0) > 0 ? tr.overviewRepliesOverdue((data['disputesReplyOverdue'] as num).toInt()) : null,
+          onTap: () => context.go('/disputes')),
         _QueueRow(icon: Icons.badge_outlined, label: tr.idReviewsWaiting, count: data['kycQueue'] ?? 0, tone: PillTone.warn, detail: tr.overviewIdDetail, onTap: () => context.go('/verification')),
         _QueueRow(icon: Icons.report_problem_outlined, label: tr.exceptions, count: data['openExceptions'] ?? 0, tone: PillTone.warn,
           detail: (data['highExceptions'] ?? 0) > 0 ? '${data['highExceptions']} ${tr.high}' : null, onTap: () => context.go('/exceptions')),

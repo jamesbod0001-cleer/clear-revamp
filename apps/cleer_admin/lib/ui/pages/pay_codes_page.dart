@@ -1,3 +1,4 @@
+import 'package:cleer_admin/l10n/tr.dart';
 import 'package:cleer_admin/ui/widgets/common.dart';
 import 'package:cleer_admin/ui/widgets/kit.dart';
 import 'package:cleer_admin/ui/widgets/labels.dart';
@@ -9,19 +10,33 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 /// Guard-9-Staff: pay codes waiting for a person. New sellers, prices over the photo line, high-risk items,
 /// copied pictures and codes paused by buyer reports all land here (amplify/functions/shared/pay-code-review.ts).
 /// Staff look at the live photo with Cleer's code, then approve, ask for a new photo, or reject and flag.
-const _reasonWords = {
-  'NEW_SELLER': 'New seller',
-  'OVER_PHOTO_PRICE': 'Over the live-photo price',
-  'HIGH_RISK_ITEM': 'High-risk item',
-  'BUILDING_SCORE': 'Seller’s score is still building',
-  'LIVE_PHOTO': 'Live photo sent',
-  'COPIED_PHOTOS': 'Copy of another listing',
-  'BUYER_REPORTS': 'Buyers reported it',
-};
-const _bandWords = {'AT_RISK': 'At risk', 'NEW': 'New account', 'BUILDING': 'Building', 'GOOD': 'Good', 'EXCELLENT': 'Excellent'};
-const _priceWords = {'WITHIN': 'Within range', 'LOW': 'Much lower than similar listings', 'HIGH': 'Much higher than similar listings', 'UNKNOWN': 'Not enough similar listings to compare'};
+String _reason(Object? code) => switch ('$code') {
+      'NEW_SELLER' => tr.pcReasonNewSeller,
+      'OVER_PHOTO_PRICE' => tr.pcReasonOverPhotoPrice,
+      'HIGH_RISK_ITEM' => tr.pcReasonHighRisk,
+      'BUILDING_SCORE' => tr.pcReasonBuildingScore,
+      'LIVE_PHOTO' => tr.pcReasonLivePhoto,
+      'COPIED_PHOTOS' => tr.pcReasonCopied,
+      'BUYER_REPORTS' => tr.pcReasonBuyerReports,
+      _ => codeWords(code),
+    };
 
-String _reason(Object? code) => _reasonWords['$code'] ?? codeWords(code);
+String _band(Object? code) => switch ('$code') {
+      'AT_RISK' => tr.pcBandAtRisk,
+      'NEW' => tr.pcBandNew,
+      'BUILDING' => tr.pcBandBuilding,
+      'GOOD' => tr.pcBandGood,
+      'EXCELLENT' => tr.pcBandExcellent,
+      _ => codeWords(code),
+    };
+
+String _price(Object? code) => switch ('$code') {
+      'WITHIN' => tr.pcPriceWithin,
+      'LOW' => tr.pcPriceLow,
+      'HIGH' => tr.pcPriceHigh,
+      'UNKNOWN' => tr.pcPriceUnknown,
+      _ => codeWords(code),
+    };
 
 /// Minutes since the seller sent the code for checking.
 int? waitingMinutes(Object? submittedAt, DateTime now) {
@@ -29,7 +44,7 @@ int? waitingMinutes(Object? submittedAt, DateTime now) {
   return t == null ? null : now.difference(t).inMinutes;
 }
 
-String _waited(int? m) => m == null ? '—' : m < 60 ? '$m min' : '${m ~/ 60} h ${m % 60} min';
+String _waited(int? m) => m == null ? '—' : m < 60 ? tr.pcMinutes(m) : tr.pcHoursMinutes(m ~/ 60, m % 60);
 
 class PayCodesPage extends HookConsumerWidget {
   const PayCodesPage({super.key});
@@ -37,8 +52,8 @@ class PayCodesPage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final open = useState<String?>(null);
     return PageScaffold(
-      title: 'Pay codes',
-      subtitle: 'Pay codes that need a person before buyers can pay. Check the live photo shows the item and Cleer’s code, then decide.',
+      title: tr.pcTitle,
+      subtitle: tr.pcSubtitle,
       child: AdminView(view: 'payCodes', builder: (context, d, refresh) {
         final rows = List<Map>.from(d['rows'] ?? const []);
         final now = DateTime.now();
@@ -46,28 +61,28 @@ class PayCodesPage extends HookConsumerWidget {
         final selected = rows.where((r) => r['id'] == open.value).firstOrNull ?? rows.firstOrNull;
         return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
           KitRow(perRow: 3, children: [
-            KitStat(icon: Icons.qr_code_2, label: 'Pay codes to check', value: '${rows.length}',
-                hint: rows.isEmpty ? 'Nothing waiting' : 'Oldest ${_waited(oldest)}', tone: rows.isEmpty ? PillTone.good : PillTone.warn),
-            KitStat(icon: Icons.pause_circle_outline, label: 'Paused by buyer reports', value: '${rows.where((r) => r['state'] == 'PAUSED').length}',
-                hint: 'Buyers can’t pay until you decide'),
-            KitStat(icon: Icons.content_copy, label: 'Copied pictures', value: '${rows.where((r) => r['copiedFromLinkId'] != null).length}',
-                hint: 'Same photos as another seller'),
+            KitStat(icon: Icons.qr_code_2, label: tr.pcToCheck, value: '${rows.length}',
+                hint: rows.isEmpty ? tr.pcNothingWaiting : tr.pcOldest(_waited(oldest)), tone: rows.isEmpty ? PillTone.good : PillTone.warn),
+            KitStat(icon: Icons.pause_circle_outline, label: tr.pcPaused, value: '${rows.where((r) => r['state'] == 'PAUSED').length}',
+                hint: tr.pcPausedHint),
+            KitStat(icon: Icons.content_copy, label: tr.pcCopied, value: '${rows.where((r) => r['copiedFromLinkId'] != null).length}',
+                hint: tr.pcCopiedHint),
           ]),
           const SizedBox(height: 12),
           KitTile(
             icon: Icons.qr_code_2,
-            title: 'Waiting for a check',
-            help: 'Oldest first, with copies and reported codes at the top. Tap one to see its photos.',
+            title: tr.pcWaitingTitle,
+            help: tr.pcWaitingHelp,
             child: KitTable(
-              columns: const ['Item', 'Seller', 'Price', 'Why it’s here', 'Waiting'],
+              columns: [tr.pcColItem, tr.pcColSeller, tr.pcColPrice, tr.pcColWhy, tr.pcColWaiting],
               flex: const [4, 4, 2, 3, 2],
-              empty: 'No pay codes are waiting.',
+              empty: tr.pcEmpty,
               rows: [
                 for (final r in rows)
                   KitTableRow([
                     KitTable.cell('${r['title']}', strong: true),
                     KitTable.cell(_sellerLine(Map.from(r['seller'] ?? const {}))),
-                    KitTable.cell(r['amount'] == null ? 'Buyer sets it' : naira(r['amount'] as num?), lines: 1),
+                    KitTable.cell(r['amount'] == null ? tr.pcBuyerSetsIt : naira(r['amount'] as num?), lines: 1),
                     KitTable.cell([for (final x in (r['reasons'] as List? ?? const [])) _reason(x)].join(', '), muted: true),
                     KitTable.cell(_waited(waitingMinutes(r['submittedAt'], now)), muted: true, lines: 1),
                   ], onTap: () => open.value = '${r['id']}'),
@@ -88,8 +103,8 @@ String _sellerLine(Map s) {
   final completed = (s['completed'] as num?) ?? 0;
   final trust = s['trust'];
   final who = '${s['name'] ?? '—'}';
-  if (s['band'] == 'NEW') return '$who · New account · $completed sales';
-  return trust == null ? who : '$who · Trust $trust';
+  if (s['band'] == 'NEW') return tr.pcSellerNew(who, completed.toInt());
+  return trust == null ? who : tr.pcSellerTrust(who, '$trust');
 }
 
 /// One pay code: the live photo, the listing photos, what was checked, and the three decisions.
@@ -106,7 +121,7 @@ class PayCodeReview extends HookConsumerWidget {
     final photos = List<String>.from(r['photos'] ?? const []);
     final proof = r['proofPhoto'] as String?;
     final openReports = (r['sellerOpenReports'] as num?) ?? 0;
-    final band = _bandWords['${seller['band']}'] ?? codeWords(seller['band']);
+    final band = _band(seller['band']);
     Future<void> decide(String decision, String confirm) async {
       if (await runAdminAction(context, ref, 'payCode.decide', {'linkId': r['id'], 'decision': decision, 'note': note.text.trim()}, sensitive: true, confirmText: confirm)) refresh();
     }
@@ -114,58 +129,58 @@ class PayCodeReview extends HookConsumerWidget {
     return KitTile(
       icon: Icons.fact_check_outlined,
       tone: r['state'] == 'PAUSED' || r['copiedFromLinkId'] != null ? PillTone.bad : PillTone.warn,
-      title: '${r['title']} · ${r['amount'] == null ? 'Buyer sets it' : naira(r['amount'] as num?)}',
-      help: r['payCode'] == null ? null : 'Pay code ${r['payCode']}',
+      title: '${r['title']} · ${r['amount'] == null ? tr.pcBuyerSetsIt : naira(r['amount'] as num?)}',
+      help: r['payCode'] == null ? null : tr.pcPayCode('${r['payCode']}'),
       trailing: Pill(seller['trust'] == null ? band : '$band · ${seller['trust']}', tone: seller['band'] == 'AT_RISK' || seller['band'] == 'NEW' ? PillTone.warn : PillTone.good),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: 8, runSpacing: 8, children: [
-          if (proof != null) FileChip(key: const ValueKey('pay-code-proof'), k: proof, label: 'Live photo · ${r['proofCode'] ?? ''}'.trim()),
-          for (final (i, p) in photos.indexed) FileChip(k: p, label: 'Listing photo ${i + 1}'),
+          if (proof != null) FileChip(key: const ValueKey('pay-code-proof'), k: proof, label: tr.pcLivePhoto('${r['proofCode'] ?? ''}').trim()),
+          for (final (i, p) in photos.indexed) FileChip(k: p, label: tr.pcListingPhoto(i + 1)),
         ]),
-        if (proof == null) const KitBanner('No live photo yet. Ask for one before approving.', tone: PillTone.warn),
-        const KitSub('What was checked'),
+        if (proof == null) KitBanner(tr.pcNoLivePhoto, tone: PillTone.warn),
+        KitSub(tr.pcChecked),
         KitFacts(labelWidth: 220, [
-          ('Code in live photo matches', KitFacts.text(proof == null ? 'No photo' : 'Look at the photo: the code should read ${r['proofCode'] ?? '—'}')),
-          ('Same pictures on another seller', KitFacts.text(r['copiedFromLinkId'] == null ? 'None found' : 'Yes · the code was paused')),
-          ('Price vs. similar listings', KitFacts.text(_priceWords['${r['price']}'] ?? codeWords(r['price']))),
-          ('Open scam reports on seller', KitFacts.text('$openReports')),
-          ('Buyer reports on this code', KitFacts.text('${r['reportCount'] ?? 0}')),
+          (tr.pcCheckCode, KitFacts.text(proof == null ? tr.pcNoPhoto : tr.pcLookAtPhoto('${r['proofCode'] ?? '—'}'))),
+          (tr.pcCheckCopies, KitFacts.text(r['copiedFromLinkId'] == null ? tr.pcNoneFound : tr.pcCopiedPaused)),
+          (tr.pcCheckPrice, KitFacts.text(_price(r['price']))),
+          (tr.pcCheckScamReports, KitFacts.text('$openReports')),
+          (tr.pcCheckCodeReports, KitFacts.text('${r['reportCount'] ?? 0}')),
         ]),
         for (final x in reports.take(3))
-          Padding(padding: const EdgeInsets.only(top: 6), child: KitBanner('A buyer saw “${x['sawName'] ?? ''}” on the advert · ${when(x['at'] as String?)}', tone: PillTone.warn)),
-        const KitSub('Note for the seller'),
+          Padding(padding: const EdgeInsets.only(top: 6), child: KitBanner(tr.pcBuyerSaw('${x['sawName'] ?? ''}', when(x['at'] as String?)), tone: PillTone.warn)),
+        KitSub(tr.pcNoteTitle),
         TextField(
           key: const ValueKey('pay-code-note'),
           controller: note,
           maxLength: 500,
           maxLines: 2,
-          decoration: const InputDecoration(hintText: 'Optional. The seller sees this with your decision.', border: OutlineInputBorder()),
+          decoration: InputDecoration(hintText: tr.pcNoteHint, border: const OutlineInputBorder()),
         ),
-        const KitSub('What you can do'),
+        KitSub(tr.pcWhatYouCanDo),
         KitAction(
           primary: true,
-          title: 'Approve',
-          text: 'The pay code goes live and buyers can pay. You will be asked for a reason.',
-          button: 'Approve · goes live',
-          onPressed: () => decide('APPROVE', 'Approve this pay code'),
+          title: tr.pcApprove,
+          text: tr.pcApproveText,
+          button: tr.pcApproveButton,
+          onPressed: () => decide('APPROVE', tr.pcApproveConfirm),
         ),
         KitAction(
-          title: 'Ask for a new photo',
-          text: 'The seller takes a new live photo with a fresh code. The pay code stays closed until then.',
-          button: 'Ask for new photo',
-          onPressed: () => decide('NEW_PHOTO', 'Ask the seller for a new photo'),
+          title: tr.pcNewPhoto,
+          text: tr.pcNewPhotoText,
+          button: tr.pcNewPhotoButton,
+          onPressed: () => decide('NEW_PHOTO', tr.pcNewPhotoConfirm),
         ),
         KitAction(
           danger: true,
-          title: 'Reject',
-          text: 'The link is switched off and a problem to fix is opened for the risk team.',
-          button: 'Reject and flag',
-          onPressed: () => decide('REJECT', 'Reject this pay code and flag the seller'),
+          title: tr.pcReject,
+          text: tr.pcRejectText,
+          button: tr.pcRejectButton,
+          onPressed: () => decide('REJECT', tr.pcRejectConfirm),
         ),
         KitAction(
-          title: 'Look at the seller first',
-          text: 'Their other links, reports and history.',
-          button: 'Open seller',
+          title: tr.pcSellerFirst,
+          text: tr.pcSellerFirstText,
+          button: tr.pcOpenSeller,
           onPressed: () => context.go('/risk/user/${seller['id']}'),
         ),
       ]),

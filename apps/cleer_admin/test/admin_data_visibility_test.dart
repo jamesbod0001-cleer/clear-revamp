@@ -53,8 +53,9 @@ class DataApi extends AdminApi {
           'paymentMethods': {},
         },
         'inEscrow': 0,
-        'openDisputes': 0,
+        'openDisputes': 3,
         'kycQueue': 14,
+        'disputesReplyOverdue': 2,
         'openExceptions': 0,
         'highExceptions': 0,
       };
@@ -108,6 +109,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Waiting on the team'), findsOneWidget);
       expect(find.text('Names or selfies that need a person'), findsOneWidget);
+      expect(find.text('2 with a reply overdue'), findsOneWidget);
       expect(find.byKey(const Key('overview-updated')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

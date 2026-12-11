@@ -769,5 +769,8 @@ Each board's sentences were compared with the app (scripts/design-audit.py), and
   - **Agent pages** say "the agent" and "the name and face" rather than "his". Agents are not all men.
   - **Agent-4**: says "ask Cleer from their own phone, in Help". Replying AGENT on WhatsApp reaches support, not agent checks.
   - **Agent-2**: shows no "minutes left" estimate.
-  - **Admin-Overview**: doesn't count "2 with a reply overdue" on disputes yet. The overview roll-up doesn't track reply deadlines.
-  - **Pay-code page**: its English text is still written in the page, not in the console's strings.
+
+## Staff: late dispute replies and the pay-code page (10 Dec 2026)
+
+- **Admin-Overview**: the disputes row now says "2 with a reply overdue". These are open disputes still waiting for the other side after their reply time (`respondBy`, 48 hours). Lateness comes with time, not with a change to the dispute, so the count is made when the overview is read (`repliesOverdue`, `shared/overview-rollup.ts`). If the count fails, the row shows nothing rather than a wrong number.
+- **Guard-9-Staff**: every word on the pay-code review page now comes from the console's strings.
