@@ -1,5 +1,6 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/models/v5/v5_models.dart' show KycTier, StorefrontEligibility;
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:flutter/material.dart';
@@ -24,12 +25,18 @@ class LevelSpec {
 /// Built on each read, so a language change shows at once on Levels, Profile and Home.
 /// Bronze needs 1+ completed transaction, as in the prototype and on the server (shared/trust.ts computeLevel):
 /// with no completed transaction a customer has no level yet.
-List<LevelSpec> get levelSpecs => [
-  LevelSpec(CleerLevel.bronze, tr.bronze, tr.t1CompletedTransaction, 1, [tr.buyerProtection, tr.standardSupport], AppColors.successLight, AppColors.green800),
-  LevelSpec(CleerLevel.silver, tr.silver, tr.t25Completed0LostDisputes, 25, [tr.standard24hAutoRelease, tr.feeCashback10, tr.silverBadge], AppColors.blue100, AppColors.secondary),
-  LevelSpec(CleerLevel.gold, tr.gold, tr.t50CompletedIdVerified, 50, [tr.t12hAutoRelease, tr.feeCashback25, tr.prioritySupport, tr.featuredStorefront], AppColors.primary, AppColors.secondary),
-  LevelSpec(CleerLevel.platinum, tr.platinum, tr.t200CompletedBusinessVerified, 200, [tr.lowestFees, tr.accountManager, tr.sameDayDisputeDecisions], AppColors.brandDeep, AppColors.white),
-];
+List<LevelSpec> get levelSpecs {
+  // Only what Cleer really does for each level (shared/rules.ts: inspection.goldMs, fees.cashback). Perks that are
+  // not built yet (lower fees, an account manager, a featured shop, faster decisions) are not promised here.
+  final std = tr.lvAutoRelease(CleerRules.inspectionStandard.inHours), fast = tr.lvAutoRelease(CleerRules.inspectionGold.inHours);
+  final silverBack = tr.lvFeeBack((CleerRules.silverCashbackRate * 100).round()), goldBack = tr.lvFeeBack((CleerRules.goldCashbackRate * 100).round());
+  return [
+    LevelSpec(CleerLevel.bronze, tr.bronze, tr.t1CompletedTransaction, 1, [tr.buyerProtection, tr.standardSupport], AppColors.successLight, AppColors.green800),
+    LevelSpec(CleerLevel.silver, tr.silver, tr.t25Completed0LostDisputes, 25, [std, silverBack, tr.silverBadge], AppColors.blue100, AppColors.secondary),
+    LevelSpec(CleerLevel.gold, tr.gold, tr.t50CompletedIdVerified, 50, [fast, goldBack], AppColors.primary, AppColors.secondary),
+    LevelSpec(CleerLevel.platinum, tr.platinum, tr.t200CompletedBusinessVerified, 200, [fast, goldBack], AppColors.brandDeep, AppColors.white),
+  ];
+}
 
 /// The level the backend holds for this customer (amplify/functions/shared/trust.ts computeLevel). The completed
 /// count alone is not enough: Silver needs no lost disputes, Gold a verified ID, Platinum a verified business.

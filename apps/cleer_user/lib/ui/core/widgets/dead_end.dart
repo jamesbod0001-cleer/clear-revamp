@@ -19,7 +19,7 @@ class GoToCleerButton extends ConsumerWidget {
     final signedIn = ref.watch(authUseCaseProvider).value?.isAuthenticated ?? false;
     return TextButton(
       onPressed: () => signedIn ? HomeRoute().go(context) : context.go('/'),
-      child: Text(signedIn ? 'Back to Home' : 'Go to Cleer', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _navy)),
+      child: Text(signedIn ? tr.rtBackToHome : tr.rtGoToCleer, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _navy)),
     );
   }
 }
@@ -60,7 +60,7 @@ class NotFoundScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(tr.theAddressMayBeMistypedOr, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey700)),
                 const SizedBox(height: 18),
-                DeadEndAction(label: 'Check a link', filled: true, onPressed: () => const VerifyLinkRoute().push(context)),
+                DeadEndAction(label: tr.rtCheckALink, filled: true, onPressed: () => const VerifyLinkRoute().push(context)),
                 const SizedBox(height: 6),
                 const GoToCleerButton(),
               ]),

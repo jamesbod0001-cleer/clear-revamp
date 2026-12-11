@@ -2912,14 +2912,6 @@
   "bookACourier": "Hazie onye na-ebuga",
   "noCourierCoversThisRouteRight": "Ọ dịghị onye na-ebuga na-aga ụzọ a ugbu a. Nwaa onye ọkada ma ọ bụ bọs.",
   "saveChecklist": "Chekwaa ndepụta nlele",
-  "photoSAdded": "E tinyela foto {p0}",
-  "@photoSAdded": {
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      }
-    }
-  },
   "photoOfTheItem": "Foto ihe ahụ",
   "checkBeforeYouPayOut": "Lelee tupu ị kwụọ ụgwọ",
   "accessoriesIncluded": "Ihe ndị so ya dị",

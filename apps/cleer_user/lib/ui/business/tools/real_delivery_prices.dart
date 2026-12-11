@@ -13,13 +13,13 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 
-const _sizeNames = {'S': 'Small · up to 1 kg', 'M': 'Medium · up to 3.5 kg', 'L': 'Large · up to 8 kg'};
+Map<String, String> get _sizeNames => {'S': tr.rtSizeSmall, 'M': tr.rtSizeMedium, 'L': tr.rtSizeLarge};
 
 String _eta(num? h) {
-  if (h == null) return 'Time not given';
-  if (h <= 24) return 'Same or next day';
-  if (h <= 48) return '1–2 days';
-  return '${(h / 24).ceil()} days';
+  if (h == null) return tr.rtEtaUnknown;
+  if (h <= 24) return tr.rtEtaSameNext;
+  if (h <= 48) return tr.rtEta1to2;
+  return tr.rtEtaDays((h / 24).ceil());
 }
 
 class RealDeliveryPricesScreen extends HookConsumerWidget {
@@ -46,10 +46,10 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
     final hasPickup = saved.value != null && !editingPickup.value;
     // The button always answers: it uses a typed pickup that wasn't saved yet, and otherwise says what is missing.
     String? missing() {
-      if (!hasPickup && pickupForm.currentState?.place == null) return 'Add the address couriers collect from first.';
-      if (area.text.trim().length < 8) return 'Type the buyer’s street and area.';
-      if (state.value == null) return 'Choose the buyer’s state.';
-      if (itemNgn == null || itemNgn < 100) return 'Enter what the item is worth, from ₦100.';
+      if (!hasPickup && pickupForm.currentState?.place == null) return tr.rtNeedPickup;
+      if (area.text.trim().length < 8) return tr.rtNeedArea;
+      if (state.value == null) return tr.rtNeedState;
+      if (itemNgn == null || itemNgn < 100) return tr.rtNeedWorth;
       return null;
     }
 
@@ -62,7 +62,7 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
       final place = pickupForm.currentState?.place;
       if (savingPickup.value) return;
       if (place == null) {
-        say(context, 'Fill in the name, street, landmark, state and phone for your pickup.');
+        say(context, tr.rtPickupFillAll);
         return;
       }
       savingPickup.value = true;
@@ -113,13 +113,13 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
     final cheapest = quotes.isEmpty ? null : quotes.reduce((a, b) => (a['price'] as num) <= (b['price'] as num) ? a : b);
 
     return PScreen(
-      title: 'Delivery prices',
+      title: tr.rtPricesTitle,
       children: [
         Text(tr.seeWhatCouriersChargeFromYour, style: pt(14, c: PC.slate, h: 1.5)),
         // From
         Text(tr.from, style: pt(13, w: w6, c: PC.navy)),
         if (saved.isLoading && !saved.hasValue)
-          const PNote(tone: PTone.grey, spin: true, body: 'Loading your pickup address…')
+          PNote(tone: PTone.grey, spin: true, body: tr.rtPickupLoading)
         else if (hasPickup)
           PBox(
             child: Row(children: [
@@ -130,14 +130,14 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
             ]),
           )
         else ...[
-          Text(saved.value == null ? 'Add the address couriers collect from. It’s saved for your orders and never shown to buyers.' : 'Your new pickup address. It replaces the saved one.',
+          Text(saved.value == null ? tr.rtPickupAddHelp : tr.rtPickupNewHelp,
               style: pt(13, c: PC.slate, h: 1.45)),
-          DeliveryAddressForm(key: pickupForm, nameLabel: 'Business or contact name', onChanged: () => pickupReady.value = pickupForm.currentState?.place != null),
+          DeliveryAddressForm(key: pickupForm, nameLabel: tr.rtPickupNameLabel, onChanged: () => pickupReady.value = pickupForm.currentState?.place != null),
           Row(children: [
             if (saved.value != null)
-              PBtn('Cancel', kind: PBtnKind.outline, onTap: () => editingPickup.value = false),
+              PBtn(tr.cancel, kind: PBtnKind.outline, onTap: () => editingPickup.value = false),
             if (saved.value != null) const SizedBox(width: 10),
-            PBtn('Save pickup address', key: const ValueKey('price-save-pickup'), kind: PBtnKind.mint, spin: savingPickup.value, onTap: savePickup),
+            PBtn(tr.rtPickupSave, key: const ValueKey('price-save-pickup'), kind: PBtnKind.mint, spin: savingPickup.value, onTap: savePickup),
           ]),
         ],
         // To
@@ -147,7 +147,7 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
           controller: area,
           textCapitalization: TextCapitalization.words,
           onChanged: (_) => inputChanged(),
-          decoration: const InputDecoration(labelText: 'Buyer’s street and area', hintText: 'e.g. Admiralty Way, Lekki Phase 1'),
+          decoration: InputDecoration(labelText: tr.rtBuyerAreaLabel, hintText: tr.rtBuyerAreaHint),
         ),
         DropdownButtonFormField<String>(
           key: const ValueKey('price-state'),
@@ -176,16 +176,16 @@ class RealDeliveryPricesScreen extends HookConsumerWidget {
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(9)],
           onChanged: (_) => inputChanged(),
-          decoration: const InputDecoration(labelText: 'Item price (₦)', helperText: 'Some couriers price cover by what the item is worth.'),
+          decoration: InputDecoration(labelText: tr.rtItemPriceLabel, helperText: tr.rtItemPriceHelp),
         ),
-        Row(children: [PBtn('See courier prices', key: const ValueKey('price-check'), icon: PhosphorIconsBold.truck, kind: PBtnKind.mint, spin: busy.value, onTap: check)]),
+        Row(children: [PBtn(tr.rtSeePrices, key: const ValueKey('price-check'), icon: PhosphorIconsBold.truck, kind: PBtnKind.mint, spin: busy.value, onTap: check)]),
         if (error.value != null) PNote(tone: PTone.red, body: error.value),
         if (result.value != null && quotes.isEmpty)
-          const PNote(
+          PNote(
             tone: PTone.grey,
             icon: PhosphorIconsFill.info,
-            title: 'No courier prices right now',
-            body: 'Couriers didn’t return a price for this route. Try again soon, or deliver it yourself, by bus or by meeting up.',
+            title: tr.rtNoPricesTitle,
+            body: tr.rtNoPricesBody,
           ),
         for (final q in quotes)
           PBox(

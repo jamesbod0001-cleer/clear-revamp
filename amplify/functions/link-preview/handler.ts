@@ -4,6 +4,7 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/link-preview';
 import type { Schema } from '../../data/resource';
+import { publicFirstName } from '../shared/public-name';
 import { dealPreview, FALLBACK_PAGE, GENERAL_PREVIEW, linkCode, withPreview } from '../shared/link-preview';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -33,7 +34,8 @@ export const handler: LambdaFunctionURLHandler = async (event) => {
       // A pay-code order is private to its buyer: no name in its preview.
       if (ag && !(ag.paymentLinkId && ag.acceptBy)) {
         const { data: creator } = await client.models.User.get({ id: ag.initiatorId! });
-        preview = dealPreview(ag, creator?.firstName);
+        // A creator who has not been verified yet still carries the sign-up placeholder name: no name in the preview.
+        preview = dealPreview(ag, publicFirstName(creator));
       }
     } catch (e) {
       console.warn('link preview lookup failed', String((e as Error)?.message ?? e).slice(0, 120));

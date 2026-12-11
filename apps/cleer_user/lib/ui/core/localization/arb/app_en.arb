@@ -1027,7 +1027,7 @@
   "includeDatesTimesAndWhatSpecificAgreementTermsWereViolated": "(Include dates, times, and what specific agreement terms were violated.)",
   "evidenceUpload": "Evidence Upload",
   "photosScreenShotsDocumentsOrVideosThatCanHelpExplainTheIssue": "(Photos, screenshots, documents or videos that can help explain the issue.)",
-  "selectFileToUpload": "Select File(s) to upload",
+  "selectFileToUpload": "Select files to upload",
   "submit": "Submit",
   "whatHappensNext": "What happens next?",
   "whatHappensNextContent": "• Money will remain securely held.\n• Both parties may be asked to provide additional information.\n• Our team will review the submitted evidence.\n• You'll be notified once there's an update.",
@@ -2845,14 +2845,6 @@
   "bookACourier": "Book a courier",
   "noCourierCoversThisRouteRight": "No courier covers this route right now. Try a rider or bus.",
   "saveChecklist": "Save checklist",
-  "photoSAdded": "{p0} photo(s) added",
-  "@photoSAdded": {
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      }
-    }
-  },
   "photoOfTheItem": "Photo of the item",
   "checkBeforeYouPayOut": "Check before you pay out",
   "accessoriesIncluded": "Accessories included",
@@ -8799,7 +8791,6 @@
     }
   },
   "paidViaCleer": "Paid via\nCleer",
-  "escrowProtected": "ESCROW PROTECTED",
   "yourMoneyIsSafeUntilYour": "Your money is safe until your order arrives.",
   "payThroughCleerIOnlyGet": "Pay through Cleer. I only get paid after you confirm delivery.",
   "trustCompletedTransactions": "Trust {p0} · {p1} completed transactions",
@@ -16077,5 +16068,171 @@
       }
     }
   },
-  "tlYouSend": "You send the item"
+  "tlYouSend": "You send the item",
+  "rtTrackTitle": "Tracking link",
+  "rtTrackIntro": "Your paid orders. Open one to see where it is and share the tracking with your buyer.",
+  "rtTrackEmpty": "No paid orders being delivered right now. Once a buyer pays for goods, the order shows here.",
+  "rtSplitTitle": "Split payouts",
+  "rtSplitIntro": "Paid deals where you are being paid. Choose one to send part of the money to someone else, like a supplier.",
+  "rtSplitEmpty": "No paid deals to split yet. Once a buyer pays you, the deal shows here.",
+  "rtJobTitle": "Staged jobs",
+  "rtJobIntro": "Your jobs paid in stages. Open one to mark a stage done, so the client can check it and release that stage.",
+  "rtJobEmpty": "No staged jobs in progress. Jobs you agree in stages show here once the client pays.",
+  "rtDeliverTitle": "Deliver work",
+  "rtDeliverIntro": "Paid work you are doing for clients. Open one to mark it done, so the client can check it and release your money.",
+  "rtDeliverEmpty": "No paid work in progress. Once a client pays you for a service, it shows here.",
+  "rtDealsLoading": "Loading your deals…",
+  "rtDealsFailed": "Your deals could not load. Check your connection and try again.",
+  "rtSizeSmall": "Small · up to 1 kg",
+  "rtSizeMedium": "Medium · up to 3.5 kg",
+  "rtSizeLarge": "Large · up to 8 kg",
+  "rtEtaUnknown": "Time not given",
+  "rtEtaSameNext": "Same or next day",
+  "rtEta1to2": "1–2 days",
+  "rtNeedPickup": "Add the address couriers collect from first.",
+  "rtNeedArea": "Type the buyer’s street and area.",
+  "rtNeedState": "Choose the buyer’s state.",
+  "rtNeedWorth": "Enter what the item is worth, from ₦100.",
+  "rtPickupFillAll": "Fill in the name, street, landmark, state and phone for your pickup.",
+  "rtPricesTitle": "Delivery prices",
+  "rtPickupLoading": "Loading your pickup address…",
+  "rtPickupAddHelp": "Add the address couriers collect from. It’s saved for your orders and never shown to buyers.",
+  "rtPickupNewHelp": "Your new pickup address. It replaces the saved one.",
+  "rtPickupNameLabel": "Business or contact name",
+  "rtPickupSave": "Save pickup address",
+  "rtBuyerAreaLabel": "Buyer’s street and area",
+  "rtBuyerAreaHint": "e.g. Admiralty Way, Lekki Phase 1",
+  "rtItemPriceLabel": "Item price (₦)",
+  "rtItemPriceHelp": "Some couriers price cover by what the item is worth.",
+  "rtSeePrices": "See courier prices",
+  "rtNoPricesTitle": "No courier prices right now",
+  "rtNoPricesBody": "Couriers didn’t return a price for this route. Try again soon, or deliver it yourself, by bus or by meeting up.",
+  "rtEtaDays": "{days} days",
+  "@rtEtaDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "rtStepPaidAfter": "After confirmed delivery and the inspection deadline. If proof is missing or there’s a dispute, Cleer checks first.",
+  "rtStepNoShow": "Cleer reviews a no-show claim before any money moves.",
+  "rtAutopilot": "Autopilot",
+  "rtOn": "On",
+  "rtOff": "Off",
+  "rtChecking": "Checking",
+  "rtNothingNeedsYou": "Nothing needs you right now.",
+  "rtLeadCheckout": "Started checkout, didn’t pay",
+  "rtLeadQuestion": "Asked a question",
+  "rtLeadRestock": "Wants it back in stock",
+  "rtCustomers": "Customers",
+  "rtCustomersEmpty": "Customers appear here once you have a storefront and completed shop orders.",
+  "rtStatBuyers": "Buyers",
+  "rtStatCameBack": "Came back",
+  "rtStatQuiet": "Quiet 90+ days",
+  "rtStatStarted": "Started",
+  "rtStatPaid": "Paid",
+  "rtStatNotPaid": "Not paid yet",
+  "rtCheckBuyer": "Check a buyer",
+  "rtBuyerPhone": "Buyer’s phone number",
+  "rtBuyerPhoneHint": "0803 000 0000",
+  "rtNoProfileTitle": "No public Cleer profile found",
+  "rtNoProfileBody": "Wait until the deal shows the money is held before you ship. Screenshots and bank alerts can be faked.",
+  "rtIdVerified": "ID verified",
+  "rtIdNotVerified": "ID not verified",
+  "rtDisputesLostBody": "Ship with a packing photo and tracking, and only after the deal shows the money is held.",
+  "rtNewToCleer": "New to Cleer",
+  "rtNewToCleerBody": "No completed deals yet. That is normal for a first-time buyer. Wait until the money is held before you ship.",
+  "rtNoDisputesLost": "No disputes lost",
+  "rtDisputesLost": "Disputes lost: {count}",
+  "@rtDisputesLost": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rtCompletedDeals": "{count, plural, =1{1 completed Cleer deal} other{{count} completed Cleer deals}}. Still wait until the money is held before you hand anything over.",
+  "@rtCompletedDeals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rtPostJustDelivered": "Just delivered",
+  "rtPostBestSeller": "Best seller",
+  "rtPostNewIn": "New in",
+  "rtNothingToPost": "Nothing to post yet",
+  "rtNothingToPostBody": "Posts appear here after your first sale or when you add a product to your storefront.",
+  "rtPostNow": "Post now",
+  "rtPostFinishedSales": "{count, plural, =1{1 finished sale on Cleer} other{{count} finished sales on Cleer}}",
+  "@rtPostFinishedSales": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rtPostHeldSafely": "Every payment is held safely until the buyer gets their order. Shop with {name} safely.",
+  "@rtPostHeldSafely": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rtPostBestBody": "{count} sold on Cleer. {price}. Pay safely: you get it or your money back.",
+  "@rtPostBestBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "rtPostNewBody": "{price}. Pay safely on Cleer: you get it or your money back.",
+  "@rtPostNewBody": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "rtWantedAbout": "About it (optional)",
+  "rtWantedAboutHint": "For example: UK used, 90% battery, with charger",
+  "rtSending": "Sending…",
+  "rtSendMyPrice": "Send my price",
+  "rtWantedAnswer": "Answer buyers who post what they want",
+  "rtWantedRequests": "{count, plural, =1{1 request you can answer} other{{count} requests you can answer}}",
+  "@rtWantedRequests": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rtBackToHome": "Back to Home",
+  "rtGoToCleer": "Go to Cleer",
+  "rtCheckALink": "Check a link",
+  "rtCheckSellerOrLink": "Check a seller or link",
+  "rtHeldSafelyBadge": "MONEY HELD SAFELY",
+  "lvAutoRelease": "{hours}h auto-release",
+  "@lvAutoRelease": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "lvFeeBack": "{n}% of your fee back",
+  "@lvFeeBack": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

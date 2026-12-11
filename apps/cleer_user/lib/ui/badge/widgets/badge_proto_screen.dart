@@ -152,7 +152,7 @@ class BadgeProtoScreen extends HookWidget {
               const SizedBox(height: 4),
               Text(tr.paidViaCleer, textAlign: TextAlign.center, style: pt(17, w: w6, c: t.fg, h: 1.05)),
               const SizedBox(height: 4),
-              Text(tr.escrowProtected, style: pt(10, w: w6, c: t.sub, ls: .08)),
+              Text(tr.rtHeldSafelyBadge, style: pt(10, w: w6, c: t.sub, ls: .08)),
             ]),
           ),
         );

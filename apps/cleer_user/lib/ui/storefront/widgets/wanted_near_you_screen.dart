@@ -264,11 +264,11 @@ class _OfferSheet extends HookConsumerWidget {
           TextField(
             controller: note,
             maxLength: 160,
-            decoration: const InputDecoration(labelText: 'About it (optional)', hintText: 'For example: UK used, 90% battery, with charger'),
+            decoration: InputDecoration(labelText: tr.rtWantedAbout, hintText: tr.rtWantedAboutHint),
           ),
           if (error.value != null) Text(error.value!, style: const TextStyle(fontSize: 13, color: AppColors.error)),
           const SizedBox(height: 8),
-          FilledButton(onPressed: ready ? send : null, child: Text(busy.value ? 'Sending…' : 'Send my price')),
+          FilledButton(onPressed: ready ? send : null, child: Text(busy.value ? tr.rtSending : tr.rtSendMyPrice)),
         ]),
       ),
     );
@@ -301,7 +301,7 @@ class WantedNearYouCard extends ConsumerWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(tr.buyersLookingNearYou, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink)),
                 const SizedBox(height: 2),
-                Text(count == 0 ? 'Answer buyers who post what they want' : '$count request${count == 1 ? '' : 's'} you can answer',
+                Text(count == 0 ? tr.rtWantedAnswer : tr.rtWantedRequests(count),
                     style: const TextStyle(fontSize: 12, color: _grey)),
               ]),
             ),
