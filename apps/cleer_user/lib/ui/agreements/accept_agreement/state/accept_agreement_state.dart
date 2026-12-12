@@ -24,5 +24,8 @@ abstract class AcceptAgreementState with _$AcceptAgreementState {
     AcceptAgreementStep currentStep,
     required AgreementPreview agreementPreview,
     Agreement? agreement,
+
+    /// Why the last try to accept was refused, in the server's own words. Shown on the form, which stays open.
+    String? problem,
   }) = _AcceptAgreementState;
 }
