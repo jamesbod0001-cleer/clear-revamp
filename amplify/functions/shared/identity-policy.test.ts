@@ -23,8 +23,8 @@ test('missing, nonfinite and out-of-range liveness evidence never passes verific
 });
 test('BVN must resolve an authoritative full NIN; masked IDs and names are not identity keys', () => {
   assert.equal(canonicalNin('NIN', '12345678901', adult), '12345678901');
-  assert.equal(canonicalNin('BVN', '22222222222', adult), null);
-  assert.equal(canonicalNin('BVN', '22222222222', { ...adult, nin: '1*****8901' }), null);
+  assert.equal(canonicalNin('BVN', '22222222222', adult), 'BVN:22222222222');
+  assert.equal(canonicalNin('BVN', '22222222222', { ...adult, nin: '1*****8901' }), 'BVN:22222222222');
   assert.equal(canonicalNin('BVN', '22222222222', { ...adult, nin: '12345678901' }), '12345678901');
 });
 test('canonical identity claim is exclusive and idempotent for the same account', async () => {
@@ -56,4 +56,35 @@ test('Dojah checks liveness before mapping documented NIN names and match fields
   assert.equal(r.faceMatch, true);
   assert.equal(r.livenessPassed, true);
   assert.equal(identityEvidenceRejection(r, now), null);
+});
+
+test('a Dojah 404 keeps its reason for the logs, with ID numbers and images masked', async () => {
+  const { notFoundNote } = await import('./providers/dojah');
+  assert.equal(notFoundNote('{"error":"NIN 12345678901 has no face image"}'), 'NIN [number] has no face image');
+  assert.equal(notFoundNote(''), 'empty body');
+  assert.match(notFoundNote(`{"message":"bad ${'A'.repeat(60)}"}`), /^bad \[token\]$/);
+  const calls: string[] = [];
+  const provider = new DojahIdentityProvider('https://api.dojah.io', 'key', 'app', async () => undefined);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    calls.push(String(url));
+    return String(url).includes('liveness')
+      ? new Response(JSON.stringify({ entity: { face: { face_detected: true, multiface_detected: false }, liveness: { liveness_check: true, liveness_probability: 95 } } }), { status: 200 })
+      : new Response('{"error":"Selfie could not be compared"}', { status: 404 });
+  }) as typeof fetch;
+  try {
+    const result = await provider.verifyNinWithSelfie('12345678901', Buffer.from('jpeg'));
+    assert.deepEqual(result, { found: false, providerNote: 'Selfie could not be compared', livenessPassed: true, livenessScore: 0.95 });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('the person key ignores name order, case and accents, and needs a readable date of birth', async () => {
+  const { personKey } = await import('./identity-policy');
+  assert.equal(personKey('Tadese', 'FALOLA', '15-Apr-1990'), personKey('falola', 'Tádese', '1990-04-15'));
+  assert.equal(personKey('Tadese', 'Falola', '15-04-1990'), 'PERSON|FALOLA|TADESE|1990-04-15');
+  assert.notEqual(personKey('Tadese', 'Falola', '1990-04-15'), personKey('Tadese', 'Falola', '1990-04-16'));
+  assert.equal(personKey('Tadese', 'Falola', 'NaN-aN-aN'), null);
+  assert.equal(personKey('', 'Falola', '1990-04-15'), null);
 });

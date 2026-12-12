@@ -94,6 +94,7 @@ class _Body extends HookConsumerWidget {
     }
 
     void unlock() => act('identity.unlock', 'Unlock ID verification? Earlier attempts stop counting and they get 3 new tries.');
+    void allowRetry() => act('identity.allowRetry', 'Give them 3 new ID tries today? Earlier attempts stop counting.');
     void accountControls() => context.go('/risk/user/${Uri.encodeComponent(id)}');
 
     // ---- what blocks the customer right now -------------------------------------------------------------------
@@ -119,7 +120,10 @@ class _Body extends HookConsumerWidget {
             button: can('kyc.review') ? 'Unlock' : null, onPressed: unlock, hint: can('kyc.review') ? null : 'Ask an ID reviewer or supervisor to unlock it.')
       else if (identity['inReviewId'] != null)
         _Issue(PillTone.warn, Icons.badge_outlined, 'ID check is waiting for review', 'A reviewer must approve or reject their latest attempt.',
-            button: can('kyc.review') ? 'Open the review' : null, onPressed: () => context.go('/verification')),
+            button: can('kyc.review') ? 'Open the review' : null, onPressed: () => context.go('/verification'))
+      else if (identity['verified'] != true && identity['decision'] == 'REVIEW')
+        _Issue(PillTone.warn, Icons.badge_outlined, 'Used all 3 ID tries today', 'They cannot verify until tomorrow. Look at the attempts: if the ID service was at fault, give them new tries.',
+            button: can('kyc.review') ? 'Allow another try' : null, onPressed: allowRetry, hint: can('kyc.review') ? null : 'Ask an ID reviewer or supervisor.'),
       for (final x in attention)
         _Issue(x['status'] == 'ISSUE' || x['status'] == 'FAILED' ? PillTone.bad : PillTone.warn, Icons.local_shipping_outlined,
             'Delivery ${x['shortCode'] ?? ''}: ${x['stale'] == true && x['issue'] == null ? 'no update for over 2 days' : '${x['statusText']}'.toLowerCase()}',
@@ -251,7 +255,7 @@ class _Body extends HookConsumerWidget {
               _Action('Remove business verification', 'For a business that should not have been approved. The account goes back to its ID level and the “Registered business” badge comes off. A second admin must approve.', button: 'Remove', outlined: true,
                   onPressed: () => act('kyb.revoke', 'Remove this business verification? The account goes back to its ID level and loses the “Registered business” badge. A second admin must approve.')),
             if (!((can('kyc.review') && (identity['locked'] == true || identity['inReviewId'] != null || identity['tier'] == 'BUSINESS')) || canRevoke))
-              Text(identity['locked'] == true ? 'Ask an ID reviewer or supervisor to unlock it.' : identity['verified'] == true ? 'Nothing to do: they are verified.' : 'Nothing to do here. They can try again in the app${identity['attemptsLeft'] == 0 ? ' tomorrow' : ''}.', style: const TextStyle(color: _grey)),
+              Text(identity['locked'] == true ? 'Ask an ID reviewer or supervisor to unlock it.' : identity['verified'] == true ? 'Nothing to do: they are verified.' : identity['decision'] == 'REVIEW' ? 'They can try again tomorrow, or use “Allow another try” above.' : 'Nothing to do here. They can try again in the app.', style: const TextStyle(color: _grey)),
             _Sub('Attempts (${attempts.length})'),
             if (attempts.isEmpty) Text(tr.theyHaveNotTriedYet, style: TextStyle(color: _grey)),
             if (attempts.isNotEmpty)

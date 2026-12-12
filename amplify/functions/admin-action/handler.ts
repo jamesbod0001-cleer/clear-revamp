@@ -28,7 +28,7 @@ import { appendDeliveryEvent } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
 import { decidePayCode } from '../shared/pay-code-review';
 import { promoteToNin } from '../shared/kyc.utils';
-import { claimIdentity } from '../shared/identity-policy';
+import { claimIdentity, personClaimId } from '../shared/identity-policy';
 import { finalizeCancel, agreedCancelReason, isAgreedCancelInReview, closeAgreedCancelReview } from '../shared/cancel';
 import { moveAgreement } from '../shared/agreement-state';
 import { samePayload, useApproval } from '../shared/approvals';
@@ -297,10 +297,14 @@ const ACTIONS: Record<string, Def> = {
   'kyc.approve': { perm: 'kyc.review', sensitive: true, run: async (c) => {
     const v = await get(client.models.IdentityVerification, c.p.id);
     if (v.status !== 'MANUAL_REVIEW') fail('NOT_IN_REVIEW', 'This ID check is no longer waiting for review. Reload the queue.');
+    if (!v.adultVerified && v.livenessPassed === true && v.canonicalHash) fail('AGE_NOT_CONFIRMED', 'The ID register gave no readable date of birth, so their age can’t be confirmed. Reject this check and ask them to verify with their BVN instead.');
     if (!v.adultVerified || !v.canonicalHash || !v.legalFirstName || !v.legalLastName || (v.livenessPassed !== true && (!Number.isFinite(v.livenessScore) || v.livenessScore < 0.8))) fail('REVERIFY_REQUIRED', 'The customer must repeat verification with age, identity-link and liveness evidence.');
     if (!(await claimIdentity(client, v.canonicalHash, v.userId))) fail('IDENTITY_IN_USE');
+    // The same person on two accounts is caught by name and date of birth too. A reviewer who approves a possible
+    // duplicate has decided they are two people, so the earlier account keeps that claim.
+    if (v.personHash) await claimIdentity(client, personClaimId(v.personHash), v.userId);
     await client.models.IdentityVerification.update({ id: v.id, status: 'VERIFIED', reviewedById: c.sub, reviewNote: c.reason });
-    await promoteToNin(client, v.userId, v.legalFirstName, v.legalLastName);
+    await promoteToNin(client, v.userId, v.legalFirstName, v.legalLastName, v.idType === 'BVN' ? 'BVN' : 'NIN');
     return { message: 'NIN approved · limit raised to ₦1m', target: ['User', v.userId] };
   } },
   'kyc.reject': { perm: 'kyc.review', sensitive: true, run: async (c) => {
@@ -745,6 +749,22 @@ const ACTIONS: Record<string, Def> = {
 
   // ----- exceptions -----
   /** Lifts an identity-verification lock (5 failures in 7 days). Earlier attempts stop counting from this moment. */
+  /**
+   * A fresh start for someone who used today's 3 tries (for example after the ID service misread their checks).
+   * Earlier attempts stop counting, exactly as after an unlock.
+   */
+  'identity.allowRetry': { perm: 'kyc.review', sensitive: true, run: async (c) => {
+    const id = await customerOnly(c.p.userId);
+    const lock = (await client.models.IdentityLock.get({ id })).data;
+    if (lock?.lockedAt && (!lock.unlockedAt || lock.unlockedAt < lock.lockedAt)) fail('IDENTITY_LOCKED', 'Verification is locked. Use Unlock instead.');
+    const now = new Date().toISOString();
+    const write = lock
+      ? await client.models.IdentityLock.update({ id, unlockedAt: now, unlockedBy: c.sub })
+      : await client.models.IdentityLock.create({ id, unlockedAt: now, unlockedBy: c.sub });
+    if (write.errors?.length) fail('UPDATE_FAILED', 'Couldn’t reset their tries. Nothing has changed. Try again.');
+    await createActivityRecord(client, id, 'AGREEMENT', 'You can verify your ID again', 'Our team reset your ID tries. Open Profile › Verify ID and take your selfie in good light.', id);
+    return { message: 'They can try ID verification again', target: ['User', id] };
+  } },
   'identity.unlock': { perm: 'kyc.review', sensitive: true, run: async (c) => {
     const lock = (await client.models.IdentityLock.get({ id: c.p.userId })).data;
     if (!lock?.lockedAt || (lock.unlockedAt && lock.unlockedAt >= lock.lockedAt)) fail('NOT_LOCKED', 'This account is not locked.');

@@ -4,7 +4,7 @@ import { fail } from './auth.utils';
 import { hmac } from './limits';
 import { listAll } from './list-all';
 import { identityNamesMatch, nameMatchScore } from './name-match';
-import { canonicalNin, claimIdentity, identityEvidenceRejection } from './identity-policy';
+import { ageRejection, canonicalNin, claimIdentity, identityEvidenceRejection, personClaimId, personKey } from './identity-policy';
 import { promoteToNin } from './kyc.utils';
 import type { IdentityProvider } from './providers/identity-provider';
 import { DojahError, SELFIE_MATCH_THRESHOLD } from './providers/dojah';
@@ -22,6 +22,8 @@ type Dependencies = {
   pepper: string;
   previousPepper?: string;
   readSelfie: (key: string) => Promise<Buffer>;
+  /** Saves the register's photo beside the selfie for a reviewer. Optional: without it the review has the selfie only. */
+  savePhoto?: (key: string, jpeg: Buffer) => Promise<void>;
   readOutcome?: (id: string) => Promise<any>;
   provider: () => Promise<IdentityProvider> | IdentityProvider;
   alert: (code: string, status?: number, detail?: string) => void;
@@ -201,9 +203,9 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
     // An ID another account is verified with is not refused here. Saying so before the selfie is checked would tell
     // anyone who types a number that it is on Cleer; only its holder, shown by the face match below, is told.
     const claimedBy = await ownerElsewhere(presented);
-    // The BVN record gave no NIN to link last time; asking again would only repeat a paid check with the same answer.
-    if (idType === 'BVN' && week.some(r => r.failureReason === 'IDENTITY_LINK_REQUIRED')) {
-      return { status: 'FAILED', reason: 'IDENTITY_LINK_REQUIRED', attemptsLeft: left };
+    // Dojah confirmed today that the register has no such NIN: the same number is not paid for again.
+    if (idType === 'NIN' && recent.some(r => r.ninHash === ninHash && r.failureReason === 'NIN_NOT_FOUND' && r.registerChecked === true)) {
+      return { status: 'FAILED', reason: 'NIN_NOT_FOUND', attemptsLeft: left };
     }
     let provider: IdentityProvider;
     let evidence;
@@ -224,7 +226,39 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
       }
       return result;
     }
-    if (!evidence.found) return record('FAILED', { ...providerFields, failureReason: `${idType}_NOT_FOUND` });
+    if (!evidence.found) {
+      deps.alert('IDENTITY_NOT_FOUND', 404, evidence.providerNote);
+      if (idType !== 'NIN' || !provider.lookupNin) return record('FAILED', { ...providerFields, failureReason: `${idType}_NOT_FOUND` });
+      // The selfie check has said "not found" for NINs the register holds (11 Dec 2026). A plain lookup settles it.
+      let register;
+      try {
+        register = await provider.lookupNin(identifier);
+      } catch (error) {
+        identityProviderFailure(error, deps.alert);
+      }
+      if (!register.found) return record('FAILED', { ...providerFields, failureReason: 'NIN_NOT_FOUND', registerChecked: true });
+      deps.alert('IDENTITY_FACE_CHECK_UNAVAILABLE', 404, evidence.providerNote);
+      if (!register.firstName?.trim() || !register.lastName?.trim()) identityProviderFailure(new DojahError(502, 'lookup_incomplete'), deps.alert);
+      // The number is real; only the automatic selfie comparison failed. A reviewer compares the selfie with the record.
+      const key = personKey(register.firstName, register.lastName, register.dob);
+      let registerPhotoKey: string | undefined;
+      if (register.photo && deps.savePhoto) {
+        const photoKey = `kyc/${user.identityId}/register-${id.slice(3, 23)}.jpg`;
+        try {
+          await deps.savePhoto(photoKey, Buffer.from(register.photo, 'base64'));
+          registerPhotoKey = photoKey;
+        } catch {
+          deps.alert('IDENTITY_REGISTER_PHOTO_SAVE_FAILED');
+        }
+      }
+      const profile = `${latest?.firstName ?? ''} ${latest?.lastName ?? ''}`;
+      const review = await record('MANUAL_REVIEW', { ...providerFields, failureReason: 'FACE_CHECK_UNAVAILABLE',
+        adultVerified: ageRejection(register.dob) === null, canonicalHash: hmac(identifier, deps.pepper),
+        legalFirstName: titleCase(register.firstName), legalLastName: titleCase(register.lastName),
+        nameMatchScore: nameMatchScore(profile, `${register.firstName} ${register.middleName ?? ''} ${register.lastName}`),
+        ...(key ? { personHash: hmac(key, deps.pepper) } : {}), ...(registerPhotoKey ? { registerPhotoKey } : {}) });
+      return review;
+    }
     const rejection = identityEvidenceRejection(evidence);
     if (rejection === 'PROVIDER_INCOMPLETE') identityProviderFailure(new DojahError(502, 'provider_incomplete'), deps.alert);
     if (rejection) return record('FAILED', { ...providerFields, failureReason: rejection });
@@ -234,18 +268,19 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
       return record('FAILED', { ...providerFields, failureReason: 'FACE_MISMATCH' });
     }
     const canonical = canonicalNin(idType, identifier, evidence);
-    const owner = claimedBy ?? (canonical && canonical !== presented ? await ownerElsewhere(canonical) : null);
+    const owner = claimedBy ?? (canonical !== presented ? await ownerElsewhere(canonical) : null);
     // The selfie clearly matches the ID, so this is its holder: they already have an account, and may be told which.
     // A weaker match carries on as any other attempt would, to a review that never mentions the other account.
     if (owner && face >= FACE_PASS) {
-      const fields = { ...providerFields, canonicalHash: hmac(canonical ?? presented, deps.pepper), failureReason: claimedBy ? `${idType}_IN_USE` : 'IDENTITY_IN_USE' };
+      const fields = { ...providerFields, canonicalHash: hmac(canonical, deps.pepper), failureReason: claimedBy ? `${idType}_IN_USE` : 'IDENTITY_IN_USE' };
       const refused = await record('FAILED', fields);
       return { ...refused, ...await otherAccountDetails(client, sub, { ...fields, status: 'FAILED' }, owner) };
     }
-    if (!canonical) return record('FAILED', { ...providerFields, failureReason: 'IDENTITY_LINK_REQUIRED' });
     const first = evidence.firstName!, last = evidence.lastName!;
     const profileName = `${latest?.firstName ?? ''} ${latest?.lastName ?? ''}`;
-    const common = { ...providerFields, adultVerified: true, canonicalHash: hmac(canonical, deps.pepper),
+    const key = personKey(first, last, evidence.dob);
+    const personHash = key ? hmac(key, deps.pepper) : undefined;
+    const common = { ...providerFields, adultVerified: true, canonicalHash: hmac(canonical, deps.pepper), ...(personHash ? { personHash } : {}),
       legalFirstName: titleCase(first), legalLastName: titleCase(last),
       nameMatchScore: nameMatchScore(profileName, `${first} ${evidence.middleName ?? ''} ${last}`) };
     const match = identityNamesMatch(profileName, first, last);
@@ -254,12 +289,20 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
       const review = await record('MANUAL_REVIEW', { ...common, failureReason });
       return { ...review, ...registerName({ ...common, status: 'MANUAL_REVIEW', failureReason }) };
     }
+    // The same name and date of birth is already verified on another account, most likely through the other ID (a
+    // NIN there, a BVN here, or the reverse). A reviewer decides; the customer is not told about the other account.
+    const samePerson = personHash ? await get(client, 'IdentityClaim', personClaimId(personHash)) : null;
+    if (samePerson && samePerson.userId !== sub) {
+      deps.alert('IDENTITY_POSSIBLE_DUPLICATE');
+      return record('MANUAL_REVIEW', { ...common, failureReason: 'POSSIBLE_DUPLICATE', possibleDuplicateOf: samePerson.userId });
+    }
     if (!await claimIdentity(client, common.canonicalHash, sub)) {
       // Another account took the ID in the moment between the checks above and this one.
       const fields = { ...common, failureReason: `${idType}_IN_USE` };
       const refused = await record('FAILED', fields);
       return { ...refused, ...await otherAccountDetails(client, sub, { ...fields, status: 'FAILED' }, await identityOwner(client, sub, [common.canonicalHash])) };
     }
+    if (personHash && !await claimIdentity(client, personClaimId(personHash), sub)) deps.alert('IDENTITY_PERSON_CLAIM_RACE');
     await record('VERIFIED', common);
     return finishVerified(common, left - 1);
   } finally {

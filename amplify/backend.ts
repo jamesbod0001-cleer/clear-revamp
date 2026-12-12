@@ -388,7 +388,8 @@ const s3Read = (fn: any, prefixes: string[], write = false) => {
   l.addEnvironment('VAULT_BUCKET', bucket.bucketName);
   l.addToRolePolicy(new PolicyStatement({ actions: ['s3:GetObject', ...(write ? ['s3:PutObject'] : [])], resources: prefixes.map(p => `${bucket.bucketArn}/${p}*`) }));
 };
-s3Read(backend.verifyIdentity, ['kyc/']);
+// Write: the register's photo is saved beside the selfie when the automatic face comparison fails (for a reviewer).
+s3Read(backend.verifyIdentity, ['kyc/'], true);
 s3Read(backend.verifyBusiness, ['kyb/']);
 s3Read(backend.deliveryAction, ['deliveries/'], true);
 s3Read(backend.disputeAction, ['disputes/', 'deliveries/']);
@@ -522,7 +523,7 @@ for (const [message, fn] of [
   ['REFUND_BLOCKED', backend.processRefund], ['REFUND_AMBIGUOUS', backend.processRefund], ['REFUND_AMBIGUOUS_SPLIT', backend.processPayouts],
   ['RECONCILE_MISMATCH', backend.reconcileLedger], ['RECONCILE_STUCK', backend.reconcileLedger], ['RECONCILE_CHECK_FAILED', backend.reconcileLedger],
   ['SUPPORT_AI_FAILED', backend.supportAiAgent], ['REFERRAL_CREDIT_FAILED', backend.logAgreementStatus], ['DISPUTE_DECISION_OVERDUE', backend.evaluateDeadlines], ['DEADLINE_STEP_FAILED', backend.evaluateDeadlines],
-  ['IDENTITY_LIVENESS_RISK_WRITE_FAILED', backend.verifyIdentity], ['DOJAH_CONFIGURATION_ERROR', backend.verifyIdentity], ['DOJAH_WALLET_LOW', backend.verifyIdentity],
+  ['IDENTITY_LIVENESS_RISK_WRITE_FAILED', backend.verifyIdentity], ['IDENTITY_POSSIBLE_DUPLICATE', backend.verifyIdentity], ['IDENTITY_PERSON_CLAIM_RACE', backend.verifyIdentity], ['DOJAH_CONFIGURATION_ERROR', backend.verifyIdentity], ['DOJAH_WALLET_LOW', backend.verifyIdentity],
   ['KYB_DOJAH_CONFIGURATION_ERROR', backend.verifyBusiness], ['KYB_DOJAH_WALLET_LOW', backend.verifyBusiness],
   ['FUNDING_REJECTED', backend.flutterwaveWebhook], ['PROXY_FORBIDDEN', backend.flutterwaveProxy],
   // The buyer's bank opened a chargeback: one we tied to a deal (a staff case is open), and one we could not.

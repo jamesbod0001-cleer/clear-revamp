@@ -74,7 +74,7 @@ class IdentityResult {
   String get reasonText => switch (reason) {
         'UNDERAGE' => 'Cleer is available to people aged 18 or older.',
         'DOB_UNVERIFIED' => 'We couldn’t confirm your date of birth from the identity provider. Contact support.',
-        'IDENTITY_LINK_REQUIRED' => 'This BVN result cannot be linked to your NIN securely. Please verify with your NIN instead.',
+        'IDENTITY_LINK_REQUIRED' => 'We couldn’t finish this check. Try again with your NIN or BVN.',
         'IDENTITY_IN_USE' || 'BVN_IN_USE' => 'This identity is already linked to another Cleer account. Contact support if this is you.',
         'NIN_NOT_FOUND' => 'We couldn’t find that NIN. Check the 11 digits (dial *346# to get it).',
         'NAME_MISMATCH' => 'The name on your NIN doesn’t match your Cleer account. We’ll review it manually.',
@@ -82,6 +82,11 @@ class IdentityResult {
         'LIVENESS_FAILED' => 'We couldn’t confirm a live selfie. Hold the phone at eye level and try again.',
         'NIN_IN_USE' => 'This NIN is already linked to another Cleer account. Contact support if this is you.',
         'ALREADY_IN_REVIEW' => 'Your NIN is already being reviewed. We’ll notify you within 24 hours.',
+        'ATTEMPT_LIMIT' => 'You’ve used today’s 3 tries. Our team will look at your ID and contact you within 24 hours.',
+        'POSSIBLE_DUPLICATE' => 'We need to check a few details before we verify you. Our team will contact you within 24 hours.',
+        'FACE_CHECK_UNAVAILABLE' => 'We found your ID but couldn’t compare your selfie automatically. Our team will check it within 24 hours.',
+        'FACE_NOT_DETECTED' => 'We couldn’t see your face clearly. Face the light, take off glasses or cap, and fit your face in the oval.',
+        'MULTIPLE_FACES' => 'We saw more than one face. Make sure only your face is in the frame, with a plain wall behind you.',
         _ => 'Verification didn’t go through. Please try again.',
       };
 }

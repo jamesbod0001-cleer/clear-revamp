@@ -3,7 +3,7 @@ import { DynamoDBDocumentClient, GetCommand } from '@aws-sdk/lib-dynamodb';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
-import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { Logger } from '@aws-lambda-powertools/logger';
 import { env } from '$amplify/env/verify-identity';
 import type { Schema } from '../../data/resource';
@@ -37,6 +37,7 @@ export const handler: Schema['verifyIdentity']['functionHandler'] = async (event
     pepper: env.NIN_PEPPER,
     previousPepper: process.env.NIN_PEPPER_PREVIOUS,
     readSelfie,
+    savePhoto: async (key, jpeg) => { await s3.send(new PutObjectCommand({ Bucket: process.env.VAULT_BUCKET!, Key: key, Body: jpeg, ContentType: 'image/jpeg' })); },
     readOutcome: async id => (await db.send(new GetCommand({
       TableName: process.env.IDENTITY_VERIFICATION_TABLE_NAME!, Key: { id }, ConsistentRead: true,
     }))).Item,

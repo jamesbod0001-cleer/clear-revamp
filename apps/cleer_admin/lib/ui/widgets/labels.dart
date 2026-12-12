@@ -52,6 +52,7 @@ const _actions = <String, String>{
   'file.view': 'Open a stored file',
   'identity.revoke': 'Remove a verified identity',
   'identity.unlock': 'Unlock ID verification',
+  'identity.allowRetry': 'Allow another ID try',
   'kyb.approve': 'Approve a business check',
   'kyb.reject': 'Reject a business check',
   'kyb.revoke': 'Remove a business verification',

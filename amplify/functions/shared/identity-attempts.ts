@@ -15,8 +15,16 @@ export type AttemptDecision =
 export const isLocked = (lock: IdentityLockRow) =>
   !!lock?.lockedAt && (!lock.unlockedAt || Date.parse(lock.unlockedAt) < Date.parse(lock.lockedAt));
 
-/** A provider outage, or a BVN reply that carries no NIN to link, is not the user's failure. */
-export const countsAgainstUser = (r: Row) => r.failureReason !== 'PROVIDER_ERROR' && r.failureReason !== 'IDENTITY_LINK_REQUIRED';
+/** Photos the liveness check could not use: no face, or more than one. A retake, not a failed identity. */
+export const CAPTURE_RETAKES = new Set(['FACE_NOT_DETECTED', 'MULTIPLE_FACES']);
+/** Retakes allowed in 24 hours before the attempts go to review. Each one is still a paid liveness check. */
+export const RETAKES_PER_DAY = 10;
+/**
+ * A provider outage, a BVN reply that carried no NIN (the old rule, before 11 Dec 2026) or a photo with no single face
+ * is not the user's failure.
+ */
+export const countsAgainstUser = (r: Row) => r.failureReason !== 'PROVIDER_ERROR' && r.failureReason !== 'IDENTITY_LINK_REQUIRED'
+  && !CAPTURE_RETAKES.has(String(r.failureReason));
 
 export function attemptDecision(rows: Row[], lock: IdentityLockRow, now = Date.now()): AttemptDecision {
   if (isLocked(lock)) return { action: 'LOCKED' };
@@ -28,6 +36,8 @@ export function attemptDecision(rows: Row[], lock: IdentityLockRow, now = Date.n
   if (failuresWeek >= FAILURES_PER_WEEK) return { action: 'LOCK' };
   const usedDay = live.filter(r => ['FAILED', 'VERIFIED'].includes(r.status ?? '') && now - at(r) <= DAY).length;
   if (usedDay >= ATTEMPTS_PER_DAY) return { action: 'REVIEW' };
+  const retakes = rows.filter(r => Number.isFinite(at(r)) && at(r) > after && CAPTURE_RETAKES.has(String(r.failureReason)) && now - at(r) <= DAY).length;
+  if (retakes >= RETAKES_PER_DAY) return { action: 'REVIEW' };
   return { action: 'ALLOW', attemptsLeft: ATTEMPTS_PER_DAY - usedDay };
 }
 

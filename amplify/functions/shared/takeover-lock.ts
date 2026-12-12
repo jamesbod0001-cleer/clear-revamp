@@ -317,11 +317,14 @@ export async function proveByFace(client: any, sub: string, input: { nin: string
   const provider = await deps.provider();
   const evidence = idType === 'BVN' ? await provider.verifyBvnWithSelfie(identifier, selfie) : await provider.verifyNinWithSelfie(identifier, selfie);
   if (evidence.captureRejection) return failed(evidence.captureRejection);
+  // This NIN is already verified on this account, so "not found" is the selfie service failing, not a wrong number
+  // (Dojah has answered 404 for numbers its dashboard shows as found).
+  if (!evidence.found && idType === 'NIN') fail('NEEDS_SUPPORT', 'We couldn’t compare your selfie with your ID just now. Contact Cleer Support and we’ll unlock your account after a quick check.');
   if (!evidence.found) return failed(`${idType}_NOT_FOUND`);
   const rejection = identityEvidenceRejection(evidence);
   if (rejection) return failed(rejection);
   const canonical = canonicalNin(idType, identifier, evidence);
-  if (!canonical || !(await mine(canonical))) return failed('NOT_YOUR_ID');
+  if (!(await mine(canonical))) return failed('NOT_YOUR_ID');
   if ((evidence.faceMatchScore ?? 0) < SELFIE_MATCH_THRESHOLD / 100 || evidence.faceMatch === false) return failed('FACE_MISMATCH');
   await lift(client, sub, lock, store, source);
   return { status: 'VERIFIED', attemptsLeft: left };

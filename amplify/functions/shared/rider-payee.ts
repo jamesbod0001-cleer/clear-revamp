@@ -51,8 +51,8 @@ export async function riderPayeeAction(client: any, link: any, s: any, input: an
     const rejection = result.captureRejection ?? (!result.found ? 'NOT_FOUND' :
       identityEvidenceRejection(result) ?? (result.faceMatch === false || (result.faceMatchScore ?? 0) < .9 ? 'FACE_MISMATCH' : null));
     if (rejection) { await audit('FAILED', { failureReason: rejection }); fail('VERIFICATION_FAILED', 'Identity verification was not successful.'); }
+    // A BVN is keyed by itself when its record carries no NIN (Dojah's never do), as for customers.
     const nin = canonicalNin(idType, identifier, result);
-    if (!nin) { await audit('FAILED', { failureReason: 'IDENTITY_LINK_REQUIRED' }); fail('IDENTITY_LINK_REQUIRED'); }
     const canonicalHash = createHmac('sha256', deps.pepper).update(nin).digest('hex');
     const historical = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByNinHash({ ninHash: canonicalHash }, { nextToken }));
     if (historical.some(r => r.userId !== s.riderUserId && r.status === 'VERIFIED') || !await claimIdentity(client, canonicalHash, s.riderUserId)) fail('IDENTITY_IN_USE', 'This identity already has a Cleer profile. Ask the requester to select that profile.');

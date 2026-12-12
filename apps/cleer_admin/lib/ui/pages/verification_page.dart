@@ -27,7 +27,9 @@ const _idReasons = <String, String>{
   'MULTIPLE_FACES': 'More than one face was in the selfie.',
   'UNDERAGE': 'The ID shows the person is under 18.',
   'DOB_UNVERIFIED': 'The date of birth on the ID could not be read.',
-  'IDENTITY_LINK_REQUIRED': 'The BVN is not linked to a NIN.',
+  'IDENTITY_LINK_REQUIRED': 'Old rule: the BVN reply carried no NIN.',
+  'FACE_CHECK_UNAVAILABLE': 'The ID was found, but the automatic selfie comparison failed. Compare the selfie with the ID photo.',
+  'POSSIBLE_DUPLICATE': 'The same name and date of birth is already verified on another account. Check whether it is the same person.',
   'ATTEMPT_LIMIT': 'They used up their tries, so a person needs to look.',
   'PROVIDER_ERROR': 'The ID service was not available.',
   'REJECTED_BY_REVIEW': 'A reviewer rejected the check.',
@@ -148,7 +150,7 @@ class VerificationPage extends HookConsumerWidget {
                 for (final (i, v) in ids.indexed)
                   _Record(
                     first: i == 0,
-                    title: 'NIN ending ${v['ninLast4'] ?? '••••'}',
+                    title: '${v['idType'] ?? 'NIN'} ending ${v['ninLast4'] ?? '••••'}',
                     pill: Pill(_idStatus(v['status'] ?? 'MANUAL_REVIEW'), tone: PillTone.warn),
                     facts: [
                       KitFacts(labelWidth: labelWidth, [
@@ -162,6 +164,8 @@ class VerificationPage extends HookConsumerWidget {
                             ? KitFacts.text('18 or over, confirmed from the ID')
                             : Text(tr.notConfirmedAs18OrOver, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: AppColors.error))),
                         if (v['selfieKey'] != null) ('Selfie', Align(alignment: Alignment.centerLeft, child: FileChip(k: v['selfieKey'], label: 'Open selfie'))),
+                        if (v['registerPhotoKey'] != null) ('ID photo', Align(alignment: Alignment.centerLeft, child: FileChip(k: v['registerPhotoKey'], label: 'Open ID photo'))),
+                        if (v['possibleDuplicateOf'] != null) ('Other account', Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => context.go('/customers/${Uri.encodeComponent('${v['possibleDuplicateOf']}')}'), child: const Text('Open the other account')))),
                         if (v['provider'] != null) ('Checked with', KitFacts.text('${v['provider']}')),
                         ('Sent in', KitFacts.text(when(v['createdAt']))),
                       ]),

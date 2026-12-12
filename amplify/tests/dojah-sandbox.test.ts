@@ -136,7 +136,7 @@ test('a 404 misses once; 424 and 429 back off without consuming identity attempt
   const found = setup(t, path => path.endsWith('liveness') ? reply(liveness) : new Response(null, { status: 404 }));
   assert.partialDeepStrictEqual(await found.run(), { reason: 'NIN_NOT_FOUND' });
   assert.partialDeepStrictEqual(await found.run(), { reason: 'NIN_NOT_FOUND' });
-  assert.equal(found.calls.length, 2);
+  assert.equal(found.calls.length, 3, 'the selfie check and the register lookup, once');
   const busy = setup(t, path => path.endsWith('liveness') ? reply(liveness)
     : new Response('could contain sensitive provider data', { status: 424 }));
   await assert.rejects(busy.run(), /IDENTITY_SERVICE_BUSY/);
@@ -196,16 +196,55 @@ test('CAC uses documented company types; bank lookup preserves leading zeros and
   assert.equal(businessNamesMatch('Tunde Stores Ltd', 'TUNDE STORES LIMITED'), true);
 });
 
-test('a matching BVN whose record carries no full NIN costs the user no attempt and is not checked twice', async t => {
+test('a matching BVN is accepted and keyed by the BVN, since Dojah BVN replies carry no NIN', async t => {
   const { db, provider, calls } = setup(t, path => reply(path.endsWith('liveness') ? liveness : identity));
-  const attempt = (selfie: string) => verifyIdentityRequest(db.client(), 'buyer', { nin: '22123456789', idType: 'BVN', selfieKey: 'kyc/identity/photo.jpg' },
-    { pepper: 'sandbox-pepper', readSelfie: async () => Buffer.from(`data:image/jpeg;base64,${selfie}`), provider: () => provider, alert: () => undefined });
-  assert.deepEqual(await attempt('/9j/2Q=='), { status: 'FAILED', reason: 'IDENTITY_LINK_REQUIRED', attemptsLeft: 3 });
+  const result = await verifyIdentityRequest(db.client(), 'buyer', { nin: '22123456789', idType: 'BVN', selfieKey: 'kyc/identity/photo.jpg' },
+    { pepper: 'sandbox-pepper', readSelfie: async () => bytes, provider: () => provider, alert: () => undefined });
+  assert.equal(result.status, 'VERIFIED');
   assert.equal(calls.length, 2);
-  assert.deepEqual(await attempt('/9j/3Q=='), { status: 'FAILED', reason: 'IDENTITY_LINK_REQUIRED', attemptsLeft: 3 });
-  assert.equal(calls.length, 2, 'a new selfie with the same BVN does not pay for the same answer again');
-  assert.equal(db.rows('IdentityLock').length, 0);
-  assert.equal(db.rows('User')[0].kycTier, 'PHONE');
+  assert.equal(db.rows('User')[0].kycTier, 'NIN');
+  assert.equal(db.rows('User')[0].idType, 'BVN');
+  const claims = db.rows('IdentityClaim').map((c: any) => c.id);
+  assert.ok(claims.includes(hmac('BVN:22123456789', 'sandbox-pepper')));
+  assert.ok(claims.some((id: string) => id.startsWith('PERSON#')), 'the person (name and date of birth) is claimed too');
+});
+
+test('the same person verified by BVN on one account cannot verify by NIN on another: it goes to a reviewer', async t => {
+  const { db, provider } = setup(t, path => reply(path.endsWith('liveness') ? liveness : identity));
+  db.seed('User', { id: 'second', identityId: 'identity2', firstName: 'Bakare', lastName: 'Tunde Kunle', kycTier: 'PHONE' });
+  const deps = { pepper: 'sandbox-pepper', readSelfie: async () => bytes, provider: () => provider, alert: () => undefined };
+  assert.equal((await verifyIdentityRequest(db.client(), 'buyer', { nin: '22123456789', idType: 'BVN', selfieKey: 'kyc/identity/photo.jpg' }, deps)).status, 'VERIFIED');
+  const second: any = await verifyIdentityRequest(db.client(), 'second', { nin, selfieKey: 'kyc/identity2/photo.jpg' }, deps);
+  assert.deepEqual({ status: second.status, reason: second.reason }, { status: 'MANUAL_REVIEW', reason: 'POSSIBLE_DUPLICATE' });
+  assert.equal(db.rows('User').find((u: any) => u.id === 'second')!.kycTier, 'PHONE');
+  const row: any = db.rows('IdentityVerification').find((r: any) => r.userId === 'second');
+  assert.equal(row.possibleDuplicateOf, 'buyer');
+  assert.ok(!JSON.stringify(second).includes('buyer'), 'the customer is never told about the other account');
+});
+
+test('a selfie-check 404 for a NIN the register holds goes to review with the ID photo, not "not found"', async t => {
+  const saved: string[] = [];
+  const { db, provider, calls } = setup(t, path => path.endsWith('liveness') ? reply(liveness)
+    : path.startsWith('/api/v1/kyc/nin?') ? reply({ first_name: 'TUNDE', last_name: 'BAKARE', date_of_birth: '1990-04-15', photo: 'A'.repeat(200) })
+    : new Response('{"error":"selfie verification unavailable"}', { status: 404 }));
+  const result: any = await verifyIdentityRequest(db.client(), 'buyer', input, { pepper: 'sandbox-pepper', readSelfie: async () => bytes,
+    provider: () => provider, alert: () => undefined, savePhoto: async key => { saved.push(key); } });
+  assert.deepEqual({ status: result.status, reason: result.reason, attemptsLeft: result.attemptsLeft }, { status: 'MANUAL_REVIEW', reason: 'FACE_CHECK_UNAVAILABLE', attemptsLeft: 3 });
+  assert.deepEqual(calls, ['/api/v1/ml/liveness', '/api/v1/kyc/nin/verify', `/api/v1/kyc/nin?nin=${nin}`]);
+  const row = db.rows('IdentityVerification')[0];
+  assert.equal(row.adultVerified, true);
+  assert.equal(row.livenessPassed, true);
+  assert.equal(row.registerPhotoKey, saved[0]);
+  assert.ok(saved[0].startsWith('kyc/identity/register-'));
+  assert.equal(db.rows('User')[0].kycTier, 'PHONE', 'a reviewer decides');
+});
+
+test('a NIN the register confirms is missing is not paid for again that day', async t => {
+  const { run, calls } = setup(t, path => path.endsWith('liveness') ? reply(liveness) : new Response(null, { status: 404 }));
+  assert.partialDeepStrictEqual(await run(), { status: 'FAILED', reason: 'NIN_NOT_FOUND' });
+  assert.equal(calls.length, 3);
+  assert.partialDeepStrictEqual(await run(), { status: 'FAILED', reason: 'NIN_NOT_FOUND' });
+  assert.equal(calls.length, 3, 'the same number is not sent again');
 });
 
 test('a charged ID check that gets no answer is not sent again; the liveness call still retries', async t => {

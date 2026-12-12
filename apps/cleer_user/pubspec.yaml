@@ -114,6 +114,7 @@ dependencies:
   flutter_tts: ^4.2.5
   # Plays Ava's own voice (MP3 from the server); flutter_tts stays as the fallback.
   audioplayers: ^6.7.1
+  camera: ^0.12.0+2
 dev_dependencies:
   sentry_dart_plugin: ^3.4.0
   flutter_test:
