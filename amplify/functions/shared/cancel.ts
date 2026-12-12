@@ -231,6 +231,7 @@ export const PENDING_PAYOUT = 'PENDING';
 
 export async function cancelAction(client: any, sub: string, action: string, p: any): Promise<unknown> {
   if (action === 'acceptBuyerInvitation') return acceptBuyerInvitation(client, sub, p);
+  if (action === 'namedPayout') return namedPayout(client, sub, p);
   if (action === 'declineInvitation') return declineInvitation(client, sub, p);
   const { data: a } = await client.models.Agreement.get({ id: p.agreementId });
   if (!a || !(isParticipant(a, sub) || a.initiatorId === sub)) fail('NOT_FOUND');
@@ -379,6 +380,31 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
 }
 
 const LOCKED_PAYOUT_MESSAGE = 'This deal pays only into the bank account the buyer named. Add that account as your payout bank, in your own name, and choose it to accept.';
+
+/**
+ * A pay-to-a-bank-account deal: what the invited seller may know about the account the buyer named, so the app asks
+ * for that account up front instead of refusing the acceptance afterwards. Enough to recognise one's own account
+ * (bank, last four digits, the name the buyer checked) and never the full number. Reads only; changes nothing.
+ */
+export async function namedPayout(client: any, sub: string, p: any) {
+  const code = String(p.shortCode ?? '');
+  if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) fail('LINK_UNAVAILABLE');
+  const found = await client.models.Agreement.listAgreementByShortCode({ shortCode: code }, {
+    selectionSet: ['id', 'status', 'initiatorId', 'initiatorRole', 'acceptedAt', 'linkRevokedAt', 'linkLocked', 'invitedPhone',
+      'payoutLocked', 'expectedRecipientName', 'recipientAccountNumber', 'recipientBankCode'],
+  });
+  if (found.errors?.length) fail('LOOKUP_FAILED');
+  const a = found.data?.[0];
+  if (!a || !a.payoutLocked || a.initiatorRole !== 'SENDER' || a.status !== 'AWAITING_RECIPIENT' || a.acceptedAt || a.linkRevokedAt || a.initiatorId === sub) return { locked: false };
+  // A deal locked to a phone number says which account only to that number's owner.
+  if (a.linkLocked && a.invitedPhone) {
+    const { data: me } = await client.models.User.get({ id: sub });
+    if (!me?.phoneNumber || me.phoneNumber !== a.invitedPhone) return { locked: true };
+  }
+  const accountNumber = String(a.recipientAccountNumber ?? ''), bankCode = String(a.recipientBankCode ?? '');
+  if (accountNumber.length < 4 || !bankCode) return { locked: false };
+  return { locked: true, bankCode, last4: accountNumber.slice(-4), accountName: a.expectedRecipientName ?? null };
+}
 
 /** Possession of a share code permits reviewing an unpaid buyer invitation, not consuming it on open. */
 export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
