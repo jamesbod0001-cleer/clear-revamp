@@ -113,6 +113,11 @@ class MilestoneStatusHistory extends _$MilestoneStatusHistory {
     final result = await ref
         .read(milestoneRepositoryProvider)
         .getMilestoneStatusHistory(milestoneId);
+    // The live create event can be missed; re-read on any change and on the usual safety net.
+    if (ref.mounted) attachLiveRefresh(ref, () async {
+      final latest = (await ref.read(milestoneRepositoryProvider).getMilestoneStatusHistory(milestoneId)).getOrThrow();
+      if (ref.mounted) state = AsyncData(_sort(latest));
+    });
     return _sort(result.getOrThrow());
   }
 
@@ -124,6 +129,8 @@ class MilestoneStatusHistory extends _$MilestoneStatusHistory {
         .listen(
           (createdItem) {
             final current = state.value ?? [];
+            // The same step can arrive from the live event and from a re-read: keep one.
+            if (current.contains(createdItem)) return;
             state = AsyncData(_sort([...current, createdItem]));
           },
           onError: (e) => _log.error('❌ Milestone History Subscription Error', e),

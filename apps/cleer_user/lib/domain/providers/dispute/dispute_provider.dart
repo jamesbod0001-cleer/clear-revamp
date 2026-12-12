@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/utils/riverpod_extensions.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/cleer_core.dart';
@@ -37,6 +38,12 @@ class ActiveAgreementDispute extends _$ActiveAgreementDispute {
     ref.onDispose(() => _updateSub?.cancel());
 
     final result = await repository.getDisputesByAgreement(agreementId);
+    // A missed live update must not leave the deal page without its dispute until a reload: re-read when this deal
+    // changes (here or elsewhere) and on the usual safety net.
+    if (ref.mounted) attachLiveRefresh(ref, () async {
+      final latest = (await repository.getDisputesByAgreement(agreementId)).getOrThrow();
+      if (ref.mounted) state = AsyncData(_findActiveDispute(latest));
+    }, agreementId: agreementId);
     final disputes = result.getOrNull() ?? [];
     return _findActiveDispute(disputes);
   }
@@ -102,6 +109,11 @@ class DisputeStatusHistory extends _$DisputeStatusHistory {
     final result = await ref
         .read(disputeRepositoryProvider)
         .getDisputeStatusHistory(disputeId);
+    // The live create event can be missed; re-read on any change and on the usual safety net.
+    if (ref.mounted) attachLiveRefresh(ref, () async {
+      final latest = (await ref.read(disputeRepositoryProvider).getDisputeStatusHistory(disputeId)).getOrThrow();
+      if (ref.mounted) state = AsyncData(_sort(latest));
+    });
     return _sort(result.getOrThrow());
   }
 
@@ -115,6 +127,8 @@ class DisputeStatusHistory extends _$DisputeStatusHistory {
           (event) {
             _log.info('New dispute status history event: ${event.newStatus}');
             final currentList = state.value ?? [];
+            // The same step can arrive from the live event and from a re-read: keep one.
+            if (currentList.contains(event)) return;
             state = AsyncData(_sort([...currentList, event]));
           },
           onError: (e) =>
