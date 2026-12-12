@@ -16276,5 +16276,19 @@
   "idReasonPossibleDuplicate": "We need to check a few details before we verify you. Our team will contact you within 24 hours.",
   "idReasonFaceCheckUnavailable": "We found your ID but couldn’t compare your selfie automatically. Our team will check it within 24 hours.",
   "noticeClose": "Close this notice",
-  "emailVerifyTooManyCodes": "We’ve already sent you several codes, so we can’t send another just yet. Enter the newest one from your email, or try again in a little while."
+  "emailVerifyTooManyCodes": "We’ve already sent you several codes, so we can’t send another just yet. Enter the newest one from your email, or try again in a little while.",
+  "namedPayoutTitle": "This deal pays into this account",
+  "namedPayoutBody": "The buyer chose the account to pay. It can’t be changed on this deal.",
+  "namedPayoutTheBank": "Bank account",
+  "namedPayoutSaved": "This is your saved payout bank. You can accept.",
+  "namedPayoutAdd": "To accept, add this account as your payout bank. It must be yours, in your own name.",
+  "namedPayoutDifferent": "That is a different account. This deal pays only into {account}. Add that one to accept.",
+  "@namedPayoutDifferent": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "namedPayoutNotYours": "Not your account? Decline, and ask the buyer to make a new deal with your correct account."
 }

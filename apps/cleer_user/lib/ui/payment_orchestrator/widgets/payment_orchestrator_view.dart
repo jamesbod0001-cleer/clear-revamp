@@ -104,6 +104,7 @@ class _PaymentPage extends ConsumerWidget {
       return Scaffold(
         body: SafeArea(
           child: RequestFailureView(
+            wayOut: true,
             error: state.error!,
             note: refusedBeforePayment(state.error!)
                 ? null
