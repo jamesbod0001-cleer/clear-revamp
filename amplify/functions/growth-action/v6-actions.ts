@@ -34,7 +34,7 @@ import { whatsAppLinkAction } from '../shared/wa-bot/link-actions';
 export async function v6Action(client: any, me: any, sub: string, action: string, p: any): Promise<unknown> {
   const now = new Date();
   // v7 · cancellation & refunds (shared/cancel.ts)
-  if (['acceptBuyerInvitation', 'declineInvitation', 'acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
+  if (['acceptBuyerInvitation', 'namedPayout', 'declineInvitation', 'acceptAsSeller', 'cancelOptions', 'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery', 'refundStatus'].includes(action)) return cancelAction(client, sub, action, p);
   // Dep-7: the seller's view of a deposit order the customer hasn't collected, and closing it after the hold time.
   if (action === 'depositNoShow' || action === 'closeNoShow') {
     const { data: a } = await client.models.Agreement.get({ id: String(p.agreementId ?? '') });
