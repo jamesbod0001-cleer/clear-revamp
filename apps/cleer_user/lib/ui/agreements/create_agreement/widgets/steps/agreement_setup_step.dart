@@ -29,6 +29,7 @@ import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_trigger.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/payout_destination_card.dart';
 import 'package:cleer_ui/widgets/menu_section_header.dart';
+import 'package:cleer/ui/core/widgets/contact_pick_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -955,12 +956,24 @@ class _PhoneRecipient extends HookConsumerWidget {
       TextField(
         controller: phone,
         keyboardType: TextInputType.phone,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)],
+        inputFormatters: const [NigerianPhoneInputFormatter()],
         decoration: InputDecoration(
           prefix: null,
           prefixIcon: Padding(padding: const EdgeInsets.fromLTRB(14, 14, 8, 14), child: Text('+234', style: context.typo.bodyLarge)),
           prefixIconConstraints: const BoxConstraints(),
           hintText: tr.phoneNumberLabel,
+          // Pick the person from the phone's contacts instead of typing their number.
+          suffixIcon: ContactPickButton(
+            onPicked: (contact) {
+              final picked = numberFromContact(contact);
+              if (picked.e164 == null) {
+                error.value = picked.problem;
+                return;
+              }
+              phone.text = picked.e164!.substring(4);
+            },
+            onProblem: (message) => error.value = message,
+          ),
         ),
       ),
       if (error.value != null) ...[
