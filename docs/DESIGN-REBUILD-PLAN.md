@@ -833,3 +833,11 @@ Also noted: the staff console shows **Pay codes** and **Risk & links** only to r
 (Super admin and Risk analyst). A Supervisor does not see them unless given temporary access in
 *My access & security*. This is by design in `shared/admin-permissions.ts`, not a missing screen.
 
+## Picking the other person from contacts (12 Dec 2026, not in the design)
+
+- The "who are you paying" field and the optional "their phone number" field on a new deal have a contacts button.
+  It opens the phone's own picker: one contact is chosen and only that one reaches the app. No contacts permission.
+- Works in the installed app (Android, iPhone) and in Chrome on Android. Safari on iPhone does not give websites a
+  contact picker, so the button is not shown there; a number pasted in any usual form is now accepted instead.
+- Design work still to do: the button on those two fields.
+

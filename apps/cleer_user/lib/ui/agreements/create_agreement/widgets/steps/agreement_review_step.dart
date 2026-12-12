@@ -1,3 +1,4 @@
+import 'package:cleer/ui/core/widgets/contact_pick_button.dart';
 import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show createCourierProvider;
 import 'package:cleer/ui/storefront/widgets/courier_tiles.dart';
 import 'package:cleer/domain/providers/network/network_provider.dart';
@@ -272,12 +273,9 @@ class AgreementReviewStep extends HookConsumerWidget {
                         ),
                       ],
                       Gap(Dimens.spacing.sp16),
-                      if (!byPhone) TextFormField(
-                        initialValue: formData.invitedPhone,
-                        keyboardType: TextInputType.phone,
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        validator: (v) => (v ?? '').trim().isEmpty || lockPhoneE164(v!) != null ? null : l10n.lockPhoneInvalid,
-                        decoration: InputDecoration(labelText: l10n.lockLinkToPhone, helperText: type == AgreementType.send ? l10n.lockLinkToPhoneHelpSend : l10n.lockLinkToPhoneHelp, helperMaxLines: 2, errorMaxLines: 3),
+                      if (!byPhone) LockPhoneField(
+                        initial: formData.invitedPhone,
+                        help: type == AgreementType.send ? l10n.lockLinkToPhoneHelpSend : l10n.lockLinkToPhoneHelp,
                         onChanged: (v) => viewModel.onFormChanged(formData.copyWith(invitedPhone: v)),
                       ),
                     ],
@@ -365,6 +363,48 @@ class _SellerPricesDeliveryNote extends StatelessWidget {
         const Gap(10),
         Expanded(child: Text(abroad ? l10n.sellerPricesDeliveryAbroad : l10n.sellerPricesDelivery, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800))),
       ]),
+    );
+  }
+}
+
+
+/// The optional "only this phone number can open the link" field, with the other person picked from contacts or typed.
+class LockPhoneField extends HookWidget {
+  const LockPhoneField({super.key, required this.initial, required this.help, required this.onChanged});
+  final String initial, help;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = useTextEditingController(text: initial);
+    final problem = useState<String?>(null);
+    return TextFormField(
+      controller: phone,
+      keyboardType: TextInputType.phone,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      validator: (v) => (v ?? '').trim().isEmpty || lockPhoneE164(v!) != null ? null : tr.lockPhoneInvalid,
+      decoration: InputDecoration(
+        labelText: tr.lockLinkToPhone,
+        helperText: help,
+        helperMaxLines: 2,
+        errorMaxLines: 3,
+        errorText: problem.value,
+        suffixIcon: ContactPickButton(
+          onPicked: (contact) {
+            // This field takes a number from any country: someone abroad can be the other side.
+            final picked = numberFromContact(contact, nigerianOnly: false);
+            problem.value = picked.problem;
+            if (picked.e164 == null) return;
+            phone.text = picked.e164!;
+            onChanged(picked.e164!);
+          },
+          onProblem: (message) => problem.value = message,
+        ),
+      ),
+      onChanged: (v) {
+        problem.value = null;
+        onChanged(v);
+      },
     );
   }
 }
