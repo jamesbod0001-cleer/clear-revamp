@@ -112,9 +112,9 @@ class AgreementDetailsScreen extends ConsumerWidget {
       agreementStatusHistoryProvider(agreement.id!),
     );
 
-    if (state.hasValue && state.isLoading) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.brandDeep));
-    }
+    // While the deal is being re-read (the other person did something, or an action just finished) the page stays as
+    // it is and the new details replace the old when they arrive. Swapping the whole page for a spinner flashed on
+    // every change and threw away whatever was open on it, so a sheet's result had nowhere to land.
 
     return AppOfflineBannerWrapper(
       child: Scaffold(

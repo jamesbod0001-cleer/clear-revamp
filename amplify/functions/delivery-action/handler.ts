@@ -18,7 +18,7 @@ import { assertOwnUploads } from '../shared/upload-ownership';
 import { checkAtDoor, MEETUP_RADIUS_M } from '../shared/door-check';
 import { activeStaff, formerStaff, STAFF_DELIVERY_ACTIONS, STAFF_ROLE_REFUSAL } from '../shared/store-staff';
 import { bookReturn } from '../shared/return-shipping';
-import { kindOf, proofOf, usesHandoverCode, refusalFor, allowedActions, courierName, moveShipment, isActive, type Role, type Kind } from '../shared/delivery-rules';
+import { kindOf, proofOf, usesHandoverCode, refusalFor, allowedActions, courierName, moveShipment, isActive, type Role, type Kind , courierOfferRefusal } from '../shared/delivery-rules';
 import { listAll } from '../shared/list-all';
 import { recordDeliveryPrice, deliveryEstimate } from '../shared/delivery-estimate';
 import { cleanQuery, configuredPlaceSearch, venuePoint } from '../shared/place-search';
@@ -1377,10 +1377,9 @@ async function setPickup(sub: string, agreementId: string, p: any) {
   const { data: a } = await client.models.Agreement.get({ id: agreementId });
   if (!a || sellerOfDeal(a) !== sub) fail('NOT_FOUND');
   const agreement: any = a;
-  if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(agreement.status)) fail('TOO_LATE', 'Courier delivery can only be offered before the buyer pays.');
-  if (agreement.storefrontListingId) fail('USE_SHOP_PICKUP', 'This is a shop order. Set the pickup address in your shop details.');
-  if (agreement.disbursementType !== 'ONE_TIME' || agreement.currency !== 'NGN' || agreement.serviceKind || !isGoods(agreement)) fail('COURIER_NOT_OFFERED', 'Courier delivery is for one-off sales of physical goods.');
-  if (agreement.deliveryFeeState) fail('QUOTE_CHOSEN', 'The buyer already chose a courier price from your address. Ask them to remove it first.');
+  // Taking the offer off is always allowed before payment; putting it on follows the one shared rule.
+  const refusal = courierOfferRefusal(agreement);
+  if (refusal && !(p.clear === true && refusal.code === 'ABROAD_PRICED_AFTER_ADDRESS')) fail(refusal.code, refusal.message);
   if (p.clear === true) {
     await client.models.Agreement.update({ id: agreement.id, deliveryPickup: null, deliveryParcel: null, lastUpdatedBy: sub } as any);
     return { courierOffered: false };

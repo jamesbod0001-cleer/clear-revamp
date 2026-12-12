@@ -176,6 +176,7 @@ Future<bool> changeCourierDelivery(BuildContext context, WidgetRef ref, Agreemen
   final id = agreement.id;
   if (id == null) return false;
   final messenger = ScaffoldMessenger.of(context);
+  final container = ProviderScope.containerOf(context, listen: false);
   Map<String, dynamic> payload;
   if ((agreement.deliveryFee ?? 0) > 0) {
     payload = {'clear': true};
@@ -188,13 +189,13 @@ Future<bool> changeCourierDelivery(BuildContext context, WidgetRef ref, Agreemen
     if (choice?.quote == null) return false;
     payload = {'quoteToken': choice!.quote!.quoteToken};
   }
-  final r = await ref.read(deliveryRepositoryProvider).action(id, 'selectQuote', payload);
+  final r = await container.read(deliveryRepositoryProvider).action(id, 'selectQuote', payload);
   final failure = r.exceptionOrNull();
   if (failure != null) {
     messenger.showSnackBar(SnackBar(content: Text(failureText(failure))));
     return false;
   }
-  ref.invalidate(agreementDetailsProvider(id));
+  container.invalidate(agreementDetailsProvider(id));
   messenger.showSnackBar(SnackBar(content: Text(payload['clear'] == true ? tr.deliveryRemoved : tr.deliveryAdded)));
   return true;
 }
@@ -204,13 +205,20 @@ final pendingCourierQuoteProvider = StateProvider.family<CourierQuote?, String>(
 
 /// The seller says where a courier collects from and how heavy the parcel is, so the buyer can see and pay a courier price.
 class OfferCourierSheet extends HookConsumerWidget {
-  const OfferCourierSheet({super.key, this.sellerName, this.sellerPhone});
+  const OfferCourierSheet({super.key, this.sellerName, this.sellerPhone, this.agreementId});
   final String? sellerName, sellerPhone;
+
+  /// On a deal that already exists the sheet saves the offer itself and stays open until the server has answered, so a
+  /// refusal is shown here, next to what was typed, and never lost behind the sheet. Without it (while a deal is being
+  /// made) the sheet only hands back what was entered.
+  final String? agreementId;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final form = useMemoized(GlobalKey<DeliveryAddressFormState>.new);
     final weight = useTextEditingController();
     final ready = useState(false);
+    final busy = useState(false);
+    final error = useState<String?>(null);
     useListenable(weight);
     final kg = double.tryParse(weight.text);
     // A pickup address the seller saved before: one tap instead of typing it again.
@@ -218,6 +226,22 @@ class OfferCourierSheet extends HookConsumerWidget {
     final useSaved = useState(true);
     final fromSaved = saved != null && useSaved.value;
     final ok = (fromSaved || ready.value) && kg != null && kg >= 0.1 && kg <= 50;
+    Future<void> save() async {
+      final Map<String, dynamic> payload = fromSaved
+          ? {'useSaved': true, 'weightKg': kg, 'label': saved}
+          : {'pickup': form.currentState!.place, 'weightKg': kg, 'label': form.currentState!.place!['address']};
+      final id = agreementId;
+      if (id == null) {
+        Navigator.pop(context, payload);
+        return;
+      }
+      busy.value = true;
+      error.value = null;
+      final r = await ref.read(deliveryRepositoryProvider).action(id, 'setPickup', Map.of(payload)..remove('label'));
+      if (!context.mounted) return;
+      busy.value = false;
+      r.fold((_) => Navigator.pop(context, payload), (f) => error.value = failureText(f));
+    }
     return SingleChildScrollView(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr.offerCourierTitle, style: context.typo.titleLarge),
@@ -232,7 +256,8 @@ class OfferCourierSheet extends HookConsumerWidget {
           if (fromSaved) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(saved, style: context.typo.bodyMedium)),
           const Gap(8),
         ],
-        Offstage(offstage: fromSaved, child: DeliveryAddressForm(key: form, nameLabel: tr.shopPickupName, initialName: sellerName, initialPhone: sellerPhone, onChanged: () => ready.value = form.currentState?.place != null)),
+        // A saved address that only loads after the seller began typing never hides what they typed.
+        Offstage(offstage: fromSaved, child: DeliveryAddressForm(key: form, nameLabel: tr.shopPickupName, initialName: sellerName, initialPhone: sellerPhone, onChanged: () { if (saved == null) useSaved.value = false; ready.value = form.currentState?.place != null; })),
         TextField(
           controller: weight,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -240,7 +265,8 @@ class OfferCourierSheet extends HookConsumerWidget {
           decoration: InputDecoration(labelText: tr.listingWeightKg, helperText: tr.listingWeightHelp),
         ),
         const Gap(14),
-        KitPrimaryButton(label: tr.offerCourierSave, onPressed: ok ? () => Navigator.pop(context, fromSaved ? {'useSaved': true, 'weightKg': kg, 'label': saved} : {'pickup': form.currentState!.place, 'weightKg': kg, 'label': form.currentState!.place!['address']}) : null),
+        if (error.value != null) ...[KitBanner(key: const ValueKey('offer-courier-error'), text: error.value!, tone: KitTone.warn), const Gap(10)],
+        KitPrimaryButton(label: tr.offerCourierSave, busy: busy.value, onPressed: ok && !busy.value ? save : null),
         const Gap(12),
       ]),
     );
@@ -248,25 +274,31 @@ class OfferCourierSheet extends HookConsumerWidget {
 }
 
 /// Seller side: offer courier delivery on a deal, change the pickup details, or ([stop]) stop offering it.
+///
+/// The deal page behind the sheet can be rebuilt while the sheet is open (the other person did something, or the deal
+/// was re-read), which ends the page's own [ref]. Nothing after the first wait uses it: the sheet saves with its own,
+/// and the refresh goes through the app's provider container, which outlives any one screen.
 Future<void> offerCourier(BuildContext context, WidgetRef ref, Agreement agreement, {bool stop = false}) async {
   final id = agreement.id;
   if (id == null) return;
   final messenger = ScaffoldMessenger.of(context);
-  Map<String, dynamic>? payload = stop ? {'clear': true} : null;
-  if (!stop) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  if (stop) {
+    final failure = (await container.read(deliveryRepositoryProvider).action(id, 'setPickup', {'clear': true})).exceptionOrNull();
+    if (failure != null) {
+      messenger.showSnackBar(SnackBar(content: Text(failureText(failure))));
+      return;
+    }
+  } else {
     final me = ref.read(userProfileProvider).value;
-    payload = await CustomBottomSheet.show<Map<String, dynamic>>(
+    final saved = await CustomBottomSheet.show<Map<String, dynamic>>(
       context: context,
-      child: OfferCourierSheet(sellerName: me == null ? null : '${me.firstName} ${me.lastName}'.trim(), sellerPhone: me?.phoneNumber),
+      child: OfferCourierSheet(agreementId: id, sellerName: me == null ? null : '${me.firstName} ${me.lastName}'.trim(), sellerPhone: me?.phoneNumber),
     );
+    if (saved == null) return;
   }
-  if (payload == null) return;
-  final failure = (await ref.read(deliveryRepositoryProvider).action(id, 'setPickup', Map.of(payload)..remove('label'))).exceptionOrNull();
-  if (failure != null) {
-    messenger.showSnackBar(SnackBar(content: Text(failureText(failure))));
-    return;
-  }
-  ref.invalidate(agreementDetailsProvider(id));
+  container.invalidate(agreementDetailsProvider(id));
+  container.invalidate(savedPickupProvider);
   messenger.showSnackBar(SnackBar(content: Text(stop ? tr.offerCourierStopped : tr.offerCourierSaved)));
 }
 
@@ -302,6 +334,7 @@ Future<void> confirmParcel(BuildContext context, WidgetRef ref, Agreement agreem
   final id = agreement.id;
   if (id == null) return;
   final messenger = ScaffoldMessenger.of(context);
+  final container = ProviderScope.containerOf(context, listen: false);
   double? kg;
   if (change) {
     final c = TextEditingController();
@@ -318,10 +351,10 @@ Future<void> confirmParcel(BuildContext context, WidgetRef ref, Agreement agreem
     );
     if (kg == null) return;
   }
-  final failure = (await ref.read(deliveryRepositoryProvider).action(id, 'confirmParcel', {if (kg != null) 'weightKg': kg})).exceptionOrNull();
+  final failure = (await container.read(deliveryRepositoryProvider).action(id, 'confirmParcel', {if (kg != null) 'weightKg': kg})).exceptionOrNull();
   if (failure != null) {
     messenger.showSnackBar(SnackBar(content: Text(failureText(failure))));
     return;
   }
-  ref.invalidate(agreementDetailsProvider(id));
+  container.invalidate(agreementDetailsProvider(id));
 }

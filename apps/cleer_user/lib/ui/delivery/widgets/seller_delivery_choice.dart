@@ -32,11 +32,12 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 /// [deal] is the deal's money before delivery: with it, the sheet shows what the buyer will pay and what the seller
 /// receives for the choice being made, before it is saved.
 Future<bool> chooseDeliveryAsSeller(BuildContext context, WidgetRef ref, {required String agreementId, String? area, bool abroad = false, PaymentBreakdown? deal}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final done = await CustomBottomSheet.show<bool>(
     context: context,
     child: SellerDeliveryChoiceSheet(agreementId: agreementId, area: area, abroad: abroad, deal: deal),
   );
-  if (done == true) ref.invalidate(agreementDetailsProvider(agreementId));
+  if (done == true) container.invalidate(agreementDetailsProvider(agreementId));
   return done == true;
 }
 
@@ -336,8 +337,11 @@ class _ManualCarrierPrice extends HookConsumerWidget {
 Future<bool> setBuyerDeliveryAddress(BuildContext context, WidgetRef ref, Agreement agreement) async {
   final id = agreement.id;
   if (id == null) return false;
+  // The page behind the sheet can be rebuilt while it is open, which ends the page's own ref: refresh through the
+  // app's provider container instead.
+  final container = ProviderScope.containerOf(context, listen: false);
   final done = await CustomBottomSheet.show<bool>(context: context, child: _BuyerAddressSheet(agreementId: id, abroad: agreement.shippedAbroad));
-  if (done == true) ref.invalidate(agreementDetailsProvider(id));
+  if (done == true) container.invalidate(agreementDetailsProvider(id));
   return done == true;
 }
 

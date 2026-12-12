@@ -98,8 +98,15 @@ class AgreementCancelSection extends ConsumerWidget {
       // "Waiting for the seller to accept" is the details page's one waiting card (AwaitingResponseCard).
       // The buyer says where it goes first; the seller then chooses delivery; then the buyer reviews one total and pays.
       if (o.status == 'AWAITING_FUNDING' && o.isBuyer && agreement.needsDeliveryAddress)
-        _Card(tone: _Tone.info, icon: Icons.location_on_outlined, title: tr.bdaTitle, body: tr.bdaBody,
+        // A parcel going abroad says so before the form opens: the form asks for a country, and the seller prices
+        // DHL, UPS or FedEx to it.
+        _Card(key: const ValueKey('buyer-address-card'), tone: _Tone.info, icon: agreement.shippedAbroad ? Icons.public : Icons.location_on_outlined,
+          title: agreement.shippedAbroad ? tr.bdaTitleAbroad : tr.bdaTitle, body: agreement.shippedAbroad ? tr.bdaBodyAbroad : tr.bdaBody,
           primary: (tr.bdaButton, () { setBuyerDeliveryAddress(context, ref, agreement); })),
+      // Going abroad, no address yet: the seller has nothing to do, and is told what happens next (there is no
+      // "Offer courier delivery" here, which is for couriers inside Nigeria).
+      if (agreement.shippedAbroad && !o.isBuyer && !agreement.hasDeliveryAddress && !agreement.shopOrder && (o.status == 'AWAITING_FUNDING' || o.status == 'AWAITING_RECIPIENT'))
+        _Card(key: const ValueKey('seller-abroad-wait-card'), tone: _Tone.info, icon: Icons.public, title: tr.abroadSellerWaitTitle, body: tr.abroadSellerWaitBody),
       if (o.isBuyer && agreement.hasDeliveryAddress && agreement.deliveryChoice == null && (o.status == 'AWAITING_FUNDING' || (o.status == 'AWAITING_RECIPIENT' && o.acceptedAt != null)))
         _Card(tone: _Tone.info, icon: Icons.hourglass_top, title: tr.waitSellerDelivery, body: tr.waitSellerDeliveryBody,
           secondary: (tr.bdaChange, () { setBuyerDeliveryAddress(context, ref, agreement); })),
@@ -449,7 +456,7 @@ class _LoadFailed extends StatelessWidget {
 enum _Tone { info, good, warn, bad }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.tone, required this.icon, required this.title, required this.body, this.primary, this.secondary, this.rows = const [], this.link});
+  const _Card({super.key, required this.tone, required this.icon, required this.title, required this.body, this.primary, this.secondary, this.rows = const [], this.link});
   final _Tone tone;
   final IconData icon;
   final String title, body;

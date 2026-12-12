@@ -321,3 +321,22 @@ export function deliveryUnderWay(s: any): boolean {
   if (kindOf(s) === 'MEETUP') return s.status !== 'BOOKED';
   return s.status !== 'CREATED';
 }
+
+/**
+ * Whether the seller of this deal may offer courier delivery from their own pickup address (the buyer then sees a
+ * price and adds it before paying). One rule for the deal page and for saving the pickup, so the app never shows a
+ * button the server refuses. A parcel going abroad is priced differently: the buyer gives the address abroad first
+ * and the seller adds the DHL, UPS or FedEx price to it.
+ */
+export function courierOfferRefusal(a: any): { code: string; message: string } | null {
+  if (!['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(a?.status ?? '')) return { code: 'TOO_LATE', message: 'Courier delivery can only be offered before the buyer pays.' };
+  if (a.storefrontListingId) return { code: 'USE_SHOP_PICKUP', message: 'This is a shop order. Set the pickup address in your shop details.' };
+  if (a.disbursementType !== 'ONE_TIME' || a.currency !== 'NGN' || a.serviceKind || String(a.category ?? '').toLowerCase() !== 'physical_goods') {
+    return { code: 'COURIER_NOT_OFFERED', message: 'Courier delivery is for one-off sales of physical goods.' };
+  }
+  if (a.goodsDestination === 'shippedAbroad') {
+    return { code: 'ABROAD_PRICED_AFTER_ADDRESS', message: 'This parcel is going abroad. Once the buyer adds their address, you add the shipping price.' };
+  }
+  if (a.deliveryFeeState) return { code: 'QUOTE_CHOSEN', message: 'The buyer already chose a courier price from your address. Ask them to remove it first.' };
+  return null;
+}
