@@ -1,3 +1,5 @@
+import 'package:cleer/domain/providers/v7/cancel_providers.dart';
+import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
 import 'package:cleer/ui/core/widgets/offline_money.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/ui/storefront/widgets/courier_tiles.dart';
@@ -288,7 +290,18 @@ class AgreementDetailsStep extends HookConsumerWidget {
                     // Only the person who can accept chooses a bank: never the creator. And only once the full deal is
                     // showing: a locked preview (no code entered yet, amount hidden) has nothing to be paid out for.
                     if (pendingPayout && user != null && isEligible && previewAgreement.amount != 0)
-                      _PayoutChooser(selected: chosenPayout),
+                      _PayoutChooser(selected: chosenPayout, shortCode: shortCode),
+                    // Why the last try was refused. The form stays open so the person can put it right.
+                    if (state.value?.problem case final problem?) ...[
+                      Gap(Dimens.spacing.sp16),
+                      Container(
+                        key: const Key('acceptProblem'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: AppColors.errorLight, borderRadius: BorderRadius.circular(12)),
+                        child: Text(problem, style: context.typo.bodyMedium.copyWith(color: AppColors.error)),
+                      ),
+                    ],
                   ]),
                 ),
               ),
@@ -974,14 +987,20 @@ class _ProposeSheet extends HookConsumerWidget {
 bool guestMustSignInToDecline({required bool signedIn, required AgreementPreview preview}) => !signedIn;
 
 class _PayoutChooser extends ConsumerWidget {
-  const _PayoutChooser({required this.selected});
+  const _PayoutChooser({required this.selected, required this.shortCode});
   final ValueNotifier<PayoutDestination?> selected;
+  final String shortCode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final banks =
         ref.watch(userPayoutDestinationsProvider).value ??
         const <PayoutDestination>[];
+    // A pay-to-a-bank-account deal pays only into the account the buyer named: the seller is shown that account and
+    // asked for it, not offered a choice the server would refuse.
+    final named = ref.watch(namedPayoutProvider(shortCode));
+    if (named.isLoading) return const SizedBox.shrink();
+    if (named.value case final account?) return NamedPayoutCard(named: account, saved: banks, selected: selected);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1111,4 +1130,72 @@ class _BuyerAddressNextNote extends StatelessWidget {
           Expanded(child: Text(abroad ? tr.buyerAddressNextAbroad : tr.buyerAddressNext, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800))),
         ]),
       );
+}
+
+
+/// On a pay-to-a-bank-account deal: the account the buyer named, and the one step that makes accepting possible.
+/// If the seller already has that account saved it is chosen for them; if not, they add it here.
+class NamedPayoutCard extends HookConsumerWidget {
+  const NamedPayoutCard({super.key, required this.named, required this.saved, required this.selected});
+  final NamedPayout named;
+  final List<PayoutDestination> saved;
+  final ValueNotifier<PayoutDestination?> selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final match = saved.where(named.matches).firstOrNull;
+    final addedAnother = useState(false);
+    // Never leave some other bank chosen: only the named account can be sent with the acceptance.
+    useEffect(() {
+      final current = selected.value;
+      final same = current?.accountNumber == match?.accountNumber && current?.bankCode == match?.bankCode;
+      if (!same) WidgetsBinding.instance.addPostFrameCallback((_) => selected.value = match);
+      return null;
+    }, [match?.accountNumber, match?.bankCode]);
+
+    final bankName = ref.watch(getBanksProvider(CountryCode.NG)).value?.where((b) => b.code == named.bankCode).firstOrNull?.name;
+    final account = '${bankName ?? tr.namedPayoutTheBank} ••••${named.last4}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Gap(Dimens.spacing.sp20),
+        Text(tr.namedPayoutTitle, style: context.typo.titleSmall),
+        Gap(Dimens.spacing.sp4),
+        Text(tr.namedPayoutBody, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+        Gap(Dimens.spacing.sp12),
+        Container(
+          key: const Key('namedPayout'),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: context.color.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: match != null ? AppColors.brandDeep : context.color.outline, width: 2),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(account, style: context.typo.titleSmall),
+            if (named.accountName != null) Text(named.accountName!, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+          ]),
+        ),
+        Gap(Dimens.spacing.sp8),
+        if (match != null)
+          Text(tr.namedPayoutSaved, key: const Key('namedPayoutSaved'), style: context.typo.bodySmall.copyWith(color: AppColors.success))
+        else ...[
+          Text(
+            addedAnother.value ? tr.namedPayoutDifferent(account) : tr.namedPayoutAdd,
+            key: Key(addedAnother.value ? 'namedPayoutDifferent' : 'namedPayoutAdd'),
+            style: context.typo.bodySmall.copyWith(color: addedAnother.value ? AppColors.error : context.color.grey600),
+          ),
+          Gap(Dimens.spacing.sp8),
+          AddBankAccountTrigger.card(
+            onResult: (added) {
+              ref.read(userPayoutDestinationsProvider.notifier).addLocal(added);
+              addedAnother.value = !named.matches(added);
+            },
+          ),
+        ],
+        Gap(Dimens.spacing.sp8),
+        Text(tr.namedPayoutNotYours, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+      ],
+    );
+  }
 }

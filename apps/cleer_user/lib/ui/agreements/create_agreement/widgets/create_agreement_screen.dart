@@ -55,7 +55,7 @@ class CreateAgreementScreen extends ConsumerWidget {
     }
     if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     if (state.hasError) return Scaffold(body: SafeArea(child: RequestFailureView(
-      error: state.error!, onRetry: () => ref.invalidate(createAgreementViewModelProvider(type)),
+      error: state.error!, onRetry: () => ref.invalidate(createAgreementViewModelProvider(type)), wayOut: true,
     )));
     final currentStep = state.value?.currentStep ?? CreateAgreementStep.setup;
     final bool isFirstStep = currentStep == CreateAgreementStep.setup;

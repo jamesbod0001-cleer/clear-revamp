@@ -205,3 +205,32 @@ Future<Map<String, dynamic>> acceptBuyerInvitation(
     'payoutBankCode': payout.bankCode,
   }),
 );
+
+
+/// The bank account a pay-to-a-bank-account deal pays into, as the invited seller may see it: enough to recognise
+/// their own account, never the full number.
+class NamedPayout {
+  const NamedPayout({required this.bankCode, required this.last4, this.accountName});
+  final String bankCode, last4;
+  final String? accountName;
+
+  /// One of the seller's saved payout banks is the account the buyer named.
+  bool matches(PayoutDestination d) => d.bankCode == bankCode && d.accountNumber.endsWith(last4);
+
+  static NamedPayout? fromJson(Map<String, dynamic> j) {
+    final code = '${j['bankCode'] ?? ''}', last4 = '${j['last4'] ?? ''}';
+    if (j['locked'] != true || code.isEmpty || last4.length != 4) return null;
+    final name = '${j['accountName'] ?? ''}'.trim();
+    return NamedPayout(bankCode: code, last4: last4, accountName: name.isEmpty ? null : name);
+  }
+}
+
+/// Null for an ordinary deal (the seller picks any payout bank of their own), and when the server cannot say.
+final namedPayoutProvider = FutureProvider.autoDispose.family<NamedPayout?, String>((ref, shortCode) async {
+  if (ref.watch(guestModeProvider)) return null;
+  try {
+    return NamedPayout.fromJson(_m(await runGrowth(ref.watch(growthRepositoryProvider), 'namedPayout', {'shortCode': shortCode})));
+  } catch (_) {
+    return null;
+  }
+});

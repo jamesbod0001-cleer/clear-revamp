@@ -1,3 +1,4 @@
+import 'package:cleer/ui/agreements/accept_agreement/widgets/link_locked_view.dart' show linkBlockReasonFrom;
 import 'package:cleer_api/cleer_api.dart' show deliveryRepositoryProvider;
 import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart' show pendingCourierQuoteProvider, acceptCourierProvider;
 import 'package:cleer/ui/delivery/widgets/delivery_notices.dart' show showAcceptDeliveryProblem;
@@ -13,7 +14,7 @@ import 'package:cleer/ui/agreements/accept_agreement/state/accept_agreement_stat
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:cleer/domain/providers/v7/cancel_providers.dart';
-import 'package:cleer/domain/providers/v5/v5_providers.dart' show runPublic, runGrowth;
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show runPublic, runGrowth, failureText;
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart' show userOngoingAgreementsProvider, userCompletedAgreementsProvider;
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 
@@ -135,11 +136,21 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
     return r['chooseDelivery'] == true ? r['agreementId'] as String? : null;
   }
 
+  /// A refused acceptance goes back to the form with the reason on it. Before, the whole page became "Try again",
+  /// which only reloaded the same deal and gave no way to fix what was wrong. A link that is expired, used or
+  /// locked stays a full page: there is nothing on the form to fix.
+  void _backToFormOnRefusal() {
+    final error = state.error, last = _lastState;
+    if (!state.hasError || error == null || last == null || linkBlockReasonFrom(error) != null) return;
+    _log.warn('Acceptance refused: $error');
+    state = AsyncData(last.copyWith(problem: failureText(error)));
+  }
+
   Future<void> acceptAgreementAsRecipient({PayoutDestination? payout}) async {
     if (state.isLoading) return;
-    _lastState = _current;
+    _lastState = _current.copyWith(problem: null);
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
+    state = await _accepting(() async {
       if (_current.agreementPreview.initiatorRole == InitiatorRole.sender &&
           _current.agreementPreview.status ==
               AgreementStatus.awaitingRecipient) {
@@ -274,11 +285,18 @@ class AcceptAgreementViewModel extends _$AcceptAgreementViewModel {
     });
   }
 
+  Future<AsyncValue<AcceptAgreementState>> _accepting(Future<AcceptAgreementState> Function() run) async {
+    final result = await AsyncValue.guard(run);
+    state = result;
+    _backToFormOnRefusal();
+    return state;
+  }
+
   Future<void> acceptAgreementAsSender() async {
     if (state.isLoading) return;
-    _lastState = _current;
+    _lastState = _current.copyWith(problem: null);
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
+    state = await _accepting(() async {
       final agreement = await _joinAndGetAgreement();
       // Delivery has to be settled before paying: the buyer adds their address, the seller picks the price. Until then
       // the deal page shows what is next instead of a payment that would be refused.
