@@ -40,7 +40,7 @@ final mainPayoutSetProvider = Provider<Future<Map<String, dynamic>> Function(Pay
 /// for its own bank, so this matters only for those standing offers. Null when the server can't say.
 final mainPayoutAccountProvider = FutureProvider.autoDispose<({String accountNumber, String bankCode})?>((ref) async {
   // Adding or removing a bank can change which one is main.
-  ref.watch(userPayoutDestinationsProvider.select((s) => s.value?.length));
+  ref.watch(userPayoutDestinationsProvider);
   try {
     final r = await ref.watch(mainPayoutReadProvider)();
     final number = r['accountNumber'], code = r['bankCode'];

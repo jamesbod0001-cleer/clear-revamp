@@ -6,7 +6,7 @@ import { FakeDb } from '../test-support/fake-backend';
 const db = new FakeDb();
 (globalThis as any).__fakeClient = db.client();
 const { handler: clientWrite } = await import('../functions/client-write/handler');
-const { mainPayoutOf, sellerPayoutDestination } = await import('../functions/shared/seller-checkout');
+const { newestPayout, sellerPayoutDestination } = await import('../functions/shared/seller-checkout');
 
 const write = async (action: string, input: any, sub = 'seller') =>
   JSON.parse(await clientWrite({ identity: { sub }, arguments: { action, input: JSON.stringify(input) } } as any) as string);
@@ -32,15 +32,24 @@ test('the seller chooses an older account, and link and shop sales are paid ther
   assert.equal((await sellerPayoutDestination(db.client(), 'seller'))!.accountNumber, '0123456789');
 });
 
-test('a bank added after the choice does not quietly take over', () => {
-  const rows = [
-    { id: 'chosen', mainSince: '2026-02-01T00:00:00Z', createdAt: '2026-01-01T00:00:00Z' },
-    { id: 'added-later', mainSince: null, createdAt: '2026-11-01T00:00:00Z' },
-  ];
-  assert.equal(mainPayoutOf(rows)!.id, 'chosen');
-  // The latest choice wins over an earlier one.
-  assert.equal(mainPayoutOf([...rows, { id: 'chosen-later', mainSince: '2026-12-01T00:00:00Z', createdAt: '2025-01-01T00:00:00Z' }])!.id, 'chosen-later');
-  assert.equal(mainPayoutOf([]), null);
+test('a bank added after the choice does not quietly take over, and the latest choice wins', async () => {
+  await write('setMainPayoutAccount', { accountNumber: '0123456789', bankCode: '044' });
+  db.seed('PayoutDestination', { accountNumber: '7777777777', bankCode: '011', userId: 'seller', accountName: 'Ada Okafor', createdAt: '2026-12-01T00:00:00Z' });
+  assert.deepEqual(await write('mainPayoutAccount', {}), { accountNumber: '0123456789', bankCode: '044' });
+  await write('setMainPayoutAccount', { accountNumber: '7777777777', bankCode: '011' });
+  assert.deepEqual(await write('mainPayoutAccount', {}), { accountNumber: '7777777777', bankCode: '011' });
+  assert.equal(db.rows('MainPayout').length, 1, 'one choice per seller');
+});
+
+test('when the chosen bank is removed, the newest one left is main', async () => {
+  await write('setMainPayoutAccount', { accountNumber: '0123456789', bankCode: '044' });
+  assert.equal((await write('removePayoutAccount', { accountNumber: '0123456789', bankCode: '044' })).removed, true);
+  assert.deepEqual(await write('mainPayoutAccount', {}), { accountNumber: '2222222222', bankCode: '057' });
+});
+
+test('the newest account is picked by date, and an empty list has none', () => {
+  assert.equal(newestPayout([{ id: 'a', createdAt: '2026-01-01T00:00:00Z' }, { id: 'b', createdAt: '2026-11-01T00:00:00Z' }])!.id, 'b');
+  assert.equal(newestPayout([]), null);
 });
 
 test('only the seller’s own account, in their verified name, can be made main', async () => {

@@ -1,20 +1,23 @@
 import { listAll } from './list-all';
 import { RULES } from './rules';
 
-/**
- * Which of a seller's payout accounts is their main one: the one they last chose (`mainSince`), and if they have
- * never chosen, the newest. A chosen account always beats an unchosen one, so adding another bank later does not
- * quietly move where link and shop sales are paid.
- */
-export function mainPayoutOf<T extends { mainSince?: string | null; updatedAt?: string | null; createdAt?: string | null }>(rows: T[]): T | null {
-  const newest = (r: T) => String(r.updatedAt ?? r.createdAt ?? '');
-  return [...rows].sort((a, b) => String(b.mainSince ?? '').localeCompare(String(a.mainSince ?? '')) || newest(b).localeCompare(newest(a)))[0] ?? null;
+/** The newest of a seller's payout accounts: their main one until they choose another. */
+export function newestPayout<T extends { updatedAt?: string | null; createdAt?: string | null }>(rows: T[]): T | null {
+  const at = (r: T) => String(r.updatedAt ?? r.createdAt ?? '');
+  return [...rows].sort((a, b) => at(b).localeCompare(at(a)))[0] ?? null;
 }
 
-/** The seller's payout account for a checkout they published: their main one (all pages, never `limit: 1` before filtering). */
+/**
+ * The seller's payout account for a checkout they published (a link, a shop listing, a pay code): the one they chose
+ * as their main bank, if it is still saved, and otherwise their newest. A choice holds when another bank is added
+ * later, so where those sales are paid never moves quietly. All pages are read, never `limit: 1` before filtering.
+ */
 export async function sellerPayoutDestination(client: any, userId: string) {
-  const rows = await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: userId } }, nextToken }));
-  return mainPayoutOf(rows.filter(r => r.userId === userId));
+  const rows = (await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: userId } }, nextToken }))).filter(r => r.userId === userId);
+  // If the choice can't be read, the newest account stands in, as before there was a choice to make.
+  const choice = await (async () => (await client.models.MainPayout.get({ id: userId })).data)().catch(() => null);
+  const chosen = choice ? rows.find(r => r.accountNumber === choice.accountNumber && r.bankCode === choice.bankCode) : null;
+  return chosen ?? newestPayout(rows);
 }
 
 /** A published link or listing is the seller's standing offer, so the buyer's agreement starts accepted with the usual pay window. */

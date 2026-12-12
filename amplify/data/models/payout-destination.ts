@@ -12,9 +12,6 @@ export const PayoutDestination = a.model({
     nameAcceptedName: a.string(),   // a bank name staff accepted as this customer's own
     nameAcceptedBy: a.string(),
     nameAcceptedAt: a.datetime(),
-    // When the owner chose this as their main bank: where sales from their links, shop and pay code are paid.
-    // Set only through clientWrite setMainPayoutAccount. The latest choice wins; with none, the newest account.
-    mainSince: a.datetime(),
 
     user: a.belongsTo('User', 'userId'),
     agreements: a.hasMany('Agreement', ['recipientAccountNumber', 'recipientBankCode']),
@@ -26,3 +23,16 @@ export const PayoutDestination = a.model({
         // not yet paid out still pays to the account (a deleted account leaves that payout with nowhere to go).
         allow.ownerDefinedIn('userId').identityClaim('sub').to(['create', 'read']),
     ]);
+
+/**
+ * A seller's choice of main bank: which saved account sales from their links, shop and pay code are paid into.
+ * One row per seller, keyed by their user id. Written only through clientWrite setMainPayoutAccount. A record of
+ * its own, with no links to other records, so the choice adds nothing to the deal and payout types.
+ */
+export const MainPayout = a.model({
+    userId: a.id().required(),
+    accountNumber: a.string().required(),
+    bankCode: a.string().required(),
+    chosenAt: a.datetime(),
+}).authorization(allow => [allow.ownerDefinedIn('userId').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);
+

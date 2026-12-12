@@ -839,7 +839,7 @@ Also noted: the staff console shows **Pay codes** and **Risk & links** only to r
 - **Remove** was built (with its "move open deals first" sheet and server rule) but hidden. It now shows.
 - **Main bank** (not in the design): each ordinary deal asks which bank to pay, but sales from a seller's links,
   shop and pay code were paid into whichever bank was added last, with nothing on screen saying so. The page now
-  marks that bank "Main" and offers "Make main" on the others (`setMainPayoutAccount`, `PayoutDestination.mainSince`).
+  marks that bank "Main" and offers "Make main" on the others (`setMainPayoutAccount`, the `MainPayout` record).
   A bank added later no longer takes over once a choice is made. Shown only with two or more banks.
 - Design work still to do: the card's actions and the "Main" mark.
 

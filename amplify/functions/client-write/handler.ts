@@ -448,7 +448,9 @@ export const handler = async (event: any): Promise<string> => {
       // Where money is paid can't change while the account is locked after a suspected takeover.
       await refuseWhileLocked(sub);
       const d = await ownPayoutAccount(sub, input.accountNumber, input.bankCode);
-      const { errors } = await client.models.PayoutDestination.update({ accountNumber: d.accountNumber, bankCode: d.bankCode, mainSince: new Date().toISOString() });
+      const choice = { id: sub, userId: sub, accountNumber: d.accountNumber, bankCode: d.bankCode, chosenAt: new Date().toISOString() };
+      const { data: before } = await client.models.MainPayout.get({ id: sub });
+      const { errors } = before ? await client.models.MainPayout.update(choice) : await client.models.MainPayout.create(choice);
       if (errors?.length) fail('TRY_AGAIN', 'We couldn’t change your main bank just now. Try again.');
       return JSON.stringify({ ok: true, accountNumber: d.accountNumber, bankCode: d.bankCode });
     }
