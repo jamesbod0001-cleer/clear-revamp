@@ -31,9 +31,7 @@ class LinkedBankAccountsBottomSheet extends HookConsumerWidget {
       userPayoutDestinationsProvider,
     );
 
-    List<PayoutDestination> sortedList = List.from(
-      userPayoutDestinationsState.value ?? [],
-    )..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
+    List<PayoutDestination> sortedList = newestBankFirst(userPayoutDestinationsState.value ?? []);
 
     bool isLoading = userPayoutDestinationsState.isLoading;
 
