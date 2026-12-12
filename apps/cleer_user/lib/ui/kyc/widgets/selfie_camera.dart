@@ -31,8 +31,32 @@ Future<SelfieIssue?> checkSelfie(Uint8List jpeg) => compute(selfieQualityIssue, 
 /// Size of the oval, as in the prototype's selfie step.
 const selfieOvalSize = Size(220, 260);
 
-/// The front camera inside the oval, with a hint under it and a button to take the photo. On phones the hint
-/// follows the light in the frame as it changes. Gives back the photo, prepared for upload, through [onCaptured];
+/// The width over height of the camera picture inside the oval (the oval less its 4 px ring on each side).
+const _ovalAspect = (220 - 8) / (260 - 8);
+
+/// How often the web's face finder looks at the camera, and how many good looks in a row take the photo (about a
+/// second of holding still).
+const _lookEvery = Duration(milliseconds: 200);
+const _goodLooksToShoot = 5;
+
+/// The words for what to change, from the live face finder.
+String faceAdviceText(FaceAdvice advice) => switch (advice) {
+  FaceAdvice.noFace => tr.selfieFaceNone,
+  FaceAdvice.moreThanOne => tr.selfieFaceMany,
+  FaceAdvice.tooFar => tr.selfieFaceFar,
+  FaceAdvice.tooClose => tr.selfieFaceClose,
+  FaceAdvice.offCentre => tr.selfieFaceCentre,
+  FaceAdvice.tooDark => tr.selfieLiveTooDark,
+  FaceAdvice.tooBright => tr.selfieLiveTooBright,
+  FaceAdvice.backlit => tr.selfieFaceBacklit,
+  FaceAdvice.lookStraight => tr.selfieFaceStraight,
+  FaceAdvice.good => tr.selfieHoldStill,
+};
+
+/// The front camera inside the oval, with a hint under it and a button to take the photo. On the web a face finder
+/// watches the camera and says what to change (closer, middle of the oval, look straight, light), then takes the
+/// photo itself once the face has been right for about a second; only the oval's part of the frame is sent. On
+/// phones the hint follows the light in the frame. Gives back the photo, prepared for upload, through [onCaptured];
 /// [onUnavailable] when there is no camera or no permission, so the caller can fall back to the phone's own camera.
 class SelfieCamera extends StatefulWidget {
   const SelfieCamera({
@@ -64,6 +88,12 @@ class _SelfieCameraState extends State<SelfieCamera> with WidgetsBindingObserver
   _Light _light = _Light.unknown;
   int _frames = 0;
 
+  /// Web only: the face finder is running, its latest advice, and how many good looks in a row.
+  bool _guide = false;
+  FaceAdvice? _advice;
+  int _goodLooks = 0;
+  Timer? _looking;
+
   @override
   void initState() {
     super.initState();
@@ -92,6 +122,7 @@ class _SelfieCameraState extends State<SelfieCamera> with WidgetsBindingObserver
       }
       setState(() => _controller = controller);
       await _watchLight();
+      unawaited(_startGuide());
     } catch (e) {
       debugPrint('Selfie camera could not open: $e');
       _unavailable();
@@ -125,13 +156,47 @@ class _SelfieCameraState extends State<SelfieCamera> with WidgetsBindingObserver
     }
   }
 
+  /// Web only: loads the face finder and looks at the camera five times a second. If it cannot load, the button
+  /// still takes the photo as before.
+  Future<void> _startGuide() async {
+    if (!kIsWeb) return;
+    final ready = await loadFaceGuide().catchError((Object _) => false);
+    if (!mounted || _gone || !ready) return;
+    _guide = true;
+    _looking?.cancel();
+    _looking = Timer.periodic(_lookEvery, (_) => _look());
+  }
+
+  void _look() {
+    if (!mounted || _gone || _controller == null) return;
+    if (_taking || widget.checking) {
+      _goodLooks = 0;
+      return;
+    }
+    final seen = readFace();
+    if (seen == null) return;
+    final advice = faceAdvice(seen, ovalAspect: _ovalAspect);
+    _goodLooks = advice == FaceAdvice.good ? _goodLooks + 1 : 0;
+    if (advice != _advice) setState(() => _advice = advice);
+    if (_goodLooks >= _goodLooksToShoot) {
+      _goodLooks = 0;
+      unawaited(_take());
+    }
+  }
+
+  /// The part of the camera frame the oval shows, so the face fills the photo the way it filled the oval.
+  (double, double, double, double)? _ovalCrop() {
+    final frame = cameraFrameSize();
+    return frame == null ? null : ovalWindow(frame.$1, frame.$2, _ovalAspect);
+  }
+
   Future<void> _take() async {
     final c = _controller;
     if (c == null || _taking || widget.checking) return;
     setState(() => _taking = true);
     try {
       if (c.value.isStreamingImages) await c.stopImageStream();
-      final raw = await grabCameraFrame() ?? await (await c.takePicture()).readAsBytes();
+      final raw = await grabCameraFrame(crop: kIsWeb ? _ovalCrop() : null) ?? await (await c.takePicture()).readAsBytes();
       final jpeg = prepareSelfie(raw);
       await widget.onCaptured(jpeg);
     } catch (e) {
@@ -149,6 +214,8 @@ class _SelfieCameraState extends State<SelfieCamera> with WidgetsBindingObserver
     final c = _controller;
     if (c == null) return;
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      _looking?.cancel();
+      _guide = false;
       _controller = null;
       c.dispose();
       if (mounted) setState(() {});
@@ -160,6 +227,7 @@ class _SelfieCameraState extends State<SelfieCamera> with WidgetsBindingObserver
   @override
   void dispose() {
     _gone = true;
+    _looking?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _controller?.dispose();
     super.dispose();
@@ -169,20 +237,31 @@ class _SelfieCameraState extends State<SelfieCamera> with WidgetsBindingObserver
   Widget build(BuildContext context) {
     final c = _controller;
     final busy = _taking || widget.checking;
-    final warn = widget.message != null || _light == _Light.dark || _light == _Light.bright;
+    // With the face finder running, its live advice leads; the note on a refused photo stays under it.
+    final advice = _guide ? _advice : null;
+    final ready = advice == FaceAdvice.good;
+    final badLight = const {FaceAdvice.tooDark, FaceAdvice.tooBright, FaceAdvice.backlit}.contains(advice);
+    final warn = advice != null
+        ? badLight || advice == FaceAdvice.moreThanOne
+        : widget.message != null || _light == _Light.dark || _light == _Light.bright;
     final ring = busy
         ? AppColors.primaryBlue
+        : ready
+        ? context.color.success
         : warn
         ? context.color.error
         : AppColors.blue300;
     final hint = busy
         ? (widget.checking ? tr.selfieCheckingPhoto : tr.selfieHoldStill)
+        : advice != null
+        ? faceAdviceText(advice)
         : widget.message ??
               switch (_light) {
                 _Light.dark => tr.selfieLiveTooDark,
                 _Light.bright => tr.selfieLiveTooBright,
                 _ => tr.selfieOvalHint,
               };
+    final note = !busy && advice != null && !ready ? widget.message : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -215,9 +294,22 @@ class _SelfieCameraState extends State<SelfieCamera> with WidgetsBindingObserver
           textAlign: TextAlign.center,
           style: context.typo.labelMedium.copyWith(
             fontWeight: FontWeight.w600,
-            color: warn && !busy ? context.color.error : context.color.grey800,
+            color: warn && !busy
+                ? context.color.error
+                : ready || busy
+                ? context.color.success
+                : context.color.grey800,
           ),
         ),
+        if (note != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            note,
+            key: const Key('selfie-note'),
+            textAlign: TextAlign.center,
+            style: context.typo.labelSmall.copyWith(color: context.color.grey700),
+          ),
+        ],
         const SizedBox(height: 16),
         PrimaryButton(
           key: const Key('selfie-shutter'),

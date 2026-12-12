@@ -70,4 +70,52 @@ void main() {
     expect(frameBrightness(plane, 64, 48, 64), 30);
     expect(frameBrightness(Uint8List(0), 64, 48, 64), 128);
   });
+
+  group('live face advice (web)', () {
+    // A 1280×720 webcam: the oval shows the middle 0.473 of the width.
+    const aspect = 212 / 252;
+    FaceSighting face({double size = 0.6, double cx = 0.5, double cy = 0.45, int count = 1, int others = 0,
+        double light = 150, double frame = 140, double turn = 0, double nod = 0.6}) {
+      final (wx, wy, ww, wh) = ovalWindow(1280, 720, aspect);
+      final w = size * ww, h = w * 1280 / 720 * 1.1;
+      final x = wx + cx * ww - w / 2, y = wy + cy * wh - h / 2;
+      final eyeY = y + h * 0.35, eyeGap = w * 0.4;
+      final midX = x + w / 2;
+      return FaceSighting(count: count, others: others, frameWidth: 1280, frameHeight: 720, x: x, y: y, w: w, h: h,
+          rightEye: (midX - eyeGap / 2, eyeY), leftEye: (midX + eyeGap / 2, eyeY),
+          nose: (midX + turn * eyeGap, eyeY + nod * eyeGap * 1280 / 720), faceLight: light, frameLight: frame);
+    }
+
+    test('the oval shows the middle of a wide webcam picture', () {
+      final (x, y, w, h) = ovalWindow(1280, 720, aspect);
+      expect(y, 0);
+      expect(h, 1);
+      expect(w, closeTo(0.473, 0.005));
+      expect(x, closeTo((1 - w) / 2, 1e-9));
+      // A tall phone picture is cut at top and bottom instead.
+      final (_, ty, tw, th) = ovalWindow(720, 1280, aspect);
+      expect(tw, 1);
+      expect(th, lessThan(1));
+      expect(ty, greaterThan(0));
+    });
+
+    test('a face filling the middle of the oval, looking straight, in good light is ready', () {
+      expect(faceAdvice(face(), ovalAspect: aspect), FaceAdvice.good);
+    });
+
+    test('says what to change', () {
+      expect(faceAdvice(const FaceSighting(count: 0, frameWidth: 1280, frameHeight: 720), ovalAspect: aspect), FaceAdvice.noFace);
+      expect(faceAdvice(const FaceSighting(count: 0, frameWidth: 1280, frameHeight: 720, frameLight: 20), ovalAspect: aspect), FaceAdvice.tooDark);
+      expect(faceAdvice(face(others: 1, count: 2), ovalAspect: aspect), FaceAdvice.moreThanOne);
+      expect(faceAdvice(face(size: 0.3), ovalAspect: aspect), FaceAdvice.tooFar);
+      expect(faceAdvice(face(size: 0.95), ovalAspect: aspect), FaceAdvice.tooClose);
+      expect(faceAdvice(face(cx: 0.25), ovalAspect: aspect), FaceAdvice.offCentre);
+      expect(faceAdvice(face(cy: 0.8), ovalAspect: aspect), FaceAdvice.offCentre);
+      expect(faceAdvice(face(light: 40), ovalAspect: aspect), FaceAdvice.tooDark);
+      expect(faceAdvice(face(light: 235), ovalAspect: aspect), FaceAdvice.tooBright);
+      expect(faceAdvice(face(light: 80, frame: 170), ovalAspect: aspect), FaceAdvice.backlit);
+      expect(faceAdvice(face(turn: 0.5), ovalAspect: aspect), FaceAdvice.lookStraight);
+      expect(faceAdvice(face(nod: 1.6), ovalAspect: aspect), FaceAdvice.lookStraight);
+    });
+  });
 }
