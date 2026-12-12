@@ -40,10 +40,11 @@ export const whatsappAssistant = defineFunction({
     WHATSAPP_SUPPORT_ENABLED: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? 'true' : 'false',
     WHATSAPP_API_KEY: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('WHATSAPP_API_KEY') : '',
     PUBLIC_WEB_BASE: process.env.PUBLIC_WEB_BASE ?? '',
-    // Bank list and the account-name check for buyers naming a seller's account (shared/bank-recipient.ts).
-    FLW_PROD_CLIENT_ID: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('FLW_PROD_CLIENT_ID') : '',
-    FLW_PROD_CLIENT_SECRET: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('FLW_PROD_CLIENT_SECRET') : '',
-    FLW_SANDBOX_CLIENT_ID: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('FLW_SANDBOX_CLIENT_ID') : '',
-    FLW_SANDBOX_CLIENT_SECRET: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? secret('FLW_SANDBOX_CLIENT_SECRET') : '',
+    // Bank list and the account-name check for buyers naming a seller's account (shared/bank-recipient.ts). Only the
+    // pair for this environment's mode (flutterwave.client.ts picks by AMPLIFY_DATA_BUSINESS_ENV): carrying both pushed
+    // this function past Lambda's 4 KB settings cap once WA_CARD_KEY was added (11 Dec 2026).
+    ...(process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' ? (resolveBusinessEnv() === 'prod'
+      ? { FLW_PROD_CLIENT_ID: secret('FLW_PROD_CLIENT_ID'), FLW_PROD_CLIENT_SECRET: secret('FLW_PROD_CLIENT_SECRET') }
+      : { FLW_SANDBOX_CLIENT_ID: secret('FLW_SANDBOX_CLIENT_ID'), FLW_SANDBOX_CLIENT_SECRET: secret('FLW_SANDBOX_CLIENT_SECRET') }) : {}),
   },
 });
