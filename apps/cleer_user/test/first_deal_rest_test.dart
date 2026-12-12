@@ -13,7 +13,6 @@ import 'package:cleer/ui/agreements/agreements/view_model/agreements_view_model.
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/first_deal/first_deal_done_screen.dart';
-import 'package:cleer/ui/first_deal/first_deal_guide_screen.dart';
 import 'package:cleer/ui/home/home/widgets/home_returning.dart';
 import 'package:cleer/ui/levels/widgets/levels_screen.dart';
 import 'package:cleer/ui/storefront/reorder/reorder_screen.dart';
@@ -156,18 +155,8 @@ final _pages = [
     GoRoute(path: path, builder: (_, state) => Scaffold(body: Text('$label ${state.pathParameters['id'] ?? ''}'.trim()))),
 ];
 
-List<Override> _guide(Agreement a, {String phone = _nigerian, Shipment? shipment, Map<String, dynamic>? trusted}) => [
-      guestModeProvider.overrideWith(() => _Guest(false)),
-      userProfileProvider.overrideWith(() => _User(_person(phone))),
-      agreementDetailsProvider(a.id!).overrideWith(() => _Details(a)),
-      agreementDeliveryProvider(a.id!).overrideWith(() => _Delivery(DeliveryState(shipment: shipment))),
-      trustedPersonProvider(a.id!).overrideWith((ref) async => trusted == null ? null : TrustedPersonInfo(trusted)),
-    ];
-
 /// Takes the page down, so the next one in the same test starts with its own providers and nothing left over.
 Future<void> _clear(WidgetTester tester) => tester.pumpWidget(const SizedBox.shrink());
-
-String _hereBody(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('guide-here-body'))).textSpan!.toPlainText();
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
@@ -217,223 +206,6 @@ void main() {
       expect(phoneOutsideNigeria('08012345678'), isFalse);
       expect(phoneOutsideNigeria(''), isFalse);
       expect(phoneOutsideNigeria(null), isFalse);
-    });
-  });
-
-  group('what "You are here" says', () {
-    String body(Agreement a, {Shipment? shipment, String? trusted}) => firstDealHereCopy(a, me: 'me', shipment: shipment, trustedName: trusted).body;
-    String title(Agreement a, {Shipment? shipment}) => firstDealHereCopy(a, me: 'me', shipment: shipment).title;
-
-    test('before payment: who accepts, who pays, and that nothing is sent yet', () {
-      final mine = _deal(status: AgreementStatus.awaitingRecipient);
-      expect(title(mine), 'Waiting for Adaeze to accept');
-      expect(body(mine), 'Nothing to pay yet. When Adaeze accepts, you pay and Cleer holds the money.');
-      final theirs = _deal(status: AgreementStatus.awaitingRecipient, iMadeIt: false);
-      expect(title(theirs), 'Read the deal, then accept it');
-      final sellerAsked = _deal(status: AgreementStatus.awaitingRecipient, buyer: false, iMadeIt: false);
-      expect(body(sellerAsked), 'Check the item, the price and the delivery. If it’s right, accept. Adaeze then pays into Cleer.');
-      final pay = _deal(status: AgreementStatus.awaitingFunding);
-      expect(title(pay), 'Pay ₦450,000 into Cleer');
-      expect(body(pay), 'Your money goes to Cleer, not to Adaeze. Adaeze is paid only after you check what you get.');
-      final waitPay = _deal(status: AgreementStatus.awaitingFunding, buyer: false);
-      expect(title(waitPay), 'Waiting for Adaeze to pay');
-      expect(body(waitPay), 'Don’t send anything yet. We’ll tell you as soon as the money is held.');
-    });
-
-    test('on its way: a rider takes a code, a courier does not, and a meetup or bus keeps the deal page’s words', () {
-      final a = _deal();
-      expect(title(a, shipment: _riderOnWay), 'Your item is on its way');
-      expect(body(a, shipment: _riderOnWay), tr.guideRiderBody);
-      expect(tr.guideRiderBody, contains('give your code'));
-      expect(body(a, shipment: _courierOnWay), tr.guideCourierBody);
-      expect(tr.guideCourierBody, isNot(contains('code')));
-      // Meeting in person: the words are the deal page's own, and the third step is "Meet up", not "On its way".
-      final meetup = _shipment(DeliveryMethod.meetup, ShipmentStatus.booked, DeliveryKind.meetup);
-      expect(title(a, shipment: meetup), tr.nextBuyerMeetTitle('Adaeze'));
-      expect(body(a, shipment: meetup), tr.nextBuyerMeetBody('Adaeze'));
-      expect(firstDealStepNames(a, shipment: meetup)[2], 'Meet up');
-      // Not sent yet: nothing is "on its way".
-      expect(title(a), isNot('Your item is on its way'));
-    });
-
-    test('abroad: a parcel leaving Nigeria warns about customs links, and a trusted person is named', () {
-      final leaving = _deal(goodsDestination: 'shippedAbroad');
-      expect(body(leaving, shipment: _courierOnWay), tr.guideAbroadParcelBody);
-      expect(tr.guideAbroadParcelBody, allOf(contains('international carrier'), contains('import duty'), contains('link in a message')));
-      expect(body(_deal(), shipment: _riderOnWay, trusted: 'Ngozi Eze'), 'Nothing for you to do right now. Ngozi will check it at the door for you.');
-    });
-
-    test('a job, and the seller’s side', () {
-      final job = _deal(category: AgreementCategory.servicesWork);
-      expect(title(job), 'Adaeze is doing the work');
-      expect(title(_deal(category: AgreementCategory.servicesWork, status: AgreementStatus.readyForRelease)), 'Check the work');
-      final selling = _deal(category: AgreementCategory.servicesWork, buyer: false);
-      expect(title(selling), 'Do the work for Adaeze');
-      // A seller is never told to check at the door or give a code.
-      final sellerGoods = firstDealHereCopy(_deal(buyer: false), me: 'me', shipment: _riderOnWay).body;
-      expect(sellerGoods, isNot(anyOf(tr.guideRiderBody, tr.guideCourierBody)));
-      expect(firstDealStepNames(job)[2], 'In progress');
-      expect(firstDealStepNames(_deal(), shipment: _riderOnWay), ['Agreed', 'Paid', 'On its way', 'Check', 'Done']);
-    });
-  });
-
-  group('the step-by-step guide', () {
-    testWidgets('as designed: the five steps, where you are, who holds the money, and Cleer Support', (tester) async {
-      final a = _deal();
-      await pumpScreen(tester, FirstDealGuideScreen(agreement: a), size: const Size(390, 1400), overrides: _guide(a, shipment: _riderOnWay), extraRoutes: _pages);
-      expect(find.text('#7KQ2M · your first deal'), findsOneWidget);
-      expect(find.text('You’re the buyer'), findsOneWidget);
-      for (final key in ['guide-step-1-done', 'guide-step-2-done', 'guide-step-3-here', 'guide-step-4-later', 'guide-step-5-later']) {
-        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
-      }
-      for (final name in ['Agreed', 'Paid', 'On its way', 'Check', 'Done']) {
-        expect(find.text(name), findsOneWidget, reason: name);
-      }
-      expect(find.text('You are here · step 3 of 5'), findsOneWidget);
-      expect(find.text('Your item is on its way'), findsOneWidget);
-      expect(_hereBody(tester), 'Nothing for you to do right now. When the rider arrives, open the box and check it before you give your code.');
-      // The money is with Cleer, and the line under the strip says so with the deal's own amount.
-      expect(find.byKey(const Key('guide-money-cleer')), findsOneWidget);
-      expect(find.textContaining('₦450,000'), findsWidgets);
-      for (final party in ['Buyer', 'Cleer holds it', 'Seller']) {
-        expect(find.text(party), findsOneWidget, reason: party);
-      }
-      // No named person and no reply time: Cleer Support, in the app.
-      expect(find.text('Cleer Support is here for this deal'), findsOneWidget);
-      expect(find.text('It’s your first, so ask us anything, at any step.'), findsOneWidget);
-      expect(find.text('Ask Cleer Support'), findsOneWidget);
-      expect(find.textContaining('Ngozi'), findsNothing);
-      expect(find.textContaining('minutes'), findsNothing);
-      expect(find.text('What happens when it’s done'), findsOneWidget);
-      expect(find.text('Step 5: your first deal, finished'), findsOneWidget);
-      expect(find.descendant(of: find.byKey(const Key('guide-primary')), matching: find.text('Track delivery')), findsOneWidget);
-      // Someone in Nigeria is not offered a stand-in to check for them.
-      expect(find.byKey(const Key('guide-add-trusted')), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('the buttons lead where they say', (tester) async {
-      final a = _deal();
-      Future<void> open() async {
-        await _clear(tester);
-        await pumpScreen(tester, FirstDealGuideScreen(agreement: a), size: const Size(390, 1400), overrides: _guide(a, shipment: _riderOnWay), extraRoutes: _pages);
-      }
-
-      await open();
-      await tester.tap(find.byKey(const Key('guide-primary')));
-      await settle(tester);
-      expect(find.text('delivery page d1'), findsOneWidget);
-
-      await open();
-      await tester.tap(find.byKey(const Key('guide-ask-support')));
-      await settle(tester);
-      expect(find.text('support page'), findsOneWidget);
-
-      // "How to check at the door" lists the three checks for this kind of item (a phone).
-      await open();
-      await tester.tap(find.byKey(const Key('guide-how-to-check')));
-      await settle(tester);
-      final sheet = find.byKey(const Key('guide-checks'));
-      expect(find.descendant(of: sheet, matching: find.text('How to check at the door')), findsOneWidget);
-      for (final check in [tr.chkTech1, tr.chkTech2, tr.chkTech3]) {
-        expect(find.descendant(of: sheet, matching: find.text(check)), findsOneWidget, reason: check);
-      }
-    });
-
-    testWidgets('"What happens when it’s done" shows the last step ahead of time, in the future tense', (tester) async {
-      final a = _deal(shopOrder: true);
-      await pumpScreen(tester, FirstDealGuideScreen(agreement: a), size: const Size(390, 1400), overrides: _guide(a, shipment: _riderOnWay), extraRoutes: _pages);
-      await tester.tap(find.byKey(const Key('guide-what-next')));
-      await settle(tester);
-      expect(find.text('When your first deal is done'), findsOneWidget);
-      expect(find.text('You check it, you release ₦450,000, and Adaeze is paid. Nobody has to trust a stranger.'), findsOneWidget);
-      // Nothing has happened yet: no score is shown as started, and nothing claims the deal is done.
-      expect(find.text('Your trust score starts here'), findsOneWidget);
-      expect(find.byKey(const Key('done-score-line')), findsNothing);
-      expect(find.text('First deal done. That’s how Cleer works'), findsNothing);
-      for (final row in ['Rate Adaeze', 'Know someone who sells?', 'Buy from Adaeze again']) {
-        expect(find.text(row), findsOneWidget, reason: row);
-      }
-      await tester.tap(find.byKey(const Key('done-rate')));
-      await settle(tester);
-      expect(find.byType(RateCounterpartySheet), findsNothing);
-      await tester.tap(find.byKey(const Key('done-primary')));
-      await settle(tester);
-      expect(find.text('You are here · step 3 of 5'), findsOneWidget);
-    });
-
-    testWidgets('a seller sees their own side', (tester) async {
-      final a = _deal(buyer: false, status: AgreementStatus.funded);
-      await pumpScreen(tester, FirstDealGuideScreen(agreement: a), size: const Size(390, 1400), overrides: _guide(a), extraRoutes: _pages);
-      expect(find.text('You’re the seller'), findsOneWidget);
-      expect(find.text('You are here · step 3 of 5'), findsOneWidget);
-      expect(find.text('Adaeze paid ₦450,000. It is held safely'), findsOneWidget);
-      // Checking at the door is the buyer's job.
-      expect(find.byKey(const Key('guide-how-to-check')), findsNothing);
-      expect(find.descendant(of: find.byKey(const Key('guide-primary')), matching: find.text('Send item')), findsOneWidget);
-    });
-
-    testWidgets('before payment the main button goes back to the deal, where accepting and paying happen', (tester) async {
-      final a = _deal(status: AgreementStatus.awaitingFunding);
-      await pumpScreen(tester, FirstDealGuideScreen(agreement: a), size: const Size(390, 1400), overrides: _guide(a), extraRoutes: _pages);
-      expect(find.text('You are here · step 2 of 5'), findsOneWidget);
-      expect(find.byKey(const Key('guide-step-1-done')), findsOneWidget);
-      expect(find.byKey(const Key('guide-step-2-here')), findsOneWidget);
-      expect(find.byKey(const Key('guide-money-buyer')), findsOneWidget);
-      expect(find.descendant(of: find.byKey(const Key('guide-primary')), matching: find.text('Back to the deal')), findsOneWidget);
-    });
-
-    testWidgets('a finished deal has every step ticked and leads to "First deal done"', (tester) async {
-      final a = _deal(status: AgreementStatus.released);
-      await pumpScreen(tester, FirstDealGuideScreen(agreement: a), size: const Size(390, 1400), extraRoutes: _pages, overrides: [
-        ..._guide(a),
-        storefrontEligibilityProvider.overrideWith((ref) async => _record(completed: 1)),
-        completedDealRatingProvider('d1').overrideWith((ref) async => {'available': true}),
-        reorderInfoProvider('d1').overrideWith((ref) async => const {'reorderable': false}),
-      ]);
-      for (var i = 1; i <= 5; i++) {
-        expect(find.byKey(Key('guide-step-$i-done')), findsOneWidget, reason: 'step $i');
-      }
-      expect(find.text('All 5 steps done'), findsOneWidget);
-      expect(find.byKey(const Key('guide-money-seller')), findsOneWidget);
-      expect(find.byKey(const Key('guide-what-next')), findsNothing);
-      await tester.tap(find.byKey(const Key('guide-primary')));
-      await settle(tester);
-      expect(find.text('First deal done. That’s how Cleer works'), findsOneWidget);
-    });
-  });
-
-  group('the guide for someone abroad', () {
-    testWidgets('a buyer outside Nigeria is offered someone to check it for them', (tester) async {
-      final a = _deal();
-      await pumpScreen(tester, FirstDealGuideScreen(agreement: a), size: const Size(390, 1400), overrides: _guide(a, phone: _british, shipment: _riderOnWay), extraRoutes: _pages);
-      expect(find.text('Not in Nigeria? Add someone you trust to check it for you'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('guide-add-trusted')));
-      await settle(tester);
-      expect(find.text('trusted person page d1'), findsOneWidget);
-    });
-
-    testWidgets('once they have one, the guide names that person and stops offering', (tester) async {
-      final a = _deal();
-      await pumpScreen(tester, FirstDealGuideScreen(agreement: a), size: const Size(390, 1400), extraRoutes: _pages,
-          overrides: _guide(a, phone: _british, shipment: _riderOnWay, trusted: {'id': 't1', 'name': 'Ngozi Eze'}));
-      expect(_hereBody(tester), 'Nothing for you to do right now. Ngozi will check it at the door for you.');
-      expect(find.byKey(const Key('guide-add-trusted')), findsNothing);
-    });
-
-    testWidgets('a parcel coming to them abroad: longer on the road, and customs is never paid through a link', (tester) async {
-      final a = _deal(goodsDestination: 'shippedAbroad');
-      await pumpScreen(tester, FirstDealGuideScreen(agreement: a), size: const Size(390, 1400), overrides: _guide(a, phone: _british, shipment: _courierOnWay), extraRoutes: _pages);
-      expect(_hereBody(tester), tr.guideAbroadParcelBody.replaceAll('**', ''));
-      // It is coming to them, so there is no door in Nigeria to send someone to.
-      expect(find.byKey(const Key('guide-add-trusted')), findsNothing);
-      expect(find.text('Ask Cleer Support'), findsOneWidget);
-    });
-
-    testWidgets('a seller abroad is not offered a stand-in: checking is the buyer’s', (tester) async {
-      final a = _deal(buyer: false);
-      await pumpScreen(tester, FirstDealGuideScreen(agreement: a), size: const Size(390, 1400), overrides: _guide(a, phone: _british, shipment: _riderOnWay), extraRoutes: _pages);
-      expect(find.byKey(const Key('guide-add-trusted')), findsNothing);
     });
   });
 
@@ -551,37 +323,6 @@ void main() {
           completedDealRatingProvider(a.id!).overrideWith((ref) async => const {'available': true}),
           reorderInfoProvider(a.id!).overrideWith((ref) async => const {'reorderable': false}),
         ];
-
-    testWidgets('a first deal has one row that opens the guide', (tester) async {
-      final a = _deal();
-      await pumpScreen(tester, Scaffold(body: FirstDealGuideEntry(agreement: a)), overrides: account(a, completed: 0), extraRoutes: _pages);
-      expect(find.text('Your first deal · step 3 of 5'), findsOneWidget);
-      expect(find.text('See each step and what comes next'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('deal-first-guide')));
-      await settle(tester);
-      expect(find.text('#7KQ2M · your first deal'), findsOneWidget);
-    });
-
-    testWidgets('nobody else sees it: not someone who has finished a deal, not a second open deal, not the preview', (tester) async {
-      final a = _deal();
-      await pumpScreen(tester, Scaffold(body: FirstDealGuideEntry(agreement: a)), overrides: account(a, completed: 3), extraRoutes: _pages);
-      expect(find.byKey(const Key('deal-first-guide')), findsNothing);
-
-      final older = _deal(id: 'older', createdAt: _now.subtract(const Duration(days: 30)));
-      await _clear(tester);
-      await pumpScreen(tester, Scaffold(body: FirstDealGuideEntry(agreement: a)), overrides: account(a, completed: 0, open: [a, older]), extraRoutes: _pages);
-      expect(find.byKey(const Key('deal-first-guide')), findsNothing);
-
-      await _clear(tester);
-      await pumpScreen(tester, Scaffold(body: FirstDealGuideEntry(agreement: a)), overrides: account(a, completed: 0, guest: true), extraRoutes: _pages);
-      expect(find.byKey(const Key('deal-first-guide')), findsNothing);
-
-      // A deal in a dispute: the case card leads, not the guide.
-      final disputed = _deal(status: AgreementStatus.disputed);
-      await _clear(tester);
-      await pumpScreen(tester, Scaffold(body: FirstDealGuideEntry(agreement: disputed)), overrides: account(disputed, completed: 0), extraRoutes: _pages);
-      expect(find.byKey(const Key('deal-first-guide')), findsNothing);
-    });
 
     testWidgets('a finished first deal opens "First deal done" once, and the rating card does not open over it', (tester) async {
       final a = _deal(status: AgreementStatus.released);
