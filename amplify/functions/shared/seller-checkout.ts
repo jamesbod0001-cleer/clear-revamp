@@ -1,10 +1,23 @@
 import { listAll } from './list-all';
 import { RULES } from './rules';
 
-/** The seller's payout account for a checkout they published: their newest destination (all pages, never `limit: 1` before filtering). */
+/** The newest of a seller's payout accounts: their main one until they choose another. */
+export function newestPayout<T extends { updatedAt?: string | null; createdAt?: string | null }>(rows: T[]): T | null {
+  const at = (r: T) => String(r.updatedAt ?? r.createdAt ?? '');
+  return [...rows].sort((a, b) => at(b).localeCompare(at(a)))[0] ?? null;
+}
+
+/**
+ * The seller's payout account for a checkout they published (a link, a shop listing, a pay code): the one they chose
+ * as their main bank, if it is still saved, and otherwise their newest. A choice holds when another bank is added
+ * later, so where those sales are paid never moves quietly. All pages are read, never `limit: 1` before filtering.
+ */
 export async function sellerPayoutDestination(client: any, userId: string) {
-  const rows = await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: userId } }, nextToken }));
-  return rows.filter(r => r.userId === userId).sort((a, b) => String(b.updatedAt ?? b.createdAt ?? '').localeCompare(String(a.updatedAt ?? a.createdAt ?? '')))[0] ?? null;
+  const rows = (await listAll<any>(nextToken => client.models.PayoutDestination.list({ filter: { userId: { eq: userId } }, nextToken }))).filter(r => r.userId === userId);
+  // If the choice can't be read, the newest account stands in, as before there was a choice to make.
+  const choice = await (async () => (await client.models.MainPayout.get({ id: userId })).data)().catch(() => null);
+  const chosen = choice ? rows.find(r => r.accountNumber === choice.accountNumber && r.bankCode === choice.bankCode) : null;
+  return chosen ?? newestPayout(rows);
 }
 
 /** A published link or listing is the seller's standing offer, so the buyer's agreement starts accepted with the usual pay window. */

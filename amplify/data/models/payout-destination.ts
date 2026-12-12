@@ -23,3 +23,16 @@ export const PayoutDestination = a.model({
         // not yet paid out still pays to the account (a deleted account leaves that payout with nowhere to go).
         allow.ownerDefinedIn('userId').identityClaim('sub').to(['create', 'read']),
     ]);
+
+/**
+ * A seller's choice of main bank: which saved account sales from their links, shop and pay code are paid into.
+ * One row per seller, keyed by their user id. Written only through clientWrite setMainPayoutAccount. A record of
+ * its own, with no links to other records, so the choice adds nothing to the deal and payout types.
+ */
+export const MainPayout = a.model({
+    userId: a.id().required(),
+    accountNumber: a.string().required(),
+    bankCode: a.string().required(),
+    chosenAt: a.datetime(),
+}).authorization(allow => [allow.ownerDefinedIn('userId').identityClaim('sub').to(['read'])]).disableOperations(['subscriptions']);
+

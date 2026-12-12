@@ -16276,5 +16276,16 @@
   "idReasonPossibleDuplicate": "We need to check a few details before we verify you. Our team will contact you within 24 hours.",
   "idReasonFaceCheckUnavailable": "We found your ID but couldn’t compare your selfie automatically. Our team will check it within 24 hours.",
   "noticeClose": "Close this notice",
-  "emailVerifyTooManyCodes": "We’ve already sent you several codes, so we can’t send another just yet. Enter the newest one from your email, or try again in a little while."
+  "emailVerifyTooManyCodes": "We’ve already sent you several codes, so we can’t send another just yet. Enter the newest one from your email, or try again in a little while.",
+  "mainBank": "Main",
+  "makeMainBank": "Make main",
+  "mainBankExplain": "Each deal asks which bank to pay. Sales from your links, shop and pay code go to your main bank.",
+  "mainBankSet": "{bank} is now your main bank.",
+  "@mainBankSet": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      }
+    }
+  }
 }
