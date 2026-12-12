@@ -16301,5 +16301,9 @@
         "type": "String"
       }
     }
-  }
+  },
+  "contactsChoose": "Choose from your contacts",
+  "contactNoNumber": "That contact has no phone number saved. Type the number instead.",
+  "contactNotNigerian": "That contact’s number isn’t a Nigerian mobile number. Type the number instead.",
+  "contactsUnavailable": "We couldn’t open your contacts. Type the number instead."
 }

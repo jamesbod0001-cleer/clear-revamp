@@ -1,6 +1,8 @@
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:cleer/domain/services/contact_pick/contact_pick_stub.dart' if (dart.library.js_interop) 'package:cleer/domain/services/contact_pick/contact_pick_web.dart';
 import 'package:cleer_core/config/cleer_rules.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:cleer_core/data/countries.dart';
 import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -8,12 +10,14 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 /// Someone the seller picked from their phone's contacts for Bring-2 ("In your contacts"). The number is used only on
 /// this phone, to open that person's WhatsApp chat; Cleer is sent the first name alone and keeps no contact list.
 class PhoneContact {
-  const PhoneContact({required this.ref, required this.name, required this.whatsApp});
+  const PhoneContact({required this.ref, required this.name, required this.whatsApp, this.number});
   /// The app's own reference for this pick, echoed back by the server with the message's link token.
   final String ref;
   final String name;
   /// International digits for wa.me (2348031234567), or null when the contact has no usable number.
   final String? whatsApp;
+  /// The number exactly as it is saved in the phone book ("0803 123 4567", "+44 7700 900123").
+  final String? number;
   String get firstName => name.trim().split(RegExp(r'\s+')).first;
 }
 
@@ -47,16 +51,32 @@ typedef PickPhoneContact = Future<PhoneContact?> Function();
 
 var _picks = 0;
 
+/// Whether this device can show a contact picker: the installed app on a phone always can; in a browser only where
+/// the browser offers one (Chrome on Android today, not Safari on iPhone).
+final contactPickerAvailableProvider = Provider<bool>((ref) => kIsWeb
+    ? browserContactPickerAvailable
+    : defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+
 final pickPhoneContactProvider = Provider<PickPhoneContact>((ref) => () async {
-      final c = await FlutterNativeContactPicker().selectPhoneNumber();
-      if (c == null) return null;
-      final name = (c.fullName ?? '').trim();
-      final number = c.selectedPhoneNumber ?? ((c.phoneNumbers ?? const <String>[]).isEmpty ? null : c.phoneNumbers!.first);
+      final String name;
+      final String? number;
+      if (kIsWeb) {
+        final c = await pickBrowserContact();
+        if (c == null) return null;
+        name = c.name;
+        number = c.number;
+      } else {
+        final c = await FlutterNativeContactPicker().selectPhoneNumber();
+        if (c == null) return null;
+        name = (c.fullName ?? '').trim();
+        number = c.selectedPhoneNumber ?? ((c.phoneNumbers ?? const <String>[]).isEmpty ? null : c.phoneNumbers!.first);
+      }
       if (name.isEmpty && number == null) return null;
       _picks++;
       return PhoneContact(
         ref: 'k${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}$_picks',
         name: name.isEmpty ? number! : name,
+        number: number,
         whatsApp: number == null ? null : whatsAppNumber(number, regionIso: PlatformDispatcher.instance.locale.countryCode),
       );
     });
