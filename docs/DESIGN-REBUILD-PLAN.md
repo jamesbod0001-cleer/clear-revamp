@@ -833,6 +833,19 @@ Also noted: the staff console shows **Pay codes** and **Risk & links** only to r
 (Super admin and Risk analyst). A Supervisor does not see them unless given temporary access in
 *My access & security*. This is by design in `shared/admin-permissions.ts`, not a missing screen.
 
+## Deal page: chat, and the first-deal guide (12 Dec 2026, owner decisions)
+
+- **Chat icon removed from the top bar.** Its green dot was always on, whether or not there was a message. Chat is
+  opened from its row on the page.
+- **New messages show on the chat row** (not in the design): "2 new messages from Adeola", the latest message and a
+  count, and the row moves to the top of the page until the chat is opened. What has been read is kept on the phone
+  (`chat_seen.dart`), so a second phone counts messages as new until the chat is opened there too.
+- **First-2-Guide is retired.** The separate step-by-step page and its "Your first deal · step 2 of 5" row on the deal
+  page repeated the "Where the money is" strip and the action cards. A first-timer is now guided inside the three
+  steps of making a deal (`FirstDealHintCard`): one short card per step, with different words for buyer and seller.
+  "First deal done" stays.
+- Not done: a chat message sends the other person no alert or push; they see it when they open the deal.
+
 ## Picking the other person from contacts (12 Dec 2026, not in the design)
 
 - The "who are you paying" field and the optional "their phone number" field on a new deal have a contacts button.

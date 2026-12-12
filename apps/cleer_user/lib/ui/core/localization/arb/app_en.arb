@@ -16305,5 +16305,26 @@
   "contactsChoose": "Choose from your contacts",
   "contactNoNumber": "That contact has no phone number saved. Type the number instead.",
   "contactNotNigerian": "That contact’s number isn’t a Nigerian mobile number. Type the number instead.",
-  "contactsUnavailable": "We couldn’t open your contacts. Type the number instead."
+  "contactsUnavailable": "We couldn’t open your contacts. Type the number instead.",
+  "chatNewFrom": "{count, plural, =1{1 new message from {name}} other{{count} new messages from {name}}}",
+  "@chatNewFrom": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSentPhoto": "Sent a photo",
+  "firstHintSetupTitle": "Your first deal: say what it is",
+  "firstHintSetupBuyer": "Enter the amount and who you are paying. Nothing is paid yet. When you do pay, Cleer holds the money, not the seller.",
+  "firstHintSetupSeller": "Enter the amount and what you are selling. The buyer pays Cleer, not you directly, and Cleer holds the money until they have it.",
+  "firstHintDetailsTitle": "Next: where it goes and when",
+  "firstHintDetailsBuyer": "Say where it should go and when you expect it. The seller sees only the area until you have paid.",
+  "firstHintDetailsSeller": "Say when the buyer will have it. That date is what you are promising, so pick one you can keep.",
+  "firstHintReviewTitle": "Last step: check it",
+  "firstHintReviewBuyer": "After this you pay Cleer. The seller is paid only when you confirm you got what you paid for. If something is wrong, report it from the deal and the money stays held.",
+  "firstHintReviewSeller": "After this you get a link to send the buyer. Deliver only when the deal shows as paid. You are paid when the buyer confirms."
 }

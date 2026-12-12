@@ -19,6 +19,7 @@ import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer/ui/payment_orchestrator/widgets/payment_orchestrator_view.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/first_deal/first_deal_hint.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
@@ -188,7 +189,11 @@ class CreateAgreementScreen extends ConsumerWidget {
         bottom: false,
         child: Stack(
           children: [
-            getCurrentStepWidget(),
+            // A first-timer is guided here, on the step they are on, not on a page of its own.
+            Column(children: [
+              FirstDealHintCard(step: currentStep, buyer: type.isSend),
+              Expanded(child: getCurrentStepWidget()),
+            ]),
             if (state.isLoading)
               Positioned.fill(
                 child: Material(

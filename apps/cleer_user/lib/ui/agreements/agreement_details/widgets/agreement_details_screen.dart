@@ -6,7 +6,7 @@ import 'package:cleer/ui/disputes/widgets/dispute_money_card.dart' show DecidedD
 import 'package:cleer/ui/agreements/agreement_details/widgets/price_proposal_card.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/deal_money_strip.dart';
 import 'package:cleer/ui/first_deal/first_deal_done_screen.dart';
-import 'package:cleer/ui/first_deal/first_deal_guide_screen.dart';
+import 'package:cleer/ui/agreements/agreement_details/widgets/chat_tile.dart';
 import 'package:cleer/ui/payment_problems/payment_problem_screens.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/release_funds_bottom_sheet.dart';
@@ -133,18 +133,8 @@ class AgreementDetailsScreen extends ConsumerWidget {
           ),
           title: Text('#${agreement.shortCode}', style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
           actions: [
-            if (agreement.id != null && agreement.chatAccepted)
-              IconButton(
-                onPressed: () => guestGuard(context, ref, () => AgreementChatRoute(id: agreement.id!).push(context)),
-                icon: Stack(clipBehavior: Clip.none, children: [
-                  const PhosphorIcon(v5icons.PhosphorIconsRegular.chatCircleDots, color: AppColors.secondary, size: 22),
-                  Positioned(
-                    top: -2,
-                    right: -4,
-                    child: Container(width: 9, height: 9, decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2))),
-                  ),
-                ]),
-              ),
+            // Chat is opened from its row on the page, which also says when a message has come in. The icon that used
+            // to sit here carried a dot that was always on, whether or not there was anything to read.
             IconButton(
               onPressed: () => shareText(context, agreement.shareLink),
               icon: const PhosphorIcon(v5icons.PhosphorIconsRegular.shareNetwork, color: AppColors.secondary, size: 22),
@@ -638,8 +628,10 @@ class _V5AgreementActions extends ConsumerWidget {
     final rating = agreement.status == AgreementStatus.released ? ref.watch(completedDealRatingProvider(id)).value : null;
     // No padding of its own: the page puts the gap above this block, and only when it shows something.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // First-2-Guide: on someone's first deal, one row that opens the step-by-step guide.
-        FirstDealGuideEntry(agreement: agreement),
+        // A message has come in: it leads the page until the chat is opened.
+        if (agreement.chatAccepted)
+          DealChatTile(agreementId: id, otherFirstName: agreement.counterpartyName(ref.read(userProfileProvider).value).split(' ').first,
+              place: ChatTilePlace.top, onOpen: () => guarded(() => AgreementChatRoute(id: id).push(context))),
         // A made-to-order deal: the buyer sees the terms agreed before paying; the seller gets the order's own screen.
         if (agreement.orderTerms != null && !ended) ...[OrderDealEntry(agreement: agreement, isBuyer: isBuyer), Gap(Dimens.spacing.sp12)],
         // The bank refused the seller's payout: why, and when Cleer tries again (Edge-Payout-Failed).
@@ -669,15 +661,9 @@ class _V5AgreementActions extends ConsumerWidget {
           ),
           Gap(Dimens.spacing.sp8),
         ],
-        if (agreement.chatAccepted) ...[
-          _DetailsLinkTile(
-            icon: v5icons.PhosphorIconsFill.chatCircleDots,
-            title: tr.detailsChatWith(agreement.counterpartyName(ref.read(userProfileProvider).value).split(' ').first),
-            subtitle: tr.detailsChatSub,
-            onTap: () => guarded(() => AgreementChatRoute(id: id).push(context)),
-          ),
-          Gap(Dimens.spacing.sp8),
-        ],
+        if (agreement.chatAccepted)
+          DealChatTile(agreementId: id, otherFirstName: agreement.counterpartyName(ref.read(userProfileProvider).value).split(' ').first,
+              place: ChatTilePlace.usual, onOpen: () => guarded(() => AgreementChatRoute(id: id).push(context))),
         // The inspection card already carries Report issue; show this entry point in the other funded states, and to the
         // buyer in the pause after a release, until shortly before the payout (shared/release-pause.ts).
         if ((funded && !(inspection != null)) || (isBuyer && (reportDeadline(agreement)?.isAfter(DateTime.now()) ?? false))) Row(children: [

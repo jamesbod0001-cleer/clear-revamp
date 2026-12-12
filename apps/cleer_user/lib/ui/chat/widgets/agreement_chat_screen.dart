@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/chat/chat_seen.dart';
 import 'package:cleer/ui/chat/widgets/chat_link_guard.dart';
 import 'package:cleer/ui/security/blocked/blocked_people.dart';
 import 'package:cleer_api/cleer_api.dart' show kycRepositoryProvider;
@@ -37,6 +38,8 @@ class AgreementChatScreen extends HookConsumerWidget {
 
     useEffect(() {
       WidgetsBinding.instance.addPostFrameCallback((_) { if (scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent); });
+      // Everything shown here has now been seen: the deal page stops saying "new message".
+      if (async.hasValue) Future.microtask(() => ref.read(chatSeenProvider.notifier).mark(agreementId, DateTime.now()));
       return null;
     }, [async.value?.length]);
 
