@@ -1,3 +1,5 @@
+import { RULES } from '../shared/rules';
+import { noticeIsLive } from '../shared/service-notice';
 import { kindOf, courierName } from '../shared/delivery-rules';
 import { readOverview, repliesOverdue } from '../shared/overview-rollup';
 import { customerIdentities } from '../shared/customer-identities';
@@ -217,6 +219,20 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
     },
     /** Pay codes waiting for a person: live photo against the code asked for, copies, price and reports. */
     async payCodes() { return payCodeQueue(client); },
+    // Notices posted for every customer, newest first: what is showing now and what was shown in the last two weeks.
+    async serviceNotices() {
+      const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+      const rows = (await listAll<any>(nextToken => client.models.ServiceNotice.list({ limit: 200, nextToken })))
+        .filter(n => (n.endsAt ?? '') >= since)
+        .sort((a, b) => String(b.startsAt).localeCompare(String(a.startsAt)));
+      const names = new Map<string, string>();
+      for (const id of new Set(rows.flatMap(n => [n.createdById, n.endedById]).filter(Boolean))) {
+        const staff = (await client.models.StaffMember.get({ id }).catch(() => ({ data: null as any }))).data;
+        names.set(id, staff?.name ?? 'Staff');
+      }
+      return { limits: RULES.serviceNotices, rows: rows.map(n => ({ id: n.id, kind: n.kind, title: n.title, body: n.body, startsAt: n.startsAt, endsAt: n.endsAt, endedAt: n.endedAt ?? null,
+        live: noticeIsLive(n), postedBy: names.get(n.createdById) ?? null, endedBy: n.endedById ? names.get(n.endedById) ?? null : null })) };
+    },
     async kycQueue() {
       const ids = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByStatus({ status: 'MANUAL_REVIEW' }, { nextToken }));
       const biz: any[] = [];

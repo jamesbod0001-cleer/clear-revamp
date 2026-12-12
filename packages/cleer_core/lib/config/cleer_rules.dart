@@ -109,11 +109,19 @@ abstract final class CleerRules {
   /// hour later. App-only: the server has no part in this timing.
   static const Duration sessionRecheck = Duration(minutes: 5);
 
+  /// How often an open Home asks whether the team has posted a notice for everyone (slow banks, late codes). One
+  /// small request; a notice is also read whenever Home opens.
+  static const Duration noticeRecheck = Duration(minutes: 15);
+
   /// Keeping screens up to date without wasting data. Changes are pushed to the app over one live connection, and a
   /// screen re-reads when one arrives. A timer is only a safety net for a missed push: every [liveSafetyNet] while the
   /// live connection is down, and every [liveSafetyNetConnected] while it is up. App-only timings.
   static const Duration liveSafetyNet = Duration(seconds: 60);
   static const Duration liveSafetyNetConnected = Duration(minutes: 5);
+
+  /// Things a screen reads once (money on its way, a shop's links, cancel choices) are read again after a change is
+  /// pushed. Several changes usually arrive together, so the screen waits this long and reads once.
+  static const Duration rereadWait = Duration(seconds: 2);
 
   /// The smallest deal one person can start with another, and the smallest price a seller can propose
   /// (rules.ts RULES.minDealAmount).

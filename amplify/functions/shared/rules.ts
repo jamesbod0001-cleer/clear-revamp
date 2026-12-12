@@ -25,6 +25,9 @@ export const RULES = {
   // The smallest deal one person can start with another, and the smallest price a seller can propose. Shop
   // listings (storefront.listingMinPrice) and payment links have their own, lower, floor.
   minDealAmount: 1_500,
+  // Notices the team posts for every customer when banks, payouts, SMS codes or couriers are slow (service-notice.ts).
+  // Each one ends by itself: defaultHours unless staff choose, never more than maxHours. shownAtOnce in the app.
+  serviceNotices: { defaultHours: 6, maxHours: 72, titleMax: 60, bodyMax: 240, shownAtOnce: 2 },
   // v7 · cancellation & refunds
   cancellation: {
     acceptMs: 72 * H,            // seller must accept a buyer-created agreement within 72h

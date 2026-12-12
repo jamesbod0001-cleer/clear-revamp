@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer_api/cleer_api.dart';
@@ -72,6 +73,8 @@ class PaymentLink {
 class UserPaymentLinks extends _$UserPaymentLinks {
   @override
   Future<List<PaymentLink>> build() async {
+    // Kept for the whole session, so without this the views, sales and pay-code state never moved after the first read.
+    rereadOnChange(ref);
     if (ref.watch(guestModeProvider)) return SampleSell.links;
     return [for (final j in (await runGrowth(ref.watch(growthRepositoryProvider), 'myPaymentLinks') as List? ?? [])) PaymentLink.fromJson(j)];
   }

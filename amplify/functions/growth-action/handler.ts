@@ -1,3 +1,4 @@
+import { activeNotices } from '../shared/service-notice';
 import { assertNotBlocked } from '../shared/blocks';
 import { RULES, payoutSendCost } from '../shared/rules';
 import { plainMoney } from '../shared/currency.utils';
@@ -86,6 +87,8 @@ export const handler: Schema['growthAction']['functionHandler'] = async (event) 
   if (!me) fail('USER_NOT_FOUND');
 
   switch (event.arguments.action) {
+    // Notices the team has posted for every customer (banks, payouts, codes or couriers are slow).
+    case 'serviceNotices': return out({ notices: activeNotices(await listAll<any>(nextToken => client.models.ServiceNotice.list({ limit: 200, nextToken }))) });
     case 'scamCheck': return out(await scamCheck(client, { sub }, p.q));
     // Proposals (RULES.proposals, off until the owner turns them on). Fee-2: the buyer's free-deal line at checkout.
     case 'feeOffer': {

@@ -1,3 +1,4 @@
+import 'package:cleer_admin/ui/pages/notices_page.dart';
 import 'package:cleer_admin/ui/pages/pay_codes_page.dart';
 import 'package:cleer_admin/ui/pages/customers_page.dart';
 import 'package:cleer_admin/data/admin_api.dart';
@@ -37,6 +38,7 @@ class NavItem {
 /// The side menu, in the order it is shown. Items with the same [NavItem.group] sit under one heading.
 final navItems = [
   NavItem('/overview', 'Overview', Icons.space_dashboard_outlined, null, group: 'Today'),
+  NavItem('/notices', 'Service notices', Icons.campaign_outlined, null, group: 'Today'),
   NavItem('/customers', 'Customers', Icons.people_outline, 'customers.read', group: 'Customers'),
   NavItem('/support', 'Support', Icons.support_agent, 'support.reply', group: 'Customers'),
   NavItem('/disputes', 'Disputes', Icons.gavel_outlined, 'support.reply', group: 'Customers'),
@@ -87,6 +89,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
             ]),
             GoRoute(path: '/exceptions', builder: (_, __) => ExceptionsPage()),
             GoRoute(path: '/pay-codes', builder: (_, __) => const PayCodesPage()),
+            GoRoute(path: '/notices', builder: (_, __) => const NoticesPage()),
             GoRoute(path: '/team', builder: (_, __) => TeamPage()),
           ],
         ),

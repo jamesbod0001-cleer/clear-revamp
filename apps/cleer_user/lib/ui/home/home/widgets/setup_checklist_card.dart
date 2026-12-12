@@ -27,8 +27,12 @@ final pushPermissionAskerProvider = Provider<Future<bool> Function()>((ref) => (
     });
 
 /// Whether this phone has allowed push alerts.
-final pushPermissionGrantedProvider = FutureProvider.autoDispose<bool>((ref) async =>
-    await ref.read(pushNotificationUseCaseProvider.notifier).getPermissionStatus() == PushNotificationPermissionStatus.granted);
+final pushPermissionGrantedProvider = FutureProvider.autoDispose<bool>((ref) async {
+  // Alerts are often allowed in the phone's own Settings, outside the app: ask again when the person comes back.
+  final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(lifecycle.dispose);
+  return await ref.read(pushNotificationUseCaseProvider.notifier).getPermissionStatus() == PushNotificationPermissionStatus.granted;
+});
 
 /// New-user setup (gap 14). Used on RegistrationSuccessScreen and on Home
 /// until all three are done.

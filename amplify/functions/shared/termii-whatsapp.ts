@@ -191,3 +191,19 @@ export async function sendTermiiWhatsAppTemplate(to: string, templateId: string,
   if (!response.ok) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
   return accepted(response);
 }
+
+/**
+ * An approved template whose header is a picture (the deal card), through Termii's media template endpoint. The picture
+ * is fetched by Termii, so it must be an https PNG or JPEG. Same acceptance check and no automatic retry, as above.
+ */
+export async function sendTermiiWhatsAppTemplateMedia(to: string, templateId: string, data: Record<string, string>, mediaUrl: string,
+  source: Record<string, string | undefined> = process.env, request: typeof fetch = fetch) {
+  const c = termiiWhatsAppConfig(source);
+  if (!/^\+[1-9]\d{7,14}$/.test(to) || !/^[A-Za-z0-9-]{4,64}$/.test(templateId) || !/^https:\/\/[^\s]+\.(png|jpe?g)$/i.test(mediaUrl)) throw new Error('WHATSAPP_REPLY_INVALID');
+  const clean = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v).replace(/[\n\t]+/g, ' ').replace(/ {4,}/g, '   ').slice(0, 300)]));
+  const response = await post(`${c.base}/api/send/template/media`,
+    { api_key: c.key, device_id: c.device, template_id: templateId, phone_number: to.slice(1), data: clean, media: { url: mediaUrl, caption: 'Cleer' } },
+    request, RULES.whatsapp.mediaTimeoutMs);
+  if (!response.ok) throw new Error('WHATSAPP_DELIVERY_UNCONFIRMED');
+  return accepted(response);
+}

@@ -69,6 +69,8 @@ class AgreementUseCase extends _$AgreementUseCase {
     result.fold(
       (agreement) {
         _log.info('Agreement updated: $agreement');
+        final id = agreement.id;
+        if (id != null) dealTouched(id);
       },
       (failure) {
         _log.error('Error updating agreement', failure);
@@ -319,6 +321,8 @@ class AgreementUseCase extends _$AgreementUseCase {
     if (result.isSuccess()) {
       _createAttempt = null;
       ref.read(createCourierProvider.notifier).state = null;
+      // The new deal joins the home and deals lists now, not when the server's push arrives.
+      dealTouched(result.getOrNull()?.id ?? '');
     }
     return result;
   }
@@ -338,7 +342,15 @@ class AgreementUseCase extends _$AgreementUseCase {
     return result;
   }
 
-  Future<ResultDart<Agreement, DataFailure>> processFundingSuccess(
+  /// After a payment goes through. Everything open about the deal (its page, the home lists, money on its way)
+  /// reads again at once, whichever of the steps below ran.
+  Future<ResultDart<Agreement, DataFailure>> processFundingSuccess(String id) async {
+    final result = await _processFundingSuccess(id);
+    if (result.isSuccess()) dealTouched(id);
+    return result;
+  }
+
+  Future<ResultDart<Agreement, DataFailure>> _processFundingSuccess(
     String id,
   ) async {
     _log.info('Attempting to get user');
@@ -500,6 +512,7 @@ class AgreementUseCase extends _$AgreementUseCase {
     result.fold(
       (agreementPreview) {
         _log.info('Successfully joined agreement');
+        dealTouched(agreementPreview);
       },
       (failure) {
         _log.error('Error joining agreement', failure);

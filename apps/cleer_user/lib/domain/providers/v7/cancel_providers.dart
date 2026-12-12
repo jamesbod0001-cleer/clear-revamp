@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer_core/cleer_core.dart' show PayoutDestination;
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_data.dart';
@@ -91,6 +92,8 @@ class CancelOptions {
 
 final cancelOptionsProvider = FutureProvider.autoDispose
     .family<CancelOptions, String>((ref, agreementId) async {
+      // The other side can ask to cancel, ship, or pay while this page is open: the choices change with the deal.
+      rereadOnChange(ref, agreementId: agreementId);
       if (ref.watch(guestModeProvider))
         return CancelOptions(SampleData.cancelOptions(agreementId));
       return CancelOptions(
@@ -128,6 +131,8 @@ class RefundSummary {
 
 final refundStatusProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, agreementId) async {
+      // A refund moves from "being prepared" to "sent" to "arrived" on the server.
+      rereadOnChange(ref, agreementId: agreementId);
       if (ref.watch(guestModeProvider)) return const {};
       return _m(
         await runGrowth(ref.watch(growthRepositoryProvider), 'refundStatus', {

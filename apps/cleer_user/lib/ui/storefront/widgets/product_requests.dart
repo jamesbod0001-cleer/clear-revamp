@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'dart:async';
 
 import 'package:cleer/domain/policies/find_request.dart';
@@ -128,6 +129,8 @@ class ProductRequestView {
 
 /// The buyer's open requests. Empty when signed out.
 final productRequestsProvider = FutureProvider.autoDispose<List<ProductRequestView>>((ref) async {
+  // Sellers reply with offers while the request is open on screen.
+  rereadOnChange(ref);
   // The preview shows a posted request with replies (Find-Ask) and a job with quotes (Find-Quotes).
   if (ref.watch(guestModeProvider)) return [for (final r in SampleBuy2.requests()) ProductRequestView.fromJson(r)];
   if (ref.watch(authUseCaseProvider).value?.currentUserAuthIdentity == null) return const [];

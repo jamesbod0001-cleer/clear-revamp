@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/business/tools/proto_kit.dart';
@@ -393,7 +394,7 @@ class _StaffOrders extends HookConsumerWidget {
                     // Flexible: a button's label shrinks inside a row rather than asking for unlimited width.
                     Flexible(
                       child: PBtn(tr.staffOrderAccept, key: ValueKey('staffAccept:${o['id']}'), expand: false, height: 36, size: 13, kind: PBtnKind.mint, onTap: () async {
-                        if (await _store(context, ref, 'staffAcceptOrder', {'asStoreId': shop.storefrontId, 'agreementId': o['id']}, tr.staffOrderAccepted) != null) version.value++;
+                        if (await _store(context, ref, 'staffAcceptOrder', {'asStoreId': shop.storefrontId, 'agreementId': o['id']}, tr.staffOrderAccepted) != null) { version.value++; dealTouched('${o['id']}'); }
                       }),
                     ),
                     const SizedBox(width: 8),

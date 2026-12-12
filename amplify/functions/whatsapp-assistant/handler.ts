@@ -31,7 +31,7 @@ import { hearVoiceNote } from '../shared/speech';
 import { inviteTemplate, inviteToDeal } from '../shared/deal-invite';
 import { discoverableByPhone } from '../shared/contact-verification';
 import { cardBase, publicWebBase } from '../shared/public-web-base';
-import { cardKey } from '../shared/wa-card';
+import { cardKey, cardUrl } from '../shared/wa-card';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -254,6 +254,8 @@ function assistantFor() {
       limit: withinRateLimit,
       template: inviteTemplate(),
     }, { senderId: userId, phone, item, link: `${webBase()}/a/${deal.shortCode}`,
+      // The "New deal" card with the deal's amount, for the invite template with a picture header.
+      card: cardUrl({ stage: 'received', amount: deal.amount }, cardBase(), cardKey()) || undefined,
       seller: String((await client.models.User.get({ id: userId })).data?.firstName ?? '') }),
     // A problem reported in chat pauses automatic release, read fresh so a deal that moved on since isn't touched.
     hold: async (userId, deal) => {

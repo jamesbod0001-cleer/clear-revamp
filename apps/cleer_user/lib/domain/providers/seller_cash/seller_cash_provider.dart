@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_sell.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -57,6 +58,8 @@ class MoneyComing {
 }
 
 final moneyComingProvider = FutureProvider.autoDispose<MoneyComing>((ref) async {
+  // Money on its way changes whenever a buyer pays, a deal is released or a payout lands.
+  rereadOnChange(ref);
   if (ref.watch(guestModeProvider)) return SampleSell.moneyComing;
   return MoneyComing.fromJson(await runGrowth(ref.watch(growthRepositoryProvider), 'moneyComing') as Map);
 });
@@ -77,6 +80,8 @@ class PayoutFailure {
 }
 
 final payoutFailureProvider = FutureProvider.autoDispose.family<PayoutFailure, String>((ref, agreementId) async {
+  // A payout is retried on the server; "failed" turns into "paid" without this page being reopened.
+  rereadOnChange(ref, agreementId: agreementId);
   if (ref.watch(guestModeProvider)) return SampleSell.payoutFailure;
   return PayoutFailure.fromJson(await runGrowth(ref.watch(growthRepositoryProvider), 'payoutFailure', {'agreementId': agreementId}) as Map);
 });

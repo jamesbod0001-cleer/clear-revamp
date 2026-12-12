@@ -20,6 +20,10 @@ export const dispatchActivityNotification = defineFunction({
         HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
         WHATSAPP_NOTIFICATIONS_ENABLED: process.env.WHATSAPP_NOTIFICATIONS_ENABLED ?? 'false',
         WA_TPL_UPDATE: process.env.WA_TPL_UPDATE ?? '',
+        // The update template with the deal's card as its picture header, once Meta approves it (docs/WHATSAPP-TERMII.md).
+        ...(process.env.WA_TPL_UPDATE_CARD ? { WA_TPL_UPDATE_CARD: process.env.WA_TPL_UPDATE_CARD } : {}),
+        // Signs the deal cards' addresses (shared/wa-card.ts). Empty: the cards go without the deal's amount.
+        WA_CARD_KEY: process.env.WHATSAPP_DEAL_CARDS === 'true' ? secret('WA_CARD_KEY') : '',
         // In-chat buttons on seller alerts (WA-Chat-Seller) only when the WhatsApp assistant itself is on.
         WHATSAPP_SUPPORT_ENABLED: process.env.WHATSAPP_ASSISTANT_ENABLED === 'true' && process.env.WHATSAPP_NOTIFICATIONS_ENABLED === 'true' ? 'true' : 'false',
         WHATSAPP_PROVIDER: process.env.WHATSAPP_PROVIDER ?? 'meta',
