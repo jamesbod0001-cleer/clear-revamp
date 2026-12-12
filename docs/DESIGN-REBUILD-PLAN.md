@@ -841,6 +841,16 @@ Also noted: the staff console shows **Pay codes** and **Risk & links** only to r
   contact picker, so the button is not shown there; a number pasted in any usual form is now accepted instead.
 - Design work still to do: the button on those two fields.
 
+## Bank account page: remove, and a main bank (12 Dec 2026)
+
+- The empty blue square on each bank card was a leftover placeholder with no purpose. It is gone.
+- **Remove** was built (with its "move open deals first" sheet and server rule) but hidden. It now shows.
+- **Main bank** (not in the design): each ordinary deal asks which bank to pay, but sales from a seller's links,
+  shop and pay code were paid into whichever bank was added last, with nothing on screen saying so. The page now
+  marks that bank "Main" and offers "Make main" on the others (`setMainPayoutAccount`, the `MainPayout` record).
+  A bank added later no longer takes over once a choice is made. Shown only with two or more banks.
+- Design work still to do: the card's actions and the "Main" mark.
+
 ## Accepting a pay-to-a-bank-account deal (added 12 Dec 2026, not in the design)
 
 The design has no board for the seller's side of a bank-account deal. Before, the seller was offered a free choice of
