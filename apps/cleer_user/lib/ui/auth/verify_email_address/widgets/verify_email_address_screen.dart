@@ -113,6 +113,10 @@ class VerifyEmailAddressScreen extends HookConsumerWidget {
                       color: context.color.grey600,
                     ),
                   ),
+                  if (form.tooManyCodes) ...[
+                    Gap(Dimens.spacing.sp16),
+                    Text(l10n.emailVerifyTooManyCodes, key: const Key('tooManyCodes'), style: context.typo.bodyMedium.copyWith(color: context.color.grey600)),
+                  ],
                   Gap(Dimens.spacing.sp40),
                   if (state.hasError)
                     Padding(

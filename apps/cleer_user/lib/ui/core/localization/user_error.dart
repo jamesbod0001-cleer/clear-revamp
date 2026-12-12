@@ -142,7 +142,10 @@ const _codeText = <String, String>{
 String _suffix(String raw) {
   var h = 0x811c9dc5;
   for (final c in raw.codeUnits) {
-    h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    // Multiplied in two halves so the browser (whose numbers lose whole-number accuracy past 2^53) gets the same
+    // answer as a phone: the same fault must give the same code everywhere.
+    final x = h ^ c;
+    h = (((x & 0xffff) * 0x01000193) + ((((x >>> 16) * 0x01000193) & 0xffff) << 16)) & 0xffffffff;
   }
   return (h & 0xfffff).toRadixString(36).toUpperCase().padLeft(4, '0');
 }
@@ -174,6 +177,27 @@ String? _withoutCode(String? text) {
   return sentence.isEmpty ? match.group(1) : sentence;
 }
 
+/// The sentence for a sign-in service refusal that needs no screen-specific wording. Null for anything else, which
+/// then gets the general sentence and a support code.
+String? _authText(AuthFailure failure) => switch (failure) {
+  InvalidPasswordException() => tr.invalidPasswordExceptionMessage,
+  InvalidParameterException() => tr.invalidParameterExceptionMessage,
+  UsernameExistsException() => tr.usernameExistsExceptionMessage,
+  CodeMismatchException() => tr.codeMismatchExceptionMessage,
+  ExpiredCodeException() => tr.expiredCodeExceptionMessage,
+  SignedOutException() => tr.signedOutExceptionMessage,
+  NotAuthorizedServiceException() => tr.notAuthorizedServiceExceptionMessage,
+  NetworkException() => tr.networkExceptionMessage,
+  UserNotFoundException() => tr.userNotFoundExceptionMessage,
+  UnknownAuthFailure(:final code) => switch (code) {
+    'AUTH_RATE_LIMITED' => tr.authTryAgainLater,
+    'ACCOUNT_DISABLED' => tr.authAccountDisabled,
+    'AUTH_CODE_DELIVERY_UNAVAILABLE' => tr.authCodeDeliveryUnavailable,
+    'OTP_LIMIT_REACHED' => tr.authOtpLimitReached,
+    _ => null,
+  },
+};
+
 String userErrorText(Object e, {String? message}) {
   // The account-limit refusal arrives in English from the server: say it in the person's language.
   if (e is UnknownDataFailure && e.code == 'LIMIT_EXCEEDED') return limitExceededText(message ?? e.message);
@@ -194,6 +218,12 @@ String userErrorText(Object e, {String? message}) {
   if (e is UnknownDataFailure && _codeText.containsKey(e.code)) return _codeText[e.code]!;
   if (e is UnknownAuthFailure && _codeText.containsKey(e.code)) return _codeText[e.code]!;
   if (e is UnknownDataFailure && (e.code ?? '').startsWith('LOCKED_FIELD_')) return _codeText['LOCKED_FIELD']!;
+  // A sign-in service refusal (too many codes, wrong code, expired code) has its own sentence on every screen,
+  // including the full-page "couldn't load" view, which used to show "Something went wrong on our side".
+  if (e is AuthFailure) {
+    final auth = _authText(e);
+    if (auth != null) return auth;
+  }
   final raw = message ?? e.toString();
   final (group, text) = _classify(e, raw);
   final code = 'CLR-$group-${_suffix(raw)}';

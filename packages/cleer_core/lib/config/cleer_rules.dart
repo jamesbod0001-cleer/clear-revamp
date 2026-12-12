@@ -119,6 +119,10 @@ abstract final class CleerRules {
   static const Duration liveSafetyNet = Duration(seconds: 60);
   static const Duration liveSafetyNetConnected = Duration(minutes: 5);
 
+  /// An email code sent less than this long ago is not sent again when the "check your email" page opens. Adding an
+  /// email already sends one, and every extra send counts towards the sign-in service's limit on codes.
+  static const Duration emailCodeReuse = Duration(seconds: 60);
+
   /// Things a screen reads once (money on its way, a shop's links, cancel choices) are read again after a change is
   /// pushed. Several changes usually arrive together, so the screen waits this long and reads once.
   static const Duration rereadWait = Duration(seconds: 2);
