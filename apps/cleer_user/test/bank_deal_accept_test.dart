@@ -127,6 +127,8 @@ void main() {
     });
   });
 
+  _wayOutTests();
+
   testWidgets('the accept page shows the named account in place of the bank picker, and the refusal on the form', (tester) async {
     await pumpScreen(tester, const AcceptAgreementScreen(shortCode: _code), size: const Size(390, 2200), overrides: [
       ...guestOverrides,
@@ -146,7 +148,26 @@ void main() {
   });
 }
 
+void _wayOutTests() {
+  testWidgets('a page-filling failure offers a way out as well as "Try again"', (tester) async {
+    await pumpScreen(tester, const AcceptAgreementScreen(shortCode: _code), overrides: [
+      ...guestOverrides,
+      acceptAgreementViewModelProvider(_code).overrideWith(_Broken.new),
+    ]);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.byKey(const Key('failureWayOut')), findsOneWidget);
+    expect(find.text('Go to home'), findsOneWidget);
+  });
+}
+
 class _WithProblem extends AcceptAgreementViewModel {
   @override
   FutureOr<AcceptAgreementState> build(String shortCode) => AcceptAgreementState(agreementPreview: _preview, problem: _refusal);
+}
+
+// A failure that fills the page always has a way out.
+class _Broken extends AcceptAgreementViewModel {
+  @override
+  FutureOr<AcceptAgreementState> build(String shortCode) => throw const DataFailure.unknown(code: 'LOOKUP_FAILED');
 }
