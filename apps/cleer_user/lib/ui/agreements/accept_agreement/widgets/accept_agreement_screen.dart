@@ -70,7 +70,7 @@ class AcceptAgreementScreen extends ConsumerWidget {
 
     if (state.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.brandDeep)));
     if (state.hasError) return Scaffold(body: SafeArea(child: RequestFailureView(
-      error: state.error!, onRetry: () => ref.invalidate(acceptAgreementViewModelProvider(shortCode)),
+      error: state.error!, onRetry: () => ref.invalidate(acceptAgreementViewModelProvider(shortCode)), wayOut: true,
     )));
 
     return AppOfflineBannerWrapper(

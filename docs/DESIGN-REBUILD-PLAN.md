@@ -841,3 +841,16 @@ Also noted: the staff console shows **Pay codes** and **Risk & links** only to r
   contact picker, so the button is not shown there; a number pasted in any usual form is now accepted instead.
 - Design work still to do: the button on those two fields.
 
+## Accepting a pay-to-a-bank-account deal (added 12 Dec 2026, not in the design)
+
+The design has no board for the seller's side of a bank-account deal. Before, the seller was offered a free choice of
+payout bank and the server then refused anything but the account the buyer named, on a full-page "Try again".
+
+- The accept page now shows the named account (bank, last four digits, the name the buyer checked) in place of the
+  bank picker (`NamedPayoutCard`). A seller who has it saved gets it chosen; one who has not adds it there.
+- The server read is `namedPayout` (`shared/cancel.ts`). It never returns the full number, and a deal locked to a
+  phone number names the account only to that number.
+- Any refused acceptance now returns to the form with the reason on it (`AcceptAgreementState.problem`). Only a
+  link that is expired, used or locked stays a full page.
+- Design work still to do: a board for this card and for the refusal box.
+

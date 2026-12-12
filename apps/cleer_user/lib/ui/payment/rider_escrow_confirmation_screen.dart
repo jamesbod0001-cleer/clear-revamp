@@ -41,6 +41,7 @@ class RiderEscrowConfirmationScreen extends ConsumerWidget {
           child: RequestFailureView(
             error: eligibility.error!,
             onRetry: () => ref.invalidate(riderPodEligibilityProvider(shortCode)),
+            wayOut: true,
           ),
         ),
       );
@@ -78,6 +79,7 @@ class RiderEscrowConfirmationScreen extends ConsumerWidget {
             error: state.error!,
             onRetry:
                 () => ref.invalidate(acceptAgreementViewModelProvider(shortCode)),
+            wayOut: true,
           ),
         ),
       );
