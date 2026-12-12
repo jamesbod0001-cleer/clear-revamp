@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_svc.dart';
@@ -160,6 +161,8 @@ class DeskRow {
 }
 
 final serviceDeskProvider = FutureProvider.autoDispose.family<List<DeskRow>, DeskWindow>((ref, window) async {
+  // A customer can book, pay or cancel while the desk is open.
+  rereadOnChange(ref);
   final span = deskSpan(window, DateTime.now());
   if (ref.watch(guestModeProvider)) {
     return [for (final r in SvcSamples.desk()) if (!r.at.isBefore(span.from) && r.at.isBefore(span.to)) r];
@@ -215,6 +218,7 @@ class ServiceMoney {
 }
 
 final serviceMoneyProvider = FutureProvider.autoDispose<ServiceMoney>((ref) async {
+  rereadOnChange(ref);
   if (ref.watch(guestModeProvider)) return SvcSamples.money();
   final userId = ref.watch(userProfileProvider.select((u) => u.value?.id));
   if (userId == null) return const ServiceMoney(madeToday: 0, madeWeek: 0, customersWeek: 0, days: [], held: 0, heldCount: 0);
@@ -257,6 +261,7 @@ final orderDealProvider = FutureProvider.autoDispose.family<OrderDeal, String>((
 /// Dep-7: where a deposit order the customer hasn't collected stands (messages sent, an answer, when it may close).
 /// Times are epoch milliseconds from the server; in preview, a sample afternoon.
 final depositNoShowProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async {
+  rereadOnChange(ref, agreementId: id);
   if (ref.watch(guestModeProvider)) {
     final today = DateTime.now();
     final at = (int h, int m) => DateTime(today.year, today.month, today.day, h, m).millisecondsSinceEpoch;

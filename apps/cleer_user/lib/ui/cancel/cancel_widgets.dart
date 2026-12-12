@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart';
 import 'package:cleer/ui/agreements/create_agreement/widgets/linked_bank_accounts_bottom_sheet.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
@@ -91,6 +92,7 @@ class AgreementCancelSection extends ConsumerWidget {
             if (d == null || !context.mounted) return;
             await _run(context, () => sendClientWriteForResult(Amplify.API, 'useAnotherPayoutAccount', {'agreementId': id, 'accountNumber': d.accountNumber, 'bankCode': d.bankCode}), tr.payoutAccountChanged);
             ref.invalidate(agreementDetailsProvider(id));
+            dealTouched(id);
           })),
       // ---- before payment ----
       // "Waiting for the seller to accept" is the details page's one waiting card (AwaitingResponseCard).

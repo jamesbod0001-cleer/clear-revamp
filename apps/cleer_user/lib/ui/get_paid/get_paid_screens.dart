@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:amplify_flutter/amplify_flutter.dart' show Amplify;
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
@@ -206,6 +207,7 @@ class PayoutFailedScreen extends HookConsumerWidget {
         await sendClientWriteForResult(Amplify.API, 'useAnotherPayoutAccount', {'agreementId': agreementId, 'accountNumber': d.accountNumber, 'bankCode': d.bankCode});
         ref.invalidate(payoutFailureProvider(agreementId));
         ref.invalidate(agreementDetailsProvider(agreementId));
+        dealTouched(agreementId);
       }, tr.payoutAccountChanged);
     }
 

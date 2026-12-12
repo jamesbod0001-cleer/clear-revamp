@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText, runGrowth;
 import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/common/pickers.dart';
@@ -94,6 +95,8 @@ class _BankAccountDealScreenState extends ConsumerState<BankAccountDealScreen> {
         'options': <String, dynamic>{},
         'milestones': <Map<String, dynamic>>[],
       });
+      // The new deal joins the home and deals lists now, not when the server's push arrives.
+      dealTouched('${result['id']}');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.bankDealCreatedToast(name ?? ''))));
       AgreementDetailsRoute(id: result['id'] as String).go(context);

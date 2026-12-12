@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/providers/guest/sample_sell.dart';
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
@@ -142,6 +143,8 @@ class PayCodeStatus {
 }
 
 final payCodeStatusProvider = FutureProvider.autoDispose.family<PayCodeStatus, String>((ref, linkId) async {
+  // The Cleer team approves, pauses or rejects a pay code while the seller waits on this page.
+  rereadOnChange(ref);
   if (ref.watch(guestModeProvider)) return SampleSell.payCodeStatus(linkId);
   return PayCodeStatus.fromJson(Map.from(await runGrowth(ref.watch(growthRepositoryProvider), 'payCodeStatus', {'linkId': linkId}) as Map));
 });

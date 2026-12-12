@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -31,6 +32,8 @@ class UserPayoutDestinations extends _$UserPayoutDestinations {
   @override
   FutureOr<List<PayoutDestination>> build() async {
     final repository = ref.watch(payoutDestinationRepositoryProvider);
+    // Kept for the whole session: also re-read when a change is pushed or the live connection comes back.
+    rereadOnChange(ref);
 
     ref.listenForSubscriptionRecovery(
       onSyncRequired: () async {
