@@ -22,6 +22,13 @@ PayoutDestination? latestPayoutDestination(List<PayoutDestination> all) {
 List<PayoutDestination> withPayoutDestination(List<PayoutDestination> all, PayoutDestination added) =>
     all.any((d) => d.accountNumber == added.accountNumber && d.bankCode == added.bankCode) ? all : [...all, added];
 
+/// Newest first. A bank shown the moment it is added may have no date from the server yet: it counts as newest,
+/// and never crashes the list.
+List<PayoutDestination> newestBankFirst(List<PayoutDestination> all) {
+  final now = DateTime.now();
+  return [...all]..sort((a, b) => (b.createdAt ?? now).compareTo(a.createdAt ?? now));
+}
+
 @Riverpod(keepAlive: true, retry: noRetry)
 class UserPayoutDestinations extends _$UserPayoutDestinations {
   StreamSubscription? _createSub;

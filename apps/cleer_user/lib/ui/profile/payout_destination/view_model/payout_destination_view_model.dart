@@ -7,7 +7,7 @@ import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/payout_destination/payout_destination_provider.dart';
 import 'package:command_it/command_it.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart' show Provider;
+import 'package:hooks_riverpod/hooks_riverpod.dart' show Provider, FutureProvider;
 
 
 part 'payout_destination_view_model.g.dart';
@@ -26,6 +26,29 @@ final payoutAccountRemoveProvider = Provider<Future<Map<String, dynamic>> Functi
     if (moveTo != null) ...{'moveToAccountNumber': moveTo.accountNumber, 'moveToBankCode': moveTo.bankCode},
   }),
 );
+
+/// Asks the server which saved account is the main one, and tells it a new choice. Providers so tests can answer
+/// without a server.
+final mainPayoutReadProvider = Provider<Future<Map<String, dynamic>> Function()>(
+  (ref) => () => sendClientWriteForResult(Amplify.API, 'mainPayoutAccount', const {}),
+);
+final mainPayoutSetProvider = Provider<Future<Map<String, dynamic>> Function(PayoutDestination account)>(
+  (ref) => (account) => sendClientWriteForResult(Amplify.API, 'setMainPayoutAccount', {'accountNumber': account.accountNumber, 'bankCode': account.bankCode}),
+);
+
+/// The saved account that sales from the seller's links, shop and pay code are paid into. Each ordinary deal asks
+/// for its own bank, so this matters only for those standing offers. Null when the server can't say.
+final mainPayoutAccountProvider = FutureProvider.autoDispose<({String accountNumber, String bankCode})?>((ref) async {
+  // Adding or removing a bank can change which one is main.
+  ref.watch(userPayoutDestinationsProvider.select((s) => s.value?.length));
+  try {
+    final r = await ref.watch(mainPayoutReadProvider)();
+    final number = r['accountNumber'], code = r['bankCode'];
+    return number is String && code is String ? (accountNumber: number, bankCode: code) : null;
+  } catch (_) {
+    return null;
+  }
+});
 
 /// The account still pays out on deals that aren't finished, so it was kept.
 class PayoutAccountInUse implements Exception {

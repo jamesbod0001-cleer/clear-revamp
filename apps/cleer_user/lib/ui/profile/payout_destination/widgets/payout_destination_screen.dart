@@ -13,6 +13,10 @@ import 'package:cleer_ui/widgets/buttons/app_back_button.dart';
 import 'package:cleer/ui/profile/payout_destination/view_model/payout_destination_view_model.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_trigger.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/payout_destination_card.dart';
+import 'package:cleer/ui/common/money_move_gate.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/domain/providers/v5/v5_providers.dart' show failureText;
+import 'package:cleer_ui/utils/snack_bar_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -109,9 +113,20 @@ class PayoutDestinationScreen extends ConsumerWidget {
                           );
                         }
 
-                        List<PayoutDestination> sortedList = List.from(
-                          payoutDestinations,
-                        )..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
+                        List<PayoutDestination> sortedList = newestBankFirst(payoutDestinations);
+                        final main = ref.watch(mainPayoutAccountProvider).value;
+                        bool isMain(PayoutDestination d) => main != null && d.accountNumber == main.accountNumber && d.bankCode == main.bankCode;
+                        Future<void> makeMain(PayoutDestination d) async {
+                          // Changing where money is paid: a shared phone asks who is holding it first.
+                          if (!await confirmMoneyMove(context, ref, reason: tr.moneyCheckBankReason)) return;
+                          try {
+                            await ref.read(mainPayoutSetProvider)(d);
+                            ref.invalidate(mainPayoutAccountProvider);
+                            SnackBarHelper.showSuccess(tr.mainBankSet(d.bankName));
+                          } catch (e) {
+                            SnackBarHelper.showError(failureText(e));
+                          }
+                        }
 
                         return Column(
                           children: [
@@ -125,9 +140,15 @@ class PayoutDestinationScreen extends ConsumerWidget {
                                 ),
                                 child: PayoutDestinationCard(
                                   payoutDestination: payoutDestination,
+                                  isMain: sortedList.length > 1 && isMain(payoutDestination),
+                                  onMakeMain: main != null && sortedList.length > 1 ? () => makeMain(payoutDestination) : null,
                                 ),
                               );
                             }),
+                            if (main != null && sortedList.length > 1) ...[
+                              Gap(Dimens.spacing.sp12),
+                              Text(l10n.mainBankExplain, key: const Key('mainBankExplain'), style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+                            ],
                             Gap(Dimens.spacing.sp32),
                             Center(child: AddBankAccountTrigger.button()),
                           ],

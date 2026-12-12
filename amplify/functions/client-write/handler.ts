@@ -47,6 +47,7 @@ import { sellerSplitPayout } from '../shared/collaborator-payouts';
 import { adoptLegacyCustomer } from '../shared/payment-customer';
 import { confirmIdentity } from '../shared/release-auth';
 import { refuseWhileLocked } from '../shared/takeover-lock';
+import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -436,6 +437,20 @@ export const handler = async (event: any): Promise<string> => {
       const d = await ownPayoutAccount(sub, input.accountNumber, input.bankCode);
       const holdLifted = await moveDealPayout(a, d, sub);
       return JSON.stringify({ ok: true, holdLifted });
+    }
+    // Which saved account sales from the seller's links, shop and pay code are paid into.
+    case 'mainPayoutAccount': {
+      const d = await sellerPayoutDestination(client, sub);
+      return JSON.stringify(d ? { accountNumber: d.accountNumber, bankCode: d.bankCode } : {});
+    }
+    // The seller chooses that account. It must be their own and in their verified name, like any payout.
+    case 'setMainPayoutAccount': {
+      // Where money is paid can't change while the account is locked after a suspected takeover.
+      await refuseWhileLocked(sub);
+      const d = await ownPayoutAccount(sub, input.accountNumber, input.bankCode);
+      const { errors } = await client.models.PayoutDestination.update({ accountNumber: d.accountNumber, bankCode: d.bankCode, mainSince: new Date().toISOString() });
+      if (errors?.length) fail('TRY_AGAIN', 'We couldn’t change your main bank just now. Try again.');
+      return JSON.stringify({ ok: true, accountNumber: d.accountNumber, bankCode: d.bankCode });
     }
     // Removing a saved payout account. Refused while a deal not yet paid out still pays to it, so no payout is left
     // with nowhere to go. With moveTo (another of the seller's own accounts) those deals are moved first, then it goes.

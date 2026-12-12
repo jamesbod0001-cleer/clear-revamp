@@ -12,6 +12,9 @@ export const PayoutDestination = a.model({
     nameAcceptedName: a.string(),   // a bank name staff accepted as this customer's own
     nameAcceptedBy: a.string(),
     nameAcceptedAt: a.datetime(),
+    // When the owner chose this as their main bank: where sales from their links, shop and pay code are paid.
+    // Set only through clientWrite setMainPayoutAccount. The latest choice wins; with none, the newest account.
+    mainSince: a.datetime(),
 
     user: a.belongsTo('User', 'userId'),
     agreements: a.hasMany('Agreement', ['recipientAccountNumber', 'recipientBankCode']),
