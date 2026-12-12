@@ -126,7 +126,10 @@ Future<bool> runAdminAction(BuildContext context, WidgetRef ref, String action, 
     final r = await ref.read(adminApiProvider).action(action, payload, reason: reason);
     // A queued request is carried out by the person who asked, from a page every staff member can open.
     if (context.mounted) _snack(context, r.pendingApprovalId == null ? r.message : '${r.message} Once a second admin approves, carry it out under “My access & security”.');
-    if (r.ok) onResult?.call(r);
+    if (r.ok) {
+      adminActionDone();
+      onResult?.call(r);
+    }
     return r.ok;
   } catch (e) {
     if (context.mounted) _snack(context, '$e');

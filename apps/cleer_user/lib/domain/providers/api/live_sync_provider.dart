@@ -5,12 +5,49 @@ import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer/domain/use_cases/auth/auth_use_case.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/config/cleer_rules.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 final liveChangesProvider = StreamProvider<Map<String, dynamic>>((ref) {
   if (ref.watch(guestModeProvider) || ref.watch(authUseCaseProvider.select((a) => a.value?.currentUserAuthIdentity?.userId)) == null) return const Stream.empty();
-  return ref.watch(liveChangesServiceProvider).watch();
+  return ref.watch(liveChangesServiceProvider).watch().map((event) {
+    if (!_serverChanged.isClosed) _serverChanged.add(event);
+    return event;
+  });
 });
+
+/// Every change the server pushes, for [rereadOnChange]. Fed by [liveChangesProvider], which the signed-in app keeps open.
+final _serverChanged = StreamController<Map<String, dynamic>>.broadcast();
+
+/// For tests: a change arriving from the server.
+@visibleForTesting
+void serverChangedForTest(Map<String, dynamic> event) => _serverChanged.add(event);
+
+/// For something a screen reads once and that the server can change behind it (cancel choices, a refund's progress,
+/// money on its way, a shop's links). It is read again:
+///   - when the server pushes a change, or the live connection comes back after a drop;
+///   - when this device changes a deal ([dealTouched]).
+/// With [agreementId], only changes to that deal count. Changes that arrive together cause one read
+/// ([CleerRules.rereadWait]). Nothing is read on a timer, so an idle screen uses no data, and a read is only tried
+/// when a push has just shown the connection is working.
+void rereadOnChange(Ref ref, {String? agreementId}) {
+  Timer? wait;
+  void soon() => wait ??= Timer(CleerRules.rereadWait, () {
+        wait = null;
+        ref.invalidateSelf();
+      });
+  final touched = _dealTouched.stream.listen((id) {
+    if (agreementId == null || id == agreementId) soon();
+  });
+  final pushed = _serverChanged.stream.listen((event) {
+    if (agreementId == null || event['kind'] == 'RECONNECTED' || event['agreementId'] == agreementId || event['entityId'] == agreementId) soon();
+  });
+  ref.onDispose(() {
+    wait?.cancel();
+    touched.cancel();
+    pushed.cancel();
+  });
+}
 
 final _dealTouched = StreamController<String>.broadcast();
 

@@ -43,6 +43,7 @@ class _AccessDetails extends HookConsumerWidget {
       busy.value = true;
       try {
         final result = await ref.read(adminApiProvider).action(action, payload, reason: why);
+        if (result.ok) adminActionDone();
         if (!context.mounted) return;
         if (action == 'session.elevate' && result.ok) {
           confirmedUntil.value = (result.data as Map?)?['expiresAt'] as String?;

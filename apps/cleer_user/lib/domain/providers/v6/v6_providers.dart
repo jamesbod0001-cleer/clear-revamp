@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/utils/auth_identifier.dart';
 import 'dart:convert';
 
@@ -165,6 +166,7 @@ class TrustedPersonInfo {
 
 final trustedPersonProvider = FutureProvider.family<TrustedPersonInfo?, String>(
   (ref, agreementId) async {
+    rereadOnChange(ref, agreementId: agreementId);
     final r = _map(
       await runGrowth(
         ref.watch(growthRepositoryProvider),

@@ -68,6 +68,7 @@ class _SuspendAccountDialogState extends ConsumerState<_SuspendAccountDialog> {
         {'userId': widget.userId, 'category': _category, 'why': why, 'password': _password.text, 'totp': _code.text.trim()},
         reason: '${_category ?? ''}: $why',
       );
+      if (r.ok) adminActionDone();
       if (!mounted) return;
       if (r.ok) {
         Navigator.of(context).pop(true);

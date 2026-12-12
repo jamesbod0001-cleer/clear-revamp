@@ -30,8 +30,26 @@ String? failureCode(Object e) { try { return (e as dynamic).code as String?; } c
 /// Unwraps growthAction / publicLookup results (JSON null arrives as Box(null)).
 Future<dynamic> runGrowth(GrowthRepository repo, String action, [Map<String, dynamic> payload = const {}]) async {
   final r = (await repo.action(action, payload)).getOrThrow();
-  return r is Box ? r.v : r;
+  final out = r is Box ? r.v : r;
+  // This device just changed a deal: every open screen about it, and the lists it sits in, read again now instead
+  // of waiting for the server's push (which can be late or missed on a weak connection).
+  if (dealChangingActions.contains(action)) {
+    final id = payload['agreementId'] ?? (out is Map ? out['agreementId'] ?? out['id'] : null);
+    dealTouched(id is String ? id : '');
+  }
+  return out;
 }
+
+/// The server actions sent through [runGrowth] that change a deal. Reads are never listed: a read that announced a
+/// change would make the screens that react to changes read again without end.
+const dealChangingActions = <String>{
+  'acceptAsSeller', 'acceptBuyerInvitation', 'declineInvitation',
+  'cancelNow', 'cancelRequest', 'cancelRespond', 'cancelWithdraw', 'cancelNoDelivery',
+  'proposePrice', 'answerPriceProposal', 'setAgreementOptions', 'regenerateLink', 'revokeLink',
+  'createAgreementFromLink', 'wantedAcceptOffer', 'productRequestShop',
+  'submitRating', 'closeNoShow', 'retryPayout', 'answerPayerName', 'sendReminder',
+  'trustedCreate', 'trustedUpdate', 'trustedRevoke',
+};
 Future<dynamic> runPublic(GrowthRepository repo, String kind, Map<String, dynamic> params) async {
   final r = (await repo.publicLookup(kind, params)).getOrThrow();
   return r is Box ? r.v : r;
@@ -251,10 +269,16 @@ class AgreementDisputeCase extends _$AgreementDisputeCase {
 
 // ---------------- Storefront ----------------
 @riverpod
-Future<StorefrontEligibility> storefrontEligibility(Ref ref) async => ref.watch(guestModeProvider) ? SampleData.eligibility : (await ref.watch(storefrontRepositoryProvider).eligibility()).getOrThrow();
+Future<StorefrontEligibility> storefrontEligibility(Ref ref) async {
+  // Shown on Home, which stays open: a shop becomes possible after the first completed deal or an ID check.
+  rereadOnChange(ref);
+  return ref.watch(guestModeProvider) ? SampleData.eligibility : (await ref.watch(storefrontRepositoryProvider).eligibility()).getOrThrow();
+}
 
 @riverpod
 Future<Storefront?> myStorefront(Ref ref) async {
+  // Stock, orders and a listing's review state change when buyers pay or the Cleer team checks a listing.
+  rereadOnChange(ref);
   final uid = ref.watch(userProfileProvider.select((u) => u.value?.id));
   if (uid == null) return null;
   return (await ref.watch(storefrontRepositoryProvider).mine(uid)).getOrThrow().v;
