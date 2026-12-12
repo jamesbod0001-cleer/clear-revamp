@@ -63,6 +63,8 @@ class RegistrationSuccessScreen extends HookConsumerWidget {
             if (hasInvite) ...[
               _InviteCard(path: pending, onReview: () {
                 ref.read(pendingRouteProvider.notifier).consume();
+                // Setup counts as finished from here: until it does, every page but this one is sent straight back.
+                ref.read(registrationSuccessViewModelProvider.notifier).finish();
                 context.go(pending);
               }),
               const Gap(16),
