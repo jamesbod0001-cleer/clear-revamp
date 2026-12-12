@@ -877,3 +877,25 @@ payout bank and the server then refused anything but the account the buyer named
   link that is expired, used or locked stays a full page.
 - Design work still to do: a board for this card and for the refusal box.
 
+
+## Delivery on a deal going abroad, and the seller's courier offer (from testing)
+
+Reported on a deal a seller made by request: "Offer courier does nothing", and the buyer's address was refused with
+"Choose the country it is going to".
+
+- The deal was marked "Shipped abroad", but the deal page never received where the goods were going
+  (`goodsDestination` came with the invite preview only). So the buyer got the Nigerian address form on a deal the
+  server knew was going abroad, and the seller's delivery choice opened without the DHL, UPS or FedEx option. The
+  server now sends it with the rest of the deal's details and the page uses it.
+- The buyer's card says "Add your address abroad" and names what happens next; the seller sees "Going abroad:
+  waiting for the buyer's address" until it is in. Honest deviation: the flows design has no board for these two
+  cards; they reuse the existing information card.
+- "Offer courier delivery" (a Nigerian pickup address and a courier inside Nigeria) is not shown on a deal going
+  abroad, and the server refuses it there with a plain reason. One rule decides both
+  (`courierOfferRefusal`, `shared/delivery-rules.ts`), the same as while making a deal.
+- The seller's offer is now saved by the sheet itself, which stays open until the server answers and shows a refusal
+  next to what was typed. Before, the page behind the sheet did the saving, and when that page was rebuilt while the
+  sheet was open the save never ran and nothing was said.
+- The deal page no longer swaps to a full-page spinner each time the deal is re-read; it keeps showing the deal and
+  the new details replace the old.
+- A saved pickup address that loads after the seller began typing no longer hides what they typed.

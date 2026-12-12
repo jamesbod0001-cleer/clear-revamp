@@ -1,7 +1,7 @@
 import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
 import { payoutFailure } from '../shared/seller-cash';
 import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
-import { courierName } from '../shared/delivery-rules';
+import { courierName, courierOfferRefusal } from '../shared/delivery-rules';
 import { callerContact } from '../shared/caller-contact';
 import { computeTrust, computeLevel, recordTrustMove } from '../shared/trust';
 import { contactRefresh, profileFromClaims } from '../shared/contact-verification';
@@ -191,8 +191,9 @@ export const handler = async (event: any): Promise<string> => {
           feeBearer: a.feeBearer ?? 'SENDER', feeWaived: waiverStands(a), deliveryFee: (a as any).deliveryFee ?? null, shopOrder: !!a.storefrontListingId && !a.serviceKind,
           // The buyer can add a courier price before paying; the seller can offer one on a one-off sale of goods.
           courierAvailable: !a.serviceKind && (!!a.storefrontListingId || !!(a as any).deliveryPickup),
-          canOfferCourier: !a.serviceKind && !a.storefrontListingId && a.disbursementType === 'ONE_TIME' && a.currency === 'NGN' && String(a.category ?? '').toLowerCase() === 'physical_goods'
-            && ['AWAITING_RECIPIENT', 'AWAITING_FUNDING'].includes(a.status ?? '') && (a.initiatorRole === 'RECIPIENT' ? a.initiatorId : a.recipientId) === sub && !(a as any).deliveryFeeState,
+          canOfferCourier: (a.initiatorRole === 'RECIPIENT' ? a.initiatorId : a.recipientId) === sub && !courierOfferRefusal(a),
+          // Where the goods are going, so the deal page asks for the right kind of address (Nigeria or abroad).
+          goodsDestination: a.goodsDestination ?? null,
           courierOffered: !!(a as any).deliveryPickup,
           // Once the seller has accepted a deal with courier delivery, the buyer can only take it out if the seller
           // changed the price afterwards (the same rule delivery-action applies).

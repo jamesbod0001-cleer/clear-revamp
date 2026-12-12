@@ -16326,5 +16326,9 @@
   "firstHintDetailsSeller": "Say when the buyer will have it. That date is what you are promising, so pick one you can keep.",
   "firstHintReviewTitle": "Last step: check it",
   "firstHintReviewBuyer": "After this you pay Cleer. The seller is paid only when you confirm you got what you paid for. If something is wrong, report it from the deal and the money stays held.",
-  "firstHintReviewSeller": "After this you get a link to send the buyer. Deliver only when the deal shows as paid. You are paid when the buyer confirms."
+  "firstHintReviewSeller": "After this you get a link to send the buyer. Deliver only when the deal shows as paid. You are paid when the buyer confirms.",
+  "bdaTitleAbroad": "Add your address abroad",
+  "bdaBodyAbroad": "This parcel is going abroad. Add the country and address it should reach. The seller then adds the DHL, UPS or FedEx price, and you'll see the total before paying. The seller sees your full address only after you pay.",
+  "abroadSellerWaitTitle": "Going abroad: waiting for the buyer's address",
+  "abroadSellerWaitBody": "The buyer adds the country and address first. You then add the DHL, UPS or FedEx shipping price, and the buyer sees the total before paying. Nothing for you to do yet."
 }

@@ -34,7 +34,7 @@ class AmplifyAgreementRepositoryImpl
         result.add(agreement.copyWith(senderId: c['senderId'], recipientId: c['recipientId'], initiatorId: c['initiatorId'],
           senderName: c['senderName'], recipientName: c['recipientName'], initiatorName: c['initiatorName'], chatAccepted: c['chatAccepted'] == true, canSendChat: c['canSendChat'] == true,
           feeBearer: c['feeBearer'] as String? ?? agreement.feeBearer, feeWaived: c['feeWaived'] == true, deliveryFee: (c['deliveryFee'] as num?)?.toDouble(), shopOrder: c['shopOrder'] == true,
-          courierAvailable: c['courierAvailable'] == true, courierRemovable: c['courierRemovable'] == true, canOfferCourier: c['canOfferCourier'] == true, courierOffered: c['courierOffered'] == true, shipmentBooked: c['shipmentBooked'] == true, parcelToConfirmKg: (c['parcelToConfirmKg'] as num?)?.toDouble(),
+          courierAvailable: c['courierAvailable'] == true, courierRemovable: c['courierRemovable'] == true, canOfferCourier: c['canOfferCourier'] == true, goodsDestination: c['goodsDestination'] as String? ?? agreement.goodsDestination, courierOffered: c['courierOffered'] == true, shipmentBooked: c['shipmentBooked'] == true, parcelToConfirmKg: (c['parcelToConfirmKg'] as num?)?.toDouble(),
           deliveryChoice: c['deliveryChoice'] as String?, deliveryArea: c['deliveryArea'] as String?, hasDeliveryAddress: c['hasDeliveryAddress'] == true,
           needsDeliveryAddress: c['needsDeliveryAddress'] == true, sellerMustChooseDelivery: c['sellerMustChooseDelivery'] == true, payoutNameHold: c['payoutNameHold'] == true, payoutAccountMissing: c['payoutAccountMissing'] == true,
           deliveryChoiceSummary: c['deliveryChoiceSummary'] is Map ? Map<String, dynamic>.from(c['deliveryChoiceSummary'] as Map) : null,
