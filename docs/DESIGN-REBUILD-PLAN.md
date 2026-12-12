@@ -846,6 +846,14 @@ Also noted: the staff console shows **Pay codes** and **Risk & links** only to r
   "First deal done" stays.
 - Not done: a chat message sends the other person no alert or push; they see it when they open the deal.
 
+## Picking the other person from contacts (12 Dec 2026, not in the design)
+
+- The "who are you paying" field and the optional "their phone number" field on a new deal have a contacts button.
+  It opens the phone's own picker: one contact is chosen and only that one reaches the app. No contacts permission.
+- Works in the installed app (Android, iPhone) and in Chrome on Android. Safari on iPhone does not give websites a
+  contact picker, so the button is not shown there; a number pasted in any usual form is now accepted instead.
+- Design work still to do: the button on those two fields.
+
 ## Bank account page: remove, and a main bank (12 Dec 2026)
 
 - The empty blue square on each bank card was a leftover placeholder with no purpose. It is gone.

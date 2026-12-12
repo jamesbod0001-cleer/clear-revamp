@@ -16302,6 +16302,10 @@
       }
     }
   },
+  "contactsChoose": "Choose from your contacts",
+  "contactNoNumber": "That contact has no phone number saved. Type the number instead.",
+  "contactNotNigerian": "That contact’s number isn’t a Nigerian mobile number. Type the number instead.",
+  "contactsUnavailable": "We couldn’t open your contacts. Type the number instead.",
   "chatNewFrom": "{count, plural, =1{1 new message from {name}} other{{count} new messages from {name}}}",
   "@chatNewFrom": {
     "placeholders": {
