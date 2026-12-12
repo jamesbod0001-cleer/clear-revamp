@@ -14,10 +14,18 @@ class PayoutDestinationCard extends StatelessWidget {
     required this.payoutDestination,
     this.action,
     this.showRemove = true,
+    this.isMain = false,
+    this.onMakeMain,
   });
   final PayoutDestination payoutDestination;
   final Widget? action;
   final bool showRemove;
+
+  /// This is the seller's main bank: where sales from their links, shop and pay code are paid.
+  final bool isMain;
+
+  /// Offered on the seller's other banks, on the page where banks are managed.
+  final VoidCallback? onMakeMain;
 
   @override
   Widget build(BuildContext context) {
@@ -67,34 +75,37 @@ class PayoutDestinationCard extends StatelessWidget {
             ),
 
             Column(
-              mainAxisAlignment: action != null || showRemove == true
-                  ? .spaceBetween
-                  : .center,
+              mainAxisAlignment: .spaceBetween,
               crossAxisAlignment: .end,
               children: [
-                Container(
-                  width: Dimens.size.s38,
-                  height: Dimens.size.s38,
-                  decoration: BoxDecoration(
-                    color: context.color.primaryBlue,
-                    borderRadius: .circular(Dimens.radius.r12),
-                  ),
-                ),
+                if (isMain)
+                  Container(
+                    key: const Key('mainBank'),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: context.color.primaryBlue.withValues(alpha: 0.15), borderRadius: .circular(Dimens.radius.r8)),
+                    child: Text(AppLocalizations.of(context)!.mainBank, style: context.typo.bodySmall.copyWith(color: context.color.grey800)),
+                  )
+                else if (onMakeMain != null)
+                  GestureDetector(
+                    key: const Key('makeMainBank'),
+                    onTap: onMakeMain,
+                    child: Text(AppLocalizations.of(context)!.makeMainBank, style: context.typo.bodyLink),
+                  )
+                else
+                  const SizedBox.shrink(),
                 ?action,
                 if (action == null && showRemove)
-                  Visibility(
-                    visible: false,
-                    child: GestureDetector(
-                      onTap: () => RemoveBankAccountBottomSheet.show(
-                        context,
-                        payoutDestination,
-                      ),
-                      child: Text(
-                        AppLocalizations.of(context)!.remove,
-                        style: context.typo.bodyLink.copyWith(
-                          color: context.color.error,
-                          decorationColor: context.color.error,
-                        ),
+                  GestureDetector(
+                    key: const Key('removeBank'),
+                    onTap: () => RemoveBankAccountBottomSheet.show(
+                      context,
+                      payoutDestination,
+                    ),
+                    child: Text(
+                      AppLocalizations.of(context)!.remove,
+                      style: context.typo.bodyLink.copyWith(
+                        color: context.color.error,
+                        decorationColor: context.color.error,
                       ),
                     ),
                   ),

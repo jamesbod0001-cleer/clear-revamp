@@ -16291,6 +16291,17 @@
     }
   },
   "namedPayoutNotYours": "Not your account? Decline, and ask the buyer to make a new deal with your correct account.",
+  "mainBank": "Main",
+  "makeMainBank": "Make main",
+  "mainBankExplain": "Each deal asks which bank to pay. Sales from your links, shop and pay code go to your main bank.",
+  "mainBankSet": "{bank} is now your main bank.",
+  "@mainBankSet": {
+    "placeholders": {
+      "bank": {
+        "type": "String"
+      }
+    }
+  },
   "chatNewFrom": "{count, plural, =1{1 new message from {name}} other{{count} new messages from {name}}}",
   "@chatNewFrom": {
     "placeholders": {
