@@ -135,10 +135,21 @@ class AmplifyAgreementRepositoryImpl
   Future<ResultDart<Agreement, DataFailure>> getAgreement(String id) async {
     return await performDataOperation<Agreement>(
       operation: () async {
-        final response = await _amplifyAgreementServiceClient.queryAgreement(
-          id,
-        );
-        return (await _withContext([response.toDomain()])).single;
+        final Agreement found;
+        try {
+          found = (await _amplifyAgreementServiceClient.queryAgreement(id)).toDomain();
+        } on BackendException catch (error) {
+          // The server refuses the read when the signed-in account is not on the deal (a link opened on a shared
+          // phone, or under a second account). "Log in again" is the wrong advice: it is the wrong account.
+          if (error.message.contains('Not Authorized to access')) {
+            throw BackendException(
+              'This deal belongs to a different Cleer account. Sign in with the account that created or accepted it.',
+              code: 'NOT_YOUR_DEAL',
+            );
+          }
+          rethrow;
+        }
+        return (await _withContext([found])).single;
       },
       operationName: 'GetAgreement',
       targetId: id,

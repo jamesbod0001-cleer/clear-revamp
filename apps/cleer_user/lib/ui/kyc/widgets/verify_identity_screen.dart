@@ -15,6 +15,8 @@ import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart';
 import 'package:cleer/ui/kyc/widgets/pick_selfie.dart'
     if (dart.library.js_interop) 'package:cleer/ui/kyc/widgets/pick_selfie_web.dart';
+// The camera and the photo check are large and only needed at the selfie step, so the web app fetches them then.
+import 'package:cleer/ui/kyc/widgets/selfie_camera.dart' deferred as capture;
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -82,6 +84,12 @@ class VerifyIdentityScreen extends HookConsumerWidget {
     final preparing = useState(false);
     final uploadedSelfieKey = useState<String?>(null);
     final error = useState<String?>(null);
+    // The live camera is open; after it fails once the phone's own camera is used instead.
+    final cameraOn = useState(false);
+    final systemCamera = useState(false);
+    final checking = useState(false);
+    // Photos the quality check refused in a row. The third is let through: the check is advice, not a wall.
+    final rejects = useState(0);
     useListenable(nin);
     final limit = ref.watch(accountLimitProvider);
     final user = ref.watch(userProfileProvider).value;
@@ -106,6 +114,33 @@ class VerifyIdentityScreen extends HookConsumerWidget {
       }
     }
 
+    /// Checks the light and sharpness of a photo before it is sent for the paid ID check. A refused photo is
+    /// dropped with advice for the next one; nothing is uploaded or charged.
+    Future<void> accept(Uint8List jpeg) async {
+      checking.value = true;
+      try {
+        await capture.loadLibrary();
+        final issue = await capture.checkSelfie(jpeg);
+        if (!context.mounted) return;
+        if (issue != null && rejects.value < 2) {
+          rejects.value++;
+          selfie.value = null;
+          error.value = capture.selfieIssueText(issue);
+          return;
+        }
+      } catch (_) {
+        // The check only gives advice; if it cannot run, the photo goes on to the ID check.
+      } finally {
+        if (context.mounted) checking.value = false;
+      }
+      if (!context.mounted) return;
+      rejects.value = 0;
+      error.value = null;
+      uploadedSelfieKey.value = null;
+      selfie.value = jpeg;
+      cameraOn.value = false;
+    }
+
     Future<void> takeSelfie({bool upload = false}) async {
       if (preparing.value || step.value == _Step.submitting) return;
       preparing.value = true;
@@ -113,10 +148,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
       try {
         final prepared = await pickSelfie(upload: upload);
         if (prepared == null) return;
-        if (context.mounted) {
-          uploadedSelfieKey.value = null;
-          selfie.value = prepared;
-        }
+        if (context.mounted) await accept(prepared);
       } catch (_) {
         if (context.mounted) {
           selfie.value = null;
@@ -126,6 +158,29 @@ class VerifyIdentityScreen extends HookConsumerWidget {
       } finally {
         if (context.mounted) preparing.value = false;
       }
+    }
+
+    /// Opens the live camera in the oval; the phone's own camera when it cannot open here.
+    Future<void> startCamera() async {
+      if (preparing.value || step.value == _Step.submitting) return;
+      error.value = null;
+      if (systemCamera.value) return takeSelfie();
+      preparing.value = true;
+      try {
+        await capture.loadLibrary();
+      } catch (_) {
+        if (context.mounted) {
+          preparing.value = false;
+          systemCamera.value = true;
+          await takeSelfie();
+        }
+        return;
+      }
+      if (!context.mounted) return;
+      preparing.value = false;
+      selfie.value = null;
+      uploadedSelfieKey.value = null;
+      cameraOn.value = true;
     }
 
     Future<void> submit() async {
@@ -175,6 +230,7 @@ class VerifyIdentityScreen extends HookConsumerWidget {
     void reEnter() {
       nin.clear();
       consent.value = false;
+      cameraOn.value = false;
       selfie.value = null;
       uploadedSelfieKey.value = null;
       step.value = _Step.enter;
@@ -323,9 +379,22 @@ class VerifyIdentityScreen extends HookConsumerWidget {
       _Step.selfie || _Step.submitting => _Selfie(
         idName: idName,
         selfie: selfie.value,
-        busy: preparing.value || step.value == _Step.submitting,
+        busy: preparing.value || checking.value || step.value == _Step.submitting,
+        submitting: step.value == _Step.submitting,
         error: error.value,
-        onTake: takeSelfie,
+        camera: cameraOn.value && step.value == _Step.selfie
+            ? capture.SelfieCamera(
+                onCaptured: accept,
+                message: error.value,
+                checking: checking.value,
+                onUnavailable: () {
+                  cameraOn.value = false;
+                  systemCamera.value = true;
+                  takeSelfie();
+                },
+              )
+            : null,
+        onStart: startCamera,
         onUpload: kIsWeb ? () => takeSelfie(upload: true) : null,
         onSubmit: selfie.value == null ? null : submit,
       ),
@@ -404,6 +473,8 @@ class VerifyIdentityScreen extends HookConsumerWidget {
         idName: idName,
         onReEnter: reEnter,
         onRetrySelfie: () {
+          cameraOn.value = false;
+          error.value = null;
           selfie.value = null;
           uploadedSelfieKey.value = null;
           step.value = _Step.selfie;
@@ -964,26 +1035,60 @@ class _Selfie extends StatelessWidget {
     required this.idName,
     required this.selfie,
     required this.busy,
+    required this.submitting,
     required this.error,
-    required this.onTake,
+    required this.camera,
+    required this.onStart,
     this.onUpload,
     required this.onSubmit,
   });
   final String idName;
   final Uint8List? selfie;
-  final bool busy;
+  final bool busy, submitting;
   final String? error;
-  final VoidCallback onTake;
+
+  /// The live camera in its oval, while it is open.
+  final Widget? camera;
+  final VoidCallback onStart;
   final VoidCallback? onUpload;
   final VoidCallback? onSubmit;
 
   @override
   Widget build(BuildContext context) {
-    final ring = busy
-        ? context.color.primaryBlue
+    final ring = submitting
+        ? AppColors.primaryBlue
         : selfie != null
-        ? context.color.green700
-        : context.color.grey800;
+        ? AppColors.green700
+        : AppColors.blue300;
+    // Smaller before the camera opens, so the tips and the button fit on a phone screen.
+    final idle = selfie == null;
+    final oval = Container(
+      key: const Key('selfie-oval'),
+      width: idle ? 150 : 220,
+      height: idle ? 178 : 260,
+      padding: const EdgeInsets.all(4),
+      decoration: ShapeDecoration(
+        shape: OvalBorder(side: BorderSide(color: ring, width: 4)),
+        color: AppColors.cFF0B0D1A,
+      ),
+      child: ClipOval(
+        child: selfie == null
+            ? Center(
+                child: PhosphorIcon(
+                  PhosphorIconsDuotone.userFocus,
+                  size: 52,
+                  color: AppColors.blue500,
+                ),
+              )
+            : Image.memory(selfie!, fit: BoxFit.cover),
+      ),
+    );
+    final note = error ??
+        (submitting
+            ? tr.holdStillCheckingItsReallyYou
+            : selfie != null
+            ? tr.selfieReadyToCheck
+            : tr.selfieOvalHint);
     return CustomScrollView(
       slivers: [
         SliverFillRemaining(
@@ -993,73 +1098,69 @@ class _Selfie extends StatelessWidget {
             children: [
               _Title(
                 tr.takeASelfie,
-                selfie == null ? tr.selfieCaptureGuide : tr.selfieReviewGuide,
-              ),
-              const Gap(20),
-              Center(
-                child: InkWell(
-                  onTap: busy ? null : onTake,
-                  borderRadius: BorderRadius.circular(24),
-                  child: Container(
-                    width: 190,
-                    height: 210,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(24),
-                      color: AppColors.brandTint,
-                      border: Border.all(color: ring, width: 4),
-                    ),
-                    child: selfie == null
-                        ? Center(
-                            child: PhosphorIcon(
-                              PhosphorIconsDuotone.userFocus,
-                              size: 64,
-                              color: context.color.blue300,
-                            ),
-                          )
-                        : Image.memory(selfie!, fit: BoxFit.contain),
-                  ),
-                ),
-              ),
-              const Gap(14),
-              Center(
-                child: Text(
-                  error ??
-                      (busy
-                          ? tr.holdStillCheckingItsReallyYou
-                          : selfie != null
-                          ? tr.selfieReadyToCheck
-                          : tr.selfieCameraHint),
-                  textAlign: TextAlign.center,
-                  style: context.typo.labelMedium.copyWith(
-                    color: error != null
-                        ? context.color.error
-                        : context.color.grey800,
-                  ),
-                ),
+                camera != null
+                    ? tr.selfieCaptureGuide
+                    : selfie == null
+                    ? tr.weCompareItWithYourIdPhoto(idName)
+                    : tr.selfieReviewGuide,
               ),
               const Gap(16),
-              const Spacer(),
-              if (selfie == null)
-                PrimaryButton(
-                  onPressed: busy ? null : onTake,
-                  child: Text(tr.takeSelfie),
-                )
-              else
-                PrimaryButton(
-                  onPressed: busy ? null : onSubmit,
-                  child: busy
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2),
-                        )
-                      : Text(error == null ? tr.checkItsReallyMe : tr.tryAgain),
-                ),
-              if (selfie != null && !busy)
+              if (camera != null)
+                Center(child: camera!)
+              else ...[
+                Center(child: oval),
+                const Gap(14),
                 Center(
-                  child: TextButton(onPressed: onTake, child: Text(tr.retake)),
+                  child: Text(
+                    note,
+                    key: const Key('selfie-note'),
+                    textAlign: TextAlign.center,
+                    style: context.typo.labelMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: error != null
+                          ? context.color.error
+                          : selfie != null
+                          ? AppColors.green700
+                          : context.color.grey800,
+                    ),
+                  ),
                 ),
+                if (selfie == null) ...[
+                  const Gap(14),
+                  const _SelfieTips(),
+                ],
+              ],
+              const Gap(16),
+              const Spacer(),
+              if (camera == null) ...[
+                if (selfie == null)
+                  PrimaryButton(
+                    key: const Key('selfie-start'),
+                    onPressed: busy ? null : onStart,
+                    child: busy
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2),
+                          )
+                        : Text(tr.selfieStart),
+                  )
+                else
+                  PrimaryButton(
+                    onPressed: busy ? null : onSubmit,
+                    child: submitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(color: AppColors.brandDeep, strokeWidth: 2),
+                          )
+                        : Text(error == null ? tr.checkItsReallyMe : tr.tryAgain),
+                  ),
+                if (selfie != null && !busy)
+                  Center(
+                    child: TextButton(onPressed: onStart, child: Text(tr.retake)),
+                  ),
+              ],
               if (onUpload != null && !busy) ...[
                 Center(
                   child: TextButton(
@@ -1082,6 +1183,57 @@ class _Selfie extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// How to take a selfie that passes first time, shown before the camera opens.
+class _SelfieTips extends StatelessWidget {
+  const _SelfieTips();
+
+  @override
+  Widget build(BuildContext context) {
+    final tips = [
+      (PhosphorIconsDuotone.sun, tr.selfieTipLight),
+      (PhosphorIconsDuotone.eyeglasses, tr.selfieTipNoCover),
+      (PhosphorIconsDuotone.wall, tr.selfieTipBackground),
+      (PhosphorIconsDuotone.deviceMobileCamera, tr.selfieTipEyeLevel),
+      (PhosphorIconsDuotone.user, tr.selfieTipOnlyYou),
+      (PhosphorIconsDuotone.prohibit, tr.selfieTipNoScreen),
+    ];
+    return Container(
+      key: const Key('selfie-tips'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: AppColors.brandTint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr.selfieTipsTitle,
+            style: context.typo.labelMedium.copyWith(fontWeight: FontWeight.w700, color: AppColors.secondary),
+          ),
+          for (final (icon, text) in tips) ...[
+            const Gap(6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PhosphorIcon(icon, size: 20, color: AppColors.brandDeep),
+                const Gap(10),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: context.typo.bodySmall.copyWith(color: context.color.grey800, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -1239,11 +1391,12 @@ class _Review extends StatelessWidget {
                 ),
                 const Gap(6),
               ],
-              Text(
-                tr.idReviewNotify,
-                textAlign: TextAlign.center,
-                style: text,
-              ),
+              if (!const {'ATTEMPT_LIMIT', 'POSSIBLE_DUPLICATE', 'FACE_CHECK_UNAVAILABLE'}.contains(reason))
+                Text(
+                  tr.idReviewNotify,
+                  textAlign: TextAlign.center,
+                  style: text,
+                ),
             ],
           ),
         ),
@@ -1443,6 +1596,10 @@ class _Blocked extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.color;
     final verified = r?.status == IdentityStatus.verified;
+    // The photo itself was the problem, not the person: retake it with the tips.
+    final photoProblem = const {'FACE_NOT_DETECTED', 'MULTIPLE_FACES', 'LIVENESS_FAILED'}.contains(r?.reason);
+    // No face, or more than one, uses no attempt.
+    final freeRetake = r?.reason == 'FACE_NOT_DETECTED' || r?.reason == 'MULTIPLE_FACES';
     final (
       icon,
       bg,
@@ -1470,7 +1627,7 @@ class _Blocked extends StatelessWidget {
         PhosphorIconsFill.xCircle,
         c.errorLight,
         c.error,
-        tr.idSelfieNoMatchTitle,
+        photoProblem ? tr.selfieRetakeTitle : tr.idSelfieNoMatchTitle,
         switch (r?.reason) {
           'MULTIPLE_FACES' => tr.kycSelfieMultipleFaces,
           'FACE_NOT_DETECTED' => tr.kycSelfieNoFace,
@@ -1567,7 +1724,7 @@ class _Blocked extends StatelessWidget {
             style: context.typo.bodyMedium.copyWith(color: c.grey600),
           ),
         ),
-        if (left != null && !verified && kind != _Block.review && kind != _Block.dup && kind != _Block.underage) ...[
+        if (left != null && !verified && !freeRetake && kind != _Block.review && kind != _Block.dup && kind != _Block.underage) ...[
           const Gap(8),
           Text(
             tr.attemptsLeftToday('$left'),

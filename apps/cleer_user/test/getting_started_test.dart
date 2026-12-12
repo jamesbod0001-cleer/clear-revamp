@@ -369,8 +369,9 @@ void main() {
       await tester.tap(find.text('Continue'));
       await settle(tester);
       expect(find.text('Take a selfie'), findsOneWidget);
-      expect(find.text('Tap Take selfie to open your camera.'), findsOneWidget);
-      expect(find.text('Take selfie'), findsOneWidget);
+      expect(find.text('Position your face in the oval'), findsOneWidget);
+      expect(find.byKey(const Key('selfie-tips')), findsOneWidget);
+      expect(find.text('Start selfie'), findsOneWidget);
     });
 
     testWidgets('someone already verified sees their level, not the form', (tester) async {

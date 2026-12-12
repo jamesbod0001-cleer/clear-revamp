@@ -26,6 +26,20 @@ export class DojahError extends Error {
   }
 }
 
+/**
+ * The error text of a Dojah 404, safe to log: numbers of 6 or more digits (ID numbers, phones) and long tokens
+ * (images, keys) are masked, and it is cut short.
+ */
+export function notFoundNote(body: string): string {
+  let text = body;
+  try {
+    const data = JSON.parse(body);
+    const value = data?.error ?? data?.message ?? data?.entity?.error ?? data?.entity?.message ?? data;
+    text = typeof value === 'string' ? value : JSON.stringify(value);
+  } catch { /* plain text */ }
+  return (text || 'empty body').replace(/[A-Za-z0-9+/=_-]{40,}/g, '[token]').replace(/\d{6,}/g, '[number]').slice(0, 200);
+}
+
 function jpegBase64(image: Buffer) {
   const dataUri = 'data:image/jpeg;base64,';
   if (!image.subarray(0, dataUri.length).equals(Buffer.from(dataUri))) return image.toString('base64');
@@ -49,6 +63,8 @@ export function dojahConfiguration(source: NodeJS.ProcessEnv = process.env) {
 
 export class DojahIdentityProvider implements IdentityProvider {
   name = 'dojah';
+  /** Dojah's own words for its last 404, for the logs: on the ID + selfie checks a 404 has come back for people its dashboard shows as found. */
+  lastNotFoundNote?: string;
   constructor(private baseUrl: string, private secretKey: string, private appId: string, private delay = wait) {}
 
   /** `charged` calls get one time budget and are never sent again once a request may have reached the provider. */
@@ -69,7 +85,10 @@ export class DojahIdentityProvider implements IdentityProvider {
       } catch {
         if (charged || n === 2) throw new DojahError(408, `network:${path.split('?')[0]}`);
       }
-      if (res?.status === 404) return null;
+      if (res?.status === 404) {
+        this.lastNotFoundNote = notFoundNote(await res.text().catch(() => ''));
+        return null;
+      }
       if (res?.ok) {
         const data = await res.json().catch(() => null);
         if (!data || typeof data !== 'object' || !data.entity) throw new DojahError(502, `no_entity:${path.split('?')[0]}`);
@@ -130,7 +149,9 @@ export class DojahIdentityProvider implements IdentityProvider {
     }
 
     const r = await this.call('POST', path, { ...body, selfie_image: image, threshold: SELFIE_MATCH_THRESHOLD }, true);
-    if (!r) return { found: false };
+    // Dojah has answered 404 here for people its own dashboard shows as found (11 Dec 2026), so a 404 is not proof
+    // the number is wrong: the caller confirms it with lookupNin. The selfie did pass liveness above.
+    if (!r) return { found: false, providerNote: this.lastNotFoundNote, livenessPassed: true, livenessScore };
     const match = r.entity.selfie_verification;
     if (typeof match?.match !== 'boolean' || typeof match.confidence_value !== 'number' ||
         !Number.isFinite(match.confidence_value) || match.confidence_value < 0 || match.confidence_value > 100) {
@@ -140,6 +161,17 @@ export class DojahIdentityProvider implements IdentityProvider {
     return { found: true, firstName: person.first_name ?? person.firstname, middleName: person.middle_name ?? person.middlename,
       lastName: person.last_name ?? person.surname, dob: person.date_of_birth ?? person.birthdate, nin: person.nin,
       faceMatch: match.match, faceMatchScore: match.confidence_value / 100, livenessPassed: true, livenessScore };
+  }
+
+  /** NIN lookup without a selfie (GET /api/v1/kyc/nin): confirms whether the register holds the number at all. */
+  async lookupNin(nin: string): Promise<NinResult> {
+    if (!/^\d{11}$/.test(nin)) return { found: false };
+    const r = await this.call('GET', `/api/v1/kyc/nin?nin=${nin}`, undefined, true);
+    if (!r) return { found: false, providerNote: this.lastNotFoundNote };
+    const e = r.entity;
+    return { found: true, firstName: e.first_name ?? e.firstname, middleName: e.middle_name ?? e.middlename,
+      lastName: e.last_name ?? e.surname, dob: e.date_of_birth ?? e.birthdate, nin,
+      photo: typeof e.photo === 'string' && e.photo.length > 100 ? e.photo.replace(/^data:image\/\w+;base64,/, '') : undefined };
   }
 
   async lookupCac(type: 'BN' | 'RC', number: string, includeAffiliates = false): Promise<CacResult> {

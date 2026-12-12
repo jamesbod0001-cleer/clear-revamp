@@ -58,7 +58,11 @@ export const handler = async (event: any) => {
       await syncTrackedShipments(client, 'mock', { track: async (ref: string) => practiceTrack(ref) }, 100, 'COURIER_PRACTICE').catch(e => failures.push(e));
     // Returns the seller has paid for are booked here, within a quarter of an hour (return-shipping.ts).
     if (process.env.HANDOVER_CODE_KEY) await bookPaidReturns(client, process.env.HANDOVER_CODE_KEY).catch(e => failures.push(e));
-    if (failures.length) throw new AggregateError(failures, 'Courier tracking had failures');
+    if (failures.length) {
+      // The thrown error alone shows only "Courier tracking had failures"; the reasons go in the log.
+      logger.error('COURIER_TRACKING_FAILED', { causes: failures.map(String) });
+      throw new AggregateError(failures, 'Courier tracking had failures');
+    }
     return { success: true };
   }
   if (event?.mode === 'restock') {

@@ -66,7 +66,7 @@ export async function updateVolume(agreement: Row, action: 'reserve' | 'count' |
       if (ledger && ledger.amount !== base && oldStatus === 'RESERVED' && action === 'reserve') throw new Error('RESERVED_AMOUNT_CHANGED');
       const used = Math.max(0, user.lifetimeVolume ?? 0), held = Math.max(0, user.reservedVolume ?? 0);
       if (action === 'reserve' || (action === 'count' && oldStatus !== 'RESERVED')) {
-        if (['FROZEN', 'CLOSED'].includes(user.accountStatus)) throw new Error('ACCOUNT_RESTRICTED');
+        if (['FROZEN', 'CLOSED'].includes(user.accountStatus)) throw Object.assign(new Error('ACCOUNT_RESTRICTED'), { userId: id });
         const limit = describeLimit({ ...user, reservedVolume: held - (oldStatus === 'RESERVED' ? amount : 0) });
         const exceeds = limit.tier === 'PHONE' ? Math.round(amount * 100) >= Math.round(limit.remaining * 100) : Math.round(amount * 100) > Math.round(limit.remaining * 100);
         if (exceeds) throw new LimitExceededError(id, limit.tier, limit.remaining);

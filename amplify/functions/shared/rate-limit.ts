@@ -1,5 +1,6 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { fail } from './auth.utils';
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -10,7 +11,11 @@ const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 export async function withinRateLimit(name: string, subject: string, limit: number, windowSec: number, store: any = db,
   table = process.env.AI_BUDGET_TABLE, now = Date.now()): Promise<boolean> {
   if (!table) {
-    if (process.env.AWS_LAMBDA_FUNCTION_NAME) throw new Error('RATE_LIMIT_UNAVAILABLE');
+    if (process.env.AWS_LAMBDA_FUNCTION_NAME) {
+      // This function was deployed without the counter table (backend.ts must grant it and set AI_BUDGET_TABLE).
+      console.error('RATE_LIMIT_UNAVAILABLE', { name });
+      fail('CHECK_UNAVAILABLE', 'We couldn’t check this just now. Try again in a minute.');
+    }
     // Offline tests only: a test may hand in a counter to exercise a limit.
     const counts: Map<string, number> | undefined = (globalThis as any).__rateCounts;
     if (!counts) return true;
@@ -31,6 +36,9 @@ export async function withinRateLimit(name: string, subject: string, limit: numb
     return true;
   } catch (e: any) {
     if (e?.name === 'ConditionalCheckFailedException') return false;
+    // A database refusal reads as "not authorized" to the app, which then tells the customer to log in again.
+    console.error('RATE_LIMIT_FAILED', { name, error: e?.name });
+    fail('CHECK_UNAVAILABLE', 'We couldn’t check this just now. Try again in a minute.');
     throw e;
   }
 }

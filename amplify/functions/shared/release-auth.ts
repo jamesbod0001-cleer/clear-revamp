@@ -14,10 +14,16 @@ export async function requireReleaseAuthentication(sub: string, password: unknow
       result = await cognito.send(new RespondToAuthChallengeCommand({ ClientId: process.env.USER_POOL_CLIENT_ID!, ChallengeName: 'SOFTWARE_TOKEN_MFA', Session: result.Session,
         ChallengeResponses: { USERNAME: username, SOFTWARE_TOKEN_MFA_CODE: totp } }));
     } else if (requireTotp) fail('MFA_REQUIRED', 'This operation requires a fresh authenticator-app challenge.');
-    if (!result.AuthenticationResult?.AccessToken) fail('REAUTH_FAILED', 'Additional sign-in verification is required. Sign in again before releasing.');
+    if (!result.AuthenticationResult?.AccessToken) fail('REAUTH_FAILED', 'We can’t confirm it’s you with a password on this account. Set a Cleer PIN in Profile, then try again.');
   } catch (error: any) {
     if (['MFA_REQUIRED', 'REAUTH_FAILED'].includes(error.name)) throw error;
-    fail('REAUTH_FAILED', 'Your password or verification code wasn’t accepted.');
+    // Say which it was: a wrong password, too many tries, or the check itself failing. Calling all three "wasn't
+    // accepted" has people retyping a correct password until they are locked out.
+    const kind = `${error?.name ?? ''} ${error?.message ?? ''}`;
+    if (/attempts exceeded|TooManyRequests|LimitExceeded/i.test(kind)) fail('REAUTH_FAILED', 'Too many tries. Wait a few minutes, then try again.');
+    if (/NotAuthorized|CodeMismatch|ExpiredCode|UserNotFound/i.test(kind)) fail('REAUTH_FAILED', 'Your password or verification code wasn’t accepted.');
+    console.error('REAUTH_CHECK_FAILED', { name: error?.name });
+    fail('REAUTH_FAILED', 'We couldn’t check your password just now. Nothing has changed. Try again in a few minutes.');
   }
 }
 

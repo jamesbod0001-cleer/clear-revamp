@@ -28,5 +28,10 @@ String identityReasonText(String? reason) => switch (reason) {
       'LIVENESS_FAILED' => tr.idReasonLivenessFailed,
       'NIN_IN_USE' => tr.idReasonNinInUse,
       'ALREADY_IN_REVIEW' => tr.idReasonAlreadyInReview,
+      'ATTEMPT_LIMIT' => tr.idReasonAttemptLimit,
+      'POSSIBLE_DUPLICATE' => tr.idReasonPossibleDuplicate,
+      'FACE_CHECK_UNAVAILABLE' => tr.idReasonFaceCheckUnavailable,
+      'FACE_NOT_DETECTED' => tr.kycSelfieNoFace,
+      'MULTIPLE_FACES' => tr.kycSelfieMultipleFaces,
       _ => tr.idReasonOther,
     };

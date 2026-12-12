@@ -196,10 +196,26 @@ class AddBankAccountBottomSheet extends HookConsumerWidget {
               CustomTextFormField(
                 controller: accountNumberController,
                 labelText: l10n.accountNumber,
+                // Digits first, then the length: a pasted "0266 850 794" must keep all ten digits, not be cut at ten
+                // characters with the spaces still in it.
                 inputFormatters: [
-                  LengthLimitingTextInputFormatter(10),
                   FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
                 ],
+                // One tap to paste a copied account number, without the long-press menu.
+                suffixIcon: TextButton(
+                  onPressed: () async {
+                    final copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+                    final digits = copied.replaceAll(RegExp(r'\D'), '');
+                    if (digits.isEmpty) return;
+                    final number = digits.length > 10 ? digits.substring(0, 10) : digits;
+                    accountNumberController.value = TextEditingValue(
+                      text: number,
+                      selection: TextSelection.collapsed(offset: number.length),
+                    );
+                  },
+                  child: Text(l10n.pasteAction),
+                ),
                 textInputType: .number,
                 validator: (value) {
                   if (value == null || value.isEmpty) {

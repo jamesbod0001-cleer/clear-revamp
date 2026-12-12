@@ -46,6 +46,10 @@ export async function assertPayable(client: any, a: any, callerId?: string) {
   try {
     await updateVolume(a, 'reserve', client.volumeStore);
   } catch (error) {
+    // The other side's account is frozen or closed: saying "your account is restricted" to the payer is wrong.
+    if ((error as any)?.message === 'ACCOUNT_RESTRICTED' && (error as any).userId && (error as any).userId !== callerId) {
+      fail('SELLER_UNAVAILABLE', 'This seller can’t take payments right now. No payment was taken.');
+    }
     // The buyer cannot fix the seller's limit and must not see the seller's figures; the seller is told instead.
     if (!(error instanceof LimitExceededError) || error.userId === callerId) throw error;
     await tellSellerLimitBlocked(client, a, error);
