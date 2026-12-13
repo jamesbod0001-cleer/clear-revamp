@@ -1,4 +1,6 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:cleer_admin/l10n/tr.dart';
 
 /// A name staff may save: letters, spaces, hyphens and apostrophes, 2 to 40 characters. The server checks again.
 final _namePart = RegExp(r"^[\p{L}\p{M}][\p{L}\p{M}' -]{0,38}[\p{L}\p{M}]$", unicode: true);
@@ -38,17 +40,17 @@ class _ChangeNameDialogState extends State<_ChangeNameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Change name'),
+        title: Text(tr.changeName),
         content: SizedBox(
           width: 420,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Name now: ${widget.currentName}'),
+            Text(tr.nameNow('${widget.currentName}')),
             const SizedBox(height: 6),
             Text(
               widget.verified
                   ? 'This name came from their ID check and decides which bank accounts they can be paid to. A second admin must approve the change.'
                   : 'Confirm who they are first. The change is saved to the audit log.',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              style: const TextStyle(fontSize: 12, color: AppColors.slate500),
             ),
             const SizedBox(height: 14),
             TextField(key: const Key('changeNameFirst'), controller: _first, autofocus: true, textCapitalization: TextCapitalization.words,
@@ -59,8 +61,8 @@ class _ChangeNameDialogState extends State<_ChangeNameDialog> {
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: _submit, child: const Text('Continue')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
+          FilledButton(onPressed: _submit, child: Text(tr.continue2e026)),
         ],
       );
 }

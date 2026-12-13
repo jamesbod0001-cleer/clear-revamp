@@ -1,3 +1,4 @@
+import 'package:cleer/ui/service/service_booking_screens.dart' show ServiceBookingPicker;
 import 'package:cleer/ui/core/widgets/request_failure_view.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/ui/storefront/widgets/buy_delivery_sheet.dart';
@@ -39,12 +40,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Route: PublicStorefrontRoute (/s/:handle) — public, like /a/:shortCode. "Buy safely" creates an escrow agreement.
 class PublicStorefrontScreen extends HookConsumerWidget {
-  const PublicStorefrontScreen({super.key, required this.handle, this.fromBadge = false, this.listingId});
+  const PublicStorefrontScreen({super.key, required this.handle, this.fromBadge = false, this.listingId, this.bringToken});
   final String handle;
   final bool fromBadge;
 
   /// From "Buy with escrow" in Find a product: that listing is shown first.
   final String? listingId;
+
+  /// From a seller's own WhatsApp message (Bring-2): lets the seller see that this customer opened the shop.
+  final String? bringToken;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,9 +63,9 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         // The seller looking at their own shop is not a store view.
         final ownShop = ref.exists(userProfileProvider) && ref.read(userProfileProvider).value?.id == shop.ownerId;
         unawaited(Future<void>(() async {
-          for (final kind in [if (!ownShop) 'storeView', if (fromBadge) 'badgeVisit']) {
+          for (final kind in [if (!ownShop) 'storeView', if (fromBadge) 'badgeVisit', if (!ownShop && bringToken != null) 'bringOpened']) {
             try {
-              await runPublic(repository, kind, {'handle': handle});
+              await runPublic(repository, kind, {'handle': handle, if (kind == 'bringOpened') 'token': bringToken});
             } catch (_) {
               // Analytics must not interrupt a shop visit.
             }
@@ -69,12 +73,20 @@ class PublicStorefrontScreen extends HookConsumerWidget {
         }));
       }
       return null;
-    }, [fromBadge, handle, async.value?.isLive]);
+    }, [fromBadge, handle, bringToken, async.value?.isLive]);
     return Scaffold(
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(
         backgroundColor: AppColors.surfaceMuted,
         title: Text(async.value?.name ?? tr.storefront),
+        // Trust-Public: the figures below were read from Cleer when this page opened, not copied onto it.
+        actions: [
+          if (async.value?.isLive == true)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: KitPill(tr.storeCheckedJustNow, key: const Key('store-checked-now'), tone: KitTone.good, icon: PhosphorIconsBold.sealCheck),
+            ),
+        ],
       ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator(color: AppColors.brandDeep)),
@@ -99,9 +111,9 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                           const Gap(12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              const Text('Not a Cleer seller', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.error)),
+                              Text(tr.notACleerSeller, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.error)),
                               const Gap(2),
-                              Text('No shop on Cleer has this link (@$handle). Don’t pay anyone who sent it to you.', style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800)),
+                              Text(tr.noShopOnCleerHasThis('$handle'), style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800)),
                             ]),
                           ),
                         ]),
@@ -120,9 +132,9 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                     ),
                     const Gap(18),
                     // Someone sent this link: let them check who they are dealing with, or find the item from a real Cleer seller.
-                    DeadEndAction(label: 'Check a seller or link', filled: true, onPressed: () => const ScamCheckRoute().push(context)),
+                    DeadEndAction(label: tr.findCheckSellerOrLink, filled: true, onPressed: () => const ScamCheckRoute().push(context)),
                     const Gap(8),
-                    DeadEndAction(label: 'Find a product', onPressed: () => const NearbyStorefrontsRoute().push(context)),
+                    DeadEndAction(label: tr.nearbyTitle, onPressed: () => const NearbyStorefrontsRoute().push(context)),
                     const Gap(6),
                     const GoToCleerButton(),
                   ]),
@@ -132,11 +144,13 @@ class PublicStorefrontScreen extends HookConsumerWidget {
           }
           final profile = ref.watch(sellerProfileProvider(handle)).value ?? const SellerProfile();
           final q = query.value.trim().toLowerCase();
+          // Autopilot "pause my shop when stock is zero": buyers don't see sold-out items; the owner still does.
+          final hideSoldOut = s.hideSoldOut && !(ref.exists(userProfileProvider) && ref.read(userProfileProvider).value?.id == s.ownerId);
           final ordered = [
             ...s.listings.where((l) => l.id == listingId),
             ...s.listings.where((l) => l.id != listingId),
-          ].where((l) => inShelf(l, shelf.value) && (q.isEmpty || l.title.toLowerCase().contains(q))).toList();
-          final seller = (s.verifiedSellerName ?? '').isNotEmpty ? s.verifiedSellerName!.split(' ').first : s.name;
+          ].where((l) => inShelf(l, shelf.value) && (q.isEmpty || l.title.toLowerCase().contains(q)) && !(hideSoldOut && l.stock == 0)).toList();
+          final seller = storeFirstName(s);
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
@@ -148,6 +162,10 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                   KitBanner(tone: KitTone.good, icon: PhosphorIconsFill.shieldCheck, text: tr.storeEscrowBar(seller)),
                   const Gap(10),
                   StoreStatsStrip(store: s, profile: profile),
+                  if (s.offerPickup) ...[
+                    const Gap(8),
+                    Align(alignment: Alignment.centerLeft, child: KitPill(tr.sellLocPickupPill, key: const Key('store-pickup'), tone: KitTone.good, icon: PhosphorIconsBold.storefront)),
+                  ],
                   if ((s.whatsapp ?? '').isNotEmpty) ...[
                     const Gap(10),
                     SizedBox(
@@ -177,6 +195,23 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                   ),
                   const Gap(14),
                   if (tab.value == 0) ...[
+                    // Svc-4: a shop with appointment slots leads with "pick a style, then a time".
+                    if (ServiceBookingPicker.openSlots(s.listings, DateTime.now()).isNotEmpty) ...[
+                      ServiceBookingPicker(
+                        listings: s.listings,
+                        seller: seller,
+                        slotCard: (slot) => _ListingCard(
+                          key: ValueKey('pick-${slot.id}'),
+                          l: slot,
+                          ownerId: s.ownerId,
+                          courierReady: s.courierReady,
+                          promo: ref.watch(shopPromoProvider(handle)),
+                          onPromoRejected: () => ref.read(shopPromoProvider(handle).notifier).state = null,
+                          onRefresh: () => ref.invalidate(publicStorefrontProvider(handle)),
+                        ),
+                      ),
+                      const Gap(12),
+                    ],
                     if (s.listings.length > 3) ...[
                       StoreShopFilters(listings: s.listings, query: query.value, shelf: shelf.value, onQuery: (v) => query.value = v, onShelf: (v) => shelf.value = v),
                       const Gap(12),
@@ -199,10 +234,32 @@ class PublicStorefrontScreen extends HookConsumerWidget {
                       ),
                     if (s.listings.isEmpty) Text(tr.noListingsYet)
                     else if (ordered.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(tr.storeNoProductsMatch(query.value.trim()), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600))),
-                  ] else if (tab.value == 1)
-                    StoreReviewsTab(profile: profile)
-                  else
+                  ] else if (tab.value == 1) ...[
+                    StoreReviewsTab(profile: profile),
+                    const Gap(10),
+                    Text(tr.storeReviewsOnlyPaid(seller), key: const Key('store-reviews-paid-only'), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+                  ] else
                     StoreAboutTab(store: s, profile: profile),
+                  // Trust-Public: from the reviews or the seller's details, the way to pay, and a way to report the page.
+                  if (tab.value != 0 && s.listings.isNotEmpty) ...[
+                    const Gap(16),
+                    FilledButton.icon(
+                      key: const Key('store-pay-safely'),
+                      onPressed: () => tab.value = 0,
+                      icon: const PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 18),
+                      label: Text(tr.storePaySafely(seller)),
+                    ),
+                  ],
+                  const Gap(8),
+                  Center(
+                    child: TextButton.icon(
+                      key: const Key('store-report-page'),
+                      style: TextButton.styleFrom(foregroundColor: AppColors.grey600),
+                      onPressed: () => CustomBottomSheet.show(context: context, scrollable: true, child: ReportShopSheet(handle: handle)),
+                      icon: const PhosphorIcon(PhosphorIconsBold.flag, size: 16),
+                      label: Text(tr.storeReportPage),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -354,7 +411,17 @@ class _ListingCard extends HookConsumerWidget {
         // Goods a courier can carry: the buyer sees the delivery price and the whole payment before any deal is made.
         BuyDeliveryChoice? delivery;
         final canQuote = courierReady && l.weightKg != null && l.category == 'physical_goods' && bookingLabel == null && l.deliveryMethods.contains('COURIER');
-        if (canQuote) {
+        // The shop's own rider at the fee it set: the buyer chooses it, a courier, or to arrange it with the shop.
+        final rider = bookingLabel == null && dateLabel == null ? shopRider(l) : null;
+        var useRider = false;
+        _HowDelivered? lastHow;
+        if (rider != null) {
+          final how = await showModalBottomSheet<_HowDelivered>(context: context, builder: (_) => _HowDeliveredSheet(rider: rider, courier: canQuote));
+          if (how == null || !context.mounted) return;
+          useRider = how == _HowDelivered.rider;
+          lastHow = how;
+        }
+        if (canQuote && !useRider && (rider == null || lastHow == _HowDelivered.courier)) {
           final me = ref.read(userProfileProvider).value;
           delivery = await CustomBottomSheet.show<BuyDeliveryChoice>(
             context: context,
@@ -370,6 +437,9 @@ class _ListingCard extends HookConsumerWidget {
             'quantity': quantity,
             // The courier price the buyer chose goes on in the same step. If it has expired, no deal is made.
             if (courierQuote?.quoteToken != null) 'quoteToken': courierQuote!.quoteToken,
+            if (useRider) ...{'ownRider': true, 'expectedOwnDeliveryFee': rider!.fee},
+            // A service's call-out fee goes on with the job; the server refuses if it changed since this page loaded.
+            if (l.category == 'service_work') 'expectedCallOutFee': l.callOutFee ?? 0,
             'expectedUnitPrice': unitPrice,
             if (promo != null && !reduced) 'promoCode': promo!.code,
             if (l.bookingStartsAt != null)
@@ -485,13 +555,15 @@ class _ListingCard extends HookConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(naira(payPrice), style: context.typo.titleLarge),
+                  child: Text(l.quoteOnly ? tr.buy2FromEstimate(naira(payPrice)) : naira(payPrice), style: context.typo.titleLarge),
                 ),
                 const Gap(8),
                 FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                  onPressed:
-                      l.stock == 0 ||
+                  // Priced after a look: nothing is bought at an estimate. The buyer asks the provider on the listing.
+                  onPressed: l.quoteOnly
+                      ? () => CustomBottomSheet.show(context: context, child: ListingQuestionsSheet(listingId: l.id, title: l.title, ownerId: ownerId))
+                      : l.stock == 0 ||
                           batchClosed ||
                           appointmentClosed ||
                           buying.value
@@ -502,7 +574,9 @@ class _ListingCard extends HookConsumerWidget {
                           accountGuard(context, ref, buy, redirectTo: here.replace(queryParameters: {...here.queryParameters, 'listing': l.id}).toString());
                         },
                   child: Text(
-                    appointmentClosed
+                    l.quoteOnly
+                        ? tr.buy2AskForQuote
+                        : appointmentClosed
                         ? tr.businessBookingClosed
                         : bookingLabel != null
                         ? tr.businessBookThisTime
@@ -519,6 +593,47 @@ class _ListingCard extends HookConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+enum _HowDelivered { rider, courier, arrange }
+
+/// Before buying an item the shop sends with its own rider: that rider at the fee the shop set, a courier (where the
+/// shop can be priced for one), or arranging it with the shop after paying.
+class _HowDeliveredSheet extends StatelessWidget {
+  const _HowDeliveredSheet({required this.rider, required this.courier});
+  final ({double fee, int days}) rider;
+  final bool courier;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(_HowDelivered how, IconData icon, String title, String sub) => KitCard(
+          key: ValueKey('how-${how.name}'),
+          onTap: () => Navigator.of(context).pop(how),
+          child: Row(children: [
+            KitIconBox(icon),
+            const Gap(12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: context.typo.bodyMedium.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+                Text(sub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+              ]),
+            ),
+          ]),
+        );
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr.shopHowDelivered, style: context.typo.titleMedium.copyWith(color: AppColors.grey1000)),
+          const Gap(12),
+          option(_HowDelivered.rider, PhosphorIconsDuotone.moped, tr.shopUseRider(shopRiderWhen(rider.days)), tr.shopUseRiderSub(naira(rider.fee))),
+          if (courier) ...[const Gap(8), option(_HowDelivered.courier, PhosphorIconsDuotone.truck, tr.shopUseCourier, tr.shopUseCourierSub)],
+          const Gap(8),
+          option(_HowDelivered.arrange, PhosphorIconsDuotone.chatsCircle, tr.shopArrange, tr.shopArrangeSub),
+        ]),
       ),
     );
   }
@@ -684,6 +799,67 @@ class _QuantityDialog extends HookWidget {
           child: Text(tr.continueToPayment),
         ),
       ],
+    );
+  }
+}
+
+
+/// Trust-Public "Report this page": anyone can report a seller page, signed in or not. Staff look before anything changes.
+class ReportShopSheet extends HookConsumerWidget {
+  const ReportShopSheet({super.key, required this.handle});
+  final String handle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reason = useState<String?>(null);
+    final note = useTextEditingController();
+    final busy = useState(false);
+    final reasons = [
+      ('NOT_REAL', tr.storeReportNotReal, PhosphorIconsBold.question),
+      ('NOT_DELIVERED', tr.storeReportNotDelivered, PhosphorIconsBold.package),
+      ('PAY_OUTSIDE', tr.storeReportPayOutside, PhosphorIconsBold.warning),
+      ('OTHER', tr.storeReportOther, PhosphorIconsBold.chatText),
+    ];
+    Future<void> send() async {
+      busy.value = true;
+      try {
+        await runPublic(ref.read(growthRepositoryProvider), 'shopReport', {'handle': handle.toLowerCase(), 'reason': reason.value, 'note': note.text.trim()});
+        if (!context.mounted) return;
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.storeReportSent)));
+      } catch (e) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureText(e))));
+      } finally {
+        if (context.mounted) busy.value = false;
+      }
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(tr.storeReportTitle, style: context.typo.titleMedium.copyWith(fontWeight: FontWeight.w700, color: AppColors.grey1000)),
+          const Gap(4),
+          Text(tr.storeReportSub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+          const Gap(12),
+          for (final (code, label, icon) in reasons) ...[
+            KitOptionTile(
+              key: Key('report-$code'),
+              icon: icon,
+              title: label,
+              selected: reason.value == code,
+              onTap: () => reason.value = code,
+            ),
+            const Gap(6),
+          ],
+          const Gap(8),
+          TextField(controller: note, maxLength: 280, maxLines: 2, decoration: InputDecoration(hintText: tr.storeReportNoteHint)),
+          const Gap(8),
+          FilledButton(key: const Key('report-send'), onPressed: reason.value == null || busy.value ? null : send, child: Text(tr.storeReportSend)),
+        ],
+      ),
     );
   }
 }

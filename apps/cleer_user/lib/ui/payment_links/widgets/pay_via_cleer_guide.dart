@@ -1,6 +1,7 @@
 import 'package:cleer/domain/providers/payment_link/payment_link_provider.dart';
 import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/ui/common/cleer_kit.dart' show KitSegments;
 import 'package:cleer_core/config/app_config.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
@@ -10,44 +11,73 @@ import 'package:gap/gap.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// How the button looks on a seller's site. Mint is the default the boards show; navy is the dark one; small fits tight spaces.
+enum PayButtonStyle {
+  mint('data-theme="mint"'),
+  navy(''),
+  small('data-size="small"');
+
+  const PayButtonStyle(this.attribute);
+
+  /// The attribute Cleer's button script reads (`web/button.js`); navy is its plain look.
+  final String attribute;
+}
+
 /// Code for a seller's website: the link plus Cleer's button script, which draws the branded button.
-String payButtonEmbed(String url) => '<a href="$url" class="cleer-pay">Pay safely with Cleer</a>\n<script src="${AppConfig.publicBaseUrl}/button.js" async></script>';
+String payButtonEmbed(String url, {PayButtonStyle style = PayButtonStyle.mint}) {
+  final attr = style.attribute.isEmpty ? '' : ' ${style.attribute}';
+  return '<a href="$url" class="cleer-pay"$attr>Pay safely with Cleer</a>\n<script src="${AppConfig.publicBaseUrl}/button.js" async></script>';
+}
 
 /// For places that block scripts: a plain image linked to the payment link.
 String payButtonImageEmbed(String url) =>
     '<a href="$url"><img src="${AppConfig.publicBaseUrl}/pay-with-cleer.png" alt="Pay safely with Cleer" width="300" height="56"></a>';
 
-/// The button exactly as Cleer's script draws it on a seller's site: navy, Cleer logo, white label.
+/// The button exactly as Cleer's script draws it on a seller's site, in the style the seller picked.
 class PayWithCleerButton extends StatelessWidget {
-  const PayWithCleerButton({super.key, this.onTap, this.label});
+  const PayWithCleerButton({super.key, this.onTap, this.label, this.style = PayButtonStyle.navy});
   final VoidCallback? onTap;
   final String? label;
+  final PayButtonStyle style;
   @override
-  Widget build(BuildContext context) => Material(
-        color: AppColors.secondary,
-        borderRadius: BorderRadius.circular(12),
+  Widget build(BuildContext context) {
+    final mint = style == PayButtonStyle.mint;
+    final small = style == PayButtonStyle.small;
+    final ink = mint ? AppColors.secondary : Colors.white;
+    return Material(
+        color: mint ? AppColors.primary : AppColors.secondary,
+        borderRadius: BorderRadius.circular(small ? 10 : 12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+            padding: small ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10) : const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Assets.icons.cleerPrimaryLogo.svg(height: 22, colorFilter: const ColorFilter.mode(AppColors.primary, BlendMode.srcIn)),
+              Assets.icons.cleerPrimaryLogo.svg(height: small ? 18 : 22, colorFilter: ColorFilter.mode(mint ? AppColors.secondary : AppColors.primary, BlendMode.srcIn)),
               const Gap(10),
-              Text(label ?? tr.paySafelyWithCleer, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.2, color: Colors.white)),
+              Text(label ?? tr.paySafelyWithCleer, style: TextStyle(fontSize: small ? 14 : 16, fontWeight: FontWeight.w600, height: 1.2, color: ink)),
             ]),
           ),
         ),
       );
+  }
 }
 
 /// Step-by-step: where to put "Pay via Cleer" (site, bio, WhatsApp, ads, print), each with a one-tap copy.
-class PayViaCleerGuideScreen extends StatelessWidget {
+class PayViaCleerGuideScreen extends StatefulWidget {
   const PayViaCleerGuideScreen({super.key, required this.link});
   final PaymentLink link;
 
   @override
+  State<PayViaCleerGuideScreen> createState() => _PayViaCleerGuideScreenState();
+}
+
+class _PayViaCleerGuideScreenState extends State<PayViaCleerGuideScreen> {
+  PayButtonStyle _style = PayButtonStyle.mint;
+
+  @override
   Widget build(BuildContext context) {
+    final link = widget.link;
     void copy(String text, String msg) {
       Clipboard.setData(ClipboardData(text: text));
       ScaffoldMessenger.of(context)
@@ -60,8 +90,18 @@ class PayViaCleerGuideScreen extends StatelessWidget {
     final caption = tr.payGuideBioCaption(url);
     final steps = <(IconData, String, String, List<Widget>)>[
       (PhosphorIconsFill.globe, tr.payGuideWebTitle, tr.payGuideWebBody, [
-        _Code(payButtonEmbed(url)),
-        _Action(tr.payGuideWebCopy, PhosphorIconsBold.code, () => copy(payButtonEmbed(url), tr.embedCodeCopied)),
+        _Code(payButtonEmbed(url, style: _style), key: const Key('pay-guide-code')),
+        KitSegments<PayButtonStyle>(
+          key: const Key('pay-guide-style'),
+          items: [
+            (PayButtonStyle.mint, tr.payGuideStyleMint, null),
+            (PayButtonStyle.navy, tr.payGuideStyleNavy, null),
+            (PayButtonStyle.small, tr.payGuideStyleSmall, null),
+          ],
+          value: _style,
+          onChanged: (v) => setState(() => _style = v),
+        ),
+        _Action(tr.payGuideWebCopy, PhosphorIconsBold.code, () => copy(payButtonEmbed(url, style: _style), tr.embedCodeCopied)),
       ]),
       (PhosphorIconsFill.image, tr.payGuideImgTitle, tr.payGuideImgBody, [
         _Action(tr.payGuideImgCopy, PhosphorIconsBold.copy, () => copy(payButtonImageEmbed(url), tr.payGuideImageCopied)),
@@ -88,7 +128,7 @@ class PayViaCleerGuideScreen extends StatelessWidget {
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
             Text(tr.payGuideIntro, style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.grey800)),
             const Gap(14),
-            Center(child: PayWithCleerButton(onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication))),
+            Center(child: PayWithCleerButton(style: _style, onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication))),
             const Gap(18),
             for (final (i, s) in steps.indexed)
               Container(
@@ -125,7 +165,7 @@ class PayViaCleerGuideScreen extends StatelessWidget {
 }
 
 class _Code extends StatelessWidget {
-  const _Code(this.code);
+  const _Code(this.code, {super.key});
   final String code;
   @override
   Widget build(BuildContext context) => Container(

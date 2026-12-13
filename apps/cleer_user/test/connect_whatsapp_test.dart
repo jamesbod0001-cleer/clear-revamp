@@ -7,7 +7,9 @@ import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer_core/cleer_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:result_dart/result_dart.dart';
 
 import 'screenshots/harness.dart';
@@ -15,6 +17,11 @@ import 'screenshots/harness.dart';
 class _Profile extends UserProfile {
   @override
   User? build() => null;
+}
+
+class _Named extends UserProfile {
+  @override
+  User? build() => const User(id: 'u1', identityId: 'i1', phoneNumber: '+2348031234567', firstName: 'Tunde', lastName: 'Adeyemi', flutterwaveCustomerId: 'f1');
 }
 
 class _SignedIn extends AuthUseCase {
@@ -62,6 +69,8 @@ void main() {
     expect(find.text('Connect WhatsApp +234 80•• ••• 4567 to your Cleer account?'), findsOneWidget);
     expect(find.text('This is your verified number.'), findsOneWidget);
     expect(find.text('Not me'), findsOneWidget);
+    expect(find.byKey(const ValueKey('whatsapp-hero')), findsNothing, reason: 'WA-Connect has no banner');
+    expect(find.text('You can check deals, start deals and get updates on WhatsApp. Paying and releasing money always opens Cleer.'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('whatsapp-connect')));
     await tester.pumpAndSettle();
@@ -111,4 +120,79 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('whatsapp-open-chat')), findsNothing);
   });
+
+  testWidgets('the account card names whose Cleer account it is, with initials', (tester) async {
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'tok123'), overrides: [
+      userProfileProvider.overrideWith(_Named.new),
+      authUseCaseProvider.overrideWith(_SignedIn.new),
+      growthRepositoryProvider.overrideWithValue(_WhatsApp()),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-account-card')), findsOneWidget);
+    expect(find.text('TA'), findsOneWidget);
+    expect(find.text('Cleer account: Tunde Adeyemi'), findsOneWidget);
+  });
+
+  testWidgets('the Cleer on WhatsApp page shows the banner, the status and Open WhatsApp; a failed read can be retried', (tester) async {
+    Future<void> show(Map<String, dynamic> status) => pumpScreen(tester, const WhatsAppScreen(),
+        overrides: [growthRepositoryProvider.overrideWithValue(_WhatsApp(status: status))]);
+    await show({'linked': false, 'chatNumber': '2348140779765'});
+    await tester.pumpAndSettle();
+    expect(find.text('Cleer on WhatsApp'), findsWidgets);
+    expect(find.text('Not connected. Message Cleer on WhatsApp to connect.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('whatsapp-open-chat')), findsOneWidget);
+    expect(find.text('Free · takes 10 seconds'), findsOneWidget);
+
+    await show({'linked': true, 'maskedNumber': '+234 80•• ••• 4567', 'chatNumber': '2348140779765'});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-hero')), findsOneWidget, reason: 'the page keeps its banner once connected');
+    expect(find.text('Connected · +234 80•• ••• 4567'), findsOneWidget);
+
+    await pumpScreen(tester, const WhatsAppScreen(key: ValueKey('offline')), overrides: [growthRepositoryProvider.overrideWithValue(_Offline())]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('whatsapp-status-retry')), findsOneWidget);
+  });
+
+  testWidgets('WA-Connect: "Not me" connects nothing and opens Profile', (tester) async {
+    final where = [GoRoute(path: '/profile', builder: (_, _) => const Text('PROFILE PAGE'))];
+    final repo = _WhatsApp();
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'tok123'), extraRoutes: where, overrides: [
+      userProfileProvider.overrideWith(_Named.new), authUseCaseProvider.overrideWith(_SignedIn.new), growthRepositoryProvider.overrideWithValue(repo)]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('whatsapp-not-me')));
+    await tester.pumpAndSettle();
+    expect(find.text('PROFILE PAGE'), findsOneWidget);
+    expect(repo.calls.containsKey('linkWhatsApp'), isFalse);
+  });
+
+  testWidgets('signed out, Sign in opens login and comes back to the same connect link', (tester) async {
+    final where = [GoRoute(path: '/login', builder: (_, s) => Text('LOGIN PAGE ${s.uri.queryParameters['redirect-to']}'))];
+    await pumpScreen(tester, const ConnectWhatsAppScreen(token: 'tok123'), extraRoutes: where, overrides: [
+      userProfileProvider.overrideWith(_Profile.new), authUseCaseProvider.overrideWith(_SignedOut.new), growthRepositoryProvider.overrideWithValue(_WhatsApp())]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('whatsapp-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.text('LOGIN PAGE /w/tok123'), findsOneWidget);
+  });
+
+  testWidgets('Open WhatsApp starts a chat with Cleer’s own number (from the server), with "Hi Cleer" typed', (tester) async {
+    final opened = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/url_launcher'), (call) async {
+      opened.add((call.arguments as Map)['url'] as String);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/url_launcher'), null));
+    await pumpScreen(tester, const WhatsAppScreen(), overrides: [
+      growthRepositoryProvider.overrideWithValue(_WhatsApp(status: {'linked': false, 'chatNumber': '2348140779765'}))]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('whatsapp-open-chat')));
+    await tester.pumpAndSettle();
+    expect(opened, ['https://wa.me/2348140779765?text=Hi+Cleer']);
+  });
+}
+
+class _Offline extends Fake implements GrowthRepository {
+  @override
+  Future<ResultDart<Object, DataFailure>> action(String action, [Map<String, dynamic> payload = const {}]) async =>
+      const Failure(DataFailure.unknown(code: 'NETWORK', message: 'No internet connection.'));
 }

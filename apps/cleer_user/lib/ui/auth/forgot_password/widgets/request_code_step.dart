@@ -52,9 +52,7 @@ class _RequestCodeStep extends HookConsumerWidget {
         crossAxisAlignment: .start,
         children: [
           Text(
-            isEmailMode
-                ? l10n.forgotPasswordSubtitleEmail
-                : l10n.forgotPasswordSubtitlePhone,
+            l10n.forgotPasswordIntroConfirmed,
             style: context.typo.bodyMedium.copyWith(
               fontWeight: AppFontWeights.regular,
               color: context.color.grey600,
@@ -99,10 +97,7 @@ class _RequestCodeStep extends HookConsumerWidget {
                           onPressed: state.isLoading
                               ? null
                               : () async {
-                                  final picked = await showCountryPicker(
-                                    context,
-                                    includeNigeria: true,
-                                  );
+                                  final picked = await showCountryPicker(context, includeNigeria: true, selectedIso: country.value);
                                   if (picked == null || !context.mounted) {
                                   return;
                                 }
@@ -176,6 +171,15 @@ class _RequestCodeStep extends HookConsumerWidget {
               onPressed: viewModel.enterExistingCode,
               child: Text(l10n.recoveryHaveCode),
             ),
+          Gap(Dimens.spacing.sp12),
+          // What changes after a reset, said before the code is sent rather than at the first release.
+          KitNote(
+            key: const Key('forgot-release-note'),
+            icon: PhosphorIconsFill.lockSimple,
+            text: l10n.forgotPasswordReleaseNote(
+              CleerRules.passwordResetReleaseWait.inHours,
+            ),
+          ),
           const Spacer(),
           Gap(Dimens.spacing.sp35),
           PrimaryButton(
@@ -189,7 +193,19 @@ class _RequestCodeStep extends HookConsumerWidget {
                   }
                 : null,
             child: Text(
-              state.isLoading ? l10n.recoveryRequestingCode : l10n.requestCode,
+              state.isLoading ? l10n.recoveryRequestingCode : l10n.sendCode,
+            ),
+          ),
+          Gap(Dimens.spacing.sp8),
+          SizedBox(
+            height: 48,
+            child: TextButton(
+              key: const Key('forgot-back-to-log-in'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.brand),
+              onPressed: state.isLoading
+                  ? null
+                  : () => Navigator.of(context).maybePop(),
+              child: Text(l10n.backToLogIn),
             ),
           ),
           Gap(context.isMobile ? Dimens.spacing.sp20 : Dimens.spacing.sp32),

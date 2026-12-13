@@ -40,6 +40,8 @@ export OTP_DELIVERY=aws # codes go through SNS and SES only
 export PINPOINT_APP_ID=disabled # testing sends no push and shares no project
 export CHECKOUT_REDIRECT_HOSTS="testing.cleerpayments.com"
 export PUBLIC_WEB_BASE="https://testing.cleerpayments.com"
+# The Cleer pictures at the top of WhatsApp messages are served by the testing site itself (web/wa).
+export WHATSAPP_MEDIA_BASE="$PUBLIC_WEB_BASE/wa"
 unset LOCK_CLIENT_ACCESS
 # Testing has only the web app, which already opens proof files through server links, so other customers' files stay closed.
 export LOCK_PROOF_FILES=true
@@ -52,7 +54,20 @@ check_provider_config() {
       failed=1
     fi
   fi
-  if [[ "$PAYMENT_MODE" == sandbox && "${IDENTITY_PROVIDER:-}" == dojah ]]; then
+  if [[ "$PAYMENT_MODE" == sandbox && "${IDENTITY_PROVIDER:-}" == dojah && "${IDENTITY_LIVE_ON_TESTING:-}" == true ]]; then
+    # Real ID checks on testing while payments stay in the sandbox (IDENTITY_LIVE_ON_TESTING=true). Dojah bills each check.
+    # It needs Dojah's live key in its own secret, never the sandbox one.
+    export DOJAH_BASE_URL="${DOJAH_BASE_URL:-https://api.dojah.io}"
+    if [[ "${DOJAH_BASE_URL%/}" != https://api.dojah.io ]]; then
+      echo "Live ID checks on testing need DOJAH_BASE_URL=https://api.dojah.io." >&2
+      failed=1
+    fi
+    if [[ -z "${DOJAH_APP_ID:-}" || -z "${DOJAH_SECRET_ID:-}" || "${DOJAH_SECRET_ID:-}" == cleer/testing/dojah ]] ||
+      ! aws secretsmanager describe-secret "${AWS_ARGS[@]}" --secret-id "$DOJAH_SECRET_ID" >/dev/null 2>&1; then
+      echo "Live ID checks on testing need DOJAH_APP_ID and a DOJAH_SECRET_ID holding Dojah's live key (e.g. cleer/testing/dojah-live), not the sandbox secret." >&2
+      failed=1
+    fi
+  elif [[ "$PAYMENT_MODE" == sandbox && "${IDENTITY_PROVIDER:-}" == dojah ]]; then
     export DOJAH_BASE_URL="${DOJAH_BASE_URL:-https://sandbox.dojah.io}"
     export IDENTITY_LIVENESS_PATH="${IDENTITY_LIVENESS_PATH:-/api/v1/ml/liveness}"
     if [[ "${DOJAH_BASE_URL%/}" != https://sandbox.dojah.io ]]; then
@@ -180,12 +195,26 @@ hosting() {
   # Applies customHttp.yml and the rewrites to the whole hosting app (testing, testing-admin, old feature branch).
   # App paths (no file extension) are served index.html directly with 200. The old 404-200 fallback made every
   # deep link (/a/CODE, /home) take a 301 to a trailing slash and then a 404 before the app loaded.
+  # WA-Share: shared deal links (/a/<code>) go through the link-preview function, which serves the same app page with a
+  # preview naming the deal's creator by first name. Without the backend's output, they stay on the plain page.
+  # WhatsApp deal cards (/wa/card/<name>.png) go through the wa-card function, which draws the deal's amount on its card.
+  local preview cards
+  preview=$(python3 -c 'import json,sys
+try: print(json.load(open(sys.argv[1]))["custom"]["linkPreviewUrl"].rstrip("/"))
+except Exception: print("")' apps/cleer_admin/amplify_outputs.json)
+  [[ -n "$preview" ]] || echo "No linkPreviewUrl in apps/cleer_admin/amplify_outputs.json: run backend first. Deal links keep the plain preview." >&2
+  cards=$(python3 -c 'import json,sys
+try: print(json.load(open(sys.argv[1]))["custom"]["waCardUrl"].rstrip("/"))
+except Exception: print("")' apps/cleer_admin/amplify_outputs.json)
+  [[ -n "$cards" ]] || echo "No waCardUrl in apps/cleer_admin/amplify_outputs.json: run backend first. WhatsApp deal cards go without the amount." >&2
   local rules
-  rules=$(python3 -c '
-import json
+  rules=$(PREVIEW="$preview" CARDS="$cards" python3 -c '
+import json, os
 aasa="/.well-known/apple-app-site-association"
 spa="</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|mjs|png|txt|svg|woff|woff2|ttf|otf|map|json|webp|wasm|bin|frag|xml|html|yml|pdf)$)([^.]+$)/>"
-print(json.dumps([
+preview=[{"source":"/a/<code>","target":os.environ["PREVIEW"]+"/a/<code>","status":"200"}] if os.environ.get("PREVIEW","").startswith("https://") else []
+cards=[{"source":"/wa/card/<*>","target":os.environ["CARDS"]+"/wa/card/<*>","status":"200"}] if os.environ.get("CARDS","").startswith("https://") else []
+print(json.dumps(preview+cards+[
   {"source":aasa,"target":aasa+".json","status":"200"},
   {"source":"/assets/NOTICES","target":"/assets/NOTICES.txt","status":"200"},
   {"source":spa,"target":"/index.html","status":"200"},

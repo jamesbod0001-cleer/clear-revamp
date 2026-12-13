@@ -16,7 +16,7 @@ final _technical = RegExp(
 final _bareCode = RegExp(r'^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$|^[A-Z]{4,}$');
 
 /// Server rules send messages written for customers, so those are shown as they are. A bare code is not one.
-bool isCustomerSafe(String message) => message.length <= 200 && !_technical.hasMatch(message) && !_bareCode.hasMatch(message.trim());
+bool isCustomerSafe(String message) => message.length <= 280 && !_technical.hasMatch(message) && !_bareCode.hasMatch(message.trim());
 
 /// Plain sentences for the bare codes a customer can run into. Anything not listed gets the general
 /// sentence for its kind plus a support code, never the code itself.
@@ -103,6 +103,29 @@ const _codeText = <String, String>{
   'RISK_UNAVAILABLE': 'We couldn’t complete a safety check. Please try again shortly.',
   'AI_UNAVAILABLE': 'Ava isn’t available right now. Please try again shortly.',
   'QUOTES_UNAVAILABLE': 'Courier prices aren’t available right now. Please try again shortly.',
+  // Rules the server wrote without a sentence. Without an entry here they fall to "Something went wrong" or, for
+  // FORBIDDEN and NOT_ALLOWED, to "Log in again", which logging in again cannot fix.
+  'FORBIDDEN': 'You can’t do this on this deal. Pull to refresh to see what has changed.',
+  'NOT_ALLOWED': 'This can’t be done right now. Pull to refresh to see what has changed.',
+  'BUYER_DETAILS_NEEDED': 'Couriers can’t use the buyer’s delivery details. Message the buyer in the chat, send it another way, or ask Cleer support to update them.',
+  'LOOKUP_FAILED': 'We couldn’t load this just now. Please try again.',
+  'CREATE_FAILED': 'We couldn’t save this. Nothing was charged. Please try again.',
+  'UPDATE_FAILED': 'We couldn’t save this change. Please try again.',
+  'DELETE_FAILED': 'We couldn’t remove this. Please try again.',
+  'STORE_UPDATE_FAILED': 'We couldn’t save your shop details. Please try again.',
+  'DEVICE_REGISTRATION_FAILED': 'We couldn’t save this setting. Please try again.',
+  'PROFILE_LOOKUP_FAILED': 'We couldn’t finish setting up your account. Check your connection and try again.',
+  'PROFILE_CREATE_FAILED': 'We couldn’t finish setting up your account. Check your connection and try again.',
+  'CONTACT_IDENTITY_UNAVAILABLE': 'We couldn’t finish setting up your account. Check your connection and try again.',
+  'CONTACT_VERIFICATION_REQUIRED': 'Confirm your phone number or email first, then sign in again.',
+  'USER_NOT_FOUND': 'We couldn’t load the account for this. If it’s yours, sign out and sign in again.',
+  'FEE_CREATE_FAILED': 'We couldn’t set up the rider’s fee. Nothing was charged. Please try again.',
+  'FEE_CONFLICT': 'This rider already has a different fee on this delivery. Cancel it first to change the fee.',
+  'PAYMENT_ALREADY_BOUND': 'This payment belongs to another deal. Start the payment again.',
+  'CUSTOMER_MUST_BE_CALLER': 'We couldn’t set up this payment. Open the deal again and retry. You have not been charged.',
+  'INVALID_SELFIE_KEY': 'We couldn’t match your selfie to this account. Sign out, sign in again and retake it.',
+  'INVALID_CLAIM': 'Choose a reason and describe the problem.',
+  'CHECK_UNAVAILABLE': 'We couldn’t check this just now. Try again in a minute.',
 };
 
 (int, String) _classify(Object e, String raw) {
@@ -119,13 +142,19 @@ const _codeText = <String, String>{
 String _suffix(String raw) {
   var h = 0x811c9dc5;
   for (final c in raw.codeUnits) {
-    h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    // Multiplied in two halves so the browser (whose numbers lose whole-number accuracy past 2^53) gets the same
+    // answer as a phone: the same fault must give the same code everywhere.
+    final x = h ^ c;
+    h = (((x & 0xffff) * 0x01000193) + ((((x >>> 16) * 0x01000193) & 0xffff) << 16)) & 0xffffffff;
   }
   return (h & 0xfffff).toRadixString(36).toUpperCase().padLeft(4, '0');
 }
 
 /// Codes for a payment the server refused before any money moved, so "check if you were debited" advice is wrong.
-const _refusedBeforePayment = {'LIMIT_EXCEEDED', 'SELLER_LIMIT_REACHED'};
+const _refusedBeforePayment = {
+  'LIMIT_EXCEEDED', 'SELLER_LIMIT_REACHED', 'SELLER_UNAVAILABLE', 'NOT_PAYABLE', 'NOT_ACCEPTED', 'PAY_EXPIRED',
+  'DELIVERY_ADDRESS_NEEDED', 'DELIVERY_NOT_CHOSEN', 'OUT_OF_STOCK', 'LISTING_UNAVAILABLE', 'ACCOUNT_RESTRICTED',
+};
 bool refusedBeforePayment(Object e) => e is UnknownDataFailure && _refusedBeforePayment.contains(e.code);
 
 /// Why the bank or payment provider turned a payment down, when it told us.
@@ -148,6 +177,27 @@ String? _withoutCode(String? text) {
   return sentence.isEmpty ? match.group(1) : sentence;
 }
 
+/// The sentence for a sign-in service refusal that needs no screen-specific wording. Null for anything else, which
+/// then gets the general sentence and a support code.
+String? _authText(AuthFailure failure) => switch (failure) {
+  InvalidPasswordException() => tr.invalidPasswordExceptionMessage,
+  InvalidParameterException() => tr.invalidParameterExceptionMessage,
+  UsernameExistsException() => tr.usernameExistsExceptionMessage,
+  CodeMismatchException() => tr.codeMismatchExceptionMessage,
+  ExpiredCodeException() => tr.expiredCodeExceptionMessage,
+  SignedOutException() => tr.signedOutExceptionMessage,
+  NotAuthorizedServiceException() => tr.notAuthorizedServiceExceptionMessage,
+  NetworkException() => tr.networkExceptionMessage,
+  UserNotFoundException() => tr.userNotFoundExceptionMessage,
+  UnknownAuthFailure(:final code) => switch (code) {
+    'AUTH_RATE_LIMITED' => tr.authTryAgainLater,
+    'ACCOUNT_DISABLED' => tr.authAccountDisabled,
+    'AUTH_CODE_DELIVERY_UNAVAILABLE' => tr.authCodeDeliveryUnavailable,
+    'OTP_LIMIT_REACHED' => tr.authOtpLimitReached,
+    _ => null,
+  },
+};
+
 String userErrorText(Object e, {String? message}) {
   // The account-limit refusal arrives in English from the server: say it in the person's language.
   if (e is UnknownDataFailure && e.code == 'LIMIT_EXCEEDED') return limitExceededText(message ?? e.message);
@@ -157,6 +207,8 @@ String userErrorText(Object e, {String? message}) {
   final said = _withoutCode(message ?? switch (e) {
     UnknownDataFailure(:final message) => message,
     InvalidRequest(:final message) => message,
+    // A sign-in step the server refused with its own sentence (a number already on another account, for one).
+    UnknownAuthFailure(:final message) => message,
     _ => null,
   });
   if (said != null && said.isNotEmpty && isCustomerSafe(said)) return said;
@@ -164,7 +216,14 @@ String userErrorText(Object e, {String? message}) {
   final bare = (said ?? '').trim();
   if (_bareCode.hasMatch(bare) && _codeText.containsKey(bare)) return _codeText[bare]!;
   if (e is UnknownDataFailure && _codeText.containsKey(e.code)) return _codeText[e.code]!;
+  if (e is UnknownAuthFailure && _codeText.containsKey(e.code)) return _codeText[e.code]!;
   if (e is UnknownDataFailure && (e.code ?? '').startsWith('LOCKED_FIELD_')) return _codeText['LOCKED_FIELD']!;
+  // A sign-in service refusal (too many codes, wrong code, expired code) has its own sentence on every screen,
+  // including the full-page "couldn't load" view, which used to show "Something went wrong on our side".
+  if (e is AuthFailure) {
+    final auth = _authText(e);
+    if (auth != null) return auth;
+  }
   final raw = message ?? e.toString();
   final (group, text) = _classify(e, raw);
   final code = 'CLR-$group-${_suffix(raw)}';
@@ -177,6 +236,8 @@ String userErrorText(Object e, {String? message}) {
 String limitExceededText(String? serverText) {
   final t = serverText ?? '';
   final amounts = RegExp(r'₦([\d,]+(?:\.\d+)?)').allMatches(t).map((m) => '₦${m.group(1)}').toList();
+  // Where ID is required before the first transaction there is no limit to quote (limits.ts ID_REQUIRED_TEXT).
+  if (amounts.isEmpty && t.contains('first transaction')) return '${tr.verifyIdToStart}. ${tr.verifyIdToStartBody}';
   final next = t.contains('NIN') ? tr.verifyYourNinToContinue : t.contains('business') ? tr.verifyYourBusinessToContinue : tr.limitContactSupportToContinue;
   if (amounts.length < 2) return '${tr.accountLimitReached}. $next.';
   return tr.limitExceededAmounts(amounts[0], amounts[1], next);

@@ -1,5 +1,6 @@
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_api/cleer_api.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
@@ -13,12 +14,18 @@ import 'package:intl/intl.dart';
 
 /// Public facts about a shop's seller: verification, trust, completed deals and reviews.
 class SellerProfile {
-  const SellerProfile({this.verified = false, this.business = false, this.trust, this.completed = 0, this.memberSince, this.lostDisputes, this.reviewCount = 0, this.average, this.distribution = const [0, 0, 0, 0, 0], this.reviews = const [], this.disputedPercent, this.avgDeliveryDays});
+  const SellerProfile({this.verified = false, this.business = false, this.trust, this.completed = 0, this.level, this.levelKnown = false, this.memberSince, this.lostDisputes, this.reviewCount = 0, this.average, this.distribution = const [0, 0, 0, 0, 0], this.reviews = const [], this.disputedPercent, this.avgDeliveryDays, this.bankInName = false});
   /// Seller card figures, from finished Cleer deals only. Null until there is enough history.
   final double? disputedPercent, avgDeliveryDays;
   final bool verified, business;
+  /// Trust-Public: the account payouts go to is in the seller's verified name (only yes or no is shared).
+  final bool bankInName;
   final int? trust, lostDisputes;
   final int completed, reviewCount;
+  /// The level the seller's account really holds (BRONZE, SILVER, GOLD, PLATINUM, or null for none yet), as the
+  /// server worked it out with every condition applied. [levelKnown] is false only when the server did not say.
+  final String? level;
+  final bool levelKnown;
   final DateTime? memberSince;
   final double? average;
   /// Counts for 5, 4, 3, 2 and 1 stars.
@@ -32,9 +39,12 @@ class SellerProfile {
     final dist = ((r['distribution'] as List?) ?? const []).map((e) => (e as num).toInt()).toList();
     return SellerProfile(
       verified: p['verified'] == true,
+      bankInName: j['bankInName'] == true,
       business: p['level'] == 'BUSINESS',
       trust: (p['trust'] as num?)?.toInt(),
       completed: (p['completed'] as num?)?.toInt() ?? 0,
+      level: p['sellerLevel'] as String?,
+      levelKnown: p.containsKey('sellerLevel'),
       memberSince: DateTime.tryParse('${j['memberSince'] ?? ''}'),
       lostDisputes: (j['lostDisputes'] as num?)?.toInt(),
       disputedPercent: ((j['card'] as Map?)?['disputedPercent'] as num?)?.toDouble(),
@@ -84,7 +94,22 @@ String storeInitials(String name) {
   return (w.length == 1 ? w.first.substring(0, w.first.length.clamp(1, 2)) : w[0][0] + w[1][0]).toUpperCase();
 }
 
-String levelName(int completed) => completed >= 200 ? tr.storeLevelPlatinum : completed >= 50 ? tr.storeLevelGold : completed >= 25 ? tr.storeLevelSilver : completed >= 1 ? tr.storeLevelBronze : tr.storeNewSeller;
+/// The shop's level badge. It shows the level the server says the account holds, so a seller who has the deals but
+/// not the other conditions (no lost dispute, verified ID, registered business) is never shown a level they lack.
+/// Only when the server did not say (sample shops) is the level read from the number of finished deals.
+String levelName(SellerProfile p) {
+  if (p.levelKnown) {
+    return switch (p.level) {
+      'PLATINUM' => tr.storeLevelPlatinum,
+      'GOLD' => tr.storeLevelGold,
+      'SILVER' => tr.storeLevelSilver,
+      'BRONZE' => tr.storeLevelBronze,
+      _ => tr.storeNewSeller,
+    };
+  }
+  final completed = p.completed;
+  return completed >= 200 ? tr.storeLevelPlatinum : completed >= 50 ? tr.storeLevelGold : completed >= 25 ? tr.storeLevelSilver : completed >= 1 ? tr.storeLevelBronze : tr.storeNewSeller;
+}
 
 /// Navy shop header: initials, name, place, link and the trust badges.
 class StoreHeader extends StatelessWidget {
@@ -98,8 +123,9 @@ class StoreHeader extends StatelessWidget {
     final badges = <(IconData, String, KitTone)>[
       if (profile.verified) (PhosphorIconsFill.sealCheck, tr.storeIdVerified, KitTone.good),
       if (store.isRegisteredBusiness || profile.business) (PhosphorIconsFill.buildings, tr.storeCacRegistered, KitTone.info),
+      if (profile.bankInName) (PhosphorIconsFill.bank, tr.storeBankInName(storeFirstName(store)), KitTone.good),
       if (profile.trust != null) (PhosphorIconsFill.shootingStar, tr.trust('${profile.trust}'), profile.trust! < 60 ? KitTone.bad : KitTone.info),
-      (profile.completed == 0 ? PhosphorIconsFill.sparkle : PhosphorIconsFill.medal, levelName(profile.completed), KitTone.neutral),
+      (profile.completed == 0 ? PhosphorIconsFill.sparkle : PhosphorIconsFill.medal, levelName(profile), KitTone.neutral),
     ];
     return Container(
       padding: const EdgeInsets.all(16),
@@ -147,12 +173,33 @@ class StoreStatsStrip extends StatelessWidget {
   }
 }
 
+/// The seller's first name for "Pay Bimbo safely": the verified name when there is one, else the shop name.
+String storeFirstName(Storefront s) => (s.verifiedSellerName ?? '').trim().isNotEmpty ? s.verifiedSellerName!.trim().split(' ').first : s.name;
+
 String deliveryLine(StoreListing l) {
-  if (l.category != 'physical_goods') return tr.service;
+  if (l.category != 'physical_goods') {
+    // A service: its call-out fee, when it has one, is paid with the job.
+    final callOut = l.callOutFee ?? 0;
+    return callOut > 0 ? '${tr.service} · ${tr.shopCallOutLine(naira(callOut))}' : tr.service;
+  }
   final names = {'COURIER': tr.courier, 'RIDER': tr.rider, 'BUS': tr.bus, 'MEETUP': tr.storePickup};
   final list = [for (final m in l.deliveryMethods) if (names[m] != null) names[m]!];
-  return list.isEmpty ? tr.courier : list.join(' · ');
+  final line = list.isEmpty ? tr.courier : list.join(' · ');
+  final rider = shopRider(l);
+  return rider == null ? line : '$line\n${tr.shopRiderLine(shopRiderWhen(rider.days), naira(rider.fee))}';
 }
+
+/// The shop's own rider on this listing, when it set a fee: what it costs and in how many days (0 is today).
+({double fee, int days})? shopRider(StoreListing l) => l.category == 'physical_goods' && l.deliveryMethods.contains('RIDER') && l.ownDeliveryFee != null
+    ? (fee: l.ownDeliveryFee!, days: l.ownDeliveryDays ?? 0)
+    : null;
+
+/// "today", "tomorrow" or "in 3 days".
+String shopRiderWhen(int days) => switch (days) {
+      0 => tr.shopRiderToday,
+      1 => tr.shopRiderTomorrow,
+      final d => tr.shopRiderDays(d),
+    };
 
 /// The label over a product: sold out, a live price drop, low stock, or the seller's own tag.
 ({String text, KitTone tone})? listingTag(StoreListing l, DateTime now) {

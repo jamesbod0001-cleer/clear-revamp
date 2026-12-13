@@ -104,6 +104,10 @@ void main() {
     );
     await tester.tap(find.text('Autopilot is off'));
     await tester.pumpAndSettle();
+    // Biz-Autopilot: what it does, and what it never does.
+    expect(find.text('Cleer runs these steps for you. Money still only moves when the buyer confirms.'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('auto-never')));
+    expect(find.text('Autopilot never releases money, changes your bank or answers a dispute.'), findsOneWidget);
     for (final rule in realRules()) {
       final row = find.text(rule.$3);
       await tester.ensureVisible(row);

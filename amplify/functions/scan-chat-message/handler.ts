@@ -6,6 +6,7 @@ import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtim
 import { env } from '$amplify/env/scan-chat-message';
 import type { Schema } from '../../data/resource';
 import { CHAT_WARNINGS, scanChatMessage } from '../shared/chat-scan';
+import { dropBlockedMessage } from '../shared/blocks';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
@@ -16,11 +17,13 @@ export const handler: DynamoDBStreamHandler = async (event) => {
   for (const rec of event.Records) {
     if (rec.eventName !== 'INSERT') continue;
     const m = unmarshall(rec.dynamodb?.NewImage as any);
+    if (await dropBlockedMessage(client, m as any).catch(() => false)) continue;
     if (m.kind !== 'TEXT' || !m.body) continue;
     const hit = scanChatMessage(String(m.body));
     if (!hit) continue;
     await client.models.AgreementMessage.update({ id: m.id, flagged: true, flagReason: hit.flag });
-    await client.models.AgreementMessage.create({ agreementId: m.agreementId, senderId: 'SYSTEM', kind: 'WARNING', body: CHAT_WARNINGS[hit.flag], participants: m.participants, createdAt: new Date().toISOString() });
+    await client.models.AgreementMessage.create({ agreementId: m.agreementId, senderId: 'SYSTEM', kind: 'WARNING', body: CHAT_WARNINGS[hit.flag],
+      flagReason: hit.flag, aboutUserId: m.senderId, participants: m.participants, createdAt: new Date().toISOString() });
     if (hit.review)
       await client.models.ExceptionCase.create({ kind: 'SUSPICIOUS_LINK', severity: 'MEDIUM', status: 'OPEN', agreementId: m.agreementId, userId: m.senderId, summary: `Chat flagged: ${hit.flag}`, suggestedAction: 'Review chat; warn or restrict sender if repeated', createdAt: new Date().toISOString() });
   }

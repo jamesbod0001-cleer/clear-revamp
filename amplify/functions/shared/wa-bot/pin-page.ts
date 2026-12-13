@@ -69,7 +69,8 @@ export async function waPinAction(token: string, action: string, payload: Row, d
   const step = pin.hasPin ? 'enter' : await d.store.isChatAccount(t!.userId) ? 'create' : 'password';
   const phone = step === 'create' ? await d.phone(t!.userId) : null;
   const view: PinView = { ...base, step, locked: pin.locked, ...(seller ? { seller } : {}), ...(deal!.serviceKind ? { service: true } : {}),
-    ...(step === 'password' ? { appLink: new URL(`/agreements/details/${deal!.id}?action=release`, d.webBase).href } : {}),
+    // "Use the Cleer app instead" is always offered: the same release, signed in to Cleer, for anyone who'd rather.
+    appLink: new URL(`/agreements/details/${deal!.id}?action=release`, d.webBase).href,
     ...(phone ? { codeTo: masked(phone) } : {}) };
   if (action === 'view') return view;
   if (action === 'sendCode') {

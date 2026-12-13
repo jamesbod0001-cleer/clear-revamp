@@ -16,7 +16,7 @@ import 'package:cleer_ui/icons/cleer_icons.dart';
 ///   onPressed: () => guestGuard(context, ref, () => ReleaseFundsBottomSheet.show(...))
 void guestGuard(BuildContext context, WidgetRef ref, VoidCallback action) {
   if (!ref.read(guestModeProvider)) return action();
-  CustomBottomSheet.show(context: context, child: const _SignUpSheet());
+  CustomBottomSheet.show(context: context, scrollable: true, child: const _SignUpSheet());
 }
 
 /// Like [guestGuard], and also for a signed-out visitor on a public page (a shop, a listing): they are asked to
@@ -25,7 +25,7 @@ void accountGuard(BuildContext context, WidgetRef ref, VoidCallback action, {Str
   if (ref.read(guestModeProvider)) return guestGuard(context, ref, action);
   if (ref.read(authUseCaseProvider).value?.isAuthenticated ?? false) return action();
   final back = redirectTo ?? GoRouter.of(context).routerDelegate.currentConfiguration.uri.toString();
-  CustomBottomSheet.show(context: context, child: _SignInSheet(redirectTo: back));
+  CustomBottomSheet.show(context: context, scrollable: true, child: _SignInSheet(redirectTo: back));
 }
 
 class _SignInSheet extends StatelessWidget {

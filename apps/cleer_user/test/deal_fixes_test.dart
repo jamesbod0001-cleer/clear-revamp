@@ -163,6 +163,8 @@ void main() {
       expect(head(deal(status: AgreementStatus.awaitingFunding, iMadeIt: false)), 'Tolu Ade requested ₦50,000');
       expect(needsActionCopy(deal(status: AgreementStatus.awaitingFunding, iMadeIt: false), me).$2, 'Pay for “Wig” to lock it in');
       expect(head(deal(status: AgreementStatus.awaitingFunding)), 'Pay ₦50,000 to Tolu Ade');
+      // On a shared phone with amounts hidden, the line still says what to do, without the figure.
+      expect(needsActionCopy(deal(status: AgreementStatus.awaitingFunding), me, hideAmounts: true).$1, 'Pay ₦ •••• to Tolu Ade');
       expect(head(deal(status: AgreementStatus.readyForRelease)), 'Tolu Ade delivered your Wig');
       expect(head(deal(category: AgreementCategory.servicesWork, iAmBuyer: false, iMadeIt: false)), 'Do the work for Tolu');
       expect(head(deal(category: AgreementCategory.servicesWork, disbursement: DisbursementType.milestones, iAmBuyer: false, milestoneStatus: 'IN_PROGRESS', milestoneName: 'Design')),
@@ -331,6 +333,30 @@ void main() {
       expect(find.text('Your item is on its way'), findsNothing);
       expect(find.text('Track delivery'), findsNothing);
       expect(find.text('Meet and hand it over'), findsOneWidget);
+    });
+
+    testWidgets('the timeline only says what is true now: who sends it, and who it waits on', (tester) async {
+      // Paid, nothing sent yet: the step names the seller, not "On its way", and nobody is "waited on" to confirm.
+      await openPaid(tester, deal(status: AgreementStatus.inProgress), null);
+      expect(find.text('Tolu sends the item'), findsOneWidget);
+      expect(find.text('On its way'), findsNothing);
+      expect(find.text('Waiting on you'), findsNothing, reason: 'the item has not arrived: there is nothing to confirm yet');
+    });
+
+    testWidgets('once the item is with the buyer, the confirm step waits on them', (tester) async {
+      await openPaid(tester, deal(status: AgreementStatus.readyForRelease), Shipment(id: 's', agreementId: 'd1', method: DeliveryMethod.courier, status: ShipmentStatus.delivered, provider: 'fez'));
+      expect(find.text('Waiting on you'), findsOneWidget);
+    });
+
+    testWidgets('“Paid to” shows the seller’s bank to the buyer, with only the last four digits', (tester) async {
+      await openPaid(tester, deal(status: AgreementStatus.inProgress).copyWith(payeeBankName: 'Access Bank', payeeAccountName: 'Ada Okafor', payeeLast4: '6789'), null);
+      expect(find.text('Access Bank · Ada Okafor'), findsOneWidget);
+      expect(find.text('••••6789'), findsOneWidget);
+    });
+
+    testWidgets('“Paid to” says so when the seller has not added a bank, instead of staying blank', (tester) async {
+      await openPaid(tester, deal(status: AgreementStatus.inProgress), null);
+      expect(find.text('The seller hasn’t added their bank yet'), findsOneWidget);
     });
 
     test('a seller’s “send it” words follow how the buyer paid for delivery', () {

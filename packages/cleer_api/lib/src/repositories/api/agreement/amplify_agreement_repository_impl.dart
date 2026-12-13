@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:cleer_api/src/exceptions/backend_exception.dart';
 import 'package:cleer_api/src/mappers/agreement_preview_mappers.dart';
@@ -33,10 +34,12 @@ class AmplifyAgreementRepositoryImpl
         result.add(agreement.copyWith(senderId: c['senderId'], recipientId: c['recipientId'], initiatorId: c['initiatorId'],
           senderName: c['senderName'], recipientName: c['recipientName'], initiatorName: c['initiatorName'], chatAccepted: c['chatAccepted'] == true, canSendChat: c['canSendChat'] == true,
           feeBearer: c['feeBearer'] as String? ?? agreement.feeBearer, feeWaived: c['feeWaived'] == true, deliveryFee: (c['deliveryFee'] as num?)?.toDouble(), shopOrder: c['shopOrder'] == true,
-          courierAvailable: c['courierAvailable'] == true, courierRemovable: c['courierRemovable'] == true, canOfferCourier: c['canOfferCourier'] == true, courierOffered: c['courierOffered'] == true, shipmentBooked: c['shipmentBooked'] == true, parcelToConfirmKg: (c['parcelToConfirmKg'] as num?)?.toDouble(),
+          courierAvailable: c['courierAvailable'] == true, courierRemovable: c['courierRemovable'] == true, canOfferCourier: c['canOfferCourier'] == true, goodsDestination: c['goodsDestination'] as String? ?? agreement.goodsDestination, courierOffered: c['courierOffered'] == true, shipmentBooked: c['shipmentBooked'] == true, parcelToConfirmKg: (c['parcelToConfirmKg'] as num?)?.toDouble(),
           deliveryChoice: c['deliveryChoice'] as String?, deliveryArea: c['deliveryArea'] as String?, hasDeliveryAddress: c['hasDeliveryAddress'] == true,
           needsDeliveryAddress: c['needsDeliveryAddress'] == true, sellerMustChooseDelivery: c['sellerMustChooseDelivery'] == true, payoutNameHold: c['payoutNameHold'] == true, payoutAccountMissing: c['payoutAccountMissing'] == true,
-          deliveryChoiceSummary: c['deliveryChoiceSummary'] is Map ? Map<String, dynamic>.from(c['deliveryChoiceSummary'] as Map) : null));
+          deliveryChoiceSummary: c['deliveryChoiceSummary'] is Map ? Map<String, dynamic>.from(c['deliveryChoiceSummary'] as Map) : null,
+          payeeBankName: (c['payee'] as Map?)?['bankName'] as String?, payeeAccountName: (c['payee'] as Map?)?['accountName'] as String?, payeeLast4: (c['payee'] as Map?)?['last4'] as String?,
+          orderTerms: _orderTerms(c['orderTerms'])));
       }
     }
     return result;
@@ -132,10 +135,21 @@ class AmplifyAgreementRepositoryImpl
   Future<ResultDart<Agreement, DataFailure>> getAgreement(String id) async {
     return await performDataOperation<Agreement>(
       operation: () async {
-        final response = await _amplifyAgreementServiceClient.queryAgreement(
-          id,
-        );
-        return (await _withContext([response.toDomain()])).single;
+        final Agreement found;
+        try {
+          found = (await _amplifyAgreementServiceClient.queryAgreement(id)).toDomain();
+        } on BackendException catch (error) {
+          // The server refuses the read when the signed-in account is not on the deal (a link opened on a shared
+          // phone, or under a second account). "Log in again" is the wrong advice: it is the wrong account.
+          if (error.message.contains('Not Authorized to access')) {
+            throw BackendException(
+              'This deal belongs to a different Cleer account. Sign in with the account that created or accepted it.',
+              code: 'NOT_YOUR_DEAL',
+            );
+          }
+          rethrow;
+        }
+        return (await _withContext([found])).single;
       },
       operationName: 'GetAgreement',
       targetId: id,
@@ -170,6 +184,12 @@ class AmplifyAgreementRepositoryImpl
   getUserCompletedAgreements({dynamic nextRequest}) async {
     return await performDataOperation<PaginatedList<Agreement>>(
       operation: () async {
+        // This person's finished deals, straight from the indexes that hold them. If that can't be done (an older
+        // backend), the full read below still finds them all.
+        final mine = await _amplifyAgreementServiceClient.queryMine(closed: true);
+        if (mine != null) {
+          return PaginatedList(items: await _withContext(mine.map((e) => e.toDomain()).toList()), hasNextPage: false);
+        }
         // The closed list is a filtered scan, so a page can be empty while later pages hold this customer's rows.
         var response = await _amplifyAgreementServiceClient
             .queryUserAgreementsByStatus(
@@ -206,11 +226,7 @@ class AmplifyAgreementRepositoryImpl
     /// TODO: Come and update here when needed to add the other states that fall under on going
     return await performDataOperation<List<Agreement>>(
       operation: () async {
-        var response = await _amplifyAgreementServiceClient
-            .queryUserAgreements(
-              PaginatedRequest(
-                limit: 1000,
-                where: amplify_model.Agreement.STATUS
+        final open = amplify_model.Agreement.STATUS
                     .eq(amplify_model.AgreementStatus.AWAITING_RECIPIENT)
                     .or(
                       amplify_model.Agreement.STATUS.eq(
@@ -240,7 +256,16 @@ class AmplifyAgreementRepositoryImpl
                       amplify_model.Agreement.STATUS.eq(
                         amplify_model.AgreementStatus.DISPUTED,
                       ),
-                    ),
+                    );
+        // This person's open deals, straight from the indexes that hold them. If that can't be done (an older
+        // backend), the full read below still finds them all.
+        final mine = await _amplifyAgreementServiceClient.queryMine(where: open);
+        if (mine != null) return _withContext(mine.map((e) => e.toDomain()).toList());
+        var response = await _amplifyAgreementServiceClient
+            .queryUserAgreements(
+              PaginatedRequest(
+                limit: 1000,
+                where: open,
               ),
             );
         final rows = <amplify_model.Agreement>[];
@@ -400,4 +425,17 @@ class AmplifyAgreementRepositoryImpl
           return event.data!.toDomain();
         });
   }
+}
+
+/// The deal's deposit or stage terms as the server returned them (an object, or the JSON text of one).
+Map<String, dynamic>? _orderTerms(Object? raw) {
+  Object? value = raw;
+  if (value is String) {
+    try {
+      value = jsonDecode(value);
+    } catch (_) {
+      return null;
+    }
+  }
+  return value is Map ? Map<String, dynamic>.from(value) : null;
 }

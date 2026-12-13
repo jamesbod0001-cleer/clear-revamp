@@ -1,4 +1,5 @@
 import { shownRating } from './rating-summary';
+import { computeLevel } from './seller-level';
 export const sellerMayAcceptOrders = (user: any) => !!user &&
   !['FROZEN', 'CLOSED', 'PAUSED', 'SUSPENDED'].includes(user.accountStatus);
 
@@ -14,6 +15,9 @@ export function publicSeller(user: any) {
     name: first === 'Pending' && last === 'V' ? '' : [first, last && `${last}.`].filter(Boolean).join(' '),
     business: level === 'BUSINESS' ? user.businessName ?? null : null,
     completed: active ? user.completedCount ?? 0 : 0,
+    // The level the account holds, with every condition applied (lost disputes, ID, business). The shop badge
+    // shows this, never a level worked out from the number of deals alone.
+    sellerLevel: active ? computeLevel(user) : null,
     trust: active ? user.trustScore ?? null : null,
     ...(active ? shownRating(user) : { rating: null, ratings: 0 }),
   };

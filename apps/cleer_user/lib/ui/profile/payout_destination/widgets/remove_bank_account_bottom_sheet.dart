@@ -1,3 +1,5 @@
+import 'package:cleer/ui/common/money_move_gate.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer_core/models/payout_destination/payout_destination.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
@@ -30,6 +32,7 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
     PayoutDestination payoutDestination,
   ) => CustomBottomSheet.show<void>(
     context: context,
+    scrollable: true,
     isDismissible: true,
     child: RemoveBankAccountBottomSheet(payoutDestination: payoutDestination),
   );
@@ -89,6 +92,7 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
         return;
       }
       error.value = null;
+      if (!await confirmMoneyMove(context, ref, reason: tr.moneyCheckBankReason)) return;
       deletePayoutDestinationCommand.run((account: payoutDestination, moveTo: to));
     }
 
@@ -127,7 +131,11 @@ class RemoveBankAccountBottomSheet extends HookConsumerWidget {
             Gap(Dimens.spacing.sp24),
             if (blocked == null)
               PrimaryButton.error(
-                onPressed: () => deletePayoutDestinationCommand.run((account: payoutDestination, moveTo: null)),
+                // Removing a payout bank changes where money goes: a shared phone asks again first.
+                onPressed: () async {
+                  if (!await confirmMoneyMove(context, ref, reason: tr.moneyCheckBankReason)) return;
+                  deletePayoutDestinationCommand.run((account: payoutDestination, moveTo: null));
+                },
                 child: Text(l10n.removeAccount),
               )
             else

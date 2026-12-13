@@ -1,9 +1,12 @@
+import { firstNameOf } from '../shared/activity-names';
 import type { Handler } from 'aws-lambda';
 import { Amplify } from 'aws-amplify';
 import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/whatsapp-assistant';
 import type { Schema } from '../../data/resource';
+import { payCodeOpen } from '../shared/pay-code-guard';
+import { publicSeller, sellerMayAcceptOrders } from '../shared/public-seller';
 import { WhatsAppAssistant, type Incoming } from '../shared/wa-bot/assistant';
 import { WaStore } from '../shared/wa-bot/store';
 import { dealsFor, roleOf } from '../shared/wa-bot/deals';
@@ -21,17 +24,26 @@ import { waSignup } from '../shared/wa-signup';
 import { waPinAction } from '../shared/wa-bot/pin-page';
 import { pinStatus } from '../shared/pin';
 import { sendCodeSms } from '../shared/otp-sms';
+import type { RiderChatDeps } from '../shared/wa-bot/rider-chat';
+import { holdRelease } from '../shared/dispute-holds';
+import { fetchWhatsAppAudio } from '../shared/wa-media';
+import { hearVoiceNote } from '../shared/speech';
+import { inviteTemplate, inviteToDeal } from '../shared/deal-invite';
+import { discoverableByPhone } from '../shared/contact-verification';
+import { cardBase, publicWebBase } from '../shared/public-web-base';
+import { cardKey, cardUrl } from '../shared/wa-card';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>() as any;
 
-// Only the public Cleer site for this environment; links in chat never point anywhere else.
+// Only this environment's public Cleer site (PUBLIC_WEB_BASE); links in chat never point anywhere else. Without a valid
+// one, messages that need a link refuse, but a greeting and the menu still answer (the domain used to be fixed in code,
+// and any other value silenced every reply).
 const webBase = () => {
-  const allowed = process.env.AMPLIFY_DATA_BUSINESS_ENV === 'prod' && process.env.PUBLIC_WEB_BASE === 'https://cleerpayments.com'
-    ? 'https://cleerpayments.com' : 'https://testing.cleerpayments.com';
-  if (process.env.PUBLIC_WEB_BASE !== allowed) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
-  return allowed;
+  const base = publicWebBase();
+  if (!base) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+  return base;
 };
 
 /** Exported for tests only (amplify/tests/whatsapp-decline.test.ts). */
@@ -48,7 +60,9 @@ export async function act(userId: string, action: 'accept' | 'decline' | 'remind
     // An invitation this person hasn't accepted yet is declined without joining it (same as the app); anything else is cancelled.
     if (deal.status === 'AWAITING_RECIPIENT' && deal.initiatorId !== userId) {
       await cancelAction(client, userId, 'declineInvitation', { shortCode: deal.shortCode, reason: 'Declined on WhatsApp' });
-      return `Deal ${deal.shortCode} was declined. We’ve told the other person. No money moved.`;
+      // Name the person who sent the deal; "the other person" only when they have no name yet.
+      const { data: maker } = await client.models.User.get({ id: deal.initiatorId }).catch(() => ({ data: null }));
+      return `Deal ${deal.shortCode} was declined. We’ve told ${firstNameOf(maker) ?? 'the other person'}. No money moved.`;
     }
     await cancelAction(client, userId, 'cancelNow', { agreementId: deal.id, decline: role === 'seller', reason: 'Declined on WhatsApp' });
     return `Deal ${deal.shortCode} was ${role === 'seller' ? 'declined' : 'cancelled'}. If any money was paid, it’s coming back.`;
@@ -169,7 +183,8 @@ export const handler: Handler<Incoming | Linked | PinEvent> = async event => {
   } catch (e: any) {
     // No text or numbers logged. The chat is queued for staff so the customer is not left without an answer.
     console.error('WhatsApp assistant failed', { reason: String(e?.message ?? e).split('|')[0].slice(0, 80) });
-    if (!('kind' in event)) {
+    // A message the provider didn't confirm may still arrive, so the customer isn't also told a person will reply.
+    if (!('kind' in event) && !/acceptance is unconfirmed/.test(String(e?.message ?? ''))) {
       try { await assistant.passToStaff(event as Incoming); }
       catch (again: any) { console.error('WhatsApp handover to staff failed', { reason: String(again?.message ?? again).split('|')[0].slice(0, 80) }); }
     }
@@ -177,16 +192,90 @@ export const handler: Handler<Incoming | Linked | PinEvent> = async event => {
   }
 };
 
+/**
+ * Riders in chat: every step runs in the rider gateway, under the same rules as the rider page. The rider is this
+ * WhatsApp number, which must be the phone the seller assigned. Only the gateway's direct-invoke path takes these.
+ */
+async function riderGateway(request: Record<string, unknown>) {
+  const fn = process.env.RIDER_GATEWAY_FUNCTION;
+  if (!fn) throw new Error('WHATSAPP_ASSISTANT_NOT_READY');
+  const r = await lambda.send(new InvokeCommand({ FunctionName: fn, InvocationType: 'RequestResponse', Payload: Buffer.from(JSON.stringify({ riderChat: request })) }));
+  const body = JSON.parse(Buffer.from(r.Payload ?? []).toString('utf8') || 'null');
+  if (r.FunctionError || !body) throw new Error('RIDER_CHAT_FAILED');
+  return body;
+}
+const riderDeps: RiderChatDeps = {
+  jobs: async phone => (await riderGateway({ op: 'jobs', phone })).jobs ?? [],
+  act: (phone, shipmentId, action, extra) => riderGateway({ op: 'act', phone, shipmentId, action, ...extra }),
+  setLang: async (phone, lang) => { await riderGateway({ op: 'lang', phone, lang }); },
+  bankLink: async (phone, shipmentId) => {
+    const base = process.env.RIDER_GATEWAY_URL ?? '';
+    const { token } = await riderGateway({ op: 'bankLink', phone, shipmentId });
+    if (!/^https:\/\//.test(base) || typeof token !== 'string') throw new Error('RIDER_CHAT_FAILED');
+    // The rider page opens at the bank step, with a "Back to WhatsApp" button when the chat number is set.
+    const chat = /^[1-9]\d{9,14}$/.test(process.env.WHATSAPP_CHAT_NUMBER ?? '') ? `&chat=${process.env.WHATSAPP_CHAT_NUMBER}` : '';
+    return `${base}?view=bank${chat}#${token}`;
+  },
+};
+
 function assistantFor() {
   return new WhatsAppAssistant({
     store, threads: new WhatsAppSupportStore(),
     deals: userId => dealsFor(client, userId),
     deal: async id => (await client.models.Agreement.get({ id })).data ?? null,
-    act, limit: withinRateLimit, webBase: webBase(), create,
+    act, limit: withinRateLimit, webBase: publicWebBase(), create,
     signup: process.env.WHATSAPP_SIGNUP_ENABLED === 'true' ? signup : undefined,
     pinPage: process.env.WHATSAPP_PIN_PAGE_ENABLED === 'true',
     firstName: async userId => String((await client.models.User.get({ id: userId })).data?.firstName ?? ''),
-    // Branded cards only from this environment's own site.
-    mediaBase: process.env.WHATSAPP_MEDIA_BASE === `${webBase()}/wa` ? process.env.WHATSAPP_MEDIA_BASE : '',
+    // Branded cards only from this environment's own site, at <site>/wa.
+    mediaBase: cardBase(),
+    cardKey: cardKey(),
+    rider: process.env.WHATSAPP_RIDER_CHAT_ENABLED === 'true' ? riderDeps : undefined,
+    // PayBtn-5: a pay code sent here gets the seller's checkout page back (open codes only).
+    payCode: async code => {
+      const { data } = await client.models.PaymentLink.paymentLinkByPayCode({ payCode: code });
+      const l: any = data?.[0];
+      if (!l || !l.active || !payCodeOpen(l.guardState) || !l.handle || !l.slug) return null;
+      const seller = (await client.models.User.get({ id: l.ownerId })).data;
+      if (!sellerMayAcceptOrders(seller)) return null;
+      return { title: String(l.title ?? ''), seller: String(publicSeller(seller)?.name ?? seller?.firstName ?? 'the seller'), url: `${webBase()}/p/${l.handle}/${l.slug}?c=code` };
+    },
+    // Svc-9: deals from voice notes. The note is fetched from the provider, heard by Voxtral and read by Haiku.
+    voice: process.env.WHATSAPP_VOICE_DEALS_ENABLED === 'true' ? {
+      fetchAudio: audio => fetchWhatsAppAudio(audio),
+      hear: (bytes, mime, userId) => hearVoiceNote(bytes, mime, userId),
+    } : undefined,
+    // A deal made in chat is sent to the customer: in the app if they have Cleer, else a WhatsApp template or a text.
+    invite: async (userId, deal, phone, item) => inviteToDeal({
+      hasAccount: async p => !!(await client.models.User.userByPhone({ phoneNumber: p })).data?.some(discoverableByPhone),
+      // Only a real SMS route counts: without OTP_DELIVERY=aws the provider may be the log-only mock, and the seller
+      // must never be told a text went out when it didn't.
+      sendSms: (p, text) => process.env.OTP_DELIVERY === 'aws' ? sendCodeSms(p, text) : Promise.reject(new Error('SMS_NOT_READY')),
+      limit: withinRateLimit,
+      template: inviteTemplate(),
+    }, { senderId: userId, phone, item, link: `${webBase()}/a/${deal.shortCode}`,
+      // The "New deal" card with the deal's amount, for the invite template with a picture header.
+      card: cardUrl({ stage: 'received', amount: deal.amount }, cardBase(), cardKey()) || undefined,
+      seller: String((await client.models.User.get({ id: userId })).data?.firstName ?? '') }),
+    // A problem reported in chat pauses automatic release, read fresh so a deal that moved on since isn't touched.
+    hold: async (userId, deal) => {
+      const a = (await client.models.Agreement.get({ id: deal.id })).data;
+      if (!a || !roleOf(a, userId) || !['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status)) throw new Error('HOLD_NOT_AVAILABLE');
+      const caseId = `WHATSAPP-PROBLEM-${a.id}`;
+      const existing = await client.models.ExceptionCase.get({ id: caseId });
+      if (existing.errors?.length) throw new Error('HOLD_NOT_AVAILABLE');
+      if (!existing.data) {
+        const filed = await client.models.ExceptionCase.create({
+          id: caseId, kind: 'USER_REPORT', severity: 'HIGH', status: 'OPEN', agreementId: a.id, userId,
+          summary: 'Customer reported a problem with this deal in WhatsApp',
+          suggestedAction: 'Contact both parties and resolve the payment hold or help them open a dispute.',
+        });
+        if (filed.errors?.length && !(await client.models.ExceptionCase.get({ id: caseId })).data) throw new Error('HOLD_NOT_AVAILABLE');
+      } else if (existing.data.status === 'RESOLVED') {
+        const reopened = await client.models.ExceptionCase.update({ id: caseId, status: 'OPEN', resolution: null });
+        if (reopened.errors?.length) throw new Error('HOLD_NOT_AVAILABLE');
+      }
+      await holdRelease(client, a, 'WHATSAPP_PROBLEM', `WHATSAPP:${userId}`);
+    },
   });
 }

@@ -13,6 +13,7 @@ const newest = (a: Row, b: Row) => String(b.createdAt ?? '').localeCompare(Strin
 /** What the customer saw, in words support can repeat to them. */
 export const IDENTITY_REASONS: Record<string, string> = {
   NIN_NOT_FOUND: 'The ID number was not found. Ask them to check the 11 digits.',
+  ...{ FACE_NOT_DETECTED: 'No face was found in the selfie. A retake: this did not count against them.', MULTIPLE_FACES: 'More than one face was in the selfie. A retake: this did not count against them.' },
   BVN_NOT_FOUND: 'The BVN was not found. Ask them to check the 11 digits.',
   NIN_IN_USE: 'This NIN is already verified on another Cleer account.',
   BVN_IN_USE: 'This BVN is already verified on another Cleer account.',
@@ -25,7 +26,9 @@ export const IDENTITY_REASONS: Record<string, string> = {
   MULTIPLE_FACES: 'More than one face was in the selfie.',
   UNDERAGE: 'The ID shows the person is under 18.',
   DOB_UNVERIFIED: 'The date of birth on the ID could not be read.',
-  IDENTITY_LINK_REQUIRED: 'The BVN is not linked to a NIN. Ask them to verify with their NIN.',
+  IDENTITY_LINK_REQUIRED: 'Old rule: a BVN check passed but was refused because it carried no NIN. This did not count against them.',
+  FACE_CHECK_UNAVAILABLE: 'The ID was found, but the automatic selfie comparison failed. A reviewer compares the selfie with the ID photo.',
+  POSSIBLE_DUPLICATE: 'The same name and date of birth is verified on another account. A reviewer decides.',
   REJECTED_BY_REVIEW: 'A reviewer rejected the check.',
   RESET_BY_OPS: 'Staff cleared this verification.',
   REVOKED_BY_REVIEW: 'Staff revoked this verification.',
@@ -69,7 +72,7 @@ export function describeIdentity(rows: Row[], lock: IdentityLockRow & { unlocked
   const summary = verified ? `Verified (${tier === 'BUSINESS' ? 'business' : profile?.idType ?? 'NIN'}).`
     : decision.action === 'LOCKED' ? 'Locked after 5 failed attempts in 7 days. They cannot try again until someone unlocks it.'
     : inReview ? 'An attempt is waiting for a reviewer in ID & CAC. Approve or reject it there.'
-    : decision.action === 'REVIEW' ? 'They used all 3 attempts in the last 24 hours. The next try goes to review.'
+    : decision.action === 'REVIEW' ? 'They used all 3 attempts in the last 24 hours. Check the attempts below; if the ID service was at fault, allow another try.'
     : decision.action === 'LOCK' ? 'Their next failed try will lock verification (5 failures in 7 days).'
     : attempts.length ? `Not verified. ${decision.attemptsLeft} attempt${decision.attemptsLeft === 1 ? '' : 's'} left today.` : 'Not started.';
   return { tier, verified, summary, locked: isLocked(lock), lockedAt: lock?.lockedAt ?? null, unlockedAt: lock?.unlockedAt ?? null,

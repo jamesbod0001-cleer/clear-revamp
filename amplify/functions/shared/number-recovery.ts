@@ -1,0 +1,222 @@
+import {
+  AdminDisableUserCommand, AdminGetUserCommand, AdminSetUserPasswordCommand, AdminUpdateUserAttributesCommand, AdminUserGlobalSignOutCommand,
+  ConfirmSignUpCommand, ListUsersCommand,
+} from '@aws-sdk/client-cognito-identity-provider';
+import { fail } from './auth.utils';
+import { createActivityRecord } from './activity.utils';
+import { canonicalPhone, contactClaimId } from './contact-claims';
+import { identityOwner, isOwnDuplicate, maskPhone } from './identity-verification-flow';
+import { listAll } from './list-all';
+
+/**
+ * Phone numbers change hands, and people lose theirs.
+ *
+ * Networks give a number that has gone quiet to a new person. On Cleer that number may still be the sign-in of its
+ * last owner's account, with their deals and money behind it. The new person must be able to use Cleer, must never
+ * get into that account, and its real owner must be able to get it back. Two moves do this:
+ *
+ * Start fresh (the new holder of a number). They prove they hold the number with the code texted to it, and that
+ * moves the sign-in to their new account (Cognito's own alias move). The old account keeps everything else. Its
+ * place on the number in Cleer's records passes on only once the new person has verified their own ID.
+ *
+ * Recover (the owner of an account whose number they no longer have). They sign up on the number they have now and
+ * verify their ID. A selfie that clearly matches the ID the old account was verified with shows they own it, so the
+ * old account moves onto their number and the empty new one is closed. They then set a new password with a code
+ * texted to that number.
+ *
+ * Off unless NUMBER_RECOVERY_ENABLED is 'true', so it can be rehearsed on the testing deploy before production.
+ */
+export const numberRecoveryEnabled = (source: Record<string, string | undefined> = process.env) => source.NUMBER_RECOVERY_ENABLED === 'true';
+
+type Cognito = { send(command: any): Promise<any> };
+const pool = () => process.env.USER_POOL_ID!;
+const attribute = (user: any, name: string): string | undefined =>
+  (user?.UserAttributes ?? user?.Attributes ?? []).find((a: any) => a.Name === name)?.Value;
+const isVerified = (user: any) => user?.kycTier === 'NIN' || user?.kycTier === 'BUSINESS';
+const restricted = (user: any) => ['FROZEN', 'CLOSED'].includes(user?.accountStatus);
+
+async function row(client: any, model: string, id: string) {
+  const r = await client.models[model].get({ id });
+  if (r.errors?.length) throw new Error(`${model} lookup failed`);
+  return r.data;
+}
+
+/**
+ * Confirms a sign-up on a number that another account signs in with. Cognito checks the code texted to the number
+ * and, because the caller holds it, moves the sign-in to the new account. Public, like Cognito's own confirm call.
+ * Only the hidden sign-up name is accepted, never a phone number or email, so it can confirm nothing but a pending
+ * sign-up the caller started.
+ */
+export async function confirmFreshStart(input: { username?: unknown; code?: unknown }, cognito: Cognito,
+  source: Record<string, string | undefined> = process.env) {
+  if (!numberRecoveryEnabled(source)) fail('NOT_AVAILABLE', 'This number is already on a Cleer account. Log in to that account instead.');
+  const username = String(input?.username ?? ''), code = String(input?.code ?? '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(username)) fail('INVALID_REQUEST', 'Start again from the sign-up page.');
+  if (!/^\d{6}$/.test(code)) fail('CODE_MISMATCH', 'Enter the 6-digit code we sent you.');
+  const clientId = source.USER_POOL_CLIENT_ID ?? source.EMAIL_SIGNUP_CLIENT_ID;
+  if (!clientId) throw new Error('Sign-in configuration is unavailable');
+  try {
+    await cognito.send(new ConfirmSignUpCommand({ ClientId: clientId, Username: username, ConfirmationCode: code, ForceAliasCreation: true }));
+  } catch (e: any) {
+    if (e?.name === 'CodeMismatchException') fail('CODE_MISMATCH', 'That code is not right. Check it and try again.');
+    if (e?.name === 'ExpiredCodeException') fail('CODE_EXPIRED', 'That code has expired. Ask for a new one.');
+    if (['TooManyFailedAttemptsException', 'TooManyRequestsException', 'LimitExceededException'].includes(e?.name)) {
+      fail('AUTH_RATE_LIMITED', 'Too many tries. Wait a few minutes, then try again.');
+    }
+    fail('FRESH_START_FAILED', 'We couldn’t confirm this number. Ask for a new code and try again.');
+  }
+  return { ok: true };
+}
+
+/** The account that signs in with this phone number now: Cognito resolves the number to whoever holds it. */
+export async function numberHolder(cognito: Cognito, phone: string): Promise<string | null> {
+  try {
+    const user = await cognito.send(new AdminGetUserCommand({ UserPoolId: pool(), Username: phone }));
+    return attribute(user, 'sub') ?? null;
+  } catch (e: any) {
+    if (e?.name === 'UserNotFoundException') return null;
+    throw e;
+  }
+}
+
+/**
+ * For a new profile whose number another live account holds in Cleer's records: true when Cognito now signs that
+ * number in to the caller, so it has changed hands. The profile is then created without taking the number over;
+ * see settleNumberMove for when it does.
+ */
+export async function numberMovedTo(sub: string, phone: unknown, cognito: Cognito, source: Record<string, string | undefined> = process.env) {
+  const number = canonicalPhone(phone);
+  if (!numberRecoveryEnabled(source) || !number) return false;
+  try { return await numberHolder(cognito, number) === sub; } catch { return false; }
+}
+
+/**
+ * Once the new holder of a number has verified their own ID, the number passes to their account in Cleer's records
+ * and the old account stops using it: no texts go to it and nobody finds that account by it. The old account keeps
+ * its deals, money and verified identity, and its owner can recover it with their ID.
+ */
+export async function settleNumberMove(client: any, sub: string, cognito: Cognito, source: Record<string, string | undefined> = process.env) {
+  if (!numberRecoveryEnabled(source)) return null;
+  const user = await row(client, 'User', sub);
+  const number = canonicalPhone(user?.phoneNumber);
+  if (!user || !isVerified(user) || user.isPhoneVerified !== true || !number) return null;
+  const id = contactClaimId('PHONE', number)!;
+  const claim = await row(client, 'IdentityClaim', id);
+  if (!claim || claim.userId === sub) return null;
+  const old = await row(client, 'User', claim.userId);
+  // Cognito must agree the number signs in to this account now; otherwise nothing has changed hands.
+  if (old && old.accountStatus !== 'CLOSED' && await numberHolder(cognito, number) !== sub) return null;
+  const now = new Date().toISOString();
+  const moved = await client.models.IdentityClaim.update({ id, userId: sub, createdAt: now });
+  if (moved.errors?.length || !moved.data) throw new Error('NUMBER_MOVE_FAILED');
+  if (!old || old.accountStatus === 'CLOSED') return { movedFrom: null };
+  await client.models.User.update({ id: old.id, isPhoneVerified: false });
+  await createActivityRecord(client, old.id, 'AGREEMENT', 'Your phone number has a new owner',
+    `This account no longer uses ${maskPhone(number)}, because that number now belongs to someone else. Your deals and money are untouched. To get back in, sign up with the number you use now and verify your ID.`, old.id);
+  await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'LOW', status: 'OPEN', userId: old.id, createdAt: now,
+    summary: 'This account was moved off its phone number: the number’s new holder verified their own ID on a new account.',
+    suggestedAction: 'No action unless the customer reports it. They recover the account by verifying their ID on their new number.' });
+  return { movedFrom: old.id as string };
+}
+
+type RecoveryDeps = { cognito: Cognito; password?: unknown; now?: () => number; recordRecovery?: (sub: string) => Promise<unknown> };
+const DAY = 86_400_000;
+
+/**
+ * Moves the caller's own older account onto the number they have now. The caller is signed in on a new, empty
+ * account on that number and has just been shown, by a selfie that clearly matched the ID, to be the holder of the
+ * ID the older account is verified with. The empty account is closed; the older one signs in with this number from
+ * now on. Nothing is merged, because the new account must be empty.
+ *
+ * The caller chooses the older account's new password in the same step. A reset code would go to whatever contact
+ * that account last confirmed, which may be an email they have lost too, or a number in a country Cleer cannot
+ * text yet; they have just proven who they are and which number they hold, so no code is asked for.
+ */
+export async function recoverAccount(client: any, sub: string, deps: RecoveryDeps, source: Record<string, string | undefined> = process.env) {
+  const needsSupport: () => never = () => fail('RECOVERY_NEEDS_SUPPORT', 'We can’t do this here. Contact Cleer Support and we’ll help you get your account back.');
+  if (!numberRecoveryEnabled(source)) needsSupport();
+  const me = await row(client, 'User', sub);
+  if (!me) fail('USER_NOT_FOUND');
+  // The account being given up must be an empty shell: no identity, no money, nothing to merge or lose.
+  if (isVerified(me) || restricted(me)) needsSupport();
+  if ((me.lifetimeVolume ?? 0) > 0 || (me.reservedVolume ?? 0) > 0 || (me.referralBalance ?? 0) > 0) needsSupport();
+  const number = canonicalPhone(me.phoneNumber);
+  if (!number || me.isPhoneVerified !== true) fail('RECOVERY_PROOF_REQUIRED', 'Confirm your phone number first.');
+
+  const now = (deps.now ?? Date.now)();
+  const attempts = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByUser(
+    { userId: sub, createdAt: { ge: new Date(now - DAY).toISOString() } }, { nextToken }));
+  const proof = attempts.filter(a => a.userId === sub && Date.parse(a.createdAt) >= now - DAY)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+  // The latest check, made today, must be the one that showed them to be the ID's holder.
+  if (!proof || !isOwnDuplicate(proof)) fail('RECOVERY_PROOF_REQUIRED', 'Verify your ID and selfie first.');
+  const ownerId = await identityOwner(client, sub, [proof.canonicalHash, proof.ninHash]);
+  const owner = ownerId ? await row(client, 'User', ownerId) : null;
+  if (!owner || restricted(owner) || !isVerified(owner)) needsSupport();
+
+  // The caller must be the one who signs in with this number, and no third account may hold it.
+  if (await numberHolder(deps.cognito, number) !== sub) fail('RECOVERY_PROOF_REQUIRED', 'Confirm your phone number first.');
+  const claimId = contactClaimId('PHONE', number)!;
+  const claim = await row(client, 'IdentityClaim', claimId);
+  if (claim && claim.userId !== sub && claim.userId !== owner.id) {
+    const third = await row(client, 'User', claim.userId);
+    if (third && third.accountStatus !== 'CLOSED') needsSupport();
+  }
+
+  const username = async (id: string) => {
+    const found = await deps.cognito.send(new ListUsersCommand({ UserPoolId: pool(), Filter: `sub = "${id}"`, Limit: 1 }));
+    return found.Users?.[0]?.Username as string | undefined;
+  };
+  const [mine, theirs] = [await username(sub), await username(owner.id)];
+  if (!mine || !theirs) needsSupport();
+  const password = deps.password;
+  if (typeof password !== 'string' || password.length < 8 || password.length > 256) fail('INVALID_PASSWORD', 'Choose a password of at least 8 characters.');
+  const setPassword = (name: string) => deps.cognito.send(new AdminSetUserPasswordCommand({ UserPoolId: pool(), Username: name, Password: password, Permanent: true }));
+  // Tried on the empty account first: a password the rules refuse is found out before anything has moved.
+  try { await setPassword(mine!); } catch (e: any) {
+    if (e?.name === 'InvalidPasswordException') fail('INVALID_PASSWORD', 'That password does not meet the rules. Choose another.');
+    fail('RECOVERY_FAILED', 'We couldn’t move your account. Nothing changed. Try again, or contact Cleer Support.');
+  }
+  const setVerified = (name: string, verified: boolean) => deps.cognito.send(new AdminUpdateUserAttributesCommand({
+    UserPoolId: pool(), Username: name, UserAttributes: [{ Name: 'phone_number_verified', Value: String(verified) }] }));
+  // Give the number up on the empty account, then put it on the older one. If that fails, take it back: nothing changed.
+  await setVerified(mine!, false);
+  try {
+    await deps.cognito.send(new AdminUpdateUserAttributesCommand({ UserPoolId: pool(), Username: theirs!,
+      UserAttributes: [{ Name: 'phone_number', Value: number }, { Name: 'phone_number_verified', Value: 'true' }] }));
+  } catch {
+    await setVerified(mine!, true).catch(() => undefined);
+    fail('RECOVERY_FAILED', 'We couldn’t move your account. Nothing changed. Try again, or contact Cleer Support.');
+  }
+  // From here the sign-in has moved. What follows tidies up and must not undo it.
+  // If the password cannot be set now, the account is still theirs: the app sends them to reset it with a code.
+  const passwordSet = await setPassword(theirs!).then(() => true, (e: any) => { console.warn('RECOVERY_PASSWORD_NOT_SET', e?.name); return false; });
+  const stamp = new Date(now).toISOString();
+  const previous = canonicalPhone(owner.phoneNumber);
+  if (previous && previous !== number) {
+    const oldClaimId = contactClaimId('PHONE', previous)!;
+    const oldClaim = await row(client, 'IdentityClaim', oldClaimId);
+    if (oldClaim?.userId === owner.id) await client.models.IdentityClaim.delete({ id: oldClaimId });
+  }
+  const taken = claim
+    ? await client.models.IdentityClaim.update({ id: claimId, userId: owner.id, createdAt: stamp })
+    : await client.models.IdentityClaim.create({ id: claimId, userId: owner.id, createdAt: stamp });
+  if (taken.errors?.length) console.warn('RECOVERY_CLAIM_NOT_SAVED', { owner: owner.id });
+  await client.models.User.update({ id: owner.id, phoneNumber: number, isPhoneVerified: true });
+  await client.models.User.update({ id: sub, accountStatus: 'CLOSED', isPhoneVerified: false });
+  // Anyone still signed in to the older account on a lost phone is signed out, and the empty account cannot be used.
+  for (const command of [
+    new AdminUserGlobalSignOutCommand({ UserPoolId: pool(), Username: theirs! }),
+    new AdminUserGlobalSignOutCommand({ UserPoolId: pool(), Username: mine! }),
+    new AdminDisableUserCommand({ UserPoolId: pool(), Username: mine! }),
+  ]) await deps.cognito.send(command).catch((e: any) => console.warn('RECOVERY_SIGN_OUT_FAILED', e?.name));
+  // The same wait as after a forgotten password: money released today is sent tomorrow, so a wrongly recovered
+  // account can be reported before anything leaves it.
+  await deps.recordRecovery?.(owner.id).catch(() => undefined);
+  await createActivityRecord(client, owner.id, 'AGREEMENT', 'Account recovered',
+    `You recovered this account with your ID. It now signs in with ${maskPhone(number)}. Money you release today is sent tomorrow.`, owner.id);
+  await client.models.ExceptionCase.create({ kind: 'OTHER', severity: 'LOW', status: 'OPEN', userId: owner.id, createdAt: stamp,
+    summary: 'Account recovered by ID onto a new phone number. The empty account opened on that number was closed.',
+    suggestedAction: 'No action unless the customer reports it was not them. If so, freeze the account and review the ID check.' });
+  return { ok: true, phone: number, maskedPhone: maskPhone(number), passwordSet };
+}

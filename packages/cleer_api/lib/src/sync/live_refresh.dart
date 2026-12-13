@@ -3,16 +3,30 @@ import 'package:flutter/widgets.dart';
 
 /// Coalesces events, serializes reads, and reconciles missed events without overlapping requests.
 class LiveRefreshController {
-  LiveRefreshController({required this.refresh, this.interval = const Duration(seconds: 5), this.debounce = const Duration(milliseconds: 1000), this.onError});
+  LiveRefreshController({required this.refresh, this.interval = const Duration(seconds: 5), this.debounce = const Duration(milliseconds: 1000), this.onError, this.isLive, this.liveInterval, DateTime Function()? now}) : _now = now ?? DateTime.now;
   final Future<void> Function() refresh;
   final Duration interval;
   /// One action (e.g. creating an agreement) writes several records; waiting lets the burst cause one re-read.
   final Duration debounce;
   final void Function(Object, StackTrace)? onError;
+  /// Whether live change events are arriving (the connection is up). While they are, the timer is not needed to catch
+  /// changes, so it only re-reads once every [liveInterval] as a last safety net. Polling on a timer while connected
+  /// downloaded the same lists again and again, which costs customers mobile data for nothing.
+  final bool Function()? isLive;
+  final Duration? liveInterval;
+  final DateTime Function() _now;
+  DateTime? _lastRead;
   Timer? _timer, _debounce;
   Future<void>? _flight;
   bool _active = true, _disposed = false, _again = false;
-  void start() { if (!_disposed && _active) _timer ??= Timer.periodic(interval, (_) { if (_flight == null) request(); }); }
+  /// Whether the timer should re-read now: always when live updates are down; when they are up, only if nothing has
+  /// been read for [liveInterval].
+  bool get tickDue {
+    final quiet = liveInterval, last = _lastRead;
+    if (quiet == null || last == null || !(isLive?.call() ?? false)) return true;
+    return !_now().isBefore(last.add(quiet));
+  }
+  void start() { if (!_disposed && _active) _timer ??= Timer.periodic(interval, (_) { if (_flight == null && tickDue) request(); }); }
   void notify() {
     if (_disposed || !_active || _debounce != null) return;
     _debounce = Timer(debounce, () { _debounce = null; request(); });
@@ -25,6 +39,7 @@ class LiveRefreshController {
   Future<void> _drain() async {
     while (_again && _active && !_disposed) {
       _again = false;
+      _lastRead = _now();
       try { await refresh(); } catch (e, st) { onError?.call(e, st); }
     }
   }

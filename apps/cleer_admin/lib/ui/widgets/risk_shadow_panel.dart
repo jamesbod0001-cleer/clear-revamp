@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer_admin/l10n/tr.dart';
 
 /// Plain words for the codes on this panel.
 const _bandWords = {'HIGH': 'Look first', 'MEDIUM': 'Look soon', 'LOW': 'Can wait'};
@@ -54,7 +55,7 @@ class RiskShadowPanel extends StatelessWidget {
                             ),
                           ),
                         ),
-                        child: const Text('Record what happened'),
+                        child: Text(tr.recordWhatHappened),
                       ),
                     ),
                   ]),
@@ -102,9 +103,9 @@ class RiskOutcomeReview extends HookConsumerWidget {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Record what happened',
+                      tr.recordWhatHappened,
                       style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kitInk),
                     ),
                   ),
@@ -115,8 +116,8 @@ class RiskOutcomeReview extends HookConsumerWidget {
                   ),
                 ],
               ),
-              const Text(
-                'After a warning is closed, say whether it turned out to be fraud. A second reviewer then checks your answer. This is used later to improve the rules. It never blocks an account or moves money.',
+              Text(
+                tr.afterAWarningIsClosedSay,
                 style: TextStyle(fontSize: 13, color: kitMuted, height: 1.35),
               ),
               const SizedBox(height: 12),
@@ -148,7 +149,7 @@ class RiskOutcomeReview extends HookConsumerWidget {
                       onPressed: () => context.go(
                         '/transactions/${value['sourceCase']['agreementId']}',
                       ),
-                      child: const Text('Open the deal'),
+                      child: Text(tr.openTheDeal),
                     ),
                   ),
               ],
@@ -211,9 +212,9 @@ class RiskOutcomeReview extends HookConsumerWidget {
               ],
               const KitSub('Record an answer'),
               if (label != null && session?.can('risk.manage') == true && label['reviewedById'] != session?.id)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 10),
-                  child: Text('To agree or disagree with the answer above, write your reason in the explanation box, then press the button above. To replace it, fill in everything and press “Save answer”.', style: TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35)),
+                  child: Text(tr.toAgreeOrDisagreeWithThe, style: TextStyle(fontSize: 12.5, color: kitMuted, height: 1.35)),
                 ),
               DropdownButtonFormField<String>(
                 initialValue: outcome.value,
@@ -226,15 +227,15 @@ class RiskOutcomeReview extends HookConsumerWidget {
                 items: [
                   DropdownMenuItem(
                     value: 'INCONCLUSIVE',
-                    child: Text('Could not tell'),
+                    child: Text(tr.couldNotTell),
                   ),
                   DropdownMenuItem(
                     value: 'LEGITIMATE',
-                    child: Text('Not fraud'),
+                    child: Text(tr.notFraud),
                   ),
                   DropdownMenuItem(
                     value: 'CONFIRMED_FRAUD',
-                    child: Text('Confirmed fraud'),
+                    child: Text(tr.riskConfirmedFraud),
                   ),
                 ],
                 onChanged: busy.value
@@ -293,7 +294,7 @@ class RiskOutcomeReview extends HookConsumerWidget {
                           if (context.mounted) busy.value = false;
                         }
                       },
-                child: const Text('Save answer'),
+                child: Text(tr.saveAnswer),
               ),
             ],
           );

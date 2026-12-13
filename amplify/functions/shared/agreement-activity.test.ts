@@ -57,6 +57,10 @@ test('release messages follow the stored release time and who released', () => {
 test('milestone release messages: buyer approval has the cool-off, auto-release is not repeated', () => {
   const deal = { senderId: 'buyer', recipientId: 'seller' };
   assert.match(milestoneReleaseNotices({ ...deal, lastUpdatedBy: 'buyer' }, 'Design')!.buyer.text, /^You approved payment for Design\. Funds will be released in about 2 hours\.$/);
+  // Released soon after a password reset: the message gives the real wait, not the usual two hours.
+  const t0 = Date.parse('2026-12-08T10:00:00Z');
+  assert.match(milestoneReleaseNotices({ ...deal, lastUpdatedBy: 'buyer', releaseEligibleAt: new Date(t0 + 23 * 3_600_000).toISOString() }, 'Design', t0)!.seller.text, /Funds will be released in about 23 hours\.$/);
+  assert.match(milestoneReleaseNotices({ ...deal, lastUpdatedBy: 'buyer', releaseEligibleAt: new Date(t0 + 2 * 3_600_000).toISOString() }, 'Design', t0)!.seller.text, /about 2 hours\.$/);
   assert.equal(milestoneReleaseNotices({ ...deal, lastUpdatedBy: 'AUTO_RELEASE' }, 'Design'), null);
   assert.doesNotMatch(milestoneReleaseNotices({ ...deal, lastUpdatedBy: 'admin-1' }, 'Design')!.seller.text, /hour|approved/);
 });
@@ -85,4 +89,21 @@ test('a push only opens an agreement when the activity points at one', () => {
   assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: 'storefront:ada-shoes' }), '/s/ada-shoes');
   assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: 'retainer:adashoes/monthly-care' }), '/p/adashoes/monthly-care');
   assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: 'something:else' }), '/home/activity/a1');
+  // Each alert opens the screen where it is acted on.
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: agreement, type: 'DELIVERY' }), `/agreements/details/${agreement}/delivery`);
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: agreement, type: 'DISPUTE' }), `/agreements/details/${agreement}/dispute`);
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', entityId: 'trust:score' }), '/profile/trust_score');
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', heading: 'That account isn’t in your name' }), '/profile/payout_destination');
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', heading: 'NIN check not approved' }), '/profile/verify_id');
+  assert.equal(activityPushRoute({ id: 'a1', userId: 'user-000001', heading: 'We couldn’t verify your ID' }), '/profile/verify_id');
+});
+
+test('an automatic release tells the buyer they can still report a problem, and the seller when they are paid', () => {
+  const deal = { senderId: 'buyer', recipientId: 'seller', category: 'services' };
+  const n = Date.now();
+  const auto = releaseNotices({ ...deal, lastUpdatedBy: 'AUTO_RELEASE', releaseEligibleAt: new Date(n + 2 * 3_600_000).toISOString() }, { status: 'READY_FOR_RELEASE' }, n)!;
+  assert.equal(auto.buyer.text, 'Your check time ended, so the payment is being released to the seller. You can still report a problem for about 2 hours.');
+  assert.match(auto.seller.text, /in about 2 hours, once their time to report a problem has passed/);
+  // A delivered item: auto-release writes both messages itself, with the reason.
+  assert.equal(releaseNotices({ ...deal, activeShipmentId: 'sh1', lastUpdatedBy: 'AUTO_RELEASE', releaseEligibleAt: new Date(n + 2 * 3_600_000).toISOString() }, null, n), null);
 });

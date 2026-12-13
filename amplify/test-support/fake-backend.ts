@@ -74,6 +74,17 @@ export class FakeDb {
   client() {
     const db = this;
     return {
+      identityCommit: async (claims: string[], row: Row, fromReview: boolean) => {
+        const evidence = db.table('IdentityVerification').get(row.id);
+        if (fromReview ? evidence?.status !== 'MANUAL_REVIEW' || evidence?.userId !== row.userId : !!evidence) return false;
+        if (claims.some(id => {
+          const existing = db.table('IdentityClaim').get(id);
+          return existing && existing.userId !== row.userId;
+        })) return false;
+        for (const id of claims) db.seed('IdentityClaim', { id, userId: row.userId });
+        db.seed('IdentityVerification', { ...evidence, ...row, status: 'VERIFIED' });
+        return true;
+      },
       outflowStore: {
         snapshot: async (id: string) => ({ agreement: { ...db.table('Agreement').get(id) }, payouts: db.rows('Payout').filter(r => r.agreementId === id).map(r => ({ ...r })), refunds: db.rows('Refund').filter(r => r.agreementId === id).map(r => ({ ...r })) }),
         commit: async (model: string, record: Row, snapshot: any) => {
@@ -122,8 +133,10 @@ export class FakeDb {
       volumeStore: {
         getUser: async (id: string) => structuredClone(db.table('User').get(id) ?? null),
         getLedger: async (id: string) => structuredClone(db.table('VolumeLedger').get(id) ?? null),
-        commit: async (changes: any[]) => {
+        commit: async (changes: any[], payCode?: any) => {
           if (changes.some(c => JSON.stringify(db.table('User').get(c.user.id)) !== JSON.stringify(c.user) || JSON.stringify(db.table('VolumeLedger').get(c.nextLedger.id) ?? null) !== JSON.stringify(c.ledger))) return false;
+          if (payCode && JSON.stringify(db.table('VolumeLedger').get(payCode.next.id) ?? null) !== JSON.stringify(payCode.prior)) return false;
+          if (payCode) db.seed('VolumeLedger', payCode.next);
           for (const c of changes) { db.seed('User', c.nextUser); db.seed('VolumeLedger', c.nextLedger); }
           return true;
         },

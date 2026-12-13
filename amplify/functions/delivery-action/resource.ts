@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne, courierKeyMode } from '../shared/business-env';
 
 /**
  * A function's settings may total 4 KB at most, and this one sits close to that: a deploy over the limit fails.
@@ -15,11 +15,14 @@ export const deliveryAction = defineFunction({
   timeoutSeconds: 25,
   resourceGroupName: 'data',
   environment: {
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
     ...only('SHIPBUBBLE_CONTACT_DOMAIN', process.env.SHIPBUBBLE_CONTACT_DOMAIN, 'cleerpayments.com'),
     ...only('SHIPBUBBLE_BASE_URL', process.env.SHIPBUBBLE_BASE_URL, 'https://api.shipbubble.com'),
     SHIPBUBBLE_API_KEY: secret('SHIPBUBBLE_API_KEY'),
+    // Stored only on production ('live'); without it the code treats the key as a test key.
+    ...only('SHIPBUBBLE_KEY_MODE', courierKeyMode(), 'sandbox'),
     ...only('SHIPBUBBLE_CATEGORY_ID', process.env.SHIPBUBBLE_CATEGORY_ID, '0'),
     ...only('SHIPBUBBLE_SERVICE_CODES', process.env.SHIPBUBBLE_SERVICE_CODES),
     ...only('CLEER_SUPPORT_PHONE', process.env.CLEER_SUPPORT_PHONE),
@@ -48,7 +51,7 @@ export const deliveryAction = defineFunction({
     MESSAGING_API_KEY: secret('MESSAGING_API_KEY'),
     ...only('MESSAGING_USERNAME', process.env.MESSAGING_USERNAME),
     ...only('MESSAGING_VOICE_NUMBER', process.env.MESSAGING_VOICE_NUMBER),
-    ...only('USSD_CODE', process.env.USSD_CODE, '*347*2536#'),
+    ...only('USSD_CODE', process.env.USSD_CODE),
     ...only('MESSAGING_SENDER_ID', process.env.MESSAGING_SENDER_ID, 'Cleer'),
     MESSAGING_INBOUND_SECRET: secret('MESSAGING_INBOUND_SECRET'),
   },

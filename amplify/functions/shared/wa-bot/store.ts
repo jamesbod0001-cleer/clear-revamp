@@ -24,7 +24,8 @@ export const PIN_CODE_TRIES = 5;
 export type PinAction = 'release';
 export type PinToken = { number: string; userId: string; action: PinAction; dealId: string; tries: number };
 
-export type WaSession = { step: string; draft?: Record<string, any>; options?: string[]; dealIds?: string[] };
+/** `dealId`: the deal the last message was about, so a typed PROBLEM reaches the right deal. */
+export type WaSession = { step: string; draft?: Record<string, any>; options?: string[]; dealIds?: string[]; dealId?: string };
 export type WaLink = { userId: string; linkedAt: string };
 
 export class WaStore {
@@ -167,7 +168,7 @@ export class WaStore {
 
   async session(number: string): Promise<WaSession | null> {
     const row = await this.get(`WASESSION#${number}`);
-    return row && row.expiresAt > this.now() ? { step: row.step, draft: row.draft, options: row.options, dealIds: row.dealIds } : null;
+    return row && row.expiresAt > this.now() ? { step: row.step, draft: row.draft, options: row.options, dealIds: row.dealIds, dealId: row.dealId } : null;
   }
   async saveSession(number: string, s: WaSession) {
     await this.db.send(new PutCommand({ TableName: this.name(), Item: { id: `WASESSION#${number}`, ...s, expiresAt: this.now() + SESSION_TTL_SEC } }));

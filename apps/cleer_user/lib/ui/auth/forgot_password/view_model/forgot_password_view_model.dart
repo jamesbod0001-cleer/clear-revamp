@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'package:cleer/domain/services/sign_in_memory.dart';
 import 'package:cleer/ui/auth/login/utils/login_identifier.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -38,7 +39,11 @@ class ForgotPasswordViewModel extends _$ForgotPasswordViewModel {
     if (kIsWeb) return empty;
     try {
       final raw = await _storage.read(key: _resumeKey).timeout(_storageTimeout);
-      if (raw == null) return empty;
+      if (raw == null) {
+        // Someone who signs in with an email on this phone (many people abroad) starts on the email field.
+        final email = await ref.read(signInMemoryProvider).usesEmail().timeout(_storageTimeout);
+        return email ? empty.copyWith(isEmailMode: true) : empty;
+      }
       final draft = jsonDecode(raw) as Map<String, dynamic>;
       final expiry = DateTime.tryParse(draft['expires'] as String);
       final identifier = normalizeLoginIdentifier(

@@ -11,7 +11,7 @@ import { cleanUserText } from './product-requests';
  * Nothing is paid until the seller accepts, so no money, reservation or fee exists yet to adjust.
  */
 
-export const PROPOSAL_RULES = { minAmount: 1500, maxAmount: 1_000_000_000, answerWindowMs: RULES.cancellation.priceProposalAnswerMs, noteMax: 200 };
+export const PROPOSAL_RULES = { minAmount: RULES.minDealAmount, maxAmount: 1_000_000_000, answerWindowMs: RULES.cancellation.priceProposalAnswerMs, noteMax: 200 };
 
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
 /** ₦480,000, or ₦480,000.50 when there are kobo: how people write prices in a message. */

@@ -22,7 +22,7 @@ const client = generateClient<Schema>();
  * F4 · inbound credit to the Cleer Verify collection account (Flutterwave virtual account / Providus webhook).
  * Expected JSON (normalise your provider's payload in parseCredit):
  *   { reference|narration, amount, sender_account_name, sender_account_number, sender_bank_code, sender_bank_name, id }
- * On match (name ≥ 0.85 vs the verified legal name): PayoutDestination created, first payout held 24h, ₦50 returned
+ * On match (name ≥ 0.85 vs the verified legal name): PayoutDestination created, first payout held an hour (new-bank-hold.ts), ₦50 returned
  * less the bank transfer charge (every return from here is the credit less that charge: Cleer never pays to send it).
  * On mismatch: returned the same way, user told to use an account in their own name.
  */

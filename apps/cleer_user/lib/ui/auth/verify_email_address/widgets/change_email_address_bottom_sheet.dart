@@ -20,6 +20,7 @@ class ChangeEmailAddressBottomSheet extends HookConsumerWidget {
     required Function(String newEmail) saveChanges,
   }) => CustomBottomSheet.show<void>(
     context: context,
+    scrollable: true,
     isDismissible: true,
     child: ChangeEmailAddressBottomSheet(saveChanges: saveChanges),
   );

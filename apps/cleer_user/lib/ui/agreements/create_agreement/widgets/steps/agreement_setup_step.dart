@@ -1,4 +1,6 @@
+import 'package:cleer/ui/abroad/seller_check_screen.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_core/utils/fee_calculator.dart';
 import 'package:cleer/ui/agreements/bank_account/bank_account_deal_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
@@ -27,6 +29,7 @@ import 'package:cleer_ui/widgets/buttons/primary_button.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/add_bank_account_trigger.dart';
 import 'package:cleer/ui/profile/payout_destination/widgets/payout_destination_card.dart';
 import 'package:cleer_ui/widgets/menu_section_header.dart';
+import 'package:cleer/ui/core/widgets/contact_pick_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -178,7 +181,7 @@ class AgreementSetupStep extends HookConsumerWidget {
       return switch (type) {
         AgreementType.send =>
           ((formData?.amount.isNotEmpty ?? false) &&
-                  double.parse(formData?.amount ?? '0') >= 1500) &&
+                  (double.tryParse(formData?.amount ?? '') ?? 0) >= CleerRules.minDealAmount) &&
               ((formData?.payToBank ?? false)
                   ? (formData?.recipientAccountNumber.length == 10) &&
                       (formData?.recipientBank != null) &&
@@ -191,7 +194,7 @@ class AgreementSetupStep extends HookConsumerWidget {
                   : true),
         AgreementType.request =>
           ((formData?.amount.isNotEmpty ?? false) &&
-                  double.parse(formData?.amount ?? '0') >= 1500) &&
+                  (double.tryParse(formData?.amount ?? '') ?? 0) >= CleerRules.minDealAmount) &&
               (formData?.payoutDestination != null) &&
               (formData?.disbursementType != null) &&
               (formData?.category != null) &&
@@ -533,6 +536,7 @@ class AgreementSetupStep extends HookConsumerWidget {
   ) =>
       CustomBottomSheet.show(
         context: context,
+        scrollable: true,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -952,12 +956,24 @@ class _PhoneRecipient extends HookConsumerWidget {
       TextField(
         controller: phone,
         keyboardType: TextInputType.phone,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)],
+        inputFormatters: const [NigerianPhoneInputFormatter()],
         decoration: InputDecoration(
           prefix: null,
           prefixIcon: Padding(padding: const EdgeInsets.fromLTRB(14, 14, 8, 14), child: Text('+234', style: context.typo.bodyLarge)),
           prefixIconConstraints: const BoxConstraints(),
           hintText: tr.phoneNumberLabel,
+          // Pick the person from the phone's contacts instead of typing their number.
+          suffixIcon: ContactPickButton(
+            onPicked: (contact) {
+              final picked = numberFromContact(contact);
+              if (picked.e164 == null) {
+                error.value = picked.problem;
+                return;
+              }
+              phone.text = picked.e164!.substring(4);
+            },
+            onProblem: (message) => error.value = message,
+          ),
         ),
       ),
       if (error.value != null) ...[
@@ -988,6 +1004,13 @@ class _PhoneRecipient extends HookConsumerWidget {
                 ),
               ]),
             ),
+            // The full seller check: ID, business, where payouts go, deals, stars and disputes lost.
+            if (r['found'] == true)
+              TextButton(
+                key: const ValueKey('check-seller'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SellerCheckScreen(record: r))),
+                child: Text(tr.xtraSellerCheckOpen),
+              ),
           ]),
         ),
       ],
@@ -1015,7 +1038,7 @@ class _PrefillNote extends StatelessWidget {
             TextSpan(text: item, style: const TextStyle(fontWeight: FontWeight.w700)),
           ])),
           const Gap(4),
-          const Text('Agreed a price with the shop? Enter it below. Not sure? Call them first.',
+          Text(tr.agreedAPriceWithTheShop,
               style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey700)),
           if (phone != null) ...[
             const Gap(8),
@@ -1027,10 +1050,10 @@ class _PrefillNote extends StatelessWidget {
                   // Desktop browsers and some devices cannot place calls.
                 }
                 await Clipboard.setData(ClipboardData(text: phone!));
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Number copied: $phone')));
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.numberCopied('$phone'))));
               },
               icon: const PhosphorIcon(PhosphorIconsBold.phone, size: 14),
-              label: const Text('Call the shop'),
+              label: Text(tr.callTheShop),
             ),
           ],
         ]),

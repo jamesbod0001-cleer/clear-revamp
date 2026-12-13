@@ -1,6 +1,7 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/widgets/payment_breakdown_card.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
+import 'package:cleer/domain/providers/proposals/proposals_provider.dart' show feeOfferProvider;
 // import 'package:cleer/config/assets.gen.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
@@ -15,6 +16,9 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
+import 'package:cleer/ui/payment_problems/pay_help_screens.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
+import 'package:cleer/routing/routes.dart';
 
 class ChoosePaymentMethodStep extends ConsumerWidget {
   const ChoosePaymentMethodStep({super.key, required this.agreementId});
@@ -51,7 +55,19 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
         ),
         label: l10n.payForeignCard,
         description: l10n.foreignCardFee(naira(cardExtra), naira((agreement?.breakdown.buyerTotal ?? 0) + cardExtra)),
-        onTap: () => viewModel.payWithCard(foreignCard: true),
+        // The cost line by line first, with a naira transfer as the cheaper way (PayPath-Foreign).
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (ctx) => ForeignCardScreen(
+              breakdown: agreement!.breakdown,
+              extra: cardExtra,
+              onOpen: () {
+                Navigator.of(ctx).pop();
+                viewModel.payWithCard(foreignCard: true);
+              },
+              onNairaTransfer: () {
+                Navigator.of(ctx).pop();
+                viewModel.goTo(.payWithBankTransfer);
+              },
+            ))),
       ),
       _PaymentMethod(
         icon: PhosphorIcon(
@@ -70,12 +86,15 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
         onTap: () => viewModel.goTo(.payWithBankTransfer),
       ),
 
-      ///TODO: Hiding OPay for now because of its issues with refund
-      // _PaymentMethod(
-      //   icon: Assets.icons.opayLogo.svg(width: Dimens.size.s20),
-      //   label: l10n.payWithOpay,
-      //   onTap: viewModel.payWithOpay,
-      // ),
+      // OPay stays off until refunds to OPay work: the backend reports `opayEnabled` when it may be offered.
+      if (capabilities?['opayEnabled'] == true) _PaymentMethod(
+        icon: PhosphorIcon(
+          PhosphorIconsDuotone.deviceMobile,
+          color: AppColors.brandDeep,
+        ),
+        label: tr.buyPayBankApp,
+        onTap: viewModel.payWithOpay,
+      ),
     ];
 
     return PopScope(
@@ -89,7 +108,7 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
               // v7 · say it before they pay: the gateway fee isn’t refundable when the buyer cancels.
               if (state.value?.agreement != null)
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  PaymentBreakdownCard(breakdown: state.value!.agreement.breakdown),
+                  PaymentBreakdownCard(breakdown: state.value!.agreement.breakdown, freeDeal: ref.watch(feeOfferProvider(agreementId)).value),
                   // What delivery is and who pays what on top: reviewed here, before any payment starts.
                   if (deliverySummaryLine(state.value!.agreement) case final line?)
                     Padding(padding: const EdgeInsets.only(top: 8), child: Text(line, style: context.typo.bodySmall.copyWith(color: context.color.grey700, height: 1.4))),
@@ -102,7 +121,22 @@ class ChoosePaymentMethodStep extends ConsumerWidget {
                   child: _PaymentMethodTile(method: method),
                 ),
               ),
-              Gap(Dimens.spacing.sp24),
+              // For a buyer used to paying on delivery (Edge-Del-See-First).
+              if (agreement != null && agreement.category == .physicalGoods)
+                TextButton(
+                  key: const Key('see-before-paying'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (ctx) => SeeBeforePayingScreen(
+                        onPay: () => Navigator.of(ctx).pop(),
+                        onMeetInstead: agreement.chatAccepted && agreement.id != null
+                            ? () {
+                                Navigator.of(ctx).pop();
+                                AgreementChatRoute(id: agreement.id!).push(context);
+                              }
+                            : null,
+                      ))),
+                  child: Text(tr.buySeeFirstLink),
+                ),
+              Gap(Dimens.spacing.sp12),
               CancelPaymentButton(
                 onPressed: () => AgreementRejectionBottomSheet.show(
                   context,

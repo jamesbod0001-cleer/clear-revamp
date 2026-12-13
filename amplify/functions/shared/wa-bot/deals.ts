@@ -20,11 +20,11 @@ const OPEN = new Set(['AWAITING_RECIPIENT', 'AWAITING_FUNDING', 'FUNDED', 'IN_PR
 export const naira = (n: unknown) => `₦${Math.round(Number(n) || 0).toLocaleString('en-NG')}`;
 export const roleOf = (a: Row, userId: string): Role | null => a.senderId === userId ? 'buyer' : a.recipientId === userId ? 'seller' : null;
 
-/** The customer's deals, open ones first, newest first. Seller side comes from its index; buyer side is filtered. */
+/** The customer's deals, open ones first, newest first. Each side comes from its own index. */
 export async function dealsFor(client: any, userId: string, limit = 10): Promise<Row[]> {
   const [asSeller, asBuyer] = await Promise.all([
     listAll<Row>(nextToken => client.models.Agreement.agreementsBySellerAndDate({ recipientId: userId }, { sortDirection: 'DESC', limit: 100, nextToken })),
-    listAll<Row>(nextToken => client.models.Agreement.list({ filter: { senderId: { eq: userId } }, limit: 500, nextToken })),
+    listAll<Row>(nextToken => client.models.Agreement.agreementsByBuyerAndDate({ senderId: userId }, { sortDirection: 'DESC', limit: 100, nextToken })),
   ]);
   const seen = new Map<string, Row>();
   for (const a of [...asSeller, ...asBuyer]) if (a?.id && a.status !== 'DRAFT' && roleOf(a, userId)) seen.set(a.id, a);
@@ -41,11 +41,15 @@ export function nextActions(a: Row, role: Role): DealAction[] {
     case 'AWAITING_FUNDING': return role === 'buyer' ? ['pay', 'decline'] : ['remind'];
     case 'FUNDED': case 'IN_PROGRESS': return ['track', 'problem'];
     case 'READY_FOR_RELEASE': return role === 'buyer' ? ['release', 'problem'] : ['track', 'problem'];
-    case 'RELEASED': return ['receipt'];
+    // The seller's "You've been paid" alert goes out at PROCESSING_RELEASE, with a Get receipt button.
+    case 'PROCESSING_RELEASE': case 'RELEASED': return ['receipt'];
     case 'DISPUTED': return ['agent'];
     default: return [];
   }
 }
+
+/** Deals with a receipt (the app's own rule): what More → Receipts lists, and where a Get receipt tap works. */
+export const RECEIPT_STATUSES = new Set(['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'PROCESSING_RELEASE', 'RELEASED']);
 
 export const ACTION_TITLES: Record<DealAction, string> = {
   accept: 'Accept deal', decline: 'Decline', pay: 'Pay now', remind: 'Send a reminder', track: 'Track delivery',

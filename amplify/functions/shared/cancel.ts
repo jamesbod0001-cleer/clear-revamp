@@ -209,7 +209,7 @@ export async function cancelOptions(client: any, a: any, sub: string) {
     courierLive,
     canRequest: !bookingCancelReason && FUNDED_STATES.includes(a.status) && !pendingReq && !shipped && !a.releaseEligibleAt && !courierLive,
     mustDispute: FUNDED_STATES.includes(a.status) && (shipped || !!a.releaseEligibleAt),
-    canNoDelivery: FUNDED_STATES.includes(a.status) && buyer && !shipped && !courierLive && !!noDeliveryFrom && now >= noDeliveryFrom,
+    canNoDelivery: a.disbursementType !== 'MILESTONES' && FUNDED_STATES.includes(a.status) && buyer && !shipped && !courierLive && !!noDeliveryFrom && now >= noDeliveryFrom,
     noDeliveryFrom: noDeliveryFrom ? iso(noDeliveryFrom) : null,
     request: a.cancelRequestStatus ? {
       status: a.cancelRequestStatus, byMe: a.cancelRequestedById === sub, reason: a.cancelRequestReason,
@@ -231,6 +231,7 @@ export const PENDING_PAYOUT = 'PENDING';
 
 export async function cancelAction(client: any, sub: string, action: string, p: any): Promise<unknown> {
   if (action === 'acceptBuyerInvitation') return acceptBuyerInvitation(client, sub, p);
+  if (action === 'namedPayout') return namedPayout(client, sub, p);
   if (action === 'declineInvitation') return declineInvitation(client, sub, p);
   const { data: a } = await client.models.Agreement.get({ id: p.agreementId });
   if (!a || !(isParticipant(a, sub) || a.initiatorId === sub)) fail('NOT_FOUND');
@@ -313,8 +314,9 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
     }
 
     case 'cancelWithdraw': {
-      if (a.cancelRequestStatus !== 'PENDING' || a.cancelRequestedById !== sub) fail('NOT_ALLOWED');
-      await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'WITHDRAWN', lastUpdatedBy: sub });
+      if (a.cancelRequestStatus !== 'PENDING' || a.cancelRequestedById !== sub) fail('CANCEL_REQUEST_CLOSED', 'This cancel request has already been answered, so it can’t be withdrawn. Pull to refresh.');
+      const withdrawn = await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'WITHDRAWN', lastUpdatedBy: sub });
+      if (withdrawn.errors?.length) fail('WITHDRAW_FAILED', 'We couldn’t withdraw your cancel request. Try again.');
       await notify(client, otherParty(a, sub), a, 'Cancel request withdrawn', 'The agreement continues as normal.');
       return { ok: true };
     }
@@ -338,8 +340,7 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
         for (const u of [buyerOf(a), sellerOf(a)]) await notify(client, u, a, 'Cancellation agreed', 'Both of you agreed. Cleer checks cancellations over ₦50,000. Usually within 1 working day.');
         return { ok: true, status: 'REVIEW' };
       }
-      await client.models.Agreement.update({ id: a.id, cancelRequestStatus: 'APPROVED', lastUpdatedBy: sub });
-      await finalizeCancel(client, { ...a, cancelRequestStatus: 'APPROVED' }, agreedCancelReason(a), sub);
+      await finalizeCancel(client, a, agreedCancelReason(a), sub, { cancelRequestStatus: 'APPROVED' });
       await notify(client, a.cancelRequestedById, a, 'Cancellation agreed', 'The agreement is cancelled. Any refund goes back to the payment method used.');
       return { ok: true, status: 'APPROVED' };
     }
@@ -379,6 +380,31 @@ export async function cancelAction(client: any, sub: string, action: string, p: 
 
 const LOCKED_PAYOUT_MESSAGE = 'This deal pays only into the bank account the buyer named. Add that account as your payout bank, in your own name, and choose it to accept.';
 
+/**
+ * A pay-to-a-bank-account deal: what the invited seller may know about the account the buyer named, so the app asks
+ * for that account up front instead of refusing the acceptance afterwards. Enough to recognise one's own account
+ * (bank, last four digits, the name the buyer checked) and never the full number. Reads only; changes nothing.
+ */
+export async function namedPayout(client: any, sub: string, p: any) {
+  const code = String(p.shortCode ?? '');
+  if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) fail('LINK_UNAVAILABLE');
+  const found = await client.models.Agreement.listAgreementByShortCode({ shortCode: code }, {
+    selectionSet: ['id', 'status', 'initiatorId', 'initiatorRole', 'acceptedAt', 'linkRevokedAt', 'linkLocked', 'invitedPhone',
+      'payoutLocked', 'expectedRecipientName', 'recipientAccountNumber', 'recipientBankCode'],
+  });
+  if (found.errors?.length) fail('LOOKUP_FAILED');
+  const a = found.data?.[0];
+  if (!a || !a.payoutLocked || a.initiatorRole !== 'SENDER' || a.status !== 'AWAITING_RECIPIENT' || a.acceptedAt || a.linkRevokedAt || a.initiatorId === sub) return { locked: false };
+  // A deal locked to a phone number says which account only to that number's owner.
+  if (a.linkLocked && a.invitedPhone) {
+    const { data: me } = await client.models.User.get({ id: sub });
+    if (!me?.phoneNumber || me.phoneNumber !== a.invitedPhone) return { locked: true };
+  }
+  const accountNumber = String(a.recipientAccountNumber ?? ''), bankCode = String(a.recipientBankCode ?? '');
+  if (accountNumber.length < 4 || !bankCode) return { locked: false };
+  return { locked: true, bankCode, last4: accountNumber.slice(-4), accountName: a.expectedRecipientName ?? null };
+}
+
 /** Possession of a share code permits reviewing an unpaid buyer invitation, not consuming it on open. */
 export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
   const code = String(p.shortCode ?? '');
@@ -396,7 +422,7 @@ export async function acceptBuyerInvitation(client: any, sub: string, p: any) {
   }
   const a = found.data?.[0];
   if (!a || a.initiatorRole !== 'SENDER' || a.serviceKind) fail('LINK_UNAVAILABLE');
-  if (a.initiatorId === sub || buyerOf(a) === sub) fail('CANNOT_JOIN_OWN_AGREEMENT');
+  if (a.initiatorId === sub || buyerOf(a) === sub) fail('CANNOT_JOIN_OWN_AGREEMENT', 'You created this deal. Send the link to the seller to accept it.');
   if (a.linkRevokedAt || (a.linkExpiresAt && Date.parse(a.linkExpiresAt) <= Date.now())) fail('LINK_EXPIRED');
   if (a.paymentLinkId && a.recipientId !== sub) fail('LINK_UNAVAILABLE');
   const resume = !!a.acceptedAt && a.recipientId === sub;
@@ -632,7 +658,7 @@ export async function sweepCancellations(client: any) {
     // 3. Cancel request not answered in 24h → dispute (never an automatic refund)
     if (a.cancelRequestStatus === 'PENDING' && a.cancelRespondBy && now >= Date.parse(a.cancelRespondBy)) {
       try { if (!await escalateUnansweredCancel(client, a, now)) continue; } catch (error) { console.warn('CANCEL_SWEEP_SKIPPED', a.id, (error as Error)?.message); continue; }
-      for (const u of [buyerOf(a), sellerOf(a)]) await notify(client, u, a, 'Cancel request sent to Cleer', 'There was no reply in 24 hours, so Cleer will decide. Add any evidence in the dispute.', 'DISPUTE');
+      for (const u of [buyerOf(a), sellerOf(a)]) await notify(client, u, a, 'Your cancellation is being checked', 'There was no reply in 24 hours, so Cleer will decide. Nothing is released meanwhile. Add any evidence in the dispute.', 'DISPUTE');
       continue;
     }
     // 4. Delivery date + 48h passed and nothing shipped → tell the buyer once

@@ -214,6 +214,11 @@ test('courier is only offered on one-off sales of goods, and only before payment
   await assert.rejects(call('setPickup', offer, 'seller', 'g'), /TOO_LATE/);
   goodsDeal({ storefrontListingId: 'l1' });
   await assert.rejects(call('setPickup', offer, 'seller', 'g'), /USE_SHOP_PICKUP/);
+  // Going abroad: the buyer gives the address first and the seller prices DHL, UPS or FedEx to it.
+  goodsDeal({ goodsDestination: 'shippedAbroad' });
+  await assert.rejects(call('setPickup', offer, 'seller', 'g'), /ABROAD_PRICED_AFTER_ADDRESS/);
+  // Nothing was kept on the seller's account by the refused offer.
+  assert.equal((await call('myPickup', {}, 'seller', '-')).saved ?? false, false);
   goodsDeal();
   await call('setPickup', offer, 'seller', 'g');
   assert.deepEqual(await call('setPickup', { clear: true }, 'seller', 'g'), { courierOffered: false });

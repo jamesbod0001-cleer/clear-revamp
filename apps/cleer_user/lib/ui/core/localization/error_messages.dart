@@ -34,6 +34,7 @@ String getAuthErrorMessage(
     UserNotFoundException() => localizations.userNotFoundExceptionMessage,
     UnknownAuthFailure(:final code) => switch (code) {
       'AUTH_RATE_LIMITED' => localizations.authTryAgainLater,
+      'ACCOUNT_DISABLED' => localizations.authAccountDisabled,
       'AUTH_CODE_DELIVERY_UNAVAILABLE' =>
         requestingRecoveryCode
             ? localizations.recoveryCodeUnavailable

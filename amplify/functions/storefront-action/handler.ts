@@ -1,3 +1,6 @@
+import { assertNotBlocked } from '../shared/blocks';
+import { checkoutExtras, listingTerms, ownRiderFields } from '../shared/listing-terms';
+import { RULES } from '../shared/rules';
 import { cleanPickup } from '../shared/courier-quote';
 import { quoteCommitFields, storedPlace } from '../shared/delivery-commit';
 import { approximateNearbyLocation, geoCellOf } from '../shared/nearby-storefronts';
@@ -24,13 +27,15 @@ import { warmLeads, nudgeLead } from '../shared/warm-leads';
 import { boostInfo, boostListing } from '../shared/listing-boost';
 import { draftListingFromVoice } from '../shared/voice-listing';
 import { transcribeSpeech } from '../shared/speech';
-import { STAFF_STORE_ACTIONS, STAFF_ROLE_REFUSAL, activeStaff, formerStaff, shopForStaff, staffList, staffInvite, staffRemove, staffSetRole, staffLeave, myStaffShops, staffRespond, staffOrders } from '../shared/store-staff';
+import { STAFF_STORE_ACTIONS, STAFF_ROLE_REFUSAL, activeStaff, formerStaff, shopForStaff, staffList, staffInvite, staffRemove, staffSetRole, staffLeave, myStaffShops, staffRespond, staffOrders, staffAcceptOrder, staffChat, staffChatSend, type StaffRole } from '../shared/store-staff';
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
 Amplify.configure(resourceConfig, libraryOptions);
 const client = generateClient<Schema>();
 
 export const STORE_RULES = { minCompleted: 5, minTrust: 60, maxLostDisputes: 0 };
+/** The distances a seller may choose for where their items show in Find. */
+export const SHOP_REACH_KM = [5, 10];
 const HANDLE = /^[a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9])$/;
 const lagosDay = (value: string) => new Date(Date.parse(value) + 3_600_000).toISOString().slice(0, 10);
 const unchanged = (field: string, value: string | number | null | undefined) => value == null
@@ -80,6 +85,7 @@ export const handler = async (event: any) => {
   const action = event.arguments.action as string;
   // Staff act on someone else's shop with asStoreId, limited by role. `owner` is whose shop it is.
   let owner = sub;
+  let staffRole: StaffRole | null = null;
   if (p.asStoreId) {
     const staff = await activeStaff(client, sub, String(p.asStoreId));
     if (!staff) {
@@ -92,6 +98,7 @@ export const handler = async (event: any) => {
     if (shop.status === 'SUSPENDED') fail('SHOP_SUSPENDED', 'Cleer has paused this shop, so its team can’t make changes right now.');
     store = shop as any;
     owner = shop.ownerId;
+    staffRole = staff.role as StaffRole;
   }
   const mustOwnListing = async (id: string) => { const { data: l } = await client.models.Listing.get({ id }); if (!l || l.ownerId !== owner) fail('NOT_FOUND'); return l; };
 
@@ -103,7 +110,11 @@ export const handler = async (event: any) => {
     case 'staffLeave': return JSON.stringify(await staffLeave(client, sub, p));
     case 'myStaffShops': return JSON.stringify(await myStaffShops(client, sub));
     case 'staffRespond': return JSON.stringify(await staffRespond(client, sub, p, now));
-    case 'staffOrders': if (owner === sub) fail('FORBIDDEN'); return JSON.stringify(await staffOrders(client, owner));
+    case 'staffOrders': if (owner === sub || !staffRole) fail('FORBIDDEN'); return JSON.stringify(await staffOrders(client, owner, staffRole!));
+    // Managers only (STAFF_STORE_ACTIONS): accept an order for the owner, and read or answer the buyer's chat.
+    case 'staffAcceptOrder': if (owner === sub) fail('FORBIDDEN'); return JSON.stringify(await staffAcceptOrder(client, owner, sub, store, p));
+    case 'staffChat': if (owner === sub) fail('FORBIDDEN'); return JSON.stringify(await staffChat(client, owner, p));
+    case 'staffChatSend': if (owner === sub) fail('FORBIDDEN'); return JSON.stringify(await staffChatSend(client, owner, sub, store, p, now, withinRateLimit));
     // Products staff see the shop's items and only its public details: never the pickup address, map position or counts.
     case 'staffShop': if (owner === sub || !store) fail('FORBIDDEN'); return JSON.stringify({ store: shopForStaff(store), listings: (await client.models.Listing.listingsByStorefront({ storefrontId: store.id }, { limit: 200 })).data });
     case 'draftListingFromVoice': {
@@ -151,8 +162,12 @@ export const handler = async (event: any) => {
     }
     case 'update': {
       if (!store) fail('NOT_FOUND');
-      const allowed = ['name', 'bio', 'city', 'whatsapp', 'instagram', 'logo', 'deliveryInfo', 'returnsInfo', 'hours'];
+      const allowed = ['name', 'bio', 'city', 'whatsapp', 'instagram', 'logo', 'deliveryInfo', 'returnsInfo', 'hours', 'reachKm', 'offerPickup', 'hideSoldOut'];
       const patch: Record<string, any> = Object.fromEntries(Object.entries(p).filter(([k]) => allowed.includes(k)));
+      // Store-Location: show items within 5 or 10 km of the shop's area, or (empty) across its city or state.
+      if (Object.hasOwn(patch, 'reachKm') && patch.reachKm !== null && !SHOP_REACH_KM.includes(patch.reachKm)) fail('INVALID_REACH', 'Choose 5 km, 10 km or your whole city.');
+      if (Object.hasOwn(patch, 'offerPickup') && typeof patch.offerPickup !== 'boolean') fail('INVALID_PICKUP', 'Choose whether buyers can collect from your shop.');
+      if (Object.hasOwn(patch, 'hideSoldOut') && typeof patch.hideSoldOut !== 'boolean') fail('INVALID_SETTING', 'Choose whether to hide sold-out items.');
       for (const k of ['deliveryInfo', 'returnsInfo', 'hours', 'bio']) {
         if (typeof patch[k] === 'string') patch[k] = patch[k].trim().slice(0, k === 'bio' ? 500 : 140) || null;
       }
@@ -177,6 +192,11 @@ export const handler = async (event: any) => {
       if (updated.errors?.length || !updated.data) fail('SAVE_FAILED', 'We could not save your storefront. Please try again.');
       return JSON.stringify(updated.data);
     }
+    // Store-Location: the owner's own settings for where buyers find the shop. The shared area itself stays private.
+    case 'shopLocation':
+      if (!store || store.ownerId !== sub) fail('NOT_FOUND');
+      return JSON.stringify({ area: store.city ?? null, reachKm: store.reachKm ?? null, offerPickup: store.offerPickup === true,
+        inFind: store.nearbyLatitude != null && store.nearbyLongitude != null });
     case 'setNearbyLocation': {
       if (!store || store.ownerId !== sub) fail('NOT_FOUND');
       if (typeof p.enabled !== 'boolean') fail('INVALID_LOCATION', 'Choose whether to share your shop’s area.');
@@ -199,7 +219,7 @@ export const handler = async (event: any) => {
     }
     case 'upsertListing': {
       if (!store) fail('NOT_FOUND');
-      if (!p.title || !Number.isFinite(p.price) || p.price < 100) fail('INVALID_LISTING', 'Add a title and a price of at least ₦100.');
+      if (!p.title || !Number.isFinite(p.price) || p.price < RULES.orders.listingMinPrice) fail('INVALID_LISTING', `Add a title and a price of at least ₦${RULES.orders.listingMinPrice}.`);
       const listing = p.id ? await mustOwnListing(p.id) : null;
       if (listing && bundlePartsOf(listing)) fail('USE_BUNDLE_EDITOR', 'Edit this bundle from Bundles.');
       const date = Object.hasOwn(p, 'preOrderDeliveryDate') ? p.preOrderDeliveryDate : listing?.preOrderDeliveryDate;
@@ -238,8 +258,10 @@ export const handler = async (event: any) => {
       const kept = new Set((listing?.photos ?? []).map((x: any) => x?.key));
       await assertListingMedia(client, sub, Array.isArray(p.photos) ? p.photos.map((x: any) => x?.key).filter((k: unknown) => !kept.has(k)) : p.photos);
       const video = Object.hasOwn(p, 'videoKey') ? { videoKey: await checkListingVideo(client, sub, p.videoKey) } : {};
-      const fields = { title: p.title, description: p.description, price: p.price, category: p.category ?? 'physical_goods', photos: p.photos, deliveryMethods: p.deliveryMethods ?? ['COURIER', 'MEETUP'],
-        ...(Object.hasOwn(p, 'collection') ? { collection: label(p.collection) } : {}), ...(Object.hasOwn(p, 'tag') ? { tag: label(p.tag) } : {}), ...video, ...parcelFields(p) };
+      const methods: string[] = p.deliveryMethods ?? ['COURIER', 'MEETUP'];
+      const fields = { title: p.title, description: p.description, price: p.price, category: p.category ?? 'physical_goods', photos: p.photos, deliveryMethods: methods,
+        ...(Object.hasOwn(p, 'collection') ? { collection: label(p.collection) } : {}), ...(Object.hasOwn(p, 'tag') ? { tag: label(p.tag) } : {}), ...video, ...parcelFields(p),
+        ...listingTerms(p, p.category ?? 'physical_goods', methods, listing ?? {}) };
       if (listing) {
         const priceChanged = p.price !== listing.price;
         const categoryChanged = fields.category !== listing.category;
@@ -419,6 +441,7 @@ export const handler = async (event: any) => {
       if (l.stock != null && quantity > l.stock) fail('OUT_OF_STOCK', 'This item is sold out or there are not enough left.');
       await assertBundleAvailable(client, l, quantity);
       if (!(Number.isFinite(l.price) && l.price > 0)) fail('UNAVAILABLE');
+      await assertNotBlocked(client, sub, l.ownerId);
       const dest = await sellerPayoutDestination(client, l.ownerId);
       if (!dest) fail('SELLER_NO_PAYOUT', 'This seller can’t take orders yet: they haven’t added a payout bank.');
       const onSale = dropIsLive(l, now) && Number.isFinite(l.priceDropAmount) && l.priceDropAmount! >= 100;
@@ -440,19 +463,21 @@ export const handler = async (event: any) => {
         if (batchDeadline < accepted.payBy) accepted.payBy = batchDeadline;
       }
       const code = crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase();
-      const itemNgn = Math.round(payPrice * quantity * 100) / 100;
+      // A service's call-out fee is paid with the job and held with it, like the price (shared/listing-terms.ts).
+      const extras = checkoutExtras(l, p);
+      const itemNgn = Math.round((payPrice * quantity + extras.callOut) * 100) / 100;
       // A courier price the buyer chose goes on in this same write. If it has expired, no deal is made.
       const courier = p.quoteToken == null ? {} : quoteCommitFields(env.HANDOVER_CODE_KEY, p.quoteToken, {
         contexts: [{ k: 'listing', id: l.id, n: quantity }], buyer: sub, seller: l.ownerId, pickup: storedPlace((s as any).pickupPlace), itemNgn,
         weightKg: Math.round(Number((l as any).weightKg) * quantity * 100) / 100,
       }).fields;
       const { data: a, errors } = await client.models.Agreement.create({
-        shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: itemNgn, ...courier, currency: 'NGN', disbursementType: 'ONE_TIME',
+        shortCode: `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`, amount: itemNgn, ...courier, ...(extras.ownRider ? ownRiderFields(itemNgn, extras.ownRider, l.ownerId, now) : {}), currency: 'NGN', disbursementType: 'ONE_TIME',
         category: l.category,
         description: startsAt
           ? [`${l.title.slice(0, 120)} · ${new Date(startsAt).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' })} WAT`,
             l.description?.trim().slice(0, 320), noShowPercent ? bookingNoShowTerms : null, lateCancelAccepted ? bookingLateCancelTerms : null].filter(Boolean).join('\n')
-          : promo ? `${l.title} · ${promo.percent}% off with code ${promo.code}` : l.title,
+          : [promo ? `${l.title} · ${promo.percent}% off with code ${promo.code}` : l.title, extras.callOut > 0 ? `includes ₦${extras.callOut.toLocaleString('en-NG')} call-out` : null].filter(Boolean).join(' · '),
         participants: [sub, l.ownerId], initiatorId: sub, initiatorRole: 'SENDER',
         senderId: sub, recipientId: l.ownerId, recipientAccountNumber: dest!.accountNumber, recipientBankCode: dest!.bankCode,
         status: 'AWAITING_FUNDING', ...accepted, expectedReleaseDate: deliveryDate ?? undefined,

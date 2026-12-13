@@ -11,5 +11,8 @@ abstract class VerifyEmailAddressState with _$VerifyEmailAddressState {
     required CodeDeliveryDetails codeDeliveryDetails,
     ConfirmUserAttributeDomainResult? confirmUserAttributeDomainResult,
     UpdateUserAttributeDomainResult? updateUserAttributeDomainResult,
+
+    /// The sign-in service would not send another code yet. The newest code already emailed still works.
+    @Default(false) bool tooManyCodes,
   }) = _VerifyEmailAddressState;
 }

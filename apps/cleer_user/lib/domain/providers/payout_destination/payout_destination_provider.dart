@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'dart:async';
 
 import 'package:amplify_flutter/amplify_flutter.dart';
@@ -17,6 +18,17 @@ PayoutDestination? latestPayoutDestination(List<PayoutDestination> all) {
   return all.reduce((a, b) => (b.createdAt ?? epoch).isAfter(a.createdAt ?? epoch) ? b : a);
 }
 
+/// [all] with [added] in it once: the same account arriving twice (from the save and from the live update) is one row.
+List<PayoutDestination> withPayoutDestination(List<PayoutDestination> all, PayoutDestination added) =>
+    all.any((d) => d.accountNumber == added.accountNumber && d.bankCode == added.bankCode) ? all : [...all, added];
+
+/// Newest first. A bank shown the moment it is added may have no date from the server yet: it counts as newest,
+/// and never crashes the list.
+List<PayoutDestination> newestBankFirst(List<PayoutDestination> all) {
+  final now = DateTime.now();
+  return [...all]..sort((a, b) => (b.createdAt ?? now).compareTo(a.createdAt ?? now));
+}
+
 @Riverpod(keepAlive: true, retry: noRetry)
 class UserPayoutDestinations extends _$UserPayoutDestinations {
   StreamSubscription? _createSub;
@@ -27,6 +39,8 @@ class UserPayoutDestinations extends _$UserPayoutDestinations {
   @override
   FutureOr<List<PayoutDestination>> build() async {
     final repository = ref.watch(payoutDestinationRepositoryProvider);
+    // Kept for the whole session: also re-read when a change is pushed or the live connection comes back.
+    rereadOnChange(ref);
 
     ref.listenForSubscriptionRecovery(
       onSyncRequired: () async {
@@ -63,6 +77,10 @@ class UserPayoutDestinations extends _$UserPayoutDestinations {
     return result.getOrThrow();
   }
 
+  /// Shows an account the server has just saved, without waiting for the live create event (which can be late or
+  /// missed on a weak connection, leaving the list empty until the page is reloaded).
+  void addLocal(PayoutDestination added) => state = AsyncData(withPayoutDestination(state.value ?? const [], added));
+
   /// Drops an account the server has just removed, without waiting for the live delete event.
   void removeLocal(PayoutDestination removed) {
     final current = state.value;
@@ -79,8 +97,7 @@ class UserPayoutDestinations extends _$UserPayoutDestinations {
     _createSub = repo.observeUserPayoutDestinationsCreates(userId).listen((
       newItem,
     ) {
-      final current = state.value ?? [];
-      state = AsyncData([...current, newItem]);
+      state = AsyncData(withPayoutDestination(state.value ?? const [], newItem));
     }, onError: (e) => _log.error('❌ Payout Create Subscription Error', e));
 
     _deleteSub = repo.observeUserPayoutDestinationsDeletes(userId).listen((

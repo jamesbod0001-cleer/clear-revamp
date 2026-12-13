@@ -7,7 +7,7 @@ export const RULES = Object.freeze({
   fees: { gatewayRate: 0.02, cleerServiceRate: 0, cashback: { SILVER: 0.10, GOLD: 0.25 } },
   inspection: { standardMs: 24 * H, perishableMs: 2 * H, goldMs: 12 * H, milestoneSilenceMs: 72 * H },
   disputes: { responseMs: 48 * H, decisionMs: 72 * H },
-  payouts: { newBankHoldMs: 24 * H, nameMatchMin: 0.85 },
+  payouts: { newBankHoldMs: 1 * H, changedBankHoldMs: 24 * H, nameMatchMin: 0.85 },
   mutualCancelReviewAbove: 50_000,
   cancellation: { acceptMs: 72 * H, payAfterAcceptMs: 48 * H, requestReplyMs: 24 * H, defaultDeliveryDays: 5, deliveryGraceMs: 48 * H, reviewAbove: 50_000 },
   referral: { reward: 1_000, minTransaction: 10_000, friendDiscount: 500 },
@@ -55,6 +55,8 @@ export const FEE_POLICY = Object.freeze({
   SELLER_NO_DELIVERY:  { feeToBuyer: true,  recoverFromSeller: true,  label: 'Seller didn’t deliver' },
   DISPUTE_BUYER:       { feeToBuyer: true,  recoverFromSeller: true,  label: 'Dispute decided for the buyer' },
   PROHIBITED:          { feeToBuyer: true,  recoverFromSeller: true,  label: 'Prohibited item' },
+  PARCEL_LOST:         { feeToBuyer: false, recoverFromSeller: false, label: 'Parcel lost by the courier' },
+  CUSTOMER_NO_SHOW:    { feeToBuyer: false, recoverFromSeller: false, label: 'Not collected' },
   ADMIN:               { feeToBuyer: false, recoverFromSeller: false, label: 'Refund by Cleer' },
 });
 

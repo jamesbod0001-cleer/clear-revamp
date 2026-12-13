@@ -1,8 +1,9 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/domain/providers/notification_settings_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart' show runGrowth, failureText;
-import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart' show pushSupportedProvider;
+import 'package:cleer/ui/home/home/widgets/setup_checklist_card.dart' show pushPermissionAskerProvider, pushSupportedProvider;
 import 'package:cleer/ui/preview/guest_gate.dart';
+import 'package:cleer/ui/home/reminders/reminders_screen.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart';
@@ -23,6 +24,11 @@ class ManageNotificationsScreen extends HookConsumerWidget {
       if (busy.value) return;
       busy.value = true;
       try {
+        // Turning push on in the phone app: the phone must allow Cleer's alerts first, or nothing would ever arrive.
+        if (channel == 'push' && enabled && pushHere && !await ref.read(pushPermissionAskerProvider)()) {
+          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.pushAllowInPhoneSettings)));
+          return;
+        }
         await runGrowth(ref.read(growthRepositoryProvider), channel == 'shops' ? 'shopRemindersSet' : 'notificationSet', {if (channel != 'shops') 'channel': channel, 'enabled': enabled});
         ref.invalidate(notificationSettingsProvider);
         await ref.read(notificationSettingsProvider.future);
@@ -37,6 +43,16 @@ class ManageNotificationsScreen extends HookConsumerWidget {
         error: (e, _) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(failureText(e)),
           TextButton(onPressed: () => ref.invalidate(notificationSettingsProvider), child: Text(tr.tryAgain))])),
         data: (s) => ListView(padding: const EdgeInsets.all(20), children: [
+          // Back-3-Reminders: what is coming up, suggestions and quiet hours.
+          ListTile(
+            key: const ValueKey('notification-reminders'), contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.event_note_outlined),
+            title: Text(tr.buy2RemTitle),
+            subtitle: Text(tr.buy2RemEntrySub),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => RemindersScreen.open(context),
+          ),
+          const Divider(height: 24),
           Text(tr.notificationPreferencesExplanation),
           const SizedBox(height: 16),
           for (final channel in ['push', 'email', 'sms']) SwitchListTile(

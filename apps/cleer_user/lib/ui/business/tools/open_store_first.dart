@@ -7,6 +7,7 @@ import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:cleer/ui/core/localization/tr.dart';
 
 const openStoreFirstTitle = 'Open your storefront first';
 const openStoreFirstBody =
@@ -37,7 +38,7 @@ class _OpenStoreFirstSheet extends StatelessWidget {
           router.push(StorefrontRoute().location);
         }),
         const SizedBox(height: 8),
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Not now')),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr.notNow)),
         const SizedBox(height: 8),
       ]);
 }

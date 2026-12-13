@@ -72,13 +72,14 @@ export async function setHandoverCode(client: any, shipmentId: string, code: str
 
 export type CodeCheck = 'OK' | 'WRONG' | 'LOCKED' | 'EXPIRED';
 
-async function reportLock(client: any, shipment: { id: string; agreementId?: string | null }, until: string) {
+async function reportLock(client: any, shipment: { id: string; agreementId?: string | null }, until: string, sellerCode = false) {
   if (!shipment.agreementId) return;
-  const id = `HANDOVER-LOCK-${shipment.id}-${Date.parse(until)}`;
+  const id = `${sellerCode ? 'SELLER-CODE-LOCK' : 'HANDOVER-LOCK'}-${shipment.id}-${Date.parse(until)}`;
   const created = await client.models.ExceptionCase.create({
     id, kind: 'OTHER', severity: 'HIGH', status: 'OPEN', agreementId: shipment.agreementId,
-    summary: 'Five incorrect handover-code attempts',
-    suggestedAction: 'Check the delivery proof and contact the buyer if needed. The code is locked for 30 minutes.',
+    summary: sellerCode ? 'Five incorrect tries at the seller’s 4-digit code' : 'Five incorrect handover-code attempts',
+    suggestedAction: sellerCode ? 'The rider may be guessing the seller’s pickup or return code. Call the seller and check where the item is. The code is locked for 30 minutes.'
+      : 'Check the delivery proof and contact the buyer if needed. The code is locked for 30 minutes.',
     createdAt: new Date().toISOString(),
   });
   if (created.errors?.length || !created.data) {
@@ -115,6 +116,42 @@ export async function checkHandoverCode(client: any, shipment: {
     const lockedUntil = attempts + 1 === MAX_CODE_ATTEMPTS ? new Date(now + CODE_LOCK_MS).toISOString() : null;
     if (await writeCode(client, row, { attempts: attempts + 1, ...(lockedUntil ? { lockedUntil } : {}) })) {
       if (lockedUntil) await reportLock(client, shipment, lockedUntil);
+      return 'WRONG';
+    }
+  }
+  return 'LOCKED';
+}
+
+/** The row that counts tries at the seller's 4-digit code (it also keeps that code sealed, see rider-web). */
+export const sellerCodeRow = (shipmentId: string) => `${shipmentId}:pickup`;
+
+/**
+ * The seller's 4-digit code, typed by the rider at pickup and again (a new code) when a parcel comes back. Five wrong
+ * tries lock it for 30 minutes and tell staff: with no count, all 10,000 codes could simply be tried.
+ */
+export async function checkSellerCode(client: any, shipment: { id: string; agreementId?: string | null; pickupCodeHash?: string | null },
+    input: string, key: string, now = Date.now()): Promise<CodeCheck> {
+  if (!shipment.pickupCodeHash) return 'LOCKED';
+  const id = sellerCodeRow(shipment.id);
+  for (let retry = 0; retry < MAX_CODE_ATTEMPTS + 2; retry++) {
+    const result = await client.models.HandoverCode.get({ id });
+    if (result.errors?.length) throw new Error('Could not read delivery code');
+    const row = result.data;
+    if (!row) {
+      await client.models.HandoverCode.create({ id, hash: shipment.pickupCodeHash, attempts: 0 });
+      continue;
+    }
+    const attempts = row.attempts ?? 0;
+    if (attempts >= MAX_CODE_ATTEMPTS) {
+      if (!row.lockedUntil || Date.parse(row.lockedUntil) > now) return 'LOCKED';
+      await writeCode(client, row, { attempts: 0, lockedUntil: null });
+      continue;
+    }
+    // The shipment's hash is what counts; the row only keeps the tally.
+    if (handoverCodeMatches(input, shipment.pickupCodeHash, key)) return 'OK';
+    const lockedUntil = attempts + 1 === MAX_CODE_ATTEMPTS ? new Date(now + CODE_LOCK_MS).toISOString() : null;
+    if (await writeCode(client, row, { attempts: attempts + 1, ...(lockedUntil ? { lockedUntil } : {}) })) {
+      if (lockedUntil) await reportLock(client, shipment, lockedUntil, true);
       return 'WRONG';
     }
   }

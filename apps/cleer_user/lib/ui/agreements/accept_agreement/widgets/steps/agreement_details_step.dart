@@ -1,3 +1,6 @@
+import 'package:cleer/domain/providers/v7/cancel_providers.dart';
+import 'package:cleer/domain/providers/flutterwave/flutterwave_provider.dart';
+import 'package:cleer/ui/core/widgets/offline_money.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
 import 'package:cleer/ui/storefront/widgets/courier_tiles.dart';
 import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart';
@@ -21,6 +24,7 @@ import 'package:cleer/ui/agreements/accept_agreement/widgets/decline_agreement_b
 import 'package:cleer/ui/agreements/accept_agreement/widgets/link_locked_view.dart';
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' hide naira;
+import 'package:cleer/ui/kyc/widgets/limit_mid_screen.dart';
 import 'package:cleer_ui/themes/dimensions.dart';
 import 'package:cleer_ui/themes/theme.dart';
 import 'package:cleer_ui/themes/theme_utils.dart';
@@ -87,9 +91,14 @@ class AgreementDetailsStep extends HookConsumerWidget {
     void handleAccept() async {
       // v5 — account limit check before joining (join-agreement enforces it too). Only the item price counts:
       // delivery money passes through to the courier.
-      if (previewAgreement != null &&
-          !await ensureWithinLimit(context, ref, previewAgreement.amount - (previewAgreement.deliveryFee ?? 0)))
-        return;
+      // The seller (accepting a buyer's deal) sees what is over and how to raise the limit or split the deal.
+      if (previewAgreement != null) {
+        final item = previewAgreement.amount - (previewAgreement.deliveryFee ?? 0);
+        final fits = previewAgreement.initiatorRole == InitiatorRole.sender
+            ? await ensureSellerWithinLimit(context, ref, item, dealCode: shortCode)
+            : await ensureWithinLimit(context, ref, item);
+        if (!fits) return;
+      }
       if (previewAgreement?.initiatorRole == InitiatorRole.sender) {
         // The buyer gave their address: the seller chooses delivery (a courier price, or by themselves) before the
         // acceptance goes through, so the buyer reviews one total. The seller only ever sees the area.
@@ -175,6 +184,7 @@ class AgreementDetailsStep extends HookConsumerWidget {
       }
 
       if (isEligible) {
+        if (blockedOffline(context, ref, OfflineMoney.accept)) return;
         handleAccept();
       }
     }
@@ -280,7 +290,18 @@ class AgreementDetailsStep extends HookConsumerWidget {
                     // Only the person who can accept chooses a bank: never the creator. And only once the full deal is
                     // showing: a locked preview (no code entered yet, amount hidden) has nothing to be paid out for.
                     if (pendingPayout && user != null && isEligible && previewAgreement.amount != 0)
-                      _PayoutChooser(selected: chosenPayout),
+                      _PayoutChooser(selected: chosenPayout, shortCode: shortCode),
+                    // Why the last try was refused. The form stays open so the person can put it right.
+                    if (state.value?.problem case final problem?) ...[
+                      Gap(Dimens.spacing.sp16),
+                      Container(
+                        key: const Key('acceptProblem'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: AppColors.errorLight, borderRadius: BorderRadius.circular(12)),
+                        child: Text(problem, style: context.typo.bodyMedium.copyWith(color: AppColors.error)),
+                      ),
+                    ],
                   ]),
                 ),
               ),
@@ -361,9 +382,9 @@ class _LockedPreview extends HookConsumerWidget {
     if (sentTo.value != null) {
       final ready = code.text.length == 6 && !busy.value;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Enter the 6-digit code', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: _ink)),
+        Text(tr.enterThe6DigitCode, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: _ink)),
         const Gap(6),
-        Text('Sent to ${sentTo.value!.isEmpty ? (preview.lockedToMasked ?? 'your number') : sentTo.value}',
+        Text(tr.sentToe6328('${sentTo.value!.isEmpty ? (preview.lockedToMasked ?? tr.acceptYourNumber) : sentTo.value}'),
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, height: 1.3, color: AppColors.grey700)),
         const Gap(16),
         SizedBox(
@@ -390,7 +411,7 @@ class _LockedPreview extends HookConsumerWidget {
         ),
         const Gap(16),
         _BigButton(
-          label: 'See the deal',
+          label: tr.acceptSeeDeal,
           bg: ready ? AppColors.primary : AppColors.grey200,
           fg: ready ? AppColors.green1000 : AppColors.grey600,
           onTap: ready ? verify : null,
@@ -399,7 +420,7 @@ class _LockedPreview extends HookConsumerWidget {
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           _TextLink(label: tr.linkCodeResend, onTap: send),
           const Text('  ·  ', style: TextStyle(fontSize: 13, color: AppColors.grey400)),
-          _TextLink(label: 'Back to preview', onTap: () => sentTo.value = null),
+          _TextLink(label: tr.acceptBackToPreview, onTap: () => sentTo.value = null),
         ]),
       ]);
     }
@@ -466,18 +487,23 @@ class _LockedPreview extends HookConsumerWidget {
         decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (locked) ...[
-            Row(children: [
-              const PhosphorIcon(PhosphorIconsFill.lockKey, size: 13, color: AppColors.secondary),
+            // Sec-Locked-Link: one sentence, naming the number by its last digits only.
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Padding(padding: EdgeInsets.only(top: 3), child: PhosphorIcon(PhosphorIconsFill.lockKey, size: 13, color: AppColors.secondary)),
               const Gap(6),
-              Text(tr.linkLockedTo, style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 13, height: 1.3, color: AppColors.grey800)),
+              Expanded(
+                child: Text(
+                  tr.linkLockedSentence(lockedNumberEnding(preview.lockedToMasked!)),
+                  key: const Key('link-locked-sentence'),
+                  style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 13, height: 1.4, color: AppColors.grey800),
+                ),
+              ),
             ]),
-            const Gap(6),
-            Text(preview.lockedToMasked!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.secondary)),
           ] else
             Text(tr.logInWithTheInvitedNumber, style: const TextStyle(fontWeight: FontWeight.w400, fontSize: 13, height: 1.4, color: AppColors.grey800)),
           const Gap(12),
           _BigButton(
-            label: locked ? (busy.value ? 'Sending…' : 'Text me a code to see the deal') : tr.linkContinueWithNumber,
+            label: locked ? (busy.value ? tr.acceptSending : tr.acceptTextMeCode) : tr.linkContinueWithNumber,
             height: 48,
             radius: 12,
             fontSize: 15,
@@ -489,7 +515,7 @@ class _LockedPreview extends HookConsumerWidget {
       ),
       if (locked) ...[
         const Gap(12),
-        Center(child: _TextLink(label: 'Log in with this number instead', color: AppColors.grey700, onTap: onLogIn)),
+        Center(child: _TextLink(label: tr.acceptLogInInstead, color: AppColors.grey700, onTap: onLogIn)),
       ],
     ]);
   }
@@ -497,15 +523,18 @@ class _LockedPreview extends HookConsumerWidget {
 
 /// For a seller who got this link from someone they may not know: how they get paid, and the one rule that spots a
 /// fake, in three short lines.
+/// The last four digits of a masked number ("+234 803 ••• 0142" gives "0142"), as the locked-link sentence names it.
+String lockedNumberEnding(String masked) => RegExp(r'(\d{4})\D*$').firstMatch(masked)?.group(1) ?? masked;
+
 class _SellerSteps extends StatelessWidget {
   const _SellerSteps();
 
   @override
   Widget build(BuildContext context) {
-    const lines = [
-      (PhosphorIconsFill.shieldCheck, 'The buyer pays through Cleer first.'),
-      (PhosphorIconsFill.bank, 'You deliver. Cleer pays your bank account.'),
-      (PhosphorIconsFill.gift, 'Free to join. Cleer never asks you to pay to receive money.'),
+    final lines = [
+      (PhosphorIconsFill.shieldCheck, tr.acceptStepBuyerPays),
+      (PhosphorIconsFill.bank, tr.acceptStepYouDeliver),
+      (PhosphorIconsFill.gift, tr.acceptStepFree),
     ];
     return Container(
       key: const ValueKey('seller-steps'),
@@ -592,25 +621,25 @@ class _FullCard extends StatelessWidget {
     final p = preview;
     final name = p.initiator?.fullName.trim() ?? '';
     final paysMe = p.initiatorRole == InitiatorRole.sender;
-    final who = name.isEmpty ? 'Someone on Cleer' : name;
+    final who = name.isEmpty ? tr.acceptSomeone : name;
     final rows = <(String, String)>[
       if (p.disbursementType == DisbursementType.oneTime && p.expectedReleaseDate != null)
-        ('Delivery by', DateFormat(p.expectedReleaseDate!.year == DateTime.now().year ? 'EEE, d MMM' : 'EEE, d MMM yyyy').format(p.expectedReleaseDate!)),
+        (tr.acceptDeliveryBy, DateFormat(p.expectedReleaseDate!.year == DateTime.now().year ? 'EEE, d MMM' : 'EEE, d MMM yyyy').format(p.expectedReleaseDate!)),
       (
-        'Payment',
+        tr.acceptPayment,
         p.fundsSecured
-            ? 'Already held safely ✓'
+            ? tr.acceptHeldAlready
             : paysMe
-                ? 'Held safely before you deliver'
-                : 'Held safely until you confirm delivery',
+                ? tr.acceptHeldBeforeDeliver
+                : tr.acceptHeldUntilConfirm,
       ),
       (
-        'Paid to',
+        tr.acceptPaidTo,
         pendingPayout || p.recipientBankName == null
-            ? (paysMe ? 'Your bank account' : 'The seller’s bank account')
+            ? (paysMe ? tr.acceptYourBank : tr.acceptSellersBank)
             : '${p.recipientBankName} · ${p.recipientAccountName ?? ''}',
       ),
-      ('Category', p.category.label.isEmpty ? '' : p.category.label[0] + p.category.label.substring(1).toLowerCase()),
+      (tr.acceptCategory, p.category.label.isEmpty ? '' : p.category.label[0] + p.category.label.substring(1).toLowerCase()),
     ];
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
@@ -618,7 +647,7 @@ class _FullCard extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(paysMe ? '$who is paying you' : '$who is asking you to pay',
+            Text(paysMe ? tr.acceptPayingYou(who) : tr.acceptAskingYouToPay(who),
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 1.3, color: AppColors.grey600)),
             const Gap(4),
             Text(naira(p.amount),
@@ -810,21 +839,21 @@ class _ActionFooter extends StatelessWidget {
     final label = user == null && previewAgreement.amount == 0
         ? tr.linkLogInToView
         : previewAgreement.initiatorRole == InitiatorRole.sender
-            ? 'Accept deal'
+            ? tr.acceptDeal
             : l10n.continueToPayment;
     return SliverToBoxAdapter(
       child: Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 28 + MediaQuery.of(context).padding.bottom),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (previewAgreement.priceAgreed && previewAgreement.initiatorRole == InitiatorRole.sender) ...[
-            const _Note(icon: PhosphorIconsFill.checkCircle, color: AppColors.success, bg: AppColors.successLight,
-                text: 'The buyer agreed to the new price. Accept to finish, and they pay through Cleer next.'),
+            _Note(icon: PhosphorIconsFill.checkCircle, color: AppColors.success, bg: AppColors.successLight, text: tr.acceptPriceAgreed),
             const Gap(12),
           ] else if (previewAgreement.proposedByMe && previewAgreement.proposedAmount != null) ...[
             _Note(icon: PhosphorIconsFill.hourglassMedium, color: AppColors.amberText, bg: AppColors.amberTint,
-                text: 'You asked for ${naira(previewAgreement.proposedAmount!)}. We’ll tell you when the buyer answers. You can still accept the price they offered now.'),
+                text: tr.acceptYouAskedFor(naira(previewAgreement.proposedAmount!))),
             const Gap(12),
           ],
+          const OfflineMoneyNotice(OfflineMoney.accept),
           _BigButton(
             label: label,
             bg: isEligible ? AppColors.primary : AppColors.grey200,
@@ -833,7 +862,7 @@ class _ActionFooter extends StatelessWidget {
           ),
           if (onPropose != null && canProposePrice(previewAgreement, signedIn: user != null)) ...[
             const Gap(14),
-            Center(child: _TextLink(label: 'Propose a different price', fontSize: 14, color: AppColors.brandDeep, onTap: isEligible || user != null ? onPropose : null)),
+            Center(child: _TextLink(label: tr.acceptProposePrice, fontSize: 14, color: AppColors.brandDeep, onTap: isEligible || user != null ? onPropose : null)),
           ],
           const Gap(16),
           Center(
@@ -884,7 +913,7 @@ Future<void> showProposePriceSheet(BuildContext context, WidgetRef ref, {require
   );
   if (sent == true) {
     ref.invalidate(acceptAgreementViewModelProvider(shortCode));
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sent. We’ll tell you when the buyer answers.')));
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.sentWellTellYouWhenThe)));
   }
 }
 
@@ -900,7 +929,7 @@ class _ProposeSheet extends HookConsumerWidget {
     final busy = useState(false);
     final error = useState<String?>(null);
     final value = int.tryParse(amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
-    final ready = value != null && value >= 1500 && value != offered.round() && !busy.value;
+    final ready = value != null && value >= CleerRules.minDealAmount && value != offered.round() && !busy.value;
     Future<void> send() async {
       if (!ready) return;
       busy.value = true;
@@ -919,9 +948,9 @@ class _ProposeSheet extends HookConsumerWidget {
       padding: EdgeInsets.fromLTRB(16, 18, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Propose a different price', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
+          Text(tr.proposeADifferentPrice, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _ink)),
           const Gap(4),
-          Text('The buyer offered ${naira(offered)}. They can agree to your price or keep theirs. Nothing is paid until you accept.',
+          Text(tr.theBuyerOfferedTheyCanAgree('${naira(offered)}'),
               style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey700)),
           const Gap(14),
           TextField(
@@ -929,13 +958,13 @@ class _ProposeSheet extends HookConsumerWidget {
             autofocus: true,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
-            decoration: const InputDecoration(labelText: 'Your price', prefixText: '₦ '),
+            decoration: InputDecoration(labelText: tr.acceptYourPrice, prefixText: '₦ '),
           ),
           const Gap(10),
           TextField(
             controller: note,
             maxLength: 200,
-            decoration: const InputDecoration(labelText: 'Why (optional)', hintText: 'For example: new stock, includes charger'),
+            decoration: InputDecoration(labelText: tr.acceptWhyOptional, hintText: tr.acceptWhyHint),
           ),
           if (error.value != null) ...[
             Text(error.value!, style: const TextStyle(fontSize: 13, color: AppColors.error)),
@@ -943,7 +972,7 @@ class _ProposeSheet extends HookConsumerWidget {
           ],
           const Gap(6),
           _BigButton(
-            label: busy.value ? 'Sending…' : 'Send to the buyer',
+            label: busy.value ? tr.acceptSending : tr.acceptSendToBuyer,
             bg: ready ? AppColors.primary : AppColors.grey200,
             fg: ready ? AppColors.green1000 : AppColors.grey600,
             onTap: ready ? send : null,
@@ -958,14 +987,20 @@ class _ProposeSheet extends HookConsumerWidget {
 bool guestMustSignInToDecline({required bool signedIn, required AgreementPreview preview}) => !signedIn;
 
 class _PayoutChooser extends ConsumerWidget {
-  const _PayoutChooser({required this.selected});
+  const _PayoutChooser({required this.selected, required this.shortCode});
   final ValueNotifier<PayoutDestination?> selected;
+  final String shortCode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final banks =
         ref.watch(userPayoutDestinationsProvider).value ??
         const <PayoutDestination>[];
+    // A pay-to-a-bank-account deal pays only into the account the buyer named: the seller is shown that account and
+    // asked for it, not offered a choice the server would refuse.
+    final named = ref.watch(namedPayoutProvider(shortCode));
+    if (named.isLoading) return const SizedBox.shrink();
+    if (named.value case final account?) return NamedPayoutCard(named: account, saved: banks, selected: selected);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1095,4 +1130,72 @@ class _BuyerAddressNextNote extends StatelessWidget {
           Expanded(child: Text(abroad ? tr.buyerAddressNextAbroad : tr.buyerAddressNext, style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.grey800))),
         ]),
       );
+}
+
+
+/// On a pay-to-a-bank-account deal: the account the buyer named, and the one step that makes accepting possible.
+/// If the seller already has that account saved it is chosen for them; if not, they add it here.
+class NamedPayoutCard extends HookConsumerWidget {
+  const NamedPayoutCard({super.key, required this.named, required this.saved, required this.selected});
+  final NamedPayout named;
+  final List<PayoutDestination> saved;
+  final ValueNotifier<PayoutDestination?> selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final match = saved.where(named.matches).firstOrNull;
+    final addedAnother = useState(false);
+    // Never leave some other bank chosen: only the named account can be sent with the acceptance.
+    useEffect(() {
+      final current = selected.value;
+      final same = current?.accountNumber == match?.accountNumber && current?.bankCode == match?.bankCode;
+      if (!same) WidgetsBinding.instance.addPostFrameCallback((_) => selected.value = match);
+      return null;
+    }, [match?.accountNumber, match?.bankCode]);
+
+    final bankName = ref.watch(getBanksProvider(CountryCode.NG)).value?.where((b) => b.code == named.bankCode).firstOrNull?.name;
+    final account = '${bankName ?? tr.namedPayoutTheBank} ••••${named.last4}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Gap(Dimens.spacing.sp20),
+        Text(tr.namedPayoutTitle, style: context.typo.titleSmall),
+        Gap(Dimens.spacing.sp4),
+        Text(tr.namedPayoutBody, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+        Gap(Dimens.spacing.sp12),
+        Container(
+          key: const Key('namedPayout'),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: context.color.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: match != null ? AppColors.brandDeep : context.color.outline, width: 2),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(account, style: context.typo.titleSmall),
+            if (named.accountName != null) Text(named.accountName!, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+          ]),
+        ),
+        Gap(Dimens.spacing.sp8),
+        if (match != null)
+          Text(tr.namedPayoutSaved, key: const Key('namedPayoutSaved'), style: context.typo.bodySmall.copyWith(color: AppColors.success))
+        else ...[
+          Text(
+            addedAnother.value ? tr.namedPayoutDifferent(account) : tr.namedPayoutAdd,
+            key: Key(addedAnother.value ? 'namedPayoutDifferent' : 'namedPayoutAdd'),
+            style: context.typo.bodySmall.copyWith(color: addedAnother.value ? AppColors.error : context.color.grey600),
+          ),
+          Gap(Dimens.spacing.sp8),
+          AddBankAccountTrigger.card(
+            onResult: (added) {
+              ref.read(userPayoutDestinationsProvider.notifier).addLocal(added);
+              addedAnother.value = !named.matches(added);
+            },
+          ),
+        ],
+        Gap(Dimens.spacing.sp8),
+        Text(tr.namedPayoutNotYours, style: context.typo.bodySmall.copyWith(color: context.color.grey600)),
+      ],
+    );
+  }
 }

@@ -29,8 +29,11 @@ export const cognitoCustomSms = defineFunction({
     TERMII_SMS_ENABLED: process.env.TERMII_SMS_ENABLED ?? 'false',
     TERMII_SMS_BASE_URL: process.env.TERMII_SMS_BASE_URL ?? '',
     TERMII_SMS_SENDER_ID: process.env.TERMII_SMS_SENDER_ID ?? 'Cleer',
-    // Only deployments that turn Termii SMS on need the key.
-    TERMII_API_KEY: process.env.TERMII_SMS_ENABLED === 'true' ? secret('TERMII_API_KEY') : '',
+    // Only deployments that turn Termii SMS or the voice call on need the key.
+    TERMII_API_KEY: process.env.TERMII_SMS_ENABLED === 'true' || process.env.VOICE_OTP_ENABLED === 'true' ? secret('TERMII_API_KEY') : '',
+    // "Call me and read it out": the code spoken on a call through Termii (shared/termii-voice.ts). Uses
+    // TERMII_SMS_BASE_URL and TERMII_API_KEY. Off until a deployment has tried a call on its own Termii account.
+    VOICE_OTP_ENABLED: process.env.VOICE_OTP_ENABLED ?? 'false',
     WHATSAPP_PROVIDER: process.env.WHATSAPP_PROVIDER ?? 'meta',
     WHATSAPP_TERMII_BASE_URL: process.env.WHATSAPP_TERMII_BASE_URL ?? '',
     WHATSAPP_OTP_LANGUAGE: process.env.WHATSAPP_OTP_LANGUAGE || 'en',

@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 
 export const storefrontAction = defineFunction({
   name: 'storefront-action',
@@ -8,6 +8,7 @@ export const storefrontAction = defineFunction({
   timeoutSeconds: 15,
   resourceGroupName: 'data',
   environment: {
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     // Checks the courier price a buyer chose, so it goes on the deal in the same write that creates it.
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),

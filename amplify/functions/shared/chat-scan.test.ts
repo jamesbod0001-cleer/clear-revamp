@@ -7,7 +7,7 @@ test('Cleer links, paying with OPay and delivery talk are not flagged', () => {
   for (const body of [
     'Here is the link https://cleerpayments.com/a/ABCD-1234',
     'Open https://testing.cleerpayments.com/t/abc to track it',
-    'https://app.cleer.ng/x',
+    'https://app.cleerpayments.com/x',
     'I will pay with OPay inside Cleer now',
     'Please send it directly to my office in Ikeja',
     'Can you send the shoes direct to my sister?',
@@ -15,7 +15,8 @@ test('Cleer links, paying with OPay and delivery talk are not flagged', () => {
 });
 
 test('look-alike and outside links are still flagged', () => {
-  for (const body of ['pay here https://cleerpayments.com.evil.io/x', 'see http://notcleerpayments.com', 'https://bit.ly/abc'])
+  // cleer.ng is not a Cleer address: a link to it is an outside link like any other.
+  for (const body of ['pay here https://cleerpayments.com.evil.io/x', 'see http://notcleerpayments.com', 'https://bit.ly/abc', 'https://app.cleer.ng/x', 'https://cleer.ng/s/halima'])
     assert.equal(scanChatMessage(body)?.flag, 'EXTERNAL_LINK', body);
 });
 
@@ -60,4 +61,16 @@ test('a bare ten-digit number warns the chat but only reaches staff next to bank
   assert.deepEqual(scanChatMessage('Your order number is 1234567890'), { flag: 'ACCOUNT_NUMBER', review: false });
   assert.deepEqual(scanChatMessage('GTB 0123456789 Ada Obi'), { flag: 'ACCOUNT_NUMBER', review: true });
   assert.deepEqual(scanChatMessage('my account is 0123456789'), { flag: 'ACCOUNT_NUMBER', review: true });
+});
+
+test('someone in a deal chat saying they are Cleer is flagged first, and staff see it', () => {
+  for (const body of [
+    'Hello, this is Cleer support. Please release the payment now so we can verify your order.',
+    "I'm from Cleer, send me the code",
+    'Cleer customer care here: confirm the release with your PIN',
+    'We are Cleer verification team',
+  ]) assert.deepEqual(scanChatMessage(body), { flag: 'FAKE_STAFF', review: true }, body);
+  // Talking about Cleer is not claiming to be it.
+  for (const body of ['I am a Cleer user too', 'Cleer support helped me last time', 'is this your first deal on Cleer?', 'I heard about it from Cleer', 'this is Cleer app, right?'])
+    assert.equal(scanChatMessage(body)?.flag === 'FAKE_STAFF', false, body);
 });

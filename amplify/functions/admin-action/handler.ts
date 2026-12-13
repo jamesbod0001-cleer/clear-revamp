@@ -1,3 +1,6 @@
+import { returnChargeReference, returnInfo } from '../shared/return-shipping';
+import { commitVerifiedIdentity } from '../shared/identity-commit';
+import { moneyUpdate } from '../shared/payment-settlement';
 import { kindOf, moveShipment, canMove, isActive } from '../shared/delivery-rules';
 import { isContactClaim } from '../shared/contact-claims';
 import { unspendSellerPayment } from '../shared/delivery-seller-payment';
@@ -12,6 +15,7 @@ import { WhatsAppSupportStore } from '../shared/whatsapp-support-store';
 import { assessRiskCase, labelRiskOutcome, reviewRiskLabel } from '../shared/risk-learning';
 import { listAll } from '../shared/list-all';
 import { failedPayoutCount, payoutWaiting, findSellerPayoutAccount } from '../shared/payout-hold';
+import { newBankWaitFor, recordHoldRelease, holdReleased, onlyBank } from '../shared/new-bank-hold';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Amplify } from 'aws-amplify';
@@ -22,18 +26,22 @@ import { Logger } from '@aws-lambda-powertools/logger';
 import { env } from '$amplify/env/admin-action';
 import type { Schema } from '../../data/resource';
 import { caller, fail } from '../shared/auth.utils';
+import { insuranceClaimProblem, queueInsurancePayout } from '../shared/insurance-payout';
 import { can, roleOf, DUAL_APPROVAL, ROLE_PERMISSIONS, type Permission, type Role } from '../shared/admin-permissions';
 import { appendDeliveryEvent } from '../shared/proof-chain';
 import { createActivityRecord } from '../shared/activity.utils';
+import { decidePayCode } from '../shared/pay-code-review';
 import { promoteToNin } from '../shared/kyc.utils';
-import { claimIdentity } from '../shared/identity-policy';
+import { personClaimId, personVariantClaimId } from '../shared/identity-policy';
 import { finalizeCancel, agreedCancelReason, isAgreedCancelInReview, closeAgreedCancelReview } from '../shared/cancel';
 import { moveAgreement } from '../shared/agreement-state';
 import { samePayload, useApproval } from '../shared/approvals';
 import { refreshTrust, recordLostDispute } from '../shared/trust';
 import { requireReleaseAuthentication } from '../shared/release-auth';
 import { staffSecurity, enforceLinkedAccount, sourceIp, offShift, ipAllowed, JIT_PERMISSIONS, staffSessionKey, parseJson, validTimeZone } from '../shared/staff-security';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { RULES } from '../shared/rules';
+import { cleanNotice, noticeIsLive } from '../shared/service-notice';
 import { cleanCustomerName, nameIsVerified } from '../shared/customer-name';
 
 const logger = new Logger({ serviceName: 'admin-action' });
@@ -62,7 +70,7 @@ const ROLES: Role[] = ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALY
 
 type Ctx = { sub: string; name: string; role: Role; overrides: any; permanent: any; staff: any; event: any; ip?: string; p: any; reason?: string | null };
 type Def = { perm: Permission; sensitive?: boolean; run: (c: Ctx) => Promise<{ message: string; data?: any; target?: [string, string]; before?: any; after?: any; pendingApprovalId?: string }> };
-const MONEY_ACTIONS = new Set(['delivery.charge', 'delivery.close', 'dispute.decide', 'refund.issue', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil']);
+const MONEY_ACTIONS = new Set(['delivery.insurancePayout', 'delivery.charge', 'delivery.close', 'delivery.retryReturn', 'dispute.decide', 'refund.issue', 'refund.retryReleased', 'cancel.approve', 'fee.waive', 'debt.writeOff', 'payout.retry', 'payout.changeDestination', 'payout.acceptName', 'release.unblock', 'dataExport.fulfil']);
 
 /**
  * adminAction(action, payload, reason). Every call: role check → (four-eyes if required) → run → audit log.
@@ -140,8 +148,16 @@ export const handler: Schema['adminAction']['functionHandler'] = async (event) =
   // Only a super admin may add staff alone (the first team member has nobody to approve them).
   // A name that came from an ID check decides who can be paid: changing it takes two people. A typed name does not.
   const verifiedName = action === 'user.changeName' && typeof p.userId === 'string' && nameIsVerified((await client.models.User.get({ id: p.userId })).data);
-  const needsSecondAdmin = DUAL_APPROVAL.has(action) || (action === 'staff.invite' && role !== 'SUPER_ADMIN') || verifiedName;
-  if (needsSecondAdmin && !p.approvalId) return queueApproval(ctx, action, p, 'Requires a second admin');
+  const verification = action === 'kyc.approve' ? await get(client.models.IdentityVerification, p.id) : null;
+  const personIds = [verification?.personHash && personClaimId(verification.personHash),
+    verification?.personVariantHash && personVariantClaimId(verification.personVariantHash)].filter(Boolean) as string[];
+  const personOwners = await Promise.all(personIds.map(id => client.models.IdentityClaim.get({ id })));
+  if (personOwners.some(owner => owner.errors?.length)) fail('IDENTITY_CHECK_UNAVAILABLE', 'Could not check for another account. Try again.');
+  const duplicateIdentity = verification && (verification.possibleDuplicateOf ||
+    personOwners.some(owner => owner.data && owner.data.userId !== verification.userId));
+  const needsSecondAdmin = duplicateIdentity || DUAL_APPROVAL.has(action) || (action === 'staff.invite' && role !== 'SUPER_ADMIN') || verifiedName;
+  const reinstatement = action === 'staff.suspend' && p.suspend === false;
+  if ((needsSecondAdmin || reinstatement) && !p.approvalId) return queueApproval(ctx, action, p, 'Requires a second admin');
   if (p.approvalId) {
     const { data: ap } = await client.models.ApprovalRequest.get({ id: p.approvalId });
     if (!ap || ap.status !== 'APPROVED' || ap.action !== action || ap.requestedById !== sub) fail('NOT_APPROVED', 'This approval is not valid for you.');
@@ -188,8 +204,10 @@ async function notAboveActor(c: Ctx, staffId: unknown) {
 const validLimit = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1_000_000_000;
 
 /** Actions held to the staff member's own money limit. */
-const LIMITED_ACTIONS = new Set(['dispute.decide', 'refund.issue', 'cancel.approve', 'release.unblock', 'fee.waive', 'debt.writeOff']);
+const LIMITED_ACTIONS = new Set(['dispute.decide', 'refund.issue', 'refund.retryReleased', 'cancel.approve', 'release.unblock', 'fee.waive', 'debt.writeOff']);
 async function limitedAmount(action: string, p: any): Promise<number | null> {
+  if (action === 'refund.retryReleased') return typeof p.refundId === 'string'
+    ? (await client.models.Refund.get({ id: p.refundId })).data?.amount ?? null : null;
   if (action === 'fee.waive' || action === 'debt.writeOff') return typeof p.id === 'string' ? ((await client.models.FeeRecovery.get({ id: p.id })).data?.amount ?? null) : null;
   const agreementId = action === 'dispute.decide'
     ? (typeof p.disputeId === 'string' ? (await client.models.Dispute.get({ id: p.disputeId })).data?.agreementId : null)
@@ -199,6 +217,15 @@ async function limitedAmount(action: string, p: any): Promise<number | null> {
 }
 
 const ACTIONS: Record<string, Def> = {
+  // Pay codes (console → Pay codes): approve, ask for a new live photo, or reject and flag.
+  'payCode.decide': { perm: 'risk.manage', sensitive: true, run: async c => {
+    const r = await decidePayCode(client, { id: c.sub, name: c.name }, c.p,
+      (userId, heading, text, linkId) => createActivityRecord(client, userId, 'PAYMENT', heading, text, linkId));
+    if (c.p.decision === 'REJECT') {
+      await client.models.ExceptionCase.create({ kind: 'SUSPICIOUS_LINK', severity: 'HIGH', status: 'OPEN', userId: r.ownerId, summary: 'Pay code rejected after staff review.', suggestedAction: 'Check the seller’s other links and reports.', createdAt: new Date().toISOString() } as any);
+    }
+    return { message: c.p.decision === 'APPROVE' ? 'Pay code approved. It is live.' : c.p.decision === 'NEW_PHOTO' ? 'The seller has been asked for a new live photo.' : 'Pay code rejected and flagged for risk.', target: ['PaymentLink', String(c.p.linkId)], before: r.before, after: r.after };
+  } },
   'risk.assess': { perm: 'risk.manage', sensitive: true, run: async c => {
     const data = await assessRiskCase(client, c.p.exceptionId);
     return { message: 'Shadow assessment recorded. No account or payment action was taken.', data, target: ['RiskAssessment', data.id] };
@@ -264,6 +291,10 @@ const ACTIONS: Record<string, Def> = {
       const requested = parseJson(ap.payload);
       const needed = ap.action === 'access.grant' ? requested.permission : ACTIONS[ap.action]?.perm;
       if (!needed || !can(c.role, needed, c.permanent)) fail('FORBIDDEN', 'You cannot approve access or actions you do not permanently hold.');
+      if (LIMITED_ACTIONS.has(ap.action) && c.role !== 'SUPER_ADMIN') {
+        const amount = await limitedAmount(ap.action, requested);
+        if (amount != null && amount > (c.staff.refundLimit ?? 0)) fail('FORBIDDEN', 'This amount is above your approval limit.');
+      }
       if (ap.action === 'access.grant') {
         if (!JIT_PERMISSIONS.includes(requested.permission) || ![15, 30, 60].includes(requested.minutes)) fail('INVALID_ACCESS_REQUEST');
         const grant = { id: ap.id, staffId: ap.requestedById, permission: requested.permission, approvedById: c.sub,
@@ -286,24 +317,38 @@ const ACTIONS: Record<string, Def> = {
   'kyc.approve': { perm: 'kyc.review', sensitive: true, run: async (c) => {
     const v = await get(client.models.IdentityVerification, c.p.id);
     if (v.status !== 'MANUAL_REVIEW') fail('NOT_IN_REVIEW', 'This ID check is no longer waiting for review. Reload the queue.');
+    if (!v.adultVerified && v.livenessPassed === true && v.canonicalHash) fail('AGE_NOT_CONFIRMED', 'The ID register gave no readable date of birth, so their age can’t be confirmed. Reject this check and ask them to verify with their BVN instead.');
     if (!v.adultVerified || !v.canonicalHash || !v.legalFirstName || !v.legalLastName || (v.livenessPassed !== true && (!Number.isFinite(v.livenessScore) || v.livenessScore < 0.8))) fail('REVERIFY_REQUIRED', 'The customer must repeat verification with age, identity-link and liveness evidence.');
-    if (!(await claimIdentity(client, v.canonicalHash, v.userId))) fail('IDENTITY_IN_USE');
-    await client.models.IdentityVerification.update({ id: v.id, status: 'VERIFIED', reviewedById: c.sub, reviewNote: c.reason });
-    await promoteToNin(client, v.userId, v.legalFirstName, v.legalLastName);
+    const claims = [v.canonicalHash];
+    for (const id of [v.personHash && personClaimId(v.personHash),
+      v.personVariantHash && personVariantClaimId(v.personVariantHash)].filter(Boolean) as string[]) {
+      const person = await client.models.IdentityClaim.get({ id });
+      if (person.errors?.length) fail('IDENTITY_CHECK_UNAVAILABLE', 'Could not check for another account. Try again.');
+      if (!person.data || person.data.userId === v.userId) claims.push(id);
+      else if (!c.p.approvalId) fail('IDENTITY_REVIEW_REQUIRED', 'Another account matched this ID check. Request second-admin approval.');
+    }
+    if (!await commitVerifiedIdentity(client, claims, { ...v, reviewedById: c.sub, reviewNote: c.reason }, true)) {
+      fail('IDENTITY_REVIEW_REQUIRED', 'The identity or its review changed. Refresh the queue and check it again.');
+    }
+    await promoteToNin(client, v.userId, v.legalFirstName, v.legalLastName, v.idType === 'BVN' ? 'BVN' : 'NIN');
     return { message: 'NIN approved · limit raised to ₦1m', target: ['User', v.userId] };
   } },
   'kyc.reject': { perm: 'kyc.review', sensitive: true, run: async (c) => {
     const v = await get(client.models.IdentityVerification, c.p.id);
     if (v.status !== 'MANUAL_REVIEW') fail('NOT_IN_REVIEW', 'This ID check is no longer waiting for review. Reload the queue.');
     await client.models.IdentityVerification.update({ id: v.id, status: 'FAILED', failureReason: c.p.code ?? 'REJECTED_BY_REVIEW', reviewedById: c.sub, reviewNote: c.reason });
-    await createActivityRecord(client, v.userId, 'AGREEMENT', 'NIN check not approved', c.p.userMessage ?? 'We couldn’t confirm your identity. Please try again with a clear selfie in good light.', v.userId);
+    await createActivityRecord(client, v.userId, 'AGREEMENT', 'We couldn’t verify your ID', c.p.userMessage ?? 'Try the selfie again, in good light, with your face clear. Nothing on your deals changes meanwhile.', v.userId);
     return { message: 'Rejected', target: ['User', v.userId] };
   } },
   'kyb.approve': { perm: 'kyc.review', sensitive: true, run: async (c) => {
     const b = await get(client.models.BusinessVerification, c.p.id);
     if (!KYB_WAITING.includes(b.status)) fail('NOT_IN_REVIEW', 'This business check is no longer waiting for review. Reload the queue.');
+    const owner = await get(client.models.User, b.userId);
+    if (!owner.ninVerifiedAt || !['NIN', 'BUSINESS'].includes(owner.kycTier)) {
+      fail('IDENTITY_REQUIRED', 'Verify the customer’s ID before approving their business.');
+    }
     if (!b.registeredName || String(b.registryStatus ?? '').trim().toUpperCase() !== 'ACTIVE') fail('INACTIVE', 'The CAC record must be active before approval.');
-    await client.models.BusinessVerification.update({ id: b.id, status: 'APPROVED', reviewedById: c.sub, reviewNote: c.reason });
+    await moneyUpdate(client, 'BusinessVerification', { id: b.id, status: 'APPROVED', reviewedById: c.sub, reviewNote: c.reason }, { status: { eq: b.status } });
     await refreshTrust(client, b.userId, { kycTier: 'BUSINESS', businessName: b.registeredName });
     const { data: [s] } = await client.models.Storefront.storefrontByOwner({ ownerId: b.userId });
     if (s) await client.models.Storefront.update({ id: s.id, isRegisteredBusiness: true });
@@ -473,10 +518,21 @@ const ACTIONS: Record<string, Def> = {
 
   // ----- money -----
   /** The reason is the label on the refund. The money is the same for every reason: the payment fee and courier money already spent stay out of it (no debts). */
+  'refund.retryReleased': { perm: 'refund.issue', sensitive: true, run: async (c) => {
+    const refund = await get(client.models.Refund, c.p.refundId);
+    const agreement = await get(client.models.Agreement, refund.agreementId);
+    if (agreement.status !== 'RELEASED' || refund.status !== 'FAILED' || !refund.flutterwaveRefundId ||
+        !String(refund.id).startsWith(`REF-${agreement.id}-SPLIT`)) {
+      fail('NOT_RETRYABLE', 'Only a failed partial refund with a verifiable provider refund can be retried here.');
+    }
+    await moneyUpdate(client, 'Refund', { id: refund.id, lastUpdatedBy: `REFUND_RETRY_APPROVED:${c.sub}` },
+      { status: { eq: 'FAILED' } });
+    return { message: 'Refund retry queued. Cleer will check that the original refund failed before sending it again.', target: ['Agreement', agreement.id] };
+  } },
   'refund.issue': { perm: 'refund.issue', sensitive: true, run: async (c) => {
     const a = await get(client.models.Agreement, c.p.agreementId);
     if (!['AWAITING_RECIPIENT', 'FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE', 'DISPUTED', 'CANCELLED', 'REJECTED'].includes(a.status!)) fail('NOT_REFUNDABLE', `Agreement is ${a.status}`);
-    const reason = ['PROHIBITED', 'SELLER_NO_DELIVERY'].includes(c.p.reason) ? c.p.reason : 'ADMIN';
+    const reason = ['PROHIBITED', 'SELLER_NO_DELIVERY', 'PARCEL_LOST'].includes(c.p.reason) ? c.p.reason : 'ADMIN';
     const requestedAt = new Date().toISOString();
     const moved = await updateAgreementIfStatus(client, { id: a.id, status: a.status === 'REJECTED' ? 'REJECTED' : 'CANCELLED', statusReason: `CANCEL:${reason}`, cancelReason: reason, cancelledAt: a.cancelledAt ?? requestedAt, refundRequestedAt: requestedAt,
       adminFeeToBuyer: null, adminRecoverFee: null, autoReleaseBlocked: false, lastUpdatedBy: c.sub }, a.status!);
@@ -580,6 +636,23 @@ const ACTIONS: Record<string, Def> = {
     if (made.errors?.length) fail('ALREADY_LISTED', 'That day is already listed.');
     return { message: `${date} is a non-delivery day ${state === '*' ? 'everywhere' : `in ${state}`}. Delivery deadlines pause on it.`, target: ['NonDeliveryDay', id], after: { date, state } };
   } },
+  // A notice for every customer while banks, payouts, codes or couriers are slow. It always ends by itself.
+  'notice.post': { perm: 'team.manage', sensitive: true, run: async (c) => {
+    const cleaned = cleanNotice(c.p);
+    if (cleaned.ok === false) return fail(cleaned.code, cleaned.message);
+    const live = (await listAll<any>(nextToken => client.models.ServiceNotice.list({ limit: 200, nextToken }))).filter(n => noticeIsLive(n));
+    if (live.length >= RULES.serviceNotices.shownAtOnce) fail('TOO_MANY_NOTICES', `There are already ${live.length} notices showing. End one first, so customers are not shown a wall of notices.`);
+    const id = randomUUID();
+    const made = await client.models.ServiceNotice.create({ id, ...cleaned.notice, createdById: c.sub, createdAt: cleaned.notice.startsAt } as any);
+    if (made.errors?.length) fail('NOTICE_FAILED', 'The notice could not be saved. Try again.');
+    return { message: `The notice is showing to every customer until ${new Date(cleaned.notice.endsAt).toLocaleString('en-NG', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.`, target: ['ServiceNotice', id], after: { kind: cleaned.notice.kind, title: cleaned.notice.title, body: cleaned.notice.body, endsAt: cleaned.notice.endsAt } };
+  } },
+  'notice.end': { perm: 'team.manage', sensitive: true, run: async (c) => {
+    const row = await get(client.models.ServiceNotice, c.p.id);
+    if (!noticeIsLive(row)) fail('NOTICE_NOT_LIVE', 'That notice is no longer showing.');
+    await client.models.ServiceNotice.update({ id: row.id, endedAt: new Date().toISOString(), endedById: c.sub } as any);
+    return { message: 'The notice has been taken down.', target: ['ServiceNotice', row.id], before: { title: row.title, endsAt: row.endsAt } };
+  } },
   'nonDeliveryDay.remove': { perm: 'delivery.manage', sensitive: true, run: async (c) => {
     const row = await get(client.models.NonDeliveryDay, c.p.id);
     await client.models.NonDeliveryDay.delete({ id: row.id });
@@ -608,12 +681,51 @@ const ACTIONS: Record<string, Def> = {
       before: { status: 'OPEN', amount: row.amount, sellerId: row.sellerId, agreementId: row.agreementId, reason: row.reason }, after: { status: 'WAIVED' } };
   } },
   /** Clears the payout hold set by process-payouts after 3 failures or a name mismatch; gives 3 more attempts. */
+  /**
+   * A courier lost the parcel and its insurance paid Cleer: send the seller the item's value. One person records the
+   * amount and the courier's settlement reference; a second approves (DUAL_APPROVAL). Capped at the item's value, once
+   * per deal, filed under its own ledger. The next payout sweep sends it (shared/insurance-payout.ts).
+   */
+  'delivery.insurancePayout': { perm: 'refund.issue', sensitive: true, run: async (c) => {
+    const a = await get(client.models.Agreement, c.p.agreementId);
+    const problem = insuranceClaimProblem(a, c.p.amount, c.p.courierReference);
+    if (problem) fail('INVALID_CLAIM', problem);
+    try {
+      await queueInsurancePayout(client, a, Number(c.p.amount), String(c.p.courierReference), c.sub);
+    } catch (e: any) {
+      const [code, msg] = String(e?.message ?? '').split('|');
+      fail(code || 'SAVE_FAILED', msg || 'The payout could not be saved. Try again.');
+    }
+    return { message: 'Insurance payout approved — the next 5-minute sweep sends it to the seller', target: ['Agreement', a.id] };
+  } },
   'payout.retry': { perm: 'payout.retry', sensitive: true, run: async (c) => {
     const a = await get(client.models.Agreement, c.p.agreementId);
     if (!(await payoutWaiting(client, a))) fail('NOT_PROCESSING', 'This agreement is not waiting for a payout.');
     const failed = await failedPayoutCount(client, a.id);
     await client.models.Agreement.update({ id: a.id, payoutHold: false, payoutHoldReason: null, payoutAttemptsBase: failed, lastUpdatedBy: c.sub });
     return { message: 'Payout queued — the next 5-minute sweep will retry', target: ['Agreement', a.id] };
+  } },
+  /**
+   * A payout is waiting only because the seller's bank account is new (shared/new-bank-hold.ts). Staff who have
+   * checked with the seller end that one account's wait early. Four-eyes (DUAL_APPROVAL). Never lifts an account
+   * lock, a name mismatch or any other hold.
+   */
+  'payout.releaseNewBankHold': { perm: 'payout.retry', sensitive: true, run: async (c) => {
+    const a = await get(client.models.Agreement, c.p.agreementId);
+    if (a.payoutHold || !(await payoutWaiting(client, a))) fail('NOT_WAITING', 'This deal is not waiting on a new bank account.');
+    const { data: d } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
+    if (!d || d.userId !== a.recipientId) fail('INVALID_DESTINATION', 'The account must belong to the seller.');
+    const seller = await get(client.models.User, a.recipientId);
+    const wait = newBankWaitFor(seller as any, d, Date.now(), await holdReleased(seller.id, d!), await onlyBank(client, seller.id, d));
+    if (wait && 'locked' in wait) fail('ACCOUNT_LOCKED', 'This seller’s payouts are paused for another reason (an account lock). That cannot be released here.');
+    if (!wait) fail('NOT_WAITING', 'This bank account is not waiting any more. The payout goes out on the next 5-minute sweep.');
+    const now = new Date().toISOString();
+    if (!(await recordHoldRelease(seller.id, d!, c.sub))) fail('SAVE_FAILED', 'The release could not be saved. Try again.');
+    if ((Date.parse((seller as any).firstPayoutHoldUntil ?? '') || 0) > Date.now()) {
+      const lifted = await client.models.User.update({ id: seller.id, firstPayoutHoldUntil: now } as any);
+      if (lifted.errors?.length) fail('SAVE_FAILED', 'The release could not be saved. Try again.');
+    }
+    return { message: 'New-bank wait ended. The payout goes out on the next 5-minute sweep.', target: ['Agreement', a.id], before: { waitUntil: (wait as any).until }, after: { account: `••${d!.accountNumber.slice(-4)}` } };
   } },
   /**
    * The bank's name for the seller's payout account failed the automatic check, but staff can see it is the same
@@ -681,10 +793,11 @@ const ACTIONS: Record<string, Def> = {
     const s = (await client.models.Shipment.get({ id: a.activeShipmentId })).data;
     const kind = s ? kindOf(s) : null;
     if (s && kind !== 'COURIER_BOOKED' && kind !== 'COURIER_PRACTICE') fail('NOT_AVAILABLE', 'Only a courier booked through Cleer is closed here.');
-    if (s && !isActive(s)) fail('NOT_AVAILABLE', 'This delivery is already closed.');
-    if (!s && !['PENDING', 'REVIEW'].includes(a.deliveryBookingState)) fail('NOT_AVAILABLE', 'This deal has no booking to close.');
     const refunded = c.p.courierRefunded === true;
-    if (s) {
+    const failedBooking = s && ['FAILED', 'CANCELLED'].includes(s.status ?? '');
+    if (s && !isActive(s) && !(refunded && failedBooking)) fail('NOT_AVAILABLE', 'This delivery is already closed.');
+    if (!s && !['PENDING', 'REVIEW'].includes(a.deliveryBookingState)) fail('NOT_AVAILABLE', 'This deal has no booking to close.');
+    if (s && !failedBooking) {
       await courierByName(s.provider!).cancel(s.providerRef!).catch(() => undefined); // best effort: staff have already spoken to the courier
       await moveShipment(client, s, canMove(kindOf(s), s.status!, 'CANCELLED') ? 'CANCELLED' : 'FAILED');
       await appendDeliveryEvent(client, s, { type: 'CANCELLED', source: 'ADMIN', actorId: c.sub, note: `Closed by Cleer${refunded ? ' · courier refunded the cost' : ' · courier cost stays paid'}${c.reason ? `: ${String(c.reason).slice(0, 200)}` : ''}` });
@@ -706,6 +819,53 @@ const ACTIONS: Record<string, Def> = {
     for (const id of [a.senderId, a.recipientId]) if (id) await createActivityRecord(client, id, 'DELIVERY', 'Courier booking closed', text, a.id).catch(() => undefined);
     return { message: refunded ? 'Booking closed; payments are unused again' : 'Booking closed; the courier cost stays paid', target: ['Agreement', a.id] };
   } },
+  'delivery.retryReturn': { perm: 'dispute.decide', sensitive: true, run: async (c) => {
+    const d = await get(client.models.Dispute, c.p.disputeId);
+    const a = await get(client.models.Agreement, d.agreementId);
+    const info = returnInfo(d);
+    const buyerPaid = d.returnPayer === 'BUYER';
+    if (d.returnState !== 'REVIEW' || !d.awaitingReturn || a.status !== 'DISPUTED' ||
+        a.activeDisputeId !== d.id || !info.shipmentId || (!buyerPaid && !info.paymentId)) {
+      fail('NOT_AVAILABLE', 'This case has no failed return to rebook.');
+    }
+    if (typeof c.p.courierRefundReference !== 'string' || !/^[A-Za-z0-9_-]{3,80}$/.test(c.p.courierRefundReference)) {
+      fail('INVALID_REFERENCE', 'Enter the confirmed courier refund reference.');
+    }
+    const shipment = await get(client.models.Shipment, info.shipmentId!);
+    if (shipment.returnForDisputeId !== d.id || !['FAILED', 'CANCELLED'].includes(shipment.status)) {
+      fail('NOT_AVAILABLE', 'Wait for the previous return to close before rebooking.');
+    }
+    if (buyerPaid) {
+      const refs = String(a.deliveryChargeRefs ?? '').split(',').filter(Boolean);
+      const ref = `DCH-${shipment.id}-RETURN-${returnChargeReference(shipment.providerRef, d.id)}`;
+      if (refs.includes(ref)) {
+        const charges = Math.round((Number(a.deliveryChargesBuyer ?? 0) - Number(shipment.quotedPrice ?? 0)) * 100) / 100;
+        if (!(shipment.quotedPrice > 0) || charges < Number(a.deliveryChargesTaken ?? 0)) {
+          fail('REFUND_REVIEW_REQUIRED', 'Review the existing courier deduction before booking again.');
+        }
+        await moneyUpdate(client, 'Agreement', { id: a.id, deliveryChargesBuyer: charges,
+          deliveryChargeRefs: refs.filter(id => id !== ref).join(','), lastUpdatedBy: c.sub }, {
+          status: { eq: 'DISPUTED' }, activeDisputeId: { eq: d.id },
+          deliveryChargesBuyer: { eq: a.deliveryChargesBuyer }, deliveryChargeRefs: { eq: a.deliveryChargeRefs },
+        });
+      }
+    } else {
+      const payments = await Promise.all([...(info.priorPaymentIds ?? []), info.paymentId!].map(id => get(client.models.Agreement, id)));
+      if (payments.some(payment => payment.deliveryParentAgreementId !== a.id ||
+        !['FUNDED', 'IN_PROGRESS'].includes(payment.status) || payment.payoutHold)) {
+        fail('NOT_AVAILABLE', 'A return payment is unavailable. Review the payments before rebooking.');
+      }
+      for (const payment of payments) {
+        await moneyUpdate(client, 'Agreement', { id: payment.id, deliveryFeeState: 'QUOTED', deliveryBookedPrice: null, lastUpdatedBy: c.sub },
+          { status: { eq: payment.status }, ...(payment.updatedAt ? { updatedAt: { eq: payment.updatedAt } } : {}) });
+      }
+    }
+    await moneyUpdate(client, 'Dispute', { id: d.id, returnState: buyerPaid ? 'RETRY_READY' : 'WAITING_FOR_SELLER',
+      returnInfo: JSON.stringify({ ...info, shipmentId: undefined, bookingAttempt: (info.bookingAttempt ?? 0) + 1 }),
+      lastUpdatedBy: c.sub }, { returnState: { eq: 'REVIEW' }, awaitingReturn: { eq: true } });
+    return { message: buyerPaid ? 'The buyer can now book a new return.' : 'Return queued for a new quote using the existing payment.', target: ['Dispute', d.id],
+      after: { previousShipmentId: shipment.id, courierRefundReference: c.p.courierRefundReference } };
+  } },
   'delivery.parkConfirm': { perm: 'delivery.manage', run: async (c) => {
     const s = await get(client.models.Shipment, c.p.shipmentId);
     // Only a bus parcel on its way can reach a park; anything else would stop tracking or move a delivery backwards.
@@ -717,6 +877,22 @@ const ACTIONS: Record<string, Def> = {
 
   // ----- exceptions -----
   /** Lifts an identity-verification lock (5 failures in 7 days). Earlier attempts stop counting from this moment. */
+  /**
+   * A fresh start for someone who used today's 3 tries (for example after the ID service misread their checks).
+   * Earlier attempts stop counting, exactly as after an unlock.
+   */
+  'identity.allowRetry': { perm: 'kyc.review', sensitive: true, run: async (c) => {
+    const id = await customerOnly(c.p.userId);
+    const lock = (await client.models.IdentityLock.get({ id })).data;
+    if (lock?.lockedAt && (!lock.unlockedAt || lock.unlockedAt < lock.lockedAt)) fail('IDENTITY_LOCKED', 'Verification is locked. Use Unlock instead.');
+    const now = new Date().toISOString();
+    const write = lock
+      ? await client.models.IdentityLock.update({ id, unlockedAt: now, unlockedBy: c.sub })
+      : await client.models.IdentityLock.create({ id, unlockedAt: now, unlockedBy: c.sub });
+    if (write.errors?.length) fail('UPDATE_FAILED', 'Couldn’t reset their tries. Nothing has changed. Try again.');
+    await createActivityRecord(client, id, 'AGREEMENT', 'You can verify your ID again', 'Our team reset your ID tries. Open Profile › Verify ID and take your selfie in good light.', id);
+    return { message: 'They can try ID verification again', target: ['User', id] };
+  } },
   'identity.unlock': { perm: 'kyc.review', sensitive: true, run: async (c) => {
     const lock = (await client.models.IdentityLock.get({ id: c.p.userId })).data;
     if (!lock?.lockedAt || (lock.unlockedAt && lock.unlockedAt >= lock.lockedAt)) fail('NOT_LOCKED', 'This account is not locked.');
@@ -733,11 +909,11 @@ const ACTIONS: Record<string, Def> = {
     if (u.kycTier === 'BUSINESS') fail('BUSINESS_VERIFIED', 'This account is business-verified. Use “Remove business verification” first.');
     // Email and phone claims share the table; only the ID-number claims are freed here.
     const claims = (await listAll<any>(nextToken => client.models.IdentityClaim.list({ filter: { userId: { eq: id } }, limit: 500, nextToken }))).filter(cl => !isContactClaim(cl));
-    const verified = (await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByUser({ userId: id }, { nextToken })))
-      .filter(r => r.status === 'VERIFIED');
+    const checks = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByUser({ userId: id }, { nextToken }));
+    const verified = checks.filter(r => r.status === 'VERIFIED');
     if (u.kycTier !== 'NIN' && !claims.length && !verified.length) fail('NOT_VERIFIED', 'This customer has no ID verification to remove.');
     for (const cl of claims) await client.models.IdentityClaim.delete({ id: cl.id });
-    for (const r of verified) await client.models.IdentityVerification.update({ id: r.id, status: 'FAILED', failureReason: 'REVOKED_BY_REVIEW', reviewedById: c.sub, reviewNote: c.reason });
+    for (const r of checks.filter(r => ['VERIFIED', 'MANUAL_REVIEW'].includes(r.status))) await client.models.IdentityVerification.update({ id: r.id, status: 'FAILED', failureReason: 'REVOKED_BY_REVIEW', reviewedById: c.sub, reviewNote: c.reason });
     await refreshTrust(client, id, { kycTier: 'PHONE', legalFirstName: null, legalLastName: null, nameLocked: false, idType: null, ninVerifiedAt: null }, true);
     await createActivityRecord(client, id, 'AGREEMENT', 'ID verification removed', 'Our team removed your ID verification. Verify again in Profile to raise your account limit.', id);
     return { message: `ID verification removed. ${claims.length ? 'The ID number is free to verify again.' : ''}`.trim(), target: ['User', id],
@@ -752,7 +928,7 @@ const ACTIONS: Record<string, Def> = {
     const u = await get(client.models.User, id);
     if (u.kycTier !== 'BUSINESS') fail('NOT_BUSINESS', 'This account is not business-verified.');
     const approved = (await listAll<any>(nextToken => client.models.BusinessVerification.businessVerificationsByUser({ userId: id }, { nextToken })))
-      .filter(b => b.status === 'APPROVED');
+      .filter(b => b.status === 'APPROVED' || KYB_WAITING.includes(b.status));
     const kycTier = u.ninVerifiedAt ? 'NIN' : 'PHONE';
     // The level drops first: if a later step fails, the customer is never left with a limit they should not have.
     await refreshTrust(client, id, { kycTier, businessName: null }, true);
@@ -795,7 +971,7 @@ const ACTIONS: Record<string, Def> = {
     return { message: `Invite emailed to ${email} as ${c.p.role}`, target: ['StaffMember', sub!] };
   } },
   'staff.role.change': { perm: 'role.change', sensitive: true, run: async (c) => {
-    notSelf(c, c.p.id ?? c.p.staffId ?? c.p.userId ?? c.p.sub);
+    notSelf(c, c.p.staffId);
     const s = await get(client.models.StaffMember, c.p.staffId);
     if (s.id === c.sub) fail('SELF_CHANGE');
     if (!ROLES.includes(c.p.role)) fail('INVALID_ROLE');
@@ -809,7 +985,7 @@ const ACTIONS: Record<string, Def> = {
     return { message: `Role changed to ${c.p.role}`, target: ['StaffMember', s.id], before: { role: s.role }, after: { role: c.p.role } };
   } },
   'staff.update': { perm: 'team.manage', run: async (c) => {
-    notSelf(c, c.p.id ?? c.p.staffId ?? c.p.userId ?? c.p.sub);
+    notSelf(c, c.p.staffId);
     const allowed = ['skills', 'refundLimit', 'shift', 'timeZone'];
     const patch = Object.fromEntries(Object.entries(c.p).filter(([k]) => allowed.includes(k)));
     await notAboveActor(c, c.p.staffId);
@@ -824,7 +1000,7 @@ const ACTIONS: Record<string, Def> = {
     return { message: 'Updated', target: ['StaffMember', c.p.staffId], after: patch };
   } },
   'staff.permission.override': { perm: 'role.change', sensitive: true, run: async (c) => {
-    notSelf(c, c.p.id ?? c.p.staffId ?? c.p.userId ?? c.p.sub);
+    notSelf(c, c.p.staffId);
     const s = await get(client.models.StaffMember, c.p.staffId);
     const cur = typeof s.permissionOverrides === 'string' ? JSON.parse(s.permissionOverrides) : (s.permissionOverrides ?? {});
     if (!OVERRIDABLE.includes(c.p.permission)) fail('INVALID', 'Choose a permission.');
@@ -836,16 +1012,19 @@ const ACTIONS: Record<string, Def> = {
     return { message: 'Permission updated', target: ['StaffMember', s.id], before: cur, after: next };
   } },
   'staff.suspend': { perm: 'team.manage', sensitive: true, run: async (c) => {
-    notSelf(c, c.p.id ?? c.p.staffId ?? c.p.userId ?? c.p.sub);
+    notSelf(c, c.p.staffId);
     if (c.p.staffId === c.sub) fail('SELF_CHANGE');
     await notAboveActor(c, c.p.staffId);
-    await client.models.StaffMember.update({ id: c.p.staffId, status: c.p.suspend ? 'SUSPENDED' : 'ACTIVE' });
+    if (typeof c.p.suspend !== 'boolean') fail('INVALID_DECISION', 'Choose whether to suspend or reinstate this staff member.');
+    const staff = await get(client.models.StaffMember, c.p.staffId);
+    if (staff.status !== (c.p.suspend ? 'ACTIVE' : 'SUSPENDED')) fail('NOT_AVAILABLE', 'This staff member’s status has changed. Refresh the staff list.');
+    await client.models.StaffMember.update({ id: staff.id, status: c.p.suspend ? 'SUSPENDED' : 'ACTIVE' });
     await cognito.send(c.p.suspend ? new AdminDisableUserCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }) : new AdminEnableUserCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }));
     if (c.p.suspend) await cognito.send(new AdminUserGlobalSignOutCommand({ UserPoolId: POOL(), Username: await uname(c.p.staffId) }));
     return { message: c.p.suspend ? 'Suspended' : 'Reinstated', target: ['StaffMember', c.p.staffId] };
   } },
   'staff.deactivate': { perm: 'team.manage', sensitive: true, run: async (c) => {
-    notSelf(c, c.p.id ?? c.p.staffId ?? c.p.userId ?? c.p.sub);
+    notSelf(c, c.p.staffId);
     if (c.p.staffId === c.sub) fail('SELF_CHANGE');
     await notAboveActor(c, c.p.staffId);
     await client.models.StaffMember.update({ id: c.p.staffId, status: 'DEACTIVATED' });

@@ -458,7 +458,7 @@
   "ifYouReAbroadAddA": "If you’re abroad, add a trusted person on the agreement. They get an SMS link, check the item, then give the rider the code. They can report a problem with photos and only release the money if you allow it.",
   "youDonTNeedANigerian": "You don’t need a Nigerian number. Choose “Live outside Nigeria?” on the phone screen, get your code by WhatsApp or email, verify your NIN or BVN with a selfie, then send ₦50 from a Nigerian account in your name. We refund it straight away.",
   "phoneOnlyAccountsCanTransactUp": "Phone-only accounts can transact up to ₦50,000 in total. Verify your NIN or BVN with a selfie in Profile → Verify ID (2 minutes) for a ₦1,000,000 account limit. Registered businesses (CAC) get ₦20,000,000.",
-  "forYourSafetyPayoutsCanOnly": "For your safety, payouts can only go to a bank account in your verified legal name. Please add an account in your own name under Profile → Payout account. A new payout bank holds its first payout for 24 hours.",
+  "forYourSafetyPayoutsCanOnly": "For your safety, payouts can only go to a bank account in your verified legal name. Please add an account in your own name under Profile → Payout account. A first payout bank holds its first payout for about an hour; a changed bank holds it for a day.",
   "ourPaymentProcessorKeepsThe2": "Our payment processor keeps the 2% fee on every payment. When a buyer cancels by choice or both sides agree, it isn’t refunded. When the seller is at fault, Cleer refunds it and recovers it from the seller.",
   "ifNothingIsSentByThe": "If nothing is sent by the delivery date (or 5 days after payment if no date was set), you can cancel 48 hours later from the agreement and get your money back, less the 2% payment fee.",
   "beforePaymentEitherOfYouCan": "Before payment, either of you can cancel from the agreement and nothing is charged. After payment, tap Ask to cancel: the other side has 24 hours to agree, or Cleer decides. If the item is already on its way, tap Problem instead.",
@@ -723,10 +723,10 @@
   "ninetyDays": "90 days",
   "analyticsPeriodDefinition": "Periods use Lagos time. Agreement value is grouped by creation date; payment volume uses successful charges in the selected period.",
   "agreementValue": "Agreement value created",
-  "successfulPaymentVolume": "Successful payment volume",
+  "successfulPaymentVolume": "Paid volume",
   "cleerRevenue": "Cleer revenue",
   "excludesProcessorFees": "Excludes processor fees",
-  "newAccounts": "New accounts",
+  "newAccounts": "New users",
   "fundedAgreementValue": "Funded agreement value",
   "operationalValueNotBankBalance": "Operational agreement value, not a bank balance",
   "agreementValueByDay": "Agreement value by day",
@@ -905,5 +905,535 @@
   "liveDealRecord": "Live deal record",
   "liveDealRecordSubtitle": "Money, evidence and decisions for this deal",
   "eventLog": "Event log",
-  "partiesHeading": "Parties"
+  "partiesHeading": "Parties",
+  "signedInAs": "Signed in as",
+  "openSeller": "Open seller",
+  "writeOff": "Write off",
+  "somePeoplePayAndCancelQuickly": "Some people pay and cancel quickly to move money through Cleer. Be careful when the cancel came fast, they never chatted, the accounts are new or both use the same device. An agreed cancellation keeps the 2% fee.",
+  "showMore": "Show {p0} more",
+  "@showMore": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "allDeals": "All deals",
+  "openThis": "Open this {p0}",
+  "@openThis": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "theBuyerGetsBackWhatThey": "The buyer gets back what they paid, less the 2% payment fee and any delivery money already used. Nothing is charged to the seller later.",
+  "isThisTheSamePerson": "Is this the same person?",
+  "theBanksNameForThePayout": "The bank’s name for the payout account did not match the seller’s verified name. Banks often join words, drop a hyphen or shorten a middle name. Compare the two names.",
+  "differentPersonDoNotAcceptAsk": "Different person: do not accept. Ask the seller to add a bank account in their own name, then use “Pay a different bank account” below.",
+  "backToAllDisputes": "Back to all disputes",
+  "raisedByTheOn": "Raised by the {p0} on {p1}{p2}",
+  "@raisedByTheOn": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "openTheDeal": "Open the deal",
+  "location": "Location {p0}, {p1}",
+  "@location": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "changeName": "Change name",
+  "nameNow": "Name now: {p0}",
+  "@nameNow": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "openCustomer": "Open customer",
+  "unlock": "Unlock",
+  "hiddenChooseShowHiddenDetailsTo": "Hidden. Choose “Show hidden details” to see it.",
+  "notConfirmedAs18OrOver": "Not confirmed as 18 or over, so this cannot be approved.",
+  "noneSent": "None sent",
+  "close": "Close",
+  "confirmItsMe": "Confirm it’s me",
+  "endNow": "End now",
+  "forLabel": "For ",
+  "sendRequest": "Send request",
+  "addTheNetworkYouAreOn": "Add the network you are on now ({p0})",
+  "@addTheNetworkYouAreOn": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "sendForApproval": "Send for approval",
+  "enterBothIds": "Enter both IDs.",
+  "sendLinkForApproval": "Send link for approval",
+  "addADay": "Add a day",
+  "addADayCouriersAreNot": "Add a day couriers are not moving",
+  "deliveryDeadlinesWillStopCountingOn": "Delivery deadlines will stop counting on this day.",
+  "wholeCountry": "Whole country",
+  "recordACourierCharge": "Record a courier charge",
+  "useTheCouriersBillTheAmount": "Use the courier’s bill. The amount is charged to the person you choose, never to Cleer.",
+  "whoPays": "Who pays",
+  "allDeliveries": "All deliveries",
+  "closeTheCourierBooking": "Close the courier booking",
+  "notYet": "Not yet",
+  "noCostStaysPaid": "No, cost stays paid",
+  "yesRefundedInFull": "Yes, refunded in full",
+  "clearSearchAndFilter": "Clear search and filter",
+  "previous": "Previous",
+  "next": "Next",
+  "createCustomerSupportCase": "Create customer support case",
+  "createsAnInAppCaseNo": "Creates an in-app case. No message is sent automatically.",
+  "createCase": "Create case",
+  "updated": "Updated {p0}",
+  "@updated": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "noAgreementsWereCreatedInThis": "No agreements were created in this period.",
+  "inviteSomeone": "Invite someone",
+  "backToEveryone": "Back to everyone",
+  "shiftHours": "Shift hours",
+  "change": "Change",
+  "theLargestSingleRefundThisPerson": "The largest single refund this person can issue.",
+  "theKindsOfWorkThisPerson": "The kinds of work this person takes. Tap to add or remove.",
+  "id": "ID {p0}",
+  "@id": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "raised": "Raised {p0}",
+  "@raised": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "howWasThisResolved": "How was this resolved?",
+  "accountControls": "Account controls",
+  "openDeal": "Open deal",
+  "scoreIt": "Score it",
+  "createSupportCase": "Create support case",
+  "suspendAccount": "Suspend account",
+  "accountRiskControls": "Account & risk controls",
+  "signInWorksIdVerificationIs": "Sign-in works, ID verification is not blocked and no delivery has a problem.",
+  "yourRoleCanSeeThisBut": "Your role can see this but not change it.",
+  "aVerifiedEmailDoesNotVerify": "A verified email does not verify the phone, and a profile does not mean ID verification is done.",
+  "theyHaveNotTriedYet": "They have not tried yet.",
+  "noDeliveriesOnTheirDeals": "No deliveries on their deals.",
+  "noUpdateForOver2Days": "No update for over 2 days",
+  "lifetime": "Lifetime {p0}{p1}",
+  "@lifetime": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "noDealsYet": "No deals yet.",
+  "noneYet": "None yet: {p0}.",
+  "@noneYet": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "noInAppSupportCases": "No in-app support cases.",
+  "nothingRecordedYet": "Nothing recorded yet.",
+  "onlyRecordedEventsAreShownPast": "Only recorded events are shown. Past OTP attempts, browsing and WhatsApp history from the phone app are not imported.",
+  "checked": "Checked {p0}",
+  "@checked": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "refresh": "Refresh",
+  "addADeliveryNote": "Add a delivery note",
+  "backToTheInbox": "Back to the inbox",
+  "details": "Details",
+  "avasNoteForYou": "Ava’s note for you",
+  "suspend83f3f": "Suspend {p0}?",
+  "@suspend83f3f": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "whyAreYouSuspending": "Why are you suspending {p0}?",
+  "@whyAreYouSuspending": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "back": "Back",
+  "nextConfirmItsYou": "Next: confirm it’s you",
+  "confirmItsYou": "Confirm it’s you",
+  "suspendingAnAccountIsASerious": "Suspending an account is a serious step, so we check it is really you.",
+  "basedOnRecordsReadAt": "Based on {p0} records read at {p1}.",
+  "@basedOnRecordsReadAt": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "avasSuggestion": "Ava’s suggestion: {p0}",
+  "@avasSuggestion": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "evidenceThatIsMissing": "Evidence that is missing",
+  "recordsAvaUsed": "Records Ava used: {p0}",
+  "@recordsAvaUsed": {
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "recordWhatHappened": "Record what happened",
+  "afterAWarningIsClosedSay": "After a warning is closed, say whether it turned out to be fraud. A second reviewer then checks your answer. This is used later to improve the rules. It never blocks an account or moves money.",
+  "toAgreeOrDisagreeWithThe": "To agree or disagree with the answer above, write your reason in the explanation box, then press the button above. To replace it, fill in everything and press “Save answer”.",
+  "couldNotTell": "Could not tell",
+  "notFraud": "Not fraud",
+  "saveAnswer": "Save answer",
+  "carryOut": "Carry out",
+  "theFileIsReady": "The file is ready",
+  "thisLinkIsShownOnceIf": "This link is shown once. If you lose it, or it has stopped working, press “Prepare the export” again on the customer’s case under “Problems to fix” to get a new one.",
+  "copyLink": "Copy link",
+  "linkCopied": "Link copied.",
+  "closeCourierBookingExplained": "Do this after you have cancelled it with the courier. Did the courier give back the full price?\n\nYes: the delivery money is held again for another way to deliver.\nNo: the courier cost stays paid by whoever paid it. Cleer pays nothing either way.",
+  "extraPermissionsExplained": "A role already comes with its own permissions. Tap one here to give it on top of the role, tap it again to take it away, and once more to let it follow the role again. A tick means given, a crossed circle means taken away, no mark means it follows the role. Each change needs a second admin.",
+  "parcelLostByCourier": "Parcel lost by the courier",
+  "parcelLostRefundHint": "The buyer gets the held money back, less the payment fee (and the delivery fee unless the courier refunded it). Claim the item’s value from the courier’s cover for the seller.",
+  "overviewTrendTitle": "Agreements created by day",
+  "overviewLast90": "Last 90 days",
+  "overviewWaitingTitle": "Waiting on the team",
+  "overviewRightNow": "Right now",
+  "overviewOpenList": "Open the list",
+  "overviewNothingWaiting": "Nothing waiting",
+  "overviewIdDetail": "Names or selfies that need a person",
+  "overviewValueToggle": "Value (₦)",
+  "overviewNumberToggle": "Number",
+  "overviewStageFunded": "Paid, not started",
+  "overviewStageInProgress": "In progress",
+  "overviewStageReady": "Ready to release",
+  "overviewStagePaying": "Paying out",
+  "overviewStageDisputed": "In dispute",
+  "overviewRevenueShare": "{percent}% of paid volume",
+  "@overviewRevenueShare": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "overviewUpdated": "Updated {time}",
+  "@overviewUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "overviewOther": "Other",
+  "overviewRepliesOverdue": "{count, plural, =1{1 with a reply overdue} other{{count} with a reply overdue}}",
+  "@overviewRepliesOverdue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pcReasonNewSeller": "New seller",
+  "pcReasonOverPhotoPrice": "Over the live-photo price",
+  "pcReasonHighRisk": "High-risk item",
+  "pcReasonBuildingScore": "Seller’s score is still building",
+  "pcReasonLivePhoto": "Live photo sent",
+  "pcReasonCopied": "Copy of another listing",
+  "pcReasonBuyerReports": "Buyers reported it",
+  "pcBandAtRisk": "At risk",
+  "pcBandNew": "New account",
+  "pcBandBuilding": "Building",
+  "pcBandGood": "Good",
+  "pcBandExcellent": "Excellent",
+  "pcPriceWithin": "Within range",
+  "pcPriceLow": "Much lower than similar listings",
+  "pcPriceHigh": "Much higher than similar listings",
+  "pcPriceUnknown": "Not enough similar listings to compare",
+  "pcTitle": "Pay codes",
+  "pcSubtitle": "Pay codes that need a person before buyers can pay. Check the live photo shows the item and Cleer’s code, then decide.",
+  "pcToCheck": "Pay codes to check",
+  "pcNothingWaiting": "Nothing waiting",
+  "pcPaused": "Paused by buyer reports",
+  "pcPausedHint": "Buyers can’t pay until you decide",
+  "pcCopied": "Copied pictures",
+  "pcCopiedHint": "Same photos as another seller",
+  "pcWaitingTitle": "Waiting for a check",
+  "pcWaitingHelp": "Oldest first, with copies and reported codes at the top. Tap one to see its photos.",
+  "pcColItem": "Item",
+  "pcColSeller": "Seller",
+  "pcColPrice": "Price",
+  "pcColWhy": "Why it’s here",
+  "pcColWaiting": "Waiting",
+  "pcEmpty": "No pay codes are waiting.",
+  "pcBuyerSetsIt": "Buyer sets it",
+  "pcNoLivePhoto": "No live photo yet. Ask for one before approving.",
+  "pcChecked": "What was checked",
+  "pcCheckCode": "Code in live photo matches",
+  "pcNoPhoto": "No photo",
+  "pcCheckCopies": "Same pictures on another seller",
+  "pcNoneFound": "None found",
+  "pcCopiedPaused": "Yes · the code was paused",
+  "pcCheckPrice": "Price vs. similar listings",
+  "pcCheckScamReports": "Open scam reports on seller",
+  "pcCheckCodeReports": "Buyer reports on this code",
+  "pcNoteTitle": "Note for the seller",
+  "pcNoteHint": "Optional. The seller sees this with your decision.",
+  "pcWhatYouCanDo": "What you can do",
+  "pcApprove": "Approve",
+  "pcApproveText": "The pay code goes live and buyers can pay. You will be asked for a reason.",
+  "pcApproveButton": "Approve · goes live",
+  "pcApproveConfirm": "Approve this pay code",
+  "pcNewPhoto": "Ask for a new photo",
+  "pcNewPhotoText": "The seller takes a new live photo with a fresh code. The pay code stays closed until then.",
+  "pcNewPhotoButton": "Ask for new photo",
+  "pcNewPhotoConfirm": "Ask the seller for a new photo",
+  "pcReject": "Reject",
+  "pcRejectText": "The link is switched off and a problem to fix is opened for the risk team.",
+  "pcRejectButton": "Reject and flag",
+  "pcRejectConfirm": "Reject this pay code and flag the seller",
+  "pcSellerFirst": "Look at the seller first",
+  "pcSellerFirstText": "Their other links, reports and history.",
+  "pcOpenSeller": "Open seller",
+  "pcOldest": "Oldest {time}",
+  "@pcOldest": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pcMinutes": "{m} min",
+  "@pcMinutes": {
+    "placeholders": {
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "pcHoursMinutes": "{h} h {m} min",
+  "@pcHoursMinutes": {
+    "placeholders": {
+      "h": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "pcSellerNew": "{who} · New account · {n} sales",
+  "@pcSellerNew": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcSellerTrust": "{who} · Trust {trust}",
+  "@pcSellerTrust": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "trust": {
+        "type": "String"
+      }
+    }
+  },
+  "pcPayCode": "Pay code {code}",
+  "@pcPayCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pcLivePhoto": "Live photo · {code}",
+  "@pcLivePhoto": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pcListingPhoto": "Listing photo {n}",
+  "@pcListingPhoto": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pcLookAtPhoto": "Look at the photo: the code should read {code}",
+  "@pcLookAtPhoto": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pcBuyerSaw": "A buyer saw “{name}” on the advert · {when}",
+  "@pcBuyerSaw": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "levelPlatinum": "Platinum",
+  "levelGold": "Gold",
+  "levelSilver": "Silver",
+  "levelBronze": "Bronze",
+  "supportPriority": "Priority · {level}",
+  "@supportPriority": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "snTitle": "Service notices",
+  "snSubtitle": "Tell every customer when banks, payouts, codes or couriers are slow. The notice shows in the app until it ends, so people know their money is safe and do not all write to support.",
+  "snShowing": "Showing now ({count})",
+  "@snShowing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "snShowingHelp": "What customers see at the top of Home. A notice ends by itself at the time shown; end it sooner when the problem is over.",
+  "snNoneShowing": "No notice is showing. Post one when something outside Cleer is slowing customers down.",
+  "snPost": "Post a notice",
+  "snEnd": "End now",
+  "snEndConfirm": "Take “{title}” down for every customer?",
+  "@snEndConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "snPostConfirm": "Show “{title}” to every customer for {hours} hours?",
+  "@snPostConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "snEarlier": "Earlier notices",
+  "snEarlierHelp": "Notices from the last two weeks, so the team can see what customers were told and when.",
+  "snNoEarlier": "No earlier notices in the last two weeks.",
+  "snColNotice": "Notice",
+  "snColAbout": "About",
+  "snColUntil": "Showing until",
+  "snColBy": "Posted by",
+  "snColShown": "Shown",
+  "snColEnded": "Ended",
+  "snEndedEarlyBy": "{when} · ended early by {name}",
+  "@snEndedEarlyBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "snKindPayments": "Paying in",
+  "snKindPayouts": "Payouts",
+  "snKindCodes": "Codes by SMS",
+  "snKindDelivery": "Deliveries",
+  "snKindGeneral": "General",
+  "snAbout": "What is it about?",
+  "snHeading": "Heading",
+  "snMessage": "Message",
+  "snHours": "How long it stays up",
+  "snHoursOption": "{hours} hours",
+  "@snHoursOption": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "snOneHour": "1 hour",
+  "snStartFrom": "Start from a ready-made notice",
+  "snWriteOwn": "Write my own",
+  "snRules": "Say what is slow, that their money is safe, and what to expect. No links, phone numbers or account numbers: Cleer never asks customers to pay or call through a notice.",
+  "snOnlySupervisors": "Supervisors and super admins can post or end a notice.",
+  "snPresetBanksTitle": "Bank transfers are slow today",
+  "snPresetBanksBody": "Transfers from some banks are arriving late. Your money is safe. It will show in Cleer as soon as your bank sends it. Please do not pay twice.",
+  "snPresetPayoutsTitle": "Payouts are delayed",
+  "snPresetPayoutsBody": "The banks’ transfer network is slow, so payouts are taking longer than usual. Your money is safe and will reach your bank as soon as the network is back.",
+  "snPresetCodesTitle": "Codes by SMS are arriving late",
+  "snPresetCodesBody": "The phone networks are delivering text messages slowly. Wait a few minutes before asking for a new code. Cleer never asks for your code by phone or chat.",
+  "snPresetDeliveryTitle": "Couriers are not moving today",
+  "snPresetDeliveryBody": "Deliveries are paused in some areas today. Delivery deadlines are paused too, so no buyer or seller loses out. Your money stays held safely."
 }

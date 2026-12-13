@@ -1,3 +1,5 @@
+import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadDealLinks;
+import 'package:cleer/ui/delivery/widgets/delivery_edge_screens.dart' show CourierPageScreen, CourierQuietBanner;
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'dart:convert';
 import 'package:cleer_core/models/agreement/agreement.dart' show Agreement;
@@ -10,11 +12,13 @@ import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/domain/providers/user/user_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/routing/routes.dart';
+import 'package:cleer/ui/cancel/cancel_widgets.dart' show AgreementCancelSection;
 import 'package:cleer/ui/core/format/naira.dart';
 import 'package:cleer/domain/providers/v7/cancel_providers.dart' show cancelOptionsProvider;
 import 'package:cleer/ui/delivery/widgets/delivery_sheets.dart';
 import 'package:cleer/ui/delivery/widgets/mark_as_shipped_view.dart';
 import 'live_delivery_map.dart';
+import 'courier_steps.dart';
 import 'package:cleer_core/models/v5/v5_models.dart';
 import 'package:cleer_ui/cleer_ui.dart';
 import 'package:cleer_ui/widgets/bottom_sheets/custom_bottom_sheet.dart';
@@ -142,6 +146,24 @@ class DeliveryScreen extends ConsumerWidget {
                             : back
                                 ? tr.trackFailedBackWithSeller
                                 : tr.trackLastDeliveryFailed,
+                    // Path-Failed: where the parcel is, and what the buyer can do next. Nothing has been released.
+                    title: failed && !back && s.kind != DeliveryKind.rider ? tr.trackReturningToSeller : null,
+                    note: failed ? tr.trackFailedNext(seller) : null,
+                    // Path-Failed: where the money is, a way to talk to the seller, and to ask to cancel.
+                    extra: failed && agreement != null
+                        ? [
+                            KitNote(key: const ValueKey('delivery-failed-held'), text: tr.trackFailedHeld(naira(agreement!.amount)), icon: PhosphorIconsFill.lockSimple),
+                            const Gap(10),
+                            OutlinedButton.icon(
+                              key: const ValueKey('delivery-failed-chat'),
+                              onPressed: () => AgreementChatRoute(id: agreementId).push(context),
+                              icon: const PhosphorIcon(PhosphorIconsBold.chatCircleDots, size: 18),
+                              label: Text(tr.detailsChatWith(seller)),
+                            ),
+                            const Gap(10),
+                            AgreementCancelSection(agreement: agreement!),
+                          ]
+                        : const [],
                     // Only when the server would take it: not in a dispute, a booking under review, or once delivered.
                     onMeetup: st.can('setMeetup') ? () => guestGuard(context, ref, () => CustomBottomSheet.show(context: context, child: MeetupSheet(sellerName: sellerName, onSet: setMeetup))) : null,
                   );
@@ -167,8 +189,13 @@ class DeliveryScreen extends ConsumerWidget {
                   // The seller's own rider is taking it: the seller needs the buyer's address to brief them.
                   if (isSeller && st.buyerAddress != null) ...[BuyerAddressCard(place: st.buyerAddress!), const Gap(14)],
                   // The seller's pickup code until the rider collects: the rider types it to confirm pickup.
-                  if (isSeller && st.pickupCode != null) ...[_PickupCodeCard(code: st.pickupCode!, rider: s.riderName ?? tr.theRider), const Gap(14)],
+                  if (isSeller && st.pickupCode != null) ...[_PickupCodeCard(code: st.pickupCode!, rider: s.riderName ?? tr.theRider, returning: s.status == ShipmentStatus.returning), const Gap(14)],
                   if (s.issueOpenAt != null && !done && s.status != ShipmentStatus.returning) ...[KitBanner(text: '${tr.trackIssueTitle}. ${tr.trackIssueDetail}', tone: KitTone.warn), const Gap(14)],
+                  // The courier stopped scanning the parcel: both sides are told Cleer is chasing it.
+                  if (st.courierQuietAt != null && agreement != null && !done) ...[
+                    CourierQuietBanner(agreement: agreement, isBuyer: !isSeller, courierName: courierName, quietAt: st.courierQuietAt!),
+                    const Gap(14),
+                  ],
                   // The rider couldn't deliver: the buyer can still reach them before the parcel goes back.
                   if (s.status == ShipmentStatus.returning) ...[KitBanner(key: const ValueKey('riderReturning'), text: isSeller ? tr.riderReturningSeller : tr.riderReturningBuyer(s.riderName ?? tr.theRider, s.riderPhone ?? ''), tone: KitTone.warn), const Gap(14)],
                   if (s.status == ShipmentStatus.returned) ...[KitBanner(text: tr.riderReturnedBanner, tone: KitTone.info), const Gap(14)],
@@ -199,6 +226,16 @@ class DeliveryScreen extends ConsumerWidget {
                     ]),
                     footer: _WhoCard(agreementId: agreementId, s: s, isSeller: isSeller, ordersRider: st.riderPayment != null, canShareRiderLink: st.can('shareRiderLink'), courierName: courierName, otherName: isSeller ? buyerName : sellerName),
                   ),
+                  // A courier Cleer booked (or the test courier): every step from booked to paid, with the one happening now.
+                  if (s.kind == DeliveryKind.courierBooked || s.kind == DeliveryKind.courierPractice) ...[
+                    if (st.can('practiceStep')) ...[const Gap(12), _PracticeCourierCard(agreementId: agreementId, status: s.status)],
+                    const Gap(12),
+                    CourierStepsCard(
+                      shipment: s, isSeller: isSeller, events: st.events, sellerName: sellerName, buyerName: buyerName, releaseHeld: st.releaseHeld,
+                      checkBy: s.status == ShipmentStatus.delivered && !st.releaseHeld && !st.disputed ? agreement?.releaseEligibleAt : null,
+                    ),
+                    if (isSeller) ...[const Gap(12), CourierBookingCard(shipment: s, courierName: courierName, deliveryArea: st.deliveryArea, paidDeliveryFee: st.paidDeliveryFee)],
+                  ],
                   if (st.can('meetupLate')) ...[
                     const Gap(12),
                     _MeetupCard(agreementId: agreementId, s: s, events: st.events, isSeller: isSeller, asStaff: asStaff, canReschedule: st.can('setMeetup'), otherName: isSeller ? buyerName : sellerName, onReschedule: setMeetup),
@@ -229,6 +266,8 @@ class DeliveryScreen extends ConsumerWidget {
                       ProofTimeline(events: st.events),
                     ]),
                   ),
+                  // A parcel going to another country: packing proof, both time zones, customs and the rules.
+                  if (s.destinationCountry != null && s.destinationCountry != 'NG') AbroadDealLinks(agreementId: agreementId),
                 ]),
               ),
             ),
@@ -516,7 +555,7 @@ class _BusCollect extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     void release() => CustomBottomSheet.show(context: context, child: BuyerConfirmSheet(onConfirm: (keys) async => _confirmReceived(context, ref, agreementId, {'photoKeys': keys, ...await currentPosition()})));
-    void report() => CustomBottomSheet.show(context: context, child: ReportDeliveryIssueSheet(onSubmit: (note, keys) => _runDelivery(context, ref, agreementId, 'reportIssue', {'note': note, 'photoKeys': keys}, tr.reportedFundsStayInEscrowUntil)));
+    void report() => CustomBottomSheet.show(context: context, child: ReportDeliveryIssueSheet(reasons: deliveryIssueReasons(isSeller: false, s: null), onSubmit: (note, keys) => _runDelivery(context, ref, agreementId, 'reportIssue', {'note': note, 'photoKeys': keys}, tr.reportedFundsStayInEscrowUntil)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Gap(14),
       KeyedSubtree(key: const ValueKey('act:buyerConfirm'), child: _HeroButton(label: tr.trackCollectedFine, icon: PhosphorIconsBold.check, primary: true, onTap: release)),
@@ -597,7 +636,8 @@ class _WhoCard extends ConsumerWidget {
         // The courier's own page first, for both sides; otherwise the waybill number to copy.
         if (s.trackingUrl != null && !practice) {
           cta = tr.trackTrack;
-          go = () => launchUrl(Uri.parse(s.trackingUrl!));
+          // Through a page that says it's the courier's, not Cleer's, and warns about fee links in texts.
+          go = () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CourierPageScreen(shipment: s, courierName: courierName)));
         } else if (s.waybillNumber != null) {
           cta = tr.copy;
           go = () async {
@@ -893,7 +933,7 @@ class _SellerActions extends ConsumerWidget {
     if (s.status == ShipmentStatus.confirmed) return const SizedBox.shrink();
     // Rider shipments wait in CREATED until the rider's fee is funded; the server refuses pickup until then.
     final awaitingRiderFee = s.kind == DeliveryKind.rider && s.status == ShipmentStatus.created;
-    void report() => CustomBottomSheet.show(context: context, child: ReportDeliveryIssueSheet(onSubmit: (note, keys) => run('reportIssue', {'note': note, 'photoKeys': keys}, tr.reportedFundsStayInEscrowUntil)));
+    void report() => CustomBottomSheet.show(context: context, child: ReportDeliveryIssueSheet(reasons: deliveryIssueReasons(isSeller: true, s: s), onSubmit: (note, keys) => run('reportIssue', {'note': note, 'photoKeys': keys}, tr.reportedFundsStayInEscrowUntil)));
     // After the buyer's code is accepted: how long the buyer really has to check, from the deal (never a fixed "24h").
     Future<String> deliveredText() async {
       if (s.kind == DeliveryKind.meetup) return tr.handedOverFundsReleased;
@@ -972,6 +1012,50 @@ class _SellerActions extends ConsumerWidget {
       ));
 }
 
+/// Testing only. The test courier moves on by itself every few minutes; this moves it one step now, so the whole
+/// delivery can be walked through. The server offers the step only for the test courier, never a real one.
+class _PracticeCourierCard extends HookConsumerWidget {
+  const _PracticeCourierCard({required this.agreementId, required this.status});
+  final String agreementId;
+  final ShipmentStatus status;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final busy = useState(false);
+    final next = switch (status) {
+      ShipmentStatus.created || ShipmentStatus.booked => tr.dlvPracticeNextCollected,
+      ShipmentStatus.pickedUp => tr.dlvPracticeNextOnWay,
+      ShipmentStatus.inTransit => tr.dlvPracticeNextOut,
+      _ => tr.dlvPracticeNextDelivered,
+    };
+    return Container(
+      key: const ValueKey('practiceCourier'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppColors.brandTint, borderRadius: BorderRadius.circular(18)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr.dlvPracticeTitle, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.secondary)),
+        const Gap(2),
+        Text(tr.dlvPracticeBody, style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey700)),
+        const Gap(10),
+        KeyedSubtree(
+          key: const ValueKey('act:practiceStep'),
+          child: _ActionButton(
+            icon: PhosphorIconsBold.fastForward,
+            label: tr.dlvPracticeNext(next),
+            onPressed: busy.value
+                ? null
+                : () async {
+                    busy.value = true;
+                    await _runDelivery(context, ref, agreementId, 'practiceStep', const {}, null);
+                    if (context.mounted) busy.value = false;
+                  },
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 class _ActionButton extends StatelessWidget {
   const _ActionButton({required this.icon, required this.label, required this.onPressed});
   final IconData icon;
@@ -1029,7 +1113,7 @@ class _BuyerActions extends HookConsumerWidget {
       final early = s.status != ShipmentStatus.delivered && (s.kind == DeliveryKind.courierBooked || s.kind == DeliveryKind.ownWaybill);
       CustomBottomSheet.show(context: context, child: BuyerConfirmSheet(warning: early ? tr.earlyReleaseOneLine : null, onConfirm: (keys) => _confirmReceived(context, ref, agreementId, {'photoKeys': keys})));
     }
-    void report() => CustomBottomSheet.show(context: context, child: ReportDeliveryIssueSheet(onSubmit: (note, keys) => run('reportIssue', {'note': note, 'photoKeys': keys}, tr.reportedFundsStayInEscrowUntil)));
+    void report() => CustomBottomSheet.show(context: context, child: ReportDeliveryIssueSheet(reasons: deliveryIssueReasons(isSeller: false, s: s), onSubmit: (note, keys) => run('reportIssue', {'note': note, 'photoKeys': keys}, tr.reportedFundsStayInEscrowUntil)));
     // The buyer's current code (the same one until it expires, then a new one). "Text me my code" texts that same code.
     Future<_ShownCode?> showCode({bool sms = false}) async {
       if (ref.read(guestModeProvider)) { guestGuard(context, ref, () {}); return null; }
@@ -1083,7 +1167,14 @@ class _BuyerActions extends HookConsumerWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(tr.trackBusSelfTitle, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.grey1000)),
                 const Gap(4),
+                // Path-Bus: which bus and parks, and what to show at the desk.
+                if (s.busCompany != null && s.originPark != null && s.destinationPark != null) ...[
+                  Text(tr.trackBusRoute(s.busCompany!, s.originPark!, s.destinationPark!), key: const ValueKey('bus-route'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.45, color: AppColors.grey1000)),
+                  const Gap(2),
+                ],
                 Text(tr.trackBusSelfBody(s.destinationPark ?? tr.shipThePark), style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.grey800)),
+                const Gap(4),
+                Text(tr.trackBusDeskId, style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.grey800)),
               ]),
             ),
           ]),
@@ -1099,7 +1190,11 @@ class _BuyerActions extends HookConsumerWidget {
             onAllGood: (items, keys) => run('meetupChecklist', {'items': items, 'photoKeys': keys}, tr.trackShowCodeTo(seller)),
             onWrong: report,
           )),
-      if (s.kind != DeliveryKind.meetup && st.can('resendCode')) KeyedSubtree(key: const ValueKey('act:resendCode'), child: _CodeCard(onShow: showCode, help: tr.tapToShowHandover)),
+      if (s.kind != DeliveryKind.meetup && st.can('resendCode'))
+        KeyedSubtree(key: const ValueKey('act:resendCode'), child: _CodeCard(onShow: showCode, help: s.kind == DeliveryKind.courierBooked ? tr.trackCodeHelpCourier : tr.tapToShowHandover)),
+      // Del-2-Track, Path-Abroad: while it travels, where the money is.
+      if (!delivered && s.kind != DeliveryKind.meetup)
+        KitNote(key: const ValueKey('track-held'), text: s.kind == DeliveryKind.ownWaybill && s.trackingUrl != null ? tr.trackHeldUntilArrived : tr.trackHeldUntilConfirm, icon: PhosphorIconsFill.lockSimple),
       if (delivered && s.kind.usesHandoverCode) KitBanner(text: tr.trackCodeUsed, tone: KitTone.good, icon: PhosphorIconsFill.key),
       if (offerRelease && !releaseFirst && !busAtPark) KeyedSubtree(key: const ValueKey('act:buyerConfirm'), child: _ActionButton(icon: PhosphorIconsBold.lockSimpleOpen, label: tr.iReceivedItReleaseFunds, onPressed: release)),
       // One way in for anything that has gone wrong, instead of three separate links.
@@ -1155,6 +1250,7 @@ class _SomethingWrongLink extends StatelessWidget {
         key: const ValueKey('somethingWrong'),
         onPressed: () => CustomBottomSheet.show<void>(
           context: context,
+          scrollable: true,
           child: Builder(
             builder: (sheet) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(tr.dlvSomethingWrong, style: sheet.typo.titleLarge),
@@ -1232,7 +1328,7 @@ class _InspectCard extends HookConsumerWidget {
         const Gap(4),
         KitProofTile(
           icon: PhosphorIconsBold.camera,
-          title: keys.value.isEmpty ? tr.photoOfTheItem : tr.photoSAdded('${keys.value.length}'),
+          title: keys.value.isEmpty ? tr.photoOfTheItem : tr.proofPhotosAdded(keys.value.length),
           subtitle: tr.trackInspectionPhotoHelp,
           done: keys.value.isNotEmpty,
           onTap: () async {
@@ -1348,11 +1444,12 @@ class _CodeCard extends HookConsumerWidget {
   }
 }
 
-/// The seller's 4-digit pickup code, shown until the rider collects. The rider types it on their phone (link, USSD or
-/// SMS) to confirm pickup, so a parcel can't leave with someone else.
+/// The seller's 4-digit pickup code, shown until the rider collects, and again while a parcel the rider couldn't deliver
+/// comes back. The rider types it on their phone (link, USSD or SMS) to confirm pickup, or the return.
 class _PickupCodeCard extends StatelessWidget {
-  const _PickupCodeCard({required this.code, required this.rider});
+  const _PickupCodeCard({required this.code, required this.rider, this.returning = false});
   final String code, rider;
+  final bool returning;
   @override
   Widget build(BuildContext context) {
     final name = rider.split(' ').first;
@@ -1365,7 +1462,7 @@ class _PickupCodeCard extends StatelessWidget {
         Row(children: [
           const PhosphorIcon(PhosphorIconsFill.key, size: 18, color: AppColors.success),
           const Gap(8),
-          Expanded(child: Text(tr.dlvPickupCodeShow(name), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.green1000))),
+          Expanded(child: Text(returning ? tr.dlvReturnCodeShow(name) : tr.dlvPickupCodeShow(name), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.green1000))),
         ]),
         const Gap(10),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -1381,7 +1478,7 @@ class _PickupCodeCard extends StatelessWidget {
           ],
         ]),
         const Gap(10),
-        Text(tr.dlvPickupCodeHelp(cap), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.45, color: AppColors.green850)),
+        Text(returning ? tr.dlvReturnCodeHelp(cap) : tr.dlvPickupCodeHelp(cap), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.45, color: AppColors.green850)),
       ]),
     );
   }
@@ -1555,9 +1652,10 @@ class _RiderPaymentCard extends StatelessWidget {
 }
 
 class _Waiting extends StatelessWidget {
-  const _Waiting({super.key, required this.text, this.onMeetup, this.title, this.icon = PhosphorIconsFill.package});
+  const _Waiting({super.key, required this.text, this.onMeetup, this.title, this.note, this.extra = const [], this.icon = PhosphorIconsFill.package});
+  final List<Widget> extra;
   final String text;
-  final String? title;
+  final String? title, note;
   final IconData icon;
   final VoidCallback? onMeetup;
   @override
@@ -1569,6 +1667,8 @@ class _Waiting extends StatelessWidget {
             const Gap(14),
             if (title != null) ...[Text(title!, textAlign: TextAlign.center, style: context.typo.titleMedium.copyWith(color: AppColors.grey1000)), const Gap(6)],
             Text(text, textAlign: TextAlign.center, style: context.typo.bodyMedium.copyWith(color: AppColors.grey800)),
+            if (note != null) ...[const Gap(14), KitNote(key: const ValueKey('delivery-failed-next'), text: note!)],
+            if (extra.isNotEmpty) ...[const Gap(14), ...extra],
             if (onMeetup != null) ...[
               const Gap(24),
               KitCard(

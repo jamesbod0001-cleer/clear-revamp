@@ -1,5 +1,5 @@
 import { defineFunction, secret } from '@aws-amplify/backend';
-import { resolveBusinessEnv } from '../shared/business-env';
+import { resolveBusinessEnv, idRequiredFromDayOne } from '../shared/business-env';
 import { pinpointAppId } from '../../config';
 
 export const growthAction = defineFunction({
@@ -9,6 +9,7 @@ export const growthAction = defineFunction({
   timeoutSeconds: 30,
   resourceGroupName: 'data',
   environment: {
+    ID_REQUIRED_FROM_DAY_ONE: idRequiredFromDayOne(),
     FLW_PAYMENTS_READY: process.env.FLW_PAYMENTS_READY ?? 'false',
     // Checks the courier price a buyer chose, so it goes on the deal in the same write that creates it.
     HANDOVER_CODE_KEY: secret('HANDOVER_CODE_KEY'),
@@ -30,5 +31,9 @@ export const growthAction = defineFunction({
     AMPLIFY_DATA_BUSINESS_ENV: resolveBusinessEnv(),
     // Cleer's WhatsApp number (digits only) for the app's "Open WhatsApp" button; empty hides the button.
     WHATSAPP_CHAT_NUMBER: process.env.WHATSAPP_CHAT_NUMBER ?? '',
+    // Ava's voice (ava-voice.ts): Azure Speech. Set the secret to "none" to keep the phone's voice.
+    AZURE_SPEECH_KEY: secret('AZURE_SPEECH_KEY'),
+    AZURE_SPEECH_REGION: process.env.AZURE_SPEECH_REGION ?? '',
+    AVA_VOICE_NAME: process.env.AVA_VOICE_NAME ?? '',
   },
 });

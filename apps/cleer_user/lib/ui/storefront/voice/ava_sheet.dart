@@ -15,7 +15,7 @@ import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-/// Opens Ava over the current screen: she listens, shows the words as they come, asks what is missing, and hands back
+/// Opens Ava over the current screen: she listens, shows the words as they come, asks one thing if she must, and hands back
 /// what to search for. Null when the buyer closed her. [hasArea] says whether Find a product already knows where to look.
 Future<AvaResult?> showAva(BuildContext context, {required Future<bool> Function() hasArea}) {
   final scope = ProviderScope.containerOf(context, listen: false);
@@ -32,6 +32,9 @@ Future<AvaResult?> showAva(BuildContext context, {required Future<bool> Function
   );
 }
 
+/// Ava answers once the buyer has been quiet this long: enough for a pause between words, short enough to feel quick.
+const avaEndAfterQuiet = Duration(milliseconds: 1200);
+
 /// The real microphone, server and voice behind Ava.
 AvaDeps avaDepsFor(WidgetRef ref, VoiceMic mic, Future<bool> Function() hasArea) {
   final repository = ref.read(growthRepositoryProvider);
@@ -40,15 +43,9 @@ AvaDeps avaDepsFor(WidgetRef ref, VoiceMic mic, Future<bool> Function() hasArea)
   Future<dynamic> call(String action, Map<String, dynamic> payload) => signedIn() ? runGrowth(repository, action, payload) : runPublic(repository, action, payload);
   return AvaDeps(
     mic: mic,
-    hear: (audio, {expect}) async => (await call('voiceSearch', {'audio': audio, 'expect': ?expect})) as Map,
+    // One call per turn: the server hears the words and decides whether Ava needs to ask anything.
+    turn: ({audio, text, required state}) async => (await call('avaTurn', {...state, 'audio': ?audio, 'text': ?text})) as Map,
     preview: (audio) async => '${((await call('voicePreview', {'audio': audio})) as Map)['text'] ?? ''}',
-    questions: (product, said) async {
-      final r = (await call('avaQuestions', {'product': product, 'said': said})) as Map;
-      return [
-        for (final d in r['details'] as List? ?? const [])
-          if (d is Map && d['key'] is String && d['question'] is String) AvaQuestion(d['key'] as String, d['question'] as String, [for (final c in d['chips'] as List? ?? const []) '$c']),
-      ];
-    },
     speak: voice.speak,
     stopSpeaking: voice.stop,
     hasArea: hasArea,
@@ -82,7 +79,7 @@ class _AvaSheetState extends ConsumerState<AvaSheet> {
 
   Future<void> _open() async {
     final voice = ref.read(voiceReplyProvider);
-    final deps = widget.deps ?? avaDepsFor(ref, _capture = VoiceCapture(maxSeconds: 15), widget.hasArea);
+    final deps = widget.deps ?? avaDepsFor(ref, _capture = VoiceCapture(maxSeconds: 15, endAfterQuiet: avaEndAfterQuiet), widget.hasArea);
     final greet = widget.greet ?? (widget.deps == null && await voice.firstMeeting());
     if (!mounted) return;
     final session = AvaSession(deps, greet: greet)..addListener(_changed);

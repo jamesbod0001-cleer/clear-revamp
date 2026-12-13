@@ -1,4 +1,5 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/ui/badge/widgets/trust_share_screen.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
 import 'package:cleer/ui/preview/guest_gate.dart';
@@ -172,7 +173,7 @@ class SellerBadgeScreen extends HookConsumerWidget {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Text(tr.badgePaidVia, style: context.typo.labelSmall.copyWith(color: t.sub, fontSize: 10, letterSpacing: 1)),
           PhosphorIcon(PhosphorIconsFill.shieldCheck, size: 34, color: theme.value == 'navy' ? AppColors.primary : AppColors.secondary),
-          Text('Cleer', style: context.typo.titleLarge.copyWith(color: t.fg)),
+          Text(tr.cleer, style: context.typo.titleLarge.copyWith(color: t.fg)),
           Text(tr.badgeEscrowProtected, style: context.typo.labelSmall.copyWith(color: t.sub, fontSize: 9, letterSpacing: 1, fontWeight: FontWeight.w700)),
         ]),
       ),
@@ -196,6 +197,17 @@ class SellerBadgeScreen extends HookConsumerWidget {
           Text(tr.badgeSubtitle, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
         ]),
         backgroundColor: AppColors.surfaceMuted,
+        actions: [
+          // Trust-Share: every way to put the badge where the seller already sells.
+          IconButton(
+            key: const Key('badge-share'),
+            tooltip: tr.sellShareOpen,
+            icon: const PhosphorIcon(PhosphorIconsBold.shareNetwork),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (inner) => TrustShareScreen(storeName: storeName, storeUrl: storeUrl, trust: trust, onOpenBadge: () => Navigator.of(inner).pop()),
+            )),
+          ),
+        ],
       ),
       body: Center(
         child: ConstrainedBox(
@@ -264,6 +276,10 @@ class SellerBadgeScreen extends HookConsumerWidget {
             ],
             const Gap(14),
             KitPrimaryButton(label: label, icon: icon, navy: true, onPressed: action),
+            if (format.value == 'post') ...[
+              const Gap(6),
+              Text(tr.badgeSharePostSub, key: const Key('badge-post-sub'), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+            ],
             const Gap(8),
             OutlinedButton.icon(
               onPressed: () async {
@@ -281,6 +297,8 @@ class SellerBadgeScreen extends HookConsumerWidget {
             ]),
             const Gap(6),
             Text(tr.badgeStatsNote, textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, fontSize: 11)),
+            const Gap(6),
+            Text(tr.badgeLiveNote, key: const Key('badge-live-note'), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, fontSize: 11)),
           ]),
         ),
       ),

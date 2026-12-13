@@ -10,6 +10,7 @@ import 'package:cleer/ui/storefront/widgets/storefront_shared.dart';
 
 import 'package:cleer/ui/ava/widgets/ava_draft_sheet.dart';
 import 'package:cleer_core/config/app_config.dart';
+import 'package:cleer_core/config/cleer_rules.dart';
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
@@ -32,6 +33,8 @@ import 'package:intl/intl.dart';
 import 'package:cleer_ui/icons/cleer_icons.dart';
 import 'package:cleer/ui/core/widgets/share_text.dart';
 import 'package:cleer/ui/storefront/widgets/seller_card_screen.dart';
+import 'package:cleer/ui/storefront/widgets/store_location_screen.dart';
+import 'package:cleer/ui/bring/bring_screens.dart' show BringTellScreen;
 import 'package:cleer/ui/storefront/widgets/storefront_bundles.dart' show BundleEditorSheet;
 import 'package:cleer/ui/storefront/widgets/listing_questions.dart' show SellerQuestionsList, sellerQuestionsProvider;
 
@@ -72,30 +75,12 @@ class MyStorefrontScreen extends HookConsumerWidget {
       backgroundColor: AppColors.surfaceMuted,
       appBar: AppBar(title: Text(tr.myStorefront), backgroundColor: AppColors.surfaceMuted, actions: [
         if (store.value != null)
-          PopupMenuButton<bool>(
+          // Store-Location: area, how far items show in Find, showing in Find, and pickup at the shop.
+          IconButton(
+            key: const Key('store-location'),
             icon: PhosphorIcon(PhosphorIconsRegular.mapPin),
             tooltip: tr.nearbyLocationSettings,
-            onSelected: (enabled) async {
-              if (!enabled) {
-                await act('setNearbyLocation', {'enabled': false}, tr.nearbyLocationRemoved);
-                return;
-              }
-              final position = await currentPosition();
-              if (!context.mounted) return;
-              if (position.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.nearbyLocationUnavailable)));
-                return;
-              }
-              await act('setNearbyLocation', {
-                'enabled': true,
-                'latitude': double.parse((position['lat'] as num).toStringAsFixed(2)),
-                'longitude': double.parse((position['lng'] as num).toStringAsFixed(2)),
-              }, tr.nearbyLocationShared);
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(value: true, child: Text(tr.nearbyShareShopArea)),
-              PopupMenuItem(value: false, child: Text(tr.nearbyClearShopArea)),
-            ],
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StoreLocationScreen())),
           ),
         // Card and Badge sit together at the top of the owner's shop, as in the prototype.
         if (store.value != null) IconButton(tooltip: tr.sellerCardTooltip, icon: PhosphorIcon(PhosphorIconsRegular.identificationCard), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerCardScreen()))),
@@ -209,20 +194,41 @@ class MyStorefrontScreen extends HookConsumerWidget {
                         Padding(padding: const EdgeInsets.all(20), child: Text(tr.storeNoProductsMatch(query.value.trim()), textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600))),
                       for (final l in shown) Padding(padding: const EdgeInsets.only(bottom: 8), child: _OwnerListingCard(store: s, l: l, now: now, act: act)),
                     ],
-                  _StoreTab.reviews => [StoreReviewsTab(profile: profile)],
+                  _StoreTab.reviews => [
+                      StoreReviewsTab(profile: profile),
+                      const Gap(10),
+                      Text(tr.storeReviewsOnlyFinished, key: const Key('store-reviews-finished-only'), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+                    ],
                   _StoreTab.about => [
                       StoreAboutTab(
                         store: s,
                         profile: profile,
                         onEdit: () => CustomBottomSheet.show(context: context, child: StoreDetailsSheet(store: s, act: act)),
-                        footer: KitOptionTile(
-                          icon: PhosphorIconsBold.briefcase,
-                          title: tr.businessToolsTitle,
-                          subtitle: tr.storeBusinessToolsSub,
-                          selected: false,
-                          trailing: PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.grey500),
-                          onTap: () => const BusinessToolsRoute().go(context),
-                        ),
+                        // Storefront board: the seller's tools, each with what it is for.
+                        footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          for (final (key, icon, title, sub, open) in <(String, IconData, String, String, VoidCallback)>[
+                            ('store-tool-where', PhosphorIconsBold.mapPin, tr.sellLocTitle, tr.storeToolWhereSub,
+                                () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StoreLocationScreen()))),
+                            ('store-tool-questions', PhosphorIconsBold.chatsCircle, tr.growQuestions, tr.storeToolQuestionsSub, () => showSellerQuestionsInbox(context)),
+                            ('store-tool-tell', PhosphorIconsBold.whatsappLogo, tr.sellBringTellTitle, tr.storeToolTellSub,
+                                () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BringTellScreen()))),
+                            ('store-tool-paybtn', PhosphorIconsBold.cursorClick, tr.storeToolPayBtn, tr.storeToolPayBtnSub, () => PaymentLinksRoute().push(context)),
+                            ('store-tool-badge', PhosphorIconsBold.sealCheck, tr.sellerBadge, tr.storeToolBadgeSub, () => SellerBadgeRoute().push(context)),
+                            ('store-tool-wanted', PhosphorIconsBold.megaphone, tr.buy2RemWantedSub, tr.storeToolWantedSub, () => const WantedNearYouRoute().push(context)),
+                            ('store-tool-business', PhosphorIconsBold.briefcase, tr.businessToolsTitle, tr.storeBusinessToolsSub, () => const BusinessToolsRoute().go(context)),
+                          ]) ...[
+                            KitOptionTile(
+                              key: Key(key),
+                              icon: icon,
+                              title: title,
+                              subtitle: sub,
+                              selected: false,
+                              trailing: PhosphorIcon(PhosphorIconsBold.caretRight, size: 14, color: AppColors.grey500),
+                              onTap: open,
+                            ),
+                            const Gap(8),
+                          ],
+                        ]),
                       ),
                     ],
                   _StoreTab.grow => [StoreGrowTab(store: s, profile: profile, funnel: funnel, act: act)],
@@ -298,7 +304,7 @@ class _OwnerListingCard extends ConsumerWidget {
             height: 64,
             child: l.photoKeys.isEmpty
                 ? ColoredBox(color: AppColors.infoLight, child: Center(child: PhosphorIcon(l.category == 'physical_goods' ? PhosphorIconsDuotone.package : PhosphorIconsDuotone.briefcase, size: 28, color: AppColors.secondary)))
-                : ProofThumbs(keys: [l.photoKeys.first]),
+                : ProofThumbs(keys: [l.photoKeys.first], opens: false),
           ),
         ),
         const Gap(12),
@@ -607,6 +613,17 @@ class ListingEditorSheet extends HookConsumerWidget {
     final booking = useState(bookingTime.value != null);
     final bookingEnabled = booking.value && category.value == 'service_work';
     final methods = useState<Set<String>>({...?listing?.deliveryMethods, if (listing == null) ...['COURIER', 'MEETUP']});
+    // Nearby and Nearby-Service: the shop's rider fee and day, and a service's call-out, parts and how it is priced.
+    final riderFee = useTextEditingController(text: listing?.ownDeliveryFee?.round().toString());
+    final riderDays = useState<int>(listing?.ownDeliveryDays ?? 0);
+    final callOut = useTextEditingController(text: listing?.callOutFee?.round().toString());
+    final parts = useState<bool>(listing?.partsIncluded ?? false);
+    final afterLook = useState<bool>(listing?.quoteOnly ?? false);
+    useListenable(riderFee); useListenable(callOut);
+    final riderFeeValue = double.tryParse(riderFee.text);
+    final callOutValue = double.tryParse(callOut.text);
+    final termsValid = (riderFeeValue == null || (riderFeeValue >= 0 && riderFeeValue <= CleerRules.listingOwnDeliveryFeeMax)) &&
+        (callOutValue == null || (callOutValue >= 0 && callOutValue <= CleerRules.listingCallOutFeeMax));
     final photos = useState<List<String>>(listing?.photoKeys ?? []);
     final video = useState<String?>(listing?.videoKey);
     final videoBusy = useState(false);
@@ -743,6 +760,41 @@ class ListingEditorSheet extends HookConsumerWidget {
         Gap(8),
         Wrap(spacing: 6, children: [for (final m in [('COURIER', tr.courier), ('RIDER', tr.rider), ('BUS', tr.bus), ('MEETUP', tr.meetup)])
           FilterChip(label: Text(m.$2), selected: methods.value.contains(m.$1), onSelected: (v) { final n = {...methods.value}; v ? n.add(m.$1) : n.remove(m.$1); methods.value = n; })]),
+        if (methods.value.contains('RIDER')) ...[
+          const Gap(8),
+          TextField(
+            key: const Key('listing-rider-fee'),
+            controller: riderFee,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+            decoration: InputDecoration(labelText: tr.sellRiderFeeLabel, helperText: tr.sellRiderFeeHelp(naira(CleerRules.listingOwnDeliveryFeeMax)), helperMaxLines: 2),
+          ),
+          const Gap(6),
+          Text(tr.sellRiderWhen, style: context.typo.bodySmall.copyWith(color: AppColors.grey700)),
+          Wrap(spacing: 6, children: [
+            for (final d in const [0, 1, 2])
+              ChoiceChip(key: Key('listing-rider-days-$d'), label: Text(shopRiderWhen(d)), selected: riderDays.value == d, onSelected: (_) => riderDays.value = d),
+          ]),
+        ],
+      ],
+      if (category.value == 'service_work' && !bookingEnabled) ...[
+        const Gap(8),
+        TextField(
+          key: const Key('listing-call-out'),
+          controller: callOut,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+          decoration: InputDecoration(labelText: tr.sellCallOutLabel, helperText: tr.sellCallOutHelp, helperMaxLines: 2),
+        ),
+        SwitchListTile(key: const Key('listing-parts'), contentPadding: EdgeInsets.zero, title: Text(tr.sellPartsIncluded), value: parts.value, onChanged: busy.value ? null : (v) => parts.value = v),
+        SwitchListTile(
+          key: const Key('listing-after-look'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr.sellPricedAfterLook),
+          subtitle: Text(tr.sellPricedAfterLookHelp),
+          value: afterLook.value,
+          onChanged: busy.value ? null : (v) => afterLook.value = v,
+        ),
       ],
       const Gap(8),
       // Shop files live in storefronts/, which buyers can open even when signed out.
@@ -778,7 +830,7 @@ class ListingEditorSheet extends HookConsumerWidget {
       ),
       const Gap(12),
       SizedBox(width: double.infinity, child: FilledButton(
-        onPressed: title.text.trim().isNotEmpty && p >= 100 && !busy.value && canSavePreOrder && canSaveBooking ? () async {
+        onPressed: title.text.trim().isNotEmpty && p >= 100 && !busy.value && canSavePreOrder && canSaveBooking && termsValid ? () async {
           busy.value = true;
           final saved = await onSave({
             if (listing != null) 'id': listing!.id,
@@ -799,6 +851,15 @@ class ListingEditorSheet extends HookConsumerWidget {
               if (listing != null) 'expectedStock': listing!.stock,
             },
             'deliveryMethods': methods.value.toList(),
+            if (category.value == 'physical_goods' && methods.value.contains('RIDER')) ...{
+              'ownDeliveryFee': riderFeeValue,
+              'ownDeliveryDays': riderFeeValue == null ? null : riderDays.value,
+            } else ...{'ownDeliveryFee': null, 'ownDeliveryDays': null},
+            if (category.value == 'service_work' && !bookingEnabled) ...{
+              'callOutFee': callOutValue ?? 0,
+              'partsIncluded': parts.value,
+              'priceKind': afterLook.value ? 'QUOTE' : 'FIXED',
+            },
             if (category.value == 'physical_goods' && (double.tryParse(weightKg.text) != listing?.weightKg)) 'weightKg': double.tryParse(weightKg.text),
             'photos': [for (final k in photos.value) {'key': k}],
             if (video.value != listing?.videoKey) 'videoKey': video.value,
@@ -920,6 +981,21 @@ class _LowStockCard extends StatelessWidget {
   );
 }
 
+/// The seller's answer inbox for questions buyers asked on listings.
+void showSellerQuestionsInbox(BuildContext context) => CustomBottomSheet.show(
+      context: context,
+      child: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr.qaInboxTitle, style: context.typo.titleMedium.copyWith(color: AppColors.grey1000)),
+            const Gap(12),
+            const Flexible(child: SingleChildScrollView(child: SellerQuestionsList())),
+          ]),
+        ),
+      ),
+    );
+
 /// Owner only: questions buyers asked on listings, with how many still need an answer. Opens the answer inbox.
 class OwnerQuestionsRow extends ConsumerWidget {
   const OwnerQuestionsRow({super.key});
@@ -929,19 +1005,7 @@ class OwnerQuestionsRow extends ConsumerWidget {
     final open = (loaded.value ?? const []).where((q) => q.answer == null).length;
     return KitCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: () => CustomBottomSheet.show(
-        context: context,
-        child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(tr.qaInboxTitle, style: context.typo.titleMedium.copyWith(color: AppColors.grey1000)),
-              const Gap(12),
-              const Flexible(child: SingleChildScrollView(child: SellerQuestionsList())),
-            ]),
-          ),
-        ),
-      ),
+      onTap: () => showSellerQuestionsInbox(context),
       child: Row(children: [
         PhosphorIcon(PhosphorIconsFill.chatsCircle, size: 20, color: AppColors.secondary),
         const Gap(10),

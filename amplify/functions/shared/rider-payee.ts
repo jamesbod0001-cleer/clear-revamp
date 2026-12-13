@@ -4,6 +4,7 @@ import { canonicalNin, claimIdentity, identityEvidenceRejection } from './identi
 import { nameMatchScore, NAME_MATCH_AUTO } from './name-match';
 import { setRiderFeeBank, externalRiderId, BANK_OPEN, needsRiderBank } from './rider-payments';
 import { listAll } from './list-all';
+import { RULES } from './rules';
 
 export interface RiderVerificationDeps {
   /** Keeps the selfie as verification evidence. The rider page posts it inline; it has no storage credentials. */
@@ -51,8 +52,8 @@ export async function riderPayeeAction(client: any, link: any, s: any, input: an
     const rejection = result.captureRejection ?? (!result.found ? 'NOT_FOUND' :
       identityEvidenceRejection(result) ?? (result.faceMatch === false || (result.faceMatchScore ?? 0) < .9 ? 'FACE_MISMATCH' : null));
     if (rejection) { await audit('FAILED', { failureReason: rejection }); fail('VERIFICATION_FAILED', 'Identity verification was not successful.'); }
+    // A BVN is keyed by itself when its record carries no NIN (Dojah's never do), as for customers.
     const nin = canonicalNin(idType, identifier, result);
-    if (!nin) { await audit('FAILED', { failureReason: 'IDENTITY_LINK_REQUIRED' }); fail('IDENTITY_LINK_REQUIRED'); }
     const canonicalHash = createHmac('sha256', deps.pepper).update(nin).digest('hex');
     const historical = await listAll<any>(nextToken => client.models.IdentityVerification.identityVerificationsByNinHash({ ninHash: canonicalHash }, { nextToken }));
     if (historical.some(r => r.userId !== s.riderUserId && r.status === 'VERIFIED') || !await claimIdentity(client, canonicalHash, s.riderUserId)) fail('IDENTITY_IN_USE', 'This identity already has a Cleer profile. Ask the requester to select that profile.');
@@ -74,7 +75,7 @@ export async function riderPayeeAction(client: any, link: any, s: any, input: an
   if (old.data && old.data.userId !== user.id) fail('BANK_ALREADY_LINKED');
   if (!old.data || !user.firstPayoutHoldUntil) {
     // Claim the cooling period before creating a spendable destination. A failed hold write must leave no bank record.
-    const held = await client.models.User.update({ id:user.id, firstPayoutHoldUntil: new Date(Date.now()+86400000).toISOString() });
+    const held = await client.models.User.update({ id:user.id, firstPayoutHoldUntil: new Date(Date.now()+RULES.payouts.newBankHoldMs).toISOString() });
     if (held.errors?.length || !held.data) fail('BANK_SAVE_FAILED');
   }
   if (!old.data) {
@@ -83,7 +84,7 @@ export async function riderPayeeAction(client: any, link: any, s: any, input: an
   }
   const after = await setRiderFeeBank(client, s, user.id, accountNumber, bankCode);
   return { ok:true, message: ['AWAITING_FUNDING'].includes(after.status) && !fee.acceptedAt ? 'Identity and bank verified. Fee accepted; waiting for the requester to pay.'
-    : ['DELIVERED','CONFIRMED','RETURNED'].includes(s.status) ? 'Bank added. Your fee is sent to it within a day.' : 'Bank added. Your fee is sent to it after the delivery.' };
+    : ['DELIVERED','CONFIRMED','RETURNED'].includes(s.status) ? 'Bank added. Your fee is sent to it after a short safety check.' : 'Bank added. Your fee is sent to it after the delivery.' };
 }
 
 /** Base64 JPEG from the rider page, already downscaled in the browser. */

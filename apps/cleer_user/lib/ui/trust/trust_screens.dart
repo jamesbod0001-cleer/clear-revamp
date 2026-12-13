@@ -1,5 +1,5 @@
-import 'package:cleer/routing/routes.dart';
 import 'package:cleer/ui/common/cleer_kit.dart';
+import 'package:cleer/ui/fees/fee_plan_screen.dart';
 import 'package:cleer/ui/core/localization/tr.dart';
 import 'package:cleer/ui/kyc/widgets/limit_gate.dart' show naira;
 import 'package:cleer_core/config/cleer_rules.dart';
@@ -29,51 +29,27 @@ class WhereMoneyIsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final steps = [
-      (PhosphorIconsFill.lockSimple, tr.trustMoneyStep1, tr.trustMoneyStep1Body),
-      (PhosphorIconsFill.eye, tr.trustMoneyStep2, tr.trustMoneyStep2Body),
-      (PhosphorIconsFill.lockSimpleOpen, tr.trustMoneyStep3, tr.trustMoneyStep3Body),
-      (PhosphorIconsFill.flag, tr.trustMoneyStep4, tr.trustMoneyStep4Body),
+      (tr.trustMoneyStep1, tr.trustMoneyStep1Body),
+      (tr.trustMoneyStep2, tr.trustMoneyStep2Body),
+      (tr.trustMoneyStep3, tr.trustMoneyStep3Body),
+      (tr.trustMoneyStep4, tr.trustMoneyStep4Body),
     ];
     return _page(context, tr.trustWhereMoneyIs, [
-      Container(
-        padding: const EdgeInsets.all(18),
-        decoration: HeroCard.decoration(radius: 20),
-        child: OnMint(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      KitCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(color: AppColors.onHeroTile, borderRadius: BorderRadius.circular(12)),
-              child: Center(child: PhosphorIcon(PhosphorIconsFill.bank, size: 24, color: AppColors.onHero)),
-            ),
-            const Gap(12),
-            Expanded(child: Text(tr.trustMoneyHeldBy, style: context.typo.titleMedium.copyWith(color: AppColors.onHero))),
+            PhosphorIcon(PhosphorIconsFill.lockSimple, size: 22, color: AppColors.brand),
+            const Gap(10),
+            Expanded(child: Text(tr.trustMoneyHeldBy, style: context.typo.titleMedium.copyWith(fontSize: 16, height: 1.3, fontWeight: FontWeight.w600, color: AppColors.secondary))),
           ]),
-          const Gap(10),
-          Text(tr.trustMoneyHeldByBody, style: context.typo.bodySmall.copyWith(color: AppColors.onHeroSoft, height: 1.45)),
-        ])),
+          const Gap(8),
+          Text(tr.trustMoneyHeldByBody, style: context.typo.bodySmall.copyWith(fontSize: 13, height: 1.5, fontWeight: FontWeight.w400, color: AppColors.grey800)),
+        ]),
       ),
-      const Gap(14),
-      for (final (icon, t, d) in steps)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: KitCard(
-            padding: const EdgeInsets.all(12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              KitIconBox(icon, size: 38),
-              const Gap(12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
-                  Text(d, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.4)),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      KitBanner(tone: KitTone.warn, icon: PhosphorIconsFill.shieldWarning, text: tr.trustMoneyNeverOutside),
       const Gap(12),
-      OutlinedButton.icon(onPressed: () => const FeesDeadlinesRoute().push(context), icon: PhosphorIcon(PhosphorIconsBold.receipt, size: 16), label: Text(tr.trustFeesDeadlines)),
+      KitSteps(heading: tr.trustMoneyWhatHappens, steps: steps, stepKeyPrefix: 'where-money-step'),
+      const Gap(12),
+      KitBanner(tone: KitTone.warn, icon: PhosphorIconsFill.shieldWarning, text: tr.trustMoneyNeverOutside),
     ]);
   }
 }
@@ -103,16 +79,36 @@ class FeesDeadlinesScreen extends HookWidget {
     final deadlines = <(String, String)>[
       (tr.trustDlCheck, hours(CleerRules.inspectionStandard)),
       (tr.trustDlPerishable, hours(CleerRules.inspectionPerishable)),
+      (tr.trustDlAbroad, hours(CleerRules.internationalInspection)),
       (tr.trustDlAccept, hours(CleerRules.sellerAcceptWindow)),
       (tr.trustDlPay, hours(CleerRules.payAfterAcceptWindow)),
       (tr.trustDlCancelReply, hours(CleerRules.cancelRequestReply)),
       (tr.trustDlDisputeReply, hours(CleerRules.disputeResponse)),
       (tr.trustDlDecision, hours(CleerRules.disputeDecision)),
+      // After a release the money waits this long before it leaves; a problem can be reported in that pause.
+      (tr.trustDlReportAfterRelease, hours(CleerRules.releaseCoolOff)),
       (tr.trustDlNewBank, hours(CleerRules.newPayoutBankHold)),
+      (tr.trustDlChangedBank, hours(CleerRules.changedPayoutBankHold)),
     ];
     Widget table(List<Widget> children) => KitCard(padding: EdgeInsets.zero, child: Column(children: children));
     return _page(context, tr.trustFeesDeadlines, [
       Text(tr.trustNoHiddenCharges, style: context.typo.bodyMedium.copyWith(color: AppColors.grey800)),
+      const Gap(12),
+      KitCard(
+        key: const Key('fees-plan'),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FeePlanScreen())),
+        child: Row(children: [
+          const KitIconBox(PhosphorIconsDuotone.receipt),
+          const Gap(12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr.sellFeeSeePlan, style: context.typo.labelLarge.copyWith(fontWeight: FontWeight.w600, color: AppColors.grey1000)),
+              Text(tr.sellFeeSeePlanSub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
+            ]),
+          ),
+          const PhosphorIcon(PhosphorIconsBold.caretRight, size: 16, color: AppColors.grey600),
+        ]),
+      ),
       const Gap(14),
       KitLabel(tr.trustPriceOfItem),
       TextField(
@@ -129,6 +125,8 @@ class FeesDeadlinesScreen extends HookWidget {
       const Gap(14),
       KitLabel(tr.trustWhoPaysFee),
       KitSegments<String>(items: [('buyer', tr.trustBuyer, null), ('split', tr.trustSplit, null), ('seller', tr.trustSeller, null)], value: payer.value, onChanged: (v) => payer.value = v),
+      const Gap(6),
+      Text(tr.trustWhoPaysFeeNote, key: const Key('fees-who-pays'), style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
       const Gap(12),
       table([
         for (final (i, r) in rows.indexed) ...[
@@ -164,46 +162,4 @@ class FeesDeadlinesScreen extends HookWidget {
   }
 }
 
-/// Profile → Trust & safety → Make a complaint: Cleer first, then the regulators.
-class ComplaintScreen extends StatelessWidget {
-  const ComplaintScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final levels = [
-      ('1', tr.trustComplaintCleer, tr.trustComplaintCleerBody),
-      ('2', tr.trustComplaintEscalate, tr.trustComplaintEscalateBody),
-      ('3', tr.trustComplaintRegulator, tr.trustComplaintRegulatorBody),
-    ];
-    return _page(context, tr.trustMakeComplaint, [
-      KitBanner(tone: KitTone.good, icon: PhosphorIconsFill.lockSimple, text: tr.trustComplaintLocked),
-      const Gap(12),
-      for (final (num, t, d) in levels)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: KitCard(
-            padding: const EdgeInsets.all(12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.brandTint, shape: BoxShape.circle),
-                child: Text(num, style: context.typo.labelMedium.copyWith(color: AppColors.brandDeep, fontWeight: FontWeight.w700)),
-              ),
-              const Gap(12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t, style: context.typo.labelMedium.copyWith(color: AppColors.grey1000, fontWeight: FontWeight.w600)),
-                  Text(d, style: context.typo.bodySmall.copyWith(color: AppColors.grey600, height: 1.4)),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      const Gap(8),
-      KitPrimaryButton(label: tr.trustStartWithSupport, icon: PhosphorIconsBold.chatsCircle, navy: true, onPressed: () => HelpSupportRoute().push(context)),
-      const Gap(8),
-      Text(tr.trustComplaintRef, textAlign: TextAlign.center, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),
-    ]);
-  }
-}
+// Make a complaint moved to complaint_screen.dart (a form that opens a staff case).

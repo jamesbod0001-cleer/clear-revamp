@@ -56,7 +56,7 @@ test('once the seller marks a service as done, the buyer’s window runs and aut
 test('a past-due stage is not advanced by its date, and silence only counts once the seller marked it done', async () => {
   const { runMilestoneSilence } = await import('../functions/evaluate-deadlines/auto-release');
   const longAgo = new Date(Date.now() - 80 * 3_600_000).toISOString();
-  db.seed('Agreement', { id: 'm', status: 'IN_PROGRESS', category: 'services', disbursementType: 'MILESTONES', expectedReleaseDate: past, senderId: 'b', recipientId: 'r', amount: 3000, currency: 'NGN' });
+  db.seed('Agreement', { id: 'm', status: 'IN_PROGRESS', fundedAt: new Date().toISOString(), activeMilestoneId: 'done', category: 'services', disbursementType: 'MILESTONES', expectedReleaseDate: past, senderId: 'b', recipientId: 'r', amount: 3000, currency: 'NGN' });
   db.seed('Milestone', { id: 'due', agreementId: 'm', name: 'Design', amount: 1000, status: 'IN_PROGRESS', expectedReleaseDate: past, updatedAt: longAgo });
   // A stage the retired date fast-forward moved on before this rule: nobody said the work was done.
   db.seed('Milestone', { id: 'old', agreementId: 'm', name: 'Build', amount: 1000, status: 'READY_FOR_RELEASE', expectedReleaseDate: '2999-01-01', updatedAt: longAgo, lastUpdatedBy: 'SYSTEM_DEADLINE_SWEEPER' });
@@ -72,7 +72,12 @@ test('a past-due stage is not advanced by its date, and silence only counts once
   await runMilestoneSilence(db.client());
   assert.equal(db.table('Milestone').get('due')!.status, 'IN_PROGRESS');
   assert.equal(db.table('Milestone').get('old')!.status, 'READY_FOR_RELEASE', 'moved on by date only: silence does not pay it');
+  assert.equal(db.table('Milestone').get('done')!.status, 'READY_FOR_RELEASE', 'recent funding starts a fresh inspection window');
+  const agreement = db.table('Agreement').get('m')!;
+  db.seed('Agreement', { ...agreement, fundedAt: longAgo });
+  await runMilestoneSilence(db.client());
   assert.equal(db.table('Milestone').get('done')!.status, 'PROCESSING_RELEASE', 'the seller marked it done 72 hours ago');
+  assert.ok(Date.parse(db.table('Milestone').get('done')!.releaseEligibleAt) > Date.now());
 });
 
 test('past-due physical goods are never advanced towards payment by date alone', async () => {
@@ -150,4 +155,16 @@ test('a response that lands while the sweep runs is not overwritten by the escal
   try { await handler({ mode: 'autoRelease' }); } finally { shared.graphql = graphql; }
   assert.equal(db.table('Dispute').get('answered')!.stage, 'RESPONDED');
   assert.equal(db.rows('DisputeMessage').length, 0);
+});
+
+test('an automatic release waits 2 hours before the payout, so the buyer can still report a problem', async () => {
+  db.seed('Agreement', { id: 'svc', status: 'READY_FOR_RELEASE', category: 'services', senderId: 'b', recipientId: 's', amount: 18000,
+    releaseEligibleAt: new Date(Date.now() - 1000).toISOString() });
+  const before = Date.now();
+  await runAutoRelease(db.client());
+  const a = db.table('Agreement').get('svc')!;
+  assert.equal(a.status, 'PROCESSING_RELEASE');
+  assert.equal(a.lastUpdatedBy, 'AUTO_RELEASE');
+  const wait = Date.parse(a.releaseEligibleAt) - before;
+  assert.ok(wait >= 2 * 3_600_000 - 60_000 && wait <= 2 * 3_600_000 + 60_000, `payout due in ${wait} ms`);
 });

@@ -40,8 +40,11 @@ class AmplifyStorageServiceClient {
           path: StoragePath.fromString(path),
           options: StorageGetUrlOptions(
             pluginOptions: S3GetUrlPluginOptions(
-              expiresIn: Duration(days: 7),
-              validateObjectExistence: true,
+              // The link dies with the sign-in that made it (about an hour), so asking for longer means nothing.
+              expiresIn: Duration(hours: 1),
+              // No extra request per picture to ask "does it exist?": a missing picture simply fails to load, and the
+              // screen shows its placeholder either way.
+              validateObjectExistence: false,
             ),
           ),
         )

@@ -27,17 +27,20 @@ export function deliveryRoleRefusal(input: Row, stored: Row, callerIsSeller: boo
 
 const RELEASE_COOL_OFF_MS = RULES.release.coolOffMs;
 
-/** Fields written for an agreement update. Release time is the server's, never the phone's clock. */
-export function agreementPatch(input: Row, stored: Row, nowMs: number): Row {
+/**
+ * Fields written for an agreement update. Release time is the server's, never the phone's clock. `coolOffMs` is how
+ * long the buyer's release waits; the release path passes a longer one after a password reset (password-reset-guard.ts).
+ */
+export function agreementPatch(input: Row, stored: Row, nowMs: number, coolOffMs = RELEASE_COOL_OFF_MS): Row {
     const patch: Row = {};
     if (input.physicalDeliveryContext) patch.physicalDeliveryContext = input.physicalDeliveryContext;
-    if (input.status === 'PROCESSING_RELEASE' && stored.status !== 'PROCESSING_RELEASE') patch.releaseEligibleAt = new Date(nowMs + RELEASE_COOL_OFF_MS).toISOString();
+    if (input.status === 'PROCESSING_RELEASE' && stored.status !== 'PROCESSING_RELEASE') patch.releaseEligibleAt = new Date(nowMs + Math.max(coolOffMs, RELEASE_COOL_OFF_MS)).toISOString();
     return patch;
 }
 
-export function milestonePatch(input: Row, stored: Row, nowMs: number): Row {
+export function milestonePatch(input: Row, stored: Row, nowMs: number, coolOffMs = RELEASE_COOL_OFF_MS): Row {
     const patch: Row = {};
-    if (input.status === 'PROCESSING_RELEASE' && stored.status !== 'PROCESSING_RELEASE') patch.releaseEligibleAt = new Date(nowMs + RELEASE_COOL_OFF_MS).toISOString();
+    if (input.status === 'PROCESSING_RELEASE' && stored.status !== 'PROCESSING_RELEASE') patch.releaseEligibleAt = new Date(nowMs + Math.max(coolOffMs, RELEASE_COOL_OFF_MS)).toISOString();
     return patch;
 }
 

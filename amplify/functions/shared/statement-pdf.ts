@@ -20,7 +20,7 @@ export async function statementPdf(s: Statement, opts: { holder: string; monthLa
 
   const header = () => {
     doc.font(bold).fontSize(20).fillColor(NAVY).text('Cleer', 40, 40);
-    doc.font(regular).fontSize(9).fillColor(MUTED).text('Escrow payments · cleerpayments.com', 40, 64);
+    doc.font(regular).fontSize(9).fillColor(MUTED).text('Safe payments · cleerpayments.com', 40, 64);
     doc.font(bold).fontSize(14).fillColor(INK).text(`Statement · ${opts.monthLabel}`, 300, 40, { width: 255, align: 'right' });
     doc.font(regular).fontSize(9).fillColor(MUTED).text(opts.holder, 300, 60, { width: 255, align: 'right' });
   };

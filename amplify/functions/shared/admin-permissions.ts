@@ -13,7 +13,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 };
 
 /** Actions that always require a second admin's approval (four-eyes), regardless of role. */
-export const DUAL_APPROVAL = new Set(['staff.role.change', 'staff.permission.override', 'data.export', 'user.unfreeze', 'staff.deactivate']);
+// delivery.insurancePayout: money Cleer sends that no buyer paid in, so a second person always approves it.
+export const DUAL_APPROVAL = new Set(['staff.role.change', 'staff.permission.override', 'data.export', 'user.unfreeze', 'staff.deactivate', 'delivery.insurancePayout']);
 DUAL_APPROVAL.add('security.configure');
 // Clearing two-step sign-in or removing a verified identity are account-takeover and fraud paths: always four-eyes.
 DUAL_APPROVAL.add('access.clearMfa');
@@ -24,11 +25,17 @@ DUAL_APPROVAL.add('staff.linkCustomer');
 DUAL_APPROVAL.add('debt.writeOff');
 // Accepting a bank name that failed the automatic check decides who is paid: always four-eyes.
 DUAL_APPROVAL.add('payout.acceptName');
+DUAL_APPROVAL.add('refund.retryReleased');
+DUAL_APPROVAL.add('delivery.retryReturn');
+DUAL_APPROVAL.add('identity.unlock');
+DUAL_APPROVAL.add('identity.allowRetry');
 DUAL_APPROVAL.add('dataExport.fulfil');
 // A courier charge moves money to the seller or the buyer, and closing a booking returns courier money to the hold:
 // neither may be done by one support agent alone.
 DUAL_APPROVAL.add('delivery.charge');
 DUAL_APPROVAL.add('delivery.close');
+// Ending a new bank account's safety wait early sends money sooner to an account nobody has had time to question: always four-eyes.
+DUAL_APPROVAL.add('payout.releaseNewBankHold');
 
 export function roleOf(groups: string[]): Role | null {
   for (const r of ['SUPER_ADMIN', 'SUPERVISOR', 'SUPPORT_AGENT', 'RISK_ANALYST', 'FINANCE_OPS'] as Role[]) if (groups.includes(r)) return r;

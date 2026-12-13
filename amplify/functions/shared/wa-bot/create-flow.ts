@@ -1,6 +1,8 @@
 import { feeShares } from '../level-perks';
 import type { WhatsAppInteractive } from '../termii-whatsapp';
 import { naira } from './deals';
+import { RULES } from '../rules';
+import type { CardSpec } from '../wa-card';
 
 /**
  * Starting a deal in WhatsApp, one question at a time. Nothing here decides what a valid deal is: the finished answers
@@ -13,6 +15,8 @@ export type Draft = {
   feeBearer?: 'SENDER' | 'SPLIT' | 'RECIPIENT'; phone?: string; days?: number;
   payout?: { accountNumber: string; bankCode: string; bankName: string; accountName: string };
   banks?: { code: string; name: string }[]; bank?: { code: string; name: string };
+  /** From a voice note (voice-deal.ts): the day it is ready, said by the seller, used instead of [days]. */
+  readyDate?: string; customerName?: string;
 };
 export type Payout = { accountNumber: string; bankCode: string; bankName: string; accountName: string };
 export interface CreateDeps {
@@ -23,8 +27,8 @@ export interface CreateDeps {
   webBase: string; ownNumber: string; now(): number;
 }
 export type Step = { step: string; draft: Draft; options?: string[] };
-export type Reply = { text: string; interactive?: WhatsAppInteractive; image?: string };
-type Result = { replies: Reply[]; next: Step | null; created?: { id: string; shortCode: string } };
+export type Reply = { text: string; interactive?: WhatsAppInteractive; image?: string | CardSpec };
+type Result = { replies: Reply[]; next: Step | null; created?: { id: string; shortCode: string; amount?: number; phone?: string; customerName?: string; role?: 'seller' | 'buyer' } };
 
 const CANCEL = { id: 'wa_c_cancel', title: 'Cancel' };
 const BACK_HINT = '_Reply BACK to change your last answer, or CANCEL to stop._';
@@ -39,7 +43,7 @@ export function parseAmount(text: string): number | null {
   if (!m) return null;
   const unit: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6 };
   const value = Number(m[1].replace(/[, ]/g, '')) * (m[2] ? unit[m[2].toLowerCase()] : 1);
-  return Number.isFinite(value) && value >= 100 && value <= 1e9 ? Math.round(value * 100) / 100 : null;
+  return Number.isFinite(value) && value >= RULES.minDealAmount && value <= 1e9 ? Math.round(value * 100) / 100 : null;
 }
 
 /** Nigerian numbers as typed (0803…, 234803…, +234 803…) or any +country number → E.164. */
@@ -71,17 +75,17 @@ export function startCreate(): Result {
 const ORDER = ['c_role', 'c_desc', 'c_cat', 'c_amount', 'c_fee', 'c_phone', 'c_days', 'c_payout', 'c_bank', 'c_bank_pick', 'c_acct', 'c_name_ok', 'c_confirm'];
 
 /** The question for a step, so BACK can re-ask it. */
-function prompt(step: string, d: Draft, deps: CreateDeps, payouts?: Payout[]): Result {
+export function prompt(step: string, d: Draft, deps: CreateDeps, payouts?: Payout[]): Result {
   const other = d.role === 'seller' ? 'buyer' : 'seller';
   const n = stepOf(step, d);
   switch (step) {
     case 'c_role': return startCreate();
     case 'c_desc': return ask(step, d, { text: `${n}*What is the deal for?*\nDescribe the item or work, for example “iPhone 13, 128GB, black”.\n\n${BACK_HINT}` });
     case 'c_cat': return ask(step, d, buttons(`${n}*Is it goods or a service?*`, [{ id: 'wa_c_cat:physical_goods', title: 'Goods' }, { id: 'wa_c_cat:service_work', title: 'Service / work' }, CANCEL]));
-    case 'c_amount': return ask(step, d, { text: `${n}*What is the price?*\nIn naira, for example *450000* or *450k*.\n\n${BACK_HINT}` });
+    case 'c_amount': return ask(step, d, { text: `${n}*How much is it?*\nType the price in naira, for example *450000* or *450k*.\n\n${BACK_HINT}` });
     case 'c_fee': {
       const fee = feeShares(d.amount ?? 0, 'SENDER').buyer;
-      return ask(step, d, buttons(`${n}*Who pays the Cleer fee?*\nThe fee for ${naira(d.amount)} is *${naira(fee)}*.`,
+      return ask(step, d, buttons(`${n}*Who pays the Cleer fee?*\nThe fee on ${naira(d.amount)} is *${naira(fee)}*.`,
         [{ id: 'wa_c_fee:SENDER', title: 'Buyer pays' }, { id: 'wa_c_fee:SPLIT', title: 'Split 50/50' }, { id: 'wa_c_fee:RECIPIENT', title: 'Seller pays' }]));
     }
     case 'c_phone': return ask(step, d, { text: `${n}*What is the ${other}’s phone number?*\nWe’ll send them the deal. For example 0803 123 4567.\n\n${BACK_HINT}` });
@@ -103,11 +107,11 @@ function prompt(step: string, d: Draft, deps: CreateDeps, payouts?: Payout[]): R
 
 function summary(d: Draft, deps: CreateDeps): Reply {
   const shares = feeShares(d.amount ?? 0, d.feeBearer);
-  const date = lagosDate(deps.now() + (d.days ?? 7) * 86400_000);
+  const date = d.readyDate ?? lagosDate(deps.now() + (d.days ?? 7) * 86400_000);
   const who = d.role === 'seller' ? 'Buyer' : 'Seller';
   const body = [
     '*Review your deal*', '',
-    `${d.role === 'seller' ? 'Selling' : 'Buying'}: ${d.description} (${d.category === 'service_work' ? 'service' : 'goods'})`,
+    `${d.role === 'seller' ? 'Selling' : 'Buying'}: ${d.description} (${d.category === 'service_work' ? 'Service' : 'Goods'})`,
     `Price: ${naira(d.amount)}`,
     `Cleer fee: ${naira(shares.buyer + shares.seller)} (${d.feeBearer === 'SPLIT' ? 'split 50/50' : d.feeBearer === 'RECIPIENT' ? 'seller pays' : 'buyer pays'})`,
     `Buyer pays: *${naira((d.amount ?? 0) + shares.buyer)}*`,
@@ -117,7 +121,8 @@ function summary(d: Draft, deps: CreateDeps): Reply {
     `Paid into: ${d.payout?.bankName} •••• ${d.payout?.accountNumber.slice(-4)} (${d.payout?.accountName})`,
     '', 'Tap *Create deal* to send it.',
   ].join('\n');
-  return buttons(body, [{ id: 'wa_c_create', title: 'Create deal' }, { id: 'wa_c_restart', title: 'Start again' }, CANCEL]);
+  // Create deal / Cancel, as in the design. BACK still changes an answer; an old "Start again" button keeps working.
+  return buttons(body, [{ id: 'wa_c_create', title: 'Create deal' }, CANCEL]);
 }
 
 /** The answer to the current question. `choice` is a tapped option id (or the option a typed number picked). */
@@ -154,7 +159,7 @@ export async function createStep(state: Step, text: string, choice: string | und
       return prompt('c_amount', d, deps);
     case 'c_amount': {
       const amount = parseAmount(t);
-      if (amount == null) return again('Please send the price as a number, at least ₦100 (e.g. 450000 or 450k).');
+      if (amount == null) return again(`Please send the price as a number, at least ₦${RULES.minDealAmount.toLocaleString('en-NG')} (e.g. 450000 or 450k).`);
       d.amount = amount;
       return prompt('c_fee', d, deps);
     }
@@ -232,7 +237,7 @@ export async function createStep(state: Step, text: string, choice: string | und
       const request = {
         agreement: {
           initiatorRole: d.role === 'seller' ? 'RECIPIENT' : 'SENDER', amount: d.amount, disbursementType: 'ONE_TIME', category: d.category,
-          description: d.description, expectedReleaseDate: lagosDate(deps.now() + (d.days ?? 7) * 86400_000),
+          description: d.description, expectedReleaseDate: d.readyDate ?? lagosDate(deps.now() + (d.days ?? 7) * 86400_000),
           recipientAccountNumber: d.payout!.accountNumber, recipientBankCode: d.payout!.bankCode,
           ...(d.role === 'buyer' ? { payoutLocked: true, expectedRecipientName: d.payout!.accountName } : {}),
         },
@@ -246,9 +251,10 @@ export async function createStep(state: Step, text: string, choice: string | und
         return { replies: [{ text: `The deal wasn’t created: ${message && message.length < 200 ? message : 'something went wrong.'}\nYou can try again in Cleer: ${new URL('/agreements/create_agreement/send', deps.webBase).href}` }], next: null };
       }
       const link = new URL(`/a/${created.shortCode}`, deps.webBase).href;
-      return { created: { id: created.id, shortCode: created.shortCode }, next: null, replies: [{ image: 'wa-created.png', text: d.role === 'seller'
-        ? `*Deal ${created.shortCode} created*\nWe’ve sent it to the buyer (${masked(d.phone!)}). They pay *${naira((d.amount ?? 0) + feeShares(d.amount ?? 0, d.feeBearer).buyer)}* into Cleer, and we hold it until they confirm delivery.\n\n*Share the deal with the buyer:*\n${link}\n\nDon’t hand over the item until we confirm the buyer has paid.`
-        : `*Deal ${created.shortCode} created*\nWe’ve sent it to the seller (${masked(d.phone!)}). They have 48 hours to accept it, using the account in the name *${d.payout!.accountName}*.\n\nWe’ll message you here when it’s time to pay.\n\n*Deal link:*\n${link}` }] };
+      // The card says "Share the deal link" until the assistant has sent the deal to the other person (then "We’ve sent it").
+      return { created: { id: created.id, shortCode: created.shortCode, amount: d.amount, phone: d.phone, customerName: d.customerName, role: d.role }, next: null, replies: [{ image: { stage: 'shared', amount: d.amount }, text: d.role === 'seller'
+        ? `*Deal ${created.shortCode} created*\nThe buyer (${masked(d.phone!)}) pays *${naira((d.amount ?? 0) + feeShares(d.amount ?? 0, d.feeBearer).buyer)}* into Cleer, and we hold it until they confirm delivery.\n\n*Deal link:*\n${link}\n\nDon’t hand over the item until we confirm the buyer has paid.`
+        : `*Deal ${created.shortCode} created*\nThe seller (${masked(d.phone!)}) has 48 hours to accept it, using the account in the name *${d.payout!.accountName}*.\n\nWe’ll message you here when it’s time to pay.\n\n*Deal link:*\n${link}` }] };
     }
   }
   return startCreate();

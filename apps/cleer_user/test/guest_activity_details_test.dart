@@ -30,12 +30,20 @@ void main() {
       );
       expect(find.text('Package dispatched'), findsOneWidget);
       expect(find.text('Chioma shared 3 package photos'), findsOneWidget);
-      expect(find.text('iPhone 15 Pro Max'), findsOneWidget);
-      expect(find.text('View deal'), findsOneWidget);
+      // Activity-Detail: when and which deal, then the deal in rows (the other side as first name and initial).
+      expect(find.textContaining('· iPhone 15 Pro Max'), findsOneWidget);
+      expect(find.text('#K7P2QX · Chioma O.'), findsOneWidget);
+      expect(find.text('₦1,150,000'), findsOneWidget);
+      expect(find.text('Open the deal'), findsOneWidget);
       expect(repo.calls, 0);
       expect(tester.takeException(), isNull);
     },
   );
+  test('activityWhen says today or yesterday with the time, then the deal', () {
+    final now = DateTime(2026, 12, 10, 12);
+    expect(activityWhen(DateTime(2026, 12, 10, 10, 53), 'Sofa set', now: now), 'Today, 10:53 AM · Sofa set');
+    expect(activityWhen(DateTime(2026, 12, 9, 18, 30), null, now: now), 'Yesterday, 6:30 PM');
+  });
   testWidgets('preview timeline never submits a mark-read mutation', (
     tester,
   ) async {

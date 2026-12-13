@@ -1,3 +1,4 @@
+import { publicWebBase } from './public-web-base';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const waHash = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -13,7 +14,10 @@ export function whatsappChallenge(query: Record<string, string | undefined>, tok
       !equal(query['hub.verify_token'] ?? '', token) || !/^\d{1,100}$/.test(query['hub.challenge'] ?? '')) return null;
   return query['hub.challenge']!;
 }
-export interface WhatsAppInbound { id: string; accountId: string; phoneId: string; address: string; name: string; text: string; at: string; choiceId?: string }
+/** A voice note's reference (Svc-9): Meta's media id, or the file link Termii gives. Never fetched here. */
+export type WhatsAppAudio = { provider: 'meta'; mediaId: string; mime?: string } | { provider: 'termii'; url: string; mime?: string };
+export interface WhatsAppInbound { id: string; accountId: string; phoneId: string; address: string; name: string; text: string; at: string; choiceId?: string; audio?: WhatsAppAudio }
+const mimeOf = (v: unknown) => typeof v === 'string' && /^audio\/[a-z0-9.+-]{1,40}(?:;\s*codecs=[a-z0-9.-]{1,20})?$/i.test(v) ? v.toLowerCase() : undefined;
 export interface WhatsAppStatus { id: string; providerId: string; phoneId: string; address: string; status: 'SENT' | 'DELIVERED' | 'READ' | 'FAILED'; at: string }
 function timestamp(value: unknown, now: number) {
   const n = typeof value === 'string' && /^\d{1,12}$/.test(value) ? Number(value) * 1000 : NaN;
@@ -22,7 +26,7 @@ function timestamp(value: unknown, now: number) {
 const address = (phone: unknown, user: unknown) => typeof phone === 'string' && /^[1-9]\d{7,14}$/.test(phone) ? `+${phone}` :
   typeof user === 'string' && /^US\.(?:ENT\.)?\d{1,40}$/.test(user) ? user : null;
 
-/** Only selected account/phone data is consumed. Media is represented, never downloaded from arbitrary URLs. */
+/** Only selected account/phone data is consumed. Media is represented (a voice note by its id), never downloaded here. */
 export function parseWhatsAppEvents(payload: any, account: string, number: string, now = Date.now()) {
   const messages: WhatsAppInbound[] = [], statuses: WhatsAppStatus[] = [];
   if (!/^\d+$/.test(account) || !/^\d+$/.test(number)) throw new Error('WHATSAPP_NOT_READY');
@@ -45,7 +49,10 @@ export function parseWhatsAppEvents(payload: any, account: string, number: strin
         if (m.type === 'reaction' || m.type === 'system') continue;
         const text = typeof body === 'string' && body.trim() ? body.slice(0, 4096) :
           `[${String(m.type ?? 'unsupported').replace(/[^a-z_]/g, '').slice(0, 30)} message received. Ask the customer to describe it in text; attachments are not imported.]`;
-        messages.push({ id: m.id, accountId: account, phoneId: number, address: from, name, text, at });
+        // A voice note or audio file keeps its media id, so the assistant can listen to it (Svc-9). Staff still see the line above.
+        const audio = m.type === 'audio' && typeof m.audio?.id === 'string' && /^\d{1,40}$/.test(m.audio.id)
+          ? { audio: { provider: 'meta' as const, mediaId: m.audio.id, mime: mimeOf(m.audio.mime_type) } } : {};
+        messages.push({ id: m.id, accountId: account, phoneId: number, address: from, name, text, at, ...audio });
       }
       for (const s of Array.isArray(v.statuses) ? v.statuses : []) {
         if (!s) continue;
@@ -74,9 +81,8 @@ export const WHATSAPP_SEND_FUNDS_ACTOR = 'system:whatsapp-send-funds';
 
 export function whatsappSendFundsReply(text: string, source: Record<string, string | undefined> = process.env) {
   if (source.WHATSAPP_SEND_FUNDS_ENABLED !== 'true' || !/^send funds$/i.test(text.trim())) return null;
-  const allowed = source.AMPLIFY_DATA_BUSINESS_ENV === 'prod'
-    ? 'https://cleerpayments.com' : 'https://testing.cleerpayments.com';
-  if (source.PUBLIC_WEB_BASE !== allowed) return null;
+  const allowed = publicWebBase(source);
+  if (!allowed) return null;
   const url = new URL('/login', allowed);
   url.searchParams.set('redirect-to', '/agreements/create_agreement/send');
   return `Open Cleer to create and review your agreement. Sign in to continue. ${url.href}`;

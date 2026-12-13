@@ -1,3 +1,5 @@
+import 'package:cleer_admin/ui/pages/notices_page.dart';
+import 'package:cleer_admin/ui/pages/pay_codes_page.dart';
 import 'package:cleer_admin/ui/pages/customers_page.dart';
 import 'package:cleer_admin/data/admin_api.dart';
 import 'package:cleer_admin/data/staff_rules.dart';
@@ -36,6 +38,7 @@ class NavItem {
 /// The side menu, in the order it is shown. Items with the same [NavItem.group] sit under one heading.
 final navItems = [
   NavItem('/overview', 'Overview', Icons.space_dashboard_outlined, null, group: 'Today'),
+  NavItem('/notices', 'Service notices', Icons.campaign_outlined, null, group: 'Today'),
   NavItem('/customers', 'Customers', Icons.people_outline, 'customers.read', group: 'Customers'),
   NavItem('/support', 'Support', Icons.support_agent, 'support.reply', group: 'Customers'),
   NavItem('/disputes', 'Disputes', Icons.gavel_outlined, 'support.reply', group: 'Customers'),
@@ -44,6 +47,7 @@ final navItems = [
   NavItem('/verification', 'ID & business checks', Icons.badge_outlined, 'kyc.review', group: 'Checks & deliveries'),
   NavItem('/deliveries', 'Deliveries', Icons.local_shipping_outlined, 'delivery.manage', group: 'Checks & deliveries'),
   NavItem('/risk', 'Risk & links', Icons.shield_outlined, 'risk.manage', group: 'Risk'),
+  NavItem('/pay-codes', 'Pay codes', Icons.qr_code_2, 'risk.manage', group: 'Risk'),
   NavItem('/exceptions', 'Problems to fix', Icons.report_gmailerrorred, null, group: 'Risk'),
   NavItem('/team', 'Team', Icons.groups_outlined, 'team.manage', group: 'Admin'),
   NavItem('/access', 'My access & security', Icons.admin_panel_settings_outlined, null, group: 'Admin'),
@@ -84,6 +88,8 @@ final adminRouterProvider = Provider<GoRouter>((ref) => GoRouter(
               GoRoute(path: 'user/:id', builder: (_, s) => UserDetailPage(id: s.pathParameters['id']!)),
             ]),
             GoRoute(path: '/exceptions', builder: (_, __) => ExceptionsPage()),
+            GoRoute(path: '/pay-codes', builder: (_, __) => const PayCodesPage()),
+            GoRoute(path: '/notices', builder: (_, __) => const NoticesPage()),
             GoRoute(path: '/team', builder: (_, __) => TeamPage()),
           ],
         ),

@@ -20,7 +20,7 @@ class ExitSurveySheet extends HookWidget {
   /// "Bad dispute experience": files a review request staff see (account-action requestDisputeReview). True when sent.
   final Future<bool> Function()? onRequestReview;
 
-  static Future<void> show(BuildContext context, ExitSurveySheet s) => CustomBottomSheet.show(context: context, child: s);
+  static Future<void> show(BuildContext context, ExitSurveySheet s) => CustomBottomSheet.show(context: context, scrollable: true, child: s);
 
   @override
   Widget build(BuildContext context) {

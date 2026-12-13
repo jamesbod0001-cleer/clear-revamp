@@ -3,6 +3,7 @@ import { listAll } from './list-all';
 import { moneyRecord, moneyUpdate } from './payment-settlement';
 import { gatewayFeeFor } from './rules';
 import { collectTotal } from './level-perks';
+import { EXPIRED_CHECKOUT_ACTOR } from './checkout-attempt-policy';
 
 /** Persist intent before the provider can collect. The reference also recovers a lost response. */
 export async function beginCollection(client: any, sub: string, endpoint: string, body: any, businessEnv: string) {
@@ -12,6 +13,7 @@ export async function beginCollection(client: any, sub: string, endpoint: string
   if (old.errors?.length) throw new Error('Payment intent lookup failed');
   if (old.data) {
     if (old.data.agreementId !== a.id || old.data.owner !== sub) throw new Error('Payment reference already bound');
+    if (old.data.lastUpdatedBy === EXPIRED_CHECKOUT_ACTOR) throw new Error('CHECKOUT_EXPIRED|Start a new payment to use the updated delivery details.');
     return old.data;
   }
   const input = { id, agreementId: a.id, owner: sub, reference: body.reference, flutterwaveId: `requested_${body.reference}`,

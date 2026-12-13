@@ -69,8 +69,18 @@ class AmplifyPayoutDestinationRepositoryImpl
               'This bank account is already linked to another Cleer account. Sign in with that account or contact support.',
               code: 'BANK_ACCOUNT_ALREADY_LINKED',
             );
-        final existing = await _amplifyPayoutDestinationServiceClient
-            .queryPayoutDestination(requested.accountNumber, requested.bankCode);
+        // The server refuses the read outright ("Not Authorized") when the saved account is someone else's. That is
+        // the same answer as "linked elsewhere", not a sign-in problem.
+        Future<amplify_model.PayoutDestination?> lookup() async {
+          try {
+            return await _amplifyPayoutDestinationServiceClient
+                .queryPayoutDestination(requested.accountNumber, requested.bankCode);
+          } on BackendException catch (error) {
+            if (error.message.contains('Unauthorized') || error.message.contains('Not Authorized')) throw linkedElsewhere();
+            rethrow;
+          }
+        }
+        final existing = await lookup();
         if (existing != null) return reuse(existing);
         try {
           final response = await _amplifyPayoutDestinationServiceClient
@@ -80,8 +90,7 @@ class AmplifyPayoutDestinationRepositoryImpl
           // A concurrent save can win between the read and create. Never
           // overwrite its owner, and never hide an unrelated backend failure.
           if (!error.message.contains('ConditionalCheckFailed')) rethrow;
-          final saved = await _amplifyPayoutDestinationServiceClient
-              .queryPayoutDestination(requested.accountNumber, requested.bankCode);
+          final saved = await lookup();
           if (saved == null) throw linkedElsewhere();
           return reuse(saved);
         }

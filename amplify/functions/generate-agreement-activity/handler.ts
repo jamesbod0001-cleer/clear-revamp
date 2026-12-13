@@ -293,7 +293,9 @@ export const handler: DynamoDBStreamHandler = async (event) => {
                                 break;
 
                             case 'PROCESSING_RELEASE':
-                                const milestoneRelease = milestoneReleaseNotices(newItem, milestoneName);
+                                // The payout time sits on the milestone, not on this agreement record. Unreadable: the usual wording.
+                                const releasing: any = newMilestoneId ? (await client.models.Milestone.get({ id: newMilestoneId }).catch(() => null))?.data : null;
+                                const milestoneRelease = milestoneReleaseNotices({ ...newItem, releaseEligibleAt: releasing?.releaseEligibleAt ?? null }, milestoneName, Date.now());
                                 if (milestoneRelease) {
                                     await notify(senderId, milestoneRelease.buyer.heading, milestoneRelease.buyer.text, 'PAYMENT', formattedMilestoneAmount, milestoneName);
                                     await notify(recipientId, milestoneRelease.seller.heading, milestoneRelease.seller.text, 'PAYMENT', formattedMilestoneAmount, milestoneName);

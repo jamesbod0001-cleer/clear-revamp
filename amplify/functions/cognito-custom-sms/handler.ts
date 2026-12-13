@@ -8,6 +8,7 @@ import { SNSClient, PublishCommand } from '@aws-sdk/client-sns';
 import { getMessaging } from '../shared/providers/messaging-provider';
 import { sendTermiiSms, termiiSmsReady } from '../shared/termii-sms';
 import { requireOtpAllowance } from '../shared/otp-send-limits';
+import { sendTermiiVoiceOtp, voiceOtpReady } from '../shared/termii-voice';
 
 const logger = new Logger({ serviceName: 'cognito-custom-sms' });
 const { decrypt } = buildClient(CommitmentPolicy.REQUIRE_ENCRYPT_ALLOW_DECRYPT);
@@ -24,11 +25,14 @@ export const handler: Handler = async (event) => {
   // Gap 12: the code screen's "Send via WhatsApp" asks for this one resend to go by WhatsApp.
   // It still goes to the account's own phone number, so it proves the same ownership.
   const resendTo = event.triggerSource === 'CustomSMSSender_ResendCode' ? event.request.clientMetadata?.otpChannel : undefined;
-  const channel: string = resendTo === 'WHATSAPP' || attrs['custom:otp_channel'] === 'WHATSAPP' ? 'WHATSAPP' : 'SMS';
+  // "Call me and read it out" on the code screen: this one resend is spoken on a call to the same number.
+  const voice = resendTo === 'VOICE';
+  const channel: string = voice ? 'VOICE' : resendTo === 'WHATSAPP' || attrs['custom:otp_channel'] === 'WHATSAPP' ? 'WHATSAPP' : 'SMS';
   const aws = process.env.OTP_DELIVERY === 'aws';
   if (!phone) throw new Error('SMS_DESTINATION_INVALID');
   const whatsapp = channel === 'WHATSAPP';
   if (whatsapp && !whatsappOtpReady()) throw new Error('WHATSAPP_NOT_READY');
+  if (voice && !voiceOtpReady(phone)) throw new Error('VOICE_OTP_NOT_READY');
   // Every text path gets the same destination check, whichever provider sends it.
   if (!whatsapp) requireSmsDestination(phone);
   await requireOtpAllowance(phone);
@@ -42,6 +46,12 @@ export const handler: Handler = async (event) => {
   const purpose = event.triggerSource === 'CustomSMSSender_ForgotPassword' ? 'reset your password' : 'verify your number';
 
   if (whatsapp) { await sendWhatsAppOtp(phone, code); return event; }
+  if (voice) {
+    // No fallback to a text: the person asked for a call because texts are not reaching them.
+    try { await sendTermiiVoiceOtp(phone, code); }
+    catch (e: any) { logger.error('OTP call failed', { channel, e: String(e?.message ?? e).slice(0, 60) }); throw e; }
+    return event;
+  }
   if (aws) {
     const text = `Cleer: Your code is ${code}. Use it to ${purpose}. Never share it, not even with Cleer staff.`;
     await sendWithAws(phone, text);

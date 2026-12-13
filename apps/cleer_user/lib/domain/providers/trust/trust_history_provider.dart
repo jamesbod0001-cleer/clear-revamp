@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/domain/providers/v5/v5_providers.dart';
 import 'package:cleer/domain/providers/guest/guest_mode_provider.dart';
 import 'package:cleer_api/cleer_api.dart' show growthRepositoryProvider;
@@ -36,6 +37,8 @@ class TrustHistory {
 
 /// growthAction 'trustHistory'. Guest mode has no account, so it shows no changes and no score.
 final trustHistoryProvider = FutureProvider.autoDispose<TrustHistory>((ref) async {
+  // Shown on Profile, which stays open behind the other tabs: the score moves when a deal completes or is rated.
+  rereadOnChange(ref);
   if (ref.watch(guestModeProvider)) return const TrustHistory(score: null, changes: []);
   final r = Map<String, dynamic>.from(await runGrowth(ref.watch(growthRepositoryProvider), 'trustHistory'));
   final rows = (r['rows'] as List? ?? const []).map((e) => TrustChange.fromJson(Map<String, dynamic>.from(e as Map))).toList();

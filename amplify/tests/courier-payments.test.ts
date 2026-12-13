@@ -152,3 +152,39 @@ test('a courier the buyer paid for can only go to the address the buyer paid for
   assert.equal(s.dropoff.state, 'Lagos');
   assert.equal(s.dropoff.address, undefined);
 });
+
+test('a recorded courier booking with an unfinished agreement goes to review without booking again', async () => {
+  db.seed('Agreement', { ...deal(), activeShipmentId: 'reserved', deliveryBookingState: 'PENDING',
+    deliveryBookingStartedAt: new Date(Date.now() - 3_600_000).toISOString() });
+  db.seed('Shipment', { id: 'reserved', agreementId: 'a', provider: 'mock', providerRef: 'MOCK1234567890', status: 'BOOKED' });
+  await reviewStuckBookings(client, [deal()]);
+  assert.equal(deal().deliveryBookingState, 'REVIEW');
+  assert.match(db.rows('ExceptionCase')[0].suggestedAction, /MOCK1234567890/);
+  assert.equal(db.rows('Shipment').length, 1);
+});
+
+test('a courier accepting a booking without returning a response does not receive a second request', async () => {
+  const { courierByName } = await import('../functions/shared/providers/courier-provider');
+  const prototype = Object.getPrototypeOf(courierByName('mock'));
+  const book = prototype.book;
+  const q = (await call('quotes', { pickup, dropoff })).quotes[0];
+  const { sellerPayment } = await call('requestSellerPayment', { quoteToken: q.quoteToken });
+  db.seed('Agreement', { ...db.table('Agreement').get(sellerPayment.id)!, status: 'FUNDED' });
+  let bookings = 0;
+  prototype.book = async function (...args: unknown[]) {
+    await book.apply(this, args);
+    bookings++;
+    throw new Error('The courier accepted the booking, but the response was lost');
+  };
+  try {
+    await assert.rejects(call('bookCourier', { quoteToken: q.quoteToken }), /BOOKING_PENDING/);
+    const reserved = deal().activeShipmentId;
+    assert.equal(deal().deliveryBookingState, 'REVIEW');
+    await assert.rejects(call('bookCourier', { quoteToken: q.quoteToken }), /BOOKING_PENDING|SHIPMENT_EXISTS|SELLER_PAYMENT_REQUIRED/);
+    assert.equal(bookings, 1);
+    assert.equal(deal().activeShipmentId, reserved);
+    assert.equal(db.rows('ExceptionCase').length, 1);
+  } finally {
+    prototype.book = book;
+  }
+});

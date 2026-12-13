@@ -175,16 +175,17 @@ void main() {
     expect(find.text('Try'), findsOneWidget);
     expect(find.text('How Find works'), findsOneWidget);
     await _search(tester);
-    expect(repository.query, {'product': 'iPhone 13', 'city': 'Alaba Market'});
+    expect(repository.query, {'product': 'iPhone 13', 'kind': 'product', 'city': 'Alaba Market'});
     expect(find.text('On Cleer · protected'), findsOneWidget);
     expect(find.text('1 in Alaba Market'), findsOneWidget);
     expect(find.text('Phone store'), findsOneWidget);
-    expect(find.text('Lagos · 2 km · 12 deals'), findsOneWidget);
-    expect(find.textContaining('175,000'), findsOneWidget);
+    // As drawn: the distance first, then deals. The city is only shown for a shop that shared no location.
+    expect(find.text('About 2 km away · 12 deals'), findsOneWidget);
+    expect(find.textContaining('175,000'), findsWidgets);
     expect(find.text('2 left'), findsOneWidget);
     expect(find.text('View store'), findsOneWidget);
     expect(find.text('Buy safely'), findsOneWidget);
-    expect(find.text('Nearby, not on Cleer'), findsNothing);
+    expect(find.byKey(const ValueKey('find-external-title')), findsNothing);
     expect(find.text('How Find works'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -196,7 +197,7 @@ void main() {
     expect(find.text('No Cleer seller has this in Alaba Market yet. Try a wider area or another name for it.'), findsOneWidget);
     expect(find.text('Search outside Cleer is unavailable right now.'), findsOneWidget);
     expect(find.text('On Cleer · protected'), findsNothing);
-    expect(find.text('Nearby, not on Cleer'), findsNothing);
+    expect(find.byKey(const ValueKey('find-external-title')), findsNothing);
   });
 
   testWidgets('Find a product renders Google shops with call, directions and ask first', (tester) async {
@@ -205,8 +206,8 @@ void main() {
     await _search(tester);
     expect(repository.actionCalled, 'nearbySearch');
     expect(find.text('No Cleer seller has this in Alaba Market yet. We checked shops near you instead.'), findsOneWidget);
-    expect(find.text('Nearby, not on Cleer'), findsOneWidget);
-    expect(find.text('From Google'), findsOneWidget);
+    expect(find.text('Nearby, not on Cleer · 1 shop'), findsOneWidget);
+    expect(find.text('From Google · prices not shown'), findsOneWidget);
     expect(find.text('Outside phone shop'), findsOneWidget);
     expect(find.text('Lagos · 1.1 km'), findsOneWidget);
     expect(find.text('4.3 (126 reviews) · Open now'), findsOneWidget);
@@ -214,10 +215,14 @@ void main() {
     expect(find.text('Call'), findsOneWidget);
     expect(find.text('Directions'), findsOneWidget);
     expect(find.text('Ask on WhatsApp'), findsOneWidget);
-    expect(find.text('They have it, set up payment'), findsOneWidget);
+    // The warning names the button, in one sentence, as the board has it.
+    expect(
+      find.textContaining('Cleer can’t protect money you send straight to these shops. Tap Pay via Cleer on a shop to send it a secure link, so your money stays held until you have the item.', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Pay via Cleer'), findsOneWidget);
     // The buyer sees what we understood before contacting anyone.
-    expect(find.textContaining('Showing shops for', findRichText: true), findsOneWidget);
-    expect(find.text('Pay via Cleer'), findsNothing);
+    expect(find.byKey(const ValueKey('find-looking-for')), findsOneWidget);
     expect(find.text('On Cleer · protected'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -233,7 +238,7 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField).first).controller?.text, 'Laptop');
     await tester.tap(find.text('Ikeja'));
     await tester.pumpAndSettle(const Duration(seconds: 2));
-    expect(repository.query, {'product': 'Laptop', 'city': 'Ikeja', 'state': 'Lagos', 'latitude': 6.6018, 'longitude': 3.3515, 'radiusKm': 10});
+    expect(repository.query, {'product': 'Laptop', 'kind': 'product', 'city': 'Ikeja', 'state': 'Lagos', 'latitude': 6.6018, 'longitude': 3.3515, 'radiusKm': 10});
     expect(find.text('Ikeja, Lagos'), findsOneWidget);
     expect(find.text('Use my current location'), findsNothing);
     expect(find.text('1 within 10 km'), findsOneWidget);
@@ -263,7 +268,7 @@ void main() {
     expect(find.text('Wuse, FCT Abuja'), findsOneWidget);
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle(const Duration(seconds: 2));
-    expect(repository.query, {'product': 'Laptop', 'city': 'Wuse', 'state': 'Abuja', 'latitude': 9.0764, 'longitude': 7.4698, 'radiusKm': 100});
+    expect(repository.query, {'product': 'Laptop', 'kind': 'product', 'city': 'Wuse', 'state': 'Abuja', 'latitude': 9.0764, 'longitude': 7.4698, 'radiusKm': 100});
     expect(find.text('1 within 100 km'), findsOneWidget);
     expect(find.text('Press Search to update the results.'), findsNothing);
   });
@@ -385,7 +390,7 @@ void main() {
     expect(askShopMessage(item: 'wig', found: 'Wig 18 inches', link: null), startsWith('Hello, I found your shop on Google Maps. Do you have wig?'));
   });
 
-  test('"They have it, set up payment" opens Send funds with the item and the shop’s number', () {
+  test('"Pay via Cleer" opens Send funds with the item and the shop’s number', () {
     final location = setUpPaymentLocation(item: 'iPhone 13 Pro', phone: '+2348021234567', requestId: 'req1', shopKey: '+2348021234567');
     final uri = Uri.parse(location);
     expect(uri.path, '/agreements/create_agreement/send');
@@ -494,7 +499,7 @@ void avaTests() {
     expect(repository.query!['product'], 'iPhone 13 Used');
     expect(repository.query!['city'], 'Lekki');
     expect(find.byKey(const ValueKey('ava-details')), findsOneWidget);
-    expect(find.text('Budget 150k'), findsOneWidget);
+    expect(find.text('Up to ₦150,000'), findsOneWidget);
     // The one Cleer listing is ₦175,000 on sale: above the ₦150,000 budget, so it is hidden until asked for.
     expect(find.text('Phone store'), findsNothing);
     expect(find.text('1 on Cleer above your budget is hidden'), findsOneWidget);

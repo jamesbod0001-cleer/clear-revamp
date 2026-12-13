@@ -73,9 +73,9 @@ export const User = a.model({
   /** Running total of Trust Score penalties and bonuses that the base formula does not cover (e.g. -5 for cancelling an accepted, unfunded agreement). Written only by server functions. */
   trustAdjust: a.integer().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   /** 30-day admin suspension: set by user.suspend, cleared by the hourly expiry sweep. */
-  suspendedUntil: a.datetime(),
-  suspendCategory: a.string(),
-  suspendReason: a.string(),
+  suspendedUntil: a.datetime().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  suspendCategory: a.string().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
+  suspendReason: a.string().authorization(allow => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]),
   level: a.string().authorization((allow) => [allow.ownerDefinedIn('id').identityClaim('sub').to(['read'])]), // BRONZE | SILVER | GOLD | PLATINUM
 
   // v2 — referrals

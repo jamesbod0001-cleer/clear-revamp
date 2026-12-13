@@ -1,3 +1,4 @@
+import 'package:cleer/domain/providers/api/live_sync_provider.dart';
 import 'package:cleer/ui/delivery/widgets/seller_delivery_choice.dart';
 import 'package:cleer/ui/agreements/create_agreement/widgets/linked_bank_accounts_bottom_sheet.dart';
 import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
@@ -13,6 +14,7 @@ import 'package:cleer_api/cleer_api.dart' show deliveryRepositoryProvider;
 import 'package:cleer/domain/providers/trust/trust_history_provider.dart';
 import 'package:cleer/routing/routes.dart' show DisputeRoute;
 import 'package:cleer/ui/core/localization/generated/app_localizations.dart';
+import 'package:cleer/ui/abroad/abroad_screens.dart' show AbroadTotalScreen;
 import 'package:cleer/ui/payment_orchestrator/widgets/payment_orchestrator_view.dart';
 import 'package:cleer/ui/support/widgets/ava_button.dart' show pushOverAppActions;
 import 'package:cleer_core/cleer_core.dart';
@@ -90,16 +92,28 @@ class AgreementCancelSection extends ConsumerWidget {
             if (d == null || !context.mounted) return;
             await _run(context, () => sendClientWriteForResult(Amplify.API, 'useAnotherPayoutAccount', {'agreementId': id, 'accountNumber': d.accountNumber, 'bankCode': d.bankCode}), tr.payoutAccountChanged);
             ref.invalidate(agreementDetailsProvider(id));
+            dealTouched(id);
           })),
       // ---- before payment ----
       // "Waiting for the seller to accept" is the details page's one waiting card (AwaitingResponseCard).
       // The buyer says where it goes first; the seller then chooses delivery; then the buyer reviews one total and pays.
       if (o.status == 'AWAITING_FUNDING' && o.isBuyer && agreement.needsDeliveryAddress)
-        _Card(tone: _Tone.info, icon: Icons.location_on_outlined, title: tr.bdaTitle, body: tr.bdaBody,
+        // A parcel going abroad says so before the form opens: the form asks for a country, and the seller prices
+        // DHL, UPS or FedEx to it.
+        _Card(key: const ValueKey('buyer-address-card'), tone: _Tone.info, icon: agreement.shippedAbroad ? Icons.public : Icons.location_on_outlined,
+          title: agreement.shippedAbroad ? tr.bdaTitleAbroad : tr.bdaTitle, body: agreement.shippedAbroad ? tr.bdaBodyAbroad : tr.bdaBody,
           primary: (tr.bdaButton, () { setBuyerDeliveryAddress(context, ref, agreement); })),
+      // Going abroad, no address yet: the seller has nothing to do, and is told what happens next (there is no
+      // "Offer courier delivery" here, which is for couriers inside Nigeria).
+      if (agreement.shippedAbroad && !o.isBuyer && !agreement.hasDeliveryAddress && !agreement.shopOrder && (o.status == 'AWAITING_FUNDING' || o.status == 'AWAITING_RECIPIENT'))
+        _Card(key: const ValueKey('seller-abroad-wait-card'), tone: _Tone.info, icon: Icons.public, title: tr.abroadSellerWaitTitle, body: tr.abroadSellerWaitBody),
       if (o.isBuyer && agreement.hasDeliveryAddress && agreement.deliveryChoice == null && (o.status == 'AWAITING_FUNDING' || (o.status == 'AWAITING_RECIPIENT' && o.acceptedAt != null)))
         _Card(tone: _Tone.info, icon: Icons.hourglass_top, title: tr.waitSellerDelivery, body: tr.waitSellerDeliveryBody,
           secondary: (tr.bdaChange, () { setBuyerDeliveryAddress(context, ref, agreement); })),
+      // Abroad-4-Total: a parcel going abroad gets the full price on its own page (shipping, fees, a foreign card, dates).
+      if (o.status == 'AWAITING_FUNDING' && o.isBuyer && o.acceptedAt != null && agreement.shippedAbroad && agreement.deliveryChoiceSummary != null && agreement.id != null)
+        _Card(tone: _Tone.info, icon: Icons.public, title: tr.abroadTotalTitle, body: tr.abroadTotalEntry,
+          primary: (tr.abroadTotalOpen, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AbroadTotalScreen(agreementId: agreement.id!))))),
       if (o.status == 'AWAITING_FUNDING' && o.isBuyer && o.acceptedAt != null && !agreement.needsDeliveryAddress && !(agreement.hasDeliveryAddress && agreement.deliveryChoice == null))
         // The seller set the delivery price: the buyer sees the whole sum and agrees by paying, or declines it (no
         // cost), which sends delivery back to the seller to choose again.
@@ -442,7 +456,7 @@ class _LoadFailed extends StatelessWidget {
 enum _Tone { info, good, warn, bad }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.tone, required this.icon, required this.title, required this.body, this.primary, this.secondary, this.rows = const [], this.link});
+  const _Card({super.key, required this.tone, required this.icon, required this.title, required this.body, this.primary, this.secondary, this.rows = const [], this.link});
   final _Tone tone;
   final IconData icon;
   final String title, body;
