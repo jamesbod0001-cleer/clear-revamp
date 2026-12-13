@@ -1,9 +1,22 @@
+import { payCodeBand, payCodeMaxPerBuyer } from './pay-code-guard';
 import { sellerMayAcceptOrders, publicSeller } from './public-seller';
 import { assertPaymentsAvailable } from './payment-readiness';
 import { updateVolume } from './volume-reservations';
 import { LimitExceededError } from './limits';
 
 const fail = (code: string, msg: string): never => { const e = new Error(`${code}|${msg}`); e.name = code; throw e; };
+
+export function deliveryPaymentBlock(a: any) {
+  // Delivery to the buyer's address must be settled first, so the total they review is the total they pay.
+  const sellerPicks = !a.paymentLinkId && !a.storefrontListingId && a.disbursementType === 'ONE_TIME' && String(a.category ?? '').toLowerCase() === 'physical_goods';
+  if (sellerPicks && !a.deliveryDropoff && (a.deliveryPickup || a.goodsDestination === 'shippedAbroad') && !a.deliveryFeeState && a.deliveryChoice !== 'SELF') {
+    return 'DELIVERY_ADDRESS_NEEDED';
+  }
+  if (sellerPicks && a.deliveryDropoff && !a.deliveryChoice && !a.deliveryFeeState) {
+    return 'DELIVERY_NOT_CHOSEN';
+  }
+  return null;
+}
 
 /** Whether this agreement may take a payment now. Same rules for the proxy and hosted checkout. */
 export async function assertPayable(client: any, a: any, callerId?: string) {
@@ -21,19 +34,22 @@ export async function assertPayable(client: any, a: any, callerId?: string) {
   // (rider-payments acceptRiderFeeOnly). The fee is held until then, so it can be paid in without a bank on file.
   const riderFee = a.serviceKind === 'RIDER_DELIVERY' && !!a.deliveryShipmentId && !!a.acceptedAt;
   if (!a.recipientId || (!riderFee && (!a.recipientAccountNumber || !a.recipientBankCode || a.recipientAccountNumber === 'PENDING'))) fail('NOT_ACCEPTED', 'The seller hasn’t chosen where to be paid yet.');
-  // Delivery to the buyer's address must be settled first, so the total they review is the total they pay.
-  const sellerPicks = !a.paymentLinkId && !a.storefrontListingId && a.disbursementType === 'ONE_TIME' && String(a.category ?? '').toLowerCase() === 'physical_goods';
-  if (sellerPicks && !a.deliveryDropoff && (a.deliveryPickup || a.goodsDestination === 'shippedAbroad') && !a.deliveryFeeState && a.deliveryChoice !== 'SELF') {
-    fail('DELIVERY_ADDRESS_NEEDED', 'Add where it should be delivered first. The seller then chooses delivery and you’ll see the total.');
-  }
-  if (sellerPicks && a.deliveryDropoff && !a.deliveryChoice && !a.deliveryFeeState) {
-    fail('DELIVERY_NOT_CHOSEN', 'The seller hasn’t chosen delivery yet. You’ll see the full price before you pay.');
-  }
+  const delivery = deliveryPaymentBlock(a);
+  if (delivery === 'DELIVERY_ADDRESS_NEEDED') fail(delivery, 'Add where it should be delivered first. The seller then chooses delivery and you’ll see the total.');
+  if (delivery === 'DELIVERY_NOT_CHOSEN') fail(delivery, 'The seller hasn’t chosen delivery yet. You’ll see the full price before you pay.');
+  let payCodeLimit: number | null = null;
   if (a.paymentLinkId || a.storefrontListingId) {
     const seller = await client.models.User.get({ id: a.recipientId });
     if (seller.errors?.length || !sellerMayAcceptOrders(seller.data) ||
         (a.storefrontListingId && !publicSeller(seller.data)?.verified)) {
       fail('SELLER_UNAVAILABLE', 'This seller cannot take payments right now.');
+    }
+    if (a.paymentLinkId) {
+      const link = await client.models.PaymentLink.get({ id: a.paymentLinkId });
+      if (link.errors?.length) fail('TRY_AGAIN', 'Could not verify this payment link. Try again.');
+      if (link.data?.guardState != null) {
+        payCodeLimit = payCodeMaxPerBuyer(payCodeBand({ trust: seller.data?.trustScore, completed: seller.data?.completedCount }));
+      }
     }
   }
   if (a.storefrontQuantity != null) {
@@ -44,7 +60,7 @@ export async function assertPayable(client: any, a: any, callerId?: string) {
     }
   }
   try {
-    await updateVolume(a, 'reserve', client.volumeStore);
+    await updateVolume(a, 'reserve', client.volumeStore, payCodeLimit);
   } catch (error) {
     // The other side's account is frozen or closed: saying "your account is restricted" to the payer is wrong.
     if ((error as any)?.message === 'ACCOUNT_RESTRICTED' && (error as any).userId && (error as any).userId !== callerId) {

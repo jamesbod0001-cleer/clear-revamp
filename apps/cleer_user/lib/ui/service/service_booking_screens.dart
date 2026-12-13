@@ -24,7 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:cleer/ui/core/widgets/share_text.dart';
 
 // ---------------- Shared pieces ----------------
 
@@ -299,7 +299,7 @@ class SvcBookingsScreen extends HookConsumerWidget {
         await withStorefront(context, () {});
         return;
       }
-      await SharePlus.instance.share(ShareParams(text: tr.svcBookingLinkText(s.name, s.url)));
+      await shareText(context, tr.svcBookingLinkText(s.name, s.url));
     }
 
     return FlowPage(

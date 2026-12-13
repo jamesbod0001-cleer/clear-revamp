@@ -62,3 +62,16 @@ test('the limit message names the next step for the account’s own tier', async
   db.seed('User', { id: 'buyer', kycTier: 'BUSINESS', lifetimeVolume: 19999000 });
   await assert.rejects(assertWithinLimit(db.client(), 'buyer', 4000), (e: Error) => /Contact Cleer Support to continue\./.test(e.message) && !/Verify/.test(e.message));
 });
+
+test('a pay code admits only one of two payments that together exceed its buyer cap', async () => {
+  const { store, agreement } = setup();
+  const first = { ...agreement, paymentLinkId: 'link' };
+  const second = { ...first, id: 'b' };
+  const outcomes = await Promise.allSettled([updateVolume(first, 'reserve', store, 5000), updateVolume(second, 'reserve', store, 5000)]);
+  assert.equal(outcomes.filter(outcome => outcome.status === 'fulfilled').length, 1);
+  const [accepted, blocked] = outcomes[0].status === 'fulfilled' ? [first, second] : [second, first];
+  await updateVolume(accepted, 'release', store);
+  await updateVolume(blocked, 'reserve', store, 5000);
+  await updateVolume(blocked, 'count', store);
+  await assert.rejects(updateVolume({ ...first, id: 'c' }, 'reserve', store, 5000), /PAY_CODE_LIMIT/);
+});

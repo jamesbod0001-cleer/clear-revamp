@@ -1,3 +1,5 @@
+import { returnInfo } from './return-shipping';
+import { moneyUpdate } from './payment-settlement';
 import { listAll } from './list-all';
 import { appendDeliveryEvent } from './proof-chain';
 import { startInspection } from './inspection';
@@ -87,7 +89,9 @@ export async function applyCourierStatus(client: any, shipment: any, provider: s
  * at the seller refunds the buyer from the held money, once.
  */
 async function applyReturnStatus(client: any, s: any, provider: string, update: CourierUpdate) {
-  if (s.provider !== provider || s.providerRef !== update.providerRef || ![...open, 'DELIVERED'].includes(s.status)) return;
+  const terminal = ['FAILED', 'CANCELLED'].includes(update.status);
+  if (s.provider !== provider || s.providerRef !== update.providerRef ||
+      !([...open, 'DELIVERED'].includes(s.status) || (terminal && s.status === update.status))) return;
   if (s.status !== update.status) {
     if (!canMove('COURIER_BOOKED', s.status, update.status)) return;
     const written = await client.graphql({
@@ -96,15 +100,24 @@ async function applyReturnStatus(client: any, s: any, provider: string, update: 
     });
     if (written.errors?.length || !written.data?.updateShipment?.id) return;
     await appendDeliveryEvent(client, s, { type: eventFor[update.status], source: 'COURIER_API', note: update.note ? `Return · ${update.note}` : 'Return', lat: update.lat, lng: update.lng, occurredAt: update.occurredAt });
-    if (update.status === 'FAILED' || update.status === 'CANCELLED') {
-      await client.models.ExceptionCase.create({ id: `return-exception-${s.id}`, kind: 'RETURN_REVIEW', severity: 'HIGH', status: 'OPEN', agreementId: s.agreementId,
-        summary: `${provider} reported the return ${update.status.toLowerCase()}`, suggestedAction: 'Check with the courier and both people, then book the return again or decide the dispute.', createdAt: new Date().toISOString() }).catch(() => undefined);
-      return;
+  }
+  if (terminal) {
+    const row = await client.models.Dispute.get({ id: s.returnForDisputeId });
+    if (row.errors?.length) throw new Error('Return dispute lookup failed');
+    const dispute = row.data;
+    if (dispute?.returnState === 'BOOKED' && returnInfo(dispute).shipmentId === s.id) {
+      await moneyUpdate(client, 'Dispute', { id: dispute.id, returnState: 'REVIEW' },
+        { returnState: { eq: 'BOOKED' }, returnInfo: { eq: dispute.returnInfo } });
     }
+    const id = `return-exception-${s.id}`;
+    const filed = await client.models.ExceptionCase.create({ id, kind: 'RETURN_REVIEW', severity: 'HIGH', status: 'OPEN', agreementId: s.agreementId,
+      summary: `${provider} reported the return ${update.status.toLowerCase()}`, suggestedAction: 'Check the courier refund before rebooking or decide the dispute.', createdAt: new Date().toISOString() });
+    if (filed.errors?.length && !(await client.models.ExceptionCase.get({ id })).data) throw new Error('Return review could not be saved');
+    return;
   }
   if (update.status !== 'DELIVERED') return;
   const [a, d] = await Promise.all([client.models.Agreement.get({ id: s.agreementId }), client.models.Dispute.get({ id: s.returnForDisputeId })]);
-  if (a.data && d.data) await refundAfterReturn(client, a.data, d.data, `COURIER:${provider}`, 'SCAN');
+  if (a.data && d.data && returnInfo(d.data).shipmentId === s.id) await refundAfterReturn(client, a.data, d.data, `COURIER:${provider}`, 'SCAN');
 }
 
 /** How long a failed parcel is followed until the courier reports it back with the seller. */

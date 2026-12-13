@@ -98,6 +98,10 @@ export function checkMilestoneUpdate(input: Row, milestone: Row | null, agreemen
     }
     const refusal = transitionRefusal(MILESTONE_TRANSITIONS, milestone.status, input.status);
     if (refusal) return refusal;
+    if (input.status !== milestone.status && ['IN_PROGRESS', 'READY_FOR_RELEASE'].includes(input.status)) {
+        if (callerId !== agreement.recipientId) return 'ONLY_SELLER_CAN_MARK_READY';
+        if (agreement.status !== 'IN_PROGRESS' || agreement.activeMilestoneId !== milestone.id) return 'MILESTONE_NOT_ACTIVE';
+    }
     if (input.status === 'PROCESSING_RELEASE' && milestone.status !== 'PROCESSING_RELEASE' && agreement.senderId !== callerId) {
         return 'ONLY_SENDER_CAN_RELEASE';
     }
@@ -139,6 +143,8 @@ export function checkUserUpdate(input: Row, stored: Row | null): string | null {
     const fields = ['identityId', 'phoneNumber', 'referredByCode', 'flutterwaveCustomerId', 'referralCode'].filter((f) => (stored[f] ?? null) !== null);
     const changed = changedField(input, stored, fields);
     if (changed) return `LOCKED_FIELD_${changed}`;
+    const suspensionChange = changedField(input, stored, ['suspendedUntil', 'suspendCategory', 'suspendReason']);
+    if (suspensionChange) return `LOCKED_FIELD_${suspensionChange}`;
     if (stored.nameLocked) {
         const name = changedField(input, stored, ['firstName', 'lastName']);
         if (name) return `LOCKED_FIELD_${name}`;

@@ -2,7 +2,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { fail } from './auth.utils';
 import { requireReleaseAuthentication } from './release-auth';
 
-/** A six-digit Cleer PIN guards every money action. Five wrong tries lock it for 30 minutes (spec: login protection). */
+/** A six-digit Cleer PIN guards every money action. Five wrong tries start a lockout, with longer waits for repeated failures. */
 export const PIN_MAX_ATTEMPTS = 5;
 export const PIN_LOCK_MS = 30 * 60_000;
 
@@ -48,26 +48,24 @@ export async function checkPin(client: any, userId: string, pin: unknown, pepper
     const row = result.data;
     if (!row?.hash) return { status: 'NOT_SET' };
     const attempts = row.attempts ?? 0;
-    if (attempts >= PIN_MAX_ATTEMPTS) {
-      if (!row.lockedUntil || Date.parse(row.lockedUntil) > now) return { status: 'LOCKED', attemptsLeft: 0 };
-      if (!await writePin(client, row, { attempts: 0, lockedUntil: null })) continue; // lock expired: start fresh
-      continue;
-    }
+    if (row.lockedUntil && Date.parse(row.lockedUntil) > now) return { status: 'LOCKED', attemptsLeft: 0 };
     if (typeof pin === 'string' && pinMatches(pin, row.hash, pepper)) {
       if (attempts > 0 && !await writePin(client, row, { attempts: 0, lockedUntil: null })) continue;
       return { status: 'OK' };
     }
     const next = attempts + 1;
-    const locked = next >= PIN_MAX_ATTEMPTS;
-    if (await writePin(client, row, { attempts: next, ...(locked ? { lockedUntil: new Date(now + PIN_LOCK_MS).toISOString() } : {}) })) {
-      return locked ? { status: 'LOCKED', attemptsLeft: 0 } : { status: 'WRONG', attemptsLeft: PIN_MAX_ATTEMPTS - next };
+    const locked = next % PIN_MAX_ATTEMPTS === 0;
+    const locks = Math.floor(next / PIN_MAX_ATTEMPTS);
+    const duration = Math.min(24 * 60 * 60_000, PIN_LOCK_MS * (2 ** Math.max(0, locks - 1)));
+    if (await writePin(client, row, { attempts: next, ...(locked ? { lockedUntil: new Date(now + duration).toISOString() } : {}) })) {
+      return locked ? { status: 'LOCKED', attemptsLeft: 0 } : { status: 'WRONG', attemptsLeft: PIN_MAX_ATTEMPTS - (next % PIN_MAX_ATTEMPTS) };
     }
   }
   return { status: 'LOCKED', attemptsLeft: 0 };
 }
 
 const refuseCheck = (c: PinCheck) => {
-  if (c.status === 'LOCKED') fail('PIN_LOCKED', 'Too many wrong PINs. Try again in 30 minutes.');
+  if (c.status === 'LOCKED') fail('PIN_LOCKED', 'Too many wrong PINs. Wait before trying again, or contact Cleer Support.');
   if (c.status === 'WRONG') fail('PIN_WRONG', `That PIN is not correct. ${c.attemptsLeft} ${c.attemptsLeft === 1 ? 'try' : 'tries'} left.`);
 };
 

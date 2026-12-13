@@ -1,3 +1,4 @@
+import { HOSTED_COLLECTION_ID_PREFIX } from './checkout-attempt-policy';
 import { randomInt, randomUUID } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
@@ -157,16 +158,16 @@ export async function startGuestCheckout(client: any, phone: string, p: any, dep
   await reserveGuestSpend(phone, agreement.id, amount, deps);
   const reference = `${agreement.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8)}${randomUUID().replace(/-/g, '').slice(0, 16)}`;
   const flutterwaveId = `${HOSTED_PREFIX}${reference}`;
-  const { data: started, errors } = await client.models.Transaction.create({ agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency,
+  const { data: started, errors } = await client.models.Transaction.create({ id: `${HOSTED_COLLECTION_ID_PREFIX}${reference}`, agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency,
     cleerFee: 0, gatewayFee: gatewayFeeFor(agreement.amount), paymentMethodType: 'CARD', status: 'PENDING', owner: guestId, lastUpdatedBy: guestId } as any);
   if (errors?.length) fail('CREATE_FAILED', 'We couldn’t start the payment. Try again.');
   const { data: me } = await client.models.User.get({ id: guestId });
   try {
-    const link = await createHostedLink({ reference, amount, currency: agreement.currency, redirectUrl: redirect.toString(), agreementId: agreement.id,
-      customer: { email: `no-email+${guestId}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`, name: me?.firstName || 'Guest', phone } });
-    // The guest's own order page, for "Track my order" on the paid page (the same link their texts carry).
+    // The return page verifies order status independently of any payment redirect parameters.
     const key = process.env.HANDOVER_CODE_KEY;
-    const track = key ? guestTrackLink(process.env.PUBLIC_WEB_BASE || 'https://cleerpayments.com', agreement.shortCode, guestTrackKey(key, agreement.id, phone)) : null;
+    const track = key ? guestTrackLink(redirect.origin, agreement.shortCode, guestTrackKey(key, agreement.id, phone)) : null;
+    const link = await createHostedLink({ reference, amount, currency: agreement.currency, redirectUrl: track ?? redirect.toString(), agreementId: agreement.id,
+      customer: { email: `no-email+${guestId}@${process.env.CHECKOUT_NO_EMAIL_DOMAIN}`, name: me?.firstName || 'Guest', phone } });
     return { link, reference, amount, buyerFee: feeShares(agreement.amount, agreement.feeBearer, false).buyer, track };
   } catch {
     if (started?.id) await client.models.Transaction.update({ id: started.id, status: 'FAILED', lastUpdatedBy: guestId } as any).catch(() => undefined);

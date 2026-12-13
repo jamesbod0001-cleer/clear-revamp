@@ -10,7 +10,7 @@ import { listPayouts } from './funding-deps';
  * Deals paid in stages are left out: their pause is on each milestone, not on the deal.
  */
 export function releasePauseOpen(a: { status?: string | null; releaseEligibleAt?: string | null; disbursementType?: string | null }, nowMs: number) {
-  if (a.status !== 'PROCESSING_RELEASE' || a.disbursementType === 'MILESTONE') return false;
+  if (a.status !== 'PROCESSING_RELEASE' || a.disbursementType === 'MILESTONES') return false;
   const due = Date.parse(a.releaseEligibleAt ?? '');
   return Number.isFinite(due) && due - nowMs > RULES.release.reportCutoffMs;
 }

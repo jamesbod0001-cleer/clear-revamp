@@ -25,6 +25,10 @@ DUAL_APPROVAL.add('staff.linkCustomer');
 DUAL_APPROVAL.add('debt.writeOff');
 // Accepting a bank name that failed the automatic check decides who is paid: always four-eyes.
 DUAL_APPROVAL.add('payout.acceptName');
+DUAL_APPROVAL.add('refund.retryReleased');
+DUAL_APPROVAL.add('delivery.retryReturn');
+DUAL_APPROVAL.add('identity.unlock');
+DUAL_APPROVAL.add('identity.allowRetry');
 DUAL_APPROVAL.add('dataExport.fulfil');
 
 export function roleOf(groups: string[]): Role | null {

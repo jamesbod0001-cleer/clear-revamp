@@ -152,7 +152,11 @@ class DisputeReturnCard extends HookConsumerWidget {
         const Gap(12),
         MirrorBox(tr.buyMirror(iAmSeller ? buyer : seller, theirs)),
         const Gap(8),
-        if (onAction != null && !iAmSeller) ...[
+        if (state == 'REVIEW') ...[
+          const Text('Cleer is checking the failed booking with the courier.'),
+          const Gap(8),
+          KitPrimaryButton(label: tr.buyChatWithCleer, onPressed: () => guestGuard(context, ref, () => HelpSupportRoute().push(context))),
+        ] else if (onAction != null && !iAmSeller) ...[
           if (state == 'BOOKED' || state == 'BACK')
             KitBanner(key: const Key('return-booked'), title: tr.buyReturnCourierBooked, text: tr.buyReturnCourierBookedBuyer(seller), tone: KitTone.good, icon: PhosphorIconsFill.truck)
           else if (state == 'WAITING_FOR_SELLER')
@@ -167,7 +171,7 @@ class DisputeReturnCard extends HookConsumerWidget {
           if (state == 'WAITING_FOR_SELLER' && sellerPays && dispute?.returnPaymentId != null) ...[
             KitBanner(key: const Key('return-pay-due'), text: tr.buyReturnPayDue(due, buyer), tone: KitTone.warn, icon: PhosphorIconsFill.hourglass),
             const Gap(8),
-            KitPrimaryButton(key: const Key('return-pay'), label: tr.buyReturnPaySeller(naira(sellerReturnCharge(dispute!.returnPrice ?? 0))),
+            KitPrimaryButton(key: const Key('return-pay'), label: tr.buyReturnPaySeller(naira(dispute!.returnPaymentAmount ?? sellerReturnCharge(dispute?.returnPrice ?? 0))),
                 onPressed: () => AgreementDetailsRoute(id: dispute!.returnPaymentId!).push(context)),
             const Gap(8),
             OutlinedButton(key: const Key('return-book-paid'), onPressed: busy.value ? null : () => go('bookReturn', tr.buyReturnBooked), child: Text(tr.buyReturnBookAfterPaid)),

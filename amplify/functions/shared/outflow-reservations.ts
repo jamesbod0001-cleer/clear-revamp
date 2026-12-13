@@ -174,7 +174,13 @@ export async function reserveOutflow(client: any, model: 'Payout' | 'Refund', in
       // A carrier price the seller entered is theirs once they shipped (tracking added); before that it is unused.
       const unusedDelivery = a.deliveryFeeState === 'RETURNED' || (a.deliveryFeeState === 'SELLER_SHIPS' && a.activeShipmentId) ? 0 : deliveryFeeOf(a) - deliverySpentOf(a);
       const releaseRefund = a.status === 'PROCESSING_RELEASE' && (/^SPLIT:/.test(a.statusReason ?? '') || (unusedDelivery > 0 && amount <= moneyKobo(unusedDelivery)));
-      if (!['CANCELLED', 'REJECTED'].includes(a.status) && !releaseRefund) throw new Error('REFUND_STATE_CHANGED');
+      const failed = input.retriesRefundId && s.refunds.find(r => r.id === input.retriesRefundId);
+      const retry = a.status === 'RELEASED' && failed && failed.status === 'FAILED' && String(failed.lastUpdatedBy ?? '').startsWith('REFUND_RETRY_APPROVED:') &&
+        String(failed.id).startsWith(`REF-${a.id}-SPLIT`) && input.id === `${failed.id}-RETRY` &&
+        failed.chargeId === input.chargeId && failed.transactionId === input.transactionId &&
+        moneyKobo(failed.amount) === amount &&
+        !s.refunds.some(r => r.id !== failed.id && ['PENDING', 'SUCCESSFUL'].includes(r.status) && String(r.id).startsWith(`REF-${a.id}-SPLIT`));
+      if (!['CANCELLED', 'REJECTED'].includes(a.status) && !releaseRefund && !retry) throw new Error('REFUND_STATE_CHANGED');
       if (s.payouts.some(p => p.payeeId && ['PENDING', 'SUCCESSFUL'].includes(p.status))) throw new Error('REFUND_REQUIRES_SPLIT_PAYOUT_REVIEW');
     }
     if (await store.commit(model, record, s)) return { data: record, errors: undefined };

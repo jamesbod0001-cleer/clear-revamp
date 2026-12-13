@@ -175,7 +175,7 @@ test('rider page: language chips switch the words and are remembered', async () 
   assert.equal(page.elements.get('introSafe').textContent, 'Cleer no go ever ask you make you pay money to collect work.');
 });
 
-test('rider page: "I couldn’t deliver" asks why, needs a reason or words, and the return needs the seller’s code', async () => {
+test('rider page: "I couldn’t deliver" asks why, needs a reason or words, and the seller confirms the return', async () => {
   const onWay = { ref: 'ABC123', status: 'OUT_FOR_DELIVERY', canAct: true, accepted: true, arrived: true, atDoor: false, payment: null,
     pickup: { name: 'Adaeze' }, buyer: { name: 'Tunde', address: '14 Adeniyi Jones Ave', phone: '08030000142' } };
   const page = loadRiderPage(body => body.action === 'get' ? onWay : { ok: true, message: 'Recorded.' });
@@ -198,9 +198,8 @@ test('rider page: "I couldn’t deliver" asks why, needs a reason or words, and 
   await back.settle();
   assert.equal(back.elements.get('backRow').hidden, false);
   assert.equal(back.elements.get('locRow').hidden, true, 'location stops once not delivering');
-  back.elements.get('bcode').value = '4829';
-  await back.elements.get('backDone').onclick();
-  assert.deepEqual(back.sent.find(b => b.action === 'returned'), { riderToken: token, action: 'returned', code: '4829' });
+  assert.equal(back.elements.get('backAsk').textContent, 'Ask Adaeze to confirm they have the parcel in Cleer.');
+  assert.equal(back.sent.some(b => b.action === 'returned'), false);
 });
 
 test('rider page: the bank page from WhatsApp shows the job, the account name first, and says honestly when money moves', async () => {

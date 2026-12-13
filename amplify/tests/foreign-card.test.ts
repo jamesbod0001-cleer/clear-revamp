@@ -90,10 +90,10 @@ test('a foreign card at the normal total is refunded, not funded: one refund rev
   assert.equal(cases.length, 1);
   assert.equal(cases[0].id, 'FUNDING-REJECTED-chg_1');
   assert.match(cases[0].summary, /FOREIGN_CARD_UNDERPAID/);
-  assert.match(cases[0].suggestedAction, /refund it in full/);
+  assert.match(cases[0].suggestedAction, /fee the provider retained/);
   const notes = db.rows('Activity').filter(r => r.userId === 'buyer');
   assert.equal(notes.length, 1);
-  assert.equal(notes[0].supportingText, 'This card was issued outside Nigeria, which costs more to process. Your payment will be refunded. Pay again and choose “card from outside Nigeria”.');
+  assert.equal(notes[0].supportingText, 'This card was issued outside Nigeria, which costs more to process. Your payment will be refunded. Pay again by bank transfer, or choose “card from outside Nigeria” if you see that option.');
 });
 
 test('a foreign card at the foreign card total funds the deal', async () => {

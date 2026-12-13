@@ -1,3 +1,4 @@
+import { HOSTED_COLLECTION_ID_PREFIX } from '../shared/checkout-attempt-policy';
 import { quoteCommitFields, storedPlace, buyerMayDeclineDelivery } from '../shared/delivery-commit';
 import { payoutFailure } from '../shared/seller-cash';
 import { cleanPickup, cleanParcel, dropoffPlace, dropoffArea, sealAddress } from '../shared/courier-quote';
@@ -71,6 +72,8 @@ const REFUSAL_TEXT: Record<string, string> = {
   MILESTONES_MUST_EQUAL_AMOUNT: 'The stages must add up to the deal amount.',
   INVALID_MILESTONES: 'Give each stage a name, an amount and a date (up to 20 stages).',
   INVALID_DESCRIPTION: 'Describe the deal in up to 500 characters.',
+  ONLY_SELLER_CAN_MARK_READY: 'Only the seller can update progress on this stage.',
+  MILESTONE_NOT_ACTIVE: 'Wait for payment and for this stage to become active, then try again.',
   PAYOUT_REQUIRED: 'Add a bank account to be paid into first.',
   SELF_AGREEMENT: 'You can’t make a deal with yourself.',
   INVALID_AMOUNT: 'Enter a valid amount.',
@@ -499,7 +502,7 @@ export const handler = async (event: any): Promise<string> => {
       const idPart = agreement.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
       const reference = `${idPart}${randomUUID().replace(/-/g, '').slice(0, 16)}`;
       const flutterwaveId = `${HOSTED_PREFIX}${reference}`;
-      const { data: started, errors } = await client.models.Transaction.create({ agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency, cleerFee: 0, gatewayFee: Math.round((gatewayFeeFor(agreement.amount) + cardExtra) * 100) / 100, paymentMethodType: 'CARD', status: 'PENDING', owner: sub, lastUpdatedBy: sub } as any);
+      const { data: started, errors } = await client.models.Transaction.create({ id: `${HOSTED_COLLECTION_ID_PREFIX}${reference}`, agreementId: agreement.id, reference, flutterwaveId, amount, currency: agreement.currency, cleerFee: 0, gatewayFee: Math.round((gatewayFeeFor(agreement.amount) + cardExtra) * 100) / 100, paymentMethodType: 'CARD', status: 'PENDING', owner: sub, lastUpdatedBy: sub } as any);
       if (errors?.length) fail('CREATE_FAILED');
       let link: string;
       try {

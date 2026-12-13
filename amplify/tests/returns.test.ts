@@ -118,3 +118,24 @@ test('the seller doesn’t pay within 48 hours: the buyer keeps the item and is 
   assert.equal(db.table('Agreement').get(r.paymentId)!.status, 'CANCELLED');
   assert.ok(db.rows('Activity').some((x: any) => x.userId === 'adaeze' && x.heading === 'The buyer keeps the item'));
 });
+
+test('a funded return that costs more requests the difference and uses both payments once', async () => {
+  routeFixture('SELLER');
+  const deal = () => db.table('Agreement').get('a')!;
+  const dispute = () => db.table('Dispute').get('d')!;
+  const first: any = await bookReturn(client, KEY, deal(), dispute(), 'tunde');
+  const original = db.table('Agreement').get(first.paymentId)!;
+  db.seed('Agreement', { ...original, status: 'FUNDED', amount: 100, deliveryFee: 100 });
+  const more: any = await bookReturn(client, KEY, deal(), dispute(), 'adaeze');
+  assert.equal(more.state, 'WAITING_FOR_SELLER');
+  assert.notEqual(more.paymentId, first.paymentId);
+  const next = db.table('Agreement').get(more.paymentId)!;
+  assert.equal(next.amount, sellerReturnCharge(more.price) - 100);
+  db.seed('Agreement', { ...next, status: 'FUNDED' });
+  await bookPaidReturns(client, KEY);
+  await bookPaidReturns(client, KEY);
+  assert.equal(dispute().returnState, 'BOOKED');
+  assert.equal(db.rows('Shipment').filter(row => row.returnForDisputeId === 'd').length, 1);
+  assert.equal(db.table('Agreement').get(first.paymentId)?.deliveryBookedPrice, 100);
+  assert.equal(db.table('Agreement').get(more.paymentId)?.deliveryBookedPrice, more.price - 100);
+});

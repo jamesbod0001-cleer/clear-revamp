@@ -98,11 +98,25 @@ export const handler: Schema['accountAction']['functionHandler'] = async (event)
         listAll<any>((nextToken) => client.models.Agreement.list({ filter: { recipientId: { eq: sub } }, limit: 1000, nextToken })),
         client.models.User.get({ id: sub }),
       ]);
+      if (closing.errors?.length || !closing.data) fail('CLOSE_FAILED', 'We couldn’t check your account. Try again.');
+      if (['FROZEN', 'SUSPENDED'].includes(closing.data.accountStatus ?? '')) fail('ACCOUNT_RESTRICTED', 'Contact Cleer Support about closing your account.');
+      const pending = await listAll<any>(nextToken => client.models.ReferralWithdrawal.list({
+        filter: { userId: { eq: sub }, status: { eq: 'PENDING' } }, nextToken,
+      }));
+      if (pending.length) fail('WITHDRAWAL_PENDING', 'Wait for your referral withdrawal to finish before closing your account.');
       if ((closing.data?.referralBalance ?? 0) > 0) fail('BALANCE_REMAINING', 'Withdraw your referral balance first.');
       const open = [...sent, ...received].filter(a => OPEN.includes(a.status!));
       if (open.length) fail('OPEN_AGREEMENTS', `Finish or cancel your ${open.length} open agreement${open.length === 1 ? '' : 's'} first.`);
-      const closed = await client.models.User.update({ id: sub, accountStatus: 'CLOSED' });
-      if (closed.errors?.length) fail('CLOSE_FAILED', 'We couldn’t close your account. Try again.');
+      const closed: any = await client.graphql({
+        query: `mutation CloseAccount($input: UpdateUserInput!, $condition: ModelUserConditionInput) {
+          updateUser(input: $input, condition: $condition) { id }
+        }`,
+        variables: { input: { id: sub, accountStatus: 'CLOSED' }, condition: {
+          accountStatus: closing.data.accountStatus != null ? { eq: closing.data.accountStatus } : { attributeExists: false },
+          referralBalance: closing.data.referralBalance != null ? { eq: closing.data.referralBalance } : { attributeExists: false },
+        } },
+      });
+      if (closed.errors?.length || !(closed.data as any)?.updateUser?.id) fail('CLOSE_FAILED', 'We couldn’t close your account. Try again.');
       await survey('CLOSED');
       const r = await cognito.send(new ListUsersCommand({ UserPoolId: process.env.USER_POOL_ID!, Filter: `sub = "${sub}"`, Limit: 1 }));
       const username = r.Users?.[0]?.Username;

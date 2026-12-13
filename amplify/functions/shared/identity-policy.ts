@@ -62,6 +62,15 @@ export function personKey(first: string | undefined, last: string | undefined, d
   return `PERSON|${names.sort().join('|')}|${date}`;
 }
 
+/** Lower-confidence surname, first initial and date match. A collision requires review. */
+export function personVariantKey(first: string | undefined, last: string | undefined, dob: unknown): string | null {
+  const born = providerBirthDate(dob);
+  const normalize = (name: string | undefined) => String(name ?? '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z]/g, '');
+  const initial = normalize(first)[0], surname = normalize(last);
+  return born && initial && surname ? `PERSON_VARIANT|${initial}|${surname}|${born.year}-${born.month}-${born.day}` : null;
+}
+export const personVariantClaimId = (hash: string) => `PERSON_VARIANT#${hash}`;
+
 /** The IdentityClaim row a person key is held under. */
 export const personClaimId = (hash: string) => `PERSON#${hash}`;
 

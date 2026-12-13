@@ -273,6 +273,33 @@ class DisputeDetailPage extends ConsumerWidget {
                       button: 'Ask both sides',
                       onPressed: () => _requestInfo(context, ref, refresh),
                     ),
+                  if (canDecide && dp['returnState'] == 'REVIEW')
+                    KitAction(
+                      title: 'Rebook the failed return',
+                      text: 'Use this after the courier has refunded its previous booking. A second admin must approve before another booking can be made.',
+                      button: 'Record courier refund',
+                      onPressed: () async {
+                        var reference = '';
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialog) => AlertDialog(
+                            title: const Text('Confirm the courier refund'),
+                            content: TextField(
+                              decoration: const InputDecoration(labelText: 'Courier refund reference'),
+                              onChanged: (value) => reference = value.trim(),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(dialog), child: Text(tr.cancel)),
+                              FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Request approval')),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true || reference.isEmpty || !context.mounted) return;
+                        if (await runAdminAction(context, ref, 'delivery.retryReturn',
+                          {'disputeId': id, 'courierRefundReference': reference}, sensitive: true,
+                          confirmText: 'The previous courier cost has been refunded. Request approval to book again?')) refresh();
+                      },
+                    ),
                   if (canDecide) ...[
                     const KitSub('Decide'),
                     if (dp['reason'] != 'booking_no_show')

@@ -141,7 +141,7 @@ async function processCharge(data: any, isV3Event: boolean) {
             actualChargeId
         );
         // Too much money, or a transfer from someone else's account: the deal is funded, and the problem is shown on it.
-        if (!settled.late) await db.flagFundingIssues(settled.agreement, agreement, verification.data);
+        if (!settled.late && !settled.closed) await db.flagFundingIssues(settled.agreement, agreement, verification.data, transaction);
         // v7: start the delivery clock (buyer can cancel for non-delivery at deliverBy + 48h).
         // Funding clocks and milestone initialization are part of retryable settlement.
 

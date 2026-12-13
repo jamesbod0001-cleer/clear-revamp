@@ -285,7 +285,7 @@ Map<String, dynamic> _returnInfo(Map<String, dynamic> j) {
 }
 
 class DisputeCase {
-  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false, this.returnPayer, this.returnBookRequestedAt, this.returnState, this.returnPrice, this.returnPaymentId, this.returnPayDueAt});
+  const DisputeCase({required this.id, required this.agreementId, required this.reason, required this.status, required this.stage, this.description, this.respondentId, this.raisedById, this.respondBy, this.decision, this.decisionNote, this.isLateClaim = false, this.splitPercentToSeller, this.decidedAt, this.awaitingReturn = false, this.returnPayer, this.returnBookRequestedAt, this.returnState, this.returnPrice, this.returnPaymentAmount, this.returnPaymentId, this.returnPayDueAt});
   final String id, agreementId, reason, status, stage;
   /// For a SPLIT decision: the seller's share of the item price, in percent (10 to 90). The buyer gets the rest back.
   final int? splitPercentToSeller;
@@ -299,6 +299,7 @@ class DisputeCase {
   /// WAITING_FOR_SELLER | BOOKED | BACK (server return-shipping.ts); the courier price, the seller's payment and its due time.
   final String? returnState;
   final double? returnPrice;
+  final double? returnPaymentAmount;
   final String? returnPaymentId;
   final DateTime? returnPayDueAt;
   final String? description, respondentId, raisedById, decision, decisionNote;
@@ -310,6 +311,7 @@ class DisputeCase {
       splitPercentToSeller: (j['splitPercentToSeller'] as num?)?.toInt(), decidedAt: _dt(j['decidedAt']), awaitingReturn: j['awaitingReturn'] == true,
       returnPayer: j['returnPayer'] as String?, returnBookRequestedAt: _dt(j['returnBookRequestedAt']),
       returnState: j['returnState'] as String?, returnPrice: (_returnInfo(j)['price'] as num?)?.toDouble(), returnPaymentId: _returnInfo(j)['paymentId'] as String?,
+      returnPaymentAmount: (_returnInfo(j)['paymentAmount'] as num?)?.toDouble(),
       returnPayDueAt: _dt(_returnInfo(j)['payDueAt']));
 }
 
