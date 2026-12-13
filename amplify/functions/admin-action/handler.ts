@@ -12,7 +12,7 @@ import { WhatsAppSupportStore } from '../shared/whatsapp-support-store';
 import { assessRiskCase, labelRiskOutcome, reviewRiskLabel } from '../shared/risk-learning';
 import { listAll } from '../shared/list-all';
 import { failedPayoutCount, payoutWaiting, findSellerPayoutAccount } from '../shared/payout-hold';
-import { newBankWaitFor, recordHoldRelease, holdReleased } from '../shared/new-bank-hold';
+import { newBankWaitFor, recordHoldRelease, holdReleased, onlyBank } from '../shared/new-bank-hold';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Amplify } from 'aws-amplify';
@@ -678,7 +678,7 @@ const ACTIONS: Record<string, Def> = {
     const { data: d } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
     if (!d || d.userId !== a.recipientId) fail('INVALID_DESTINATION', 'The account must belong to the seller.');
     const seller = await get(client.models.User, a.recipientId);
-    const wait = newBankWaitFor(seller as any, d, Date.now(), await holdReleased(seller.id, d!));
+    const wait = newBankWaitFor(seller as any, d, Date.now(), await holdReleased(seller.id, d!), await onlyBank(client, seller.id, d));
     if (wait && 'locked' in wait) fail('ACCOUNT_LOCKED', 'This seller’s payouts are paused for another reason (an account lock). That cannot be released here.');
     if (!wait) fail('NOT_WAITING', 'This bank account is not waiting any more. The payout goes out on the next 5-minute sweep.');
     const now = new Date().toISOString();

@@ -25,7 +25,7 @@ import { redactAdmin } from '../shared/admin-redaction';
 import { listAll } from '../shared/list-all';
 import { supportQueue } from '../shared/support-priority';
 import { payoutWaiting, sellerPayoutAccounts } from '../shared/payout-hold';
-import { newBankWaitFor } from '../shared/new-bank-hold';
+import { newBankWaitFor, onlyBank } from '../shared/new-bank-hold';
 import { disputeCopilot } from '../shared/dispute-copilot';
 import { staffSecurity, sourceIp, offShift, JIT_PERMISSIONS } from '../shared/staff-security';
 import { requireStaffTotp } from '../shared/staff-totp';
@@ -179,7 +179,7 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
       let newBankWait: any = null;
       if (!a.payoutHold && a.recipientAccountNumber && a.recipientBankCode && can(role, 'payout.retry', overrides) && await payoutWaiting(client, a)) {
         const { data: d } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
-        const wait = newBankWaitFor(r?.data as any, d);
+        const wait = newBankWaitFor(r?.data as any, d, Date.now(), false, await onlyBank(client, a.recipientId, d));
         if (wait && 'until' in wait) newBankWait = { until: wait.until, bank: d!.bankName, last4: String(d!.accountNumber).slice(-4) };
       }
       return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld, newBankWait };

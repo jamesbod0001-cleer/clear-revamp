@@ -376,5 +376,5 @@ test('rider page: after delivery the fee line is just the amount, and adding the
   page.elements.get('bank').value = '058'; page.elements.get('account').value = '0123456789';
   await page.elements.get('account').oninput(); await page.settle();
   await page.elements.get('payee').onclick(); await page.settle();
-  assert.equal(page.elements.get('message').textContent, 'Bank added. Your ₦1,500 is sent to it within about an hour.');
+  assert.equal(page.elements.get('message').textContent, 'Bank added. Your ₦1,500 is sent to it after a short safety check.');
 });

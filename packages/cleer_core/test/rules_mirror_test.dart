@@ -55,6 +55,7 @@ void main() {
       'disputeResponse': CleerRules.disputeResponse.inMinutes,
       'disputeDecision': CleerRules.disputeDecision.inMinutes,
       'newPayoutBankHold': CleerRules.newPayoutBankHold.inMinutes,
+      'changedPayoutBankHold': CleerRules.changedPayoutBankHold.inMinutes,
       'sellerAcceptWindow': CleerRules.sellerAcceptWindow.inMinutes,
       'payAfterAcceptWindow': CleerRules.payAfterAcceptWindow.inMinutes,
       'cancelRequestReply': CleerRules.cancelRequestReply.inMinutes,

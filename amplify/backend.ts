@@ -141,10 +141,11 @@ otpSender.addEnvironment('OTP_LIMIT_TABLE', otpLimits.tableName);
 const resetRecorder = backend.cognitoPostConfirmation.resources.lambda as LambdaFn;
 otpLimits.grantWriteData(resetRecorder);
 resetRecorder.addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
-otpLimits.grantReadData(backend.clientWrite.resources.lambda);
+otpLimits.grantReadWriteData(backend.clientWrite.resources.lambda);
 (backend.clientWrite.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
-// Payouts read it too: a new bank account waits a day, not an hour, after a reset (shared/new-bank-hold.ts).
-otpLimits.grantReadData(backend.processPayouts.resources.lambda);
+// Payouts use it too: a new bank account waits a day, not an hour, after a reset or when it is not the person's
+// first, and which account was first is remembered there (shared/new-bank-hold.ts).
+otpLimits.grantReadWriteData(backend.processPayouts.resources.lambda);
 (backend.processPayouts.resources.lambda as LambdaFn).addEnvironment('ACCOUNT_SECURITY_TABLE', otpLimits.tableName);
 // Staff ending one account's new-bank wait early is recorded there (admin action payout.releaseNewBankHold).
 otpLimits.grantReadWriteData(backend.adminAction.resources.lambda);

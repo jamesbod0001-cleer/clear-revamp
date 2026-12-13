@@ -47,6 +47,7 @@ import { sellerSplitPayout } from '../shared/collaborator-payouts';
 import { adoptLegacyCustomer } from '../shared/payment-customer';
 import { confirmIdentity } from '../shared/release-auth';
 import { refuseWhileLocked } from '../shared/takeover-lock';
+import { claimFirstBank } from '../shared/new-bank-hold';
 import { sellerPayoutDestination } from '../shared/seller-checkout';
 import { requireReleaseApproval, setPin, pinStatus, pinPepper, pinEnforced } from '../shared/pin';
 
@@ -470,6 +471,9 @@ export const handler = async (event: any): Promise<string> => {
         open = await openDealsOnAccount(client, sub, accountNumber, bankCode);
       }
       if (open.count > 0) return JSON.stringify({ removed: false, reason: 'ACCOUNT_IN_USE', openDeals: open.count, amount: open.amount, currency: open.currency });
+      // Remember that this person has had a bank account before it goes: the next one they add is a changed bank (a
+      // day's wait), not a new seller's first (shared/new-bank-hold.ts). If that cannot be saved, the account stays.
+      await claimFirstBank(sub, d!).catch(() => fail('TRY_AGAIN', 'We couldn’t remove this account just now. Please try again.'));
       const { errors } = await client.models.PayoutDestination.delete({ accountNumber, bankCode });
       if (errors?.length) fail('DELETE_FAILED');
       return JSON.stringify({ removed: true, accountNumber, bankCode });

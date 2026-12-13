@@ -84,7 +84,7 @@ export async function riderPayeeAction(client: any, link: any, s: any, input: an
   }
   const after = await setRiderFeeBank(client, s, user.id, accountNumber, bankCode);
   return { ok:true, message: ['AWAITING_FUNDING'].includes(after.status) && !fee.acceptedAt ? 'Identity and bank verified. Fee accepted; waiting for the requester to pay.'
-    : ['DELIVERED','CONFIRMED','RETURNED'].includes(s.status) ? 'Bank added. Your fee is sent to it within about an hour.' : 'Bank added. Your fee is sent to it after the delivery.' };
+    : ['DELIVERED','CONFIRMED','RETURNED'].includes(s.status) ? 'Bank added. Your fee is sent to it after a short safety check.' : 'Bank added. Your fee is sent to it after the delivery.' };
 }
 
 /** Base64 JPEG from the rider page, already downscaled in the browser. */

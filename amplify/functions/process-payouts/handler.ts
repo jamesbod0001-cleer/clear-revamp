@@ -56,7 +56,7 @@ function generateReference(entityType: string, id: string, retryCount = 0): stri
 }
 
 import { payoutReviewGate } from '../shared/payout-review';
-import { holdForNewBank, newBankHoldAfterResetCheck } from '../shared/new-bank-hold';
+import { releaseStore, holdForNewBank, newBankHoldAfterResetCheck, isFirstBank } from '../shared/new-bank-hold';
 import { passwordResetAtMs } from '../shared/password-reset-guard';
 const round2 = (n: number) => Math.round(n * 100) / 100;
 export const splitOf = (statusReason?: string | null) => {
@@ -161,7 +161,8 @@ async function tellSellerOnce(agreement: any, entityId: string, kind: string, ti
  */
 async function payoutHoldEndsMs(user: any, destination: any): Promise<number> {
   const existing = Date.parse(user?.firstPayoutHoldUntil ?? '') || 0;
-  const fromBank = await newBankHoldAfterResetCheck(destination, user?.id, passwordResetAtMs, (error) => logger.error('Password reset time not read', { userId: user?.id, error }));
+  const fromBank = await newBankHoldAfterResetCheck(destination, user?.id, (sub) => passwordResetAtMs(sub, releaseStore.current), (error) => logger.error('New bank wait check failed', { userId: user?.id, error }),
+    Date.now(), undefined, () => isFirstBank(client, user?.id, destination));
   if (fromBank <= existing || fromBank <= Date.now()) return existing;
   try { return await holdForNewBank(client, user.id, fromBank, user); } catch (error) { logger.error('New bank hold not saved', { userId: user.id, error }); return fromBank; }
 }

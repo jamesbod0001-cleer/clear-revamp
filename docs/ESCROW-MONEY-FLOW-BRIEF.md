@@ -61,7 +61,7 @@ For integration, obtain Flutterwave's account-specific documentation and sandbox
 | Actual processor fees and merchant settlement | Confirm against Flutterwave contract and statements; configured pricing does not prove external charges or fee segregation |
 | Inspection defaults | Standard 24h; Gold/Platinum seller 12h; perishables capped at 2h; meetup 0h; milestone silence 72h. Release still depends on applicable evidence/state rules. |
 | Dispute targets | 48h response and 72h decision targets in product rules; confirm operational service levels |
-| New bank payout hold | 1 hour from when the account was saved; 24 hours after a password reset or number recovery in the last day; staff can end one account's wait early (two people); actual timing also depends on release eligibility, holds and provider outcome |
+| New bank payout hold | 1 hour from when a seller’s first bank account was saved; 24 hours for a bank added or changed on an account that already had one, or for any new bank after a password reset or number recovery in the last day; staff can end one account's wait early (two people); actual timing also depends on release eligibility, holds and provider outcome |
 | Payout processing | Five-minute sweeper; no settlement SLA proven |
 | Maximum holding period | No comprehensive contractual hard cap established by this review; specify delivery, disputes, failed payouts, chargebacks and insolvency treatment with partner |
 
