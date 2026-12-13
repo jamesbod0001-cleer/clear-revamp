@@ -15,7 +15,8 @@ import { RULES } from './rules';
  * cost is that the seller is paid later that day.
  *
  * Deliberately not paused: payouts to a seller. They go only to a bank account in the seller's own verified name, and
- * a newly added account already waits 24 hours (new-bank-hold.ts), so a stolen sign-in gains nothing there.
+ * a newly added account waits a full day after a reset like this one (new-bank-hold.ts), so a stolen sign-in gains
+ * nothing there.
  *
  * The time of the reset is written by the sign-in service (cognito-post-confirmation) into the table beside it, and
  * expires from there on its own once the rule no longer needs it.

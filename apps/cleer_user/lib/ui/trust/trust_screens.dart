@@ -88,6 +88,7 @@ class FeesDeadlinesScreen extends HookWidget {
       // After a release the money waits this long before it leaves; a problem can be reported in that pause.
       (tr.trustDlReportAfterRelease, hours(CleerRules.releaseCoolOff)),
       (tr.trustDlNewBank, hours(CleerRules.newPayoutBankHold)),
+      (tr.trustDlChangedBank, hours(CleerRules.changedPayoutBankHold)),
     ];
     Widget table(List<Widget> children) => KitCard(padding: EdgeInsets.zero, child: Column(children: children));
     return _page(context, tr.trustFeesDeadlines, [

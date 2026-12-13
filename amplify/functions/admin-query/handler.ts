@@ -25,6 +25,7 @@ import { redactAdmin } from '../shared/admin-redaction';
 import { listAll } from '../shared/list-all';
 import { supportQueue } from '../shared/support-priority';
 import { payoutWaiting, sellerPayoutAccounts } from '../shared/payout-hold';
+import { newBankWaitFor, onlyBank } from '../shared/new-bank-hold';
 import { disputeCopilot } from '../shared/dispute-copilot';
 import { staffSecurity, sourceIp, offShift, JIT_PERMISSIONS } from '../shared/staff-security';
 import { requireStaffTotp } from '../shared/staff-totp';
@@ -174,13 +175,20 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         payoutHeld = { accounts: accounts.map(d => ({ bank: d.bankName, bankCode: d.bankCode, last4: String(d.accountNumber).slice(-4),
           current: d.accountNumber === a.recipientAccountNumber && d.bankCode === a.recipientBankCode })) };
       }
+      // A payout waiting only because the seller's bank account is new: when it ends, so payout staff can ask to end it early.
+      let newBankWait: any = null;
+      if (!a.payoutHold && a.recipientAccountNumber && a.recipientBankCode && can(role, 'payout.retry', overrides) && await payoutWaiting(client, a)) {
+        const { data: d } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
+        const wait = newBankWaitFor(r?.data as any, d, Date.now(), false, await onlyBank(client, a.recipientId, d));
+        if (wait && 'until' in wait) newBankWait = { until: wait.until, bank: d!.bankName, last4: String(d!.accountNumber).slice(-4) };
+      }
       const refunds = a.status === 'RELEASED' && can(role, 'refund.issue', overrides)
         ? await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: a.id } }, nextToken })) : [];
       const retryableRefunds = refunds.filter(row => row.status === 'FAILED' && row.flutterwaveRefundId &&
         String(row.id).startsWith(`REF-${a.id}-SPLIT`) &&
         !refunds.some(retry => retry.id === `${row.id}-RETRY`))
         .map(row => ({ id: row.id, amount: row.amount, retryRequested: String(row.lastUpdatedBy ?? '').startsWith('REFUND_RETRY_APPROVED:') }));
-      return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld, retryableRefunds };
+      return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld, retryableRefunds, newBankWait };
     },
     async disputes() {
       const data = await listAll<any>(nextToken => p.status

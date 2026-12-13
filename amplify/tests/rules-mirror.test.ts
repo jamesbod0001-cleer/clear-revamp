@@ -26,7 +26,7 @@ export const mirror = () => ({
     inspectionGold: R.inspection.goldMs / MIN, milestoneSilence: R.inspection.milestoneSilenceMs / MIN,
     internationalInspection: R.international.inspectionMs / MIN,
     disputeResponse: R.disputes.responseMs / MIN, disputeDecision: R.disputes.decisionMs / MIN,
-    newPayoutBankHold: R.payouts.newBankHoldMs / MIN,
+    newPayoutBankHold: R.payouts.newBankHoldMs / MIN, changedPayoutBankHold: R.payouts.changedBankHoldMs / MIN,
     sellerAcceptWindow: R.cancellation.acceptMs / MIN, payAfterAcceptWindow: R.cancellation.payAfterAcceptMs / MIN,
     cancelRequestReply: R.cancellation.requestReplyMs / MIN, deliveryGrace: R.cancellation.deliveryGraceMs / MIN,
     openLinkAcceptWindow: R.cancellation.openLinkAcceptMs / MIN, bankDealAcceptWindow: R.cancellation.bankDealAcceptMs / MIN,

@@ -101,7 +101,10 @@ abstract final class CleerRules {
   // Disputes, refunds, payouts
   static const Duration disputeResponse = Duration(hours: 48);
   static const Duration disputeDecision = Duration(hours: 72);
-  static const Duration newPayoutBankHold = Duration(hours: 24);
+  /// A seller's first bank account waits this long before its first payout.
+  static const Duration newPayoutBankHold = Duration(hours: 1);
+  /// A bank added to an account that already had one, or any new bank after a password reset.
+  static const Duration changedPayoutBankHold = Duration(hours: 24);
   static const int mutualCancelReviewAbove = 50000;
 
   /// How often an open app re-checks that this device is still signed in (it also checks each time the app is

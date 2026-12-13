@@ -2090,7 +2090,7 @@
     }
   },
   "theUsualRuleForAnyNew": "Òfin tó wà fún báǹkì ìgbowó tuntun èyíkéyìí nìyí, kí ẹni tó bá gba àkáǹtì rẹ má bàa kó owó inú rẹ̀ lọ.",
-  "t24hHoldOnYourFirstPayout": "Ìdádúró wákàtí 24 lórí owó àkọ́kọ́ tí wàá gbà",
+  "t24hHoldOnYourFirstPayout": "Ìdádúró wákàtí 1 lórí owó àkọ́kọ́ tí wàá gbà",
   "addCacBusinessRegistrationToRaise": "Fi ìforúkọsílẹ̀ òwò CAC kún un láti gbé e dé ₦20m.",
   "t1mAccountLimit": "Ààlà àkáǹtì ₦1m",
   "neverSmsFaceIdCoversLog": "Kò sí SMS láé. Face ID ló wà fún wíwọlé àti títú owó sílẹ̀.",
@@ -5023,7 +5023,8 @@
   "trustDlCancelReply": "Dáhùn sí ìbéèrè ìfagilé",
   "trustDlDisputeReply": "Dáhùn sí ìṣòro tí a jábọ̀",
   "trustDlDecision": "Cleer pinnu àríyànjiyàn",
-  "trustDlNewBank": "Ìdádúró owó tó ń lọ sí báǹkì tuntun",
+  "trustDlNewBank": "Ìdádúró owó tó ń lọ sí báǹkì àkọ́kọ́ rẹ",
+  "trustDlChangedBank": "Ìdádúró lẹ́yìn tí o bá yí báǹkì padà",
   "trustMakeComplaint": "Fi ẹ̀sùn sílẹ̀",
   "trustComplaintLocked": "Owó tó wà nínú àdéhùn tí àríyànjiyàn wà lórí rẹ̀ yóò wà ní títì pa títí tí ìdájọ́ ìkẹyìn yóò fi wáyé.",
   "trustComplaintCleer": "Bẹ̀rẹ̀ pẹ̀lú ẹgbẹ́ ìrànlọ́wọ́ Cleer",

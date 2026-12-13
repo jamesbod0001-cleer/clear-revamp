@@ -47,6 +47,32 @@ test('when the chosen bank is removed, the newest one left is main', async () =>
   assert.deepEqual(await write('mainPayoutAccount', {}), { accountNumber: '2222222222', bankCode: '057' });
 });
 
+test('removing a bank remembers it as the first one, so the next bank added is a changed bank; if that cannot be saved the bank stays', async () => {
+  const { releaseStore, claimFirstBank } = await import('../functions/shared/new-bank-hold');
+  const items = new Map<string, any>();
+  const before = releaseStore.current;
+  let down = false;
+  releaseStore.current = { send: async (command: any) => {
+    if (down) throw new Error('table down');
+    const input = command.input;
+    if (input.Item) {
+      if (input.ConditionExpression && items.has(input.Item.id)) throw Object.assign(new Error('exists'), { name: 'ConditionalCheckFailedException' });
+      items.set(input.Item.id, input.Item); return {};
+    }
+    return { Item: items.get(input.Key.id) };
+  } };
+  process.env.ACCOUNT_SECURITY_TABLE = 'security';
+  try {
+    down = true;
+    await assert.rejects(write('removePayoutAccount', { accountNumber: '0123456789', bankCode: '044' }), /TRY_AGAIN/);
+    assert.ok(db.rows('PayoutDestination').some(r => r.accountNumber === '0123456789'), 'the bank is kept');
+    down = false;
+    assert.equal((await write('removePayoutAccount', { accountNumber: '0123456789', bankCode: '044' })).removed, true);
+    assert.equal(await claimFirstBank('seller', { accountNumber: '0123456789', bankCode: '044' }), true, 'the removed bank is the remembered first');
+    assert.equal(await claimFirstBank('seller', { accountNumber: '9999999999', bankCode: '033' }), false, 'a later bank is not a first bank');
+  } finally { releaseStore.current = before; delete process.env.ACCOUNT_SECURITY_TABLE; }
+});
+
 test('the newest account is picked by date, and an empty list has none', () => {
   assert.equal(newestPayout([{ id: 'a', createdAt: '2026-01-01T00:00:00Z' }, { id: 'b', createdAt: '2026-11-01T00:00:00Z' }])!.id, 'b');
   assert.equal(newestPayout([]), null);

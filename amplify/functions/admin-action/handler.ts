@@ -15,6 +15,7 @@ import { WhatsAppSupportStore } from '../shared/whatsapp-support-store';
 import { assessRiskCase, labelRiskOutcome, reviewRiskLabel } from '../shared/risk-learning';
 import { listAll } from '../shared/list-all';
 import { failedPayoutCount, payoutWaiting, findSellerPayoutAccount } from '../shared/payout-hold';
+import { newBankWaitFor, recordHoldRelease, holdReleased, onlyBank } from '../shared/new-bank-hold';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Amplify } from 'aws-amplify';
@@ -703,6 +704,28 @@ const ACTIONS: Record<string, Def> = {
     const failed = await failedPayoutCount(client, a.id);
     await client.models.Agreement.update({ id: a.id, payoutHold: false, payoutHoldReason: null, payoutAttemptsBase: failed, lastUpdatedBy: c.sub });
     return { message: 'Payout queued — the next 5-minute sweep will retry', target: ['Agreement', a.id] };
+  } },
+  /**
+   * A payout is waiting only because the seller's bank account is new (shared/new-bank-hold.ts). Staff who have
+   * checked with the seller end that one account's wait early. Four-eyes (DUAL_APPROVAL). Never lifts an account
+   * lock, a name mismatch or any other hold.
+   */
+  'payout.releaseNewBankHold': { perm: 'payout.retry', sensitive: true, run: async (c) => {
+    const a = await get(client.models.Agreement, c.p.agreementId);
+    if (a.payoutHold || !(await payoutWaiting(client, a))) fail('NOT_WAITING', 'This deal is not waiting on a new bank account.');
+    const { data: d } = await client.models.PayoutDestination.get({ accountNumber: a.recipientAccountNumber, bankCode: a.recipientBankCode });
+    if (!d || d.userId !== a.recipientId) fail('INVALID_DESTINATION', 'The account must belong to the seller.');
+    const seller = await get(client.models.User, a.recipientId);
+    const wait = newBankWaitFor(seller as any, d, Date.now(), await holdReleased(seller.id, d!), await onlyBank(client, seller.id, d));
+    if (wait && 'locked' in wait) fail('ACCOUNT_LOCKED', 'This seller’s payouts are paused for another reason (an account lock). That cannot be released here.');
+    if (!wait) fail('NOT_WAITING', 'This bank account is not waiting any more. The payout goes out on the next 5-minute sweep.');
+    const now = new Date().toISOString();
+    if (!(await recordHoldRelease(seller.id, d!, c.sub))) fail('SAVE_FAILED', 'The release could not be saved. Try again.');
+    if ((Date.parse((seller as any).firstPayoutHoldUntil ?? '') || 0) > Date.now()) {
+      const lifted = await client.models.User.update({ id: seller.id, firstPayoutHoldUntil: now } as any);
+      if (lifted.errors?.length) fail('SAVE_FAILED', 'The release could not be saved. Try again.');
+    }
+    return { message: 'New-bank wait ended. The payout goes out on the next 5-minute sweep.', target: ['Agreement', a.id], before: { waitUntil: (wait as any).until }, after: { account: `••${d!.accountNumber.slice(-4)}` } };
   } },
   /**
    * The bank's name for the seller's payout account failed the automatic check, but staff can see it is the same

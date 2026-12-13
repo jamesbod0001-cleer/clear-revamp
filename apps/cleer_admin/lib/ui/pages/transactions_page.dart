@@ -354,6 +354,18 @@ class TransactionDetailPage extends HookConsumerWidget {
                       confirmText: 'Send ₦${claim.amount} to the seller for courier settlement ${claim.reference}? A second admin must approve first.')) refresh();
                 },
               ),
+            // A payout waiting only because the seller's bank account is new: payout staff can ask to end the wait.
+            if (s?.can('payout.retry') == true && d['newBankWait'] is Map)
+              KitAction(
+                title: 'End the new-bank wait',
+                text: 'The seller’s ${d['newBankWait']['bank']} account ••${d['newBankWait']['last4']} is new, so this payout waits until ${when(d['newBankWait']['until'])} as a safety check. '
+                    'End the wait only after checking with the seller that they added this account. A second admin must approve.',
+                button: 'End wait',
+                onPressed: () async {
+                  if (await runAdminAction(context, ref, 'payout.releaseNewBankHold', {'agreementId': id}, sensitive: true,
+                      confirmText: 'End the new-bank wait and pay this seller now? A second admin must approve first.')) refresh();
+                },
+              ),
             // The server says when a held payout is waiting: the deal itself, or one milestone of a deal still in progress.
             if (s?.can('payout.retry') == true && a['payoutHold'] == true && d['payoutHeld'] is Map) ...[
               if (a['payoutHoldReason'] == 'NAME_MISMATCH' && d['payoutNameCheck'] is Map)
