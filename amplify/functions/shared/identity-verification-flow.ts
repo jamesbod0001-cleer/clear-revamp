@@ -1,10 +1,11 @@
+import { commitVerifiedIdentity } from './identity-commit';
 import { assessRiskCase } from './risk-learning';
 import { createHash, randomUUID } from 'node:crypto';
 import { fail } from './auth.utils';
 import { hmac } from './limits';
 import { listAll } from './list-all';
 import { identityNamesMatch, nameMatchScore } from './name-match';
-import { ageRejection, canonicalNin, claimIdentity, identityEvidenceRejection, personClaimId, personKey } from './identity-policy';
+import { ageRejection, canonicalNin, identityEvidenceRejection, personClaimId, personKey, personVariantClaimId, personVariantKey } from './identity-policy';
 import { promoteToNin } from './kyc.utils';
 import type { IdentityProvider } from './providers/identity-provider';
 import { DojahError, SELFIE_MATCH_THRESHOLD } from './providers/dojah';
@@ -241,6 +242,12 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
       if (!register.firstName?.trim() || !register.lastName?.trim()) identityProviderFailure(new DojahError(502, 'lookup_incomplete'), deps.alert);
       // The number is real; only the automatic selfie comparison failed. A reviewer compares the selfie with the record.
       const key = personKey(register.firstName, register.lastName, register.dob);
+      const personHash = key ? hmac(key, deps.pepper) : undefined;
+      const variantKey = personVariantKey(register.firstName, register.lastName, register.dob);
+      const personVariantHash = variantKey ? hmac(variantKey, deps.pepper) : undefined;
+      const ids = [personHash && personClaimId(personHash), personVariantHash && personVariantClaimId(personVariantHash)].filter(Boolean) as string[];
+      const matches = await Promise.all(ids.map(id => get(client, 'IdentityClaim', id)));
+      const samePerson = matches.find(other => other && other.userId !== sub);
       let registerPhotoKey: string | undefined;
       if (register.photo && deps.savePhoto) {
         const photoKey = `kyc/${user.identityId}/register-${id.slice(3, 23)}.jpg`;
@@ -256,7 +263,9 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
         adultVerified: ageRejection(register.dob) === null, canonicalHash: hmac(identifier, deps.pepper),
         legalFirstName: titleCase(register.firstName), legalLastName: titleCase(register.lastName),
         nameMatchScore: nameMatchScore(profile, `${register.firstName} ${register.middleName ?? ''} ${register.lastName}`),
-        ...(key ? { personHash: hmac(key, deps.pepper) } : {}), ...(registerPhotoKey ? { registerPhotoKey } : {}) });
+        ...(personHash ? { personHash } : {}), ...(personVariantHash ? { personVariantHash } : {}),
+        ...(samePerson && samePerson.userId !== sub ? { possibleDuplicateOf: samePerson.userId } : {}),
+        ...(registerPhotoKey ? { registerPhotoKey } : {}) });
       return review;
     }
     const rejection = identityEvidenceRejection(evidence);
@@ -280,30 +289,41 @@ export async function verifyIdentityRequest(client: any, sub: string, input: { n
     const profileName = `${latest?.firstName ?? ''} ${latest?.lastName ?? ''}`;
     const key = personKey(first, last, evidence.dob);
     const personHash = key ? hmac(key, deps.pepper) : undefined;
-    const common = { ...providerFields, adultVerified: true, canonicalHash: hmac(canonical, deps.pepper), ...(personHash ? { personHash } : {}),
+    const variantKey = personVariantKey(first, last, evidence.dob);
+    const personVariantHash = variantKey ? hmac(variantKey, deps.pepper) : undefined;
+    const personIds = [personHash && personClaimId(personHash), personVariantHash && personVariantClaimId(personVariantHash)].filter(Boolean) as string[];
+    const common = { ...providerFields, adultVerified: true, canonicalHash: hmac(canonical, deps.pepper),
+      ...(personHash ? { personHash } : {}), ...(personVariantHash ? { personVariantHash } : {}),
       legalFirstName: titleCase(first), legalLastName: titleCase(last),
       nameMatchScore: nameMatchScore(profileName, `${first} ${evidence.middleName ?? ''} ${last}`) };
+    const matches = await Promise.all(personIds.map(id => get(client, 'IdentityClaim', id)));
+    const duplicate = matches.find(other => other && other.userId !== sub);
     const match = identityNamesMatch(profileName, first, last);
     if (!match || face < FACE_PASS) {
       const failureReason = !match ? 'NAME_MISMATCH' : 'FACE_MATCH_REVIEW';
-      const review = await record('MANUAL_REVIEW', { ...common, failureReason });
+      const review = await record('MANUAL_REVIEW', { ...common, failureReason, ...(duplicate ? { possibleDuplicateOf: duplicate.userId } : {}) });
       return { ...review, ...registerName({ ...common, status: 'MANUAL_REVIEW', failureReason }) };
     }
     // The same name and date of birth is already verified on another account, most likely through the other ID (a
     // NIN there, a BVN here, or the reverse). A reviewer decides; the customer is not told about the other account.
-    const samePerson = personHash ? await get(client, 'IdentityClaim', personClaimId(personHash)) : null;
-    if (samePerson && samePerson.userId !== sub) {
+    if (duplicate) {
       deps.alert('IDENTITY_POSSIBLE_DUPLICATE');
-      return record('MANUAL_REVIEW', { ...common, failureReason: 'POSSIBLE_DUPLICATE', possibleDuplicateOf: samePerson.userId });
+      return record('MANUAL_REVIEW', { ...common, failureReason: 'POSSIBLE_DUPLICATE', possibleDuplicateOf: duplicate.userId });
     }
-    if (!await claimIdentity(client, common.canonicalHash, sub)) {
-      // Another account took the ID in the moment between the checks above and this one.
-      const fields = { ...common, failureReason: `${idType}_IN_USE` };
-      const refused = await record('FAILED', fields);
-      return { ...refused, ...await otherAccountDetails(client, sub, { ...fields, status: 'FAILED' }, await identityOwner(client, sub, [common.canonicalHash])) };
+    const claims = [common.canonicalHash, ...personIds];
+    if (!await commitVerifiedIdentity(client, claims, { ...base, ...common })) {
+      const canonicalOwner = await identityOwner(client, sub, [common.canonicalHash]);
+      if (canonicalOwner) {
+        const fields = { ...common, failureReason: `${idType}_IN_USE` };
+        const refused = await record('FAILED', fields);
+        return { ...refused, ...await otherAccountDetails(client, sub, { ...fields, status: 'FAILED' }, canonicalOwner) };
+      }
+      const current = await Promise.all(personIds.map(id => get(client, 'IdentityClaim', id)));
+      const competing = current.find(other => other && other.userId !== sub);
+      if (!competing || competing.userId === sub) fail('TRY_AGAIN', 'The identity check changed while we saved it. Please try again.');
+      deps.alert('IDENTITY_PERSON_CLAIM_RACE');
+      return record('MANUAL_REVIEW', { ...common, failureReason: 'POSSIBLE_DUPLICATE', possibleDuplicateOf: competing.userId });
     }
-    if (personHash && !await claimIdentity(client, personClaimId(personHash), sub)) deps.alert('IDENTITY_PERSON_CLAIM_RACE');
-    await record('VERIFIED', common);
     return finishVerified(common, left - 1);
   } finally {
     try {

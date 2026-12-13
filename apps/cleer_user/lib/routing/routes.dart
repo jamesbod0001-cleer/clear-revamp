@@ -1,3 +1,5 @@
+import 'package:cleer_ui/themes/tokens/app_colors.dart';
+import 'package:cleer/domain/providers/agreement/agreement_provider.dart';
 import 'package:cleer/ui/support/widgets/ava_button.dart' show PopupCountObserver;
 import 'package:cleer/ui/whatsapp/connect_whatsapp_screen.dart';
 import 'package:cleer/ui/whatsapp/whatsapp_pin_screen.dart';
@@ -544,10 +546,25 @@ class AgreementChatRoute extends GoRouteData with $AgreementChatRoute {
 // ---------------- v6 nested routes ----------------
 class TrustedPersonRoute extends GoRouteData with $TrustedPersonRoute {
   final String id;
-  final Agreement $extra;
-  const TrustedPersonRoute({required this.id, required this.$extra});
+  final Agreement? $extra;
+  const TrustedPersonRoute({required this.id, this.$extra});
   @override
-  Widget build(BuildContext context, GoRouterState state) => TrustedPersonSetupScreen(agreement: $extra);
+  Widget build(BuildContext context, GoRouterState state) {
+    if ($extra != null) return TrustedPersonSetupScreen(agreement: $extra!);
+    return Consumer(builder: (context, ref, _) {
+      final agreement = ref.watch(agreementDetailsProvider(id));
+      return agreement.when(
+        data: (value) => TrustedPersonSetupScreen(agreement: value),
+        loading: () => const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.secondary))),
+        error: (_, _) => Scaffold(
+          body: Center(child: TextButton(
+            onPressed: () => ref.invalidate(agreementDetailsProvider(id)),
+            child: const Text('Couldn’t load this deal. Try again.'),
+          )),
+        ),
+      );
+    });
+  }
 }
 
 class ReceiptRoute extends GoRouteData with $ReceiptRoute {

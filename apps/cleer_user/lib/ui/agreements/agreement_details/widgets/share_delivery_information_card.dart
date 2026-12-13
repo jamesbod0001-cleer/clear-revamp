@@ -1,5 +1,5 @@
 import 'package:cleer_ui/themes/tokens/app_colors.dart';
-import 'dart:io';
+import 'package:cleer/ui/kyc/widgets/verify_identity_screen.dart' show XFileImage;
 
 import 'package:cleer/ui/agreements/agreement_details/view_model/share_delivery_information_view_model.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/emphasized_action_card.dart';
@@ -201,8 +201,8 @@ class ShareDeliveryInformationCard extends HookConsumerWidget {
                                                       Dimens.radius.r8,
                                                     ),
                                               ),
-                                              child: Image.file(
-                                                File(image.file.path),
+                                              child: Image(
+                                                image: XFileImage(image.file),
                                                 fit: BoxFit.cover,
                                               ),
                                             ),

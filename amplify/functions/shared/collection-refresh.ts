@@ -1,7 +1,8 @@
+import { checkoutAmount, EXPIRED_CHECKOUT_ACTOR } from './checkout-attempt-policy';
 import { listChargesByReference } from './flutterwave.client';
 import { createActivityRecord } from './activity.utils';
 import { createFundingDeps } from './funding-deps';
-import { cardCountry, evaluateCharge } from './funding-check';
+import { cardCountry, evaluateCharge, isChargeBoundToAgreement, isChargeSuccessful } from './funding-check';
 import { foreignCardFundingTarget, fundingTarget } from './level-perks';
 import { moneyRecord, settleFunding, settleMoneyFailure } from './payment-settlement';
 import { chargePayerName, nameCheckIssue, overpaidIssue, parsePaymentIssue, payerNameVerdict, underpaidIssue, type PaymentIssue } from './payment-issue';
@@ -12,9 +13,26 @@ export async function refreshCollection(client: any, txId: string, token: string
   const tx = await moneyRecord(client, 'Transaction', txId);
   const a = await moneyRecord(client, 'Agreement', tx.agreementId);
   const deps = createFundingDeps(client, token, businessEnv);
+  if (tx.status === 'SUCCESSFUL' && tx.virtualAccountId) {
+    const received = await deps.listVirtualAccountCharges(tx.virtualAccountId);
+    for (const extra of received) {
+      if (extra?.id && extra.id !== tx.flutterwaveId && isChargeSuccessful(extra) &&
+          isChargeBoundToAgreement(extra, a.id, tx.reference) && Number(extra.amount) > 0) {
+        await settleFunding(client, tx.id, extra.id, undefined, 'SYSTEM:COLLECTION_REFRESH');
+      }
+    }
+  }
   const charges = tx.flutterwaveId.startsWith('requested_') ? await listChargesByReference(tx.reference, token, businessEnv) : tx.flutterwaveId.startsWith('van_')
     ? await deps.listVirtualAccountCharges(tx.flutterwaveId)
     : [await deps.fetchCharge(tx.flutterwaveId)];
+  if (tx.status === 'CANCELLED' && tx.lastUpdatedBy === EXPIRED_CHECKOUT_ACTOR) {
+    for (const c of charges) {
+      if (c?.id && isChargeSuccessful(c) && isChargeBoundToAgreement(c, a.id, tx.reference)) {
+        await settleFunding(client, tx.id, c.id, undefined, 'SYSTEM:COLLECTION_REFRESH');
+      }
+    }
+    return;
+  }
   const charge = charges.find((c: any) => c && evaluateCharge(c, a, tx.reference, fundingTarget(a), foreignCardFundingTarget(a)).ok);
   // Collected but unusable money (short or wrong currency) for this payment's reference still needs a refund.
   if (!charge) for (const c of charges) {
@@ -26,7 +44,8 @@ export async function refreshCollection(client: any, txId: string, token: string
     if (claims.some(c => c.agreementId !== a.id)) throw new Error('CHARGE_REUSED');
     const settled = await settleFunding(client, tx.id, charge.id, undefined, 'SYSTEM:COLLECTION_REFRESH');
     if (settled.late) await flagFundingReview(client, settled.agreement, tx);
-    else await flagFundingIssues(client, settled.agreement, charge, expectedCollection(a, charge));
+    else if (!settled.closed) await flagFundingIssues(client, settled.agreement, charge,
+      expectedCollection({ ...a, status: 'AWAITING_FUNDING' }, charge, tx));
     return;
   }
   // An empty virtual account or an underpayment is not an authorization to erase a later deposit.
@@ -49,9 +68,9 @@ export async function flagRejectedFunding(client: any, a: any, charge: any, reas
     await setPaymentIssue(client, a, underpaidIssue(Number(charge.amount), fundingTarget(a), String(charge.currency ?? a.currency ?? 'NGN'), Date.now(), String(charge.id)));
   }
   await moneyReview(client, `FUNDING-REJECTED-${charge.id}`, a, `Collected charge ${charge.id} rejected: ${reason} (${charge.amount ?? '?'} ${charge.currency ?? ''})`,
-    'Confirm the charge with the provider and refund it in full. Do not mark the agreement funded.',
-    reason === 'FOREIGN_CARD_UNDERPAID' ? 'This card was issued outside Nigeria, which costs more to process. Your payment will be refunded. Pay again and choose “card from outside Nigeria”.'
-      : reason === 'UNDERPAID' ? 'We received less than the agreed amount, so the agreement isn’t funded. Cleer will refund what you paid; then pay the exact amount.' : 'We received a payment we couldn’t match to this agreement. Cleer will refund it to your payment method.');
+    'Confirm the charge and any fee the provider retained before recording the refund amount. Keep the agreement unfunded.',
+    reason === 'FOREIGN_CARD_UNDERPAID' ? 'This card was issued outside Nigeria, which costs more to process. Your payment will be refunded. Pay again by bank transfer, or choose “card from outside Nigeria” if you see that option.'
+      : reason === 'UNDERPAID' ? 'We received less than the agreed amount, so the agreement isn’t funded. Cleer will check your refund, then you can pay the exact amount.' : 'We received a payment we couldn’t match to this agreement. Cleer will refund it to your payment method.');
 }
 
 /** One staff case per money event, and one message to the payer the first time it's raised. */
@@ -71,9 +90,12 @@ async function moneyReview(client: any, id: string, a: any, summary: string, sug
  * What this charge had to bring in, read from the deal as it was before the charge funded it (a funded deal's target
  * drops to the bare amount): the buyer total, or the dearer total for a card issued outside Nigeria.
  */
-export function expectedCollection(unpaidAgreement: any, charge: any): number {
+export function expectedCollection(unpaidAgreement: any, charge: any, tx?: { id?: string; amount?: number }): number {
   const country = cardCountry(charge);
-  return country && country !== 'NG' ? foreignCardFundingTarget(unpaidAgreement) : fundingTarget(unpaidAgreement);
+  const original = checkoutAmount(tx);
+  return country && country !== 'NG'
+    ? Math.max(original ?? 0, foreignCardFundingTarget(unpaidAgreement))
+    : original ?? fundingTarget(unpaidAgreement);
 }
 
 /** Keeps the first record of a problem: a repeat of the same event never moves its deadline or wipes an answer. */

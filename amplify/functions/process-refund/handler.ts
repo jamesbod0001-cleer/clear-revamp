@@ -106,8 +106,11 @@ export const handler: DynamoDBStreamHandler = async (event) => {
 
       const gatewayFee = refundGatewayFee(tx.gatewayFee, n.amount);
       const b = refundBreakdown({ paid: charged, gatewayFee, reason, feeWaived: n.feeWaived, adminFeeToBuyer: n.adminFeeToBuyer, adminRecover: n.adminRecoverFee, deliverySpent: deliverySpentOf(n as any), buyerCharges: buyerChargesOf(n), creditedBack: await feeBackCredited(client, n as any) });
-      if (b.chargesKept > 0) await client.models.Agreement.update({ id: n.id, deliveryChargesTaken: Math.round((Number((n as any).deliveryChargesTaken ?? 0) + b.chargesKept) * 100) / 100 } as any);
-      const ceiling = refundCeiling(o?.status, charged, await listPayouts(client, n.id), n.disbursementType === 'MILESTONES');
+      // This closed deal’s refund rows track what was sent. Keep charges in the calculation
+      // on every attempt, including when the provider refuses or never receives a refund.
+      const staged = n.disbursementType === 'MILESTONES';
+      const capacity = refundCeiling(o?.status, charged, await listPayouts(client, n.id), staged);
+      const ceiling = staged ? Math.max(0, capacity - b.feeKept - b.deliveryKept) : capacity;
       if (ceiling <= 0) { await refundBlocked(n, 'SELLER_ALREADY_PAID', { oldStatus: o?.status }); continue; }
 
       const existing = await listAll<any>((nextToken) => client.models.Refund.list({ filter: { agreementId: { eq: n.id } }, nextToken }));

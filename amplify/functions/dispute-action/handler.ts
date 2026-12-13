@@ -162,9 +162,23 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
       if (accept) {
         // Respondent agrees with the claim. Seller accepting = refund buyer; buyer accepting seller's counter-claim = release.
         const decision = agreedCancel || side === 'SELLER' ? 'REFUND_BUYER' : 'RELEASE_TO_SELLER';
+        // This action records agreement with a claim. It does not carry release reauthentication.
+        if (decision === 'RELEASE_TO_SELLER') {
+          const result = await client.models.Dispute.update({
+            id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW',
+            decisionNote: 'Buyer accepted the seller’s claim. Review before releasing any funds.',
+            lastUpdatedBy: sub,
+          });
+          if (result.errors?.length || !result.data) fail('CHANGED', 'Could not send this case for review. Refresh and try again.');
+          // The seller chose the words the buyer agreed to, so staff hear the buyer first. Best effort: the dispute is already in review.
+          await client.models.ExceptionCase.create({ id: `BUYER-ACCEPTED-${d.id}`, kind: 'OTHER', severity: (a as any).amount >= 500_000 ? 'HIGH' : 'MEDIUM', status: 'OPEN', agreementId: a!.id, userId: sub,
+            summary: `Buyer accepted the seller’s claim · dispute ${d.id}`,
+            suggestedAction: 'Call the buyer on the number saved on their account and check they understand they are agreeing to pay the seller. Only then decide the dispute for the seller. If the seller told them to tap Accept, decide for the buyer and review the seller.', createdAt: now }).catch(() => undefined);
+          return JSON.stringify({ ok: true, outcome: 'REVIEW' });
+        }
         // Once the item was sent, a refund needs the item back first: staff decide and arrange the return, so the buyer
         // can't end up with both the item and the money (and the courier cost isn't left on Cleer).
-        if (decision === 'REFUND_BUYER' && await itemWasSent(client, a)) {
+        if (await itemWasSent(client, a)) {
           const payer = returnPayer(a as any, agreedCancel);
           await client.models.Dispute.update({ id: d.id, status: 'UNDER_REVIEW', stage: 'IN_REVIEW', awaitingReturn: true, returnPayer: payer, lastUpdatedBy: sub } as any);
           await client.models.ExceptionCase.create({ kind: 'RETURN_REVIEW', severity: (a as any).amount >= 500_000 ? 'HIGH' : 'MEDIUM', status: 'OPEN', agreementId: a!.id, userId: d.raisedById,
@@ -173,7 +187,7 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
           return JSON.stringify({ ok: true, outcome: 'REVIEW' });
         }
         const cancelReason = agreedCancel ? agreedCancelReason(a) : 'DISPUTE_BUYER';
-        if (!(await moveAfterDispute(client, a!, decision === 'REFUND_BUYER' ? 'CANCELLED' : 'PROCESSING_RELEASE', { ...restoredDisputeHold(a, d), activeDisputeId: null, pendingDispute: null, statusReason: `DISPUTE:${decision}`, ...(decision === 'REFUND_BUYER' ? { cancelReason, cancelledAt: now } : {}), releaseEligibleAt: now }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+        if (!(await moveAfterDispute(client, a!, 'CANCELLED', { ...restoredDisputeHold(a, d), activeDisputeId: null, pendingDispute: null, statusReason: `DISPUTE:${decision}`, cancelReason, cancelledAt: now }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
         await client.models.Dispute.update({ id: d.id, status: 'RESOLVED', stage: 'DECIDED', decision, decidedById: sub, decidedAt: now, decisionNote: agreedCancel ? 'Cancellation agreed by respondent' : 'Accepted by respondent', lastUpdatedBy: sub });
         return JSON.stringify({ ok: true, outcome: decision });
       } else {
@@ -203,7 +217,10 @@ export const handler: Schema['disputeAction']['functionHandler'] = async (event)
       requireActiveCase(a, d);
       // Back to where it was, with the same release time: withdrawing must never speed up a payout.
       const back = (a as any)?.preDisputeStatus ?? 'IN_PROGRESS';
-      if (!(await moveAfterDispute(client, a!, back, { ...restoredDisputeHold(a, d), preDisputeStatus: null, pendingDispute: null, activeDisputeId: null }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
+      const resumeCancel = a?.cancelRequestStatus === 'PENDING'
+        ? { cancelRespondBy: new Date(Date.parse(now) + RULES.cancellation.requestReplyMs).toISOString() }
+        : {};
+      if (!(await moveAfterDispute(client, a!, back, { ...restoredDisputeHold(a, d), ...resumeCancel, preDisputeStatus: null, pendingDispute: null, activeDisputeId: null }, sub))) fail('CHANGED', 'This agreement just changed. Pull to refresh.');
       await client.models.Dispute.update({ id: d.id, status: 'DISMISSED', stage: 'DECIDED', decisionNote: 'Withdrawn by raiser', decidedAt: now, lastUpdatedBy: sub });
       await closeAgreedCancelReview(client, d, 'Dispute withdrawn by the person who asked to cancel');
       return JSON.stringify({ ok: true });

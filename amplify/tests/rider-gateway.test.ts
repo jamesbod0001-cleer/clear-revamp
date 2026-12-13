@@ -124,11 +124,11 @@ test('basic phone, start to finish: 5 straight after pickup counts, the buyer’
   assert.equal(shipment().status, 'DELIVERED');
 });
 
-test('a return by text or key press needs the seller’s own code; a wrong one changes nothing', async () => {
+test('a return by text or key press still needs seller confirmation in Cleer', async () => {
   db.seed('Shipment', { ...shipment(), status: 'RETURNING', pickupCodeHash: hashHandoverCode('4821', 'key') });
   assert.match(await ussd(''), /8\. Back with the seller/);
-  assert.match(await sms('RETURNED ABC123 1111'), /doesn’t match/);
+  assert.match(await sms('RETURNED ABC123 4821'), /Ask the seller/);
   assert.equal(shipment().status, 'RETURNING');
-  assert.match(await inbound({ dtmfDigits: '84821#', callerNumber: phone }), /Parcel returned/);
-  assert.equal(shipment().status, 'RETURNED');
+  assert.match(await inbound({ dtmfDigits: '84821#', callerNumber: phone }), /Ask the seller/);
+  assert.equal(shipment().status, 'RETURNING');
 });

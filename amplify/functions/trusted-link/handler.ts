@@ -9,11 +9,12 @@ import { createActivityRecord } from '../shared/activity.utils';
 import { appendDeliveryEvent } from '../shared/proof-chain';
 import { startInspection } from '../shared/inspection';
 import { moveAgreement } from '../shared/agreement-state';
+import { RULES } from '../shared/rules';
 import { setHandoverCode } from '../shared/handover-code';
 import { holdRelease } from '../shared/dispute-holds';
 import { withinRateLimit } from '../shared/rate-limit';
 import { listAll } from '../shared/list-all';
-import { kindOf, usesHandoverCode, canMove, courierName } from '../shared/delivery-rules';
+import { kindOf, usesHandoverCode, canMove, courierName, moveShipment } from '../shared/delivery-rules';
 
 const logger = new Logger({ serviceName: 'trusted-link' });
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -160,7 +161,7 @@ export const handler: Schema['trustedLinkAction']['functionHandler'] = async (ev
       if (s) {
         if (canMove(kindOf(s), s.status!, 'CONFIRMED')) {
           // The handover happened: record it so delivery (and any rider fee) is complete.
-          await client.models.Shipment.update({ id: s.id, status: 'CONFIRMED', confirmedAt: now, ...(s.deliveredAt ? {} : { deliveredAt: now }) });
+          await moveShipment(client, s, 'CONFIRMED', { confirmedAt: now, ...(s.deliveredAt ? {} : { deliveredAt: now }) });
           await appendDeliveryEvent(client, s, { type: 'BUYER_CONFIRMED', source: 'TRUSTED_PERSON', actorId: `TRUSTED:${tp!.id}`, note: `Checked by ${tp!.name}` });
         }
       }
@@ -169,9 +170,9 @@ export const handler: Schema['trustedLinkAction']['functionHandler'] = async (ev
         if (ag!.status !== 'READY_FOR_RELEASE') await startInspection(client, ag, `TRUSTED:${tp!.id}`);
         await createActivityRecord(client, tp!.ownerId, 'DELIVERY', `${tp!.name.split(' ')[0]} checked it`, 'The payment is on hold for a review, so it was not released yet. We’ll tell you when it can be.', ag!.id);
       } else if (tp!.canRelease) {
-        if (!(await moveAgreement(client, ag!, 'PROCESSING_RELEASE', { releaseEligibleAt: now }, `TRUSTED:${tp!.id}`))) fail('CHANGED', 'This agreement just changed.');
+        if (!(await moveAgreement(client, ag!, 'PROCESSING_RELEASE', { releaseEligibleAt: new Date(Date.parse(now) + RULES.release.coolOffMs).toISOString() }, `TRUSTED:${tp!.id}`))) fail('CHANGED', 'This agreement just changed.');
         ag!.status = 'PROCESSING_RELEASE';
-        await createActivityRecord(client, tp!.ownerId, 'PAYMENT', 'Released by your trusted person', `${tp!.name.split(' ')[0]} checked it and released the money for you.`, ag!.id);
+        await createActivityRecord(client, tp!.ownerId, 'PAYMENT', 'Payment approved by your trusted person', `${tp!.name.split(' ')[0]} checked the delivery. You can still report a problem before the payment goes out.`, ag!.id);
       } else {
         if (ag!.status !== 'READY_FOR_RELEASE') await startInspection(client, ag, `TRUSTED:${tp!.id}`);
         await createActivityRecord(client, tp!.ownerId, 'DELIVERY', `${tp!.name.split(' ')[0]} checked it · release when ready`, 'Your trusted person says it arrived and looks right. Release with one tap.', ag!.id);

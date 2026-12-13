@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:cleer/ui/kyc/widgets/verify_identity_screen.dart' show XFileImage;
 
 import 'package:cleer/ui/agreements/agreement_details/view_model/upload_package_photos_view_model.dart';
 import 'package:cleer/ui/agreements/agreement_details/widgets/emphasized_action_card.dart';
@@ -98,8 +98,8 @@ class UploadPackagePhotosCard extends HookConsumerWidget {
                                     Dimens.radius.r8,
                                   ),
                                 ),
-                                child: Image.file(
-                                  File(image.file.path),
+                                child: Image(
+                                  image: XFileImage(image.file),
                                   fit: BoxFit.cover,
                                 ),
                               ),

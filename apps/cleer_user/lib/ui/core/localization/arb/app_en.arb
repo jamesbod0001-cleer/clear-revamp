@@ -6474,7 +6474,7 @@
   "disputeReasonCancelNotAnswered": "Cancel request not answered",
   "disputeReasonFallback": "A problem was reported",
   "disputeWhatWasReported": "What was reported",
-  "disputeAcceptRelease": "Accept & release",
+  "disputeAcceptRelease": "Accept claim",
   "disputeConfirmCancelTitle": "Agree to cancel this deal?",
   "disputeConfirmCancelBody": "The deal is cancelled and the buyer is refunded. Cleer checks larger cancellations first. This cannot be undone.",
   "disputeConfirmRefundTitle": "Accept and refund the buyer?",
@@ -6486,8 +6486,8 @@
       }
     }
   },
-  "disputeConfirmReleaseTitle": "Accept and release the money?",
-  "disputeConfirmReleaseBody": "The money held for this {amount} deal is released to the seller. You do not get a refund. This cannot be undone.",
+  "disputeConfirmReleaseTitle": "Accept the seller’s claim?",
+  "disputeConfirmReleaseBody": "Cleer will review your acceptance before releasing money to the seller on this {amount} deal.",
   "@disputeConfirmReleaseBody": {
     "placeholders": {
       "amount": {
@@ -8638,7 +8638,7 @@
       }
     }
   },
-  "waPinLocked": "Too many wrong PINs. Try again in 30 minutes.",
+  "waPinLocked": "Too many wrong PINs. Wait before trying again, or contact Cleer Support.",
   "waPinDoneTitle": "Payment released",
   "waPinDoneBody": "Cleer is now paying the seller. We’ve sent the details to your WhatsApp.",
   "waPinBackToWhatsApp": "Back to WhatsApp",

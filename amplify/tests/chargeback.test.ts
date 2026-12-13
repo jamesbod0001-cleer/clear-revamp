@@ -55,7 +55,7 @@ test('a chargeback on a deal still holding the money: payout held, one staff cas
   assert.equal(seller[0].heading, 'A card payment was reversed');
   assert.equal(seller[0].supportingText, 'The buyer’s bank reversed the ₦102,000 card payment, so it is no longer held. Don’t send the item, or stop the delivery if you can. If you already sent it, tell us now.');
   assert.equal(buyer[0].heading, 'Your bank reversed this payment');
-  assert.equal(buyer[0].supportingText, 'Pay again within 24 hours to continue, or tell us if you didn’t ask for this.');
+  assert.equal(buyer[0].supportingText, 'Your bank has questioned this payment. The deal is paused. Contact Cleer Support if you didn’t ask for this.');
   assert.equal(seller[0].entityId, id); assert.equal(buyer[0].entityId, id);
 });
 

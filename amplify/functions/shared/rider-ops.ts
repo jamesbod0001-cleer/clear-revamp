@@ -1,7 +1,7 @@
 import { moveRiderShipment } from './rider-state';
 import { getMessaging } from './providers/messaging-provider';
-import { appendDeliveryEvent, handoverCodeMatches } from './proof-chain';
-import { checkHandoverCode } from './handover-code';
+import { appendDeliveryEvent } from './proof-chain';
+import { checkHandoverCode, checkSellerCode } from './handover-code';
 import { createActivityRecord } from './activity.utils';
 import { startInspection } from './inspection';
 import { holdRelease } from './dispute-holds';
@@ -30,7 +30,12 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
     case '1':
       // The seller's pickup code proves the rider is collecting this parcel. SMS: PICKUP <ref> <code>.
       if (s.pickupCodeHash && !(arg ?? '').trim()) return `Pickup needs the seller’s 4-digit code. Ask the seller for it${source === 'RIDER_SMS' ? `, then reply PICKUP ${s.riderRef} and the code` : ' and try again'}.`;
-      if (s.pickupCodeHash && !handoverCodeMatches(arg ?? '', s.pickupCodeHash, codeKey)) return 'That pickup code doesn’t match. Ask the seller for the code.';
+      if (s.pickupCodeHash) {
+        // Counted: with no limit, all 10,000 codes could simply be tried.
+        const check = await checkSellerCode(client, s, arg ?? '', codeKey);
+        if (check === 'LOCKED') return 'Too many wrong codes. Wait 30 minutes, then ask the seller for the code again.';
+        if (check !== 'OK') return 'That pickup code doesn’t match. Ask the seller for the code.';
+      }
       await moveRiderShipment(client, s, 'PICKED_UP');
       await appendDeliveryEvent(client, s, { type: 'PICKED_UP', source, actorId: actor, ...(s.pickupCodeHash ? { note: 'Seller’s 4-digit code accepted' } : {}) });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Rider picked up your item', `${s.riderName ?? 'The rider'} is on the way.`, s.agreementId);
@@ -112,17 +117,8 @@ export async function applyRiderOp(client: any, s: any, op: string, arg: string 
       await appendDeliveryEvent(client, s, { type: 'OUT_FOR_DELIVERY', source, actorId: actor, note: 'Going again after the buyer called' });
       await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your rider is coming again', `${s.riderName ?? 'Your rider'} is bringing your item again.`, s.agreementId);
       return 'Back on the way to the buyer.';
-    case '8': {
-      // Back with the seller: the seller's own 4-digit code (the one shown at pickup) proves the parcel is back in their hands.
-      if (!s.pickupCodeHash) return 'Ask the seller to tap “Item is back with me” in Cleer.';
-      if (!(arg ?? '').trim()) return 'Ask the seller for their 4-digit code and type it.';
-      if (!handoverCodeMatches(arg ?? '', s.pickupCodeHash, codeKey)) return 'That code doesn’t match. Ask the seller for their 4-digit code.';
-      await moveRiderShipment(client, s, 'RETURNED', { issueOpenAt: s.issueOpenAt ?? new Date().toISOString() });
-      await appendDeliveryEvent(client, s, { type: 'RETURNED', source, actorId: actor, note: 'Seller’s code typed by the rider' });
-      await createActivityRecord(client, s.sellerId, 'DELIVERY', 'Your item is back with you', `${s.riderName ?? 'The rider'} brought it back and typed your code. Cleer will help you sort out what happens next.`, s.agreementId);
-      await createActivityRecord(client, s.buyerId, 'DELIVERY', 'Your item went back to the seller', 'The rider couldn’t deliver it. Your money stays held while Cleer and the seller sort out what happens next.', s.agreementId);
-      return 'Parcel returned. Thank you.';
-    }
+    case '8':
+      return 'Ask the seller to tap “Item is back with me” in Cleer.';
     default: return 'Unknown option.';
   }
 }

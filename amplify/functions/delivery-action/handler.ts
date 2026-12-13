@@ -1,3 +1,5 @@
+import { moneyUpdate } from '../shared/payment-settlement';
+import { EXPIRED_CHECKOUT_ACTOR, CHECKOUT_EDIT_LOCK_MS } from '../shared/checkout-attempt-policy';
 import { courierQuietSince } from '../shared/delivery-watch';
 import { sendTermiiWhatsAppTemplate } from '../shared/termii-whatsapp';
 import { domesticTracking, internationalTracking } from '../shared/international-tracking';
@@ -224,7 +226,7 @@ async function createShipment(c: Ctx, method: 'COURIER' | 'RIDER' | 'BUS' | 'MEE
   } as any);
   if (errors?.length || !s) {
     // Never leave activeShipmentId pointing at a shipment that doesn't exist: every later action would fail BOOKING_PENDING.
-    if (c.reservedShipmentId) await bookingReview(client, c.agreement, id); // a provider booking already exists
+    if (c.reservedShipmentId) await bookingReview(client, c.agreement, id, extra.provider, extra.providerRef); // a provider booking already exists
     else await updateAgreementIf(client, { id: c.agreement.id, activeShipmentId: c.agreement.activeShipmentId ?? null, deliveryBookingState: null, lastUpdatedBy: c.sub }, { activeShipmentId: { eq: id } });
     fail('CREATE_FAILED', errors?.[0]?.message);
   }
@@ -559,15 +561,25 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<any>> = {
         fail('COURIER_REJECTED', 'This courier can’t take this delivery. Choose another courier.');
       }
       // Anything else (a timeout, a broken reply) may or may not have booked: hold the slot until staff check with the courier.
-      await bookingReview(client, c.agreement, c.reservedShipmentId);
+      await bookingReview(client, c.agreement, c.reservedShipmentId, provider);
       fail('BOOKING_PENDING', 'Booking confirmation is pending review. Do not book again.');
     }
-    const { s } = await createShipment(c, 'COURIER', { provider, providerRef: bk.providerRef, trackingUrl: bk.trackingUrl, eta: bk.eta, quotedPrice: fromKobo(toKobo(price) + toKobo(cover) + toKobo(markup)), pickup: savedPlace(pickup), dropoff: dh ? savedPlace(signedDropoff) : savedPlace(dropoff), status: 'BOOKED',
-      paidFromHeld: fromKobo(money.fromHeld), paidFromTopUp: fromKobo(money.fromTopUp), paidFromSeller: fromKobo(money.gapKobo) });
-    await appendDeliveryEvent(client, s, { type: 'BOOKED', source: 'COURIER_API', actorId: c.sub, note: `${courierName({ method: 'COURIER', provider, providerRef: bk.providerRef }) ?? 'Courier'} · ${bk.providerRef}` });
-    // The extra payments' own records show what part of them the courier used (the rest goes back at the end).
-    if (money.fromTopUp > 0) await useTopUp(client, c.agreement, fromKobo(money.fromTopUp));
-    if (money.gapKobo > 0) await spendSellerPayment(client, c.agreement, fromKobo(money.gapKobo));
+    // A confirmed provider booking has spent the extra payments even if the deal enters dispute before shipment creation.
+    const saved = await (async () => {
+      try {
+        if (money.fromTopUp > 0) await useTopUp(client, c.agreement, fromKobo(money.fromTopUp));
+        if (money.gapKobo > 0) await spendSellerPayment(client, c.agreement, fromKobo(money.gapKobo));
+        const { s } = await createShipment(c, 'COURIER', { provider, providerRef: bk.providerRef, trackingUrl: bk.trackingUrl, eta: bk.eta, quotedPrice: fromKobo(toKobo(price) + toKobo(cover) + toKobo(markup)), pickup: savedPlace(pickup), dropoff: dh ? savedPlace(signedDropoff) : savedPlace(dropoff), status: 'BOOKED',
+          paidFromHeld: fromKobo(money.fromHeld), paidFromTopUp: fromKobo(money.fromTopUp), paidFromSeller: fromKobo(money.gapKobo) });
+        await appendDeliveryEvent(client, s, { type: 'BOOKED', source: 'COURIER_API', actorId: c.sub, note: `${courierName({ method: 'COURIER', provider, providerRef: bk.providerRef }) ?? 'Courier'} · ${bk.providerRef}` });
+        return s;
+      } catch (error) {
+        logger.error('Confirmed courier booking could not be recorded', { provider, providerRef: bk.providerRef, agreementId: c.agreement.id, error });
+        await bookingReview(client, c.agreement, c.reservedShipmentId!, provider, bk.providerRef);
+        fail('BOOKING_PENDING', 'The courier accepted this delivery. Cleer is checking the booking. Do not book again.');
+      }
+    })();
+    const s = saved!;
     await recordPacking(c, s);
     await notifyBuyer(c, 'Courier booked', `${courierName(s)} is collecting your item from the seller. Follow it in Cleer. When it arrives, check it and confirm in the app.`);
     return { shipment: s };
@@ -1006,7 +1018,7 @@ async function addSellerTracking(c: Ctx, domestic: boolean) {
   const { s } = await createShipment(c, 'COURIER', { ...tracking, status: 'IN_TRANSIT' });
   // The buyer paid Cleer for a courier, and the seller sent it with their own instead: that delivery fee is the
   // seller's now (paid with their payout, as for any parcel the seller ships). Until tracking existed it was the buyer's.
-  const buyerFee = domestic && c.agreement.deliveryFeeState === 'QUOTED' ? deliveryFeeOf(c.agreement) : 0;
+  const buyerFee = c.agreement.deliveryFeeState === 'QUOTED' ? deliveryFeeOf(c.agreement) : 0;
   if (buyerFee > 0 && await updateAgreementIf(client, { id: c.agreement.id, deliveryFeeState: 'SELLER_SHIPS', lastUpdatedBy: c.sub }, { deliveryFeeState: { eq: 'QUOTED' } }))
     await tell(c.sub, 'Delivery fee is yours', `You sent it with your own courier, so the buyer’s ${naira(buyerFee)} delivery fee is paid to you with the item price once the buyer has it.`, c.agreement);
   await appendDeliveryEvent(client, s, {
@@ -1437,7 +1449,16 @@ async function dealForSellerChoice(sub: string, agreementId: string) {
 
 async function paymentStarted(agreementId: string) {
   const txs = await listAll<any>((nextToken) => client.models.Transaction.list({ filter: { agreementId: { eq: agreementId } }, nextToken }));
-  return txs.some(t => t.status === 'PENDING' || t.status === 'SUCCESSFUL');
+  if (txs.some(t => t.status === 'SUCCESSFUL')) return true;
+  const pending = txs.filter(t => t.status === 'PENDING');
+  const cutoff = Date.now() - CHECKOUT_EDIT_LOCK_MS;
+  if (pending.some(t => !Number.isFinite(Date.parse(t.createdAt)) || Date.parse(t.createdAt) > cutoff)) return true;
+  for (const tx of pending) {
+    // If a provider confirmation won the race, the conditional update fails and the delivery change stops.
+    await moneyUpdate(client, 'Transaction', { id: tx.id, status: 'CANCELLED', lastUpdatedBy: EXPIRED_CHECKOUT_ACTOR },
+      { status: { eq: 'PENDING' } }).catch(() => fail('PAYMENT_STARTED', 'The payment changed. Refresh the deal before changing delivery.'));
+  }
+  return false;
 }
 
 /**

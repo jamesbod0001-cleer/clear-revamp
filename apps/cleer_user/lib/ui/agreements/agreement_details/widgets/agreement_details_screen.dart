@@ -1201,7 +1201,7 @@ String? linkStep(Agreement a, String? userId, String? action, String? tab) {
   const funded = [AgreementStatus.funded, AgreementStatus.inProgress, AgreementStatus.readyForRelease, AgreementStatus.disputed];
   switch (action) {
     case 'pay':
-      if (isBuyer && a.status == AgreementStatus.awaitingFunding) return 'pay';
+      if (isBuyer && a.status == AgreementStatus.awaitingFunding && !deliveryPendingBeforePayment(a)) return 'pay';
     case 'release':
       final milestoneReady = a.disbursementType == DisbursementType.milestones && a.activeMilestoneStatus == 'READY_FOR_RELEASE';
       if (isBuyer && (a.status == AgreementStatus.readyForRelease || milestoneReady)) return 'release';

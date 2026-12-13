@@ -1,3 +1,4 @@
+import { deliveryPaymentBlock } from '../payment-eligibility';
 import { isGreeting, isMenuWord } from './greeting';
 import { createHash } from 'node:crypto';
 import type { WhatsAppImage, WhatsAppInteractive, WhatsAppOption } from '../termii-whatsapp';
@@ -470,6 +471,14 @@ export class WhatsAppAssistant {
         }
         const page = `/agreements/details/${deal.id}`;
         if (action === 'pay') {
+          const delivery = deliveryPaymentBlock(deal);
+          if (delivery) {
+            const next = delivery === 'DELIVERY_ADDRESS_NEEDED'
+              ? 'Add the delivery address first.'
+              : 'The seller still needs to choose delivery.';
+            out.push({ text: `${next} You’ll see the full price before paying: ${this.link(page)}` });
+            break;
+          }
           // The total the checkout will collect (amount plus the buyer's share of the fee), so the chat and the payment page agree.
           // WA-Chat-Pay: the card, then "Pay securely:" and the link for the total the checkout collects.
           const total = collectTotal({ amount: Number(deal.amount), feeBearer: deal.feeBearer });

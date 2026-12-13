@@ -261,6 +261,20 @@ function assistantFor() {
     hold: async (userId, deal) => {
       const a = (await client.models.Agreement.get({ id: deal.id })).data;
       if (!a || !roleOf(a, userId) || !['FUNDED', 'IN_PROGRESS', 'READY_FOR_RELEASE'].includes(a.status)) throw new Error('HOLD_NOT_AVAILABLE');
+      const caseId = `WHATSAPP-PROBLEM-${a.id}`;
+      const existing = await client.models.ExceptionCase.get({ id: caseId });
+      if (existing.errors?.length) throw new Error('HOLD_NOT_AVAILABLE');
+      if (!existing.data) {
+        const filed = await client.models.ExceptionCase.create({
+          id: caseId, kind: 'USER_REPORT', severity: 'HIGH', status: 'OPEN', agreementId: a.id, userId,
+          summary: 'Customer reported a problem with this deal in WhatsApp',
+          suggestedAction: 'Contact both parties and resolve the payment hold or help them open a dispute.',
+        });
+        if (filed.errors?.length && !(await client.models.ExceptionCase.get({ id: caseId })).data) throw new Error('HOLD_NOT_AVAILABLE');
+      } else if (existing.data.status === 'RESOLVED') {
+        const reopened = await client.models.ExceptionCase.update({ id: caseId, status: 'OPEN', resolution: null });
+        if (reopened.errors?.length) throw new Error('HOLD_NOT_AVAILABLE');
+      }
       await holdRelease(client, a, 'WHATSAPP_PROBLEM', `WHATSAPP:${userId}`);
     },
   });

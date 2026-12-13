@@ -302,8 +302,13 @@ for (const worker of [backend.flutterwaveWebhook, backend.clientWrite, backend.r
     tables[model].grantReadWriteData(worker.resources.lambda);
   }
 }
-(backend.verifyIdentity.resources.lambda as LambdaFn).addEnvironment('IDENTITY_VERIFICATION_TABLE_NAME', tables.IdentityVerification.tableName);
-tables.IdentityVerification.grantReadData(backend.verifyIdentity.resources.lambda);
+for (const worker of [backend.verifyIdentity, backend.adminAction]) {
+  const lambda = worker.resources.lambda as LambdaFn;
+  lambda.addEnvironment('IDENTITY_VERIFICATION_TABLE_NAME', tables.IdentityVerification.tableName);
+  lambda.addEnvironment('IDENTITY_CLAIM_TABLE_NAME', tables.IdentityClaim.tableName);
+  tables.IdentityVerification.grantReadWriteData(lambda);
+  tables.IdentityClaim.grantReadWriteData(lambda);
+}
 const anyModification = FilterCriteria.filter({ eventName: FilterRule.or('INSERT', 'MODIFY') });
 const moneyStreamFailures = new Queue(Stack.of(backend.data.resources.graphqlApi), 'MoneyStreamFailures', { retentionPeriod: Duration.days(14), enforceSSL: true, encryption: QueueEncryption.SQS_MANAGED });
 const onStream = (fn: any, table: any, filters = [anyModification]) =>
@@ -335,7 +340,7 @@ for (const model of ['Transaction', 'Payout', 'Refund']) onStream(backend.logMon
 onStream(backend.scanChatMessage, tables['AgreementMessage'], [FilterCriteria.filter({ eventName: ['INSERT'] })]);
 
 // track-account-volume writes User + VolumeLedger atomically (DynamoDB transaction)
-for (const fn of [backend.trackAccountVolume, backend.clientWrite, backend.flutterwaveProxy]) {
+for (const fn of [backend.trackAccountVolume, backend.clientWrite, backend.flutterwaveProxy, backend.growthAction]) {
   const vol = fn.resources.lambda as any;
   tables['User'].grantReadWriteData(vol);
   tables['VolumeLedger'].grantReadWriteData(vol);

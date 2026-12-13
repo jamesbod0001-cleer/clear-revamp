@@ -182,7 +182,13 @@ export const handler: Schema['adminQuery']['functionHandler'] = async (event) =>
         const wait = newBankWaitFor(r?.data as any, d, Date.now(), false, await onlyBank(client, a.recipientId, d));
         if (wait && 'until' in wait) newBankWait = { until: wait.until, bank: d!.bankName, last4: String(d!.accountNumber).slice(-4) };
       }
-      return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld, newBankWait };
+      const refunds = a.status === 'RELEASED' && can(role, 'refund.issue', overrides)
+        ? await listAll<any>(nextToken => client.models.Refund.list({ filter: { agreementId: { eq: a.id } }, nextToken })) : [];
+      const retryableRefunds = refunds.filter(row => row.status === 'FAILED' && row.flutterwaveRefundId &&
+        String(row.id).startsWith(`REF-${a.id}-SPLIT`) &&
+        !refunds.some(retry => retry.id === `${row.id}-RETRY`))
+        .map(row => ({ id: row.id, amount: row.amount, retryRequested: String(row.lastUpdatedBy ?? '').startsWith('REFUND_RETRY_APPROVED:') }));
+      return { agreement: a, buyer: maskUser(s?.data, reveal), seller: maskUser(r?.data, reveal), history: hist, chat: msgs, payoutNameCheck, payoutHeld, retryableRefunds, newBankWait };
     },
     async disputes() {
       const data = await listAll<any>(nextToken => p.status

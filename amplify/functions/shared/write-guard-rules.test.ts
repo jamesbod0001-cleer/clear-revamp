@@ -59,6 +59,16 @@ test('milestone release follows the parent agreement sender', () => {
     assert.equal(checkMilestoneUpdate({}, milestone, null, 'buyer'), 'NOT_FOUND');
 });
 
+test('only the seller can mark a funded, active milestone ready', () => {
+    const milestone = { id: 'm1', status: 'IN_PROGRESS' };
+    const parent = { ...funded, status: 'IN_PROGRESS', activeMilestoneId: milestone.id };
+    const input = { status: 'READY_FOR_RELEASE' };
+    assert.equal(checkMilestoneUpdate(input, milestone, parent, 'seller'), null);
+    assert.equal(checkMilestoneUpdate(input, milestone, parent, 'buyer'), 'ONLY_SELLER_CAN_MARK_READY');
+    assert.equal(checkMilestoneUpdate(input, milestone, { ...parent, status: 'AWAITING_FUNDING' }, 'seller'), 'MILESTONE_NOT_ACTIVE');
+    assert.equal(checkMilestoneUpdate(input, milestone, { ...parent, activeMilestoneId: 'm2' }, 'seller'), 'MILESTONE_NOT_ACTIVE');
+});
+
 test('static rules', () => {
     assert.equal(checkStatic('listPayoutDestinations', { filter: { userId: { eq: 'me' } } }, 'me'), null);
     assert.equal(checkStatic('listPayoutDestinations', {}, 'me'), 'FILTER_BY_OWN_USER_REQUIRED');

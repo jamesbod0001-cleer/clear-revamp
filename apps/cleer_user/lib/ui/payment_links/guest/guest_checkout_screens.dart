@@ -52,6 +52,8 @@ class GuestCheckoutScreen extends HookConsumerWidget {
     final paySession = useState<({String session, String firstName, String number})?>(null);
     final riders = useState<List<GuestRider>>([]);
     final rider = useState<GuestRider?>(null);
+    final pendingDeal = useState<({String id, String shortCode, double total})?>(null);
+    final pendingCheckout = useState<({String page, String? track})?>(null);
     final breakdown = PaymentBreakdown.of(item: link.amount ?? 0, delivery: rider.value?.price ?? 0);
     final api = ref.read(guestPayApiProvider);
     void toast(String m) => ScaffoldMessenger.of(context)
@@ -100,13 +102,11 @@ class GuestCheckoutScreen extends HookConsumerWidget {
 
     Future<void> pay() => run(() async {
           final ok = paySession.value!;
-          final deal = await api.createDeal(ok.session, linkId: link.id, address: place.value!, channel: channel.name, quoteToken: rider.value?.token);
-          final started = await api.checkout(ok.session, agreementId: deal.id, redirectUrl: guestReturnUrl(), expectedTotal: deal.total);
-          await launchUrl(Uri.parse(started.page), mode: LaunchMode.externalApplication);
+          final deal = pendingDeal.value ??= await api.createDeal(ok.session, linkId: link.id, address: place.value!, channel: channel.name, quoteToken: rider.value?.token);
+          final started = pendingCheckout.value ??= await api.checkout(ok.session, agreementId: deal.id, redirectUrl: guestReturnUrl(), expectedTotal: deal.total);
+          final opened = await launchUrl(Uri.parse(started.page), mode: LaunchMode.externalApplication);
           if (!context.mounted) return;
-          await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-            builder: (_) => GuestPaidScreen(amount: deal.total, sellerFirstName: (link.seller?.name ?? '').split(' ').first, number: ok.number, track: started.track),
-          ));
+          toast(opened ? 'Finish paying on the payment page. Your order will update after Cleer confirms it.' : 'Couldn’t open the payment page. Try again.');
         });
 
     final (label, action) = switch (step.value) {
@@ -129,6 +129,8 @@ class GuestCheckoutScreen extends HookConsumerWidget {
           ]),
         ),
         const Gap(14),
+        if (pendingCheckout.value?.track case final String track)
+          TextButton(onPressed: () => launchUrl(Uri.parse(track)), child: Text(tr.guestTrack)),
         if (step.value == _Step.form) ...[
           FlowLabel(tr.guestWhereTitle),
           Text(tr.guestWhereSub, style: context.typo.bodySmall.copyWith(color: AppColors.grey600)),

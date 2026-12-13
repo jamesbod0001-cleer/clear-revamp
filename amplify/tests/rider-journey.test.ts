@@ -27,31 +27,28 @@ const quiet = async <T>(run: () => Promise<T>, said: string[] = []) => {
   try { return await run(); } finally { console.log = log; }
 };
 
-test('back with the seller: only the seller’s own code ends a return, and only while the parcel is coming back', async () => {
+test('the rider cannot confirm a return with the pickup code over SMS or the web', async () => {
   const db = returning();
   const client = db.client();
-  const s = () => db.table('Shipment').get('s')!;
-  assert.match(await applyRiderOp(client, s(), '8', '', 'RIDER_WEB', KEY), /Ask the seller for their 4-digit code/);
-  assert.match(await applyRiderOp(client, s(), '8', '1111', 'RIDER_WEB', KEY), /doesn’t match/);
-  assert.equal(s().status, 'RETURNING', 'a wrong code changes nothing');
-  assert.equal(await applyRiderOp(client, s(), '8', '4829', 'RIDER_WEB', KEY), 'Parcel returned. Thank you.');
-  assert.equal(s().status, 'RETURNED');
-  assert.equal(db.rows('DeliveryEvent').at(-1)!.type, 'RETURNED');
-  assert.deepEqual(db.rows('Activity').map((x: any) => x.userId).sort(), ['buyer', 'seller']);
-  // Not on the way back: the step is refused, even with the right code.
-  const moving = returning('OUT_FOR_DELIVERY');
-  assert.match(await applyRiderOp(moving.client(), moving.table('Shipment').get('s'), '8', '4829', 'RIDER_SMS', KEY), /not on its way back/);
-  assert.equal(moving.table('Shipment').get('s')!.status, 'OUT_FOR_DELIVERY');
+  const shipment = db.table('Shipment').get('s')!;
+  assert.match(await applyRiderOp(client, shipment, '8', '4829', 'RIDER_SMS', KEY), /Ask the seller/);
+  const apply = async () => { assert.fail('Rider confirmation must not reach the shipment update'); };
+  const result = await riderWebAction(client, { riderToken: token, action: 'returned', code: '4829' }, apply, undefined, KEY);
+  assert.equal(result.ok, false);
+  assert.equal(db.table('Shipment').get('s')!.status, 'RETURNING');
 });
 
-test('the rider page’s “Back with the seller” needs a 4-digit code before anything is tried', async () => {
-  const db = returning();
-  const calls: string[] = [];
-  const apply = async (_s: any, op: string, arg: string) => { calls.push(`${op}:${arg}`); return 'ok'; };
-  await assert.rejects(riderWebAction(db.client(), { riderToken: token, action: 'returned', code: '12' }, apply, undefined, KEY), /CODE_REQUIRED/);
-  await assert.rejects(riderWebAction(db.client(), { riderToken: token, action: 'returned', code: '12345' }, apply, undefined, KEY), /CODE_REQUIRED/);
-  await riderWebAction(db.client(), { riderToken: token, action: 'returned', code: '4829' }, apply, undefined, KEY);
-  assert.deepEqual(calls, ['8:4829']);
+test('five wrong tries at the seller’s pickup code lock it and tell staff, even for the right code', async () => {
+  const db = returning('BOOKED'), client = db.client(), s = () => db.table('Shipment').get('s')!;
+  for (const guess of ['0001', '0002', '0003', '0004', '0005']) assert.match(await applyRiderOp(client, s(), '1', guess, 'RIDER_WEB', KEY), /doesn’t match/);
+  assert.match(await applyRiderOp(client, s(), '1', '4829', 'RIDER_WEB', KEY), /Too many wrong codes/);
+  assert.equal(s().status, 'BOOKED');
+  assert.equal(db.rows('ExceptionCase').filter((c: any) => /^SELLER-CODE-LOCK-s-/.test(c.id)).length, 1);
+  // A few wrong tries do not stop the right code.
+  const ok = returning('BOOKED'), oc = ok.client();
+  assert.match(await applyRiderOp(oc, ok.table('Shipment').get('s')!, '1', '0001', 'RIDER_WEB', KEY), /doesn’t match/);
+  await applyRiderOp(oc, ok.table('Shipment').get('s')!, '1', '4829', 'RIDER_WEB', KEY);
+  assert.equal(ok.table('Shipment').get('s')!.status, 'PICKED_UP');
 });
 
 test('a buyer who isn’t picking up gets a call from Cleer; other reasons don’t call anyone', async () => {
@@ -122,17 +119,14 @@ test('the rider’s wait wording is plain: no “secured held safely” before t
   assert.equal(db.table('Shipment').get('s')!.status, 'BOOKED');
 });
 
-test('rider chat: a wrong seller’s code on the way back is refused, never reported as “returned”', async () => {
-  // Found by driving the WhatsApp chat against the real backend: a wrong code was answered “Parcel returned”.
+test('rider chat asks for seller confirmation even when given the correct pickup code', async () => {
   const { riderChatOp } = await import('../functions/shared/rider-chat-ops');
   const db = returning();
-  const apply = (s: any, op: string, arg: string, source: string) => applyRiderOp(db.client(), s, op, arg, source, KEY);
-  const wrong = await riderChatOp(db.client(), { op: 'act', phone: RIDER, shipmentId: 's', action: 'returned', code: '1111' }, apply, KEY);
-  assert.equal(wrong.ok, false); assert.equal(wrong.wrongCode, true);
+  const apply = async () => { assert.fail('Rider confirmation must not reach the shipment update'); };
+  const result = await riderChatOp(db.client(), { op: 'act', phone: RIDER, shipmentId: 's', action: 'returned', code: '4829' }, apply, KEY);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /Ask the seller/);
   assert.equal(db.table('Shipment').get('s')!.status, 'RETURNING');
-  const right = await riderChatOp(db.client(), { op: 'act', phone: RIDER, shipmentId: 's', action: 'returned', code: '4829' }, apply, KEY);
-  assert.equal(right.ok, true);
-  assert.equal(db.table('Shipment').get('s')!.status, 'RETURNED');
 });
 
 test('RWA-Everyone: buyer and seller see each rider step in the timeline, and who recorded it', async () => {
